@@ -6,7 +6,7 @@
  * (prefers-color-scheme), live; 2026 Dark is the default. 2026's input placeholders (#555555 dark, #999999 light) are under 4.5:1 on its inputs, so the dark copy
  * takes 2026 Dark's description colour and the light copy Light Modern's #767676. Where Light Modern's own colour for text or a mark is under 4.5:1 on the
  * side bar (errorForeground, editorWarning.foreground, testing.iconPassed), the light copy takes VS Code's Light High Contrast value. The terminal
- * colours are VS Code's terminal defaults on the panel's background, with Light Modern's terminal foreground and cursor, for the console. 2026
+ * colours are VS Code's terminal defaults on the editor's background, with Light Modern's terminal foreground and cursor, for the console. 2026
  * Light's orange chart colour (#d18616) is 2.8:1 on white, under a mark's 3:1, so the light copy takes #A35F00.
  *
  * --sb-status-* are the page's own colours for the marks that tell a row's status apart: a row's stripe and the hidden list's sliver, a warning
@@ -87,7 +87,7 @@
   --vscode-scrollbarSlider-background: #A8A9AA85;
   --vscode-scrollbarSlider-hoverBackground: #A8A9AA90;
   --vscode-scrollbarSlider-activeBackground: #A8A9AA9C;
-  --vscode-terminal-background: #191A1B;
+  --vscode-terminal-background: #121314;
   --vscode-terminal-foreground: #CCCCCC;
   --vscode-terminalCursor-foreground: #BFBFBF;
   --vscode-terminal-selectionBackground: #3994BC33;
@@ -194,7 +194,7 @@
     --vscode-scrollbarSlider-background: #646464C0;
     --vscode-scrollbarSlider-hoverBackground: #646464D0;
     --vscode-scrollbarSlider-activeBackground: #646464E0;
-    --vscode-terminal-background: #FAFAFD;
+    --vscode-terminal-background: #FFFFFF;
     --vscode-terminal-foreground: #3B3B3B;
     --vscode-terminalCursor-foreground: #202020;
     --vscode-terminal-selectionBackground: #0069CC26;

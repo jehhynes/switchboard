@@ -108,11 +108,11 @@ describe('the theme copy', () => {
     }
   });
 
-  it("draws the console's terminal on the panel's background, with readable text, selection and cursor, in both schemes", () => {
+  it("draws the console's terminal on the editor's background, with readable text, selection and cursor, in both schemes", () => {
     for (const [scheme, colours] of Object.entries(blocks())) {
       const background = colours.get('--vscode-terminal-background')!;
 
-      expect(background, scheme).toBe(colours.get('--vscode-panel-background'));
+      expect(background, scheme).toBe(colours.get('--vscode-editor-background'));
       expect(contrast(colours.get('--vscode-terminal-foreground')!, background), `text in ${scheme}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(colours.get('--vscode-terminal-foreground')!, colours.get('--vscode-terminal-selectionBackground')!, background), `selected text in ${scheme}`).toBeGreaterThanOrEqual(4.5);
       expect(contrast(colours.get('--vscode-terminalCursor-foreground')!, background), `cursor in ${scheme}`).toBeGreaterThanOrEqual(3);
