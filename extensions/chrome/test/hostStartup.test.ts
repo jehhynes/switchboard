@@ -1,15 +1,15 @@
 import { IframeHostController } from '../src/iframeHostView.js';
 import { describe, expect, it, vi } from 'vitest';
-import { HostStartup, type HostAccess } from '../src/hostStartup.js';
-import { iframeAccess } from '../src/iframe.js';
+import { HostStartup, type HostAccess, type HostRefusal } from '../src/hostStartup.js';
+import { iframeAccess, iframeEnabled, iframeProbe, REASON_MS } from '../src/iframe.js';
 
 describe('host offline shell', () => {
   function rig() {
-    let access: HostAccess = 'enabled', remembered = false;
+    let access: HostAccess | HostRefusal = 'enabled', remembered = false;
     const authority = vi.fn(), shell = vi.fn(), note = vi.fn();
     const startup = new HostStartup({ probe: async () => access, remembered: async () => remembered,
       remember: async (value) => { remembered = value; }, authority, shell, note, leave: vi.fn() });
-    return { startup, authority, shell, note, access: (value: HostAccess) => { access = value; }, remembered: () => remembered };
+    return { startup, authority, shell, note, access: (value: HostAccess | HostRefusal) => { access = value; }, remembered: () => remembered };
   }
   it('remembers live verification and opens only the cached shell offline, then restores authority', async () => {
     const r = rig();
@@ -26,6 +26,14 @@ describe('host offline shell', () => {
     r.access('enabled'); await r.startup.check();
     r.access('refused'); await r.startup.check(); expect(r.remembered()).toBe(false); expect(r.shell).toHaveBeenLastCalledWith(false);
     r.access('offline'); await r.startup.check(); expect(r.shell).toHaveBeenLastCalledWith(false);
+  });
+  it('shows a refusal’s cause, or the general note without one, and forgets trust either way', async () => {
+    const r = rig(); await r.startup.check(); expect(r.remembered()).toBe(true);
+    r.access({ refused: 'Switchboard refused: The page is not served as this name.' }); await r.startup.check();
+    expect(r.note).toHaveBeenLastCalledWith('Switchboard refused: The page is not served as this name.');
+    expect(r.remembered()).toBe(false); expect(r.shell).toHaveBeenLastCalledWith(false); expect(r.authority).toHaveBeenLastCalledWith(false);
+    r.access('refused'); await r.startup.check();
+    expect(r.note).toHaveBeenLastCalledWith('Sign in to Switchboard and enable Embedded browser tabs, then retry.');
   });
   it('clears offline trust before leaving through a settings message, even with a save in flight', async () => {
     let saved = false, finish!: () => void;
@@ -81,5 +89,34 @@ describe('host access probe', () => {
     const read = vi.fn(async (url: string) => new Response(JSON.stringify(url.endsWith('/iframe') && url.includes(':47615') ? { enabled: true, origins: [local] } : { enabled: false })));
     expect(await iframeAccess(read, local, null)).toBe('refused'); expect(read).toHaveBeenCalledTimes(2);
     expect(await iframeAccess(async () => new Response('{"enabled":true,"origins":[]}'), local, null)).toBe('refused');
+  });
+  it('names the cause of a refusal the hub explains, and no cause for another', async () => {
+    const off = { refused: 'Embedded browser tabs is off. Turn it on in Settings › Advanced, then retry.' };
+    expect(await iframeProbe(async () => new Response('{"error":"unauthorized"}', { status: 401 }), origin, origin)).toEqual({ refused: 'This browser is not signed in to Switchboard. Sign in, then retry.' });
+    expect(await iframeProbe(async () => new Response('{"error":"The page is not served as this name."}', { status: 403 }), origin, origin)).toEqual({ refused: 'Switchboard refused: The page is not served as this name.' });
+    expect(await iframeProbe(async () => new Response(JSON.stringify({ error: 'x'.repeat(400) }), { status: 403 }), origin, origin)).toEqual({ refused: `Switchboard refused: ${'x'.repeat(300)}` });
+    for (const body of ['', 'null', '{}', '{"error":""}', '{"error":3}']) expect(await iframeProbe(async () => new Response(body, { status: 403 }), origin, origin)).toBe('refused');
+    expect(await iframeProbe(async () => new Response('{"error":"not found"}', { status: 404 }), origin, origin)).toBe('refused');
+    expect(await iframeProbe(async () => new Response('{"enabled":false}'), origin, origin)).toEqual(off);
+    expect(await iframeProbe(async () => new Response('{"enabled":true}'), origin, origin)).toBe('enabled');
+    const local = 'http://127.0.0.1:4000';
+    const endpoint = vi.fn(async () => new Response(JSON.stringify({ enabled: false, origins: [local] })));
+    expect(await iframeProbe(endpoint, local, null)).toEqual(off); expect(endpoint).toHaveBeenCalledTimes(1);
+    // An origin the endpoint does not name gets no cause, whatever the setting.
+    expect(await iframeProbe(async () => new Response('{"enabled":false,"origins":[]}'), local, null)).toBe('refused');
+    expect(await iframeAccess(async () => new Response('{"error":"unauthorized"}', { status: 401 }), origin, origin)).toBe('refused');
+  });
+  it('does not wait on a 403 body that never ends: not at all without a cause, and for REASON_MS with one', async () => {
+    const stalled = async () => ({ status: 403, ok: false, json: () => new Promise<unknown>(() => {}) }) as Response;
+    expect(await iframeAccess(stalled, origin, origin)).toBe('refused');
+    expect(await iframeEnabled(stalled, origin, origin)).toBe(false);
+    vi.useFakeTimers();
+    try {
+      const probing = iframeProbe(stalled, origin, origin);
+      let settled = false;
+      void probing.then(() => { settled = true; });
+      await vi.advanceTimersByTimeAsync(REASON_MS - 1); expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1); expect(await probing).toBe('refused');
+    } finally { vi.useRealTimers(); }
   });
 });

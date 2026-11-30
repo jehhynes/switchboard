@@ -1,6 +1,6 @@
 import { HostStartup } from './hostStartup.js';
 import { readRoutes, REMOTE_FILE } from './hub.js';
-import { iframeAccess, iframePage } from './iframe.js';
+import { iframePage, iframeProbe } from './iframe.js';
 import { HostFocus } from './hostFocus.js';
 import { consumeSelection } from './iframeSelection.js';
 import { IframeFrames } from './iframeFrames.js';
@@ -59,7 +59,7 @@ void (async () => {
   }
   const saved = `iframe-host:${origin}`;
   startup = new HostStartup({
-    probe: () => iframeAccess((url) => fetch(url, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(3_000) }), origin, routes.origin),
+    probe: () => iframeProbe((url) => fetch(url, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(3_000) }), origin, routes.origin),
     remembered: async () => (await chrome.storage.local.get(saved))[saved] === true,
     remember: async (value) => value ? chrome.storage.local.set({ [saved]: true }) : chrome.storage.local.remove(saved),
     authority: (enabled) => enabled ? controller.allow() : controller.block(),

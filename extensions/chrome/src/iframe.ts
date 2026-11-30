@@ -1,5 +1,6 @@
 import { frameUrl } from './iframeUrl.js';
 import { BROWSER_PORT } from './hub.js';
+import type { HostAccess, HostRefusal } from './hostStartup.js';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/hubRecord';
 export const IFRAME_HOST_PATH = '/iframeHost.html';
 export const IFRAME_EXTENSION_ORIGIN = `chrome-extension://${BROWSER_EXTENSION_ID}`;
@@ -25,25 +26,55 @@ export function iframeTab(url: string | undefined, remote: string | null): { ori
   return null;
 }
 
-/** Local origins are vouched for by the fixed hub endpoint, never by the requesting page's server. */
-export async function iframeAccess(fetchUrl: (url: string) => Promise<Response>, origin: string, remote: string | null): Promise<import('./hostStartup.js').HostAccess> {
+const SIGNED_OUT = 'This browser is not signed in to Switchboard. Sign in, then retry.';
+const DISABLED = 'Embedded browser tabs is off. Turn it on in Settings › Advanced, then retry.';
+export const REASON_MS = 2_000;
+
+/**
+ * Whether the hub lets this origin's host page run, with the cause of a refusal the hub explains: no sign-in (401), its own reason for
+ * refusing the address (403), or the setting off. Local origins are vouched for by the fixed hub endpoint, never by the requesting page's server.
+ */
+export function iframeProbe(fetchUrl: (url: string) => Promise<Response>, origin: string, remote: string | null): Promise<HostAccess | HostRefusal> {
+  return probe(fetchUrl, origin, remote, true);
+}
+
+/** `explain` reads a 403's body for the hub's reason, for at most REASON_MS; without it a refusal's status alone answers, so no caller waits on a body. */
+async function probe(fetchUrl: (url: string) => Promise<Response>, origin: string, remote: string | null, explain: boolean): Promise<HostAccess | HostRefusal> {
   if (iframePage(`${origin}/page/`, remote) !== origin) return 'refused';
-  const read = async (url: string): Promise<{ state: 'ok'; body: unknown } | { state: 'offline' | 'refused' }> => {
+  const read = async (url: string): Promise<{ body: unknown } | 'offline' | 'refused' | HostRefusal> => {
     let response: Response;
-    try { response = await fetchUrl(url); } catch { return { state: 'offline' }; }
-    if ([502, 503, 504].includes(response.status)) return { state: 'offline' };
-    if (!response.ok) return { state: 'refused' };
-    try { return { state: 'ok', body: await response.json() }; } catch { return { state: 'refused' }; }
+    try { response = await fetchUrl(url); } catch { return 'offline'; }
+    if ([502, 503, 504].includes(response.status)) return 'offline';
+    if (response.status === 401) return { refused: SIGNED_OUT };
+    if (response.status === 403) {
+      if (!explain) return 'refused';
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const error = await Promise.race([
+        response.json().then((body: unknown) => (body as { error?: unknown } | null)?.error, () => undefined),
+        new Promise<undefined>((done) => { timer = setTimeout(() => done(undefined), REASON_MS); }),
+      ]);
+      clearTimeout(timer);
+      return typeof error === 'string' && error !== '' ? { refused: `Switchboard refused: ${error.slice(0, 300)}` } : 'refused';
+    }
+    if (!response.ok) return 'refused';
+    try { return { body: await response.json() }; } catch { return 'refused'; }
   };
   if (remote === null) {
     const response = await read(`http://127.0.0.1:${BROWSER_PORT}/iframe`);
-    if (response.state !== 'ok') return response.state;
+    if (typeof response === 'string' || 'refused' in response) return response;
     const state = response.body as { enabled?: unknown; origins?: unknown } | null;
-    if (state?.enabled !== true || !Array.isArray(state.origins) || !state.origins.includes(origin)) return 'refused';
+    if (state === null || !Array.isArray(state.origins) || !state.origins.includes(origin)) return 'refused';
+    if (state.enabled !== true) return state.enabled === false ? { refused: DISABLED } : 'refused';
   }
   const response = await read(`${origin}/v1/browser/iframe`);
-  if (response.state !== 'ok') return response.state;
-  return (response.body as { enabled?: unknown } | null)?.enabled === true ? 'enabled' : 'refused';
+  if (typeof response === 'string' || 'refused' in response) return response;
+  const enabled = (response.body as { enabled?: unknown } | null)?.enabled;
+  return enabled === true ? 'enabled' : enabled === false ? { refused: DISABLED } : 'refused';
+}
+
+export async function iframeAccess(fetchUrl: (url: string) => Promise<Response>, origin: string, remote: string | null): Promise<HostAccess> {
+  const probed = await probe(fetchUrl, origin, remote, false);
+  return typeof probed === 'string' ? probed : 'refused';
 }
 
 export async function iframeEnabled(fetchUrl: (url: string) => Promise<Response>, origin: string, remote: string | null): Promise<boolean> {

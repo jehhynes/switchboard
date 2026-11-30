@@ -1,7 +1,12 @@
 export type HostAccess = 'enabled' | 'offline' | 'refused';
 
+/** A refusal whose cause is known, as the note to show. */
+export interface HostRefusal {
+  refused: string;
+}
+
 export interface HostStartupDeps {
-  probe(): Promise<HostAccess>;
+  probe(): Promise<HostAccess | HostRefusal>;
   remembered(): Promise<boolean>;
   remember(value: boolean): Promise<void>;
   authority(enabled: boolean): void;
@@ -22,7 +27,8 @@ export class HostStartup {
   }
   async #check(): Promise<void> {
     try {
-      const access = await this.deps.probe();
+      const probed = await this.deps.probe();
+      const access = typeof probed === 'string' ? probed : 'refused';
       if (this.#stopped) return;
       this.deps.authority(access === 'enabled');
       if (access === 'enabled') {
@@ -39,7 +45,7 @@ export class HostStartup {
         this.deps.shell(false);
         this.deps.note(access === 'offline'
           ? 'Cannot reach Switchboard. Connect once to verify this hub, then retry.'
-          : 'Sign in to Switchboard and enable Embedded browser tabs, then retry.');
+          : typeof probed === 'string' ? 'Sign in to Switchboard and enable Embedded browser tabs, then retry.' : probed.refused);
       }
     } catch {
       if (this.#stopped) return;
