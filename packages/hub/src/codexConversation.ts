@@ -183,7 +183,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
     if (item['type'] === 'contextCompaction' && recorded > (this.#compacted.get(session.id) ?? 0)) this.#compacted.set(session.id, recorded);
     if (item['type'] === 'userMessage') {
       const content = Array.isArray(item['content']) ? item['content'].map(object) : [];
-      const text = content.filter(c => c['type'] === 'text').map(c => String(c['text'] ?? '')).join('\n').replace(/^(?:\[(?:spoken|expressive)\]\s*)+/, '');
+      const text = content.filter(c => c['type'] === 'text').map(c => String(c['text'] ?? '')).join('\n');
       this.#log(session).message(item['id'], text, time, typeof item['clientId'] === 'string' ? item['clientId'] : null);
     } else if (item['type'] === 'agentMessage' && typeof item['text'] === 'string') {
       this.#log(session).reply(item['id'], item['text'], time);

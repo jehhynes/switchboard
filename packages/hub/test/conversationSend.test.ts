@@ -2,8 +2,8 @@ import { appendFileSync, closeSync, mkdirSync, mkdtempSync, readFileSync, realpa
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, Store, toneSection, toneVersion } from '@switchboard/core';
-import type { ConversationMessage, Interruption, Session as StoredSession } from '@switchboard/core';
+import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, Store } from '@switchboard/core';
+import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
 import { ConversationService, MIC_TIMING_MAX_MS, MIC_TIMING_STEPS, refusal, sessionView, typedText } from '../src/conversation.js';
 import type { ConversationServiceDeps, ConversationVoice } from '../src/conversation.js';
@@ -80,28 +80,27 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(held.writes).toHaveLength(2);
   });
 
-  it('types [spoken] before a message whose reply will be heard, keeps the text without it, and confirms it by its tagged line (architecture.md § Voice)', async () => {
-    const { voice, calls } = fakeVoice({ spoken: true, expressive: true });
-    const { service, held, open, body, view, store } = setupSend(new FakeHeld(), undefined, voice);
+  it('Send_TypedMessageAndSlashCommand_TypedUntagged', async () => {
+    const { voice, calls } = fakeVoice();
+    const { service, held, open, body, store } = setupSend(new FakeHeld(), undefined, voice);
     const mine = open(2);
 
     expect(mine.frames[0]).toMatchObject({ type: 'hello', voice: { enabled: true, here: true, mic: 'off' }, settings: { briefReplies: true } });
-    expect(service.send(body(mine.key, { text: '/x why' }))).toMatchObject({ status: 200, body: { message: { id: 'm-1', text: '/x why', spokenRequested: true } } });
+    expect(service.send(body(mine.key, { text: '/x why' }))).toMatchObject({ status: 200, body: { message: { id: 'm-1', text: '/x why', origin: 'typed' } } });
     await settled(() => expect(store.message('m-1')?.delivery).toBe('sent'));
-    expect(held.writes[0]).toBe('\u001b[200~[spoken] [expressive] \\/x why\u001b[201~');
+    // A typed message's leading slash is escaped, as it is not a command; nothing is put before it.
+    expect(held.writes[0]).toBe('\u001b[200~\\/x why\u001b[201~');
     await service.poll();
-    expect(store.conversation('s2', null, 10).items).toMatchObject([{ id: 'm-1', text: '/x why', transcriptUuid: 'typed-2', spokenRequested: true }]);
+    expect(store.conversation('s2', null, 10).items).toMatchObject([{ id: 'm-1', text: '/x why', transcriptUuid: 'typed-2' }]);
 
-    // A slash command chosen from the list goes untagged.
-    expect(service.send(body(mine.key, { opId: 'op-2', text: '/compact', command: true }))).toMatchObject({ status: 200, body: { message: { spokenRequested: false } } });
+    expect(service.send(body(mine.key, { opId: 'op-2', text: '/compact', command: true }))).toMatchObject({ status: 200, body: { message: { origin: 'typed' } } });
     await settled(() => expect(store.message('m-2')?.delivery).toBe('sent'));
     expect(held.writes[2]).toBe('\u001b[200~/compact\u001b[201~');
-    // A typed message names the window it came from, which can take the voice back to this computer.
-    expect(calls.filter((call) => call.startsWith('spokenFor'))).toEqual([`spokenFor s2 false ${mine.key}`, `spokenFor s2 true ${mine.key}`]);
+    expect(calls).not.toContain('update');
   });
 
   it('gives the fragments log a dictated message the transcript confirmed before its typing ended', async () => {
-    const { voice, calls } = fakeVoice({ spoken: false, expressive: false });
+    const { voice, calls } = fakeVoice();
     const held = new FakeHeld();
     const pieces = [{ text: 'fix the build', score: null, f0: null, dropped: false }];
     let dictatedId = '';
@@ -130,7 +129,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   });
 
   it('logs one timing line per typed message, with the voice\'s steps for a dictated one', async () => {
-    const { voice, calls } = fakeVoice({ spoken: false, expressive: false });
+    const { voice, calls } = fakeVoice();
     const held = new FakeHeld();
     const pieces = [{ text: 'fix the build', score: null, f0: null, dropped: false }];
     let dictatedId = '';
@@ -170,7 +169,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   });
 
   it('types a draft that holds dictation as a [voice] message with its pieces, and the voice\'s turns and [partial] parts with their tags (architecture.md § Dictation)', async () => {
-    const { voice, calls } = fakeVoice({ spoken: true, expressive: false });
+    const { voice, calls } = fakeVoice();
     const pieces = [{ text: 'fix the build', score: null, f0: null, dropped: false }];
     let held = pieces as typeof pieces | null;
 
@@ -179,7 +178,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const taken = held;
 
       held = null;
-      return taken === null ? null : { pieces: taken, interrupted: null };
+      return taken;
     };
     voice.delivered = (message) => void calls.push(`delivered ${message.id} ${message.delivery}`);
 
@@ -187,22 +186,22 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const mine = open(2);
 
     // The send says which pieces its text holds (`heard`) and orders itself after the composer's updates (`composerSeq`).
-    expect(service.send(body(mine.key, { text: 'Fix the build, please', heard: 7, composerSeq: 3 }))).toMatchObject({ status: 200, body: { message: { id: 'm-1', origin: 'voice', pieces, spokenRequested: true } } });
+    expect(service.send(body(mine.key, { text: 'Fix the build, please', heard: 7, composerSeq: 3 }))).toMatchObject({ status: 200, body: { message: { id: 'm-1', origin: 'voice', pieces } } });
     expect(calls).toContain(`take ${mine.key} 7 3`);
     await settled(() => expect(store.message('m-1')?.delivery).toBe('sent'));
-    expect(holder.writes[0]).toBe('\u001b[200~[spoken] [voice] Fix the build, please\u001b[201~');
+    expect(holder.writes[0]).toBe('\u001b[200~[voice] Fix the build, please\u001b[201~');
     expect(calls).toContain('delivered m-1 sent');
 
-    // The voice's own turn, and a [partial] part, which never asks for a spoken reply.
-    expect(service.dictate(mine.key, 's2', 'and the tests', pieces, true)).toMatchObject({ message: { id: 'm-3', origin: 'voice', partial: true, spokenRequested: false } });
+    // The voice's own turn, and a [partial] part.
+    expect(service.dictate(mine.key, 's2', 'and the tests', pieces, true)).toMatchObject({ message: { id: 'm-3', origin: 'voice', partial: true } });
     await settled(() => expect(store.message('m-3')?.delivery).toBe('sent'));
     expect(holder.writes.at(-2)).toBe('\u001b[200~[voice] [partial] and the tests\u001b[201~');
     const sent = service.dictate(mine.key, 's2', 'too', pieces, false);
 
-    expect(sent).toMatchObject({ message: { origin: 'voice', spokenRequested: true } });
+    expect(sent).toMatchObject({ message: { origin: 'voice' } });
     // The queue types in order, so this, the last message, settling means none is still typing when the test's folder is removed.
     await settled(() => expect(store.message((sent as { message: { id: string } }).message.id)?.delivery).toBe('sent'));
-    expect(holder.writes).toContain('\u001b[200~[spoken] [voice] too\u001b[201~');
+    expect(holder.writes).toContain('\u001b[200~[voice] too\u001b[201~');
 
     // Refused for another session than the window's, before anything is stored, with a refused message to the window only.
     expect(service.dictate(mine.key, 's3', 'hello', pieces, false)).toEqual({ refused: "The voice's session is no longer this window's." });
@@ -214,10 +213,10 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   });
 
   it("takes the window's draft only with a message it accepts: never for a refusal, a repeat, a card's answers or a bad number, and a slash command goes untagged (architecture.md § Dictation)", async () => {
-    const { voice, calls } = fakeVoice({ spoken: false, expressive: false });
+    const { voice, calls } = fakeVoice();
     const pieces = [{ text: 'compact it', score: null, f0: null, dropped: false }];
 
-    voice.take = (key, sessionId, heard, seq) => (calls.push(`take ${key} ${sessionId} ${heard} ${seq}`), { pieces, interrupted: null });
+    voice.take = (key, sessionId, heard, seq) => (calls.push(`take ${key} ${sessionId} ${heard} ${seq}`), pieces);
 
     const { service, held: holder, open, body, store } = setupSend(new FakeHeld(), undefined, voice);
     const mine = open(2);
@@ -275,64 +274,15 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(timed).toHaveLength(1);
   });
 
-  it('types a dictated message that spoke over a reply with its interruption note after the tags, stores the reply, and retypes it the same (architecture.md § Voice check and barge-in)', async () => {
-    const { voice } = fakeVoice({ spoken: true, expressive: false });
-    const pieces = [{ text: 'hold on', score: 0.9, f0: 110, dropped: false }];
-    const interrupted = { replyId: 'r1', said: 'The session token', rest: 'is refreshed in two places.' };
-    let held: Interruption | null = interrupted;
-
-    voice.take = () => {
-      const taken = held;
-
-      held = null;
-      return { pieces, interrupted: taken };
-    };
-
-    const { service, held: holder, open, body, view, store } = setupSend(new FakeHeld(), undefined, voice);
-    const mine = open(2);
-
-    expect(service.send(body(mine.key, { text: 'hold on' }))).toMatchObject({ status: 200, body: { message: { id: 'm-1', origin: 'voice', interrupted } } });
-    await settled(() => expect(store.message('m-1')?.delivery).toBe('sent'));
-    expect(holder.writes[0]).toBe('\u001b[200~[spoken] [voice] [heard all of your reply but: "is refreshed in two places."] hold on\u001b[201~');
-    expect(store.message('m-1')).toMatchObject({ text: 'hold on', interrupted });
-    expect(typedText(store.message('m-1')!, false, true)).toBe('[spoken] [voice] [heard all of your reply but: "is refreshed in two places."] hold on');
-
-    // The voice's own turn names the reply it spoke over; a [partial] part never does.
-    const part = service.dictate(mine.key, 's2', 'wait', pieces, true, interrupted);
-
-    expect(part).toMatchObject({ message: { partial: true } });
-    expect(part).not.toHaveProperty('message.interrupted');
-    expect(service.dictate(mine.key, 's2', 'stop', pieces, false, { replyId: 'r2', said: '', rest: 'Done.' })).toMatchObject({ message: { interrupted: { replyId: 'r2' } } });
-    await settled(() => expect(holder.writes.some((write) => write.includes('[voice] [interrupted your reply before its first words] stop'))).toBe(true));
-    // A typed message holds no dictation, and so names no reply.
-    voice.take = () => null;
-    held = interrupted;
-    const typed = service.send(body(mine.key, { text: 'typed', opId: 'o-typed' }));
-
-    expect(typed).toMatchObject({ status: 200, body: { message: { origin: 'typed', text: 'typed' } } });
-    expect(typed).not.toHaveProperty('body.message.interrupted');
-    expect(held).toEqual(interrupted);
-    // The last message settling means none is still typing when the test's folder is removed.
-    await settled(() => expect(store.message((typed.body as { message: { id: string } }).message.id)?.delivery).toBe('sent'));
-  });
-
-  it('runs the voice commands for the window only: Stop speaking, Spoken replies, Replay and the mic, with their refusals', () => {
+  it('VoiceCommand_MicAndComposer_ReachVoiceForTheWindowOnly', () => {
     const { voice, calls } = fakeVoice();
-    const { service, open, view } = setupSend(new FakeHeld(), undefined, voice);
+    const { service, open } = setupSend(new FakeHeld(), undefined, voice);
     const mine = open(2);
     const theirs = open(3);
     const command = (name: Parameters<typeof service.voiceCommand>[0], patch: Record<string, unknown> = {}, window = mine.key) => service.voiceCommand(name, { window, scopeGen: 1, opId: 'o', ...patch });
 
-    expect(command('stop-speaking', {}, 'forged')).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
-    expect(command('stop-speaking', { scopeGen: 0 })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
-    expect(command('stop-speaking')).toEqual({ status: 409, body: { error: "Voice is not on this page's session. Select the mic to use it here." } });
-    expect(command('speak-replies', { on: false })).toEqual({ status: 200, body: { on: false } });
-    // Spoken replies are the hub's: Settings turns them on at any scope, but not from a page the hub does not know.
-    expect(command('speak-replies', { on: true, scopeGen: -1 })).toEqual({ status: 200, body: { on: true } });
-    expect(command('speak-replies', { on: true }, 'forged')).toMatchObject({ status: 403 });
-    expect(calls.filter((call) => call.startsWith('speak-replies'))).toEqual(['speak-replies false', 'speak-replies true']);
-    expect(command('speak-replies')).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, on}.' } });
-    expect(command('replay', { replyId: 'r-1' })).toEqual({ status: 200, body: { done: true } });
+    expect(command('mic', { on: true }, 'forged')).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
+    expect(command('mic', { on: true, scopeGen: 0 })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
     // The mic and the composer reach the voice; a hub with no mic says so.
     expect(command('mic', { on: true })).toEqual({ status: 409, body: { error: 'This hub has no voice.' } });
     voice.mic = (key, on) => (key === mine.key ? (calls.push(`mic ${on}`), null) : 'Voice is off (voice.enabled).');
@@ -340,6 +290,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(command('mic', { on: true })).toEqual({ status: 200, body: { on: true } });
     expect(command('mic', { on: true }, theirs.key)).toEqual({ status: 409, body: { error: 'Voice is off (voice.enabled).' } });
     expect(command('mic')).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, on}.' } });
+    expect(service.voiceCommand('mic', { window: mine.key, scopeGen: 1, on: true })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, on}.' } });
     expect(command('composer', { focused: true, draft: 'fix' })).toEqual({ status: 200, body: { done: true } });
     expect(calls.slice(-2)).toEqual(['mic true', 'composer true fix']);
     // The web page's composer keeps dictation listening while it has the focus; anything but a boolean is refused.
@@ -351,10 +302,6 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     for (const bad of [{ listen: 'yes' }, { draft: 3 }, { draft: 'x'.repeat(10_001) }, { seq: -1 }, { seq: 1.5 }, { seq: '2' }]) {
       expect(command('composer', { focused: true, draft: 'fix', ...bad })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, focused, draft?, listen?, seq?, heard?}.' } });
     }
-    expect(command('replay', { replyId: 'r-x' })).toEqual({ status: 403, body: { error: 'That reply is not in the session this page shows, so it was not read again.' } });
-    expect(command('replay')).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, replyId}.' } });
-    expect(service.voiceCommand('stop-speaking', { window: mine.key, scopeGen: 1 })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId}.' } });
-    expect(calls).toContain('speak-replies false');
     // Selecting a conversation tells the voice, which moves at once when the window has the focus.
     expect(service.select({ window: mine.key, scopeGen: 1, opId: 'sel', workItemId: 2 }).status).toBe(200);
     expect(calls).toContain(`selected ${mine.key}`);
@@ -363,30 +310,25 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const plain = setupSend();
     const key = plain.open(2).key;
 
-    expect(plain.service.voiceCommand('stop-speaking', { window: key, scopeGen: plain.scopes.scope(key)!.scopeGen, opId: 'o' })).toEqual({ status: 404, body: { error: 'This hub has no voice.' } });
+    expect(plain.service.voiceCommand('mic', { window: key, scopeGen: plain.scopes.scope(key)!.scopeGen, opId: 'o', on: true })).toEqual({ status: 404, body: { error: 'This hub has no voice.' } });
   });
 
-  it('tells the voice of each reply, sends a reply again when its speech changed, and sends voice events to one window', async () => {
+  it('ReplyAdded_PrimaryResponse_SentToWindowsAndVoice', async () => {
     const { voice, calls } = fakeVoice();
-    const { service, open, view, store } = setupSend(new FakeHeld(), undefined, voice);
+    const { service, open } = setupSend(new FakeHeld(), undefined, voice);
     const mine = open(2);
     const theirs = open(3);
 
-    writeFileSync(join(dir, 'projects', projectSlug('D:/w12'), 'n2.jsonl'), `${JSON.stringify({ type: 'assistant', uuid: 'a1', timestamp: new Date(NOW).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: '[speak]Done.[/speak] More.' }] } })}\n`);
+    writeFileSync(join(dir, 'projects', projectSlug('D:/w12'), 'n2.jsonl'), `${JSON.stringify({ type: 'assistant', uuid: 'a1', timestamp: new Date(NOW).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: 'Done.\n[details]\nMore.' }] } })}\n`);
     await service.poll();
-    expect(calls).toContain('reply Done. More.');
-
-    const reply = store.conversation('s2', null, 10).items[0]!;
-
+    expect(calls).toContain('reply Done.\n\nMore.');
+    expect(mine.frames.filter((frame) => frame.type === 'reply').at(-1)).toMatchObject({ reply: { primaryResponse: 'Done.' } });
+    // A page of an earlier build, still open across the upgrade, reads the same reply from the fields it knows.
     expect(mine.frames.filter((frame) => frame.type === 'reply').at(-1)).toMatchObject({ reply: { speak: 'Done.', tone: null, spoken: { state: 'none', atMs: null, saidChars: null } } });
-    expect(mine.frames.filter((frame) => frame.type === 'reply').at(-1)!['reply']).not.toHaveProperty('spokenState');
-    store.updateReply(reply.id, { spokenState: 'playing', spokenAtMs: 0, saidChars: 0 });
-    service.replyUpdated(reply.id);
-    service.replyUpdated('gone');
-    expect(mine.frames.filter((frame) => frame.type === 'reply').at(-1)).toMatchObject({ reply: { id: reply.id, spoken: { state: 'playing', atMs: 0 } } });
-    service.notify(mine.key, 'progress', { replyId: reply.id, chars: 3, atMs: 150 });
-    expect(mine.frames.at(-1)).toMatchObject({ type: 'progress', replyId: reply.id, chars: 3, atMs: 150 });
-    expect(theirs.frames.some((frame) => frame.type === 'progress' || JSON.stringify(frame).includes('Done.'))).toBe(false);
+    // Voice events go to the one window named.
+    service.notify(mine.key, 'voice', { voice: { enabled: true } });
+    expect(mine.frames.at(-1)).toMatchObject({ type: 'voice' });
+    expect(theirs.frames.some((frame) => frame.type === 'voice' && frame !== theirs.frames[0]) || theirs.frames.some((frame) => JSON.stringify(frame).includes('Done.'))).toBe(false);
   });
 
   it('refuses a malformed command, another window, a forged session, a stale scope, an empty or long text, and a session that cannot take it', async () => {
@@ -557,12 +499,12 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     ]);
   });
 
-  it('settles a spoken message a stopped hub left open by the text it typed, tags included', async () => {
+  it('settles a dictated message a stopped hub left open by the text it typed, tags included', async () => {
     const { voice } = fakeVoice();
     const { store, make, held, scopes, view } = setupSend(new FakeHeld(), undefined, voice);
 
-    store.addMessage({ id: 'm-spoken', sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed', text: 'half typed', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'op-s', pastedAt: NOW, launch: 'launch-1', spokenRequested: true });
-    held.box = '[spoken] [expressive] half typed';
+    store.addMessage({ id: 'm-spoken', sessionId: 's2', workItemId: 2, at: NOW, origin: 'voice', text: 'half typed', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'op-s', pastedAt: NOW, launch: 'launch-1', pieces: [{ text: 'half typed', score: null, f0: null, dropped: false }] });
+    held.box = '[voice] half typed';
 
     const service = make();
 

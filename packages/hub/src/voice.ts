@@ -2,53 +2,37 @@ import type { LogLevel } from '@switchboard/core';
 import { seconds } from '@switchboard/core';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ConversationMessage, ConversationReply, Interruption, Persona, Piece, Session, SpokenState, ViewSettings, VoiceSettings } from '@switchboard/core';
-import { PERMISSION_PROMPT, QUESTION_CARD, START_PROMPT } from '@switchboard/core/group';
-import { speechPart, spokenText, stripQuestionMarkup } from '@switchboard/conversation';
+import type { ConversationMessage, ConversationReply, Piece, ViewSettings, VoiceSettings } from '@switchboard/core';
 import type { HeardTag } from '@switchboard/conversation';
 import { ENROLL_SECONDS } from '@switchboard/voice';
-import type { AlertCause, AlertOutcome, AwayReason, EnrollmentState, HubMessage, MicState, UtteranceTiming, VoiceDevice, VoiceMessage, VoiceTarget } from '@switchboard/voice';
+import type { AwayReason, EnrollmentState, HubMessage, MicState, UtteranceTiming, VoiceDevice, VoiceMessage, VoiceTarget } from '@switchboard/voice';
 import type { VoiceConnection } from './voiceLink.js';
-import { REPLY_NOT_SHOWN } from './windows.js';
 import type { WindowScope } from './windows.js';
 
-/** A window's voice state (architecture.md § Voice): only whether the voice is here and what its own session's speech is doing. */
+/** A window's voice state (architecture.md § Voice): only whether the voice is here and what its mic is doing. */
 export interface VoiceView {
   enabled: boolean;
   /** This window's selected conversation's session is the voice target; a window never learns where else the voice is. */
   here: boolean;
   /** What capture is doing for this window: `off` in a window that is not here (architecture.md § Dictation). */
   mic: MicState;
-  /** The reply of this window's session playing now, or null. */
-  speaking: string | null;
-  speakReplies: boolean;
-  /** Why capture cannot run, while the mic is `unavailable` here; playback and speech errors are the voice's, which the list's notes show. */
+  /** Why capture cannot run, while the mic is `unavailable` here. */
   error: string | null;
-  /**
-   * Only while the voice is here and its capture cancels no echo: why, such as "no echo cancellation on Remote Audio". Listening then pauses
-   * while the voice plays, and talking over a reply does not stop it (architecture.md § Dictation).
-   */
-  halfDuplex?: string;
   /** Where speech recognition runs, here once the recogniser loaded, else null (architecture.md § Dictation). */
   recognizer: 'gpu' | 'cpu' | null;
-  /** Only while the voice is here and a room hold runs: dictated turns stay in the composer (architecture.md § Voice check and barge-in). */
+  /** Only while the voice is here and a room hold runs: dictated turns stay in the composer (architecture.md § Voice check). */
   roomHold?: true;
   /**
-   * Only in a window or page on this computer while the voice is here and no device has it, after the phone left: nothing plays or listens
-   * until the mic or a typed message takes it back (PRD R119).
+   * Only in a window or page on this computer while the voice is here and no device has it, after the phone left: nothing listens until the
+   * mic takes it back (PRD R119).
    */
   deviceOff?: true;
-  /** Only while the voice is here and its capture cancels no echo but listens anyway: why, such as "echo check: no echo detected"; talking over a reply then stops it. */
-  fullDuplex?: string;
 }
 
-/** Why the voice process turned the mic off, as the hub's log says it. */
 /** Voice target changes within this time of the line that named one merge into one line at its end. */
 export const TARGET_LOG_MS = 10_000;
 /** Why the voice target changed, as the hub log says it. */
 const TARGET_REASON: Record<string, string> = { focus: 'focused window', 'talk-here': 'chosen on a page', gone: 'its session is gone or away' };
-const ALERT_CAUSE: Record<AlertCause, string> = { 'turn-finished': 'its turn finished', question: 'it asks a question', permission: 'it asks for permission' };
-const ALERT_OUTCOME: Record<AlertOutcome, string> = { announced: 'read out', unanswered: 'no spoken answer to', declined: 'you declined', cancelled: 'cancelled' };
 type TargetLogged = { sessionId: string | null; at: number; changes: number; latest: { sessionId: string | null; reason: string } | null };
 const MIC_OFF_TEXT: Record<AwayReason, string> = { locked: 'computer locked', asleep: 'computer going to sleep', disconnected: 'session disconnected' };
 
@@ -72,12 +56,8 @@ interface Composer {
   draft: string;
   /** The pieces dictated into the draft since it was last sent or emptied; empty while it holds no dictation. */
   pieces: Piece[];
-  /** The reply the dictation in the draft spoke over, which the message that sends it names; null with none. */
-  interrupted: Interruption | null;
   /** A room hold kept a spoken turn in the draft: no turn's end or `[partial]` sends it until the operator sends or empties it. */
   held: boolean;
-  /** The number of the last piece joined when `interrupted` was set, so a send that takes only earlier pieces leaves it with the later ones. */
-  interruptedPiece: number;
   /** The highest `seq` of a `composer` that set the focus, so an older one, arriving later, leaves the focus alone. */
   seq: number;
   /** The highest `seq` of a `composer` that set the draft or of a `send` that took it, so an older draft, arriving later, is ignored. */
@@ -88,7 +68,7 @@ interface Composer {
 const joinText = (draft: string, text: string): string => (draft === '' || /\s$/.test(draft) ? `${draft}${text}` : `${draft} ${text}`);
 
 /**
- * Voiceprint enrolment as Settings' Dictation page shows it (architecture.md § Voice check and barge-in): `idle` before any this run, `starting`
+ * Voiceprint enrolment as Settings' Dictation page shows it (architecture.md § Voice check): `idle` before any this run, `starting`
  * while the voice process starts, `recording` until `endsAt`, then how it ended; `enrolledAt` when the saved voiceprint was made, or null.
  */
 export interface EnrollmentView {
@@ -129,99 +109,10 @@ export const VOICE_LINGER_MS = 10 * 60_000;
 export const VOICE_RESTART_MS = 60_000;
 /** The mic codicon in codicon.ttf, which marks the voice target's list row while the mic is on (architecture.md § Voice). */
 export const VOICE_GLYPH = '\u{ec12}';
-/** The speaker codicon (`unmute`), which marks the voice target's row while the mic is off and Spoken replies on: the voice speaks there, but nothing listens. */
-export const SPEAKER_GLYPH = '\u{eb75}';
 
-/**
- * What the voice reads of a reply's primary response: without its question markup, as the view shows it, up to its first list, table, code block,
- * heading, quote or rule (`speechPart`).
- */
-export function speechOf(speak: string): string {
-  return speechPart(stripQuestionMarkup(speak));
-}
-
-/**
- * The voice target's row mark, with where the voice is in its tooltip: the mic while the mic is on, else the speaker while Spoken replies is on,
- * else none, since the voice neither listens nor speaks there.
- */
-export function voiceMark(micLive: boolean, speakReplies: boolean, onPhone: boolean): { glyph: string; title: string } | null {
-  const where = onPhone ? 'Voice is on a paired device for this session' : 'Voice is set to this session';
-
-  if (micLive) {
-    return { glyph: VOICE_GLYPH, title: `${where}. Mic on. Spoken replies ${speakReplies ? 'on' : 'off'}.` };
-  }
-
-  return speakReplies ? { glyph: SPEAKER_GLYPH, title: `${where}. Mic off. Spoken replies on.` } : null;
-}
-/** How long after a session's change an alert for it is sent, so the transcript has given the turn's last reply and a passing state is not called out. */
-export const ALERT_DELAY_MS = 1_500;
-/** The longest detail an alert reads, cut at a sentence. */
-export const ALERT_DETAIL_MAX = 400;
-
-/** What a live session is doing, as spoken alerts read it (architecture.md § Spoken alerts). */
-export type AlertKind = 'running' | 'idle' | 'question' | 'permission' | 'other';
-
-/** A live `full` session's kind, for its alert transitions. */
-export interface AlertSession {
-  sessionId: string;
-  workItemId: number;
-  kind: AlertKind;
-}
-
-/** A session's kind: in a turn, idle after one, waiting on a question (a menu or an unanswered question card) or a permission prompt, or else. */
-export function alertKind(session: Pick<Session, 'state' | 'stateDetail'>): AlertKind {
-  switch (session.state) {
-    case 'starting':
-    case 'running':
-      return 'running';
-    case 'idle':
-      return session.stateDetail === QUESTION_CARD ? 'question' : 'idle';
-    case 'waiting':
-      return session.stateDetail === PERMISSION_PROMPT ? 'permission' : session.stateDetail === START_PROMPT ? 'other' : 'question';
-    default:
-      return 'other';
-  }
-}
-
-/**
- * What an answered alert reads: a permission prompt or a question menu waits in the session's terminal, which the hub cannot read; otherwise the
- * latest reply's primary response, else its text, else the latest state, as speech without Markdown, cut at a sentence to `ALERT_DETAIL_MAX`.
- */
-export function alertDetail(cause: AlertCause, inTerminal: boolean, reply: { speak: string | null; opening: string } | null, state: string | null, questions: { count: number; first: string } | null = null): string {
-  const base = alertText(cause, inTerminal, reply, state);
-
-  // A session idle on open questions reads its passage, then how many questions it has and the current one only (design § 7).
-  return questions === null || questions.count === 0 || cause === 'permission' || inTerminal ? base : `${base} It has ${questions.count === 1 ? 'one question' : `${questions.count} questions`}; ${questions.count === 1 ? 'it is' : 'the first'}: ${questions.first}`;
-}
-
-function alertText(cause: AlertCause, inTerminal: boolean, reply: { speak: string | null; opening: string } | null, state: string | null): string {
-  if (cause === 'permission') {
-    return 'It is waiting for your permission in its terminal.';
-  }
-
-  if (cause === 'question' && inTerminal) {
-    return 'It is waiting for your answer in its terminal.';
-  }
-
-  // The part of the primary response the voice would read, else the reply's text, else the state.
-  const primary = reply?.speak == null ? '' : speechOf(reply.speak);
-  const opening = reply === null ? '' : stripQuestionMarkup(reply.opening).trim();
-  const text = spokenText(primary !== '' ? primary : opening !== '' ? opening : (state ?? ''))
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  if (text === '') {
-    return cause === 'question' ? 'It is waiting for your answer.' : 'It has no reply to read.';
-  }
-
-  if (text.length <= ALERT_DETAIL_MAX) {
-    return text;
-  }
-
-  const head = text.slice(0, ALERT_DETAIL_MAX);
-  const sentence = Math.max(head.lastIndexOf('. '), head.lastIndexOf('? '), head.lastIndexOf('! '));
-
-  return sentence >= ALERT_DETAIL_MAX / 4 ? head.slice(0, sentence + 1) : `${head.slice(0, head.lastIndexOf(' ') > 0 ? head.lastIndexOf(' ') : ALERT_DETAIL_MAX)}…`;
+/** The voice target's row mark, with where the voice is in its tooltip: the mic while the mic is on, else none, since nothing listens there. */
+export function voiceMark(micLive: boolean, onPhone: boolean): { glyph: string; title: string } | null {
+  return micLive ? { glyph: VOICE_GLYPH, title: `${onPhone ? 'Voice is on a paired device for this session' : 'Voice is set to this session'}. Mic on.` } : null;
 }
 
 export interface VoiceControlDeps {
@@ -229,34 +120,19 @@ export interface VoiceControlDeps {
   settings(): VoiceSettings;
   /** The settings windows and pages read, sent to each when the settings are reloaded; `briefReplies` alone when left out. */
   viewSettings?(): ViewSettings;
-  store: {
-    reply(id: string): ConversationReply | null;
-    updateReply(id: string, patch: Partial<Pick<ConversationReply, 'spokenState' | 'spokenAtMs' | 'saidChars'>>): void;
-    message(id: string): { spokenRequested?: boolean } | null;
-    markSeen(sessionId: string, ids: string[], at: number): unknown;
-  };
   /** The connected windows' keys and scopes. */
   windows: { keys(): string[]; scope(key: string): WindowScope | null };
   /** The key of the focused window, or null. */
   focusedWindow(): string | null;
-  /** Whether the session is a live, observed Code Mode session (`full`), the only kind the voice speaks for. */
+  /** Whether the session is a live, observed Code Mode session (`full`), the only kind the voice dictates to. */
   full(sessionId: string): boolean;
   /** A session's work item and folder, for a target carried over a hub restart; null for one the store does not have. */
   session?(sessionId: string): { workItemId: number; cwd: string | null } | null;
-  /** The session's persona, whose voice, style and personality its replies are spoken with; null for the settings' (architecture.md § Personas). */
-  persona?(sessionId: string): Persona | null;
-  /** A spoken alert's title, its work item's, and the detail an answer reads (`alertDetail`); null for a session the store does not have. */
-  alertText?(sessionId: string, cause: AlertCause): { title: string; detail: string } | null;
   /**
-   * The current question of a reply's open card as speech (design § 7), offered after the reply's passage: its speak item's ID,
-   * `card:<reply ID>#<slug>`, and text; null when the reply has no open question.
-   */
-  cardSpeech?(sessionId: string, replyId: string): { id: string; text: string } | null;
-  /**
-   * Applies a whole utterance to the session's open card when it matches the card grammar (design § 7): what to say back, or null for ordinary
+   * Applies a whole utterance to the session's open card when it matches the card grammar (design § 7): true when it did, false for ordinary
    * dictation, which is sent as a message.
    */
-  cardUtterance?(key: string, sessionId: string, text: string): { say: string } | null;
+  cardUtterance?(key: string, sessionId: string, text: string): boolean;
   /** Whether the session is in a turn, when a long dictated message goes in `[partial]` parts. */
   busy?(sessionId: string): boolean;
   /** The text of the session's latest reply, which the turn model reads; null with none. */
@@ -267,13 +143,11 @@ export interface VoiceControlDeps {
    * Types dictated text into the window's selected conversation's session as a `[voice]` message, or a `[partial]` part (architecture.md
    * § Dictation): the message, or why it was refused.
    */
-  dictate?(key: string, sessionId: string, text: string, pieces: Piece[], partial: boolean, interrupted?: Interruption | null): { message: ConversationMessage } | { refused: string };
+  dictate?(key: string, sessionId: string, text: string, pieces: Piece[], partial: boolean): { message: ConversationMessage } | { refused: string };
   /** When the saved voiceprint was made, from `<home>/voice/voiceprint.json`, or null. */
   enrolledAt?(): string | null;
   /** Where the fragments log goes, `<home>/voice`; none when left out. */
   fragmentsDir?: string;
-  /** A reply's speech changed; the windows showing its session get it again. */
-  replyChanged(replyId: string): void;
   /** Sends a window's stream an event. */
   notify(key: string, type: string, payload: Record<string, unknown>): void;
   /** The voice target or the voice's problem changed, so the page's list and header are sent again. */
@@ -284,28 +158,22 @@ export interface VoiceControlDeps {
   clearTimer?(timer: unknown): void;
   every?(run: () => void, ms: number): { stop(): void };
   /** The voice socket of the paired phone that holds it (architecture.md § Remote access, Voice on a phone); without it the voice stays on this computer. */
-  phone?: { send(message: Record<string, unknown>): boolean; sendBinary(data: Buffer): boolean; close(reason: string): void };
+  phone?: { send(message: Record<string, unknown>): boolean; close(reason: string): void };
   /** Whether a page reported that it has the focus and is visible. */
   pageFocused?(key: string): boolean;
   /** Whether a page key is a paired device's page, which never takes the voice to this computer. */
   remotePage?(key: string): boolean;
-  /** The session's latest replies that came at or after `since`, for a hub that took over to offer those neither hub offered. */
-  repliesSince?(sessionId: string, since: number): ConversationReply[];
 }
 
-/** The first byte of a binary frame the hub sends the phone: a playback's 24 kHz PCM, after its playback number (Voice on a phone). */
-export const PHONE_PCM_FRAME = 1;
 /** The first byte of a binary frame the phone sends: its microphone's 16 kHz PCM (Voice on a phone). */
 export const PHONE_MIC_FRAME = 2;
-/** Why a paired device's page cannot turn on this computer's microphone. */
 /** Why a voice command for the page's session is refused while the voice is on another session or on none. */
 export const VOICE_NOT_HERE = "Voice is not on this page's session. Select the mic to use it here.";
 /** Why a voice command is refused while voice is off in Settings. */
 export const VOICE_IS_OFF = 'Voice is off. Turn it on in Settings on the computer that runs Switchboard.';
 /** Why a voice command is refused for a page that shows no session. */
 export const NO_SESSION_SHOWN = 'This page shows no session to use voice with.';
-/** Why Replay is refused while the voice process is not running. */
-export const VOICE_NOT_RUNNING = 'The voice process is not running, so the reply was not read again.';
+/** Why a paired device's page cannot turn on this computer's microphone. */
 export const PHONE_MIC_HERE = 'Select Voice on this device before turning on the mic.';
 /** How long a hub that took over waits for the phone that had the voice to take it back, before the voice is off (architecture.md § Hub lifecycle). */
 export const PHONE_RESUME_MS = 30_000;
@@ -314,27 +182,19 @@ export const NOT_RESUMED = 'Voice did not resume after Switchboard restarted. Se
 
 /**
  * The voice's state a restarting hub hands to the hub that takes over, in `hub-handover.json` (architecture.md § Hub lifecycle): the device and
- * the paired device's sign-in (`phoneHash`) that holds it, the target, Spoken replies and the mic, so the restart changes none of them.
+ * the paired device's sign-in (`phoneHash`) that holds it, the target and the mic, so the restart changes none of them.
  */
 export interface VoiceHandover {
   device: VoiceDevice;
   phoneHash: string | null;
   target: { gen: number; sessionId: string | null };
-  speakReplies: boolean;
   micOn: boolean;
   mic: MicState;
   phoneCapture: boolean;
   phoneBusy: boolean;
-  /** When it was handed over: a reply that came after it was offered by neither hub, so the hub that takes over offers it. */
-  at: number;
-  /** The replies that asked to be heard and waited for the voice, which the hub that takes over offers. */
-  held: string[];
   /** With no device: whether the phone was lost rather than left by the operator (`VoiceControl.phoneLost`); absent from an older hub's. */
   phoneLost?: boolean;
 }
-
-/** How long before the handover a reply may have come and still not been offered by the hub that handed over, which saw it too late. */
-const HANDOVER_REPLY_MARGIN_MS = 60_000;
 
 /** A handed-over voice state read from the handover file, or null for anything malformed. */
 export function parseVoiceHandover(raw: unknown): VoiceHandover | null {
@@ -355,14 +215,10 @@ export function parseVoiceHandover(raw: unknown): VoiceHandover | null {
     typeof target['gen'] !== 'number' ||
     !Number.isSafeInteger(target['gen']) ||
     (target['sessionId'] !== null && typeof target['sessionId'] !== 'string') ||
-    typeof one['speakReplies'] !== 'boolean' ||
     typeof one['micOn'] !== 'boolean' ||
     typeof one['mic'] !== 'string' ||
     typeof one['phoneCapture'] !== 'boolean' ||
-    typeof one['phoneBusy'] !== 'boolean' ||
-    typeof one['at'] !== 'number' ||
-    !Array.isArray(one['held']) ||
-    !(one['held'] as unknown[]).every((id) => typeof id === 'string')
+    typeof one['phoneBusy'] !== 'boolean'
   ) {
     return null;
   }
@@ -371,49 +227,28 @@ export function parseVoiceHandover(raw: unknown): VoiceHandover | null {
     device,
     phoneHash: hash,
     target: { gen: target['gen'], sessionId: target['sessionId'] as string | null },
-    speakReplies: one['speakReplies'],
     micOn: one['micOn'],
     mic: one['mic'] as MicState,
     phoneCapture: one['phoneCapture'],
     phoneBusy: one['phoneBusy'],
-    at: one['at'],
-    held: one['held'] as string[],
     ...(one['phoneLost'] === true ? { phoneLost: true } : {}),
   };
 }
 
-interface Offered {
-  gen: number;
-  sessionId: string;
-  /** The voice it was offered in, for the log. */
-  voice: string;
-  /** How far it played, from its last progress or speech report, for the log. */
-  atMs: number | null;
-  said: number | null;
-}
-
-const FINAL: ReadonlySet<SpokenState> = new Set(['played', 'interrupted', 'skipped', 'stopped-moved', 'failed']);
-
 /**
  * The hub's side of voice (architecture.md § Voice): it starts the voice process on demand and supervises it through `VoiceLink`, sends it
- * the eligible targets and the focus, offers it the replies that asked to be heard, records what became of their speech, and tells each window
- * only whether the voice is here. The voice process decides the target; the hub mirrors it.
+ * the eligible targets and the focus, takes its dictation into the windows' drafts, and tells each window only whether the voice is here. The voice process decides the target; the hub mirrors it.
  */
 export class VoiceControl {
-  /** Spoken replies, the runtime toggle, one per machine: off until turned on, since they are experimental (operator decision 2026-11-25). */
-  speakReplies = false;
   #target: { gen: number; sessionId: string | null } = { gen: 0, sessionId: null };
   #client: VoiceConnection | null = null;
   #starting = false;
   #lastStart = -Infinity;
   #restart: unknown = null;
   #linger: unknown = null;
-  /** Why the voice process cannot run, or its last playback error, for the list's notes. */
+  /** Why the voice process cannot run, or its last capture error, for the list's notes. */
   #processError: string | null = null;
   #audioError: string | null = null;
-  readonly #offered = new Map<string, Offered>();
-  /** The reply playing now, by session. */
-  readonly #playing = new Map<string, string>();
   #targetsSent = '';
   readonly #viewSent = new Map<string, string>();
   #closed = false;
@@ -423,14 +258,10 @@ export class VoiceControl {
   #micAsked: { at: number; from: string } | null = null;
   /** What capture is doing, as the process last said. */
   #mic: MicState = 'off';
-  /** Why the open capture cancels no echo, as the process last said; null while it does or nothing captures. */
-  #halfDuplex: string | null = null;
   /** Where speech recognition runs, as the process last said. */
   #recognizer: 'gpu' | 'cpu' | null = null;
   /** When the room hold ends, as the process last said; null with none. */
   #roomHoldUntil: number | null = null;
-  /** Why the open capture listens while the voice plays though it cancels no echo, as the process last said; null otherwise. */
-  #fullDuplex: string | null = null;
   readonly #composers = new Map<string, Composer>();
   /**
    * Each piece's number, which its `draft` event carries: one count for the hub, started at the hub's start time in milliseconds, so a page's
@@ -448,28 +279,21 @@ export class VoiceControl {
   readonly #repos = new Map<string, string | null | 'pending'>();
   #flushTimer: { stop(): void } | null = null;
   #enrollment: Omit<EnrollmentView, 'enrolledAt'> = { state: 'idle', endsAt: null, error: null };
-  /** Each live `full` session's kind as last seen, for its alert transitions (architecture.md § Spoken alerts). */
-  readonly #alertKinds = new Map<string, AlertKind>();
-  /** The alert of each session waiting to be sent or sent and not ended, with the kind it was for. */
-  readonly #alerts = new Map<string, { alertId: string; kind: AlertKind; timer: unknown }>();
-  #alertCount = 0;
-  /** Where the voice's microphone and speaker are, and the page key of the phone that has it (PRD R119). */
+  /** Where the voice's microphone is, and the page key of the phone that has it (PRD R119). */
   #device: VoiceDevice = 'computer';
   #phoneKey: string | null = null;
   /** With no device, whether the phone was lost rather than left by the operator (`phoneLost`). */
   #phoneWasLost = false;
-  /** The phone's page said it leaves by the operator's choice, said it is hidden, or stopped playing, for how its close counts (`phoneClosed`). */
+  /** The phone's page said it leaves by the operator's choice, or said it is hidden, for how its close counts (`phoneClosed`). */
   #phoneLeaving = false;
   #phoneHidden = false;
-  #phoneStalled = false;
   /**
    * Whether this hub has chosen the device itself: a move, or an action on this computer that takes the voice back. Until then, a voice process
    * that greets it with another device keeps the voice off; after, the hub's own device wins.
    */
   #deviceChosen = false;
-  /** The mic state and Spoken replies the rows' mark last showed (`micLive`, `speakReplies`). */
+  /** The mic state the rows' mark last showed (`micLive`). */
   #micLiveShown = false;
-  #speakRepliesShown = false;
   /** Whether the voice process has the phone's capture open, so the phone's audio is relayed. */
   #phoneCapture = false;
   /** Whether the phone's microphone cannot be heard, as its page last said, for a voice process started again. */
@@ -478,25 +302,21 @@ export class VoiceControl {
   #phoneHash: string | null = null;
   /** After a hub restart that took over the voice on a phone: the phone that may take it back without a tap, until the timer turns the voice off. */
   #resume: { hash: string; timer: unknown } | null = null;
-  /** Replies that asked to be heard while the phone had not taken the voice back yet, offered once it did, or the wait ended. */
-  readonly #heldReplies = new Set<string>();
   /** After a hub restart: the target the hub before handed over, a target while no page or window shows it, until the phone's page shows a conversation or the voice moves. */
   #carried: string | null = null;
-  /** After a hub restart: when the hub before handed over, so the replies that came since are offered once the voice can take them. */
-  #handedAt: number | null = null;
   /** The voice process's connection after the hub handed over, which only `close` uses: nothing more is sent to it. */
   #handedOver: VoiceConnection | null = null;
 
   constructor(private readonly deps: VoiceControlDeps) {}
 
-  /** Where the voice's microphone and speaker are: this computer, a paired phone, or none after the phone left. */
+  /** Where the voice's microphone is: this computer, a paired phone, or none after the phone left. */
   get device(): VoiceDevice {
     return this.#device;
   }
 
   /**
-   * Whether no device has the voice because the phone was lost, which the page's list notes (PRD R119): its connection dropped or stalled,
-   * or it did not come back after a hub restart. False after the operator's own Voice off, a hidden or closed page, or a refusal for a sign-out,
+   * Whether no device has the voice because the phone was lost, which the page's list notes (PRD R119): its connection dropped, or it did
+   * not come back after a hub restart. False after the operator's own Voice off, a hidden or closed page, or a refusal for a sign-out,
    * a forbidden device or voice turned off, since the operator chose those.
    */
   get phoneLost(): boolean {
@@ -504,16 +324,15 @@ export class VoiceControl {
   }
 
   /**
-   * A paired phone's page took the voice with its tap (PRD R119): the voice moves to its speaker, and to the conversation it shows, as Talk
+   * A paired phone's page took the voice with its tap (PRD R119): the voice moves to its microphone, and to the conversation it shows, as Talk
    * here there would move it.
    */
   phoneOpened(key: string, hash: string | null = null, resumed = false): void {
     this.#phoneLeaving = false;
     this.#phoneHidden = false;
-    this.#phoneStalled = false;
 
     // After a hub restart or a dropped connection the phone that had the voice takes it back as it was, its mic and capture too, with nothing
-    // played or heard elsewhere meanwhile (architecture.md § Hub lifecycle, § Remote access); also one whose new socket came before this hub saw
+    // heard elsewhere meanwhile (architecture.md § Hub lifecycle, § Remote access); also one whose new socket came before this hub saw
     // the old one close.
     if (this.#device === 'phone' && hash !== null && (this.#resume?.hash === hash || (resumed && this.#phoneHash === hash))) {
       this.#endResume();
@@ -533,14 +352,13 @@ export class VoiceControl {
       this.viewsChanged();
       this.deps.dockChanged();
       this.update();
-      this.#offerHeld();
       return;
     }
 
     this.#endResume();
     this.#carried = null;
 
-    // Another phone's page taking over is a move: what played on the first stops before anything plays on this one.
+    // Another phone's page taking over is a move: the first stops listening before this one starts.
     if (this.#device === 'phone' && this.#phoneKey !== key) {
       this.#setDevice('none', 'another phone takes the voice');
     }
@@ -554,7 +372,6 @@ export class VoiceControl {
     }
 
     this.update();
-    this.#offerHeld();
   }
 
   /**
@@ -589,20 +406,17 @@ export class VoiceControl {
       device: this.#device,
       phoneHash: this.#device === 'phone' ? (this.#resume?.hash ?? this.#phoneHash) : null,
       target: { ...this.#target },
-      speakReplies: this.speakReplies,
       micOn: this.#micOn,
       mic: this.#mic,
       phoneCapture: this.#phoneCapture,
       phoneBusy: this.#phoneBusy,
-      at: this.deps.now(),
-      held: [...this.#heldReplies],
       ...(this.phoneLost ? { phoneLost: true } : {}),
     };
   }
 
   /**
    * In a hub that took over (architecture.md § Hub lifecycle): the voice as the hub before it handed it over. A phone that had the voice keeps it
-   * while this hub waits `PHONE_RESUME_MS` for its page to take it back; the voice is off after that, never on this computer's speakers.
+   * while this hub waits `PHONE_RESUME_MS` for its page to take it back; the voice is off after that, never on this computer's microphone.
    */
   restore(raw: unknown): void {
     const state = parseVoiceHandover(raw);
@@ -611,14 +425,8 @@ export class VoiceControl {
       return;
     }
 
-    this.speakReplies = state.speakReplies;
     this.#target = { ...state.target };
     this.#carried = state.target.sessionId;
-    this.#handedAt = state.at;
-
-    for (const id of state.held) {
-      this.#heldReplies.add(id);
-    }
     this.#micOn = state.micOn;
     this.#mic = state.mic;
 
@@ -652,7 +460,6 @@ export class VoiceControl {
     this.#carried = null;
     this.#setDevice('none', `the phone did not take the voice back within ${PHONE_RESUME_MS / 1000} seconds`, true);
     this.update();
-    this.#offerHeld();
   }
 
   #endResume(): void {
@@ -669,36 +476,8 @@ export class VoiceControl {
     this.#resume = null;
   }
 
-  /** Offers the replies held while the phone had not taken the voice back, now that the wait ended, wherever the voice is now. */
-  #offerHeld(): void {
-    if (this.#resume !== null || this.#client === null) {
-      return;
-    }
-
-    // Replies that came while the hubs changed over, which neither offered, as the one before had let go and this one had no voice process yet.
-    if (this.#handedAt !== null && this.#target.sessionId !== null) {
-      for (const reply of this.deps.repliesSince?.(this.#target.sessionId, this.#handedAt - HANDOVER_REPLY_MARGIN_MS) ?? []) {
-        this.#heldReplies.add(reply.id);
-      }
-    }
-
-    this.#handedAt = null;
-
-    const held = [...this.#heldReplies];
-
-    this.#heldReplies.clear();
-
-    for (const id of held) {
-      const reply = this.deps.store.reply(id);
-
-      if (reply !== null) {
-        this.replyChanged(reply);
-      }
-    }
-  }
-
   /**
-   * The phone's voice socket closed: the voice stays off, never moving back to this computer's speakers on its own (PRD R119, decision 1).
+   * The phone's voice socket closed: the voice stays off, never moving back to this computer's microphone on its own (PRD R119, decision 1).
    * `refused`: the hub closed it for a sign-out, a forbidden device, voice turned off or the page that opened it closing. The phone counts as
    * lost unless the operator chose its leaving: a refusal, the page's own `leave` (Voice off) or a page hidden when it closed.
    */
@@ -708,11 +487,11 @@ export class VoiceControl {
       return;
     }
 
-    const lost = !this.#phoneLeaving && !this.#phoneHidden && (this.#phoneStalled || !refused);
+    const lost = !this.#phoneLeaving && !this.#phoneHidden && !refused;
 
-    // A dropped connection, as a cellular blip or the page's stream lost, rather than the operator's choice, a refusal or a stalled phone: the
-    // phone may take the voice back without a tap for PHONE_RESUME_MS, as after a hub restart, and nothing plays elsewhere meanwhile.
-    if (lost && !refused && !this.#phoneStalled && this.#phoneHash !== null && this.#resume === null) {
+    // A dropped connection, as a cellular blip or the page's stream lost, rather than the operator's choice or a refusal: the phone may take
+    // the voice back without a tap for PHONE_RESUME_MS, as after a hub restart, and nothing listens elsewhere meanwhile.
+    if (lost && this.#phoneHash !== null && this.#resume === null) {
       this.#phoneKey = null;
       this.#resume = { hash: this.#phoneHash, timer: this.#timer(() => this.#resumeEnded(), PHONE_RESUME_MS) };
       this.deps.log(`voice: device phone: the phone's connection dropped (${reason}); waiting up to ${PHONE_RESUME_MS / 1000} seconds for it to take the voice back`);
@@ -742,11 +521,11 @@ export class VoiceControl {
   }
 
   /**
-   * A JSON message from the phone's page: `played {id, ms, done, out?}`, the position of one of its playbacks, or `state {busy}`, whether its
-   * microphone cannot be heard now (no track open, the track muted, the page hidden).
+   * A JSON message from the phone's page: `leave` or `visibility {hidden}`, for how its close counts, or `state {busy}`, whether its microphone
+   * cannot be heard now (no track open, the track muted, the page hidden).
    */
   phoneMessage(data: Record<string, unknown>): void {
-    const { type, id, ms, done, busy, out, hidden } = data;
+    const { type, busy, hidden } = data;
 
     // The page leaves by the operator's choice (Voice off, or its page hidden) just before it closes the socket, so the close notes nothing.
     if (this.#device === 'phone' && type === 'leave') {
@@ -762,20 +541,12 @@ export class VoiceControl {
     if (this.#device === 'phone' && type === 'state' && typeof busy === 'boolean') {
       this.#phoneBusy = busy;
       this.#client?.send({ type: 'phone-state', busy });
-      return;
-    }
-
-    if (this.#device === 'phone' && type === 'played' && typeof id === 'number' && Number.isSafeInteger(id) && id >= 0 && typeof ms === 'number' && Number.isFinite(ms) && ms >= 0 && typeof done === 'boolean') {
-      // `out`, what the phone's output took before its latency, sets how far ahead the voice may send; a bad one is left out.
-      const taken = typeof out === 'number' && Number.isFinite(out) && out >= 0 ? { out } : {};
-
-      this.#client?.send({ type: 'phone-played', id, ms, done, ...taken });
     }
   }
 
   /**
    * Voice on the computer, from this computer's page (PRD R119): the voice comes back from the phone, or after it left, to this computer's
-   * microphone and speaker, with the mic off. Why not, or null.
+   * microphone, with the mic off. Why not, or null.
    */
   toComputer(key: string): string | null {
     if (this.deps.remotePage?.(key) === true) {
@@ -814,8 +585,6 @@ export class VoiceControl {
     if (fromPhone) {
       this.deps.phone?.close('Voice is now on the computer running Switchboard.');
     }
-
-    this.#offerHeld();
   }
 
   /** Moves the voice; `lost`, with none, marks the phone as lost rather than left (`phoneLost`). */
@@ -828,7 +597,6 @@ export class VoiceControl {
     this.#phoneWasLost = device === 'none' && lost;
     this.#phoneLeaving = false;
     this.#phoneHidden = false;
-    this.#phoneStalled = false;
     this.#deviceChosen = true;
     // The voice process turns the mic off with any move, closing what it captured from; the operator turns it on where the voice is now.
     this.#micOn = false;
@@ -846,27 +614,9 @@ export class VoiceControl {
     return this.#target.sessionId;
   }
 
-  /** The voice's problem for the list's notes: the voice process cannot start or run, or playback fails. */
+  /** The voice's problem for the list's notes: the voice process cannot start or run, or capture fails. */
   dockError(): string | null {
     return this.deps.settings().enabled ? (this.#processError ?? this.#audioError) : null;
-  }
-
-  /**
-   * Whether a message typed to this session now asks for a spoken reply, and an expressive one; never for a slash command. One typed in a window
-   * or page on this computer (`key`) to the voice target's session after the phone left takes the voice back here, as the mic does, so its
-   * reply is heard (PRD R119).
-   */
-  spokenFor(sessionId: string, command: boolean, key: string | null = null): { spoken: boolean; expressive: boolean } {
-    const settings = this.deps.settings();
-
-    if (key !== null && this.#device === 'none' && this.deps.remotePage?.(key) !== true && settings.enabled && this.#client !== null && this.#target.sessionId === sessionId) {
-      this.#takeBack(key);
-      this.update();
-    }
-
-    const spoken = !command && settings.enabled && this.speakReplies && this.#client !== null && this.#target.sessionId === sessionId;
-
-    return { spoken, expressive: spoken && settings.expressive };
   }
 
   view(key: string): VoiceView {
@@ -877,19 +627,13 @@ export class VoiceControl {
     const device = this.deps.remotePage?.(key) === true ? this.#device === 'phone' && key === this.#phoneKey : this.#device !== 'phone';
     const here = settings.enabled && session !== null && this.#target.sessionId === session && device;
 
-    // A playback or speech error is the voice's, not this window's, so only the list's notes show it; a reply it failed shows so in its window. Capture
-    // that cannot run is this window's mic's.
     return {
       enabled: settings.enabled,
       here,
       mic: here ? this.#mic : 'off',
-      speaking: session === null ? null : (this.#playing.get(session) ?? null),
-      speakReplies: this.speakReplies,
       error: here && this.#mic === 'unavailable' ? this.#audioError : null,
       recognizer: here ? this.#recognizer : null,
-      ...(here && this.#halfDuplex !== null ? { halfDuplex: this.#halfDuplex } : {}),
       ...(here && this.#roomHeld() ? { roomHold: true as const } : {}),
-      ...(here && this.#fullDuplex !== null ? { fullDuplex: this.#fullDuplex } : {}),
       ...(here && this.#device === 'none' && this.deps.remotePage?.(key) !== true ? { deviceOff: true as const } : {}),
     };
   }
@@ -901,20 +645,18 @@ export class VoiceControl {
 
   /**
    * Whether the mic is on where the voice is: turned on, and capture neither off, stopped by the idle timeout nor unavailable. The voice
-   * target's row shows the mic mark only then, else the speaker mark while Spoken replies is on (architecture.md § Web page, PRD R109).
+   * target's row shows the mic mark only then (architecture.md § Web page, PRD R109).
    */
   get micLive(): boolean {
     return this.#micOn && this.#mic !== 'off' && this.#mic !== 'idle-off' && this.#mic !== 'unavailable';
   }
 
   /**
-   * Sends each window its voice state when it changed, and the page's list its row mark when the mic came on or went off or
-   * Spoken replies was turned on or off.
+   * Sends each window its voice state when it changed, and the page's list its row mark when the mic came on or went off.
    */
   viewsChanged(): void {
-    if (this.micLive !== this.#micLiveShown || this.speakReplies !== this.#speakRepliesShown) {
+    if (this.micLive !== this.#micLiveShown) {
       this.#micLiveShown = this.micLive;
-      this.#speakRepliesShown = this.speakReplies;
       this.deps.dockChanged();
     }
 
@@ -1040,12 +782,11 @@ export class VoiceControl {
     return known === undefined || known === 'pending' ? null : known;
   }
 
-  /** The settings were reloaded: the process and the windows get them; with voice turned off, nothing goes on speaking. */
+  /** The settings were reloaded: the process and the windows get them; with voice turned off, the mic goes off. */
   settingsChanged(): void {
     this.#client?.send({ type: 'settings', settings: this.deps.settings() });
 
     if (!this.deps.settings().enabled) {
-      this.#client?.send({ type: 'stop' });
       this.#micOn = false;
 
       if (this.#enrolling()) {
@@ -1061,94 +802,26 @@ export class VoiceControl {
     this.deps.dockChanged();
   }
 
-  /**
-   * A reply was added or changed: it is offered for speech when it is the transcript copy of a reply with a primary response, answering a message
-   * that asked for a spoken reply, in the voice target's session, while Spoken replies is on (architecture.md § Voice); a rewritten one that was
-   * offered is cancelled.
-   */
+  /** A reply was added or changed: the voice target's latest reply goes to the turn model. */
   replyChanged(reply: ConversationReply): void {
-    const offered = this.#offered.get(reply.id);
-
-    if (offered !== undefined) {
-      if (reply.rewrittenBy !== null || reply.withdrawn) {
-        this.#client?.send({ type: 'cancel', replyId: reply.id });
-      }
-
-      return;
-    }
-
-    if ((reply.spokenState ?? 'none') !== 'none' || reply.rewrittenBy !== null || reply.withdrawn || reply.source !== 'transcript' || reply.kind !== 'reply' || reply.speak == null || speechOf(reply.speak) === '') {
-      return;
-    }
-
-    const settings = this.deps.settings();
-    const asked = reply.answers === null ? false : this.deps.store.message(reply.answers)?.spokenRequested === true;
-
     this.#sendContext(reply.sessionId);
-
-    if (!settings.enabled || !this.speakReplies || !asked || this.#target.sessionId !== reply.sessionId) {
-      return;
-    }
-
-    // It waits for the phone to take the voice back after a hub restart, or for the voice process, rather than play to a phone that cannot
-    // hear it yet; after a restart, a reply before the voice process connects waits for it too.
-    if (this.#resume !== null || (this.#client === null && this.#handedAt !== null)) {
-      this.#heldReplies.add(reply.id);
-      return;
-    }
-
-    if (this.#client === null) {
-      return;
-    }
-
-    this.#offer(reply, reply.answers);
-    this.#offerCard(reply);
-  }
-
-  /** After a reply's passage, the current question of its open card, in the same turn so it plays next (design § 7). */
-  #offerCard(reply: ConversationReply): void {
-    const item = this.deps.cardSpeech?.(reply.sessionId, reply.id) ?? null;
-
-    if (item !== null && this.#client !== null) {
-      this.#speakLine(reply.sessionId, item.id, item.text, reply.answers);
-    }
-  }
-
-  /** Speaks a line that is not a reply's passage, as a card's question or the answer to a card command, in the session's voice. */
-  #speakLine(sessionId: string, id: string, text: string, turn: string | null): void {
-    const settings = this.deps.settings();
-    const persona = this.deps.persona?.(sessionId) ?? null;
-    const voice = persona?.voice ?? settings.voice;
-
-    this.#offered.set(id, { gen: this.#target.gen, sessionId, voice, atMs: null, said: null });
-    this.#client!.send({ type: 'speak', gen: this.#target.gen, replyId: id, sessionId, text, tone: null, turn, voice, style: persona?.style ?? settings.style, personality: persona === null || persona.personality === '' ? null : persona.personality });
   }
 
   /**
    * An utterance that is only a card command, such as "B" or "next", while the session has an open card: it changes the card's draft instead of
-   * being sent, and the hub says what it did and the next question (design § 7). False for ordinary dictation.
+   * being sent (design § 7). False for ordinary dictation.
    */
   #cardAnswer(heard: Heard, composer: Composer): boolean {
     const text = composer.draft.trim();
-    const answer = text === '' ? null : (this.deps.cardUtterance?.(heard.key, heard.sessionId, text) ?? null);
 
-    if (answer === null) {
+    if (text === '' || this.deps.cardUtterance?.(heard.key, heard.sessionId, text) !== true) {
       return false;
     }
 
     composer.draft = '';
     composer.pieces = [];
-    composer.interrupted = null;
     composer.held = false;
     this.deps.notify(heard.key, 'draft', { text: '', sessionId: heard.sessionId });
-
-    if (answer.say !== '' && this.#client !== null) {
-      // Each answer is its own turn, so one still waiting, as while the operator goes on speaking, is skipped by the next rather than read late.
-      const id = `card-say:${this.deps.now()}`;
-
-      this.#speakLine(heard.sessionId, id, answer.say, id);
-    }
-
     return true;
   }
 
@@ -1227,7 +900,6 @@ export class VoiceControl {
 
       if (draft.trim() === '') {
         composer.pieces = later;
-        if (later.length === 0 || heard === undefined || composer.interruptedPiece <= heard) composer.interrupted = null;
         composer.held = false;
       }
     }
@@ -1237,28 +909,21 @@ export class VoiceControl {
 
   /**
    * A message the window sends from its composer takes the draft, as one step (architecture.md § Dictation): the pieces up to `heard`, the
-   * number of the last piece the window had when it sent, go with the message as its dictation, with the reply they spoke over; null when none
-   * do. Later pieces, which the sent text does not hold, stay as the draft, which becomes their text; without `heard` every piece goes.
+   * number of the last piece the window had when it sent, go with the message as its dictation; null when none do. Later pieces, which the
+   * sent text does not hold, stay as the draft, which becomes their text; without `heard` every piece goes.
    */
-  take(key: string, sessionId: string, heard?: number, seq?: number): { pieces: Piece[]; interrupted: Interruption | null } | null {
+  take(key: string, sessionId: string, heard?: number, seq?: number): Piece[] | null {
     const composer = this.#composer(key, sessionId);
 
     composer.draftSeq = Math.max(composer.draftSeq, seq ?? 0);
     const kept = heard === undefined ? [] : this.#after(composer, heard);
     const taken = composer.pieces.slice(0, composer.pieces.length - kept.length);
-    // The reply spoken over goes with the pieces whose utterance spoke over it: the later ones kept, when it came with one of them.
-    const keptInterruption = kept.length > 0 && heard !== undefined && composer.interruptedPiece > heard;
-    const interrupted = taken.length === 0 || keptInterruption ? null : composer.interrupted;
 
     composer.draft = kept.reduce((text, piece) => joinText(text, piece.text), '');
     composer.pieces = kept;
     composer.held = false;
 
-    if (kept.length === 0 || (taken.length > 0 && !keptInterruption)) {
-      composer.interrupted = null;
-    }
-
-    return taken.length === 0 ? null : { pieces: taken, interrupted };
+    return taken.length === 0 ? null : taken;
   }
 
   /** The composer's pieces numbered after `heard`. */
@@ -1267,7 +932,7 @@ export class VoiceControl {
   }
 
   /**
-   * Voiceprint enrolment from Settings' Dictation page (architecture.md § Voice check and barge-in): `start` starts the voice process if it is not
+   * Voiceprint enrolment from Settings' Dictation page (architecture.md § Voice check): `start` starts the voice process if it is not
    * running and has it record; `cancel` stops a recording. Why not, or null.
    */
   enroll(action: 'start' | 'cancel'): string | null {
@@ -1357,7 +1022,7 @@ export class VoiceControl {
     let composer = this.#composers.get(composerKey(key, sessionId));
 
     if (composer === undefined) {
-      composer = { focused: false, listen: false, draft: '', pieces: [], interrupted: null, interruptedPiece: 0, held: false, seq: 0, draftSeq: 0 };
+      composer = { focused: false, listen: false, draft: '', pieces: [], held: false, seq: 0, draftSeq: 0 };
       this.#composers.set(composerKey(key, sessionId), composer);
     }
 
@@ -1464,17 +1129,11 @@ export class VoiceControl {
       return;
     }
 
-    const composer = this.#composer(heard.key, heard.sessionId);
-
-    // The reply it spoke over goes with the message that sends this dictation, by voice or by Enter.
-    if (message.interrupted !== null && composer.pieces.length > 0) {
-      composer.interrupted = message.interrupted;
-      composer.interruptedPiece = this.#pieceNumbers.get(composer.pieces.at(-1)!) ?? 0;
-    }
-
     if (!message.final) {
       return;
     }
+
+    const composer = this.#composer(heard.key, heard.sessionId);
 
     // A turn held while the composer has the focus stays held, so leaving the box does not send it with the next turn.
     if (this.#roomHeld() || composer.held) {
@@ -1494,7 +1153,7 @@ export class VoiceControl {
   }
 
   /**
-   * The room hold (architecture.md § Voice check and barge-in): a spoken turn's end sends nothing while someone else is talking in the room, or
+   * The room hold (architecture.md § Voice check): a spoken turn's end sends nothing while someone else is talking in the room, or
    * while the draft holds a turn kept that way. Its words stay in the draft and the window says so.
    */
   #hold(heard: Heard, composer: Composer): void {
@@ -1532,7 +1191,7 @@ export class VoiceControl {
       return false;
     }
 
-    const sent = this.deps.dictate(heard.key, heard.sessionId, text, pieces, partial, partial ? null : composer.interrupted);
+    const sent = this.deps.dictate(heard.key, heard.sessionId, text, pieces, partial);
 
     if ('refused' in sent) {
       this.deps.log(`voice: dictated message refused: ${sent.refused}`, 'warn');
@@ -1561,11 +1220,6 @@ export class VoiceControl {
     composer.draft = kept?.text ?? '';
     composer.pieces = kept === undefined ? [] : [kept];
     composer.held = false;
-
-    if (!partial) {
-      composer.interrupted = null;
-    }
-
     this.deps.notify(heard.key, 'draft', { text: composer.draft, sessionId: heard.sessionId });
     return true;
   }
@@ -1672,190 +1326,9 @@ export class VoiceControl {
     return !this.deps.settings().enabled ? VOICE_IS_OFF : (this.deps.windows.scope(key)?.sessionId ?? null) === null ? NO_SESSION_SHOWN : VOICE_NOT_HERE;
   }
 
-  /** Stop speaking, only from the window the voice is in. */
-  stopSpeaking(key: string): string | null {
-    if (!this.view(key).here) {
-      return this.#notHere(key);
-    }
-
-    this.#client?.send({ type: 'stop' });
-    return null;
-  }
-
-  /**
-   * Spoken replies on or off. Turning it off cancels every reply offered with `off`, so the voice process stops the one playing at once,
-   * `interrupted` where it stopped, whether or not its `playing` has reached the hub, and leaves alert lines alone; the composer's speaker is how
-   * the operator stops a reply (architecture.md § Conversation view).
-   */
-  setSpeakReplies(on: boolean): void {
-    this.speakReplies = on;
-
-    if (!on) {
-      for (const replyId of this.#offered.keys()) {
-        this.#client?.send({ type: 'cancel', replyId, off: true });
-      }
-    }
-
-    this.viewsChanged();
-  }
-
-  /** Speaks a reply of the window's session again, only while the voice is here. */
-  replay(key: string, replyId: string): string | null {
-    const scope = this.deps.windows.scope(key);
-    const reply = this.deps.store.reply(replyId);
-
-    if (scope === null || reply === null || reply.sessionId !== scope.sessionId) {
-      return REPLY_NOT_SHOWN;
-    }
-
-    if (!this.view(key).here) {
-      return this.#notHere(key);
-    }
-
-    if (this.#client === null) {
-      return VOICE_NOT_RUNNING;
-    }
-
-    if (reply.speak == null || speechOf(reply.speak) === '') {
-      return 'This reply has nothing to read aloud.';
-    }
-
-    // One request per reply at a time, so its reports stay its own.
-    if (this.#offered.has(replyId)) {
-      return 'Switchboard is already speaking this reply.';
-    }
-
-    this.#offer(reply, reply.answers);
-    this.#offerCard(reply);
-    return null;
-  }
-
-  /**
-   * The live `full` sessions after a change (architecture.md § Spoken alerts): a session that finished a turn, or started waiting on a question
-   * or a permission prompt, gets an alert after `ALERT_DELAY_MS` when spoken alerts are on for that event and it is neither the voice target nor
-   * the focused conversation; one whose kind changes again first, or ends, has its alert cancelled. The first sight of a session alerts nothing.
-   * Returns the work items alerted, which the needs-you sound leaves out.
-   */
-  sessionsChanged(sessions: AlertSession[]): number[] {
-    const alerted: number[] = [];
-    const live = new Set(sessions.map((one) => one.sessionId));
-
-    for (const sessionId of [...this.#alertKinds.keys()].filter((id) => !live.has(id))) {
-      this.#alertKinds.delete(sessionId);
-      this.#cancelAlert(sessionId);
-    }
-
-    for (const one of sessions) {
-      const was = this.#alertKinds.get(one.sessionId);
-
-      this.#alertKinds.set(one.sessionId, one.kind);
-
-      if (was === one.kind) {
-        continue;
-      }
-
-      this.#cancelAlert(one.sessionId);
-
-      const cause: AlertCause | null = one.kind === 'question' || one.kind === 'permission' ? one.kind : one.kind === 'idle' && was === 'running' ? 'turn-finished' : null;
-
-      if (was !== undefined && cause !== null && this.#alerting(one.sessionId, cause)) {
-        const alertId = `${this.deps.now()}-${++this.#alertCount}`;
-        const timer = this.#timer(() => this.#sendAlert(one.sessionId, alertId, cause), ALERT_DELAY_MS);
-
-        this.#alerts.set(one.sessionId, { alertId, kind: one.kind, timer });
-        alerted.push(one.workItemId);
-      }
-    }
-
-    return alerted;
-  }
-
-  /** Whether an alert of this cause goes out for the session now: alerts on for it, a voice process, and the session out of focus. */
-  #alerting(sessionId: string, cause: AlertCause): boolean {
-    const settings = this.deps.settings();
-
-    return (
-      settings.enabled &&
-      settings.spokenAlerts &&
-      settings.alertOn[cause === 'turn-finished' ? 'finished' : cause] &&
-      this.#client !== null &&
-      this.#target.sessionId !== sessionId &&
-      this.#focusedSession() !== sessionId &&
-      this.#canBeHeard()
-    );
-  }
-
-  #sendAlert(sessionId: string, alertId: string, cause: AlertCause): void {
-    const pending = this.#alerts.get(sessionId);
-
-    if (pending?.alertId !== alertId) {
-      return;
-    }
-
-    pending.timer = null;
-
-    const text = this.deps.alertText?.(sessionId, cause) ?? null;
-
-    if (!this.#alerting(sessionId, cause) || text === null) {
-      this.#alerts.delete(sessionId);
-      return;
-    }
-
-    const settings = this.deps.settings();
-    const persona = this.deps.persona?.(sessionId) ?? null;
-
-    this.#client!.send({
-      type: 'alert',
-      alertId,
-      sessionId,
-      cause,
-      title: text.title,
-      persona: persona?.name ?? null,
-      detail: text.detail,
-      voice: persona?.voice ?? settings.voice,
-      style: persona?.style ?? settings.style,
-      personality: persona === null || persona.personality === '' ? null : persona.personality,
-    });
-    this.#alertCauses.set(alertId, cause);
-    this.deps.log(`voice: alert for session ${sessionId}: ${ALERT_CAUSE[cause]}`, 'debug');
-  }
-
-  /** Drops a session's alert not sent yet, or tells the process to cancel one sent. */
-  #cancelAlert(sessionId: string): void {
-    const alert = this.#alerts.get(sessionId);
-
-    if (alert === undefined) {
-      return;
-    }
-
-    this.#alerts.delete(sessionId);
-
-    if (alert.timer !== null) {
-      if (this.deps.clearTimer === undefined) {
-        clearTimeout(alert.timer as NodeJS.Timeout);
-      } else {
-        this.deps.clearTimer(alert.timer);
-      }
-    } else {
-      this.#client?.send({ type: 'alert-cancel', alertId: alert.alertId });
-    }
-  }
-
-  /** The session of the focused window's selected conversation. */
-  #focusedSession(): string | null {
-    // While the phone has the voice its page is where the operator is, whatever this computer shows (PRD R119).
-    if (this.#device === 'phone') {
-      return this.#phoneKey !== null && this.deps.pageFocused?.(this.#phoneKey) === true ? (this.deps.windows.scope(this.#phoneKey)?.sessionId ?? null) : null;
-    }
-
-    const focused = this.deps.focusedWindow();
-
-    return focused === null ? null : (this.deps.windows.scope(focused)?.sessionId ?? null);
-  }
-
   /**
    * Whether a web page may play its own needs-you sound: any while the voice is on this computer; while it is on the phone, only that phone's
-   * page in front, where the voice would play it; none after the phone left (PRD R119).
+   * page in front, where the operator is; none after the phone left (PRD R119).
    */
   pageMaySound(key: string): boolean {
     return this.#device === 'computer' || (this.#device === 'phone' && key === this.#phoneKey && this.deps.pageFocused?.(key) === true);
@@ -1867,40 +1340,10 @@ export class VoiceControl {
   }
 
   /**
-   * Whether a spoken alert or the needs-you sound can be heard where the voice is: on this computer, or on the phone while its page is in front
-   * (PRD R119); never with no device. A hidden phone page plays and hears nothing.
-   */
-  #canBeHeard(): boolean {
-    return this.#device === 'computer' || (this.#device === 'phone' && this.#phoneKey !== null && this.deps.pageFocused?.(this.#phoneKey) === true);
-  }
-
-  /** A work item other than the voice target's started needing the operator: the process plays the needs-you sound. Returns whether it was sent. */
-  needsYou(workItemIds: number[], targetWorkItem: number | null): boolean {
-    const settings = this.deps.settings();
-
-    if (settings.enabled && settings.needsYouSound && this.#client !== null && this.#canBeHeard() && workItemIds.some((id) => id !== targetWorkItem)) {
-      this.#client.send({ type: 'earcon', kind: 'needs-you' });
-      return true;
-    }
-
-    return false;
-  }
-
-  /** Whether a reply is offered to the voice process or being spoken, or a voice enrolment runs. */
-  speaking(): boolean {
-    return this.#offered.size > 0 || this.#playing.size > 0 || this.#enrolling();
-  }
-
-  /**
-   * Why a hub restart waits (architecture.md § Hub lifecycle): a reply offered or playing, an enrolment, the operator being heard, or a phone that
-   * has not taken the voice back yet, after a restart or a dropped connection; null when the voice lets it go ahead.
+   * Why a hub restart waits (architecture.md § Hub lifecycle): an enrolment, the operator being heard, or a phone that has not taken the voice
+   * back yet, after a restart or a dropped connection; null when the voice lets it go ahead.
    */
   restartBlocker(): string | null {
-    // Replies held for the phone count, as its wait is short; ones held for a voice process that does not connect are handed over instead.
-    if (this.#offered.size > 0 || this.#playing.size > 0 || (this.#resume !== null && this.#heldReplies.size > 0)) {
-      return 'the voice is speaking a reply';
-    }
-
     if (this.#enrolling()) {
       return 'a voice enrolment is recording';
     }
@@ -1942,62 +1385,10 @@ export class VoiceControl {
     return null;
   }
 
-  #offer(reply: ConversationReply, turn: string | null): void {
-    const gen = this.#target.gen;
-
-    const settings = this.deps.settings();
-    // The persona is read at each offer, so a roster change reaches the voice from the next spoken reply.
-    const persona = this.deps.persona?.(reply.sessionId) ?? null;
-
-    const voice = persona?.voice ?? settings.voice;
-
-    this.#offered.set(reply.id, { gen, sessionId: reply.sessionId, voice, atMs: null, said: null });
-    this.#client!.send({
-      type: 'speak',
-      gen,
-      replyId: reply.id,
-      sessionId: reply.sessionId,
-      text: spokenText(speechOf(reply.speak!)),
-      tone: reply.tone ?? null,
-      turn,
-      voice,
-      style: persona?.style ?? settings.style,
-      personality: persona === null || persona.personality === '' ? null : persona.personality,
-    });
-    this.#setState(reply.id, 'queued', null, null);
-  }
-
-  #setState(replyId: string, state: SpokenState, atMs: number | null, said: number | null): void {
-    if (this.deps.store.reply(replyId) === null) {
-      return;
-    }
-
-    this.deps.store.updateReply(replyId, { spokenState: state, spokenAtMs: atMs, saidChars: said });
-    this.deps.replyChanged(replyId);
-  }
-
   #receive(message: VoiceMessage): void {
     switch (message.type) {
       case 'active': {
-        const moved = message.gen !== this.#target.gen;
-
         this.#target = { gen: message.gen, sessionId: message.sessionId };
-
-        // Everything offered before the move was stopped or dropped by it.
-        if (moved) {
-          for (const [replyId, offered] of [...this.#offered]) {
-            if (offered.gen !== message.gen) {
-              const atMs = offered.atMs ?? this.deps.store.reply(replyId)?.spokenAtMs ?? null;
-              const said = offered.said ?? this.deps.store.reply(replyId)?.saidChars ?? null;
-
-              this.#offered.delete(replyId);
-              this.#playing.delete(offered.sessionId);
-              this.#logSpeech(replyId, offered, 'stopped: voice moved', atMs, said);
-              this.#setState(replyId, 'stopped-moved', atMs, said);
-            }
-          }
-        }
-
         this.#logTarget(message.sessionId, message.reason);
         this.viewsChanged();
         this.deps.dockChanged();
@@ -2042,55 +1433,6 @@ export class VoiceControl {
         }
 
         return;
-      case 'speech': {
-        if (message.gen !== this.#target.gen || !this.#offered.has(message.replyId)) {
-          return;
-        }
-
-        this.#setState(message.replyId, message.state, message.atMs, message.said);
-
-        if (message.state === 'playing') {
-          this.#playing.set(message.sessionId, message.replyId);
-        } else if (FINAL.has(message.state)) {
-          const offered = this.#offered.get(message.replyId)!;
-
-          this.#logSpeech(message.replyId, offered, message.reason === undefined ? message.state : `${message.state} (${message.reason})`, message.atMs ?? offered.atMs, message.said ?? offered.said);
-          this.#offered.delete(message.replyId);
-
-          if (this.#playing.get(message.sessionId) === message.replyId) {
-            this.#playing.delete(message.sessionId);
-          }
-
-          // A reply whose whole text was read, heard to the end, has been seen (architecture.md § Unread).
-          const reply = this.deps.store.reply(message.replyId);
-
-          if (message.state === 'played' && reply !== null && reply.speak != null && speechOf(reply.speak) === stripQuestionMarkup(reply.opening).trim()) {
-            this.deps.store.markSeen(reply.sessionId, [reply.id], this.deps.now());
-            this.deps.replyChanged(reply.id);
-          }
-        }
-
-        this.viewsChanged();
-        return;
-      }
-      case 'progress': {
-        const offered = this.#offered.get(message.replyId);
-
-        if (message.gen !== this.#target.gen || offered === undefined) {
-          return;
-        }
-
-        offered.atMs = message.atMs;
-        offered.said = message.chars;
-
-        for (const key of this.deps.windows.keys()) {
-          if (this.deps.windows.scope(key)?.sessionId === message.sessionId) {
-            this.deps.notify(key, 'progress', { replyId: message.replyId, chars: message.chars, atMs: message.atMs });
-          }
-        }
-
-        return;
-      }
       case 'enrollment':
         this.#enrollmentChanged(message.state, message.error);
         return;
@@ -2100,28 +1442,10 @@ export class VoiceControl {
         this.deps.log(`voice: mic off: ${MIC_OFF_TEXT[message.reason]}`);
         this.viewsChanged();
         return;
-      case 'alert-done':
-        if (this.#alerts.get(message.sessionId)?.alertId === message.alertId) {
-          this.#alerts.delete(message.sessionId);
-        }
-
-        const cause = this.#alertCauses.get(message.alertId);
-
-        this.#alertCauses.delete(message.alertId);
-        this.deps.log(`voice: ${ALERT_OUTCOME[message.outcome]} the alert for session ${message.sessionId}${cause === undefined ? '' : ` (${ALERT_CAUSE[cause]})`}`, message.outcome === 'cancelled' ? 'debug' : 'info');
-        return;
       case 'command':
         // A spoken command goes to no session: it is only logged (architecture.md § Dictation).
         this.deps.log(`voice: heard the spoken command ${message.command}`);
         this.#fragment({ event: 'command', sessionId: message.sessionId ?? '', utteranceId: message.utteranceId, pieceId: null, messageId: null, text: message.text, score: message.score, f0: message.f0 });
-        return;
-      case 'phone-play':
-      case 'phone-end':
-      case 'phone-flush':
-        if (this.#device === 'phone') {
-          this.deps.phone?.send({ type: message.type.slice('phone-'.length), id: message.id });
-        }
-
         return;
       case 'phone-capture':
         this.#phoneCapture = this.#device === 'phone' && message.on;
@@ -2131,32 +1455,9 @@ export class VoiceControl {
         }
 
         return;
-      case 'phone-stalled':
-        // The phone stopped playing while its socket stayed open: the voice leaves it, as when it is lost; one whose socket dropped has none.
-        if (this.#device === 'phone' && this.#resume === null) {
-          this.deps.log(`voice: the phone stopped playing: ${message.reason}`);
-          this.#phoneStalled = true;
-          this.deps.phone?.close(message.reason);
-        }
-
-        return;
-      case 'phone-pcm':
-        if (this.#device === 'phone') {
-          const pcm = Buffer.from(message.pcm, 'base64');
-          const frame = Buffer.alloc(5 + pcm.length);
-
-          frame.writeUInt8(PHONE_PCM_FRAME, 0);
-          frame.writeUInt32LE(message.id, 1);
-          pcm.copy(frame, 5);
-          this.deps.phone?.sendBinary(frame);
-        }
-
-        return;
       case 'audio':
-        if (message.mic !== this.#mic || (message.halfDuplex ?? null) !== this.#halfDuplex || (message.fullDuplex ?? null) !== this.#fullDuplex || message.recognizer !== this.#recognizer || (message.roomHold ?? null) !== this.#roomHoldUntil) {
+        if (message.mic !== this.#mic || message.recognizer !== this.#recognizer || (message.roomHold ?? null) !== this.#roomHoldUntil) {
           this.#mic = message.mic;
-          this.#halfDuplex = message.halfDuplex ?? null;
-          this.#fullDuplex = message.fullDuplex ?? null;
           this.#recognizer = message.recognizer;
           this.#roomHoldUntil = message.roomHold ?? null;
           this.viewsChanged();
@@ -2292,31 +1593,15 @@ export class VoiceControl {
 
     this.deps.dockChanged();
     this.update();
-    this.#offerHeld();
   }
 
-  /** The process is gone, so nothing it was speaking will play. */
+  /** The process is gone, with its enrolment, utterances and phone capture. */
   #lost(): void {
     if (this.#enrolling()) {
       this.#enrollment = { state: 'failed', endsAt: null, error: 'The voice process stopped.' };
     }
 
-    for (const [replyId, offered] of this.#offered) {
-      this.#logSpeech(replyId, offered, 'failed: the voice process stopped', offered.atMs, offered.said);
-      this.#setState(replyId, 'failed', null, null);
-    }
-
-    this.#offered.clear();
-    this.#playing.clear();
     this.#heard.clear();
-
-    // Its alerts are gone with it; one not sent yet goes to the next process.
-    for (const [sessionId, alert] of [...this.#alerts]) {
-      if (alert.timer === null) {
-        this.#alerts.delete(sessionId);
-      }
-    }
-
     this.#stopFlush();
 
     // Its phone capture is gone with it: the phone stops sending.
@@ -2326,16 +1611,12 @@ export class VoiceControl {
     }
 
     this.#mic = 'off';
-    this.#halfDuplex = null;
     this.#recognizer = null;
     this.#roomHoldUntil = null;
-    this.#fullDuplex = null;
     this.#target = { gen: this.#target.gen, sessionId: null };
     this.viewsChanged();
   }
 
-  /** The cause of each alert sent, for its outcome's line. */
-  readonly #alertCauses = new Map<string, AlertCause>();
   /** The session the hub log last named as the voice target, and the changes since that line within `TARGET_LOG_MS`. */
   #targetLogged: TargetLogged | null = null;
 
@@ -2367,7 +1648,7 @@ export class VoiceControl {
     const entry: TargetLogged = { sessionId, at: now, changes: 0, latest: null };
 
     this.#targetLogged = entry;
-    this.deps.log(`${sessionId === null ? `voice: no session to send speech to (${TARGET_REASON[reason] ?? reason})` : `voice: now for session ${sessionId} (${TARGET_REASON[reason] ?? reason})`}${changes > 1 ? `, after ${changes} changes in ${TARGET_LOG_MS / 1000} s` : ''}`, this.#mic === 'off' || this.#mic === 'unavailable' ? 'debug' : 'info');
+    this.deps.log(`${sessionId === null ? `voice: no session to dictate to (${TARGET_REASON[reason] ?? reason})` : `voice: now for session ${sessionId} (${TARGET_REASON[reason] ?? reason})`}${changes > 1 ? `, after ${changes} changes in ${TARGET_LOG_MS / 1000} s` : ''}`, this.#mic === 'off' || this.#mic === 'unavailable' ? 'debug' : 'info');
     this.#timer(() => {
       const latest = entry.latest;
 
@@ -2375,19 +1656,6 @@ export class VoiceControl {
         this.#writeTarget(latest.sessionId, latest.reason, entry.changes, this.deps.now());
       }
     }, TARGET_LOG_MS);
-  }
-
-  /** What became of an offered reply's speech, in the hub log beside the voice process's own line in voice.log. */
-  #logSpeech(replyId: string, offered: Offered, outcome: string, atMs: number | null, said: number | null): void {
-    const spoken = `${said ?? 0} characters in ${seconds(atMs ?? 0)}`;
-
-    if (outcome === 'played') {
-      this.deps.log(`voice: read out a reply of session ${offered.sessionId}: ${spoken}`, 'debug');
-    } else if (outcome.startsWith('failed')) {
-      this.deps.log(`voice: could not read out a reply of session ${offered.sessionId} (${outcome}) after ${spoken}`, 'warn');
-    } else {
-      this.deps.log(`voice: a reply of session ${offered.sessionId} ${outcome} after ${spoken}`, 'debug');
-    }
   }
 
   #timer(run: () => void, ms: number): unknown {

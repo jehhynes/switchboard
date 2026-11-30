@@ -51,8 +51,7 @@ export class ConversationLog {
         at: via === 'transcript' ? at : existing.at,
         kind: parsed.kind,
         opening: parsed.opening,
-        speak: parsed.speak,
-        tone: parsed.tone,
+        primaryResponse: parsed.primaryResponse,
         source: via,
         transcriptUuid: this.transcriptUuid ?? existing.transcriptUuid,
         // A screen copy answered the latest message when it was seen; its transcript line says which message it answers.
@@ -85,7 +84,7 @@ export class ConversationLog {
       return existing.id;
     }
 
-    const reply: Omit<ConversationReply, 'ord' | 'seenAt' | 'spokenState' | 'spokenAtMs' | 'saidChars'> = {
+    const reply: Omit<ConversationReply, 'ord' | 'seenAt'> = {
       id: `r-${this.deps.newId()}`,
       sessionId: this.sessionId,
       workItemId: this.workItemId,
@@ -93,8 +92,7 @@ export class ConversationLog {
       kind: parsed.kind,
       answers: this.answers ?? this.lastMessage,
       opening: parsed.opening,
-      speak: parsed.speak,
-      tone: parsed.tone,
+      primaryResponse: parsed.primaryResponse,
       source: via,
       replaces: null,
       rewrittenBy: null,

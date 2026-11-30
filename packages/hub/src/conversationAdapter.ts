@@ -14,7 +14,7 @@ export interface NativeRequest {
   decisions: string[];
 }
 
-/** Provider mechanics only. The service owns scope checks, storage delivery, streams, unread, artifacts and speech. */
+/** Provider mechanics only. The service owns scope checks, storage delivery, streams, unread and artifacts. */
 export interface ConversationAdapter {
   supports(session: Session): boolean;
   poll(sessions: Session[]): Promise<void>;

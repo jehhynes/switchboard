@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "The voice process: speech out through OpenAI realtime speech and decibri playback, dictation through decibri capture, sherpa-onnx recognition and a turn model, and the voice target. Holds no conversation, session or work item state; the main entry imports no native module.",
+  "description": "The voice process: dictation through decibri capture, sherpa-onnx recognition, a turn model and the voice check, and the voice target. Holds no conversation, session or work item state; the main entry imports no native module.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

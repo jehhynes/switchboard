@@ -196,22 +196,31 @@ describe('Store', () => {
     store.close();
   });
 
-  it('drops a pinned persona\'s pin when upgrading, keeping the persona it had (operator decision 2026-11-26)', () => {
-    const version = MIGRATIONS.indexOf('ALTER TABLE sessions DROP COLUMN personaPinned;');
-    const path = join(dir, 'pinned.db');
+  it('Upgrade_SpeechAndPersonaColumns_DroppedKeepingPrimaryResponse', () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('RENAME COLUMN speak TO primaryResponse'));
+    const path = join(dir, 'speech.db');
     const raw = legacyDb(path);
     raw.exec(MIGRATIONS.slice(0, version).join(';'));
     raw.exec(`PRAGMA user_version = ${version};
       INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'adhoc', '1', 'One', '', 1, '');
       INSERT INTO workItems (id, ticketId, status, createdAt, statusAt) VALUES (1, 1, 'running', 1, 1);
-      INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released, personaId, personaPinned) VALUES ('s1', 1, 'task', 'claude', 'D:/a', 'idle', 1, 1, 0, 'orion', 1);`);
+      INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released, personaId, personaVersion) VALUES ('s1', 1, 'task', 'claude', 'D:/a', 'idle', 1, 1, 0, 'orion', 'abc');
+      INSERT INTO replies (ord, id, sessionId, workItemId, at, kind, opening, source, withdrawn, speak, tone, spokenState, spokenAtMs, saidChars) VALUES (1, 'r1', 's1', 1, 1, 'reply', 'Done. More.', 'transcript', 0, 'Done.', 'calm', 'played', 900, 5);
+      INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text, provisional, withdrawn, spokenRequested, interruptedReplyId, interruptedSaid, interruptedRest) VALUES (2, 'm1', 's1', 1, 2, 'voice', 'hold on', 0, 0, 1, 'r1', 'Done', '');`);
     raw.close();
 
     expect(version).toBeGreaterThan(0);
     const store = Store.open(path);
 
-    expect(store.session('s1')).toMatchObject({ personaId: 'orion' });
-    expect(store.session('s1')).not.toHaveProperty('personaPinned');
+    expect(store.session('s1')).not.toHaveProperty('personaId');
+    expect(store.session('s1')).not.toHaveProperty('personaVersion');
+    expect(store.reply('r1')).toMatchObject({ primaryResponse: 'Done.' });
+    for (const key of ['speak', 'tone', 'spokenState', 'spokenAtMs', 'saidChars']) {
+      expect(store.reply('r1')).not.toHaveProperty(key);
+    }
+    for (const key of ['spokenRequested', 'interrupted', 'interruptedReplyId']) {
+      expect(store.message('m1')).not.toHaveProperty(key);
+    }
     store.close();
   });
 

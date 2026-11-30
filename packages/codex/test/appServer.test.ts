@@ -233,12 +233,12 @@ describe('Codex app-server runner', () => {
 
   it('injects changed developer instructions once on a loaded thread and preserves the report contract', async () => {
     const p=setup();await p.runner.start(p.action);p.session.state='idle';
-    p.runner.deps.currentInstructions=()=> 'Report to Switchboard with these commands: stage s1\nUpdated persona';
+    p.runner.deps.currentInstructions=()=> 'Report to Switchboard with these commands: stage s1\nUpdated rules';
     p.disconnect();
     await Promise.all([p.runner.configure(p.session),p.runner.follow(p.session)]);
     const injections=p.sent.filter(m=>m['method']==='thread/inject_items');
     expect(injections).toHaveLength(1);
-    expect(object(injections[0]!['params'])['items']).toEqual([{type:'message',role:'developer',content:[{type:'input_text',text:'Report to Switchboard with these commands: stage s1\nUpdated persona'}]}]);
+    expect(object(injections[0]!['params'])['items']).toEqual([{type:'message',role:'developer',content:[{type:'input_text',text:'Report to Switchboard with these commands: stage s1\nUpdated rules'}]}]);
     const restarted = new AppServerRunner(p.runner.deps);
     await restarted.follow(p.session);
     expect(p.sent.filter(m=>m['method']==='thread/inject_items')).toHaveLength(1);
@@ -251,13 +251,11 @@ describe('Codex app-server runner', () => {
     const p=setup();await p.runner.start(p.action);p.session.state='ended';
     p.runner.deps.resumeOptions=()=>({permissionMode:'auto',model:'test-model'});
     p.runner.deps.currentInstructions=()=> 'contract and rules\n\nVoice rules';
-    const configured=vi.fn();p.runner.deps.configured=configured;
     await p.runner.configure(p.session);
     const resume=p.sent.filter(m=>m['method']==='thread/resume');
     expect(resume).toHaveLength(1);
     expect(resume[0]!['params']).toMatchObject({threadId:'thread-1',excludeTurns:true,cwd:p.session.cwd,approvalPolicy:'on-request',approvalsReviewer:'auto_review',sandbox:'workspace-write',model:'test-model',config:{'sandbox_workspace_write.network_access':true,'shell_environment_policy.set.CLAUDE_ARTIFACTS_DIR':expect.stringContaining('1')}});
     expect(p.sent.filter(m=>m['method']==='thread/inject_items').map(m=>object(m['params'])['items'])).toEqual([[{type:'message',role:'developer',content:[{type:'input_text',text:'contract and rules\n\nVoice rules'}]}]]);
-    expect(configured).toHaveBeenCalledWith(p.session);
     // Joined, so the next follow reads the thread instead of resuming it again.
     await p.runner.follow(p.session);
     expect(p.sent.filter(m=>m['method']==='thread/resume')).toHaveLength(1);

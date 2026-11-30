@@ -1,10 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '@switchboard/core/settings';
 import type { VoiceSettings } from '@switchboard/core/settings';
 import { ASR_RATE, PHRASE_SILENCE_MS } from '../src/asr.js';
 import { COLLECT_AFTER_DROP_MS, Dictation, RECOGNISER_IDLE_MS, WARM_RELEASE_MS, WARM_RETRY_MS, WARM_SETTLE_MS, WARM_SOON_MS } from '../src/dictation.js';
-import type { AudioDevices } from '../src/micUse.js';
 import { ENROLL_SECONDS } from '../src/protocol.js';
 import type { VoiceMessage } from '../src/protocol.js';
 import type { ChatTurn } from '../src/turn.js';
@@ -14,10 +12,9 @@ import { Clock, FakeCapture, FakeEngine, settle } from './fakes.js';
 type Sent = Extract<VoiceMessage, { type: 'words' | 'piece' | 'utterance' | 'enrollment' | 'command' }>;
 
 /** A voice check that passes a piece unless `verdict` fails it, and an enrolment that saves unless told to fail. */
-function fakeVoiceprint(options: { verdict?: (text: string) => PieceCheck | null; unavailable?: string; enrollError?: string; replyVoice?: number | null; enrolled?: boolean } = {}) {
+function fakeVoiceprint(options: { verdict?: (text: string) => PieceCheck | null; unavailable?: string; enrollError?: string; enrolled?: boolean } = {}) {
   const voiceprint = {
     enrolled: options.enrolled ?? false,
-    replyVoiceScore: () => options.replyVoice ?? null,
     checks: [] as Array<{ text: string; samples: number }>,
     enrolls: [] as number[],
     unavailable: () => options.unavailable ?? null,
@@ -54,11 +51,8 @@ function setup(options: { turn?: (chat: ChatTurn[]) => number; watcher?: 'none' 
   let spoke = 0;
   let changed = 0;
   let turnClosed = 0;
-  /** The reply the fake speech plays, and what a barge-in's stop answers. */
-  const speech: { playing: { replyId: string; text: string; voice: string } | null; until: number; interrupts: number; heard: { said: string; rest: string } } = { playing: null, until: -Infinity, interrupts: 0, heard: { said: '', rest: '' } };
   let id = 0;
-  /** `devices` takes endpoint IDs or makes them from the names. */
-  const watch: { changed: ((busy: boolean, apps: string[]) => void) | null; failed: (() => void) | null; devices: ((devices: Omit<AudioDevices, 'outputId' | 'inputId'> & Partial<AudioDevices>) => void) | null; closed: number } = { changed: null, failed: null, devices: null, closed: 0 };
+  const watch: { changed: ((busy: boolean, apps: string[]) => void) | null; failed: (() => void) | null; closed: number } = { changed: null, failed: null, closed: 0 };
   const settings: VoiceSettings = { ...DEFAULT_SETTINGS.voice, enabled: true, ...options.settings };
   const dictation = new Dictation({
     capture,
@@ -85,27 +79,17 @@ function setup(options: { turn?: (chat: ChatTurn[]) => number; watcher?: 'none' 
             },
             close: () => void turnClosed++,
           },
-    watchMicUse: (onChanged, onFailed, onDevices) => {
+    watchMicUse: (onChanged, onFailed) => {
       if (options.watcher === 'none') {
         return null;
       }
 
       watch.changed = onChanged;
       watch.failed = onFailed;
-      watch.devices = (devices) => onDevices({ outputId: `${devices.output}#1`, inputId: `${devices.input}#1`, ...devices });
       return { close: () => void watch.closed++ };
     },
     settings: () => settings,
     ...(options.voiceprint === undefined ? {} : { voiceprint: options.voiceprint as unknown as Voiceprint }),
-    playing: () => speech.playing,
-    playedUntil: () => speech.until,
-    interrupt: () => {
-      const playing = speech.playing;
-
-      speech.interrupts++;
-      speech.playing = null;
-      return playing === null ? null : { replyId: playing.replyId, ...speech.heard };
-    },
     send: (message) => sent.push(message),
     changed: () => void changed++,
     spoke: () => void spoke++,
@@ -126,15 +110,6 @@ function setup(options: { turn?: (chat: ChatTurn[]) => number; watcher?: 'none' 
     }
   };
   const quiet = (ms: number): void => say(engine.text, ms);
-  /** As `say`, with audio loud enough for barge-in to check. */
-  const loud = (text: string, ms = 100): void => {
-    engine.text = text;
-
-    for (let at = 0; at < ms; at += 100) {
-      capture.tone(100, 200);
-      clock.advance(100);
-    }
-  };
   /** Mic on with the watcher saying no other app records, and a target. */
   const listening = async (): Promise<void> => {
     dictation.target(1, 's1', 'acme/app');
@@ -148,46 +123,7 @@ function setup(options: { turn?: (chat: ChatTurn[]) => number; watcher?: 'none' 
     recognizers.push({ load: false, at: clock.t });
   };
 
-  return { clock, capture, engine, sent, logs, chats, termsAsked, loads, recognizers, used, watch, settings, dictation, say, quiet, loud, listening, speech, spoke: () => spoke, changed: () => changed, turnClosed: () => turnClosed };
-}
-
-/** A WAV's PCM from `fixtures/echo`: real captures of a reply played aloud (README.md there). */
-const echoWav = (name: string): Buffer => readFileSync(new URL(`./fixtures/echo/${name}`, import.meta.url)).subarray(44);
-const PLAYED = echoWav('played.wav');
-const PLAYED_TEXT = 'Tests passed and the new build is ready';
-
-/**
- * Plays `PLAYED` as reply `replyId` from 0.5 s into `captured`, handing the voice's audio over in 20 ms pieces as it plays, while the capture
- * delivers `captured` in 100 ms chunks, as the saved captures were recorded; then 0.4 s of silence, so the echo check has measured. `during`
- * runs at each chunk while the reply plays.
- */
-function playOver(t: ReturnType<typeof setup>, captured: Buffer, replyId: string, during?: () => void, tailChunks = 4): void {
-  const start = t.clock.t;
-  let played = 0;
-
-  for (let at = 0; at < captured.length + tailChunks * 3_200; at += 3_200) {
-    for (let step = 0; step < 5; step++) {
-      if (t.clock.t - start >= 500 && played < PLAYED.length) {
-        t.speech.playing = { replyId, text: PLAYED_TEXT, voice: 'marin' };
-        t.speech.until = Infinity;
-        t.dictation.reference(PLAYED.subarray(played, played + 960));
-        played += 960;
-
-        if (played >= PLAYED.length) {
-          t.speech.playing = null;
-          t.speech.until = t.clock.t + 20;
-        }
-      }
-
-      t.clock.advance(20);
-    }
-
-    if (t.speech.playing !== null) {
-      during?.();
-    }
-
-    t.capture.stream!.onPcm(at < captured.length ? captured.subarray(at, at + 3_200) : Buffer.alloc(3_200));
-  }
+  return { clock, capture, engine, sent, logs, chats, termsAsked, loads, recognizers, used, watch, settings, dictation, say, quiet, listening, spoke: () => spoke, changed: () => changed, turnClosed: () => turnClosed };
 }
 
 const kinds = (sent: Sent[]): string[] =>
@@ -196,130 +132,6 @@ const kinds = (sent: Sent[]): string[] =>
   );
 
 describe('Dictation', () => {
-
-  it('hears a spoken alert\'s answer with no target and after the idle timeout, sends none of it to the hub, and returns capture to what it was', async () => {
-    const { dictation, say, quiet, sent, capture, watch, logs, clock } = setup({ settings: { micIdleMinutes: 1 } });
-    const answers: Array<string | null> = [];
-
-    dictation.mic(true);
-    watch.changed!(false, []);
-    await settle();
-    expect([dictation.state, capture.opens, dictation.answerable]).toEqual(['idle-off', 0, true]);
-
-    dictation.listen((text) => answers.push(text));
-    await settle();
-    expect([dictation.state, capture.opens]).toEqual(['listening', 1]);
-    say('yes go ahead', 300);
-    expect(dictation.hearing).toBe(true);
-    quiet(PHRASE_SILENCE_MS + 3_000);
-    expect(answers).toEqual(['yes go ahead']);
-    expect(sent).toEqual([]);
-    expect(logs).toContain('alert answer id1: 3 words');
-    expect(logs.join('\n')).not.toContain('go ahead');
-
-    // Stopping listening for an answer stops capture again: there is still no target.
-    dictation.listen(null);
-    expect([dictation.state, capture.stream!.stopped]).toEqual(['idle-off', true]);
-
-    // With a target, after the idle timeout: an answer accepted ends the idle stop, and dictation goes to the session again.
-    dictation.target(1, 's1', null);
-    await settle();
-    clock.advance(60_000);
-    expect(dictation.state).toBe('idle-off');
-    dictation.listen((text) => answers.push(text));
-    await settle();
-    expect(dictation.state).toBe('listening');
-    say('tell me', 200);
-    quiet(PHRASE_SILENCE_MS + 3_000);
-    expect(answers).toEqual(['yes go ahead', 'tell me']);
-    dictation.listen(null, true);
-    await settle();
-    expect(dictation.state).toBe('listening');
-    say('now the session', 200);
-    quiet(PHRASE_SILENCE_MS + 3_000);
-    expect(kinds(sent).at(-1)).toBe('utterance "now the session" final');
-    expect(sent.every((one) => 'sessionId' in one && one.sessionId === 's1')).toBe(true);
-  });
-
-  it('drops an answer still open when listening for one stops, keeps one open across a move of the target, and gives null for one cut short', async () => {
-    const { dictation, say, quiet, sent, listening, watch } = setup();
-    const answers: Array<string | null> = [];
-    const cuts: boolean[] = [];
-
-    await listening();
-    dictation.listen((text, cut) => {
-      answers.push(text);
-      cuts.push(cut);
-    });
-    say('hang on', 200);
-    dictation.listen(null);
-    expect(answers).toEqual([]);
-    expect(sent).toEqual([]);
-
-    dictation.listen((text, cut) => {
-      answers.push(text);
-      cuts.push(cut);
-    });
-    say('sure', 200);
-    dictation.target(2, 's2', 'acme/app');
-    quiet(PHRASE_SILENCE_MS + 3_000);
-    expect(answers).toEqual(['sure']);
-
-    say('wait', 200);
-    watch.changed!(true, ['Teams']);
-    expect(answers).toEqual(['sure', null]);
-    expect(cuts).toEqual([false, true]);
-    expect(dictation.answerable).toBe(false);
-    expect(sent).toEqual([]);
-  });
-
-  it('cuts an alert answer waited for or being said when a composer that keeps listening takes the focus, and keeps capture for the draft', async () => {
-    const { dictation, say, sent, listening, capture } = setup();
-    const answers: Array<[string | null, boolean]> = [];
-
-    await listening();
-    dictation.listen((text, cut) => answers.push([text, cut]));
-    dictation.typing(true, true);
-    expect(answers).toEqual([[null, true]]);
-    dictation.listen(null);
-    dictation.typing(false);
-
-    dictation.listen((text, cut) => answers.push([text, cut]));
-    say('yes go', 200);
-    dictation.typing(true, true);
-    expect(answers).toEqual([[null, true], [null, true]]);
-    dictation.listen(null);
-    expect(sent).toEqual([]);
-    expect(dictation.state).toBe('listening');
-    expect(capture.opens).toBe(1);
-  });
-
-  it('can hear no answer with the mic off, paused by voice, the composer focused or during an enrolment', async () => {
-    const { dictation, listening, say, quiet } = setup({ voiceprint: fakeVoiceprint() });
-
-    expect(dictation.answerable).toBe(false);
-    await listening();
-    expect(dictation.answerable).toBe(true);
-    dictation.typing(true);
-    expect(dictation.answerable).toBe(false);
-    dictation.typing(false);
-    await settle();
-    // A composer that keeps listening, as the web page's, still keeps answers out of its draft.
-    dictation.typing(true, true);
-    expect(dictation.state).toBe('listening');
-    expect(dictation.answerable).toBe(false);
-    dictation.typing(false);
-    expect(dictation.answerable).toBe(true);
-    say('stop listening', 200);
-    quiet(PHRASE_SILENCE_MS + 3_000);
-    expect(dictation.state).toBe('paused-by-voice');
-    expect(dictation.answerable).toBe(false);
-    dictation.mic(true);
-    expect(dictation.answerable).toBe(true);
-    dictation.enroll('start');
-    expect([dictation.enrolling, dictation.answerable]).toEqual([true, false]);
-  });
-
   it('captures only once the watcher says no other app records, and loads the recogniser with the target repository\'s terms', async () => {
     const { capture, dictation, watch, termsAsked, loads, engine, changed } = setup();
 
@@ -362,8 +174,8 @@ describe('Dictation', () => {
     expect(logs.filter((line) => line.startsWith('mic on')).at(-1)).toBe('mic on → listening in 0 ms: recogniser ready 0 ms, other-app check 0 ms, capture open 0 ms');
   });
 
-  it('loads the recogniser ahead of Mic on once the target settles, waiting while a reply plays, and once per set of terms', () => {
-    const { dictation, loads, logs, clock, speech, engine } = setup();
+  it('loads the recogniser ahead of Mic on once the target settles, and once per set of terms', () => {
+    const { dictation, loads, logs, clock, engine } = setup();
 
     dictation.target(1, 's1', 'acme/app');
     clock.advance(WARM_SETTLE_MS - 1);
@@ -372,11 +184,7 @@ describe('Dictation', () => {
     dictation.target(2, 's2', 'acme/web');
     clock.advance(WARM_SETTLE_MS - 1);
     expect(loads).toHaveLength(0);
-    speech.playing = { replyId: 'r1', text: 'Done.', voice: 'marin' };
     clock.advance(1);
-    expect(loads).toHaveLength(0);
-    speech.playing = null;
-    clock.advance(WARM_RETRY_MS);
     expect(loads.map((terms) => terms[1])).toEqual(['acme/web']);
     // Its first decode runs then, on a second of silence.
     expect(engine.accepted).toBe(ASR_RATE);
@@ -683,7 +491,7 @@ describe('Dictation', () => {
     expect(closing.engine.freed).toBe(0);
   });
 
-  it('frees nothing while capture opens, an enrolment records or a spoken alert waits for its answer', async () => {
+  it('frees nothing while capture opens or an enrolment records', async () => {
     const opening = setup();
 
     opening.capture.hold = new Promise(() => undefined);
@@ -708,20 +516,6 @@ describe('Dictation', () => {
     expect(enrolling.engine.freed).toBe(0);
     enrolling.clock.advance(1);
     expect(enrolling.engine.freed).toBe(1);
-
-    // A spoken alert waiting for its answer, even with the mic off, keeps it; the count starts once the alert stops listening.
-    const alert = setup();
-
-    alert.dictation.settingsChanged();
-    alert.clock.advance(WARM_SETTLE_MS);
-    alert.dictation.listen(() => undefined);
-    alert.clock.advance(RECOGNISER_IDLE_MS * 2);
-    expect(alert.engine.freed).toBe(0);
-    alert.dictation.listen(null);
-    alert.clock.advance(RECOGNISER_IDLE_MS - 1);
-    expect(alert.engine.freed).toBe(0);
-    alert.clock.advance(1);
-    expect(alert.engine.freed).toBe(1);
   });
 
   it('loads nothing ahead after a free for disuse: not a load ahead waiting then, a target, the settings or an enrolment; Mic on loads one', async () => {
@@ -781,22 +575,7 @@ describe('Dictation', () => {
     expect([paused.loads.length, paused.dictation.state]).toEqual([2, 'listening']);
   });
 
-  it('loads again after a free for disuse for a spoken alert with no target, and at once for a phone taking the voice', async () => {
-    const alert = setup();
-
-    alert.dictation.settingsChanged();
-    alert.clock.advance(WARM_SETTLE_MS);
-    // The mic is on with no target: nothing listens, so the count runs.
-    alert.dictation.mic(true);
-    alert.watch.changed!(false, []);
-    await settle();
-    expect(alert.dictation.state).toBe('idle-off');
-    alert.clock.advance(RECOGNISER_IDLE_MS);
-    expect([alert.engine.freed, alert.dictation.recognizer]).toEqual([1, null]);
-    alert.dictation.listen(() => undefined);
-    await settle();
-    expect([alert.loads.length, alert.dictation.state]).toEqual([2, 'listening']);
-
+  it('loads again after a free for disuse at once for a phone taking the voice', () => {
     const phone = setup();
 
     phone.dictation.settingsChanged();
@@ -1082,16 +861,6 @@ describe('Dictation', () => {
     expect(failing.capture.stream!.stopped).toBe(true);
   });
 
-  it('passes the audio played to the open capture as the echo canceller\'s reference', async () => {
-    const { dictation, capture, listening } = setup();
-
-    dictation.reference(Buffer.alloc(4));
-    await listening();
-    dictation.reference(Buffer.alloc(8));
-    expect(capture.references.map((one) => one.length)).toEqual([8]);
-    dictation.close();
-    expect(capture.stream!.stopped).toBe(true);
-  });
   it('drops a piece that fails the voice check: reported with its score, kept out of the utterance, and an utterance of dropped pieces only ending cut', async () => {
     const voiceprint = fakeVoiceprint({ verdict: (text) => (text.includes('someone') ? { score: 0.31, f0: 240, dropped: true, reason: 'score' } : null) });
     const { say, quiet, sent, used, logs, listening } = setup({ voiceprint });
@@ -1217,375 +986,6 @@ describe('Dictation', () => {
     expect(sent.at(-1)).toEqual({ type: 'enrollment', state: 'failed', error: 'The microphone failed: device gone' });
     expect(voiceprint.enrolls).toEqual([]);
   });
-  it('holds the words heard while a reply plays as its possible echo, and drops them once it ends and the audio is quiet', async () => {
-    const { say, loud, sent, logs, speech, listening } = setup();
-
-    await listening();
-    speech.playing = { replyId: 'r1', text: 'The session token is refreshed in two places.', voice: 'marin' };
-    loud('the session token is', 1_500);
-    expect(sent).toEqual([]);
-    speech.playing = null;
-    // Still loud: the tail is checked for up to 1.5 s.
-    loud('the session token is refreshed', 1_000);
-    expect(sent).toEqual([]);
-    say('the session token is refreshed', 1_000);
-    expect(sent).toEqual([]);
-    expect(logs).toContain('5 words heard over reply r1 dropped as its echo');
-    expect(logs.join('\n')).not.toContain('session token');
-    expect(speech.interrupts).toBe(0);
-    say('fix it', 100);
-    expect(kinds(sent)).toEqual(['words "fix it"']);
-  });
-
-  it('barges in when the operator talks over a reply: stops it, recognises again from the onset, and the utterance names the reply and what was heard', async () => {
-    const { engine, say, quiet, loud, sent, logs, speech, listening } = setup();
-
-    await listening();
-    speech.playing = { replyId: 'r1', text: 'The session token is refreshed in two places.', voice: 'marin' };
-    speech.heard = { said: 'The session token', rest: 'is refreshed in two places.' };
-    loud('hold on wait', 300);
-    expect(speech.interrupts).toBe(0);
-    loud('hold on wait', 200);
-    expect(speech.interrupts).toBe(1);
-    expect(engine.streams).toBe(2);
-    expect(logs).toContain('barge-in on reply r1 (strong, score none, reply voice none): 3 words');
-    say('hold on wait', 100);
-    quiet(PHRASE_SILENCE_MS + 3_000);
-    expect(kinds(sent)).toEqual(['words "hold on wait"', 'piece "hold on wait"', 'words ""', 'utterance "hold on wait" final']);
-    expect(sent.at(-1)).toMatchObject({ interrupted: { replyId: 'r1', said: 'The session token', rest: 'is refreshed in two places.' } });
-  });
-
-  it('checks the tail of a reply that just ended, and opens an utterance naming no reply when a barge-in fires there', async () => {
-    const { say, quiet, loud, sent, speech, listening } = setup();
-
-    await listening();
-    speech.playing = { replyId: 'r1', text: 'Done.', voice: 'marin' };
-    loud('', 1_000);
-    speech.playing = null;
-    loud('stop that please', 600);
-    expect(speech.interrupts).toBe(1);
-    say('stop that please', 100);
-    quiet(PHRASE_SILENCE_MS + 3_000);
-    expect(sent.at(-1)).toMatchObject({ type: 'utterance', text: 'stop that please', final: true, interrupted: null });
-  });
-
-  it('lets the words of an utterance already open when a reply starts through, with no barge-in check', async () => {
-    const { say, loud, sent, speech, listening } = setup();
-
-    await listening();
-    say('about the', 200);
-    speech.playing = { replyId: 'r1', text: 'Done.', voice: 'marin' };
-    loud('about the other thing', 1_000);
-    expect(kinds(sent)).toEqual(['words "about the"', 'words "about the other thing"']);
-    expect(speech.interrupts).toBe(0);
-  });
-  it('on half-duplex capture hears nothing while the voice plays and for the tail after, with no barge-in, and then listens afresh', async () => {
-    const { clock, capture, engine, dictation, say, quiet, loud, sent, logs, speech, listening } = setup();
-
-    capture.halfDuplex = 'no echo cancellation on Remote Audio';
-    await listening();
-    expect(dictation.halfDuplex).toBe('no echo cancellation on Remote Audio; echo check: not measured yet');
-    expect(logs).toContain('listening: half-duplex (no echo cancellation on Remote Audio; echo check: not measured yet)');
-    speech.playing = { replyId: 'r1', text: 'The session token is refreshed in two places.', voice: 'marin' };
-    speech.until = Infinity;
-    loud('hold on wait', 2_000);
-    expect(sent).toEqual([]);
-    expect(speech.interrupts).toBe(0);
-    expect(logs).toContain('listening paused while the voice plays (half-duplex)');
-
-    // The reply ended: still deaf for voice.halfDuplexTailMs (800 ms), as the echo comes back late over Remote Desktop.
-    speech.playing = null;
-    speech.until = clock.t;
-    loud('places', 700);
-    expect(sent).toEqual([]);
-    expect(dictation.state).toBe('listening');
-
-    const streams = engine.streams;
-
-    quiet(200);
-    expect(logs.at(-1)).toBe('listening resumes');
-    expect(engine.streams).toBe(streams + 1);
-    say('fix the login', 300);
-    quiet(PHRASE_SILENCE_MS + 3_000);
-    expect(kinds(sent)).toEqual(['words "fix the login"', 'piece "fix the login"', 'words ""', 'utterance "fix the login" final']);
-    expect(sent.at(-1)).toMatchObject({ interrupted: null });
-
-    // The mode is logged when it changes, not at each open.
-    dictation.typing(true);
-    dictation.typing(false);
-    await settle();
-    expect(logs.filter((line) => line.startsWith('listening: '))).toHaveLength(1);
-    capture.halfDuplex = null;
-    dictation.typing(true);
-    dictation.typing(false);
-    await settle();
-    expect(dictation.halfDuplex).toBeNull();
-    expect(logs.filter((line) => line.startsWith('listening: '))).toEqual(['listening: half-duplex (no echo cancellation on Remote Audio; echo check: not measured yet)', 'listening: full duplex (echo cancelled)']);
-  });
-
-  it('on half-duplex capture cuts the utterance open when the voice starts playing, keeping its words unsent, and follows voice.halfDuplexTailMs', async () => {
-    const { clock, capture, say, quiet, loud, sent, logs, speech, listening } = setup({ settings: { halfDuplexTailMs: 300 } });
-
-    capture.halfDuplex = 'no echo cancellation on Remote Audio';
-    await listening();
-    say('about the', 200);
-    speech.until = Infinity;
-    loud('about the', 100);
-    expect(kinds(sent)).toEqual(['words "about the"', 'piece "about the"', 'words ""', 'utterance "about the" cut']);
-    // Nothing heard over the reply is reported.
-    loud('about the other thing', 1_000);
-    expect(sent).toHaveLength(4);
-    expect(logs).toContain('listening paused while the voice plays (half-duplex): the utterance being heard is cut and kept in the draft');
-    speech.until = clock.t;
-    quiet(200);
-    expect(logs).not.toContain('listening resumes');
-    quiet(100);
-    expect(logs.at(-1)).toBe('listening resumes');
-    say('next', 100);
-    expect(kinds(sent).at(-1)).toBe('words "next"');
-  });
-
-  it('on half-duplex capture cuts an utterance when the voice starts playing between two chunks of audio, never ending it as final', async () => {
-    const { clock, capture, say, sent, speech, listening } = setup();
-
-    capture.halfDuplex = 'no echo cancellation on Remote Audio';
-    await listening();
-    say('fix the login', 100);
-    // Quiet past the piece's pause, then a reply starts with the end-of-message pause almost over and no audio after it.
-    for (let at = 0; at < 2_500; at += 100) {
-      capture.pcm(100);
-      clock.advance(100);
-    }
-
-    speech.until = Infinity;
-    clock.advance(1_000);
-    expect(kinds(sent).at(-1)).toBe('utterance "fix the login" cut');
-    expect(sent.some((one) => one.type === 'utterance' && one.final)).toBe(false);
-  });
-
-  it('on full-duplex capture ignores when the voice played', async () => {
-    const { capture, say, sent, speech, listening, logs } = setup();
-
-    await listening();
-    expect(capture.halfDuplex).toBeNull();
-    expect(logs).toContain('listening: full duplex (echo cancelled)');
-    speech.until = Infinity;
-    say('fix it', 100);
-    expect(kinds(sent)).toEqual(['words "fix it"']);
-  });
-
-  it('follows voice.duplex before the capture\'s echo cancellation, for this computer or Remote Desktop, and applies a change at once', async () => {
-    const { clock, capture, dictation, say, loud, sent, logs, speech, listening, settings, engine } = setup({ settings: { duplex: { local: 'auto', remote: 'full' } } });
-
-    // Over Remote Desktop with no canceller, full duplex as set: it hears words while the voice plays.
-    capture.halfDuplex = 'no echo cancellation on Remote Audio';
-    capture.remote = true;
-    await listening();
-    expect(dictation.halfDuplex).toBeNull();
-    expect(logs).toContain('listening: full duplex (set to full duplex over Remote Desktop; no echo cancellation on Remote Audio)');
-    speech.until = Infinity;
-    say('fix it', 100);
-    expect(kinds(sent)).toEqual(['words "fix it"']);
-
-    // Set to half: listening pauses at the next audio, the utterance cut.
-    settings.duplex = { local: 'auto', remote: 'half' };
-    dictation.settingsChanged();
-    expect(dictation.halfDuplex).toBe('set to half duplex over Remote Desktop');
-    expect(logs.at(-1)).toBe('listening: half-duplex (set to half duplex over Remote Desktop)');
-    say('fix it', 100);
-    expect(kinds(sent).at(-1)).toBe('utterance "fix it" cut');
-    expect(dictation.state).toBe('listening');
-
-    // Back to full while deaf: listening resumes at once on a fresh recogniser stream.
-    const streams = engine.streams;
-
-    settings.duplex = { local: 'auto', remote: 'full' };
-    dictation.settingsChanged();
-    expect(logs.slice(-2)).toEqual(['listening resumes', 'listening: full duplex (set to full duplex over Remote Desktop; no echo cancellation on Remote Audio)']);
-    expect(engine.streams).toBe(streams + 1);
-    clock.advance(100);
-
-    // On this computer the local setting applies: auto keeps the capture's own reason; half applies even with echo cancellation.
-    capture.remote = false;
-    dictation.typing(true);
-    dictation.typing(false);
-    await settle();
-    expect(dictation.halfDuplex).toBe('no echo cancellation on Remote Audio; echo check: not measured yet');
-    settings.duplex = { local: 'half', remote: 'full' };
-    capture.halfDuplex = null;
-    dictation.typing(true);
-    dictation.typing(false);
-    await settle();
-    expect(dictation.halfDuplex).toBe('set to half duplex on this computer');
-    expect(logs.filter((line) => line.startsWith('listening: ')).slice(-2)).toEqual(['listening: half-duplex (no echo cancellation on Remote Audio; echo check: not measured yet)', 'listening: half-duplex (set to half duplex on this computer)']);
-  });
-
-  it('under auto, stays half-duplex on capture with no echo cancellation while the echo check hears the speakers', async () => {
-    const t = setup();
-
-    t.capture.halfDuplex = 'no echo cancellation on Remote Audio';
-    t.capture.remote = true;
-    await t.listening();
-    expect(t.dictation.halfDuplex).toBe('no echo cancellation on Remote Audio; echo check: not measured yet');
-    expect(t.logs).toContain('listening: half-duplex (no echo cancellation on Remote Audio; echo check: not measured yet)');
-    playOver(t, echoWav('echo-remote.wav'), 'r1');
-
-    const measured = t.logs.find((line) => line.startsWith('echo check: '));
-
-    expect(measured).toMatch(/^echo check: echo \(r 0\.\d+ at \d+ ms, level -\d+(\.\d)? dBFS, range \d+(\.\d)? dB, 1\.\d s played; hint: none over Remote Desktop, whose Remote Audio says nothing of headphones\)$/);
-    expect(t.dictation.halfDuplex).toBe('no echo cancellation on Remote Audio; echo check: echo detected');
-    expect(t.dictation.fullDuplex).toBeNull();
-    expect(t.sent).toEqual([]);
-  });
-
-  it('under auto, listens while the voice plays once two echo checks in a row hear none, and is half-duplex again at the reply\'s own words', async () => {
-    const t = setup();
-
-    t.capture.halfDuplex = 'no echo cancellation on Microphone';
-    await t.listening();
-    playOver(t, echoWav('quiet.wav'), 'r1');
-    expect(t.logs.filter((line) => line.startsWith('echo check: '))).toEqual([expect.stringMatching(/^echo check: none \(r .*; hint: none; 1 of 2 in a row\)$/)]);
-    expect(t.dictation.halfDuplex).toBe('no echo cancellation on Microphone; echo check: not measured yet');
-    playOver(t, echoWav('quiet.wav'), 'r2');
-    expect(t.logs.filter((line) => line.startsWith('echo check: ')).at(-1)).toMatch(/2 of 2 in a row\)$/);
-    expect(t.logs.at(-1)).toBe('listening: full duplex (echo check: no echo detected; no echo cancellation on Microphone)');
-    expect([t.dictation.halfDuplex, t.dictation.fullDuplex]).toEqual([null, 'echo check: no echo detected']);
-
-    // Full duplex: a reply plays and its own words are heard over it, as when the headphones come off; half-duplex at once, and the words
-    // that are not the reply's neither barge in nor reach the session, though no voiceprint is enrolled.
-    playOver(t, echoWav('quiet.wav'), 'r3', () => (t.engine.text = 'tests passed and stop now'));
-    expect(t.logs).toContain('echo check: 3 of 5 words heard over the reply are its own: half-duplex again');
-    expect(t.logs).toContain('listening: half-duplex (no echo cancellation on Microphone; echo check: echo detected)');
-    expect(t.logs).toContain('listening paused while the voice plays (half-duplex): 5 words heard over the reply dropped as its echo');
-    expect(t.speech.interrupts).toBe(0);
-    expect(t.sent).toEqual([]);
-    // Listening resumes after the reply, afresh.
-    expect(t.logs).toContain('listening resumes');
-  });
-
-  it('under auto, is half-duplex again when a check in full duplex hears echo, and starts over when the mic is turned on again', async () => {
-    const t = setup();
-
-    t.capture.halfDuplex = 'no echo cancellation on Microphone';
-    await t.listening();
-    playOver(t, echoWav('quiet.wav'), 'r1');
-    playOver(t, echoWav('quiet.wav'), 'r2');
-    expect(t.dictation.fullDuplex).toBe('echo check: no echo detected');
-    playOver(t, echoWav('echo-local.wav'), 'r3');
-    expect(t.logs.filter((line) => line.startsWith('echo check: ')).at(-1)).toMatch(/^echo check: echo \(.*\): half-duplex again$/);
-    expect(t.dictation.halfDuplex).toBe('no echo cancellation on Microphone; echo check: echo detected');
-
-    t.dictation.mic(false);
-    t.dictation.mic(true);
-    t.watch.changed?.(false, []);
-    await settle();
-    expect(t.logs).toContain('echo check starts over: the mic was turned on');
-    expect(t.dictation.halfDuplex).toBe('no echo cancellation on Microphone; echo check: not measured yet');
-
-    // A measurement pending when the devices change is dropped: headphones now, and nothing measured on them yet.
-    playOver(t, echoWav('quiet.wav'), 'r4', undefined, 0);
-    t.watch.devices!({ output: 'Headphones (WH-1000XM4)', outputId: 'h#1', formFactor: 'headphones', input: 'Microphone (BRIO)', inputId: 'b#1', remote: false });
-    t.watch.devices!({ output: 'Headphones (WH-1000XM4)', outputId: 'h#2', formFactor: 'headphones', input: 'Microphone (BRIO)', inputId: 'b#1', remote: false });
-    t.quiet(1_000);
-    expect(t.logs.filter((line) => line.startsWith('echo check: '))).toHaveLength(3);
-    expect(t.dictation.fullDuplex).toBeNull();
-
-    // Another capture device starts it over too.
-    playOver(t, echoWav('quiet.wav'), 'r4');
-    t.settings.inputDevice = 'Headset';
-    t.dictation.settingsChanged();
-    expect(t.logs.slice(-2)).toEqual(['echo check starts over: the capture or playback device changed', 'listening: half-duplex (no echo cancellation on Microphone; echo check: not measured yet)']);
-  });
-
-  it('under auto, needs one check that hears none with headphones on this computer, and starts over when the devices change', async () => {
-    const t = setup();
-
-    t.capture.halfDuplex = 'no echo cancellation on Microphone';
-    await t.listening();
-    t.watch.devices!({ output: 'Headphones (WH-1000XM4)', outputId: 'Headphones (WH-1000XM4)#1', formFactor: 'headphones', input: 'Microphone (WH-1000XM4)', inputId: 'Microphone (WH-1000XM4)#1', remote: false });
-    expect(t.logs).toContain('devices: playback "Headphones (WH-1000XM4)" (headphones), capture "Microphone (WH-1000XM4)", on this computer');
-    playOver(t, echoWav('quiet.wav'), 'r1');
-    expect(t.logs.filter((line) => line.startsWith('echo check: '))).toEqual([expect.stringMatching(/hint: headphones \(form factor headphones of "Headphones \(WH-1000XM4\)"\); 1 of 1 in a row\)$/)]);
-    expect(t.dictation.fullDuplex).toBe('echo check: no echo detected');
-
-    // Speakers now: the check starts over, half-duplex, and two checks are needed again.
-    t.watch.devices!({ output: 'LG HDR 4K', outputId: 'LG HDR 4K#1', formFactor: 'speakers', input: 'Microphone (BRIO)', inputId: 'Microphone (BRIO)#1', remote: false });
-    expect(t.logs).toContain('echo check starts over: the playback or capture device changed');
-    expect(t.dictation.halfDuplex).toBe('no echo cancellation on Microphone; echo check: not measured yet');
-    playOver(t, echoWav('quiet.wav'), 'r2');
-    expect(t.logs.filter((line) => line.startsWith('echo check: ')).at(-1)).toMatch(/hint: no headphones \(form factor speakers of "LG HDR 4K"\); 1 of 2 in a row\)$/);
-
-    // A Remote Desktop session: its own start over, and the headphones hint is not used there.
-    t.watch.devices!({ output: 'Remote Audio', outputId: 'Remote Audio#1', formFactor: 'remote network device', input: 'Remote Audio', inputId: 'Remote Audio#1', remote: true });
-    expect(t.logs).toContain('echo check starts over: a Remote Desktop session started');
-    playOver(t, echoWav('quiet.wav'), 'r3');
-    expect(t.logs.filter((line) => line.startsWith('echo check: ')).at(-1)).toMatch(/hint: none over Remote Desktop, whose Remote Audio says nothing of headphones; 1 of 2 in a row\)$/);
-  });
-
-  it('watches the playback device voice.outputDevice names, starting another watcher when it changes', async () => {
-    const t = setup();
-
-    t.capture.halfDuplex = 'no echo cancellation on Microphone';
-    await t.listening();
-    t.watch.devices!({ output: 'Speakers', outputId: 's#1', formFactor: 'speakers', input: 'Microphone (BRIO)', inputId: 'b#1', remote: false });
-    playOver(t, echoWav('quiet.wav'), 'r0');
-    t.dictation.settingsChanged();
-    expect(t.watch.closed).toBe(0);
-    const old = { changed: t.watch.changed!, devices: t.watch.devices! };
-
-    t.settings.outputDevice = 'LG';
-    t.dictation.settingsChanged();
-    expect(t.watch.closed).toBe(1);
-    // The closed watcher's late lines count for nothing: another app recording, as the new one says, keeps the mic paused.
-    t.watch.changed!(true, ['Teams']);
-    expect(t.dictation.state).toBe('paused-other-app');
-    old.changed(false, []);
-    old.devices({ output: 'Speakers', formFactor: 'speakers', input: 'Microphone (BRIO)', remote: true });
-    expect(t.dictation.state).toBe('paused-other-app');
-    expect(t.logs.filter((line) => line.startsWith('devices: '))).toHaveLength(1);
-    t.watch.changed!(false, []);
-    await settle();
-    // The old watcher's hint is gone, and the check starts over for the other device.
-    expect(t.logs).toContain('echo check starts over: the capture or playback device changed');
-    playOver(t, echoWav('quiet.wav'), 'r1');
-    expect(t.logs.filter((line) => line.startsWith('echo check: ')).at(-1)).toMatch(/hint: none; 1 of 2 in a row\)$/);
-  });
-
-  it('keeps a Remote Desktop session it was told of when voice.outputDevice changes, until the new watcher says', async () => {
-    const t = setup({ settings: { duplex: { local: 'full', remote: 'half' } } });
-
-    t.capture.halfDuplex = 'no echo cancellation on Microphone';
-    await t.listening();
-    t.watch.devices!({ output: 'Remote Audio', formFactor: 'remote network device', input: 'Remote Audio', remote: true });
-    t.settings.outputDevice = 'Remote';
-    t.dictation.settingsChanged();
-    expect(t.dictation.halfDuplex).toBe('set to half duplex over Remote Desktop');
-  });
-
-  it('follows voice.duplex for the session the watcher reports, as the session switches between this computer and Remote Desktop', async () => {
-    const t = setup({ settings: { duplex: { local: 'full', remote: 'half' } } });
-
-    t.capture.halfDuplex = 'no echo cancellation on Microphone';
-    await t.listening();
-    expect(t.dictation.fullDuplex).toBe('set on this computer');
-    t.watch.devices!({ output: 'Remote Audio', formFactor: 'remote network device', input: 'Remote Audio', remote: true });
-    expect([t.dictation.halfDuplex, t.logs.at(-1)]).toEqual(['set to half duplex over Remote Desktop', 'listening: half-duplex (set to half duplex over Remote Desktop)']);
-    t.watch.devices!({ output: 'LG HDR 4K', formFactor: 'speakers', input: 'Microphone (BRIO)', remote: false });
-    expect(t.dictation.fullDuplex).toBe('set on this computer');
-  });
-
-  it('runs no echo check when voice.duplex is set, or on capture that cancels the echo', async () => {
-    for (const [halfDuplex, duplex] of [['no echo cancellation on Microphone', { local: 'half', remote: 'auto' }], ['no echo cancellation on Microphone', { local: 'full', remote: 'auto' }], [null, { local: 'auto', remote: 'auto' }]] as const) {
-      const t = setup({ settings: { duplex } });
-
-      t.capture.halfDuplex = halfDuplex;
-      await t.listening();
-      playOver(t, echoWav('quiet.wav'), 'r1');
-      playOver(t, echoWav('quiet.wav'), 'r2');
-      expect(t.logs.filter((line) => line.startsWith('echo check'))).toEqual([]);
-    }
-  });
-
   it('checks the words an early end was judged on before closing, and judges again without them when they fail', async () => {
     const voiceprint = fakeVoiceprint({ verdict: (text) => (text.includes('go ahead') ? { score: 0.2, f0: 120, dropped: true, reason: 'score' } : null) });
     const { say, quiet, sent, chats, listening } = setup({ voiceprint, turn: (chat) => (chat[1]!.content.includes('go ahead') ? 0.9 : 0.0001) });
@@ -1657,7 +1057,7 @@ describe('Dictation room hold', () => {
     expect(logs).toContain('room hold ended: dictated messages send on their own again');
   });
 
-  it('starts no hold for the operator\'s own words, with voice.roomHold off, or for a piece that may be a reply\'s echo', async () => {
+  it('starts no hold for the operator\'s own words, or with voice.roomHold off', async () => {
     const own = setup({ voiceprint: fakeVoiceprint({ verdict: someoneElse }) });
 
     await own.listening();
@@ -1671,28 +1071,6 @@ describe('Dictation room hold', () => {
     off.say('is dinner ready', 100);
     off.quiet(PHRASE_SILENCE_MS);
     expect(off.dictation.roomHold).toBeNull();
-
-    // Like a learnt reply voice.
-    const echo = setup({ voiceprint: fakeVoiceprint({ verdict: someoneElse, replyVoice: 0.8 }) });
-
-    await echo.listening();
-    echo.say('is dinner ready', 100);
-    echo.quiet(PHRASE_SILENCE_MS);
-    expect(echo.dictation.roomHold).toBeNull();
-    expect(echo.logs).toContain('no room hold: the dropped piece sounds like a reply voice (0.8)');
-
-    // Just after a reply stopped playing.
-    const after = setup({ voiceprint: fakeVoiceprint({ verdict: someoneElse, replyVoice: 0.3 }) });
-
-    await after.listening();
-    after.speech.until = after.clock.t;
-    after.say('is dinner ready', 100);
-    after.quiet(PHRASE_SILENCE_MS);
-    expect(after.dictation.roomHold).toBeNull();
-    after.quiet(3_000);
-    after.say('is dinner ready now', 100);
-    after.quiet(PHRASE_SILENCE_MS);
-    expect(after.dictation.roomHold).not.toBeNull();
   });
 
   it('ends a hold when voice.roomHold is turned off, and when the dictation closes', async () => {

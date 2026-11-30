@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loudness, normalize, pitch, pitchTooHigh, sherpaEmbedder, TTS_PRINTS_FILE, VOICEPRINT_FILE, Voiceprint } from '../src/voiceprint.js';
+import { normalize, pitch, pitchTooHigh, sherpaEmbedder, VOICEPRINT_FILE, Voiceprint } from '../src/voiceprint.js';
 import type { SherpaRuntime } from '../src/sherpa.js';
 import type { Embedder } from '../src/voiceprint.js';
 
@@ -19,13 +19,18 @@ function tone(seconds: number, hz: number, amplitude = 0.3): Float32Array {
   });
 }
 
+/** The audio's peak level. */
+function peak(samples: Float32Array): number {
+  return samples.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+}
+
 /** An embedder that reads loud audio as the enrolled voice, [1, 0], and quiet audio as another, [0, 1]; a fixed vector when given one. */
 function fakeEmbedder(fixed?: number[]): Embedder & { calls: number } {
   const embedder = {
     calls: 0,
     embed: (samples: Float32Array) => {
       embedder.calls++;
-      return samples.length < RATE / 2 ? null : normalize(fixed ?? (loudness(samples) > 0.1 ? [1, 0] : [0, 1]));
+      return samples.length < RATE / 2 ? null : normalize(fixed ?? (peak(samples) > 0.1 ? [1, 0] : [0, 1]));
     },
   };
 
@@ -72,7 +77,7 @@ describe('Voiceprint', () => {
     expect(embedder.calls).toBe(0);
   });
 
-  it('enrols from 3 s windows, saves the print with its pitch range and level, and a new process reads it back', () => {
+  it('enrols from 3 s windows, saves the print with its pitch range, and a new process reads it back', () => {
     const dir = home();
     const voiceprint = new Voiceprint({ dir, embedder: () => fakeEmbedder(), log: () => undefined, now: () => Date.parse('2026-11-20T10:00:00Z') });
     const result = voiceprint.enroll(tone(13, 120));
@@ -81,12 +86,10 @@ describe('Voiceprint', () => {
     expect(result.windows).toBe(4);
     expect(result.f0).toBeGreaterThanOrEqual(118);
     expect(saved).toMatchObject({ at: '2026-11-20T10:00:00.000Z', windows: 4, vector: [1, 0], pitch: { median: result.f0, voiced: expect.any(Number) } });
-    expect(saved['level']).toBeCloseTo(loudness(tone(13, 120)), 4);
 
     const reread = new Voiceprint({ dir, embedder: () => fakeEmbedder(), log: () => undefined });
 
     expect([reread.enrolled, reread.enrolledAt, reread.enrolledPitch?.p90]).toEqual([true, '2026-11-20T10:00:00.000Z', (saved['pitch'] as { p90: number }).p90]);
-    expect(reread.level).toBeCloseTo(loudness(tone(13, 120)), 4);
   });
 
   it('refuses an enrolment under 9 s of windows or without the model, keeping the print it had', () => {
@@ -135,56 +138,18 @@ describe('Voiceprint', () => {
     expect(voiceprint.enrolled).toBe(false);
   });
 
-  it('reads a print claude-collab enrolled, which has no level, and ignores an unreadable one', () => {
+  it('reads a print claude-collab enrolled, and ignores an unreadable one', () => {
     const dir = home();
 
     writeFileSync(join(dir, VOICEPRINT_FILE), JSON.stringify({ at: '2026-11-18T09:00:00.000Z', windows: 20, vector: [0, 1], pitch: { median: 107, p10: 90, p90: 131, voiced: 900 } }));
-    expect(new Voiceprint({ dir, embedder: () => fakeEmbedder(), log: () => undefined })).toMatchObject({ enrolled: true, level: 0, enrolledPitch: { p90: 131 } });
+    expect(new Voiceprint({ dir, embedder: () => fakeEmbedder(), log: () => undefined })).toMatchObject({ enrolled: true, enrolledPitch: { p90: 131 } });
 
     writeFileSync(join(dir, VOICEPRINT_FILE), 'not json');
     expect(new Voiceprint({ dir, embedder: () => fakeEmbedder(), log: () => undefined }).enrolled).toBe(false);
   });
-
-  it('learns a reply voice\'s print from up to 20 windows of its audio and keeps it across runs', () => {
-    const dir = home();
-    const voiceprint = new Voiceprint({ dir, embedder: () => fakeEmbedder(), log: () => undefined });
-
-    expect(voiceprint.voicePrint('marin')).toBeNull();
-    voiceprint.learnVoice('marin', tone(3, 200));
-    voiceprint.learnVoice('marin', tone(3, 200, 0.05));
-    expect(Array.from(voiceprint.voicePrint('marin')!).map((value) => Math.round(value * 1000) / 1000)).toEqual([0.707, 0.707]);
-
-    for (let index = 0; index < 25; index++) {
-      voiceprint.learnVoice('cedar', tone(3, 200));
-    }
-
-    const saved = JSON.parse(readFileSync(join(dir, TTS_PRINTS_FILE), 'utf8')) as Record<string, { windows: number }>;
-
-    expect([saved['marin']!.windows, saved['cedar']!.windows]).toEqual([2, 20]);
-    expect(new Voiceprint({ dir, embedder: () => fakeEmbedder(), log: () => undefined }).voicePrint('cedar')).not.toBeNull();
-  });
 });
 
 describe('sherpaEmbedder', () => {
-  it('scores audio against the closest learnt reply voice, and none before one is learnt or for audio too short', () => {
-    const voiceprint = new Voiceprint({ dir: home(), embedder: () => fakeEmbedder(), log: () => undefined });
-
-    expect(voiceprint.replyVoiceScore(tone(2, 200))).toBeNull();
-    // Loud audio reads as [1, 0], quiet as [0, 1]: marin learnt from loud audio, cedar from quiet.
-    voiceprint.learnVoice('marin', tone(3, 200));
-    voiceprint.learnVoice('cedar', tone(3, 200, 0.01));
-    expect(voiceprint.replyVoiceScore(tone(2, 200))).toBe(1);
-    expect(voiceprint.replyVoiceScore(tone(2, 200, 0.01))).toBe(1);
-    expect(voiceprint.replyVoiceScore(tone(0.5, 200))).toBeNull();
-  });
-
-  it('scores a voice unlike every learnt reply voice low', () => {
-    const voiceprint = new Voiceprint({ dir: home(), embedder: () => fakeEmbedder(), log: () => undefined });
-
-    voiceprint.learnVoice('marin', tone(3, 200));
-    expect(voiceprint.replyVoiceScore(tone(2, 200, 0.01))).toBe(0);
-  });
-
   it('runs the speaker model on the CPU through the build recognition uses, and says why when it cannot', () => {
     const dir = mkdtempSync(join(tmpdir(), 'embedder-'));
     const model = join(dir, 'speaker.onnx');

@@ -117,7 +117,7 @@ function doneHead(card: LedgerCard): string {
 /** What a multi-choice question's card says under it. */
 const MULTI_HINT = 'Select all that apply';
 
-/** The words an assistive reader hears for a step: "Question 2 of 3: How should the persona list look on a phone?" */
+/** The words an assistive reader hears for a step: "Question 2 of 3: How should the source list look on a phone?" */
 export function stepAnnouncement(card: LedgerCard, draft: CardDraft | undefined): string {
   const steps = cardSteps(card);
   const current = currentStep(card, draft);
@@ -218,7 +218,7 @@ export function cardKeyAction(key: string, inField: boolean): { type: 'pick'; in
 
 /** Whether a message's text is an answer message the hub wrote, or one typed in its shape. */
 export function isAnswerMessage(text: string): boolean {
-  return /^\s*(?:\[(?:spoken|expressive|voice|partial)\][ \t]*)*\[answers\]/i.test(text);
+  return /^\s*(?:\[(?:voice|partial)\][ \t]*)*\[answers\]/i.test(text);
 }
 
 /**
@@ -227,7 +227,7 @@ export function isAnswerMessage(text: string): boolean {
  * the questions the ledger says it answered; a line for any other question shows the message's own text.
  */
 export function renderAnswersBubble(text: string, answered: readonly LedgerQuestion[]): string {
-  const body = text.replace(/^\s*(?:\[(?:spoken|expressive|voice|partial)\][ \t]*)*\[answers\][ \t]*\n?/i, '');
+  const body = text.replace(/^\s*(?:\[(?:voice|partial)\][ \t]*)*\[answers\][ \t]*\n?/i, '');
   const lines = body
     .split('\n')
     .map((line) => line.trim())

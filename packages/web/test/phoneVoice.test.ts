@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { HIDDEN_MS, MIC_CONSTRAINTS, MIC_FRAME, PING_MS, PhoneVoice, RECONNECT_RETRY_MS, RECOVER_MS, RESUME_WELCOME_MS, RESUME_MS, RESUME_RETRY_MS } from '../src/phoneVoice.js';
-import type { PhoneAudioContext, PhoneAudioNode, PhoneCaptureNode, PhoneMicStream, PhoneMicTrack } from '../src/phoneVoice.js';
-import type { PlayCommand, PlayReport } from '../src/voiceWorklet.js';
+import type { PhoneAudioContext, PhoneCaptureNode, PhoneMicStream, PhoneMicTrack } from '../src/phoneVoice.js';
 
 /** A WebSocket the test drives: what the page sent, and the hub's side as calls. */
 class FakeSocket {
@@ -62,9 +61,7 @@ function ticketing(post: (name: string, body: Record<string, unknown>) => Promis
 /** An audio context the test reads: what was resumed, loaded and closed. */
 class FakeContext implements PhoneAudioContext {
   state = 'running';
-  baseLatency = 0.005;
-  outputLatency = 0.015;
-  readonly destination = 'speaker';
+  readonly destination = 'destination';
   readonly loaded: string[] = [];
   resumed = 0;
   closed = false;
@@ -82,28 +79,6 @@ class FakeContext implements PhoneAudioContext {
   change(state: string): void {
     this.state = state;
     this.onstatechange?.();
-  }
-}
-
-class FakeNode implements PhoneAudioNode {
-  readonly commands: PlayCommand[] = [];
-  connected: unknown = null;
-  disconnected = false;
-  readonly port = {
-    postMessage: (message: PlayCommand) => void this.commands.push(message),
-    onmessage: null as ((event: { data: PlayReport }) => void) | null,
-  };
-
-  connect(destination: unknown): void {
-    this.connected = destination;
-  }
-
-  disconnect(): void {
-    this.disconnected = true;
-  }
-
-  report(report: PlayReport): void {
-    this.port.onmessage?.({ data: report });
   }
 }
 
@@ -156,7 +131,6 @@ describe('voice on this phone (architecture.md § Remote access)', () => {
     let visibility: () => void = () => undefined;
     let pageHide: () => void = () => undefined;
     const contexts: FakeContext[] = [];
-    const nodes: FakeNode[] = [];
     const timers: Array<{ run: () => void; ms: number; cleared: boolean }> = [];
     const tracks: FakeTrack[] = [];
     const captures: FakeCaptureNode[] = [];
@@ -185,12 +159,6 @@ describe('voice on this phone (architecture.md § Remote access)', () => {
 
         contexts.push(context);
         return context;
-      },
-      node: () => {
-        const node = new FakeNode();
-
-        nodes.push(node);
-        return node;
       },
       hidden: () => hidden,
       onVisibility: (changed) => (visibility = changed),
@@ -252,7 +220,6 @@ describe('voice on this phone (architecture.md § Remote access)', () => {
       held,
       holdTickets: () => (holding = true),
       contexts,
-      nodes,
       timers,
       changes: () => changes,
       advance: (ms: number) => (now += ms),
@@ -395,7 +362,6 @@ describe('voice on this phone (architecture.md § Remote access)', () => {
     let late!: (answer: { status: number; body: Record<string, unknown> }) => void;
     const slow = new PhoneVoice({
       context: () => new FakeContext(),
-      node: () => new FakeNode(),
       onVisibility: () => undefined,
       onPageHide: () => undefined,
       key: () => 'page-8',
@@ -478,7 +444,6 @@ describe('voice on this phone (architecture.md § Remote access)', () => {
     let late!: (answer: { status: number; body: Record<string, unknown> }) => void;
     const slow = new PhoneVoice({
       context: () => new FakeContext(),
-      node: () => new FakeNode(),
       onVisibility: () => undefined,
       key: () => 'page-8',
       post: ticketing(() => new Promise((resolve) => (late = resolve))),
@@ -524,8 +489,8 @@ describe('voice on this phone (architecture.md § Remote access)', () => {
     expect(fetched).toHaveLength(1);
   });
 
-  it('opens the phone\'s speaker in the tap and plays the hub\'s playbacks through the worklet in order, reporting heard time less the output latency', async () => {
-    const { voice, sockets, contexts, nodes, timers } = setup();
+  it('opens the phone\'s audio in the tap, loading the worklet, and closes it with the voice', async () => {
+    const { voice, sockets, contexts } = setup();
 
     voice.start();
     // The context is made and resumed in the tap itself, as iOS needs.
@@ -537,47 +502,15 @@ describe('voice on this phone (architecture.md § Remote access)', () => {
 
     socket.open();
     socket.message({ type: 'welcome', at: 0 });
-    // Commands sent before the worklet loaded wait for it, in order.
+    // A binary frame or a message the page does not know changes nothing.
+    socket.onmessage?.({ data: new ArrayBuffer(8) });
     socket.message({ type: 'play', id: 3 });
-
-    const frame = new ArrayBuffer(5 + 6);
-    const view = new DataView(frame);
-
-    view.setUint8(0, 1);
-    view.setUint32(1, 3, true);
-    view.setInt16(5, 100, true);
-    view.setInt16(7, -100, true);
-    view.setInt16(9, 32767, true);
-    socket.onmessage?.({ data: frame });
-    // Another kind of frame, or one too short, is dropped.
-    socket.onmessage?.({ data: new ArrayBuffer(3) });
-    socket.message({ type: 'end', id: 3 });
-    socket.message({ type: 'flush', id: 3 });
     await flush();
-    expect(nodes).toHaveLength(1);
-    expect(nodes[0]!.connected).toBe('speaker');
-    expect(nodes[0]!.commands.map((one) => (one.type === 'pcm' ? ['pcm', one.id, [...one.samples]] : [one.type, one.id]))).toEqual([
-      ['open', 3],
-      ['pcm', 3, [100, -100, 32767]],
-      ['end', 3],
-      ['flush', 3],
-    ]);
-
-    // 4800 frames at 24 kHz is 200 ms; the output's 20 ms latency is not heard yet.
-    nodes[0]!.report({ type: 'played', id: 3, frames: 4_800, done: false, underruns: 0 });
-    // What the output took goes too, as `out`, for the voice's lead.
-    expect(socket.sent.at(-1)).toEqual({ type: 'played', id: 3, ms: 180, done: false, out: 200 });
-    // The end is reported once the latency passed.
-    nodes[0]!.report({ type: 'played', id: 3, frames: 7_200, done: true, underruns: 1 });
-    expect(socket.sent.at(-1)).toEqual({ type: 'played', id: 3, ms: 180, done: false, out: 200 });
-    expect(timers.at(-1)!.ms).toBeCloseTo(20);
-    timers.at(-1)!.run();
-    expect(socket.sent.at(-1)).toEqual({ type: 'played', id: 3, ms: 300, done: true, out: 300 });
+    expect([voice.state, voice.error]).toEqual(['on', null]);
 
     voice.stop();
     await flush();
     expect(contexts[0]!.closed).toBe(true);
-    expect(nodes[0]!.disconnected).toBe(true);
   });
 
   it('tells the hub it leaves when the page unloads while the voice is on, and nothing while it is off', () => {
@@ -634,15 +567,13 @@ describe('voice on this phone (architecture.md § Remote access)', () => {
     expect(sockets[1]!.closedWith).toBe(1000);
   });
 
-  it('resumes an audio context that iOS interrupts or suspends for a route change, as Bluetooth earbuds cause, and plays on with the voice and the mic kept', async () => {
-    const { voice, sockets, contexts, nodes, timers, tracks, advance } = setup();
+  it('resumes an audio context that iOS interrupts or suspends for a route change, as Bluetooth earbuds cause, and keeps the voice and the mic', async () => {
+    const { voice, sockets, contexts, captures, timers, tracks, advance } = setup();
     const opened = voice.micOn();
 
     sockets[0]!.open();
     sockets[0]!.message({ type: 'welcome', at: 0 });
     expect(await opened).toBeNull();
-    sockets[0]!.message({ type: 'play', id: 1 });
-    await flush();
 
     const context = contexts[0]!;
     const resumed = context.resumed;
@@ -663,30 +594,12 @@ describe('voice on this phone (architecture.md § Remote access)', () => {
       expect([voice.state, voice.error, voice.micOpen, tracks[0]!.stopped, context.closed]).toEqual(['on', null, true, false, false]);
     }
 
-    // The same worklet plays on, reporting from where it stopped.
-    nodes[0]!.report({ type: 'played', id: 1, frames: 24_000, done: false, underruns: 1 });
-    expect(sockets[0]!.sent.at(-1)).toEqual({ type: 'played', id: 1, ms: 980, done: false, out: 1_000 });
-    expect(nodes).toHaveLength(1);
+    // The same capture runs on.
+    expect([captures.length, captures[0]!.disconnected]).toEqual([1, false]);
   });
 
-  it('drops a report from a context it closed since, and loses the voice when the phone does not start its audio', async () => {
-    const { voice, sockets, contexts, nodes } = setup();
-
-    voice.start();
-    sockets[0]!.open();
-    sockets[0]!.message({ type: 'welcome', at: 0 });
-    await flush();
-    voice.stop();
-    voice.start();
-    sockets[1]!.open();
-    sockets[1]!.message({ type: 'welcome', at: 0 });
-    await flush();
-    nodes[0]!.report({ type: 'played', id: 1, frames: 2_400, done: false, underruns: 0 });
-    expect(sockets[1]!.sent.filter((one) => (one as { type: string }).type === 'played')).toEqual([]);
-    voice.stop();
-
+  it('loses the voice when the phone does not start its audio', async () => {
     // A resume the phone refuses.
-    contexts.length = 0;
     const refusing = new FakeContext();
 
     // A refused resume leaves the context suspended.
@@ -696,7 +609,6 @@ describe('voice on this phone (architecture.md § Remote access)', () => {
     let clock = 0;
     const failing = new PhoneVoice({
       context: () => refusing,
-      node: () => new FakeNode(),
       onVisibility: () => undefined,
       // The welcome's own limit is not the audio's.
       setTimer: (run, ms) => (ms === RESUME_WELCOME_MS ? 0 : refusals.push(run)),
@@ -732,7 +644,6 @@ describe('voice on this phone (architecture.md § Remote access)', () => {
     };
     const kept = new PhoneVoice({
       context: () => interrupted,
-      node: () => new FakeNode(),
       onVisibility: () => undefined,
       setTimer: (run) => retries.push(run),
       clearTimer: () => undefined,
@@ -767,8 +678,7 @@ describe('voice on this phone (architecture.md § Remote access)', () => {
       };
       const voice = new PhoneVoice({
         context: () => context,
-        node: () => new FakeNode(),
-        onVisibility: () => undefined,
+          onVisibility: () => undefined,
         setTimer: (run) => timers.push(run),
         clearTimer: () => undefined,
         key: () => 'page-9',
@@ -993,7 +903,7 @@ describe('voice on this phone (architecture.md § Remote access)', () => {
       expect(sockets).toHaveLength(1);
       expect(asked).toEqual([MIC_CONSTRAINTS]);
       expect(session.type).toBe('play-and-record');
-      // Set to record from the start, never to playback first, so iOS does not move a Bluetooth route under the voice.
+      // Set to record from the start, so iOS does not move a Bluetooth route under the voice.
       expect(types.every((type) => type === 'play-and-record')).toBe(true);
       await flush();
       expect(captures).toEqual([]);
@@ -1025,10 +935,10 @@ describe('voice on this phone (architecture.md § Remote access)', () => {
       captures[0]!.frame([4]);
       expect(sockets[0]!.binary).toHaveLength(1);
 
-      // Mic off releases the microphone and plays at full loudness again; the voice stays on the phone.
+      // Mic off releases the microphone and gives the audio session back to the browser; the voice stays on the phone.
       voice.micOff();
       expect([tracks[0]!.stopped, captures[0]!.disconnected, voice.micOpen, voice.state]).toEqual([true, true, false, 'on']);
-      expect(session.type).toBe('playback');
+      expect(session.type).toBe('auto');
       expect(sockets[0]!.sent.at(-1)).toEqual({ type: 'state', busy: true });
     });
 
@@ -1162,8 +1072,7 @@ describe('voice on this phone (architecture.md § Remote access)', () => {
 
       const failing = new PhoneVoice({
         context: () => new FakeContext(),
-        node: () => new FakeNode(),
-        media: async () => ({ getAudioTracks: () => [track] }),
+          media: async () => ({ getAudioTracks: () => [track] }),
         capture: () => {
           throw new Error('no worklet');
         },
@@ -1187,13 +1096,13 @@ describe('voice on this phone (architecture.md § Remote access)', () => {
       const track = new FakeTrack();
 
       expect(await failing.micOn()).toBe('Switchboard could not start microphone capture on this device.');
-      expect([track.stopped, failing.micOpen, session.type]).toEqual([true, false, 'playback']);
+      expect([track.stopped, failing.micOpen, session.type]).toEqual([true, false, 'auto']);
 
       const { voice, media } = setup();
 
       media(async () => ({ getAudioTracks: () => [] }));
       expect(await voice.micOn()).toBe('No microphone audio was available on this device.');
-      expect(session.type).toBe('playback');
+      expect(session.type).toBe('auto');
     });
 
     it('leaves a newer Mic on\'s microphone alone when an older one, released meanwhile, finishes last', async () => {

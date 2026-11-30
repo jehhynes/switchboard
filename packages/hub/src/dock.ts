@@ -223,9 +223,6 @@ export interface DockRow {
     action: Record<string, unknown>;
     confirm?: { question: string; detail: string; action: string };
     input?: NonNullable<Control['input']>;
-    /** The submenu it is listed in, such as `Persona`, and whether it is checked there (architecture.md § Personas). */
-    group?: string;
-    checked?: boolean;
   }[];
   /** The label of the control the row shows as a button, or null (PRD R27). */
   main: string | null;

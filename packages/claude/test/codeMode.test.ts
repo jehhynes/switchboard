@@ -99,7 +99,7 @@ describe('Code Mode command', () => {
 
   it('appends conversation rules that name only the tags the view reads, details, aside, rewrite and status, and set no reply length or shape but the primary response', () => {
     // The question shape (PRD R103) and where the [details] line goes are the exceptions: a card's usefulness depends on its content, and the
-    // view shows the text above the line first, whether or not it is spoken.
+    // view shows the text above the line first.
     const questions = RULES.slice(RULES.indexOf('- Use a question card only'), RULES.indexOf("- Don't ask the operator with AskUserQuestion"));
     const primary = RULES.slice(RULES.indexOf('- Write each reply'), RULES.indexOf('\n', RULES.indexOf('- Write each reply')) + 1);
     const tagged = RULES.replace(questions, '');
@@ -128,7 +128,7 @@ describe('Code Mode command', () => {
     expect(RULES).toContain("Never ask one while the operator is mid-thought, such as after a `[partial]` message");
     expect(RULES).toContain('act on your clear recommendation and say what you chose instead of asking');
     // The shape the parser reads (packages/conversation/src/questions.ts): ids, topics, context, described options, at most four.
-    expect(RULES).toContain('{#persona-registered}');
+    expect(RULES).toContain('{#source-registered}');
     expect(RULES).toContain("- A) Register on save (recommended) — keeps today's behaviour");
     expect(RULES).toContain('never its position such as `{#q1}`');
     expect(RULES).toContain('Write the id only in that `{#slug}` form at the end of the line, never as a backticked name or a prefix before the question.');
@@ -136,39 +136,27 @@ describe('Code Mode command', () => {
     expect(RULES).toContain('Give two to four options');
     expect(RULES).toContain('Ask at most four questions at a time');
     // Questions stay open; withdraw what no longer matters; answers come by slug.
-    expect(RULES).toContain('withdraw it with a line `[withdraw: persona-registered]`');
+    expect(RULES).toContain('withdraw it with a line `[withdraw: source-registered]`');
     expect(RULES).toContain('Answers arrive as a message that starts with `[answers]`');
     expect(RULES).toContain("Don't ask in a state");
     expect(RULES).toContain("Don't ask the operator with AskUserQuestion in this session, even where the report contract or a skill says to: its menu holds the whole session until it is answered in the terminal");
     expect(RULES).toContain('Ask in a reply instead, as above.');
   });
 
-  it('adds the spoken-reply section only with voice on: [spoken], the primary response read aloud and the tone line, setting no reply length or shape', () => {
-    const voiced = conversationRules(ARTIFACTS, true);
-
-    expect(RULES).not.toContain('[speak]');
-    expect(RULES).not.toContain('## Spoken replies');
-    expect(voiced).toContain(`${RULES.slice(0, RULES.indexOf('## Artifacts'))}## Spoken replies\n`);
-    expect(voiced).toContain("A message from the operator that starts with `[spoken]` will have its reply's primary response, the part before its `[details]` line, read aloud up to its first list, table, code block, heading, quote or rule; the details never are. Write that reply exactly as you would any other.");
-    expect(voiced).not.toContain('[speak]');
-    expect(voiced).toContain('`[tone: …]` alone on its first line');
-    expect(voiced.endsWith(RULES.slice(RULES.indexOf('## Artifacts')))).toBe(true);
-    expect(codeModePrompt(ARTIFACTS, true).endsWith(voiced)).toBe(true);
-    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, true)).toContain(codeModePrompt(ARTIFACTS, true));
-  });
-
-  it('adds the dictation section after the spoken-reply section only with voice on: [voice], [partial] and the heard tag', () => {
+  it('adds the dictation section only with voice on: [voice], [partial] and the heard tag, setting no reply length or shape', () => {
     const voiced = conversationRules(ARTIFACTS, true);
 
     expect(RULES).not.toContain('## Dictated messages');
     expect(RULES).not.toContain('<!--heard:');
-    expect(voiced.indexOf('## Spoken replies')).toBeLessThan(voiced.indexOf('## Dictated messages'));
-    expect(voiced.indexOf('## Dictated messages')).toBeLessThan(voiced.indexOf('## Artifacts'));
+    expect(voiced).toContain(`${RULES.slice(0, RULES.indexOf('## Artifacts'))}## Dictated messages\n`);
+    expect(voiced.endsWith(RULES.slice(RULES.indexOf('## Artifacts')))).toBe(true);
+    expect(voiced).not.toMatch(/\[spoken\]|\[tone:|read aloud|interrupted your reply/);
+    expect(codeModePrompt(ARTIFACTS, true).endsWith(voiced)).toBe(true);
+    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, true)).toContain(codeModePrompt(ARTIFACTS, true));
     expect(voiced).toContain('A message from the operator that starts with `[voice]` was dictated');
     expect(voiced).toContain("A message tagged `[voice] [partial]` is the next part of a long message the operator is still speaking while you work. Don't answer or acknowledge it");
     // Stray speech: talk to someone else or background audio is not acted on, only noted in an aside.
     expect(voiced).toContain("When a `[voice]` message clearly isn't addressed to you, don't act on it: reply only with a short `[aside]` saying you ignored it.");
-    expect(voiced).toContain('`[heard all of your reply but: "…"]` or `[interrupted your reply before its first words]` was spoken over your reply while it was read aloud, which stopped it there.');
     expect(voiced).toContain('carries the rest; answer the parts together as one message.');
     expect(voiced).toContain('add `<!--heard:what came through=what was meant-->` to your reply, for example `<!--heard:a llama=Ollama-->`');
   });
@@ -234,24 +222,14 @@ describe('Code Mode command', () => {
     expect(codeModeStartArgs({ ...action, prompt: '' }, NATIVE).at(-1)).toBe(SETTINGS);
   });
 
-  it("appends a persona's tone section after the conversation rules at a start and a resume (architecture.md § Personas)", () => {
-    const action = { permissionMode: 'auto', name: 'Switchboard · #12', model: null, contract: 'Report with …', prompt: '', cwd: 'D:/w12', workItemId: 12 } as const;
-    const tone = '## Persona\nIn this session you are Nova. Warm.';
-
-    expect(codeModeStartArgs({ ...action, tone }, NATIVE)).toContain(`Report with …\n\n${PROMPT}\n\n${tone}`);
-    expect(codeModePrompt(ARTIFACTS, false, tone)).toBe(`${PROMPT}\n\n${tone}`);
-    expect(codeModePrompt(ARTIFACTS, false, null)).toBe(PROMPT);
-    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, false, tone)).toContain(`${PROMPT}\n\n${tone}`);
-  });
-
   it("resumes with no prompt, keeping the permission mode, model and settings, and appends the panel's sections for after a compaction", () => {
     expect(codeModeResumeArgs(NATIVE, 'manual', 'opus', ARTIFACTS)).toEqual(['--resume', NATIVE, '--permission-mode', 'manual', '--model', 'opus', '--append-system-prompt', PROMPT, '--settings', SETTINGS]);
     expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS)).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', PROMPT, '--settings', SETTINGS]);
   });
 
   it("resumes a registered session with its contract first in the appended prompt, and without Code Mode's settings when it ran without it (PRD R81)", () => {
-    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, false, null, { contract: 'Report with …' })).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', `Report with …\n\n${PROMPT}`, '--settings', SETTINGS]);
-    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, false, null, { codeMode: false, contract: 'Report with …' }).at(-1)).toBe('{"viewMode":"focus","tui":"default"}');
+    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, false, { contract: 'Report with …' })).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', `Report with …\n\n${PROMPT}`, '--settings', SETTINGS]);
+    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, false, { codeMode: false, contract: 'Report with …' }).at(-1)).toBe('{"viewMode":"focus","tui":"default"}');
   });
 
   it('runs claude.exe on Windows when the path names no extension', () => {
@@ -840,12 +818,12 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     const artifacts = join('D:/work', '.wip', 'artifacts', 'w1');
 
     expect(await runner({ environment: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' } }).resumeHeld(session({ withoutCodeMode: true }), 'auto', null, 'label', 'l1', undefined, 'Report with …')).toEqual({ launchId: 'l1' });
-    expect(holder.spawned[0]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', null, artifacts, false, null, { codeMode: false, contract: 'Report with …' }));
+    expect(holder.spawned[0]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', null, artifacts, false, { codeMode: false, contract: 'Report with …' }));
     expect(holder.spawned[0]!.env).not.toHaveProperty('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE');
     expect(holder.spawned[0]!.env).not.toHaveProperty('ANTHROPIC_BASE_URL');
 
     expect(await runner().resumeHeld(session({ withoutCodeMode: false }), 'auto', null, 'label', 'l2', undefined, 'Report with …')).toEqual({ launchId: 'l2' });
-    expect(holder.spawned[1]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', null, artifacts, false, null, { contract: 'Report with …' }));
+    expect(holder.spawned[1]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', null, artifacts, false, { contract: 'Report with …' }));
     expect(holder.spawned[1]!.env).toMatchObject({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_BASE_URL: 'https://api.anthropic.com' });
   });
 
@@ -855,18 +833,12 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     expect(made).toEqual([join('D:/work', '.wip', 'artifacts', 'w1')]);
     expect(await runner().resumeHeld(session({ nativeSessionId: null }), 'auto', null, 'label')).toEqual({ error: 'The session never started, so it cannot be resumed.' });
 
-    // With voice on, a resume appends the rules with their spoken-reply section.
+    // With voice on, a resume appends the rules with their dictation section.
     holder.spawned.length = 0;
     expect(await runner({ voice: () => true }).resumeHeld(session(), 'auto', 'haiku', 'label', 'l9')).toEqual({ launchId: 'l9' });
     expect(holder.spawned[0]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', 'haiku', join('D:/work', '.wip', 'artifacts', 'w1'), true));
-    expect(holder.spawned[0]!.args.join(' ')).toContain('## Spoken replies');
+    expect(holder.spawned[0]!.args.join(' ')).toContain('## Dictated messages');
 
-    // A resume reads the session's tone section as the settings have it now.
-    holder.spawned.length = 0;
-    const asked: string[] = [];
-    expect(await runner({ tone: (id) => (asked.push(id), '## Persona\nIn this session you are Orion.') }).resumeHeld(session(), 'auto', 'haiku', 'label', 'l10')).toEqual({ launchId: 'l10' });
-    expect(asked).toEqual(['sb-1']);
-    expect(holder.spawned[0]!.args.at(-3)).toMatch(/\n\n## Persona\nIn this session you are Orion\.$/);
   });
 
   it('settles sessions a stopped hub left starting with the same check', async () => {

@@ -63,8 +63,8 @@ function copyDecibri(voiceDir) {
     // Its exports hide package.json; its main script is in src/.
     source = path.dirname(path.dirname(require.resolve('decibri')));
   } catch {
-    // An optional dependency npm could not install here; playback then fails with the voice process's load error.
-    console.warn('decibri is not installed, so the voice process cannot play speech.');
+    // An optional dependency npm could not install here; capture then fails with the voice process's load error.
+    console.warn('decibri is not installed, so the voice process cannot capture audio.');
     return;
   }
 
@@ -77,7 +77,7 @@ function copyDecibri(voiceDir) {
   try {
     binary = path.dirname(require.resolve(name, { paths: [source] }));
   } catch {
-    console.warn(`${name} is not installed, so the voice process cannot play speech.`);
+    console.warn(`${name} is not installed, so the voice process cannot capture audio.`);
     return;
   }
 
@@ -182,7 +182,7 @@ function carriedConfigs(outdir, version) {
     // node-pty stays outside the bundle: it loads its binaries, a worker script and a console-list agent from its own folder.
     // After each build, watch mode included, the folder gets node-pty and a new manifest, so it can be installed.
     { ...common, entryPoints: { holder: '../../packages/holder/src/main.ts' }, external: ['node-pty'], outdir: holderDir, plugins: [after('holder-files', () => { copyNodePty(holderDir); writeManifest(holderDir); })] },
-    // The voice process runs on the operator's Node.js too, since decibri (capture and playback) and sherpa-onnx (recognition) are native modules
+    // The voice process runs on the operator's Node.js too, since decibri (capture) and sherpa-onnx (recognition) are native modules
     // (architecture.md § Voice, § Dictation); turn.js is its turn model's process, which loads onnxruntime apart from sherpa-onnx's own runtime, and
     // gpucheck.js checks sherpa-onnx's CUDA build in a child process before the voice process loads it.
     // The native modules stay outside the bundle: each loads its binary from its own or its platform package.
@@ -196,7 +196,7 @@ function carriedConfigs(outdir, version) {
           copyDecibri(voiceDir);
           copyRecognition(voiceDir);
 
-          for (const script of ['micuse.ps1', 'commcapture.ps1', 'lockwatch.ps1']) {
+          for (const script of ['micuse.ps1', 'lockwatch.ps1']) {
             fs.copyFileSync(path.join(ROOT, 'packages', 'voice', 'assets', script), path.join(voiceDir, script));
           }
 

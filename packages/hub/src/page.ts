@@ -322,7 +322,7 @@ export class PageAccess {
 
   /**
    * Allows or forbids voice on the paired device with this ID (architecture.md § Remote access); answers its stored key, or null when no one
-   * sign-in has it or it is this computer's, whose voice is the computer's own microphone and speaker.
+   * sign-in has it or it is this computer's, whose voice is the computer's own microphone.
    */
   allowVoice(id: string, on: boolean): string | null {
     const hash = this.#find(id);
@@ -559,7 +559,7 @@ export const MAX_INPUT_CHARS = 100_000;
  * the page, as Delete does.
  */
 export function pageActions(row: Pick<DockRow, 'controls' | 'main' | 'ticket'>): PageAction[] {
-  const offered = row.controls.filter((control) => (PAGE_ACTIONS as readonly string[]).includes(String(control.action['type'])) && control.group === undefined);
+  const offered = row.controls.filter((control) => (PAGE_ACTIONS as readonly string[]).includes(String(control.action['type'])));
   const main = offered.find((control) => control.label === row.main && control.confirm === undefined);
   const groupOf = (control: DockRow['controls'][number]): PageActionGroup => {
     const type = String(control.action['type']);
@@ -599,7 +599,7 @@ export function pageActionEvent(row: Pick<DockRow, 'controls' | 'main' | 'ticket
     return { refused: 'This work item can no longer do that.' };
   }
 
-  const control = row.controls.find((one) => one.label === label && one.group === undefined)!;
+  const control = row.controls.find((one) => one.label === label)!;
 
   if (offered.action === 'snooze') {
     return { event: { ...control.action, until: extra.until, ...(extra.comment === null ? {} : { comment: extra.comment }) } };

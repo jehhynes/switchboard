@@ -4,7 +4,7 @@ import { stampTime } from '@switchboard/conversation/messageMeta';
 import { mount } from '../src/island.js';
 import { EMPTY } from '../src/model.js';
 import type { PageState } from '../src/model.js';
-import { newView, renderMicButton, renderVoice } from '../src/render.js';
+import { newView, renderMicButton } from '../src/render.js';
 import { FileBody } from '../src/fileView.js';
 import { renderHistory } from '../src/history.js';
 import type { HistoryHead } from '../src/history.js';
@@ -37,7 +37,7 @@ function markupText(tree: ComponentChild): string[] {
 
 const AT = Date.UTC(2026, 10, 20, 19, 3, 41);
 const message = (id: string, patch: Partial<MessageView> = {}): MessageView => ({ type: 'message', id, sessionId: 's', workItemId: 1, at: AT, ord: 1, provisional: false, withdrawn: false, origin: 'typed', text: `text ${id}`, delivery: 'sent', error: null, ...patch });
-const reply = (id: string, patch: Partial<ReplyView> = {}): ReplyView => ({ type: 'reply', id, sessionId: 's', at: AT, ord: 2, provisional: false, kind: 'reply', answers: null, opening: `reply ${id}`, rewrittenBy: null, withdrawn: false, unread: false, speak: null, tone: null, spoken: { state: 'none', atMs: null, saidChars: null }, ...patch });
+const reply = (id: string, patch: Partial<ReplyView> = {}): ReplyView => ({ type: 'reply', id, sessionId: 's', at: AT, ord: 2, provisional: false, kind: 'reply', answers: null, opening: `reply ${id}`, rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: null, ...patch });
 const session = (patch: Partial<SessionView> = {}): SessionView => ({ id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null, ...patch });
 const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 3, conversations: [{ workItemId: 1, title: 'Fix it', primary: true, sessionId: 's', state: 'idle' as const, conversation: 'full' as const, unread: 0, provider: 'codex' }], workItemId: 1, cwd: 'D:/w', sessionId: 's' };
 const workState = (patch: Partial<StateView> = {}): StateView => ({ id: 'st-1', sessionId: 's', at: AT, headline: 'Done', body: '\`\`\`\ncode\n\`\`\`\n\nPick:\n- A) x\n- B) y', stale: null, unread: true, ...patch });
@@ -66,10 +66,10 @@ describe('HTML from the shared renderers', () => {
 
   it('is drawn as nodes in the conversation, with message details on and off', () => {
     const items = [
-      message('m1', { origin: 'voice', pieces: [{ text: 'hi', score: 0.9, f0: 120, dropped: false }], interrupted: { replyId: 'r0', said: 'so', rest: 'on' } }),
+      message('m1', { origin: 'voice', pieces: [{ text: 'hi', score: 0.9, f0: 120, dropped: false }] }),
       message('m2', { delivery: 'uncertain', error: 'No answer' }),
-      reply('r1', { opening: 'Intro.\n\nSaid aloud.\n\n\`\`\`\ncode\n\`\`\`', speak: 'Said aloud.', tone: 'calm', spoken: { state: 'interrupted', atMs: 1, saidChars: 4 } }),
-      reply('r2', { opening: 'Pick:\n- A) **x**\n- B) y', spoken: { state: 'failed', atMs: null, saidChars: null } }),
+      reply('r1', { opening: 'Intro.\n\nSaid aloud.\n\n\`\`\`\ncode\n\`\`\`', primaryResponse: 'Intro.' }),
+      reply('r2', { opening: 'Pick:\n- A) **x**\n- B) y' }),
       reply('r3', { rewrittenBy: 'r4' }),
       reply('r4', { opening: 'New text with \`code\`' }),
     ];
@@ -81,11 +81,10 @@ describe('HTML from the shared renderers', () => {
 
   it('is drawn as nodes in the header, the composer and an open Markdown artifact', () => {
     const view = { ...newView(), picker: true };
-    const voice = { enabled: true, here: true, mic: 'hearing', speaking: 'r1', speakReplies: true, error: 'Mic busy', recognizer: null };
+    const voice = { enabled: true, here: true, mic: 'hearing', error: 'Mic busy', recognizer: null };
 
     expect(markupText(renderHeader(state(), view))).toEqual([]);
-    expect(markupText(renderShared(renderVoice(voice)))).toEqual([]);
-    expect(markupText(renderShared(renderVoice({ ...voice, here: false })))).toEqual([]);
+    expect(markupText(renderShared(renderMicButton({ ...voice, here: false })))).toEqual([]);
     expect(markupText(renderShared(renderMicButton(voice)))).toEqual([]);
     expect(markupText(<FileBody kind="markdown" name="A" html={renderMarkdown('# A\n\n\`\`\`\ncode\n\`\`\`')} />)).toEqual([]);
   });

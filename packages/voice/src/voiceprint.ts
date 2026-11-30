@@ -7,8 +7,6 @@ import type { SherpaRuntime } from './sherpa.js';
 export const SPEAKER_MODEL = 'wespeaker_en_voxceleb_resnet34_LM.onnx';
 /** The enrolled voiceprint and pitch range, in the voice home. */
 export const VOICEPRINT_FILE = 'voiceprint.json';
-/** The prints of the voices replies are spoken in, learnt from their audio, which barge-in tells the operator from. */
-export const TTS_PRINTS_FILE = 'tts-voiceprints.json';
 const RATE = 16_000;
 /** Shorter audio gives embeddings too noisy to judge; it passes unscored. */
 export const MIN_SECONDS = 0.8;
@@ -19,8 +17,6 @@ export const SHORT_PIECE_ALLOWANCE = 0.15;
 /** Enrolment averages embeddings of 3 s windows, so a cough or a pause in one window does not skew the print, and needs at least 3 of them. */
 const ENROLL_WINDOW = 3 * RATE;
 const MIN_ENROLL_WINDOWS = 3;
-/** A reply voice's print is the mean of at most this many 3 s windows of its audio. */
-const PRINT_WINDOWS = 20;
 
 /** Speaker embeddings: sherpa-onnx's extractor in the process, a fake in tests. */
 export interface Embedder {
@@ -60,8 +56,6 @@ interface Stored {
   windows: number;
   vector: number[];
   pitch: EnrolledPitch | null;
-  /** The enrolment's speaking level (`loudness`), which barge-in's loudness gate follows; missing in a print claude-collab enrolled. */
-  level?: number;
 }
 
 export function normalize(vector: ArrayLike<number>): Float32Array {
@@ -93,10 +87,10 @@ export function similarity(a: Float32Array | null, b: Float32Array | null): numb
 
 /**
  * Pitch by normalised autocorrelation on 40 ms frames (20 ms hop), 60 to 400 Hz, over frames with at least `minEnergy` of the clip's peak frame
- * energy whose best correlation exceeds 0.6 (claude-collab `voiceprint.js`). Barge-in raises `minEnergy`, so a quieter voice under the loudest
- * one does not count.
+ * energy whose best correlation exceeds 0.6 (claude-collab `voiceprint.js`).
  */
-export function pitch(samples: Float32Array, sampleRate = RATE, minEnergy = 0.05): Pitch {
+export function pitch(samples: Float32Array, sampleRate = RATE): Pitch {
+  const minEnergy = 0.05;
   const size = Math.round(0.04 * sampleRate);
   const hop = size >> 1;
   const minLag = Math.floor(sampleRate / 400);
@@ -172,33 +166,8 @@ export function pitchTooHigh(clip: Pitch, enrolled: EnrolledPitch | null, settin
   return clip.frames.filter((frame) => frame <= low).length / clip.frames.length < settings.pitchMinLowShare;
 }
 
-/** Loudness of speech: the RMS of the loudest 30% of 20 ms frames. */
-export function loudness(samples: Float32Array): number {
-  const energies: number[] = [];
-
-  for (let start = 0; start + 320 <= samples.length; start += 320) {
-    let energy = 0;
-
-    for (let index = 0; index < 320; index++) {
-      energy += samples[start + index]! * samples[start + index]!;
-    }
-
-    energies.push(energy / 320);
-  }
-
-  if (energies.length === 0) {
-    return 0;
-  }
-
-  energies.sort((a, b) => b - a);
-
-  const top = energies.slice(0, Math.max(1, Math.floor(energies.length * 0.3)));
-
-  return Math.sqrt(top.reduce((sum, energy) => sum + energy, 0) / top.length);
-}
-
 export interface VoiceprintDeps {
-  /** The voice home, which holds `voiceprint.json` and `tts-voiceprints.json`. */
+  /** The voice home, which holds `voiceprint.json`. */
   dir: string;
   /** Loads the speaker model on first use, or says why it cannot run. */
   embedder(): Embedder | { error: string };
@@ -207,17 +176,15 @@ export interface VoiceprintDeps {
 }
 
 /**
- * The voice check (architecture.md § Voice check and barge-in, from claude-collab `voiceprint.js`): the operator's enrolled voiceprint and pitch
- * range, a piece's match score and pitch against them, and the prints of the voices replies are spoken in. Without an enrolment every piece
+ * The voice check (architecture.md § Voice check, from claude-collab `voiceprint.js`): the operator's enrolled voiceprint and pitch range, and a
+ * piece's match score and pitch against them. Without an enrolment every piece
  * passes unscored; without the speaker model no piece is scored, and only an enrolment's pitch rule applies.
  */
 export class Voiceprint {
   #embedder: Embedder | { error: string } | null = null;
   #print: Float32Array | null = null;
   #pitch: EnrolledPitch | null = null;
-  #level = 0;
   #at: string | null = null;
-  readonly #voices = new Map<string, { windows: number; vector: Float32Array }>();
 
   constructor(private readonly deps: VoiceprintDeps) {
     try {
@@ -226,23 +193,10 @@ export class Voiceprint {
       if (Array.isArray(saved.vector) && saved.vector.length > 0) {
         this.#print = Float32Array.from(saved.vector);
         this.#pitch = saved.pitch ?? null;
-        this.#level = typeof saved.level === 'number' ? saved.level : 0;
         this.#at = typeof saved.at === 'string' ? saved.at : null;
       }
     } catch {
       // Not enrolled.
-    }
-
-    try {
-      const saved = JSON.parse(readFileSync(join(deps.dir, TTS_PRINTS_FILE), 'utf8')) as Record<string, { windows: number; vector: number[] }>;
-
-      for (const [voice, print] of Object.entries(saved)) {
-        if (Number.isInteger(print?.windows) && Array.isArray(print.vector)) {
-          this.#voices.set(voice, { windows: print.windows, vector: Float32Array.from(print.vector) });
-        }
-      }
-    } catch {
-      // No reply voice learnt yet.
     }
   }
 
@@ -257,11 +211,6 @@ export class Voiceprint {
 
   get enrolledPitch(): EnrolledPitch | null {
     return this.#pitch;
-  }
-
-  /** The enrolment's speaking level, 0 when unknown. */
-  get level(): number {
-    return this.#level;
   }
 
   /** Why the speaker model cannot run, or null once it loaded. */
@@ -281,23 +230,6 @@ export class Voiceprint {
   /** Similarity with the enrolled print, or with `print`. */
   similarity(embedding: Float32Array | null, print: Float32Array | null = this.#print): number | null {
     return similarity(embedding, print);
-  }
-
-  /** The print of a reply voice, once some of its audio was learnt. */
-  voicePrint(voice: string): Float32Array | null {
-    return this.#voices.get(voice)?.vector ?? null;
-  }
-
-  /** How closely audio matches the closest learnt reply voice, so a voice that is not the operator's can be told from the reply's own echo; null with none learnt or no embedding. */
-  replyVoiceScore(samples: Float32Array): number | null {
-    if (this.#voices.size === 0 || samples.length < MIN_SECONDS * RATE) {
-      return null;
-    }
-
-    const embedding = this.embed(samples);
-    const scores = [...this.#voices.values()].map((print) => similarity(embedding, print.vector)).filter((score): score is number => score !== null);
-
-    return scores.length === 0 ? null : Math.max(...scores);
   }
 
   /**
@@ -322,7 +254,7 @@ export class Voiceprint {
   }
 
   /**
-   * Enrols from a recording: the mean of its 3 s windows' embeddings, with its pitch range and speaking level, saved to `voiceprint.json`.
+   * Enrols from a recording: the mean of its 3 s windows' embeddings, with its pitch range, saved to `voiceprint.json`.
    * Throws when the model cannot run or the recording held fewer than 3 windows that gave an embedding.
    */
   enroll(samples: Float32Array): { windows: number; f0: number | null } {
@@ -355,37 +287,14 @@ export class Voiceprint {
       windows,
       vector: Array.from(normalize(sums)),
       pitch: range.voiced >= MIN_VOICED ? { median: range.median, p10: range.p10, p90: range.p90, voiced: range.voiced } : null,
-      level: loudness(samples),
     };
 
     // A print that could not be saved is not enrolled: the one before stays.
-    this.#write(VOICEPRINT_FILE, stored, true);
+    this.#write(VOICEPRINT_FILE, stored);
     this.#print = Float32Array.from(stored.vector);
     this.#pitch = stored.pitch;
-    this.#level = stored.level ?? 0;
     this.#at = stored.at;
     return { windows, f0: range.median };
-  }
-
-  /** Adds a 3 s window of a reply voice's audio (16 kHz) to that voice's print, up to `PRINT_WINDOWS` windows, kept across runs. */
-  learnVoice(voice: string, samples: Float32Array): void {
-    const old = this.#voices.get(voice);
-
-    if (old !== undefined && old.windows >= PRINT_WINDOWS) {
-      return;
-    }
-
-    const vector = this.embed(samples);
-
-    if (vector === null) {
-      return;
-    }
-
-    const windows = old?.windows ?? 0;
-    const sum = old === undefined ? vector : old.vector.map((value, index) => value * windows + vector[index]!);
-
-    this.#voices.set(voice, { windows: windows + 1, vector: normalize(sum) });
-    this.#write(TTS_PRINTS_FILE, Object.fromEntries([...this.#voices].map(([name, print]) => [name, { windows: print.windows, vector: Array.from(print.vector) }])));
   }
 
   #load(): Embedder | { error: string } {
@@ -394,8 +303,8 @@ export class Voiceprint {
     return this.#embedder;
   }
 
-  /** Writes one of the voice home's files; a failure is logged, or thrown when `required`. */
-  #write(name: string, value: unknown, required = false): void {
+  /** Writes one of the voice home's files, throwing when it cannot. */
+  #write(name: string, value: unknown): void {
     const path = join(this.deps.dir, name);
 
     try {
@@ -403,11 +312,7 @@ export class Voiceprint {
       writeFileSync(`${path}.tmp`, JSON.stringify(value));
       renameSync(`${path}.tmp`, path);
     } catch (error) {
-      if (required) {
-        throw new Error(`The voiceprint could not be saved: ${(error as Error).message}`);
-      }
-
-      this.deps.log(`${name} could not be written: ${(error as Error).message}`, 'warn');
+      throw new Error(`The voiceprint could not be saved: ${(error as Error).message}`);
     }
   }
 }

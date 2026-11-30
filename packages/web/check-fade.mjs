@@ -61,7 +61,7 @@ const scope = { kind: 'page', key: 'k', folder: 'D:/w', title: 'Fix it', scopeGe
 const session = { id: 's', title: 'Task session s', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null };
 const items = replies.flatMap((reply, i) => [
   { type: 'message', id: 'm-' + reply.id, sessionId: 's', workItemId: 1, at: now - 100000 + i * 2000, ord: i * 2, provisional: false, withdrawn: false, origin: 'typed', text: 'Where are we?', delivery: 'sent', error: null },
-  { type: 'reply', id: reply.id, sessionId: 's', at: now - 99000 + i * 2000, ord: i * 2 + 1, provisional: false, kind: 'reply', answers: null, opening: primary + '\n\n' + reply.details, rewrittenBy: null, withdrawn: false, unread: false, speak: primary, tone: null, spoken: { state: 'none', atMs: null, saidChars: null } },
+  { type: 'reply', id: reply.id, sessionId: 's', at: now - 99000 + i * 2000, ord: i * 2 + 1, provisional: false, kind: 'reply', answers: null, opening: primary + '\n\n' + reply.details, rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: primary },
 ]);
 history.replaceState(null, '', location.search + '#w=1');
 class FakeSource {
@@ -280,7 +280,7 @@ try {
       await evaluate('document.querySelector(\'#panel li.reply[data-id="newest"]\').scrollIntoView({ block: "start" })');
       await wait(100);
       await shot(name + '-newest-whole');
-      await evaluate('window.fakeSource.emit("reply", { reply: { type: "reply", id: "newer", sessionId: "s", at: Date.now(), ord: 100, provisional: false, kind: "reply", answers: null, opening: "Installed.", rewrittenBy: null, withdrawn: false, unread: false, speak: "Installed.", tone: null, spoken: { state: "none", atMs: null, saidChars: null } } })');
+      await evaluate('window.fakeSource.emit("reply", { reply: { type: "reply", id: "newer", sessionId: "s", at: Date.now(), ord: 100, provisional: false, kind: "reply", answers: null, opening: "Installed.", rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: "Installed." } })');
       await wait(200);
       const newer = await evaluate(measure);
       const folded = newer.find((one) => one.id === 'newest');

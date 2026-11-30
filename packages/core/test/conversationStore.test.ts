@@ -18,8 +18,8 @@ const reply = (id: string, at: number, patch: Partial<ConversationReply> = {}): 
   id, sessionId: 's1', workItemId: 1, at, kind: 'reply', answers: null, opening: id, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: null, ...patch,
 });
 
-/** A reply's speech fields as the store keeps them before any speech. */
-const unspoken = { speak: null, tone: null, spokenState: 'none', spokenAtMs: null, saidChars: null } as const;
+/** A reply with no primary response, as the store keeps it. */
+const noPrimary = { primaryResponse: null } as const;
 
 describe('conversation store', () => {
   it('keeps the questions a message answered, null for one stored without them, and the dismissed questions until a message tells the session (PRD R103)', () => {
@@ -105,20 +105,14 @@ describe('conversation store', () => {
     expect(store.questionCarry('s1')).toEqual([]);
   });
 
-  it('keeps whether a message asked for a spoken reply, and a reply\'s passage, tone line and speech', () => {
+  it("keeps a reply's primary response, null for one without", () => {
     const store = Store.open(':memory:');
 
-    store.addMessage({ id: 'm1', sessionId: 's1', workItemId: 1, at: 10, origin: 'typed', text: 'hi', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'o', pastedAt: null, spokenRequested: true });
-    store.addMessage({ id: 'm2', sessionId: 's1', workItemId: 1, at: 11, origin: 'typed', text: 'hi', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'p', pastedAt: null });
-    store.addReply(reply('r1', 20, { speak: 'Done.', tone: 'calm' }));
+    store.addReply(reply('r1', 20, { primaryResponse: 'Done.' }));
     store.addReply(reply('r2', 21));
 
-    expect(store.message('m1')?.spokenRequested).toBe(true);
-    expect(store.message('m2')?.spokenRequested).toBe(false);
-    expect(store.reply('r1')).toMatchObject({ speak: 'Done.', tone: 'calm', spokenState: 'none', spokenAtMs: null, saidChars: null });
-    expect(store.reply('r2')).toMatchObject(unspoken);
-    store.updateReply('r1', { spokenState: 'interrupted', spokenAtMs: 7000, saidChars: 40 });
-    expect(store.reply('r1')).toMatchObject({ spokenState: 'interrupted', spokenAtMs: 7000, saidChars: 40 });
+    expect(store.reply('r1')).toMatchObject({ primaryResponse: 'Done.' });
+    expect(store.reply('r2')).toMatchObject(noPrimary);
   });
 
   it('keeps a dictated message\'s pieces and [partial] mark, leaves both out of other messages, and matches voice messages as typed ones', () => {
@@ -135,17 +129,6 @@ describe('conversation store', () => {
     expect(store.message('t1')).not.toHaveProperty('pieces');
     expect(store.message('t1')).not.toHaveProperty('partial');
     expect(store.typedAwaitingTranscript('s1').map((message) => message.id)).toEqual(['v1', 'v2', 't1']);
-  });
-
-  it('keeps the reply a dictated message spoke over with what was heard of it, and leaves it out of other messages', () => {
-    const store = Store.open(':memory:');
-    const interrupted = { replyId: 'r1', said: 'The session token', rest: 'is refreshed in two places.' };
-
-    store.addMessage({ id: 'v1', sessionId: 's1', workItemId: 1, at: 10, origin: 'voice', text: 'hold on', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'o', pastedAt: null, interrupted });
-    store.addMessage({ id: 'v2', sessionId: 's1', workItemId: 1, at: 11, origin: 'voice', text: 'and then', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'p', pastedAt: null });
-
-    expect(store.message('v1')?.interrupted).toEqual(interrupted);
-    expect(store.message('v2')).not.toHaveProperty('interrupted');
   });
 
   it("keeps a session's statuses in the order read, updates one in place, pages them newest first and keeps the newest CONVERSATION_RETENTION", () => {
@@ -226,9 +209,9 @@ describe('conversation store', () => {
 
     expect(store.conversation('s1', null, 10)).toEqual({
       items: [
-        { type: 'reply', ...reply('r1', 30), ...unspoken, ord: 1, seenAt: null },
-        { type: 'message', id: 'm1', sessionId: 's1', workItemId: 1, at: 10, origin: 'terminal', text: 'hi', transcriptUuid: 'u', provisional: false, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null, launch: null, spokenRequested: false, ord: 2 },
-        { type: 'reply', ...reply('r2', 20, { withdrawn: true }), ...unspoken, ord: 3, seenAt: null },
+        { type: 'reply', ...reply('r1', 30), ...noPrimary, ord: 1, seenAt: null },
+        { type: 'message', id: 'm1', sessionId: 's1', workItemId: 1, at: 10, origin: 'terminal', text: 'hi', transcriptUuid: 'u', provisional: false, withdrawn: false, delivery: null, error: null, opId: null, pastedAt: null, launch: null, ord: 2 },
+        { type: 'reply', ...reply('r2', 20, { withdrawn: true }), ...noPrimary, ord: 3, seenAt: null },
       ],
       more: false,
     });

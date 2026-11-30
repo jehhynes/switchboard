@@ -208,7 +208,7 @@ describe('createHubApp', () => {
     await until(() => (pageFrames.some((frame) => frame.includes('\nevent: config\n')) ? true : null));
   });
 
-  it('answers Dictation\'s Enroll my voice with how enrolment stands, refusing a start while voice is off (architecture.md § Voice check and barge-in)', async () => {
+  it('answers Dictation\'s Enroll my voice with how enrolment stands, refusing a start while voice is off (architecture.md § Voice check)', async () => {
     writeSettings({ sessions: { installHooks: false } });
     mkdirSync(join(temp.home, '.switchboard', 'voice'), { recursive: true });
     writeFileSync(join(temp.home, '.switchboard', 'voice', 'voiceprint.json'), JSON.stringify({ at: '2026-11-20T10:00:00.000Z', windows: 20, vector: [1, 0], pitch: null }));
@@ -289,15 +289,15 @@ describe('createHubApp', () => {
     expect(await app.post['/v1/conversation/page-voice-computer']!({ window: 'page-unknown' })).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
   });
 
-  it('serves no Fold reply details or persona commands, which Settings replaced and the header dropped (operator decision 2026-11-26)', async () => {
+  it('Routes_RemovedVoiceAndDisplayCommands_NotServed', async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();
 
-    for (const route of ['/v1/conversation/brief-replies', '/v1/conversation/personas', '/v1/conversation/persona']) {
+    for (const route of ['/v1/conversation/brief-replies', '/v1/conversation/personas', '/v1/conversation/persona', '/v1/conversation/speak-replies', '/v1/conversation/stop-speaking', '/v1/conversation/replay']) {
       expect(app.post[route]).toBeUndefined();
     }
 
-    expect(app.post['/v1/conversation/speak-replies']).toBeDefined();
+    expect(app.post['/v1/conversation/mic']).toBeDefined();
   });
 
 });

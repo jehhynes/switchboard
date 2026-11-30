@@ -75,7 +75,6 @@ describe('installVoice', () => {
       'audio/clip.wav',
       'glossary.json',
       'voiceprint.json',
-      'tts-voiceprints.json',
       'fragments-2026-11-20.jsonl',
       'DDDDDDDDDDDDDDDD/notes.txt',
       'cccccccccccccccc-backup/notes.txt',

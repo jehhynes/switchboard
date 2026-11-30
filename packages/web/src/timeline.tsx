@@ -1,8 +1,8 @@
 // The Chat tab (architecture.md § Web page): the cards of questions carried past retention, our messages, the replies with their primary
 // responses and question cards, artifact rows, the turn row, and the prompt or Codex request the session waits on.
 import type { VNode } from 'preact';
-import { fullTime, metaLine, spokenMark, stamped, toneMark, voiceMark } from '@switchboard/conversation/messageMeta';
-import { hasUnspokenText, replyBody, spokenParts } from '@switchboard/conversation/replyBody';
+import { fullTime, metaLine, stamped, voiceMark } from '@switchboard/conversation/messageMeta';
+import { detailsOf, hasDetails, replyBody } from '@switchboard/conversation/replyBody';
 import { answerBrief, plain, questionBrief, questionLedger, stripQuestionMarkup, withoutEndingQuestions } from '@switchboard/conversation/questions';
 import type { LedgerItem, LedgerQuestion, QuestionLedger } from '@switchboard/conversation/questions';
 import { isAnswerMessage, renderAnswersBubble, renderQuestionCard } from '@switchboard/conversation/questionCard';
@@ -10,7 +10,7 @@ import { ArtifactIcon } from './artifactIcon.js';
 import { awaitingReply, inTurn, sessionEnd, timeline } from './model.js';
 import type { PageState } from './model.js';
 import { copyButton, renderCardText, renderInline, renderMarkdown } from './markdown.js';
-import { ago, dayLabel, deliveryMark, replyRender, withoutQuestions } from './render.js';
+import { ago, dayLabel, deliveryMark, withoutQuestions } from './render.js';
 import type { CardDraft, View } from './render.js';
 import { trusted } from './trusted.js';
 import { kept } from './island.js';
@@ -63,11 +63,11 @@ function AnswerReference({ card, lines: answered }: { card: string; lines: Ledge
 
 /**
  * What a reply draws from the view: open, the folds opened (read in full, and added to for the newest reply), with olds naming those of this
- * reply, so a fold opened or closed draws it again; details, message details.
+ * reply, so a fold opened or closed draws it again.
  */
-type ReplyProps = { item: ReplyView; earlier: ReplyView | null; open: Set<string>; folds: string; details: boolean; stamped: boolean; card: string | null; briefReplies: boolean; latest: boolean };
+type ReplyProps = { item: ReplyView; earlier: ReplyView | null; open: Set<string>; folds: string; stamped: boolean; card: string | null; briefReplies: boolean; latest: boolean };
 
-function Reply({ item, earlier, open: opened, details, stamped: shown, card: cardHtml, briefReplies, latest }: ReplyProps) {
+function Reply({ item, earlier, open: opened, stamped: shown, card: cardHtml, briefReplies, latest }: ReplyProps) {
   const card = cardHtml === null ? null : trusted(cardHtml);
   if (item.kind === 'note') {
     return (
@@ -77,39 +77,33 @@ function Reply({ item, earlier, open: opened, details, stamped: shown, card: car
     );
   }
 
-  // Focused mode, with Fold reply details on: a reply shows its primary response first, spoken or not, then the first lines of its
-  // details fading out, and a click or a tap on it, or Enter or Space on the fade, opens it. The newest reply shows whole until a newer one comes. The primary response keeps its place when the whole reply
-  // shows; after the operator spoke over it, the part not heard is dimmed.
+  // Focused mode, with Fold reply details on: a reply shows its primary response first, then the first lines of its details fading out, and a
+  // click or a tap on it, or Enter or Space on the fade, opens it. The newest reply shows whole until a newer one comes. The primary response
+  // keeps its place when the whole reply shows.
   // A reply with no [details] line is all primary response, question markup included, which shows no more than the text does.
-  const passage = item.kind === 'reply' && item.speak !== null && item.speak.trim() !== '' ? stripQuestionMarkup(item.speak) : null;
+  const passage = item.kind === 'reply' && item.primaryResponse !== null && item.primaryResponse.trim() !== '' ? stripQuestionMarkup(item.primaryResponse) : null;
   // Question ids and withdraw lines are for the view and the session, not the operator.
   const opening = stripQuestionMarkup(item.opening);
   // The questions that end a reply show in its card, so they alone leave nothing to fold.
   const unasked = (text: string): string => (card === null ? text : withoutEndingQuestions(text));
-  const folded = passage !== null && hasUnspokenText(unasked(opening), unasked(passage));
+  // A reply that does not start with its primary response, as an older reply's [speak] passage can, shows whole and never folds, so no text
+  // shows twice.
+  const folded = passage !== null && detailsOf(opening, passage) !== null && hasDetails(unasked(opening), unasked(passage));
   // Opening a reply is for good: an open reply has nothing to fold it again. The newest reply is open until a newer reply makes it fold.
   const expanded = !folded || !briefReplies || latest || opened.has(`more:${item.id}`);
-  // Only the text that ends the reply can end in the card's questions, which it leaves out; questions before a passage fold into one line.
+  // Only the text that ends the reply can end in the card's questions, which it leaves out; questions before the details fold into one line.
   const markdownPart = (text: string, last: boolean): string => (card === null ? renderMarkdown(text) : withoutQuestions(text, last ? `reply:${item.id}` : `reply:${item.id}:before`, opened, last));
-  const said = item.spoken.state === 'interrupted' ? item.spoken.saidChars : null;
-  // With Fold reply details on, details that follow the whole primary response draw in the fade's box, opened or not, so opening the reply, or
-  // folding the newest once a newer reply comes, moves none of its lines; only the box's height and mask change. Details around or before a passage show in their places once opened.
-  const parts = folded && briefReplies ? spokenParts(opening, passage) : null;
-  const trailing = parts !== null && parts.length === 2 && parts[0]!.spoken && !parts[1]!.spoken;
-
-  // The newest reply shows whole. Folding one whose details come before or around its passage, as an older reply's [speak] passage can have,
-  // would move its primary response above them, so once shown whole it stays open, as if clicked.
-  if (latest && folded && briefReplies && !trailing) {
-    opened.add(`more:${item.id}`);
-  }
-  const body = passage === null ? markdownPart(opening, true) : replyBody(opening, passage, said, !expanded || trailing, replyRender(markdownPart));
+  // With Fold reply details on, details that follow the primary response draw in the fade's box, opened or not, so opening the reply, or
+  // folding the newest once a newer reply comes, moves none of its lines; only the box's height and mask change.
+  const rest = folded && briefReplies && passage !== null ? detailsOf(opening, passage) : null;
+  const trailing = rest !== null && rest.trim() !== '';
+  const body = passage === null ? markdownPart(opening, true) : replyBody(opening, passage, !expanded || trailing, markdownPart);
   const more = (expanded && !trailing) || passage === null ? '' : detailsPreview(opening, passage, markdownPart);
-  const tone = toneMark(item.tone, details);
-  // The copy button comes first on the line under the reply, then the tone and a speech failure with message details on, and the time at the right.
-  const meta = metaLine([item.provisional ? '' : copyButton('copy-reply', 'Copy reply'), tone, spokenMark(item.spoken.state, details)], item.at, shown);
+  // The copy button comes first on the line under the reply, and the time at the right.
+  const meta = metaLine([item.provisional ? '' : copyButton('copy-reply', 'Copy reply')], item.at, shown);
 
   return (
-    <li class={`reply ${item.kind}${item.unread ? ' unread' : ''}${expanded ? '' : ' folded'}`} data-unread={item.unread ? item.id : undefined} data-id={item.id} data-speak={item.speak === null ? undefined : '1'} tabIndex={-1}>
+    <li class={`reply ${item.kind}${item.unread ? ' unread' : ''}${expanded ? '' : ' folded'}`} data-unread={item.unread ? item.id : undefined} data-id={item.id} tabIndex={-1}>
       <span class="dot"></span>
       <div class="body">
         {trusted(body)}
@@ -160,15 +154,11 @@ function foldsOf(open: ReadonlySet<string>, id: string, card: boolean): string {
   return folds.join(' ');
 }
 
-/** The details a folded reply leaves out, in order, for its fade; a reply whose passage is not found in its text shows its text. */
+/** The details a folded reply leaves out, for its fade. */
 function detailsPreview(opening: string, passage: string, markdownPart: (text: string, last: boolean) => string): string {
-  const parts = spokenParts(opening, passage);
+  const details = detailsOf(opening, passage) ?? '';
 
-  if (parts === null) {
-    return markdownPart(opening, true);
-  }
-
-  return parts.map((part, index) => (part.spoken ? '' : `<div class="reply-details">${markdownPart(part.text, index === parts.length - 1)}</div>`)).join('');
+  return details.trim() === '' ? '' : `<div class="reply-details">${markdownPart(details, true)}</div>`;
 }
 
 /** An artifact's card in the conversation: its type's icon, its title and when it changed. */
@@ -405,7 +395,7 @@ export function renderTimeline(state: PageState, view: View, now: number = Date.
   const replyRow = (item: ReplyView, earlier: ReplyView | null, shown: boolean, isLatest: boolean): VNode => {
     const card = item.kind === 'reply' ? cardHtml(`reply:${item.id}`, links, view, state, canAnswer) : null;
 
-    return <KeptReply key={item.id} item={item} earlier={earlier} open={view.open} folds={foldsOf(view.open, item.id, card !== null)} details={state.messageTimes} stamped={shown} card={card} briefReplies={briefReplies} latest={isLatest} />;
+    return <KeptReply key={item.id} item={item} earlier={earlier} open={view.open} folds={foldsOf(view.open, item.id, card !== null)} stamped={shown} card={card} briefReplies={briefReplies} latest={isLatest} />;
   };
   const rows = entries.flatMap((entry) => {
     if (entry.type === 'artifact') {

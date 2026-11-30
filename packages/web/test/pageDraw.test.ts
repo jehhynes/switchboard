@@ -52,7 +52,7 @@ describe('drawing the page', () => {
   });
 
   it('Draw_ItemsChangedEventByEvent_DrawsTheTimelineAFreshDrawDraws', () => {
-    const final = [message('m1', 1, { delivery: 'uncertain', error: 'Check.' }), reply('r1', 2, { opening: 'Fixed it. More after.', speak: 'Fixed it.', unread: true, spoken: { state: 'interrupted', atMs: 900, saidChars: 3 } }), message('m2', 3, { text: 'port B' }), reply('r2', 4, { opening: 'Before I go on:\n\n1. Port? {#port}\n   - A) 1\n   - B) 2', unread: true }), reply('r3', 5, { opening: 'Last **one**.' })];
+    const final = [message('m1', 1, { delivery: 'uncertain', error: 'Check.' }), reply('r1', 2, { opening: 'Fixed it. More after.', primaryResponse: 'Fixed it.', unread: true }), message('m2', 3, { text: 'port B' }), reply('r2', 4, { opening: 'Before I go on:\n\n1. Port? {#port}\n   - A) 1\n   - B) 2', unread: true }), reply('r3', 5, { opening: 'Last **one**.' })];
     const hello = (items: ReplyView[] | Array<ReplyView | MessageView>) => ({ key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope, sessions: [session()], items, more: false, state: null, artifacts: [] });
     // Attributes sorted: a patched node keeps them in the order they were set.
     const canonical = (node: Node): string => (node instanceof Element ? `<${node.localName}${[...node.attributes].map((one) => ` ${one.name}=${one.value}`).sort().join('')}>${[...node.childNodes].map(canonical).join('')}</${node.localName}>` : (node.textContent ?? ''));
@@ -61,8 +61,7 @@ describe('drawing the page', () => {
 
     source.emit('hello', hello([message('m1', 1), reply('r1', 2, { opening: 'Fixed it.' })]));
     source.emit('message', { message: final[0] });
-    source.emit('reply', { reply: { ...final[1], spoken: { state: 'playing', atMs: 100, saidChars: 1 } } });
-    source.emit('progress', { replyId: 'r1', atMs: 500, chars: 2 });
+    source.emit('reply', { reply: { ...final[1], opening: 'Fixed it.' } });
     source.emit('reply', { reply: final[1] });
     source.emit('message', { message: final[2] });
     source.emit('reply', { reply: final[3] });
@@ -115,12 +114,11 @@ describe('drawing the page', () => {
     page.close();
   });
 
-  it('Draw_ProgressOfAPlayingReplyAndLiveWords_AskForNoDraw', () => {
+  it('Draw_LiveWords_AskForNoDraw', () => {
     const frames: Array<() => void> = [];
     const fetch = vi.fn(async () => ({ status: 200, ok: true, json: async () => ({}), text: async () => '' }) as unknown as Response);
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: (run) => void frames.push(run), now: () => 10_000 });
     const source = FakeSource.last!;
-    const heard = reply('r1', 1, { opening: 'Fixed it. More after.', speak: 'Fixed it.', spoken: { state: 'interrupted', atMs: 900, saidChars: 3 } });
     const drawn = (): number => {
       const ran = frames.length;
 
@@ -128,30 +126,17 @@ describe('drawing the page', () => {
       return ran;
     };
 
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope, sessions: [session()], items: [heard, reply('r2', 2)], more: false, state: null, artifacts: [] });
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope, sessions: [session()], items: [reply('r1', 1), reply('r2', 2)], more: false, state: null, artifacts: [] });
     drawn();
-    expect(root.querySelector('#panel li.reply[data-id="r1"] .unheard')).not.toBeNull();
-
-    // The reply heard in part plays again: its first progress draws it whole.
-    source.emit('progress', { replyId: 'r1', atMs: 0, chars: 0 });
-    expect(drawn()).toBe(1);
-    expect(root.querySelector('#panel li.reply[data-id="r1"] .unheard')).toBeNull();
-
-    // While it plays, its progress, and progress for a reply the page does not hold, draw nothing; the state still follows.
-    source.emit('progress', { replyId: 'r1', atMs: 150, chars: 4 });
-    source.emit('progress', { replyId: 'gone', atMs: 300, chars: 8 });
-    expect(drawn()).toBe(0);
-    expect(page.state().items.find((one) => one.id === 'r1')).toMatchObject({ spoken: { state: 'playing', atMs: 150, saidChars: 4 } });
 
     // Live words show at once, with no draw.
     source.emit('words', { messageId: 'u1', text: 'fix the' });
     expect(drawn()).toBe(0);
     expect(root.querySelector<HTMLElement>('.live-words')!.textContent).toBe('fix the');
 
-    // Interrupted again, by a `reply`, it draws.
-    source.emit('reply', { reply: { ...heard, spoken: { state: 'interrupted', atMs: 400, saidChars: 5 } } });
+    // A changed reply draws.
+    source.emit('reply', { reply: reply('r1', 1, { opening: 'Fixed it.' }) });
     expect(drawn()).toBe(1);
-    expect(root.querySelector('#panel li.reply[data-id="r1"] .unheard')).not.toBeNull();
     page.close();
   });
 

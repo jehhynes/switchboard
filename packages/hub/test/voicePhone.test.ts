@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '@switchboard/core';
 import type { HubMessage, VoiceMessage } from '@switchboard/voice';
-import type { ConversationReply } from '@switchboard/core';
-import { NOT_RESUMED, PHONE_MIC_FRAME, PHONE_MIC_HERE, PHONE_PCM_FRAME, PHONE_RESUME_MS, VOICE_RESTART_MS, VoiceControl, parseVoiceHandover } from '../src/voice.js';
+import { NOT_RESUMED, PHONE_MIC_FRAME, PHONE_MIC_HERE, PHONE_RESUME_MS, VOICE_RESTART_MS, VoiceControl, parseVoiceHandover } from '../src/voice.js';
 import type { VoiceConnection } from '../src/voiceLink.js';
 import type { WindowScope } from '../src/windows.js';
 
@@ -49,7 +48,7 @@ function setup() {
   ]);
   const focusedPages = new Set<string>();
   let focused: string | null = 'pc';
-  const toPhone: Array<Record<string, unknown> | Buffer> = [];
+  const toPhone: Array<Record<string, unknown>> = [];
   const closed: string[] = [];
   const logs: string[] = [];
   let t = 1_000;
@@ -66,13 +65,11 @@ function setup() {
       stop: () => undefined,
     },
     settings: () => ({ ...DEFAULT_SETTINGS.voice, enabled: true }),
-    store: { reply: () => null, updateReply: () => undefined, message: () => null, markSeen: () => undefined },
     windows: { keys: () => [...windows.keys()], scope: (key) => windows.get(key) ?? null },
     focusedWindow: () => focused,
     pageFocused: (key) => focusedPages.has(key),
     remotePage: (key) => key === 'phone' || key === 'tablet',
     full: (sessionId) => ['s1', 's2'].includes(sessionId),
-    replyChanged: () => undefined,
     notify: () => undefined,
     dockChanged: () => undefined,
     now: () => t,
@@ -84,15 +81,11 @@ function setup() {
       return timer;
     },
     clearTimer: (timer) => void ((timer as { cleared: boolean }).cleared = true),
-    alertText: (sessionId) => ({ title: `Item of ${sessionId}`, detail: 'Done.' }),
     phone: {
       send: (message) => toPhone.push(message) > 0,
-      sendBinary: (data) => toPhone.push(data) > 0,
       close: (reason) => void closed.push(reason),
     },
   });
-  // Spoken replies start off (operator decision 2026-11-25); these tests cover them on.
-  control.speakReplies = true;
   const sentOf = <T extends HubMessage['type']>(type: T) => connections.at(-1)!.sent.filter((one) => one.type === type) as Array<Extract<HubMessage, { type: T }>>;
 
   /** The voice process stops and is started again a minute later. */
@@ -152,41 +145,8 @@ describe('VoiceControl with the voice on a phone (PRD R119)', () => {
     expect(connections[1]!.sent.slice(0, 2)).toEqual([{ type: 'settings', settings: { ...DEFAULT_SETTINGS.voice, enabled: true } }, { type: 'device', device: 'phone' }]);
   });
 
-  it('relays playbacks to the phone as control messages and binary PCM frames, and the phone\'s reports back', async () => {
-    const { control, connections, toPhone, sentOf } = setup();
-
-    control.update();
-    await settle();
-
-    // Nothing goes to a phone that does not have the voice.
-    connections[0]!.receive({ type: 'phone-play', id: 1 });
-    expect(toPhone).toEqual([]);
-
-    control.phoneOpened('phone');
-    connections[0]!.receive({ type: 'phone-play', id: 7 });
-    connections[0]!.receive({ type: 'phone-pcm', id: 7, pcm: Buffer.from([1, 2, 3, 4]).toString('base64') });
-    connections[0]!.receive({ type: 'phone-end', id: 7 });
-    connections[0]!.receive({ type: 'phone-flush', id: 7 });
-    expect(toPhone).toEqual([{ type: 'play', id: 7 }, Buffer.from([PHONE_PCM_FRAME, 7, 0, 0, 0, 1, 2, 3, 4]), { type: 'end', id: 7 }, { type: 'flush', id: 7 }]);
-
-    control.phoneMessage({ type: 'played', id: 7, ms: 120, done: false });
-    // Malformed reports are dropped.
-    control.phoneMessage({ type: 'played', id: -1, ms: 1, done: false });
-    control.phoneMessage({ type: 'played', id: 7, ms: Number.NaN, done: false });
-    control.phoneMessage({ type: 'played', id: 7, ms: 1 });
-    control.phoneMessage({ type: 'other', id: 7, ms: 1, done: true });
-    // What the phone's output took goes along for the voice's lead; a bad one is left out.
-    control.phoneMessage({ type: 'played', id: 7, ms: 130, done: false, out: 430 });
-    control.phoneMessage({ type: 'played', id: 7, ms: 140, done: false, out: -5 });
-    expect(sentOf('phone-played')).toEqual([
-      { type: 'phone-played', id: 7, ms: 120, done: false },
-      { type: 'phone-played', id: 7, ms: 130, done: false, out: 430 },
-      { type: 'phone-played', id: 7, ms: 140, done: false },
-    ]);
-  });
-
   it('leaves the voice off when the phone leaves, and takes it back to this computer only by Talk here or the mic there', async () => {
-    const { control, connections, toPhone, closed, sentOf, restart } = setup();
+    const { control, connections, closed, sentOf, restart } = setup();
 
     control.update();
     await settle();
@@ -201,9 +161,6 @@ describe('VoiceControl with the voice on a phone (PRD R119)', () => {
     await restart();
     expect(connections[1]!.sent.filter((one) => one.type === 'mic')).toEqual([]);
     expect(connections[1]!.sent.filter((one) => one.type === 'device')).toEqual([{ type: 'device', device: 'none' }]);
-    // A late playback goes nowhere.
-    connections[1]!.receive({ type: 'phone-play', id: 2 });
-    expect(toPhone).toEqual([]);
 
     // Talk here on this computer brings it back.
     expect(control.talkHere('pc')).toBeNull();
@@ -315,13 +272,9 @@ describe('VoiceControl with the voice on a phone (PRD R119)', () => {
     control.phoneClosed('This device was signed out.', true);
     expect(control.phoneLost).toBe(false);
 
-    // A stalled phone is closed by the hub with its refusal code, yet lost.
-    control.phoneOpened('phone');
-    connections[0]!.receive({ type: 'phone-stalled', reason: 'Voice stopped because playback on this device stopped progressing.' });
-    control.phoneClosed('Voice stopped because playback on this device stopped progressing.', true);
-    expect(control.phoneLost).toBe(true);
-
     // A leave from a page that does not hold the voice changes nothing.
+    control.phoneOpened('phone');
+    control.phoneClosed('The page stopped answering.');
     control.phoneMessage({ type: 'leave' });
     expect(control.phoneLost).toBe(true);
 
@@ -352,8 +305,8 @@ describe('VoiceControl with the voice on a phone (PRD R119)', () => {
     expect([left.control.device, left.control.phoneLost]).toEqual(['none', false]);
   });
 
-  it('lets no other paired page take the voice, hands it over between phones, follows the phone page\'s own focus for a selection, and drops a stalled phone', async () => {
-    const { control, connections, focusedPages, focus, sentOf, closed, logs } = setup();
+  it('lets no other paired page take the voice, hands it over between phones, and follows the phone page\'s own focus for a selection', async () => {
+    const { control, focusedPages, focus, sentOf } = setup();
 
     control.update();
     await settle();
@@ -369,21 +322,15 @@ describe('VoiceControl with the voice on a phone (PRD R119)', () => {
     control.selected('phone');
     expect(sentOf('talk-here')).toHaveLength(before + 1);
 
-    // Another phone taking over stops the first's playback first: none, then phone.
+    // Another phone taking over stops the first's capture first: none, then phone.
     control.phoneOpened('tablet');
     expect(sentOf('device').slice(-2)).toEqual([
       { type: 'device', device: 'none' },
       { type: 'device', device: 'phone' },
     ]);
 
-    // The phone's reports go to the voice process only while a phone has the voice; a stall closes its socket.
-    connections[0]!.receive({ type: 'phone-stalled', reason: 'Voice stopped because playback on this device stopped progressing.' });
-    expect(closed).toEqual(['Voice stopped because playback on this device stopped progressing.']);
-    expect(logs).toContain('voice: the phone stopped playing: Voice stopped because playback on this device stopped progressing.');
-    control.phoneClosed('Voice stopped because playback on this device stopped progressing.');
+    control.phoneClosed('The page stopped answering.');
     expect(control.device).toBe('none');
-    control.phoneMessage({ type: 'played', id: 1, ms: 1, done: false });
-    expect(sentOf('phone-played')).toEqual([]);
     // With none, a paired page still cannot bring the voice to this computer.
     expect(control.talkHere('phone')).toBe('Select Voice on this device to start voice here.');
     expect(control.device).toBe('none');
@@ -416,7 +363,7 @@ describe('VoiceControl with the voice on a phone (PRD R119)', () => {
     control.phoneAudio('phone', frame(1, 2, 3, 4));
     // Another page's audio, another kind, half a sample or an empty frame are dropped.
     control.phoneAudio('tablet', frame(1, 2));
-    control.phoneAudio('phone', Buffer.from([PHONE_PCM_FRAME, 1, 2]));
+    control.phoneAudio('phone', Buffer.from([1, 1, 2]));
     control.phoneAudio('phone', frame(1, 2, 3));
     control.phoneAudio('phone', frame());
     expect(sentOf('phone-mic')).toEqual([{ type: 'phone-mic', pcm: Buffer.from([1, 2, 3, 4]).toString('base64') }]);
@@ -463,38 +410,15 @@ describe('VoiceControl with the voice on a phone (PRD R119)', () => {
     expect(sentOf('phone-mic')).toEqual([]);
   });
 
-  it('alerts and plays the needs-you sound on the phone only while its page is in front, by the phone page\'s focus, not this computer\'s', async () => {
-    const { control, focusedPages, focus, sentOf, advance } = setup();
-    const run = (kinds: Record<string, 'running' | 'idle'>) => control.sessionsChanged(Object.entries(kinds).map(([sessionId, kind]) => ({ sessionId, workItemId: Number(sessionId.slice(1)), kind })));
+  it("lets a page sound the needs-you alert only where the operator is: any page on this computer, or the phone's page in front", async () => {
+    const { control, focusedPages } = setup();
 
     control.update();
     await settle();
+    expect(control.pageMaySound('pc')).toBe(true);
+    expect(control.systemMaySound()).toBe(true);
     control.phoneOpened('phone');
-    // This computer's window shows s1; the phone page shows s2 and is hidden.
-    focus('pc');
-    run({ s1: 'running', s2: 'running', s3: 'running' });
-    expect(run({ s1: 'idle', s2: 'running', s3: 'running' })).toEqual([]);
-    expect(control.needsYou([1], null)).toBe(false);
-    advance(60_000);
-    expect(sentOf('alert')).toEqual([]);
-    expect(sentOf('earcon')).toEqual([]);
-
-    // In front, the phone hears them; this computer's focused window does not keep s1's alert back.
-    focusedPages.add('phone');
-    run({ s1: 'running', s2: 'running', s3: 'running' });
-    expect(run({ s1: 'idle', s2: 'idle', s3: 'running' })).toEqual([1]);
-    advance(60_000);
-    expect(sentOf('alert').map((one) => one.sessionId)).toEqual(['s1']);
-    expect(control.needsYou([1], null)).toBe(true);
-
-    // An alert waiting when the phone page goes behind is not sent.
-    run({ s1: 'running', s2: 'idle', s3: 'running' });
-    run({ s1: 'running', s2: 'idle', s3: 'idle' });
-    focusedPages.delete('phone');
-    advance(60_000);
-    expect(sentOf('alert').map((one) => one.sessionId)).toEqual(['s1']);
-
-    // A hidden phone page does not sound the needs-you message in the voice's place, nor does another page in front.
+    // A hidden phone page does not sound, nor does another page in front.
     expect(control.pageMaySound('phone')).toBe(false);
     focusedPages.add('tablet');
     focusedPages.add('pc');
@@ -506,12 +430,10 @@ describe('VoiceControl with the voice on a phone (PRD R119)', () => {
     expect(control.systemMaySound()).toBe(false);
     focusedPages.delete('phone');
 
-    // With no device after the phone left, nothing is alerted.
+    // With no device after the phone left, no page or notification sounds.
     control.phoneClosed('closed by the page');
     focusedPages.add('phone');
-    expect(control.needsYou([1], null)).toBe(false);
     expect(control.pageMaySound('pc')).toBe(false);
-    focusedPages.delete('phone');
     expect(control.pageMaySound('phone')).toBe(false);
     expect(control.systemMaySound()).toBe(false);
   });
@@ -535,7 +457,7 @@ describe('VoiceControl with the voice on a phone (PRD R119)', () => {
     expect(control.view('phone')).toMatchObject({ here: false, mic: 'off' });
   });
 
-  it('shows the voice off only on this computer after the phone left, and lets no message typed on a paired page take it back', async () => {
+  it('shows the voice off only on this computer after the phone left', async () => {
     const { control, connections, sentOf } = setup();
 
     control.update();
@@ -545,11 +467,9 @@ describe('VoiceControl with the voice on a phone (PRD R119)', () => {
     expect(control.view('phone').deviceOff).toBeUndefined();
     control.phoneClosed('closed by the page');
 
-    // The phone's page is told nothing of this computer's voice: it no longer holds the voice, so its mic shows off, and a message typed there
-    // leaves the voice off.
+    // The phone's page is told nothing of this computer's voice: it no longer holds the voice, so its mic shows off.
     expect(control.view('phone')).toMatchObject({ here: false, mic: 'off' });
     expect(control.view('phone').deviceOff).toBeUndefined();
-    expect(control.spokenFor('s2', false, 'phone').spoken).toBe(true);
     expect(control.device).toBe('none');
     expect(sentOf('device').at(-1)).toEqual({ type: 'device', device: 'none' });
 
@@ -613,8 +533,7 @@ function hubOf(windowList: WindowScope[], remote: string[]) {
   const connections: FakeConnection[] = [];
   const windows = new Map(windowList.map((one) => [one.key, one]));
   const focusedPages = new Set<string>();
-  const replies = new Map<string, ConversationReply>();
-  const toPhone: Array<Record<string, unknown> | Buffer> = [];
+  const toPhone: Array<Record<string, unknown>> = [];
   const logs: string[] = [];
   let t = 1_000;
   const timers: Array<{ run: () => void; at: number; cleared: boolean }> = [];
@@ -630,15 +549,12 @@ function hubOf(windowList: WindowScope[], remote: string[]) {
       stop: () => undefined,
     },
     settings: () => ({ ...DEFAULT_SETTINGS.voice, enabled: true }),
-    store: { reply: (id) => replies.get(id) ?? null, updateReply: () => undefined, message: () => ({ spokenRequested: true }), markSeen: () => undefined },
     windows: { keys: () => [...windows.keys()], scope: (key) => windows.get(key) ?? null },
     focusedWindow: () => 'pc',
     pageFocused: (key) => focusedPages.has(key),
     remotePage: (key) => remote.includes(key),
-    repliesSince: (sessionId, since) => [...replies.values()].filter((one) => one.sessionId === sessionId && one.at >= since),
     full: (sessionId) => ['s1', 's2'].includes(sessionId),
     session: (sessionId) => ({ workItemId: sessionId === 's1' ? 1 : 2, cwd: null }),
-    replyChanged: () => undefined,
     notify: () => undefined,
     dockChanged: () => undefined,
     now: () => t,
@@ -652,19 +568,10 @@ function hubOf(windowList: WindowScope[], remote: string[]) {
     clearTimer: (timer) => void ((timer as { cleared: boolean }).cleared = true),
     phone: {
       send: (message) => toPhone.push(message) > 0,
-      sendBinary: (data) => toPhone.push(data) > 0,
       close: () => undefined,
     },
   });
-  // Spoken replies start off (operator decision 2026-11-25); these tests cover them on.
-  control.speakReplies = true;
   const sentOf = <T extends HubMessage['type']>(type: T) => connections.at(-1)!.sent.filter((one) => one.type === type) as Array<Extract<HubMessage, { type: T }>>;
-  const reply = (id: string, sessionId: string): ConversationReply => {
-    const one = { id, sessionId, kind: 'reply', source: 'transcript', speak: 'Done.', opening: 'Done.', answers: `m-${id}`, rewrittenBy: null, withdrawn: false, spokenState: 'none', tone: null, at: t } as unknown as ConversationReply;
-
-    replies.set(id, one);
-    return one;
-  };
   const advance = (ms: number): void => {
     t += ms;
 
@@ -674,7 +581,7 @@ function hubOf(windowList: WindowScope[], remote: string[]) {
     }
   };
 
-  return { control, connections, windows, focusedPages, toPhone, logs, sentOf, reply, advance };
+  return { control, connections, windows, focusedPages, toPhone, logs, sentOf, advance };
 }
 
 /** What the voice process tells a hub that connects: its target, its capture and its device, which it kept while no hub was connected. */
@@ -701,12 +608,14 @@ describe('VoiceControl across a hub restart with the voice on a phone (architect
     return { old, handed: JSON.parse(JSON.stringify(old.control.handOver())) as unknown };
   }
 
-  it('hands over the device, sign-in, target, mic and Spoken replies, then sends the voice process nothing as its phone socket and windows close', async () => {
+  it('hands over the device, sign-in, target and mic, then sends the voice process nothing as its phone socket and windows close', async () => {
     const { old, handed } = await handedOver();
     const sent = old.connections[0]!.sent.length;
 
-    expect(handed).toEqual({ device: 'phone', phoneHash: 'hash-1', target: { gen: 5, sessionId: 's2' }, speakReplies: true, micOn: true, mic: 'listening', phoneCapture: true, phoneBusy: false, at: 1_000, held: [] });
+    expect(handed).toEqual({ device: 'phone', phoneHash: 'hash-1', target: { gen: 5, sessionId: 's2' }, micOn: true, mic: 'listening', phoneCapture: true, phoneBusy: false });
     expect(parseVoiceHandover(handed)).toEqual(handed);
+    // An older hub's handover, with Spoken replies and its held replies, reads the same.
+    expect(parseVoiceHandover({ ...(handed as Record<string, unknown>), speakReplies: true, at: 1_000, held: ['r1'] })).toEqual(handed);
 
     // The old hub stops: its phone socket closes and its windows leave, which before the fix told the voice process the phone left.
     old.control.phoneClosed('Switchboard is restarting.');
@@ -745,10 +654,6 @@ describe('VoiceControl across a hub restart with the voice on a phone (architect
     expect(next.control.resumable('hash-2')).toBe(NOT_RESUMED);
     expect(next.control.resumable('hash-1')).toBeNull();
 
-    // A reply that asked to be heard meanwhile waits for the phone rather than play to nobody.
-    next.control.replyChanged(next.reply('r1', 's2'));
-    expect(next.sentOf('speak')).toEqual([]);
-
     // The phone's page is back with a new key and opens the voice socket again from the same sign-in.
     next.windows.set('phone-2', scope('phone-2', 2, 's2'));
     next.focusedPages.add('phone-2');
@@ -758,7 +663,6 @@ describe('VoiceControl across a hub restart with the voice on a phone (architect
     expect(next.sentOf('device')).toHaveLength(1);
     expect(next.sentOf('mic')).toHaveLength(1);
     expect(next.sentOf('talk-here')).toEqual([]);
-    expect(next.sentOf('speak').map((one) => [one.replyId, one.gen])).toEqual([['r1', 5]]);
     expect(next.sentOf('targets').at(-1)!.focus).toEqual({ sessionId: 's2', via: 'window' });
     expect(next.control.micLive).toBe(true);
     expect(next.control.view('phone-2')).toMatchObject({ here: true, mic: 'listening' });
@@ -774,17 +678,13 @@ describe('VoiceControl across a hub restart with the voice on a phone (architect
     expect(next.control.resumable('hash-2')).toBe(NOT_RESUMED);
   });
 
-  it('keeps the target while the phone is back before its page shows a conversation, and offers the replies that came while the hubs changed over', async () => {
+  it('keeps the target while the phone is back before its page shows a conversation', async () => {
     const { handed } = await handedOver();
     const next = hubOf([scope('pc', 1, 's1')], ['phone-2']);
 
-    // A reply the hub before saw too late to offer, and one that comes before this hub has its voice process.
-    next.reply('r0', 's2');
     next.control.restore(handed);
-    next.control.replyChanged(next.reply('r1', 's2'));
     await settle();
     greet(next.connections[0]!, 5, 's2', 'phone');
-    expect(next.sentOf('speak')).toEqual([]);
 
     // The phone's page is back, its stream not yet showing a conversation: the target stays one.
     next.windows.set('phone-2', scope('phone-2', 2, null));
@@ -792,7 +692,6 @@ describe('VoiceControl across a hub restart with the voice on a phone (architect
     next.control.update();
     expect(next.sentOf('targets').at(-1)!.targets.map((one) => one.sessionId)).toEqual(['s1', 's2']);
     expect(next.sentOf('talk-here')).toEqual([]);
-    expect(next.sentOf('speak').map((one) => one.replyId).sort()).toEqual(['r0', 'r1']);
 
     // Once it shows its conversation, that is what keeps the target.
     next.windows.set('phone-2', scope('phone-2', 2, 's2'));
@@ -811,7 +710,6 @@ describe('VoiceControl across a hub restart with the voice on a phone (architect
     next.control.restore(handed);
     await settle();
     greet(next.connections[0]!, 5, 's2', 'phone');
-    next.control.replyChanged(next.reply('r1', 's2'));
     next.advance(PHONE_RESUME_MS - 1);
     expect(next.control.device).toBe('phone');
     next.advance(1);
@@ -820,8 +718,8 @@ describe('VoiceControl across a hub restart with the voice on a phone (architect
     expect(next.sentOf('device').map((one) => one.device)).toEqual(['phone', 'none']);
     expect(next.control.view('pc-2')).toMatchObject({ here: true, deviceOff: true });
     expect(next.control.micLive).toBe(false);
-    // The held reply goes to the voice process, which skips it with no device; the restart no longer waits.
-    expect(next.sentOf('speak').map((one) => one.replyId)).toEqual(['r1']);
+    // The restart no longer waits.
+    expect(next.control.restartBlocker()).toBeNull();
     expect(next.control.resumable('hash-1')).toBe(NOT_RESUMED);
 
     // A tap on the phone takes it as before.
@@ -852,18 +750,6 @@ describe('VoiceControl across a hub restart with the voice on a phone (architect
     expect(unknown.control.device).toBe('none');
     expect(unknown.sentOf('device').map((one) => one.device)).toEqual(['none', 'none']);
     expect(parseVoiceHandover({ device: 'phone' })).toBeNull();
-
-    // On this computer, a reply that comes before the voice process connects waits for it without holding a restart back, and goes to the next hub.
-    const computer = hubOf([scope('pc', 1, 's2')], []);
-
-    computer.reply('r9', 's2');
-    computer.control.restore({ ...(handed as Record<string, unknown>), device: 'computer', phoneHash: null, held: ['r9'] });
-    computer.control.replyChanged(computer.reply('r1', 's2'));
-    expect(computer.control.restartBlocker()).toBeNull();
-    expect(computer.control.handoverState().held).toEqual(['r9', 'r1']);
-    await settle();
-    expect(computer.sentOf('speak').map((one) => one.replyId).sort()).toEqual(['r1', 'r9']);
-    expect(computer.control.device).toBe('computer');
     expect(parseVoiceHandover(null)).toBeNull();
   });
 });

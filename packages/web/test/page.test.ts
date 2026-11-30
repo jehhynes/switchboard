@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyEvent, awaitingReply, EMPTY, inTurn, mentionOf, mentionQuery, commandQuery, timeline, withEarlier } from '../src/model.js';
 import { parseQuestions, resolveAnswers } from '@switchboard/conversation/questions';
-import { artifactUrl, newView, renderMicButton, renderVoice, markdownBody } from '../src/render.js';
+import { artifactUrl, newView, renderMicButton, markdownBody } from '../src/render.js';
 import { artifactFileSpec } from '../src/side.js';
 import { FileViews } from '../src/fileView.js';
 import type { ArtifactView } from '@switchboard/protocol';
@@ -105,13 +105,9 @@ describe('question cards in replies', () => {
     host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: `${ending}\n\nThen I start.` })]), newView()));
     expect(host.querySelector('details.questions-fold summary')?.textContent).toBe('1 question — answer below');
     expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).toContain('Then I start.');
-    // Questions before a spoken passage fold too, with the whole reply shown, rather than leaving the text.
-    const view = newView();
-
-    view.open.add('more:r1');
-    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: `${ending}\n\nThen I start.`, speak: 'Then I start.' })]), view));
-    expect(host.querySelector('details.questions-fold summary')?.textContent).toBe('1 question — answer below');
-    expect(host.querySelector('li[data-id="r1"] .reply-primary')?.textContent?.trim()).toBe('Then I start.');
+    // Questions in a primary response that details follow fold too, rather than leaving the text.
+    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: `${ending}\n\nThen I start.`, primaryResponse: ending }), reply('r2', 2)]), newView()));
+    expect(host.querySelector('li[data-id="r1"] .reply-primary details.questions-fold summary')?.textContent).toBe('1 question — answer below');
     // A question id and a withdraw line never show.
     host.innerHTML = html(renderTimeline(fresh([reply('r1', 1, { opening: 'Before I go on:\n[withdraw: old-one]\n\n1. Port? {#port-choice}\n   - A) 1\n   - B) 2\n\nThen I start.' })]), newView()));
     expect(host.querySelector('li[data-id="r1"] > .body')?.textContent).not.toMatch(/withdraw|\{#/);
@@ -259,6 +255,22 @@ describe('drawing', () => {
   // The page's state with these items, as a hello brings them.
   const pageState = (items: Array<MessageView | ReplyView>) => applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session()], items, more: false, state: null, artifacts: [], settings: { briefReplies: true } });
 
+  it('Fold_PrimaryResponseNotAtStart_ShowsReplyOnceUnfolded', () => {
+    const host = document.createElement('div');
+    // An older reply's [speak] passage need not open the reply; folding it would show the passage above text that also holds it.
+    const opening = 'Checked the logs.\n\nThe token expires early.\n\nMore detail here.\n\nAnd more.';
+
+    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening, primaryResponse: 'The token expires early.' }), reply('r2', 2)]), newView()));
+    const old = host.querySelector('li[data-id="r1"]')!;
+
+    expect(old.classList.contains('folded')).toBe(false);
+    expect(old.querySelector('.reply-fade')).toBeNull();
+    expect(old.querySelector('.body')!.textContent!.split('The token expires early.')).toHaveLength(2);
+    // A reply that starts with its primary response still folds once it is not the newest.
+    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: 'Fixed.\n\nDetails.', primaryResponse: 'Fixed.' }), reply('r2', 2)]), newView()));
+    expect(host.querySelector('li[data-id="r1"]')!.classList.contains('folded')).toBe(true);
+  });
+
   it('puts a Today, Yesterday or dated divider before the first item and each turn on another day', () => {
     const at = (day: number, hour: number): number => new Date(2026, 10, day, hour).getTime();
     const markup = html(renderTimeline(pageState([message('m1', 1, { at: at(17, 9) }), reply('r1', 2, { at: at(18, 1) }), message('m2', 3, { at: at(19, 9) }), message('m3', 4, { at: at(20, 9) })]), newView(), at(20, 12)));
@@ -276,7 +288,7 @@ describe('drawing', () => {
     const at = (hour: number, minute = 0): number => new Date(2026, 10, 20, hour, minute).getTime();
     const items = [
       message('m1', 1, { at: at(9), origin: 'voice', pieces: [{ text: 'hello there', score: 0.91, f0: 140, dropped: false }] }),
-      reply('r1', 2, { at: at(9, 5), tone: 'calm' }),
+      reply('r1', 2, { at: at(9, 5) }),
       message('m2', 3, { at: at(10), delivery: 'uncertain', error: 'Check the terminal.' }),
       message('m3', 4, { at: at(11) }),
     ];
@@ -285,9 +297,8 @@ describe('drawing', () => {
 
     host.innerHTML = html(renderTimeline(pageState(items), newView(), at(12)));
     expect(stamps()).toEqual(['m1:9:00 AM', 'r1:-', 'm2:-', 'm3:-']);
-    // Off: no Dictated or tone, but the copy button and the error mark stay, and the time is the line's or the bubble's tooltip.
+    // Off: no Dictated, but the copy button and the error mark stay, and the time is the line's or the bubble's tooltip.
     expect(host.querySelector('.voice-mark')).toBeNull();
-    expect(host.querySelector('.tone')).toBeNull();
     expect(host.querySelector('li[data-id="r1"] .copy')).not.toBeNull();
     expect(host.querySelector('li[data-id="m2"] .delivery.uncertain')).not.toBeNull();
     expect(host.querySelector('li[data-id="r1"] .meta')!.getAttribute('title')).toMatch(/^2026-11-20 09:05:00 /);
@@ -298,40 +309,23 @@ describe('drawing', () => {
     expect(stamps()).toEqual(['m1:9:00 AM', 'r1:9:05 AM', 'm2:10:00 AM', 'm3:11:00 AM']);
     expect(host.querySelector('li[data-id="m1"] .voice-mark')!.textContent).toBe('dictated');
     expect(host.querySelector('li[data-id="m1"] .voice-mark')!.getAttribute('title')).toBe('Dictated in 1 piece:\nhello there · match 0.91 · 140 Hz');
-    expect(host.querySelector('li[data-id="r1"] .tone')!.textContent).toBe('calm');
     expect(host.querySelector('li[data-id="r1"] .meta')!.hasAttribute('title')).toBe(false);
   });
 
   it("puts a message's and a reply's metadata on one line under it, the reply's copy button first and the time at the right", () => {
     const host = document.createElement('div');
 
-    host.innerHTML = html(renderTimeline({ ...pageState([message('m1', 1, { delivery: 'uncertain', error: 'Check the terminal.' }), reply('r1', 120_000, { tone: 'calm', spoken: { state: 'failed', atMs: null, saidChars: null } })]), messageTimes: true }, newView()));
+    host.innerHTML = html(renderTimeline({ ...pageState([message('m1', 1, { delivery: 'uncertain', error: 'Check the terminal.' }), reply('r1', 120_000)]), messageTimes: true }, newView()));
     expect([...host.querySelector('li[data-id="m1"] > .bubble')!.children].map((child) => child.className)).toEqual(['box', 'meta']);
     expect([...host.querySelector('li[data-id="m1"] .meta')!.children].map((child) => child.className)).toEqual(['meta-marks', 'stamp']);
     expect([...host.querySelector('li[data-id="r1"]')!.children].map((child) => child.className)).toEqual(['dot', 'body', 'meta']);
-    expect([...host.querySelector('li[data-id="r1"] .meta-marks')!.children].map((child) => child.className)).toEqual(['copy', 'tone', 'spoken failed']);
+    expect([...host.querySelector('li[data-id="r1"] .meta-marks')!.children].map((child) => child.className)).toEqual(['copy']);
     expect(host.querySelector('li[data-id="r1"] .meta > :last-child')?.className).toBe('stamp');
   });
 
-  it('dims the part of an interrupted passage not heard, and says Not spoken only when speech failed, with message details on', () => {
-    const spoken = (state: ReplyView['spoken']['state'], details = true) => html(renderTimeline({ ...pageState([reply('r1', 1, { opening: 'Fixed it. More.', speak: 'Fixed it.', spoken: { state, atMs: 7_400, saidChars: 3 } })]), messageTimes: details }, newView()));
-
-    expect(spoken('interrupted')).toContain('<div class="reply-primary"><p class="passage">Fix<span class="unheard">ed it.</span></p></div>');
-    expect(spoken('interrupted')).not.toContain('0:07');
-    expect(spoken('failed')).toContain('<span>Not spoken</span>');
-    // Not spoken is a message detail; the dimmed part of an interrupted passage is not.
-    expect(spoken('failed', false)).not.toContain('class="spoken');
-    expect(spoken('interrupted', false)).toContain('<span class="unheard">ed it.</span>');
-    expect(spoken('playing')).not.toContain('class="unheard"');
-
-    for (const routine of ['playing', 'interrupted', 'stopped-moved', 'played', 'queued'] as const) {
-      expect(spoken(routine)).not.toContain('class="spoken');
-    }
-  });
-
-  it('draws the primary response once, in its place when the whole reply shows, and a reply that is all primary response as only that', () => {
+  it('draws the primary response once, then its details when the whole reply shows, and a reply that is all primary response as only that', () => {
     const host = document.createElement('div');
-    const items = [reply('r1', 1, { opening: 'Before.\n\nFixed it.\n\n- one', speak: 'Fixed it.' }), reply('r2', 2, { opening: 'Same.', speak: 'Same.' }), reply('r3', 3, { opening: 'Plain.' })];
+    const items = [reply('r1', 1, { opening: 'Fixed it.\n\nBefore.\n\n- one', primaryResponse: 'Fixed it.' }), reply('r2', 2, { opening: 'Same.', primaryResponse: 'Same.' }), reply('r3', 3, { opening: 'Plain.' })];
     const kinds = (id: string) => [...host.querySelector(`li[data-id="${id}"] > .body`)!.children].map((child) => (child.classList.contains('reply-primary') ? `primary:${child.textContent!.trim()}` : child.tagName.toLowerCase()));
     const view = newView();
 
@@ -342,10 +336,9 @@ describe('drawing', () => {
 
     view.open.add('more:r1');
     host.innerHTML = html(renderTimeline(pageState(items), view));
-    // The text around the passage shows as details.
-    // Opening it is for good: there is no Show less.
-    expect(kinds('r1')).toEqual(['div', 'primary:Fixed it.', 'div']);
-    expect([...host.querySelectorAll('li[data-id="r1"] > .body > .reply-details')].map((details) => details.firstElementChild!.tagName.toLowerCase())).toEqual(['p', 'ul']);
+    // The text after the primary response shows as details. Opening it is for good: there is no Show less.
+    expect(kinds('r1')).toEqual(['primary:Fixed it.', 'div']);
+    expect([...host.querySelector('li[data-id="r1"] .reply-details')!.children].map((child) => child.tagName.toLowerCase())).toEqual(['p', 'ul']);
     expect(host.querySelector('li[data-id="r1"] > .body')!.textContent!.match(/Fixed it\./g)).toHaveLength(1);
     expect([...host.querySelector('li[data-id="r1"]')!.children].map((child) => child.className)).toEqual(['dot', 'body', 'meta']);
   });
@@ -353,7 +346,7 @@ describe('drawing', () => {
   it('fades the start of a folded reply\'s details under its primary response, as a control with no visible text that a screen reader reaches by name', () => {
     const host = document.createElement('div');
 
-    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: 'Fixed it, see [the PR](https://example.com/pr).\n\nThe test was flaky.\n\n- one\n- [two](https://example.com/two)', speak: 'Fixed it, see [the PR](https://example.com/pr).' }), reply('r2', 2)]), newView()));
+    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: 'Fixed it, see [the PR](https://example.com/pr).\n\nThe test was flaky.\n\n- one\n- [two](https://example.com/two)', primaryResponse: 'Fixed it, see [the PR](https://example.com/pr).' }), reply('r2', 2)]), newView()));
     const li = host.querySelector('li[data-id="r1"]')!;
     const fade = li.querySelector('.body > .reply-fade')!;
 
@@ -365,7 +358,7 @@ describe('drawing', () => {
     expect(glimpse.getAttribute('aria-hidden')).toBe('true');
     expect(glimpse.hasAttribute('inert')).toBe(false);
     expect(glimpse.querySelector('ul a')!.getAttribute('tabindex')).toBe('-1');
-    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: 'Fixed it.\n\n```\nnpm test\n```\n\n<details><summary>Log</summary>x</details>', speak: 'Fixed it.' }), reply('r2', 2)]), newView()));
+    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: 'Fixed it.\n\n```\nnpm test\n```\n\n<details><summary>Log</summary>x</details>', primaryResponse: 'Fixed it.' }), reply('r2', 2)]), newView()));
     const controls = [...host.querySelectorAll('li[data-id="r1"] .reply-fade-text :is(a, button, summary, input, select, textarea)')];
 
     expect(controls.length).toBeGreaterThan(0);
@@ -380,7 +373,7 @@ describe('drawing', () => {
 
   it("draws details that follow the primary response in one box, folded or opened, which only the fade's classes and attributes tell apart", () => {
     const host = document.createElement('div');
-    const items = [reply('r1', 1, { opening: 'Fixed it.\n\n**The three:**\n\n- one\n- two', speak: 'Fixed it.' }), reply('r2', 2, { opening: 'Before.\n\nFixed it.\n\nAfter.', speak: 'Fixed it.' })];
+    const items = [reply('r1', 1, { opening: 'Fixed it.\n\n**The three:**\n\n- one\n- two', primaryResponse: 'Fixed it.' }), reply('r2', 2, { opening: 'Before.\n\nFixed it.\n\nAfter.', primaryResponse: 'Fixed it.' })];
     const view = newView();
     const shape = (id: string) => [...host.querySelector(`li[data-id="${id}"] > .body`)!.children].map((child) => child.className);
 
@@ -402,25 +395,25 @@ describe('drawing', () => {
     expect(['role', 'tabindex', 'aria-expanded', 'aria-label', 'data-action'].filter((name) => opened.hasAttribute(name))).toEqual([]);
     expect(['aria-hidden', 'inert'].filter((name) => opened.firstElementChild!.hasAttribute(name))).toEqual([]);
     expect(opened.firstElementChild!.className).toBe('reply-more-text');
-    // Text before the passage shows in its place once opened, as with Collapse details off.
-    expect(shape('r2')).toEqual(['reply-details', 'reply-primary', 'reply-details']);
+    // A reply that does not start with its primary response, as an older reply's passage, shows as written once opened.
+    expect(shape('r2')).toEqual(['', '', '']);
+    expect(host.querySelector('li[data-id="r2"] > .body')!.textContent!.match(/Fixed it\./g)).toHaveLength(1);
     host.innerHTML = html(renderTimeline({ ...pageState(items), briefReplies: false }, newView()));
     expect(shape('r1')).toEqual(['reply-primary', 'reply-details']);
   });
 
   it('shows the newest reply whole with Collapse details on, in the box it folds into once a newer reply comes, unlike an aside or a note', () => {
     const host = document.createElement('div');
-    const first = reply('r1', 1, { opening: 'Fixed it.\n\n**The three:**\n\n- one\n- two', speak: 'Fixed it.', spoken: { state: 'interrupted', atMs: 900, saidChars: 3 } });
+    const first = reply('r1', 1, { opening: 'Fixed it.\n\n**The three:**\n\n- one\n- two', primaryResponse: 'Fixed it.' });
     const shape = (id: string) => [...host.querySelector(`li[data-id="${id}"] > .body`)!.children].map((child) => child.className);
     const draw = (items: ReplyView[], view = newView()) => (host.innerHTML = html(renderTimeline(pageState(items), view)));
 
-    // The newest reply: its details in the plain box an opened reply has, with no fade or control, and its primary response as spoken.
+    // The newest reply: its details in the plain box an opened reply has, with no fade or control.
     draw([first]);
     expect(host.querySelector('li[data-id="r1"]')!.classList.contains('folded')).toBe(false);
     expect(shape('r1')).toEqual(['reply-primary', 'reply-more']);
     expect(host.querySelector('li[data-id="r1"] [data-action="more"]')).toBeNull();
-    expect(host.querySelector('li[data-id="r1"]')!.getAttribute('data-speak')).toBe('1');
-    expect(host.querySelector('li[data-id="r1"] .reply-primary')!.innerHTML).toContain('Fix<span class="unheard">ed it.</span>');
+    expect(host.querySelector('li[data-id="r1"] .reply-primary')!.textContent!.trim()).toBe('Fixed it.');
     const details = host.querySelector('li[data-id="r1"] .reply-more .reply-details')!.outerHTML;
 
     // An aside or a note after it leaves it the newest reply.
@@ -432,24 +425,24 @@ describe('drawing', () => {
     expect(host.querySelector('li[data-id="r1"]')!.classList.contains('folded')).toBe(true);
     expect(shape('r1')).toEqual(['reply-primary', 'reply-more reply-fade']);
     expect(host.querySelector('li[data-id="r1"] .reply-fade .reply-details')!.outerHTML).toBe(details);
-    expect(host.querySelector('li[data-id="r1"] .reply-primary')!.innerHTML).toContain('Fix<span class="unheard">ed it.</span>');
+    expect(host.querySelector('li[data-id="r1"] .reply-primary')!.textContent!.trim()).toBe('Fixed it.');
     // One the operator opened stays open.
     const view = newView();
 
     view.open.add('more:r1');
     draw([first, reply('r2', 2, { opening: 'Next.' })], view);
     expect(shape('r1')).toEqual(['reply-primary', 'reply-more']);
-    // A newest reply with text before its passage, which folding would move, stays open once a newer reply comes.
-    const around = reply('r4', 4, { opening: 'Before.\n\nFixed it.\n\nAfter.', speak: 'Fixed it.' });
+    // A newest reply that does not start with its primary response, which folding would move, stays open once a newer reply comes.
+    const around = reply('r4', 4, { opening: 'Before.\n\nFixed it.\n\nAfter.', primaryResponse: 'Fixed it.' });
     const kept = newView();
 
     draw([around], kept);
-    expect(shape('r4')).toEqual(['reply-details', 'reply-primary', 'reply-details']);
+    expect(shape('r4')).toEqual(['', '', '']);
     draw([around, reply('r5', 5, { opening: 'Next.' })], kept);
-    expect(shape('r4')).toEqual(['reply-details', 'reply-primary', 'reply-details']);
+    expect(shape('r4')).toEqual(['', '', '']);
     expect(host.querySelector('li[data-id="r4"]')!.classList.contains('folded')).toBe(false);
     // A rewrite of the newest reply, drawn in its place, is the newest reply.
-    draw([{ ...first, rewrittenBy: 'r3' }, reply('r3', 3, { opening: 'Fixed it again.\n\nThe details.', speak: 'Fixed it again.' })]);
+    draw([{ ...first, rewrittenBy: 'r3' }, reply('r3', 3, { opening: 'Fixed it again.\n\nThe details.', primaryResponse: 'Fixed it again.' })]);
     expect(host.querySelector('li[data-id="r3"]')!.classList.contains('folded')).toBe(false);
   });
 
@@ -457,7 +450,7 @@ describe('drawing', () => {
     const host = document.createElement('div');
     const whole = 'Fixed it.\n\n- one\n\n1. Ship it? {#ship}\n   - A) Yes\n   - B) No';
 
-    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: whole, speak: whole })]), newView()));
+    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: whole, primaryResponse: whole })]), newView()));
     expect(host.querySelector('li[data-id="r1"] .reply-fade')).toBeNull();
     expect(host.querySelector('li[data-id="r1"]')!.classList.contains('folded')).toBe(false);
     expect(host.querySelector('li[data-id="r1"] .body ul')).not.toBeNull();
@@ -466,11 +459,11 @@ describe('drawing', () => {
     expect(host.textContent).not.toContain('{#ship}');
   });
 
-  it('gives a reply whose only text besides its passage is the questions its card draws no fade', () => {
+  it('gives a reply whose only text besides its primary response is the questions its card draws no fade', () => {
     const host = document.createElement('div');
     const asked = 'Fixed it.\n\n1. Ship it?\n   - A) Yes\n   - B) No';
 
-    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: asked, speak: 'Fixed it.' }), reply('r2', 2, { opening: `${asked}\n\nMore after.`, speak: 'Fixed it.' }), reply('r3', 3)]), newView()));
+    host.innerHTML = html(renderTimeline(pageState([reply('r1', 1, { opening: asked, primaryResponse: 'Fixed it.' }), reply('r2', 2, { opening: `${asked}\n\nMore after.`, primaryResponse: 'Fixed it.' }), reply('r3', 3)]), newView()));
     expect(host.querySelector('li[data-id="r1"] .reply-fade')).toBeNull();
     expect(host.querySelector('li[data-id="r1"] .question-card')).not.toBeNull();
     // Questions written mid-message stay in the text, folded, so the fade still has them and the text after them to show.
@@ -843,21 +836,16 @@ describe('drawing', () => {
   });
 
   it("shows only the page's own voice state, with only the mic, off, when the voice is elsewhere", () => {
-    expect(renderVoice(null)).toBe('');
-    expect(renderVoice({ enabled: true, here: false, mic: 'off', speaking: null, speakReplies: true, error: null, recognizer: null })).toBe('');
-    expect(renderVoice({ enabled: true, here: true, mic: 'idle-off', speaking: 'r1', speakReplies: false, error: null, recognizer: null })).toContain('data-voice="stop"');
-    expect(renderMicButton({ enabled: true, here: false, mic: 'listening', speaking: 'r1', speakReplies: true, error: null, recognizer: null })).toContain('class="mic off" type="button" data-voice="mic" data-on="true" title="Mic off. Click to use voice for this session and turn the mic on."');
+    expect(renderMicButton(null)).toBe('');
+    expect(renderMicButton({ enabled: true, here: false, mic: 'listening', error: null, recognizer: null })).toContain('class="mic off" type="button" data-voice="mic" data-on="true" title="Mic off. Click to use voice for this session and turn the mic on."');
     // One renderer from packages/conversation: every mic state is drawn by its own button.
     expect(renderMicButton).toBe(viewMicButton);
-    expect(renderMicButton({ enabled: true, here: true, mic: 'paused-by-voice', speaking: null, speakReplies: true, error: null })).toContain('data-on="true"');
-    expect(renderMicButton({ enabled: true, here: true, mic: 'hearing', speaking: 'r1', speakReplies: true, error: null, halfDuplex: 'no echo cancellation' })).toContain('class="mic held"');
-    // Each mic state names the actor: you dictate, and Switchboard speaks replies.
-    const mic = (patch: Partial<Parameters<typeof renderMicButton>[0] & object>): string => renderMicButton({ enabled: true, here: true, speaking: null, speakReplies: true, error: null, ...patch });
+    expect(renderMicButton({ enabled: true, here: true, mic: 'paused-by-voice', error: null })).toContain('data-on="true"');
+    // Each mic state names the actor: you dictate, and Switchboard takes dictation.
+    const mic = (patch: Partial<Parameters<typeof renderMicButton>[0] & object>): string => renderMicButton({ enabled: true, here: true, error: null, ...patch });
     expect(mic({ mic: 'listening' })).toContain('title="Mic on: Switchboard is ready for your dictation. It sends when you pause.');
     expect(mic({ mic: 'hearing' })).toContain('title="Mic on: Switchboard is taking dictation.');
-    expect(mic({ mic: 'hearing', speaking: 'r1', halfDuplex: 'no echo cancellation' })).toContain('title="Mic on, dictation paused while Switchboard speaks the reply (no echo cancellation): it resumes when the reply ends.');
-    expect(mic({ mic: 'listening', halfDuplex: 'no echo cancellation' })).toContain('Dictation pauses while Switchboard speaks a reply (no echo cancellation), so you cannot stop the reply by speaking over it.');
-    expect(mic({ mic: 'listening', fullDuplex: 'echo cancelled' })).toContain('Full duplex (echo cancelled): you can stop a spoken reply by speaking over it.');
+    expect(mic({ mic: 'listening' })).not.toMatch(/speak|duplex/i);
     expect(mic({ mic: 'listening', roomHold: true })).toContain('Switchboard heard another voice, so your dictation waits in the composer until you send it.');
   });
 
@@ -1179,7 +1167,7 @@ describe("the list's CSS", () => {
     expect(declarationsOf((selector) => selector === '.drawer-backdrop')).toEqual([expect.stringContaining('z-index: var(--sb-z-drawer-backdrop)')]);
     // The backdrop shows only under a drawer opened by its button, a key or a swipe, not one a resting pointer showed.
     expect(declarationsOf((selector) => selector === ':where(html:not(.phone)) #root.drawers.drawer-held:not(.listing) > .drawer-backdrop')).toEqual(['display: block;']);
-    // Update ready stays clickable while Settings, the persona dialog or a sheet is open, as #connection stays live over them (layers.ts).
+    // Update ready stays clickable while Settings or a sheet is open, as #connection stays live over them (layers.ts).
     expect(declarationsOf((selector) => selector === '.conn-update')).toEqual([expect.stringContaining('z-index: var(--sb-z-update)')]);
     // No page-level layer keeps a number of its own outside the scale.
     expect(css).not.toMatch(/\.(sash|sliver|sheet-backdrop|composer-menu|conn-update)\b[^{]*\{[^}]*z-index: \d/);
@@ -1347,7 +1335,7 @@ describe('the highlight an answer link gives', () => {
         open.push({ prelude: text.slice(start, at).trim(), from: at + 1, nested: false });
         start = at + 1;
       } else if (text[at] === '}' && open.length === 0) {
-        // A stray brace, as page.css has after its phone persona rules, closes nothing.
+        // A stray brace, as a stylesheet can have, closes nothing.
         start = at + 1;
       } else if (text[at] === '}') {
         const block = open.pop()!;

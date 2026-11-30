@@ -434,14 +434,14 @@ export const MIGRATIONS = [
   // message keeps the launch it was sent to, so one a stopped hub left being typed is settled only there.
   `ALTER TABLE messages ADD COLUMN launch TEXT;
   UPDATE messages SET delivery = 'sent', error = NULL WHERE delivery = 'uncertain';`,
-  // Speech out (architecture.md § Voice): a message typed with [spoken], and a reply's primary response (`speak`), tone line and what became of its speech.
+  // Speech out, since removed: a message typed with [spoken], and a reply's primary response (`speak`), tone line and what became of its speech.
   `ALTER TABLE messages ADD COLUMN spokenRequested INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE replies ADD COLUMN speak TEXT;
   ALTER TABLE replies ADD COLUMN tone TEXT;
   ALTER TABLE replies ADD COLUMN spokenState TEXT NOT NULL DEFAULT 'none';
   ALTER TABLE replies ADD COLUMN spokenAtMs INTEGER;
   ALTER TABLE replies ADD COLUMN saidChars INTEGER;`,
-  // Personas (architecture.md § Personas): a Code Mode session's persona, the version of the tone section its prompt got, and whether it is pinned.
+  // Personas, since removed: a Code Mode session's persona, the version of the tone section its prompt got, and whether it is pinned.
   `ALTER TABLE sessions ADD COLUMN personaId TEXT;
   ALTER TABLE sessions ADD COLUMN personaVersion TEXT;
   ALTER TABLE sessions ADD COLUMN personaPinned INTEGER NOT NULL DEFAULT 0;`,
@@ -453,7 +453,7 @@ export const MIGRATIONS = [
   // Dictation (architecture.md § Dictation): a message's recognised pieces, and whether it is a [partial] part of one still being spoken.
   `ALTER TABLE messages ADD COLUMN pieces TEXT;
   ALTER TABLE messages ADD COLUMN partial INTEGER NOT NULL DEFAULT 0;`,
-  // Barge-in (architecture.md § Voice check and barge-in): the reply a dictated message spoke over, and what of its passage was heard and not.
+  // Barge-in, since removed: the reply a dictated message spoke over, and what of its passage was heard and not.
   `ALTER TABLE messages ADD COLUMN interruptedReplyId TEXT;
   ALTER TABLE messages ADD COLUMN interruptedSaid TEXT;
   ALTER TABLE messages ADD COLUMN interruptedRest TEXT;`,
@@ -602,6 +602,18 @@ export const MIGRATIONS = [
   // Folders git ignores that the Changes tree's Explore shows because a session's artifact tag named a file in them (architecture.md § Web page,
   // Changes), by the worktree's real path and the folder's path in it; kept apart from work items, so deleting one keeps what was learned.
   `CREATE TABLE explorerFolders (root TEXT NOT NULL, path TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (root, path));`,
+  // Spoken replies, barge-in and personas were removed; a reply keeps its primary response.
+  `ALTER TABLE messages DROP COLUMN spokenRequested;
+  ALTER TABLE messages DROP COLUMN interruptedReplyId;
+  ALTER TABLE messages DROP COLUMN interruptedSaid;
+  ALTER TABLE messages DROP COLUMN interruptedRest;
+  ALTER TABLE replies RENAME COLUMN speak TO primaryResponse;
+  ALTER TABLE replies DROP COLUMN tone;
+  ALTER TABLE replies DROP COLUMN spokenState;
+  ALTER TABLE replies DROP COLUMN spokenAtMs;
+  ALTER TABLE replies DROP COLUMN saidChars;
+  ALTER TABLE sessions DROP COLUMN personaId;
+  ALTER TABLE sessions DROP COLUMN personaVersion;`,
 ];
 
 /**
@@ -819,8 +831,7 @@ const UNLOGGED: Record<string, ReadonlySet<string>> = {
   // The background event and its result name a move (PRD R89); its fields are bookkeeping.
   // The session-started event names a Code Mode session; its launch and last process tree are bookkeeping (PRD R93, R95).
   // The register event names a registered session, and the resume that holds it says whether it runs without Code Mode (PRD R81).
-  // The version of the tone section a prompt got is bookkeeping (architecture.md § Personas).
-  sessions: new Set(['stateAt', 'turnAt', 'releasing', 'question', 'retiredIds', 'external', 'move', 'movedAt', 'codeMode', 'launchId', 'lastTree', 'promptless', 'personaVersion', 'instructionsHash', 'instructionsCompactionId', 'rateLimit', 'registered', 'withoutCodeMode']),
+  sessions: new Set(['stateAt', 'turnAt', 'releasing', 'question', 'retiredIds', 'external', 'move', 'movedAt', 'codeMode', 'launchId', 'lastTree', 'promptless', 'instructionsHash', 'instructionsCompactionId', 'rateLimit', 'registered', 'withoutCodeMode']),
   triages: new Set(),
   worktrees: new Set(),
   links: new Set(['reportedAt']),
@@ -1544,7 +1555,7 @@ export class Store {
   /** Adds a message to a session's conversation, outside the activity log, keeping the newest `CONVERSATION_RETENTION` items. */
   addMessage(message: Omit<ConversationMessage, 'ord'>): void {
     this.#db
-      .prepare('INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text, transcriptUuid, provisional, withdrawn, delivery, error, opId, pastedAt, launch, spokenRequested, pieces, partial, interruptedReplyId, interruptedSaid, interruptedRest, answers) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .prepare('INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text, transcriptUuid, provisional, withdrawn, delivery, error, opId, pastedAt, launch, pieces, partial, answers) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(
         this.#nextOrd(),
         message.id,
@@ -1561,12 +1572,8 @@ export class Store {
         message.opId,
         message.pastedAt,
         message.launch ?? null,
-        message.spokenRequested === true ? 1 : 0,
         message.pieces === undefined || message.pieces.length === 0 ? null : JSON.stringify(message.pieces),
         message.partial === true ? 1 : 0,
-        message.interrupted?.replyId ?? null,
-        message.interrupted?.said ?? null,
-        message.interrupted?.rest ?? null,
         message.answers == null ? null : JSON.stringify(message.answers),
       );
     this.#changed(message.sessionId);
@@ -1712,10 +1719,10 @@ export class Store {
   }
 
   /** Adds a reply to a session's conversation, outside the activity log, keeping the newest `CONVERSATION_RETENTION` items. */
-  addReply(reply: Omit<ConversationReply, 'ord' | 'seenAt' | 'spokenState' | 'spokenAtMs' | 'saidChars'>): void {
+  addReply(reply: Omit<ConversationReply, 'ord' | 'seenAt'>): void {
     this.#db
-      .prepare('INSERT INTO replies (ord, id, sessionId, workItemId, at, kind, answers, opening, source, replaces, rewrittenBy, withdrawn, transcriptUuid, speak, tone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(this.#nextOrd(), reply.id, reply.sessionId, reply.workItemId, reply.at, reply.kind, reply.answers, reply.opening, reply.source, reply.replaces, reply.rewrittenBy, reply.withdrawn ? 1 : 0, reply.transcriptUuid, reply.speak ?? null, reply.tone ?? null);
+      .prepare('INSERT INTO replies (ord, id, sessionId, workItemId, at, kind, answers, opening, source, replaces, rewrittenBy, withdrawn, transcriptUuid, primaryResponse) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(this.#nextOrd(), reply.id, reply.sessionId, reply.workItemId, reply.at, reply.kind, reply.answers, reply.opening, reply.source, reply.replaces, reply.rewrittenBy, reply.withdrawn ? 1 : 0, reply.transcriptUuid, reply.primaryResponse ?? null);
     this.#changed(reply.sessionId);
     this.#prune(reply.sessionId);
   }
@@ -2080,29 +2087,23 @@ export class Store {
 
   #messageRows(sql: string, ...params: Array<SQLInputValue | Record<string, SQLInputValue>>): ConversationMessage[] {
     return (this.#db.prepare(sql).all(...(params as SQLInputValue[])) as unknown as Array<
-        Omit<ConversationMessage, 'provisional' | 'withdrawn' | 'spokenRequested' | 'pieces' | 'partial' | 'interrupted' | 'answers'> & {
+        Omit<ConversationMessage, 'provisional' | 'withdrawn' | 'pieces' | 'partial' | 'answers'> & {
           seq: number;
           provisional: number;
           withdrawn: number;
-          spokenRequested: number;
           pieces: string | null;
           partial: number;
-          interruptedReplyId: string | null;
-          interruptedSaid: string | null;
-          interruptedRest: string | null;
           answers: string | null;
         }
-      >).map(({ seq: _seq, pieces, partial, interruptedReplyId, interruptedSaid, interruptedRest, answers, ...message }) => ({
+      >).map(({ seq: _seq, pieces, partial, answers, ...message }) => ({
       ...message,
       // Left out for a message stored without them, which is read by its text.
       ...(answers === null ? {} : { answers: JSON.parse(answers) as MessageAnswer[] }),
       provisional: message.provisional === 1,
       withdrawn: message.withdrawn === 1,
-      spokenRequested: message.spokenRequested === 1,
       // Left out unless set, as on a message that holds no dictation.
       ...(partial === 1 ? { partial: true } : {}),
       ...(pieces === null ? {} : { pieces: JSON.parse(pieces) as Piece[] }),
-      ...(interruptedReplyId === null ? {} : { interrupted: { replyId: interruptedReplyId, said: interruptedSaid ?? '', rest: interruptedRest ?? '' } }),
     }));
   }
 

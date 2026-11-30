@@ -43,19 +43,15 @@ describe('the Settings model (settingsModel.ts)', () => {
     expect(fields.find(field => field.path === 'sources.zoho.tokenCommand')!.placeholder).toBeUndefined();
   });
 
-  it('reads and sets dotted paths, list entries and a playbook persona key with a dot, leaving the input unchanged', () => {
-    const root = { voice: { personas: [{ id: 'nova' }], playbookPersonas: { 'dev:a.b': 'nova' } } };
+  it('reads and sets dotted paths, leaving the input unchanged', () => {
+    const root = { voice: { enabled: true } };
 
-    expect(getAt(root, 'voice.personas[0].id')).toBe('nova');
-    expect(getAt(root, 'voice.personas[1].id')).toBeUndefined();
-    expect(getAt(root, 'voice.playbookPersonas.dev:a.b')).toBe('nova');
+    expect(getAt(root, 'voice.enabled')).toBe(true);
+    expect(getAt(root, 'voice.inputDevice')).toBeUndefined();
+    expect(getAt(root, 'sessions.codex.model')).toBeUndefined();
     expect(setAt(root, 'sessions.codex.model', 'gpt')).toEqual({ ...root, sessions: { codex: { model: 'gpt' } } });
-    expect(setAt(root, 'voice.personas[0].name', 'Nova')).toEqual({ voice: { personas: [{ id: 'nova', name: 'Nova' }], playbookPersonas: { 'dev:a.b': 'nova' } } });
-    // A list entry that is missing changes nothing.
-    expect(setAt(root, 'voice.personas[3].name', 'Nova')).toEqual(root);
-    expect(setAt(root, 'voice.personas[0]', undefined)).toEqual({ voice: { personas: [], playbookPersonas: { 'dev:a.b': 'nova' } } });
-    expect(setAt(root, 'voice.playbookPersonas.dev:a.b', undefined)).toEqual({ voice: { personas: [{ id: 'nova' }], playbookPersonas: {} } });
-    expect(root.voice.personas).toEqual([{ id: 'nova' }]);
+    expect(setAt(root, 'voice.enabled', undefined)).toEqual({ voice: {} });
+    expect(root).toEqual({ voice: { enabled: true } });
   });
 
   it('reads a field\'s input: empty removes the key, and text that is no number is kept for the check to name', () => {
@@ -118,7 +114,7 @@ describe('the Settings model (settingsModel.ts)', () => {
       ['sessions must be an object.', 'sessions'],
       ['triage must be an object.', 'triage'],
       ['alerts must be an object.', 'display'],
-      ['voice must be an object.', 'spoken-replies'],
+      ['voice must be an object.', 'dictation'],
       // The pitch check's factors are settings.json only, so their errors go to Dictation, which has the voice check.
       ['voice.pitchLowFactor must be a number from 1 to 3.', 'dictation'],
       ['Unknown key: extra.', null],
@@ -202,8 +198,8 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
 
     expect(named('page-settings-read')).toHaveLength(1);
     expect(texts('.settings-nav-heading')).toEqual(['Work', 'App', 'Voice']);
-    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Devices', 'Advanced', 'Spoken replies', 'Dictation', 'Personas']);
-    expect(texts('.settings-nav-entry.group[aria-expanded="false"] .settings-nav-label')).toEqual(['Sources', 'Playbooks', 'Schedules', 'Personas']);
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Devices', 'Advanced', 'Dictation']);
+    expect(texts('.settings-nav-entry.group[aria-expanded="false"] .settings-nav-label')).toEqual(['Sources', 'Playbooks', 'Schedules']);
     expect(host.querySelector('.settings-nav-entry.current')?.textContent).toContain('Sessions');
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
     expect(host.querySelector('.settings-lede')?.textContent).toBe('How playbook and ad-hoc sessions run. A playbook can set its own agent, model and permission mode.');
@@ -236,14 +232,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     // A number's unit follows it rather than sitting in its label.
     expect(host.querySelector('[data-path="triage.timeoutSeconds"] .settings-unit')?.textContent).toBe('s');
     expect(await shown('display')).toEqual({ title: 'Alerts and display', headings: ['Notifications', 'Conversations', 'Diffs'], labels: ['Show alerts in', 'Needs-you sound', 'Show message times and notes', 'Fold reply details', 'Layout', 'Wrap long lines'] });
-    // Spoken alerts are on Spoken replies, which a line in Notifications opens.
-    expect(host.querySelector('.settings-link-row')?.textContent).toBe('Spoken alerts are on Spoken replies.Open Spoken replies');
-    host.querySelector<HTMLButtonElement>('.settings-link-row button')!.click();
-    await settle();
-    expect(host.querySelector('.settings-page-title h2')?.firstChild?.textContent).toBe('Spoken replies');
-    expect(host.querySelector('.settings-page-title h2 .settings-experimental')?.textContent).toBe('Experimental');
-    expect(host.querySelector('.settings-experimental-note')?.textContent).toBe('Spoken replies may be unreliable. Replies are spoken only while Speak replies is on; spoken alerts have their own switch below.');
-    await go('display');
+    expect(host.querySelector('[data-path="voice.needsYouSound"] .settings-help')?.textContent).toBe('A short sound when another work item starts needing you.');
     expect([...field<HTMLSelectElement>('alerts.surface').options].map((option) => option.textContent)).toEqual(['Installed app, else a notification', 'Any open page, else a notification', 'Notifications only']);
     // The diff viewer's layout and wrapping, set once for every page.
     expect([...field<HTMLSelectElement>('web.diffLayout').options].map((one) => one.value)).toEqual(['auto', 'split', 'stacked']);

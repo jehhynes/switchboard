@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Attachment, HolderClient, parseHolderRecord, recordPath } from '@switchboard/holder';
 import type { HolderRecord } from '@switchboard/holder';
-import { parseVoiceRecord, VoiceClient, voiceRecordPath } from '@switchboard/voice';
+import { parseVoiceRecord, PROTOCOL, VoiceClient, voiceRecordPath } from '@switchboard/voice';
 import type { VoiceMessage } from '@switchboard/voice';
 import { withoutRealAgents } from './hubProcess.js';
 
@@ -164,7 +164,6 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
       expect(manifest.files).toContain('gpucheck.js');
       expect(manifest.files.some((file) => /onnxruntime_providers_(cuda|tensorrt)/.test(file))).toBe(false);
       expect(manifest.files).toContain('micuse.ps1');
-      expect(manifest.files).toContain('commcapture.ps1');
       expect(manifest.files).toContain('lockwatch.ps1');
       expect(manifest.files).toContain('node_modules/sherpa-onnx-node/package.json');
       expect(manifest.files.some((file) => /^node_modules\/sherpa-onnx-[a-z]+-[a-z0-9]+\/sherpa-onnx\.node$/.test(file))).toBe(true);
@@ -175,7 +174,7 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
       expect(manifest.files).toContain('node_modules/@huggingface/tokenizers/package.json');
     });
 
-    it('starts in a home, loads its playback, greets the hub that knows its token, and exits when asked', async () => {
+    it('starts in a home, loads its capture, greets the hub that knows its token, and exits when asked', async () => {
       const home = join(scratch(), 'home-voice');
 
       run(join(voiceDir(), 'voice.js'), [`--home=${home}`, '--build=package-test']);
@@ -187,7 +186,7 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
       const client = await VoiceClient.connect({ port: record.port, token: record.token });
       const messages: VoiceMessage[] = [];
 
-      expect(client.welcome).toMatchObject({ protocol: 1, build: 'package-test', pid: record.pid });
+      expect(client.welcome).toMatchObject({ protocol: PROTOCOL, build: 'package-test', pid: record.pid });
       client.onMessage((message) => messages.push(message));
       await until(() => (messages.length >= 3 ? true : null), 'greeting');
       expect(messages).toEqual([

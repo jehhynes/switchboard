@@ -4,7 +4,7 @@ import type { ActiveReason, VoiceFocus, VoiceTarget } from './protocol.js';
 export const FOCUS_DEBOUNCE_MS = 500;
 
 export interface RouterDeps {
-  /** The target changed: everything playing or waiting stops at once, before the report. */
+  /** The target changed: the utterance open for the earlier one ends, before the report. */
   changed(gen: number, sessionId: string | null, reason: ActiveReason): void;
   /** The away timeout, `voice.awayMinutes`, read when it starts. */
   awayMs(): number;
@@ -14,8 +14,8 @@ export interface RouterDeps {
 
 /**
  * The voice target (voice-design § 2.3): one session per machine, with a generation that rises at each change. It follows the focused scoped
- * window's selected conversation after `FOCUS_DEBOUNCE_MS`, and focus moving to another session stops speech at once: the target is dropped
- * right away, so nothing plays until the new one is set. Talk here sets it at once. With the focus outside every scoped window the target stays
+ * window's selected conversation after `FOCUS_DEBOUNCE_MS`, and focus moving to another session drops the target at once, so nothing is
+ * dictated to either until the new one is set. Talk here sets it at once. With the focus outside every scoped window the target stays
  * until the away timeout drops it. Only the hub's `targets` can be targets.
  */
 export class Router {

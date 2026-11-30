@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { drawnKeysOf, drawnLinks, endsInOpenTag, interruptNote, keyOf, messageTags, parseReply, speechPart, folderTag, splitArtifacts, splitHeard, splitPrimary, splitRewrite, splitSpeak, splitState, splitTone, stateParts, spokenText, stripAside, stripMessageTags, tableRecords } from '../src/tags.js';
+import { drawnKeysOf, drawnLinks, endsInOpenTag, keyOf, messageTags, parseReply, folderTag, splitArtifacts, splitHeard, splitPrimary, splitRewrite, splitState, stateParts, stripAside, stripMessageTags, tableRecords } from '../src/tags.js';
 import { screenBlocks } from '../src/screenReader.js';
 import { typedText } from '../src/transcript.js';
 
@@ -16,17 +16,17 @@ describe('reply tags', () => {
   });
 
   it('parses a reply into its kind, rewrite, text and status, keeps any other bracketed word as text', () => {
-    expect(parseReply('[rewrite] Both done.\n\n- a\n- b')).toEqual({ kind: 'reply', rewrite: true, opening: 'Both done.\n\n- a\n- b', state: null, speak: 'Both done.\n\n- a\n- b', tone: null, heard: [], artifacts: [] });
-    expect(parseReply('Done.\n[details]\nx')).toEqual({ kind: 'reply', rewrite: false, opening: 'Done.\n\nx', state: null, speak: 'Done.', tone: null, heard: [], artifacts: [] });
-    expect(parseReply('[aside] Reading files.')).toEqual({ kind: 'aside', rewrite: false, opening: 'Reading files.', state: null, speak: null, tone: null, heard: [], artifacts: [] });
-    expect(parseReply('[rewrite] Fixed.\n\n[status]\n## Done\n- the badge')).toEqual({ kind: 'reply', rewrite: true, opening: 'Fixed.', state: { headline: 'Done', body: '- the badge' }, speak: 'Fixed.', tone: null, heard: [], artifacts: [] });
-    expect(parseReply('[state]\nAll green.')).toEqual({ kind: 'reply', rewrite: false, opening: '', state: { headline: 'All green.', body: null }, speak: null, tone: null, heard: [], artifacts: [] });
+    expect(parseReply('[rewrite] Both done.\n\n- a\n- b')).toEqual({ kind: 'reply', rewrite: true, opening: 'Both done.\n\n- a\n- b', state: null, primaryResponse: 'Both done.\n\n- a\n- b', heard: [], artifacts: [] });
+    expect(parseReply('Done.\n[details]\nx')).toEqual({ kind: 'reply', rewrite: false, opening: 'Done.\n\nx', state: null, primaryResponse: 'Done.', heard: [], artifacts: [] });
+    expect(parseReply('[aside] Reading files.')).toEqual({ kind: 'aside', rewrite: false, opening: 'Reading files.', state: null, primaryResponse: null, heard: [], artifacts: [] });
+    expect(parseReply('[rewrite] Fixed.\n\n[status]\n## Done\n- the badge')).toEqual({ kind: 'reply', rewrite: true, opening: 'Fixed.', state: { headline: 'Done', body: '- the badge' }, primaryResponse: 'Fixed.', heard: [], artifacts: [] });
+    expect(parseReply('[state]\nAll green.')).toEqual({ kind: 'reply', rewrite: false, opening: '', state: { headline: 'All green.', body: null }, primaryResponse: null, heard: [], artifacts: [] });
   });
 
-  it('takes the primary response before a [details] line, spoken or not, and with none the whole reply', () => {
+  it('takes the primary response before a [details] line, and with none the whole reply', () => {
     // Everything before the [details] line is primary, everything after it details; the line itself is shown nowhere.
     expect(splitPrimary('Fixed the badge.\n\n[details]\n- one\n- two')).toEqual({ primary: 'Fixed the badge.', text: 'Fixed the badge.\n\n- one\n- two' });
-    expect(parseReply('Two lines.\nStill primary.\n  [DETAILS]  \nMore.')).toMatchObject({ opening: 'Two lines.\nStill primary.\n\nMore.', speak: 'Two lines.\nStill primary.' });
+    expect(parseReply('Two lines.\nStill primary.\n  [DETAILS]  \nMore.')).toMatchObject({ opening: 'Two lines.\nStill primary.\n\nMore.', primaryResponse: 'Two lines.\nStill primary.' });
     // A [details] line first leaves no primary response; one quoted inline, in code or indented as code is text.
     expect(splitPrimary('[details]\nOnly details.')).toEqual({ primary: null, text: 'Only details.' });
     expect(splitPrimary('Use the `[details]` line.')).toEqual({ primary: 'Use the `[details]` line.', text: 'Use the `[details]` line.' });
@@ -43,99 +43,27 @@ describe('reply tags', () => {
     // Only blank lines go from the start, so a first line indented as code stays code; an empty reply has no primary response.
     expect(splitPrimary('\n\n    const secret = 1\n\nDone.')).toEqual({ primary: '    const secret = 1\n\nDone.', text: '    const secret = 1\n\nDone.' });
     expect(splitPrimary(' \n ')).toEqual({ primary: null, text: '' });
-    // An aside has none, and an older reply's [speak] passage stands over the rule.
-    expect(parseReply('[aside] Reading files.').speak).toBeNull();
-    expect(parseReply('Intro.\n\n[speak]Said.[/speak]').speak).toBe('Said.');
+    // An aside has none.
+    expect(parseReply('[aside] Reading files.').primaryResponse).toBeNull();
   });
 
-  it('reads a primary response aloud up to its first list, table, code block, heading, quote or rule, and nothing of one that opens with one', () => {
-    expect(speechPart('Done, the badge is fixed.\n\nThe tests pass.')).toBe('Done, the badge is fixed.\n\nThe tests pass.');
-    expect(speechPart('Two files changed:\n- a.ts\n- b.ts')).toBe('Two files changed:');
-    expect(speechPart('Done.\n\n| a | b |\n|---|---|')).toBe('Done.');
-    expect(speechPart('Done.\n\n```\nx\n```\n\nAfter.')).toBe('Done.');
-    expect(speechPart('Done.\n\n    const secret = 1')).toBe('Done.');
-    expect(speechPart('Done.\n\n## Next\nText')).toBe('Done.');
-    expect(speechPart('Done.\n\n> quoted')).toBe('Done.');
-    expect(speechPart('Done.\n\n---\nMore')).toBe('Done.');
-    expect(speechPart('1. Pick?\n   - A) One')).toBe('');
-    // A wrapped line indented as code inside a paragraph is still the paragraph.
-    expect(speechPart('Done, and\n    still the same sentence.')).toBe('Done, and\n    still the same sentence.');
-  });
-
-  it('reads the [speak] passage and the tone line, and leaves their markers out of the text the view shows', () => {
-    expect(parseReply('[speak]Fixed the badge.[/speak]\n\n- one\n- two')).toEqual({ kind: 'reply', rewrite: false, opening: 'Fixed the badge.\n\n- one\n- two', state: null, speak: 'Fixed the badge.', tone: null, heard: [], artifacts: [] });
-    expect(parseReply('[tone: calm, slightly amused]\n[rewrite]\n[speak]\nBoth done.\n[/speak]\nDetails.')).toEqual({ kind: 'reply', rewrite: true, opening: 'Both done.\nDetails.', state: null, speak: 'Both done.', tone: 'calm, slightly amused', heard: [], artifacts: [] });
-    expect(parseReply('[rewrite]\n[tone: dry]\nNo.')).toMatchObject({ rewrite: true, opening: 'No.', tone: 'dry' });
-    expect(parseReply('[speak]Done.[/speak]\n[status]\nGreen.')).toMatchObject({ opening: 'Done.', state: { headline: 'Green.', body: null }, speak: 'Done.' });
-    // Quoted in inline code, a marker is text; one never closed marks nothing.
-    expect(splitSpeak('The `[speak]` rule.')).toEqual({ speak: null, text: 'The `[speak]` rule.' });
-    expect(splitSpeak('[speak]Half a passage')).toEqual({ speak: null, text: 'Half a passage' });
-    expect(splitSpeak('[SPEAK]One.[/speak] Middle. [speak]Two.[/speak]')).toEqual({ speak: 'One. Two.', text: 'One. Middle. Two.' });
-    // In a longer code span or a fenced block a marker is text too.
-    expect(splitSpeak('Use `x [speak]example[/speak] y` here.')).toEqual({ speak: null, text: 'Use `x [speak]example[/speak] y` here.' });
-    expect(splitSpeak('[speak]Real.[/speak]\n\n```md\n[speak]Quoted.[/speak]\n```')).toEqual({ speak: 'Real.', text: 'Real.\n\n```md\n[speak]Quoted.[/speak]\n```' });
-    // A text with no marker keeps every space and blank line, and one with markers keeps those around them.
-    const spaced = 'Line one  \nline two\n\n\n\n```\ncode   \n```';
-
-    expect(splitSpeak(spaced)).toEqual({ speak: null, text: spaced });
-    expect(splitSpeak('[speak]\nSaid.\n[/speak]\nKept  \nhard break')).toEqual({ speak: 'Said.', text: 'Said.\nKept  \nhard break' });
-    // A tone line counts only on the first line, without quotes and backslashes, and cut to 120 characters.
-    expect(splitTone('Hi.\n[tone: calm]')).toEqual({ tone: null, text: 'Hi.\n[tone: calm]' });
-    expect(splitTone('[tone: "warm" \\ kind]\nHi.')).toEqual({ tone: 'warm kind', text: 'Hi.' });
-    expect(splitTone(`[tone: ${'a'.repeat(200)}]\nHi.`).tone).toHaveLength(120);
-    expect(splitTone('[tone: ]\nHi.')).toEqual({ tone: null, text: 'Hi.' });
-  });
-
-  it('reads a passage as words, without Markdown marks, and tags and untags a spoken message', () => {
-    expect(spokenText('**Done**: see [the plan](a.md) and `hub.ts`.\n- next')).toBe('Done: see the plan and hub.ts. next');
-    expect(messageTags(true, false)).toBe('[spoken] ');
-    expect(messageTags(true, true)).toBe('[spoken] [expressive] ');
-    expect(messageTags(false, true)).toBe('');
-    expect(stripMessageTags('[spoken] [expressive] Hello there')).toBe('Hello there');
-    expect(stripMessageTags('Say [spoken] here')).toBe('Say [spoken] here');
-  });
-
-  it('tags a dictated message and a [partial] part after any reply tags, and untags them with the reply tags', () => {
-    expect(messageTags(false, false, 'voice')).toBe('[voice] ');
-    expect(messageTags(true, true, 'voice')).toBe('[spoken] [expressive] [voice] ');
-    expect(messageTags(false, false, 'partial')).toBe('[voice] [partial] ');
-    expect(stripMessageTags('[spoken] [voice] fix the login flow')).toBe('fix the login flow');
+  it('tags a dictated message and a [partial] part, and untags them only at the start', () => {
+    expect(messageTags()).toBe('');
+    expect(messageTags('voice')).toBe('[voice] ');
+    expect(messageTags('partial')).toBe('[voice] [partial] ');
+    expect(stripMessageTags('[voice] fix the login flow')).toBe('fix the login flow');
     expect(stripMessageTags('[voice] [partial] fix the')).toBe('fix the');
     expect(stripMessageTags('fix the [voice] tag')).toBe('fix the [voice] tag');
+    // A message an earlier hub typed with its spoken-reply tags still reads as the operator's words.
+    expect(stripMessageTags('[spoken] [expressive] [voice] [interrupted your reply after: "the token"; unspoken: "is refreshed"] hold on')).toBe('hold on');
+    expect(stripMessageTags('[spoken] [heard all of your reply but: "the rest"] fine')).toBe('fine');
     expect(typedText('[voice] [partial] fix the')).toBe('fix the');
-  });
-
-  it('writes the interruption note from what was heard of the reply, types it after the tags, and untags it only there', () => {
-    const long = 'is refreshed in two places, and the second one runs after the redirect, so the old token wins.';
-
-    expect(interruptNote({ said: '', rest: 'Fixed the login flow.' })).toBe('[interrupted your reply before its first words]');
-    expect(interruptNote({ said: 'Fixed the login flow.', rest: '' })).toBeNull();
-    expect(interruptNote({ said: 'Fixed the login', rest: 'flow, and the build passes.' })).toBe('[heard all of your reply but: "flow, and the build passes."]');
-    expect(interruptNote({ said: 'So I looked at the whole login flow today. The session token', rest: long })).toBe('[interrupted your reply after: "…looked at the whole login flow today. The session token"; unspoken: "is refreshed in two places, and…"]');
-    expect(interruptNote({ said: 'The session token', rest: long })).toBe('[interrupted your reply after: "The session token"; unspoken: "is refreshed in two places, and…"]');
-
-    const note = '[heard all of your reply but: "flow]."]';
-
-    expect(messageTags(true, false, 'voice', note)).toBe(`[spoken] [voice] ${note} `);
-    expect(messageTags(false, false, null, note)).toBe('');
-    expect(stripMessageTags(`[voice] ${note} hold on`)).toBe('hold on');
-    expect(stripMessageTags('[spoken] [voice] [interrupted your reply after: "a b"; unspoken: "c d"] wait')).toBe('wait');
-    expect(stripMessageTags('[voice] [interrupted your reply before its first words] stop')).toBe('stop');
-    expect(stripMessageTags('[interrupted your reply before its first words] stop')).toBe('[interrupted your reply before its first words] stop');
-    expect(typedText('[voice] [heard all of your reply but: "the rest."] go on')).toBe('go on');
-
-    // Quotes in the reply's words cannot end the note early.
-    const quoted = interruptNote({ said: 'Set', rest: 'config["voice"] to false.' })!;
-
-    expect(quoted).toBe('[heard all of your reply but: "config[\'voice\'] to false."]');
-    expect(stripMessageTags(`[voice] ${quoted} wait`)).toBe('wait');
   });
 
   it('reads heard tags, leaves them out of the text the view shows, and ignores one in code', () => {
     expect(parseReply('Ollama is running. <!--heard:a llama=Ollama-->')).toMatchObject({ opening: 'Ollama is running.', heard: [{ heard: 'a llama', meant: 'Ollama' }] });
-    expect(parseReply('[speak]Done.[/speak]\n<!--heard:work train=worktree-->\n<!-- heard: nematron = Nemotron -->\nMore.')).toMatchObject({
+    expect(parseReply('Done.\n<!--heard:work train=worktree-->\n<!-- heard: nematron = Nemotron -->\nMore.')).toMatchObject({
       opening: 'Done.\nMore.',
-      speak: 'Done.',
       heard: [
         { heard: 'work train', meant: 'worktree' },
         { heard: 'nematron', meant: 'Nemotron' },
@@ -273,8 +201,7 @@ describe('reply tags', () => {
     expect(endsInOpenTag('Done. <!')).toBe(true);
     expect(endsInOpenTag('Done. [ok]')).toBe(false);
     expect(endsInOpenTag('See [xyz')).toBe(false);
-    expect(endsInOpenTag('Done. [spe')).toBe(true);
-    expect(endsInOpenTag('Done.[/spe')).toBe(true);
+    expect(endsInOpenTag('Done. [spe')).toBe(false);
     expect(endsInOpenTag('Done.[/x')).toBe(false);
     expect(endsInOpenTag('Done.\n[artif')).toBe(true);
     expect(endsInOpenTag('Done.\n[artifact: D:/research/rep')).toBe(true);

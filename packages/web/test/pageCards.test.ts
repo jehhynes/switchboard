@@ -56,7 +56,7 @@ describe('the page in use', () => {
     return panel.textContent;
   };
   const hello = (source: FakeSource, patch: Record<string, unknown> = {}) =>
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side', host: 'w' })])], scope: { ...scope, conversations: [...scope.conversations, { ...scope.conversations[0]!, workItemId: 2, title: 'Side', primary: false }] }, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, speaking: null, speakReplies: true, error: null }, ...patch });
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side', host: 'w' })])], scope: { ...scope, conversations: [...scope.conversations, { ...scope.conversations[0]!, workItemId: 2, title: 'Side', primary: false }] }, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
 
   it('links an answer and its card both ways, each going to the other and highlighting it, and supersedes an old card with a later reply', () => {
     const { page, source } = start();
@@ -1106,7 +1106,7 @@ describe('the page in use', () => {
     const paragraphs = (count: number) => Array.from({ length: count }, (_, index) => `Line ${index + 1}.`).join('\n\n');
 
     // The newest reply shows whole, with no fade to fit, until a newer one comes.
-    hello(source, { items: [reply('r1', 2, { opening: `Short.\n\n${paragraphs(3)}`, speak: 'Short.' }), reply('r2', 3, { opening: `Long.\n\n${paragraphs(6)}`, speak: 'Long.' }), reply('n1', 4, { opening: 'Next.' })], settings: { briefReplies: true } });
+    hello(source, { items: [reply('r1', 2, { opening: `Short.\n\n${paragraphs(3)}`, primaryResponse: 'Short.' }), reply('r2', 3, { opening: `Long.\n\n${paragraphs(6)}`, primaryResponse: 'Long.' }), reply('n1', 4, { opening: 'Next.' })], settings: { briefReplies: true } });
     expect(observed.map((text) => text.closest<HTMLElement>('li.reply')!.dataset['id'])).toEqual(['r1', 'r2']);
     fit!(observed.map((target) => ({ target })));
 
@@ -1125,7 +1125,7 @@ describe('the page in use', () => {
     expect(observed).toEqual([]);
 
     // A focused fade that a wider page makes too short to fade gives the focus to its reply as it opens.
-    source.emit('reply', { reply: reply('r3', 5, { opening: `Wide.\n\n${paragraphs(5)}`, speak: 'Wide.' }) });
+    source.emit('reply', { reply: reply('r3', 5, { opening: `Wide.\n\n${paragraphs(5)}`, primaryResponse: 'Wide.' }) });
     expect(observed).toEqual([]);
     source.emit('reply', { reply: reply('n2', 6, { opening: 'Next.' }) });
     const wide = root.querySelector<HTMLElement>('li[data-id="r3"] .reply-fade')!;
@@ -1139,7 +1139,7 @@ describe('the page in use', () => {
     expect(document.activeElement).toBe(root.querySelector('li.reply[data-id="r3"]'));
 
     // Closing the page lets go of the fades still folded.
-    source.emit('reply', { reply: reply('r4', 7, { opening: `Last.\n\n${paragraphs(6)}`, speak: 'Last.' }) });
+    source.emit('reply', { reply: reply('r4', 7, { opening: `Last.\n\n${paragraphs(6)}`, primaryResponse: 'Last.' }) });
     source.emit('reply', { reply: reply('n3', 8, { opening: 'Next.' }) });
     expect(observed).toHaveLength(1);
     page.close();
@@ -1150,7 +1150,7 @@ describe('the page in use', () => {
   it('opens a folded reply for good on a click on its fade, with no Show less', () => {
     const { page, source } = start();
 
-    hello(source, { items: [reply('r1', 2, { opening: 'Short.\n\nWhole reply.', speak: 'Short.' }), reply('n1', 3, { opening: 'Next.' })], settings: { briefReplies: true } });
+    hello(source, { items: [reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })], settings: { briefReplies: true } });
     root.querySelector<HTMLElement>('li[data-id="r1"] .reply-fade')!.focus();
     click('li[data-id="r1"] .reply-fade');
     expect(root.querySelector('li[data-id="r1"] .reply-details')!.closest('.reply-fade')).toBeNull();
@@ -1160,7 +1160,7 @@ describe('the page in use', () => {
     expect(document.activeElement).toBe(root.querySelector('li.reply[data-id="r1"]'));
     expect(root.querySelector('#panel')!.textContent).not.toContain('Show less');
     // The reply stays open as the state changes.
-    source.emit('reply', { reply: reply('r2', 4, { opening: 'Next.', speak: 'Next.' }) });
+    source.emit('reply', { reply: reply('r2', 4, { opening: 'Next.', primaryResponse: 'Next.' }) });
     expect(root.querySelector('#panel')!.textContent).toContain('Whole reply.');
     page.close();
   });
@@ -1169,10 +1169,10 @@ describe('the page in use', () => {
     const { page, source } = start();
     const folded = (id: string) => root.querySelector(`li[data-id="${id}"]`)!.classList.contains('folded');
 
-    hello(source, { items: [reply('r1', 2, { opening: 'First.\n\nDetails of r1.', speak: 'First.' })], settings: { briefReplies: true } });
+    hello(source, { items: [reply('r1', 2, { opening: 'First.\n\nDetails of r1.', primaryResponse: 'First.' })], settings: { briefReplies: true } });
     expect(folded('r1')).toBe(false);
     expect(shownText()).toContain('Details of r1.');
-    source.emit('reply', { reply: reply('r2', 3, { opening: 'Second.\n\nDetails of r2.', speak: 'Second.' }) });
+    source.emit('reply', { reply: reply('r2', 3, { opening: 'Second.\n\nDetails of r2.', primaryResponse: 'Second.' }) });
     expect(folded('r1')).toBe(true);
     expect(folded('r2')).toBe(false);
     expect(shownText()).not.toContain('Details of r1.');
@@ -1189,7 +1189,7 @@ describe('the page in use', () => {
     const { page, source } = start();
     const folded = () => root.querySelector('li[data-id="r1"]')!.classList.contains('folded');
 
-    hello(source, { items: [reply('r1', 2, { opening: 'Fixed it.\n\nSee [the log](https://example.com/log) for more.', speak: 'Fixed it.' }), reply('n1', 3, { opening: 'Next.' })], settings: { briefReplies: true } });
+    hello(source, { items: [reply('r1', 2, { opening: 'Fixed it.\n\nSee [the log](https://example.com/log) for more.', primaryResponse: 'Fixed it.' }), reply('n1', 3, { opening: 'Next.' })], settings: { briefReplies: true } });
     const link = root.querySelector<HTMLAnchorElement>('li[data-id="r1"] .reply-fade a')!;
     const followed: boolean[] = [];
 
@@ -1207,7 +1207,7 @@ describe('the page in use', () => {
     const { page, source } = start();
     const folded = (id: string) => root.querySelector(`li[data-id="${id}"]`)!.classList.contains('folded');
     const keyOn = (target: Element, init: KeyboardEventInit) => target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
-    const items = ['r1', 'r2', 'r3', 'r4'].map((id, index) => reply(id, index + 1, { opening: `See [the PR](https://example.com/${id}).\n\nDetails of ${id}.`, speak: `See [the PR](https://example.com/${id}).` }));
+    const items = ['r1', 'r2', 'r3', 'r4'].map((id, index) => reply(id, index + 1, { opening: `See [the PR](https://example.com/${id}).\n\nDetails of ${id}.`, primaryResponse: `See [the PR](https://example.com/${id}).` }));
 
     hello(source, { items: [...items, reply('n1', 5, { opening: 'Next.' })], settings: { briefReplies: true } });
     // A link in the primary response opens as a link and leaves the reply folded.
@@ -1242,7 +1242,7 @@ describe('the page in use', () => {
   });
 
   it("follows voice.briefReplies and web.messageTimes from the hub's settings on every page, a paired device's too, and drops the keys a device kept them in (operator decision 2026-11-26)", async () => {
-    const items = [message('m1', 1), reply('r1', 2, { opening: 'Whole reply.', speak: 'Short.' }), reply('n1', 3, { opening: 'Next.' })];
+    const items = [message('m1', 1), reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })];
     const stamps = () => root.querySelectorAll('.timeline .stamp').length;
     const { page, source } = start();
 
@@ -1281,7 +1281,7 @@ describe('the page in use', () => {
   it('opens the dropdown, selects another conversation, pages back, and folds a focused reply', async () => {
     const { page, source } = start();
 
-    hello(source, { items: [reply('r1', 2, { opening: 'Whole reply.', speak: 'Short.' }), reply('n1', 3, { opening: 'Next.' })], settings: { briefReplies: true } });
+    hello(source, { items: [reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })], settings: { briefReplies: true } });
     expect(root.querySelector('#panel')!.textContent).toContain('Short.');
     click('[data-action="more"]');
     expect(shownText()).toContain('Whole reply.');
@@ -1339,7 +1339,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('closes only the composer list, or stops only the speech, on an Escape in the composer, leaving the maximized column and keeping speech for a later Escape', async () => {
+  it('closes only the composer list on an Escape in the composer, leaving the maximized column for a later Escape', async () => {
     const width = window.innerWidth;
 
     window.innerWidth = 1440;
@@ -1352,7 +1352,6 @@ describe('the page in use', () => {
 
     const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
     const escape = (target: HTMLElement) => target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    const stops = () => posts.filter((post) => post.url.endsWith('/stop-speaking')).length;
 
     answers['/files'] = { status: 200, body: { files: [{ path: 'src/a.ts', dir: false }] } };
     input.value = '@a';
@@ -1361,20 +1360,12 @@ describe('the page in use', () => {
     await flush();
     await flush();
     expect(root.querySelector<HTMLElement>('.composer-menu')!.hidden).toBe(false);
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'off', speaking: 'r1', speakReplies: true, error: null } });
-    // The first Escape closes the list alone: the column stays maximized and the reply goes on.
+    // The first Escape closes the list alone: the column stays maximized.
     escape(input);
     await flush();
     expect(root.querySelector<HTMLElement>('.composer-menu')!.hidden).toBe(true);
     expect(root.classList.contains('maximized')).toBe(true);
-    expect(stops()).toBe(0);
-    // The next stops the speech alone.
-    escape(input);
-    await flush();
-    expect(stops()).toBe(1);
-    expect(root.classList.contains('maximized')).toBe(true);
     // With nothing left in the composer, Escape restores the column.
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'off', speaking: null, speakReplies: true, error: null } });
     escape(input);
     expect(root.classList.contains('maximized')).toBe(false);
     window.innerWidth = width;

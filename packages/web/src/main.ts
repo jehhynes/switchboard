@@ -4,7 +4,7 @@ import { BROWSER_EXTENSION_ID } from '@switchboard/core/hubRecord';
 import type { PageState } from './model.js';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from '@switchboard/conversation/menuPlace';
 import { escape, renderMarkdown, webLink } from './markdown.js';
-import { ARTIFACTS_SEEN, artifactShow, artifactUrl, openArtifactsSeen, parseArtifactsSeen, unknownSeen, unreadArtifacts, bandOpen, closedArtifacts, collapsedGroups, firstSnoozeDay, GROUPS_KEY, inputReady, renderMicButton, markdownBody, newView, rowKey, renderVoice, snoozeDateUntil, TABS, consoleNote, hasConsole, SIDE_TABS } from './render.js';
+import { ARTIFACTS_SEEN, artifactShow, artifactUrl, openArtifactsSeen, parseArtifactsSeen, unknownSeen, unreadArtifacts, bandOpen, closedArtifacts, collapsedGroups, firstSnoozeDay, GROUPS_KEY, inputReady, renderMicButton, markdownBody, newView, rowKey, snoozeDateUntil, TABS, consoleNote, hasConsole, SIDE_TABS } from './render.js';
 import type { CardDraft, NewDraft, SideTab, Tab, View } from './render.js';
 import type { ConsoleOptions, MountedConsole } from './console.js';
 import { LIGHT_SCHEME } from './console.js';
@@ -75,7 +75,7 @@ import type { BrowserIdentity } from './iframeBrowser.js';
 /** How long typing in a card's Comment field pauses before the hub hears it. */
 export const COMMENT_SETTLE_MS = 400;
 
-export const EVENTS = ['tabs', 'hello', 'list', 'scope', 'conversations', 'session', 'message', 'reply', 'state', 'artifact', 'unread', 'voice', 'settings', 'progress', 'words', 'draft', 'questions', 'needs', 'notice', 'config', 'viewed'];
+export const EVENTS = ['tabs', 'hello', 'list', 'scope', 'conversations', 'session', 'message', 'reply', 'state', 'artifact', 'unread', 'voice', 'settings', 'words', 'draft', 'questions', 'needs', 'notice', 'config', 'viewed'];
 /** How long an unread reply or state must be visible on a focused page before it counts as seen (architecture.md § Unread). */
 export const SEEN_MS = 1_000;
 const SEEN_CHECK_MS = 250;
@@ -850,16 +850,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     post: (name, body) => post(name, body),
     closed: () => root.querySelector<HTMLElement>('.more-actions')?.focus(),
     layered: () => modals.sync(),
-    // Spoken replies (PRD R105), off when the hub starts; the composer's speaker also turns them off.
-    spokenReplies: () => (state.voice?.enabled === true ? state.voice.speakReplies : null),
-    // A refusal brings no voice event, so the switch is drawn again from the voice as last heard.
-    setSpokenReplies: (on) =>
-      void command('speak-replies', { on }).then((answer) => {
-        if (answer.status !== 200) {
-          showError(String(answer.body['error'] ?? 'Spoken replies did not change.'));
-          settingsPane.voiceChanged();
-        }
-      }),
   });
 
   window.addEventListener('focus', () => void settingsPane.reload(), { signal: listening.signal });
@@ -956,7 +946,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const input = composerHost.querySelector('textarea')!;
   const send = composerHost.querySelector<HTMLButtonElement>('button.send')!;
   const menu = composerHost.querySelector<HTMLElement>('.composer-menu')!;
-  const voiceControls = composerHost.querySelector<HTMLElement>('.voice-controls')!;
   const micSlot = composerHost.querySelector<HTMLElement>('.composer-mic')!;
   const contextSlot = composerHost.querySelector<HTMLElement>('.context-meter')!;
   const liveWords = composerHost.querySelector<HTMLElement>('.live-words')!;
@@ -1594,9 +1583,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       if (menuOpen !== null) {
         closeMenu();
         event.preventDefault();
-      } else if (state.voice?.here === true && state.voice.speaking !== null) {
-        void command('stop-speaking');
-        event.preventDefault();
       }
 
       return;
@@ -1721,17 +1707,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       void follow();
     }
   });
-  voiceControls.addEventListener('click', (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-voice]');
-    const which = button?.dataset['voice'];
-
-    if (which === 'speak-replies') {
-      void command('speak-replies', { on: button!.getAttribute('aria-pressed') !== 'true' });
-    } else if (which === 'stop') {
-      void command('stop-speaking');
-    }
-  });
-
   micSlot.addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-voice="mic"]');
 
@@ -2063,8 +2038,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         : state.session?.state === 'ended' && state.session.conversation !== 'none'
           ? 'Resume the session to send a message.'
         : (state.session?.reason ?? (state.connected ? 'No session has started yet.' : connection.state === 'offline' ? 'Messages cannot be sent while offline.' : connection.state === 'signedOut' ? 'Signed out.' : 'Connecting to Switchboard…'));
-    // The voice controls from packages/conversation, acting on this computer's voice process (architecture.md § Web page).
-    mount(voiceControls, renderShared(renderVoice(state.voice)));
     syncHint();
     // The mic shows while the voice is elsewhere too, off: its tap takes the voice to this page's session, or on a paired device to this phone (PRD R119).
     const micView = state.voice;
@@ -5651,11 +5624,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       openReply(fade.dataset['reply']!);
     }
   }, { signal: listening.signal });
-  root.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !event.defaultPrevented && (event.target as HTMLElement) !== input && state.voice?.here === true && state.voice.speaking !== null) {
-      void command('stop-speaking');
-    }
-  }, { signal: listening.signal });
 
   /** Answers a Codex request: a permission with its decision, questions with every answer given; the hub checks it is still pending. */
   const answerRequest = async (requestId: string, decision: string | null): Promise<void> => {
@@ -6411,8 +6379,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       // period changes nothing the operator sees.
       const keep = type === 'hello' && typeof data['key'] === 'string' && data['key'] !== keyBefore && data['scope'] == null && wanted !== null && state.scope?.workItemId === wanted;
       const before = state;
-      // What a spoken reply's progress can change: its spoken state, which only its first progress event changes to playing.
-      const spokenBefore = type === 'progress' ? state.items.find((item): item is ReplyView => item.id === data['replyId'] && item.type === 'reply')?.spoken.state : undefined;
 
       state = applyEvent(state, data, localPage());
       // A state whose body changed is unread again under the same ID, so it is reported seen again once it shows.
@@ -6497,11 +6463,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
           historyChange = null;
           void readHistory();
         }, HISTORY_CHANGE_MS);
-      }
-
-      // Spoken replies' switch in Settings follows the hub's voice.
-      if (type === 'voice' || type === 'hello') {
-        settingsPane.voiceChanged();
       }
 
       // Another device ticked a changed file viewed, or cleared its tick (architecture.md § Web page).
@@ -6664,9 +6625,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       applyHostSelection();
       // A burst of events, such as a long history read, draws once per frame, not once per event. Live words are drawn above, outside the
-      // page's tree. A reply's progress, every 150 ms while it is read aloud, draws only when it starts the reply playing: the page
-      // shows no place in a reply, only its spoken state (a failure's mark, the part of an interrupted reply not heard).
-      if (type !== 'words' && !(type === 'progress' && (spokenBefore === undefined || spokenBefore === 'playing'))) {
+      // page's tree.
+      if (type !== 'words') {
         drawSoon();
       }
 

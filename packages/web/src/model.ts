@@ -141,8 +141,6 @@ export function applyEvent(state: PageState, event: Event, local = true): PageSt
       return event['questions']?.sessionId === state.scope?.sessionId ? { ...state, questions: event['questions'] } : state;
     case 'settings':
       return { ...state, briefReplies: event['settings']?.briefReplies === true, messageTimes: event['settings']?.messageTimes === true, iframeBrowser: event['settings']?.iframeBrowser === true, ...diffSettings(event['settings'], state) };
-    case 'progress':
-      return { ...state, items: state.items.map((item) => (item.id === event['replyId'] && item.type === 'reply' ? { ...item, spoken: { state: 'playing', atMs: event['atMs'], saidChars: event['chars'] } } : item)) };
     default:
       return state;
   }

@@ -235,7 +235,7 @@ describe('the page', () => {
     const { page, source } = start();
     const composer = root.querySelector<HTMLElement>('#composer')!;
     const input = composer.querySelector('textarea')!;
-    const voice = (mic: string, patch: Record<string, unknown> = {}) => ({ voice: { enabled: true, here: true, mic, speaking: null, speakReplies: false, error: null, ...patch } });
+    const voice = (mic: string, patch: Record<string, unknown> = {}) => ({ voice: { enabled: true, here: true, mic, error: null, ...patch } });
     const offTab = () => root.classList.contains('off-conversation');
 
     source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [], ...voice('off') });
@@ -307,7 +307,7 @@ describe('the page', () => {
     );
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
     const source = FakeSource.last!;
-    const voice = (mic: string) => ({ voice: { enabled: true, here: true, mic, speaking: null, speakReplies: false, error: null } });
+    const voice = (mic: string) => ({ voice: { enabled: true, here: true, mic, error: null } });
     const offTab = () => root.classList.contains('off-conversation');
     const mic = () => root.querySelector<HTMLElement>('#composer button[data-voice="mic"]')!;
 
@@ -358,28 +358,12 @@ describe('the page', () => {
     page.close();
   });
 
-  it('drops a focused speaker once the voice is elsewhere, leaving the mic, off, as the only voice control', () => {
-    const { page, source } = start();
-    const voice = { enabled: true, here: true, mic: 'off', speaking: 'r1', speakReplies: true, error: null, recognizer: null };
-
-    source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [], voice });
-
-    const speaker = root.querySelector<HTMLElement>('[data-voice="speak-replies"]')!;
-
-    speaker.focus();
-    source.emit('voice', { voice: { ...voice, here: false, speaking: null } });
-    expect(speaker.isConnected).toBe(false);
-    expect(root.querySelector('.voice-controls [data-voice]')).toBeNull();
-    expect(root.querySelector('.composer-mic [data-voice="mic"]')?.getAttribute('data-on')).toBe('true');
-    page.close();
-  });
-
   it('keeps the focus on a voice control over an unrelated stream event, and opens one header menu at a time', () => {
     const { page, source } = start();
 
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { actions: [{ label: 'Mark done', action: 'done', icon: 'check', group: 'state', confirm: null, input: null }] })])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [], voice: { enabled: true, here: true, mic: 'off', speaking: null, speakReplies: true, error: null, recognizer: null } });
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { actions: [{ label: 'Mark done', action: 'done', icon: 'check', group: 'state', confirm: null, input: null }] })])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [], voice: { enabled: true, here: true, mic: 'off', error: null, recognizer: null } });
 
-    const control = root.querySelector<HTMLElement>('.voice-controls button')!;
+    const control = root.querySelector<HTMLElement>('.composer-mic button')!;
 
     control.focus();
     source.emit('unread', { workItemId: 1, count: 1 });
@@ -475,7 +459,7 @@ describe('the page', () => {
     history.replaceState(null, '', '#');
 
     const width = window.innerWidth;
-    const voice = (mic: string) => ({ voice: { enabled: true, here: true, mic, speaking: 'r1', speakReplies: true, error: null } });
+    const voice = (mic: string) => ({ voice: { enabled: true, here: true, mic, error: null } });
     const mics = () => posts.filter((post) => post.url.endsWith('/mic')).map((post) => post.body['on']);
     const { page, source } = start();
     const open = async (): Promise<void> => {
@@ -491,12 +475,10 @@ describe('the page', () => {
     root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
     await flush();
     expect(mics()).toEqual([false]);
-    // Speech goes on: no Stop is sent.
-    expect(posts.some((post) => post.url.endsWith('/stop-speaking'))).toBe(false);
 
     // A tap still starting while the voice is on another session counts as on: Back sends Mic off after it, so dictation never runs unseen.
     await open();
-    source.emit('voice', { voice: { enabled: true, here: false, mic: 'listening', speaking: null, speakReplies: true, error: null } });
+    source.emit('voice', { voice: { enabled: true, here: false, mic: 'listening', error: null } });
     root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
     root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
     await flush();

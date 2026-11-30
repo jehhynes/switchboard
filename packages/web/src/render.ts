@@ -1,5 +1,5 @@
-import { renderMicButton, renderVoiceControls } from '@switchboard/conversation/voiceControls';
-import { fullTime, metaLine, stamped, stampTime, toneMark, voiceMark } from '@switchboard/conversation/messageMeta';
+import { renderMicButton } from '@switchboard/conversation/voiceControls';
+import { fullTime, metaLine, stamped, stampTime, voiceMark } from '@switchboard/conversation/messageMeta';
 import { awaitingReply, selectedEntry, selectedRow, stateIcon, timeline } from './model.js';
 import type { PageState } from './model.js';
 import { copyButton, escape, renderInline, renderMarkdown } from './markdown.js';
@@ -302,7 +302,7 @@ export function bandOpen(key: string, bands: ReadonlyMap<string, boolean>): bool
 
 /**
  * A reply's or a state's Markdown when its card draws its questions: questions that end it are left out; questions with text after them stay
- * in place, folded into one line, "2 questions — answer below", that opens them. `ends` is false for text a spoken passage follows, whose questions
+ * in place, folded into one line, "2 questions — answer below", that opens them. `ends` is false for text the details follow, whose questions
  * all fold.
  */
 export function withoutQuestions(source: string, key: string, open: ReadonlySet<string>, ends = true): string {
@@ -346,11 +346,6 @@ export function deliveryMark(item: MessageView, resend = true): string {
   }
 
   return item.delivery === 'uncertain' ? `<span class="delivery uncertain" title="${escape(item.error ?? '')}">uncertain</span>` : '';
-}
-
-/** How the shared `replyBody` draws a reply's text: `markdown` for the text, the page's own escaping for a passage heard in part. */
-export function replyRender(markdown: (text: string, last: boolean) => string): { markdown: (text: string, last: boolean) => string; escape: (text: string) => string } {
-  return { markdown, escape };
 }
 
 /** The URL of an artifact's file for the page key, which the sandboxed frame's own relative files also resolve against. */
@@ -405,11 +400,6 @@ export function framed(artifact: ArtifactView): boolean {
 }
 
 export { markdownBody } from './markdown.js';
-
-/** The composer footer's voice controls and mic, drawn by the renderer in packages/conversation, for the page (architecture.md § Web page). */
-export function renderVoice(voice: VoiceView | null): string {
-  return renderVoiceControls(voice);
-}
 
 export { renderMicButton };
 

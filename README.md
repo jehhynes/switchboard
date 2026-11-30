@@ -41,7 +41,7 @@ Meanwhile a feature request waits for you to press Start. Once it has a plan, th
 - **Questions as cards.** A session asks numbered questions with lettered options, and you answer them one at a time, by tap or by voice. The work item shows it's waiting on your answer.
 - **Artifacts and diffs beside the conversation.** Plans, reviews, clickable HTML mockups and demo videos that a session shares as artifacts open as tabs next to the chat, with the worktree's changes in a Changes tab and the session's live terminal in a Console tab.
 - **Your phone is a remote.** After a one-time Tailscale Serve setup and pairing, open the page on your phone and answer, approve or start work from anywhere.
-- **Talk to it.** Optional voice: dictate to a session, hear its replies read aloud, answer question cards out loud, and give sessions personas with their own voices.
+- **Talk to it.** Optional dictation: speak to a session and answer question cards out loud, recognised on your own machine.
 - **Start without a ticket.** Start a session from a prompt in a folder you choose, and it joins the same list.
 - **Pick from a queue.** A source can have a pool of unclaimed tickets, each triaged in advance, for you to pick from.
 - **GitHub project boards.** A browser extension marks the cards Switchboard is working on with their status and playbook, and adds Snooze and Open in Switchboard.
@@ -154,7 +154,7 @@ node ~/.switchboard/hub.js web              # prints a sign-in link to the web p
 
 To try it before setting up a source, press **+** in the list's header, pick a folder and type a prompt. For tickets, put your `settings.json` in the config folder and turn the source on from its icon in the list's header. `node ~/.switchboard/hub.js autostart on` starts the hub at login and restarts it after a crash.
 
-Voice needs local models and a speech API key; [docs/install-linux.md](docs/install-linux.md) describes them. To install the browser extension on another computer, see [docs/install-browser-extension.md](docs/install-browser-extension.md).
+Dictation needs local speech models; [docs/install-linux.md](docs/install-linux.md) describes them. To install the browser extension on another computer, see [docs/install-browser-extension.md](docs/install-browser-extension.md).
 
 ## Learn more
 

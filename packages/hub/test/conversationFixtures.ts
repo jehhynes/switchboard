@@ -2,8 +2,8 @@ import { appendFileSync, closeSync, mkdirSync, mkdtempSync, readFileSync, realpa
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, Store, toneSection, toneVersion } from '@switchboard/core';
-import type { ConversationMessage, Interruption, Session as StoredSession } from '@switchboard/core';
+import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, Store } from '@switchboard/core';
+import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
 import { ConversationService, MIC_TIMING_MAX_MS, MIC_TIMING_STEPS, refusal, sessionView, typedText } from '../src/conversation.js';
 import type { ConversationServiceDeps, ConversationVoice } from '../src/conversation.js';
@@ -187,22 +187,14 @@ export function setupSend(held = new FakeHeld(), holderAnswerMs?: number, voice?
 
 
 /** A voice that records what the conversation layer asks of it. */
-export function fakeVoice(spoken = { spoken: true, expressive: false }) {
+export function fakeVoice() {
   const calls: string[] = [];
   const voice: ConversationVoice = {
-    shown: (key) => ({ enabled: true, here: key === 'k1', mic: 'off', speaking: null, speakReplies: true, error: null, recognizer: null }),
+    shown: (key) => ({ enabled: true, here: key === 'k1', mic: 'off', error: null, recognizer: null }),
     settings: () => ({ briefReplies: true, expandReplies: false, diffLayout: 'auto', diffWrap: 'auto', messageTimes: false }),
-    spokenFor: (sessionId, command, key) => {
-      calls.push(`spokenFor ${sessionId} ${command} ${key ?? 'none'}`);
-      return command ? { spoken: false, expressive: false } : spoken;
-    },
     replyChanged: (reply) => void calls.push(`reply ${reply.opening}`),
-    stopSpeaking: () => "Voice is not on this page's session. Select the mic to use it here.",
-    setSpeakReplies: (on) => void calls.push(`speak-replies ${on}`),
-    replay: (_key, replyId) => (replyId === 'r-x' ? 'That reply is not in the session this page shows, so it was not read again.' : null),
     update: () => void calls.push('update'),
     selected: (key) => void calls.push(`selected ${key}`),
-    expressive: () => true,
   };
 
   return { voice, calls };

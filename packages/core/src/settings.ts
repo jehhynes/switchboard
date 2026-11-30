@@ -153,53 +153,11 @@ export interface WebSettings {
 /** A DNS name with at least two labels, lowercase, that is not an IP address: the form a remote host takes. */
 export const REMOTE_HOST = /^(?=.{1,253}$)(?!\d+(\.\d+)*$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
-/** The voices of OpenAI's realtime speech models (voice-design § 4.8); OpenAI recommends marin and cedar. */
-export const TTS_VOICES = ['marin', 'cedar', 'alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse'] as const;
 
-export type TtsVoice = (typeof TTS_VOICES)[number];
-
-/** The speaking styles the voice process reads with; `none` adds no delivery of its own. */
-export const SPEECH_STYLES = ['none', 'pair', 'upbeat', 'deadpan', 'expressive'] as const;
-
-export type SpeechStyle = (typeof SPEECH_STYLES)[number];
-
-/** Speech speed, 1 the voice's own pace (OpenAI's realtime `speed`). */
-export const SPEECH_SPEED = { min: 0.25, max: 1.5 } as const;
-
-/**
- * A persona (architecture.md § Personas): a name, a personality and a voice with its speaking style. The personality sets the speaking style's
- * delivery and the tone section of a Code Mode session's prompt; `id` names it in `playbookPersonas` and the store.
- */
-export interface Persona {
-  id: string;
-  name: string;
-  voice: TtsVoice;
-  style: SpeechStyle;
-  /** How the persona sounds and writes, in a few words or sentences; empty for none. */
-  personality: string;
-}
-
-/** A persona's longest name and personality. */
-export const PERSONA_NAME_MAX = 40;
-export const PERSONALITY_MAX = 600;
-/** The longest name an alert calls the operator by. */
-export const OPERATOR_NAME_MAX = 40;
-
-/** How dictation listens while the voice plays (architecture.md § Dictation). */
-export const DUPLEX_MODES = ['auto', 'full', 'half'] as const;
-
-export type DuplexMode = (typeof DUPLEX_MODES)[number];
-
-/** Speech out (architecture.md § Voice): machine-wide, off by default. */
+/** Dictation (architecture.md § Voice): machine-wide, off by default. */
 export interface VoiceSettings {
-  /** The central voice setting: no voice process, no spoken replies and no voice controls while off. */
+  /** The central voice setting: no voice process, no dictation and no voice controls while off. */
   enabled: boolean;
-  /** The TTS voice. */
-  voice: TtsVoice;
-  style: SpeechStyle;
-  speed: number;
-  /** Tag spoken messages `[expressive]`, so Claude writes a tone line, and read with it. */
-  expressive: boolean;
   /**
    * Collapse details, the key kept from its earlier name Brief replies: show a reply's primary response first, its details folded behind Show more
    * (focused mode), but the newest reply whole until a newer one comes; off, every reply shows whole.
@@ -207,23 +165,14 @@ export interface VoiceSettings {
   briefReplies: boolean;
   /** Minutes with the focus outside every scoped window after which the voice drops its target. */
   awayMinutes: number;
-  /** Play a short sound when a work item other than the voice target's starts needing the operator. */
+  /** The web page and system notifications play a short sound when a work item starts needing the operator (architecture.md § Needs-you alerts). */
   needsYouSound: boolean;
-  /** The playback device, a case-insensitive part of its name; null for the system default. */
-  outputDevice: string | null;
   /** Minutes of silence after which capture stops even with the voice here; 0 never stops it. */
   micIdleMinutes: number;
   /** The end-of-message pause in milliseconds, which turn detection shortens when the words look finished. */
   endPauseMs: number;
   /** The capture device, a case-insensitive part of its name; null for the system default. */
   inputDevice: string | null;
-  /** On capture with no echo cancellation, how long after the voice stops playing listening resumes, in milliseconds. */
-  halfDuplexTailMs: number;
-  /**
-   * Whether dictation listens while the voice plays, on this computer and over Remote Desktop: `auto` decides from the capture's echo
-   * cancellation, `full` always listens, so talking over a reply stops it, and `half` never does.
-   */
-  duplex: { local: DuplexMode; remote: DuplexMode };
   /** The voice check's least match score against the enrolled voiceprint, from 0 to 1 (voice-design decision 27). */
   matchThreshold: number;
   /** The multiple of the enrolled voice's p90 pitch below which a voiced frame counts as low. */
@@ -234,18 +183,6 @@ export interface VoiceSettings {
   roomHold: boolean;
   /** How long the room hold lasts after the latest voice that is not the operator's, in seconds. */
   roomHoldSeconds: number;
-  /** The persona roster; empty, the default, leaves every session with `voice` and `style` and no tone section. */
-  personas: Persona[];
-  /** A persona ID by playbook name, which that playbook's sessions take. */
-  playbookPersonas: Record<string, string>;
-  /** Spoken alerts (architecture.md § Spoken alerts): the voice calls the operator when a session that is not the voice target needs them. */
-  spokenAlerts: boolean;
-  /** Which events alert: a turn finished, a question waits, a permission prompt waits. */
-  alertOn: { finished: boolean; question: boolean; permission: boolean };
-  /** How long the voice listens for an answer after an alert, in seconds. */
-  alertAnswerSeconds: number;
-  /** The name an alert calls the operator by, as in "Hey Alex?"; empty says only "Hey?". */
-  operatorName: string;
 }
 
 export interface Settings {
@@ -268,7 +205,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sources: {},
   schedules: {},
   alerts: { surface: 'auto' },
-  voice: { enabled: false, voice: 'marin', style: 'none', speed: 1, expressive: false, briefReplies: false, awayMinutes: 2, needsYouSound: true, outputDevice: null, micIdleMinutes: 10, endPauseMs: 3000, inputDevice: null, halfDuplexTailMs: 800, duplex: { local: 'auto', remote: 'auto' }, matchThreshold: 0.6, pitchLowFactor: 1.22, pitchMinLowShare: 0.2, roomHold: true, roomHoldSeconds: 60, personas: [], playbookPersonas: {}, spokenAlerts: true, alertOn: { finished: true, question: true, permission: true }, alertAnswerSeconds: 10, operatorName: '' },
+  voice: { enabled: false, briefReplies: false, awayMinutes: 2, needsYouSound: true, micIdleMinutes: 10, endPauseMs: 3000, inputDevice: null, matchThreshold: 0.6, pitchLowFactor: 1.22, pitchMinLowShare: 0.2, roomHold: true, roomHoldSeconds: 60 },
   web: { port: 47616, iframeBrowser: false, remoteHosts: [], remoteLogins: [], tailscale: false, diffLayout: 'auto', diffWrap: 'auto', messageTimes: false },
 };
 
@@ -462,6 +399,8 @@ class Reader {
 // alerts.surface dock case, so they become errors.
 const RETIRED_SECTIONS = ['dock'];
 const RETIRED_WEB_KEYS = ['chromePane'];
+// Settings of spoken replies, spoken alerts and personas, which were removed.
+const RETIRED_VOICE_KEYS = ['voice', 'style', 'speed', 'expressive', 'outputDevice', 'halfDuplexTailMs', 'duplex', 'personas', 'playbookPersonas', 'spokenAlerts', 'alertOn', 'alertAnswerSeconds', 'operatorName'];
 
 /** A warning for each retired setting in a settings.json value; alerts.surface dock loads as auto. */
 export function settingsWarnings(value: unknown): string[] {
@@ -483,6 +422,12 @@ export function settingsWarnings(value: unknown): string[] {
 
   if (isObject(web)) {
     warnings.push(...RETIRED_WEB_KEYS.filter((key) => web[key] !== undefined).map((key) => unused(`web.${key}`)));
+  }
+
+  const voice = value['voice'];
+
+  if (isObject(voice)) {
+    warnings.push(...RETIRED_VOICE_KEYS.filter((key) => voice[key] !== undefined).map((key) => unused(`voice.${key}`)));
   }
 
   const alerts = value['alerts'];
@@ -603,55 +548,23 @@ export function parseSettings(text: string): SettingsResult {
   const alerts: AlertSettings = { surface: read.choice(alertsIn['surface'] === 'dock' ? { surface: 'auto' } : alertsIn, 'surface', 'alerts', ALERT_SURFACES, defaults.alerts.surface) };
 
   const voiceIn = read.section(root, 'voice', 'voice');
-  read.unknown(voiceIn, ['enabled', 'voice', 'style', 'speed', 'expressive', 'briefReplies', 'expandReplies', 'awayMinutes', 'needsYouSound', 'outputDevice', 'micIdleMinutes', 'endPauseMs', 'inputDevice', 'halfDuplexTailMs', 'duplex', 'matchThreshold', 'pitchLowFactor', 'pitchMinLowShare', 'roomHold', 'roomHoldSeconds', 'personas', 'playbookPersonas', 'spokenAlerts', 'alertOn', 'alertAnswerSeconds', 'operatorName'], 'voice');
-  const duplexIn = read.section(voiceIn, 'duplex', 'voice.duplex');
-  read.unknown(duplexIn, ['local', 'remote'], 'voice.duplex');
-  const alertOnIn = read.section(voiceIn, 'alertOn', 'voice.alertOn');
-  read.unknown(alertOnIn, ['finished', 'question', 'permission'], 'voice.alertOn');
-  const operatorName = read.string(voiceIn, 'operatorName', 'voice', defaults.voice.operatorName).trim();
-
-  if (operatorName.length > OPERATOR_NAME_MAX) {
-    read.errors.push(`voice.operatorName must be at most ${OPERATOR_NAME_MAX} characters.`);
-  }
+  read.unknown(voiceIn, ['enabled', ...RETIRED_VOICE_KEYS, 'briefReplies', 'expandReplies', 'awayMinutes', 'needsYouSound', 'micIdleMinutes', 'endPauseMs', 'inputDevice', 'matchThreshold', 'pitchLowFactor', 'pitchMinLowShare', 'roomHold', 'roomHoldSeconds'], 'voice');
 
   const voice: VoiceSettings = {
     enabled: read.boolean(voiceIn, 'enabled', 'voice', defaults.voice.enabled),
-    voice: read.choice(voiceIn, 'voice', 'voice', TTS_VOICES, defaults.voice.voice),
-    style: read.choice(voiceIn, 'style', 'voice', SPEECH_STYLES, defaults.voice.style),
-    speed: read.number(voiceIn, 'speed', 'voice', defaults.voice.speed, SPEECH_SPEED.min, SPEECH_SPEED.max),
-    expressive: read.boolean(voiceIn, 'expressive', 'voice', defaults.voice.expressive),
     // voice.expandReplies, which Brief replies replaced, still counts as its inverse in a file with no voice.briefReplies.
     briefReplies: read.boolean(voiceIn, 'briefReplies', 'voice', !read.boolean(voiceIn, 'expandReplies', 'voice', !defaults.voice.briefReplies)),
     awayMinutes: read.integer(voiceIn, 'awayMinutes', 'voice', defaults.voice.awayMinutes, 1, 1440),
     needsYouSound: read.boolean(voiceIn, 'needsYouSound', 'voice', defaults.voice.needsYouSound),
-    outputDevice: read.optionalName(voiceIn, 'outputDevice', 'voice'),
     micIdleMinutes: read.integer(voiceIn, 'micIdleMinutes', 'voice', defaults.voice.micIdleMinutes, 0, 1440),
     endPauseMs: read.integer(voiceIn, 'endPauseMs', 'voice', defaults.voice.endPauseMs, 500, 20_000),
     inputDevice: read.optionalName(voiceIn, 'inputDevice', 'voice'),
-    halfDuplexTailMs: read.integer(voiceIn, 'halfDuplexTailMs', 'voice', defaults.voice.halfDuplexTailMs, 0, 5000),
-    duplex: {
-      local: read.choice(duplexIn, 'local', 'voice.duplex', DUPLEX_MODES, defaults.voice.duplex.local),
-      remote: read.choice(duplexIn, 'remote', 'voice.duplex', DUPLEX_MODES, defaults.voice.duplex.remote),
-    },
     matchThreshold: read.number(voiceIn, 'matchThreshold', 'voice', defaults.voice.matchThreshold, 0, 1),
     pitchLowFactor: read.number(voiceIn, 'pitchLowFactor', 'voice', defaults.voice.pitchLowFactor, 1, 3),
     pitchMinLowShare: read.number(voiceIn, 'pitchMinLowShare', 'voice', defaults.voice.pitchMinLowShare, 0, 1),
     roomHold: read.boolean(voiceIn, 'roomHold', 'voice', defaults.voice.roomHold),
     roomHoldSeconds: read.integer(voiceIn, 'roomHoldSeconds', 'voice', defaults.voice.roomHoldSeconds, 1, 3600),
-    personas: [],
-    playbookPersonas: {},
-    spokenAlerts: read.boolean(voiceIn, 'spokenAlerts', 'voice', defaults.voice.spokenAlerts),
-    alertOn: {
-      finished: read.boolean(alertOnIn, 'finished', 'voice.alertOn', defaults.voice.alertOn.finished),
-      question: read.boolean(alertOnIn, 'question', 'voice.alertOn', defaults.voice.alertOn.question),
-      permission: read.boolean(alertOnIn, 'permission', 'voice.alertOn', defaults.voice.alertOn.permission),
-    },
-    alertAnswerSeconds: read.integer(voiceIn, 'alertAnswerSeconds', 'voice', defaults.voice.alertAnswerSeconds, 3, 60),
-    operatorName,
   };
-
-  voice.personas = parsePersonas(read, voiceIn['personas'], voice);
-  voice.playbookPersonas = parsePlaybookPersonas(read, voiceIn['playbookPersonas'], voice.personas);
 
   const webIn = read.section(root, 'web', 'web');
   read.unknown(webIn, ['port', ...RETIRED_WEB_KEYS, 'iframeBrowser', 'remoteHosts', 'remoteLogins', 'tailscale', 'diffLayout', 'diffWrap', 'messageTimes'], 'web');
@@ -697,78 +610,6 @@ function parsePlugins(read: Reader, value: unknown): string[] {
   }
 
   return [...new Set(value as string[])];
-}
-
-/** `voice.personas`: each persona's ID unique, its voice and style defaulting to the section's. */
-function parsePersonas(read: Reader, value: unknown, voice: Pick<VoiceSettings, 'voice' | 'style'>): Persona[] {
-  if (value === undefined) {
-    return [];
-  }
-
-  if (!Array.isArray(value)) {
-    read.errors.push('voice.personas must be a list.');
-    return [];
-  }
-
-  const personas: Persona[] = [];
-
-  value.forEach((entry: unknown, index) => {
-    const path = `voice.personas[${index}]`;
-
-    if (!isObject(entry)) {
-      read.errors.push(`${path} must be an object.`);
-      return;
-    }
-
-    read.unknown(entry, ['id', 'name', 'voice', 'style', 'personality'], path);
-
-    const id = read.string(entry, 'id', path, '');
-    const name = read.string(entry, 'name', path, '').trim();
-    const personality = read.string(entry, 'personality', path, '').trim();
-
-    if (!NAME.test(id)) {
-      read.errors.push(`${path}.id must be lowercase letters, digits and hyphens.`);
-    } else if (personas.some((other) => other.id === id)) {
-      read.errors.push(`${path}.id ${id} is used by another persona.`);
-    }
-
-    if (name === '' || name.length > PERSONA_NAME_MAX) {
-      read.errors.push(`${path}.name must be 1 to ${PERSONA_NAME_MAX} characters.`);
-    }
-
-    if (personality.length > PERSONALITY_MAX) {
-      read.errors.push(`${path}.personality must be at most ${PERSONALITY_MAX} characters.`);
-    }
-
-    personas.push({ id, name, voice: read.choice(entry, 'voice', path, TTS_VOICES, voice.voice), style: read.choice(entry, 'style', path, SPEECH_STYLES, voice.style), personality });
-  });
-
-  return personas;
-}
-
-/** `voice.playbookPersonas`: playbook names to IDs of the roster's personas. Playbooks are read on their own, so a name is not checked. */
-function parsePlaybookPersonas(read: Reader, value: unknown, personas: readonly Persona[]): Record<string, string> {
-  if (value === undefined) {
-    return {};
-  }
-
-  if (!isObject(value)) {
-    read.errors.push('voice.playbookPersonas must be an object.');
-    return {};
-  }
-
-  const assigned: Record<string, string> = {};
-
-  for (const [playbook, id] of Object.entries(value)) {
-    if (typeof id !== 'string' || !personas.some((persona) => persona.id === id)) {
-      read.errors.push(`voice.playbookPersonas.${playbook} must name a persona in voice.personas.`);
-      continue;
-    }
-
-    assigned[playbook] = id;
-  }
-
-  return assigned;
 }
 
 /** Why a source's repo root is not a usable pattern: `{name}` and `{owner}` each at most once, and `{owner}` only with `{name}` (PRD R16). */

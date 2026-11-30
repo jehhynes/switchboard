@@ -11,7 +11,7 @@ describe('parseSettings', () => {
         sources: {},
         schedules: {},
         alerts: { surface: 'auto' },
-        voice: { enabled: false, voice: 'marin', style: 'none', speed: 1, expressive: false, briefReplies: false, awayMinutes: 2, needsYouSound: true, outputDevice: null, micIdleMinutes: 10, endPauseMs: 3000, inputDevice: null, halfDuplexTailMs: 800, duplex: { local: 'auto', remote: 'auto' }, matchThreshold: 0.6, pitchLowFactor: 1.22, pitchMinLowShare: 0.2, roomHold: true, roomHoldSeconds: 60, personas: [], playbookPersonas: {}, spokenAlerts: true, alertOn: { finished: true, question: true, permission: true }, alertAnswerSeconds: 10, operatorName: '' },
+        voice: { enabled: false, briefReplies: false, awayMinutes: 2, needsYouSound: true, micIdleMinutes: 10, endPauseMs: 3000, inputDevice: null, matchThreshold: 0.6, pitchLowFactor: 1.22, pitchMinLowShare: 0.2, roomHold: true, roomHoldSeconds: 60 },
         web: { port: 47616, iframeBrowser: false, remoteHosts: [], remoteLogins: [], tailscale: false, diffLayout: 'auto', diffWrap: 'auto', messageTimes: false },
       },
       warnings: [],
@@ -38,7 +38,7 @@ describe('parseSettings', () => {
           github: { pollIntervalSeconds: 300, repoRoot: 'D:/git/widgets', triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
         },
         alerts: { surface: 'web' },
-        voice: { enabled: true, voice: 'cedar', style: 'pair', speed: 1.25, expressive: true, briefReplies: true, awayMinutes: 5, needsYouSound: false, outputDevice: 'Speakers', micIdleMinutes: 0, endPauseMs: 2500, inputDevice: 'Headset', halfDuplexTailMs: 450, duplex: { local: 'full', remote: 'half' }, matchThreshold: 0.7, pitchLowFactor: 1.5, pitchMinLowShare: 0, roomHold: false, roomHoldSeconds: 120, spokenAlerts: false, alertOn: { finished: false, question: true, permission: false }, alertAnswerSeconds: 20, operatorName: ' Alex ' },
+        voice: { enabled: true, briefReplies: true, awayMinutes: 5, needsYouSound: false, micIdleMinutes: 0, endPauseMs: 2500, inputDevice: 'Headset', matchThreshold: 0.7, pitchLowFactor: 1.5, pitchMinLowShare: 0, roomHold: false, roomHoldSeconds: 120 },
         web: { port: 0, iframeBrowser: true, remoteHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], remoteLogins: ['Alex@Example.com'], tailscale: true, diffLayout: 'stacked', diffWrap: 'off', messageTimes: true },
       }),
     );
@@ -61,7 +61,7 @@ describe('parseSettings', () => {
         },
         schedules: {},
         alerts: { surface: 'web' },
-        voice: { enabled: true, voice: 'cedar', style: 'pair', speed: 1.25, expressive: true, briefReplies: true, awayMinutes: 5, needsYouSound: false, outputDevice: 'Speakers', micIdleMinutes: 0, endPauseMs: 2500, inputDevice: 'Headset', halfDuplexTailMs: 450, duplex: { local: 'full', remote: 'half' }, matchThreshold: 0.7, pitchLowFactor: 1.5, pitchMinLowShare: 0, roomHold: false, roomHoldSeconds: 120, personas: [], playbookPersonas: {}, spokenAlerts: false, alertOn: { finished: false, question: true, permission: false }, alertAnswerSeconds: 20, operatorName: 'Alex' },
+        voice: { enabled: true, briefReplies: true, awayMinutes: 5, needsYouSound: false, micIdleMinutes: 0, endPauseMs: 2500, inputDevice: 'Headset', matchThreshold: 0.7, pitchLowFactor: 1.5, pitchMinLowShare: 0, roomHold: false, roomHoldSeconds: 120 },
         web: { port: 0, iframeBrowser: true, remoteHosts: ['pc.tailnet.ts.net'], remoteLogins: ['alex@example.com'], tailscale: true, diffLayout: 'stacked', diffWrap: 'off', messageTimes: true },
       },
       warnings: [],
@@ -106,43 +106,16 @@ describe('parseSettings', () => {
   });
 
   it('refuses voice values outside their choices and ranges, and other voice keys', () => {
-    expect(parseSettings('{"voice":{"voice":"nova","style":"loud","speed":2,"awayMinutes":0,"outputDevice":"","mic":true}}')).toEqual({
-      errors: [
-        'voice.mic is not a setting.',
-        'voice.voice must be one of marin, cedar, alloy, ash, ballad, coral, echo, sage, shimmer, verse.',
-        'voice.style must be one of none, pair, upbeat, deadpan, expressive.',
-        'voice.speed must be a number from 0.25 to 1.5.',
-        'voice.awayMinutes must be a whole number from 1 to 1440.',
-        'voice.outputDevice must be a device name or null.',
-      ],
+    expect(parseSettings('{"voice":{"awayMinutes":0,"mic":true}}')).toEqual({ errors: ['voice.mic is not a setting.', 'voice.awayMinutes must be a whole number from 1 to 1440.'] });
+    expect(parseSettings('{"voice":{"micIdleMinutes":-1,"endPauseMs":400,"inputDevice":3}}')).toEqual({
+      errors: ['voice.micIdleMinutes must be a whole number from 0 to 1440.', 'voice.endPauseMs must be a whole number from 500 to 20000.', 'voice.inputDevice must be a device name or null.'],
     });
-    expect(parseSettings('{"voice":{"micIdleMinutes":-1,"endPauseMs":400,"inputDevice":3,"halfDuplexTailMs":5001}}')).toEqual({
-      errors: ['voice.micIdleMinutes must be a whole number from 0 to 1440.', 'voice.endPauseMs must be a whole number from 500 to 20000.', 'voice.inputDevice must be a device name or null.', 'voice.halfDuplexTailMs must be a whole number from 0 to 5000.'],
-    });
-    expect(parseSettings('{"voice":{"halfDuplexTailMs":0}}')).toMatchObject({ settings: { voice: { halfDuplexTailMs: 0 } } });
-    expect(parseSettings('{"voice":{"duplex":{"local":"both","rdp":"half"}}}')).toEqual({ errors: ['voice.duplex.rdp is not a setting.', 'voice.duplex.local must be one of auto, full, half.'] });
-    expect(parseSettings('{"voice":{"duplex":"full"}}')).toEqual({ errors: ['voice.duplex must be an object.'] });
-    expect(parseSettings('{"voice":{"duplex":{"remote":"full"}}}')).toMatchObject({ settings: { voice: { duplex: { local: 'auto', remote: 'full' } } } });
     expect(parseSettings('{"voice":{"matchThreshold":1.2,"pitchLowFactor":0.9,"pitchMinLowShare":"0.2"}}')).toEqual({
       errors: ['voice.matchThreshold must be a number from 0 to 1.', 'voice.pitchLowFactor must be a number from 1 to 3.', 'voice.pitchMinLowShare must be a number from 0 to 1.'],
     });
     expect(parseSettings('{"voice":{"roomHold":"off","roomHoldSeconds":0}}')).toEqual({ errors: ['voice.roomHold must be true or false.', 'voice.roomHoldSeconds must be a whole number from 1 to 3600.'] });
     expect(parseSettings('{"voice":{"roomHoldSeconds":3601}}')).toEqual({ errors: ['voice.roomHoldSeconds must be a whole number from 1 to 3600.'] });
     expect(parseSettings('{"voice":{"enabled":"yes"}}')).toEqual({ errors: ['voice.enabled must be true or false.'] });
-    expect(parseSettings(`{"voice":{"operatorName":"${'a'.repeat(41)}","spokenAlerts":1,"alertOn":{"finished":"no","turn":true},"alertAnswerSeconds":2}}`)).toEqual({
-      errors: [
-        'voice.alertOn.turn is not a setting.',
-        'voice.operatorName must be at most 40 characters.',
-        'voice.spokenAlerts must be true or false.',
-        'voice.alertOn.finished must be true or false.',
-        'voice.alertAnswerSeconds must be a whole number from 3 to 60.',
-      ],
-    });
-    expect(parseSettings('{"voice":{"alertAnswerSeconds":61}}')).toEqual({ errors: ['voice.alertAnswerSeconds must be a whole number from 3 to 60.'] });
-    expect(parseSettings('{"voice":{"alertOn":true}}')).toEqual({ errors: ['voice.alertOn must be an object.'] });
-    expect(parseSettings('{"voice":{"operatorName":3}}')).toEqual({ errors: ['voice.operatorName must be a string.'] });
-    expect(parseSettings('{"voice":{"alertOn":{"question":false}}}')).toMatchObject({ settings: { voice: { alertOn: { finished: true, question: false, permission: true } } } });
-    expect(parseSettings('{"voice":{"speed":0.25,"outputDevice":null}}')).toMatchObject({ settings: { voice: { speed: 0.25, outputDevice: null } } });
   });
 
   it('loads each retired setting with a warning and no error, whatever its value, and alerts.surface dock as auto', () => {
@@ -160,6 +133,11 @@ describe('parseSettings', () => {
     expect(loaded({ dock: {} })).toMatchObject({ warnings: [unused('dock')] });
     expect(loaded({ dock: 'review' })).toMatchObject({ warnings: [unused('dock')] });
     expect(loaded({ web: { chromePane: true } })).toMatchObject({ warnings: [unused('web.chromePane')] });
+    // Spoken replies, spoken alerts and personas were removed; their settings load with any value.
+    expect(loaded({ voice: { voice: 'nova', style: 1, speed: 9, expressive: 'yes', outputDevice: '', halfDuplexTailMs: -1, duplex: 'full', personas: 'x', playbookPersonas: [], spokenAlerts: 1, alertOn: true, alertAnswerSeconds: 0, operatorName: 3, roomHold: false } })).toMatchObject({
+      warnings: ['voice', 'style', 'speed', 'expressive', 'outputDevice', 'halfDuplexTailMs', 'duplex', 'personas', 'playbookPersonas', 'spokenAlerts', 'alertOn', 'alertAnswerSeconds', 'operatorName'].map((key) => unused(`voice.${key}`)),
+      settings: { voice: { roomHold: false } },
+    });
     expect(loaded({ alerts: { surface: 'dock' } })).toEqual(expect.objectContaining({ warnings: ['alerts.surface dock is no longer used and can be removed; it now works as auto.'], surface: 'auto' }));
     expect(loaded({ alerts: { surface: 'system' } })).toMatchObject({ warnings: [], surface: 'system' });
     // A retired setting leaves the rest as it would be without it.

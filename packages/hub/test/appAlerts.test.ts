@@ -29,7 +29,7 @@ beforeEach(() => {
 });
 
 describe('createHubApp', () => {
-  it('shows each needs-you message on one surface: the installed page used last, else a system notification, sounding there only without the voice (PRD R65)', async () => {
+  it('shows each needs-you message on one surface: the installed page used last, else a system notification, sounding there (PRD R65)', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const app = await start();
     const frames: string[] = [];
@@ -53,7 +53,7 @@ describe('createHubApp', () => {
     await until(() => (systemAlerts.length === 2 ? true : null));
     expect(pageNeeds()).toEqual([]);
 
-    // Once it may, it says it instead, with the sound, since the voice is off.
+    // Once it may, it says it instead, with the sound.
     expect(await app.post['/v1/conversation/page-focus']!({ window: installed, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
     expect(await app.post['/v1/conversation/page-focus']!({ window: installed, focused: false, notify: 'yes' })).toEqual({ status: 400, body: { error: 'Expected {window, focused, notify?}.' } });
 

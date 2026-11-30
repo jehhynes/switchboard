@@ -80,7 +80,7 @@ describe('parseLine on messages', () => {
     // The operator sending the notice's words verbatim, from a line that names them as its origin.
     expect(parseLine(JSON.stringify({ type: 'user', uuid: 'u', timestamp: at, origin: { kind: 'human' }, message: { content: several } }))).toMatchObject({ entry: { kind: 'message', text: several } });
     expect(parseLine(JSON.stringify({ type: 'attachment', uuid: 'q', timestamp: at, attachment: { type: 'queued_command', prompt: several, commandMode: 'prompt', origin: { kind: 'human' } } }))).toMatchObject({ entry: { kind: 'message', text: several, queued: true } });
-    expect(parseLine(JSON.stringify({ type: 'user', uuid: 'u', timestamp: at, origin: { kind: 'human' }, message: { content: `[spoken] I got this: ${several}` } }))).toMatchObject({ entry: { kind: 'message', text: `I got this: ${several}` } });
+    expect(parseLine(JSON.stringify({ type: 'user', uuid: 'u', timestamp: at, origin: { kind: 'human' }, message: { content: `[voice] I got this: ${several}` } }))).toMatchObject({ entry: { kind: 'message', text: `I got this: ${several}` } });
   });
 });
 
@@ -188,7 +188,7 @@ describe('imagePasted', () => {
 
   it('matches a paste whose image path lines became placeholders, ignoring spacing and typed tags (mechanics M159)', () => {
     expect(imagePasted(`[Image #4] [Image #5]Look at these. ${shot(1)}`, `Look at these. ${shot(1)}\n${shot(2)}\n${shot(3)}`)).toBe(true);
-    expect(imagePasted('[Image #1] [spoken] Look', `[spoken] Look\n${shot(2)}`)).toBe(true);
+    expect(imagePasted('[Image #1] [voice] Look', `[voice] Look\n${shot(2)}`)).toBe(true);
     expect(imagePasted('[Image #1]Look', '/home/operator/shot.JPG\nLook')).toBe(true);
   });
 

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS } from '@switchboard/core';
-import type { ConversationMessage, ConversationReply, Interruption, Piece, VoiceSettings } from '@switchboard/core';
+import type { ConversationMessage, Piece, VoiceSettings } from '@switchboard/core';
 import type { HubMessage, VoiceMessage } from '@switchboard/voice';
 import { FRAGMENT_FLUSH_MS, HELD_AFTER_NOTE, HELD_NOTE, VoiceControl } from '../src/voice.js';
 import type { VoiceConnection } from '../src/voiceLink.js';
@@ -61,19 +61,18 @@ async function setup(patch: Partial<VoiceSettings> = {}) {
     ['k2', scope('k2', 2, 's2', 'D:/other')],
   ]);
   const notified: Array<{ key: string; type: string; payload: Record<string, unknown> }> = [];
-  const dictated: Array<{ key: string | null; sessionId: string; text: string; pieces: Piece[]; partial: boolean; interrupted?: Interruption }> = [];
+  const dictated: Array<{ key: string | null; sessionId: string; text: string; pieces: Piece[]; partial: boolean }> = [];
   const busy = new Set<string>();
   let refuse: string | null = null;
   let focused: string | null = 'k1';
   let lastReply: string | null = 'Which port?';
-  let card: (text: string) => { say: string } | null = () => null;
+  let card: (text: string) => boolean = () => false;
   const cardHeard: string[] = [];
   const logs: string[] = [];
   const levels = new Map<string, string>();
   const control = new VoiceControl({
     link: { find: async () => connection, connected: () => connection, stop: () => undefined },
     settings: () => settings,
-    store: { reply: () => null, updateReply: () => undefined, message: () => null, markSeen: () => undefined },
     windows: { keys: () => [...windows.keys()], scope: (key) => windows.get(key) ?? null },
     focusedWindow: () => focused,
     full: () => true,
@@ -81,8 +80,8 @@ async function setup(patch: Partial<VoiceSettings> = {}) {
     busy: (sessionId) => busy.has(sessionId),
     lastReply: () => lastReply,
     originRepo: async (cwd) => (cwd === 'D:/w' ? 'acme/app' : null),
-    dictate: (key, sessionId, text, pieces, partial, interrupted) => {
-      dictated.push({ key, sessionId, text, pieces, partial, ...(interrupted == null ? {} : { interrupted }) });
+    dictate: (key, sessionId, text, pieces, partial) => {
+      dictated.push({ key, sessionId, text, pieces, partial });
       return refuse === null ? { message: { id: `m${dictated.length}` } as ConversationMessage } : { refused: refuse };
     },
     cardUtterance: (_key, _sessionId, text) => {
@@ -90,7 +89,6 @@ async function setup(patch: Partial<VoiceSettings> = {}) {
       return card(text);
     },
     fragmentsDir: dir,
-    replyChanged: () => undefined,
     notify: (key, type, payload) => void notified.push({ key, type, payload }),
     dockChanged: () => undefined,
     now: () => t,
@@ -144,7 +142,7 @@ async function setup(patch: Partial<VoiceSettings> = {}) {
 
   const piece = (text: string, utteranceId = 'u1', gen = 1): void =>
     connection.receive({ type: 'piece', gen, utteranceId, sessionId: 's1', pieceId: `p-${text}`, text, score: null, f0: null, dropped: false });
-  const end = (final = true, utteranceId = 'u1', gen = 1, interrupted: Interruption | null = null): void => connection.receive({ type: 'utterance', gen, utteranceId, sessionId: 's1', text: '', final, interrupted });
+  const end = (final = true, utteranceId = 'u1', gen = 1): void => connection.receive({ type: 'utterance', gen, utteranceId, sessionId: 's1', text: '', final });
   const fragments = (): Array<Record<string, unknown>> =>
     readdirSync(dir)
       .flatMap((file) => readFileSync(join(dir, file), 'utf8').trim().split('\n'))
@@ -159,20 +157,15 @@ const events = (notified: Array<{ key: string; type: string; payload: Record<str
   notified.filter((one) => one.type === type).map((one) => [one.key, Object.fromEntries(Object.entries(one.payload).filter(([name]) => name !== 'added' && name !== 'piece'))]);
 
 describe('VoiceControl dictation', () => {
-  it('applies a whole utterance that is a card command to the open card instead of sending it, and says the reply (PRD R103)', async () => {
-    const { connection, dictated, piece, end, cardHeard, setCard, notified } = await setup();
+  it('applies a whole utterance that is a card command to the open card instead of sending it, and empties the draft (PRD R103)', async () => {
+    const { dictated, piece, end, cardHeard, setCard, notified } = await setup();
 
-    setCard((text) => (text === 'bee' ? { say: 'B. Question 2 of 2. Keep the route?' } : null));
+    setCard((text) => text === 'bee');
     piece('bee');
     end();
 
     expect(cardHeard).toEqual(['bee']);
     expect(dictated).toEqual([]);
-    const said = connection.sent.filter((message) => message.type === 'speak');
-
-    expect(said).toMatchObject([{ type: 'speak', sessionId: 's1', text: 'B. Question 2 of 2. Keep the route?' }]);
-    // Its own turn, so the voice process skips it for a newer answer rather than read it late.
-    expect(said[0]).toMatchObject({ turn: (said[0] as { replyId: string }).replyId });
     expect(notified.filter((one) => one.type === 'draft').at(-1)).toMatchObject({ key: 'k1', payload: { text: '' } });
 
     // Anything else is dictation, sent as a message, and leaves the questions open.
@@ -306,7 +299,7 @@ describe('VoiceControl dictation', () => {
     expect(dictated).toEqual([{ key: 'k1', sessionId: 's1', text: 'Also, fix the login flow', partial: false, pieces: [expect.objectContaining({ text: 'fix the' }), expect.objectContaining({ text: 'login flow' })] }]);
     expect(events(notified, 'draft').at(-1)).toEqual(['k1', { text: '', sessionId: 's1' }]);
     expect(fragments().map((one) => `${String(one.event)} ${String(one.text)} ${String(one.messageId)}`)).toEqual(['heard fix the null', 'heard login flow null', 'submitted fix the m1', 'submitted login flow m1']);
-    expect(control.take('k1', 's1')?.pieces ?? null).toBeNull();
+    expect(control.take('k1', 's1')).toBeNull();
   });
 
   it('keeps the voice\'s steps of a message turn detection ended for its timing line, once, and none for one ended without them', async () => {
@@ -316,12 +309,12 @@ describe('VoiceControl dictation', () => {
     advance(5);
     const at = Date.UTC(2026, 10, 20, 12) + 5;
 
-    connection.receive({ type: 'utterance', gen: 1, utteranceId: 'u1', sessionId: 's1', text: 'fix the build', final: true, interrupted: null, timing: { lastWordAt: at - 900, decidedAt: at - 300, endedAt: at - 20, endedBy: 'turn model' } });
+    connection.receive({ type: 'utterance', gen: 1, utteranceId: 'u1', sessionId: 's1', text: 'fix the build', final: true, timing: { lastWordAt: at - 900, decidedAt: at - 300, endedAt: at - 20, endedBy: 'turn model' } });
     expect(control.timing('m1')).toBe('last word → turn model decision 600 ms, decision → voice sent 280 ms, voice → hub 20 ms');
     expect(control.timing('m1')).toBeNull();
 
     piece('and the tests', 'u2');
-    connection.receive({ type: 'utterance', gen: 1, utteranceId: 'u2', sessionId: 's1', text: 'and the tests', final: true, interrupted: null });
+    connection.receive({ type: 'utterance', gen: 1, utteranceId: 'u2', sessionId: 's1', text: 'and the tests', final: true });
     expect(control.timing('m2')).toBeNull();
   });
 
@@ -352,11 +345,11 @@ describe('VoiceControl dictation', () => {
     piece('late', 'u3', 0);
     expect(dictated).toEqual([]);
     expect(events(notified, 'draft').at(-1)).toEqual(['k1', { text: 'rename it and more', sessionId: 's1' }]);
-    expect(control.take('k1', 's1')?.pieces ?? null).toMatchObject([{ text: 'rename it' }, { text: 'and more' }]);
-    expect(control.take('k1', 's1')?.pieces ?? null).toBeNull();
+    expect(control.take('k1', 's1')).toMatchObject([{ text: 'rename it' }, { text: 'and more' }]);
+    expect(control.take('k1', 's1')).toBeNull();
     control.composer('k1', false, 'x');
     control.composer('k1', false, ' ');
-    expect(control.take('k1', 's1')?.pieces ?? null).toBeNull();
+    expect(control.take('k1', 's1')).toBeNull();
     connection.receive({ type: 'words', gen: 0, utteranceId: 'u9', sessionId: 's1', text: 'old' });
     expect(events(notified, 'words')).toEqual([]);
   });
@@ -378,7 +371,7 @@ describe('VoiceControl dictation', () => {
       { text: 'Also, rename it', sessionId: 's1', added: 'rename it', piece: expect.any(Number) },
       { text: 'Also, rename it and the tests', sessionId: 's1', added: 'and the tests', piece: expect.any(Number) },
     ]);
-    expect(control.take('k1', 's1')?.pieces ?? null).toMatchObject([{ text: 'rename it' }, { text: 'and the tests' }]);
+    expect(control.take('k1', 's1')).toMatchObject([{ text: 'rename it' }, { text: 'and the tests' }]);
 
     // A composer that does not ask to listen stops the voice process listening while it has the focus, as the Conversation view's does.
     control.composer('k1', true, '');
@@ -426,11 +419,11 @@ describe('VoiceControl dictation', () => {
     connection.receive({ type: 'audio', mic: 'paused-other-app', engine: 'decibri', device: null, recognizer: null, error: null });
     advance(FRAGMENT_FLUSH_MS + 2_000);
     expect(dictated).toEqual([]);
-    expect(control.take('k1', 's2')?.pieces ?? null).toBeNull();
+    expect(control.take('k1', 's2')).toBeNull();
     windows.set('k1', scope('k1', 3, 's3'));
     control.composer('k1', false, '');
-    expect(control.take('k1', 's3')?.pieces ?? null).toBeNull();
-    expect(control.take('k1', 's1')?.pieces ?? null).toMatchObject([{ text: 'one' }, { text: 'two' }]);
+    expect(control.take('k1', 's3')).toBeNull();
+    expect(control.take('k1', 's1')).toMatchObject([{ text: 'one' }, { text: 'two' }]);
   });
 
   it('keeps a refused turn\'s draft and logs it refused', async () => {
@@ -455,53 +448,6 @@ describe('VoiceControl dictation', () => {
     connection.receive({ type: 'audio', mic: 'unavailable', engine: 'decibri', device: null, recognizer: null, error: 'No speech recognition model in m.' });
     expect(control.view('k1')).toMatchObject({ here: true, mic: 'unavailable', error: 'No speech recognition model in m.' });
     expect(control.view('k2')).toMatchObject({ here: false, mic: 'off', error: null });
-    expect(control.view('k1')).not.toHaveProperty('halfDuplex');
-
-    // Half-duplex capture says why only in the window the voice is in, and the window hears of it when it changes.
-    const sent = notified.length;
-
-    connection.receive({ type: 'audio', mic: 'listening', engine: 'decibri', device: null, recognizer: null, error: null, halfDuplex: 'no echo cancellation on Remote Audio' });
-    expect(control.view('k1')).toMatchObject({ here: true, mic: 'listening', halfDuplex: 'no echo cancellation on Remote Audio' });
-    expect(control.view('k2')).not.toHaveProperty('halfDuplex');
-    expect(notified.slice(sent)).toEqual([expect.objectContaining({ key: 'k1', type: 'voice', payload: { voice: expect.objectContaining({ halfDuplex: 'no echo cancellation on Remote Audio' }) } })]);
-    // Full duplex with no echo cancellation says why, as the echo check decided, also only here.
-    connection.receive({ type: 'audio', mic: 'listening', engine: 'decibri', device: null, recognizer: null, error: null, fullDuplex: 'echo check: no echo detected' });
-    expect(control.view('k1')).toMatchObject({ here: true, mic: 'listening', fullDuplex: 'echo check: no echo detected' });
-    expect(control.view('k1')).not.toHaveProperty('halfDuplex');
-    expect(control.view('k2')).not.toHaveProperty('fullDuplex');
-    expect(notified.at(-1)).toMatchObject({ key: 'k1', type: 'voice', payload: { voice: expect.objectContaining({ fullDuplex: 'echo check: no echo detected' }) } });
-    connection.receive({ type: 'audio', mic: 'listening', engine: 'decibri', device: null, recognizer: null, error: null });
-    expect(control.view('k1')).not.toHaveProperty('halfDuplex');
-    expect(control.view('k1')).not.toHaveProperty('fullDuplex');
-    expect(notified.at(-1)).toMatchObject({ key: 'k1', type: 'voice' });
-    expect(notified.at(-1)!.payload.voice).not.toHaveProperty('halfDuplex');
-    control.replyChanged({ id: 'r1', sessionId: 's1', kind: 'reply', source: 'transcript', withdrawn: false, rewrittenBy: null, speak: null, spokenState: 'none', answers: null } as unknown as ConversationReply);
-  });
-  it('sends the reply a spoken turn spoke over with its message, and keeps it with a draft left unsent until Enter sends it', async () => {
-    const { control, dictated, piece, end } = await setup();
-    const interrupted = { replyId: 'r1', said: 'The session token', rest: 'is refreshed in two places.' };
-
-    control.composer('k1', false, '');
-    piece('hold on');
-    end(true, 'u1', 1, interrupted);
-    expect(dictated).toEqual([{ key: 'k1', sessionId: 's1', text: 'hold on', partial: false, pieces: [expect.objectContaining({ text: 'hold on' })], interrupted }]);
-    expect(control.take('k1', 's1')).toBeNull();
-
-    // Cut short by the composer taking the focus: Enter sends it, naming the reply once.
-    piece('wait', 'u2');
-    control.composer('k1', true, 'wait');
-    end(false, 'u2', 1, interrupted);
-    expect(dictated).toHaveLength(1);
-    expect(control.take('k1', 's1')).toEqual({ pieces: [expect.objectContaining({ text: 'wait' })], interrupted });
-    expect(control.take('k1', 's1')).toBeNull();
-
-    // An emptied draft no longer names it; an utterance that kept nothing names nothing.
-    piece('again', 'u3');
-    end(false, 'u3', 1, interrupted);
-    control.composer('k1', false, '');
-    end(false, 'u4', 1, interrupted);
-    piece('later', 'u5');
-    expect(control.take('k1', 's1')).toEqual({ pieces: [expect.objectContaining({ text: 'later' })], interrupted: null });
   });
 });
 
@@ -537,7 +483,7 @@ describe('VoiceControl dictation sent from the composer (architecture.md § Dict
 
     control.composer('k1', false, null, true, 4);
     expect(typing()).toEqual({ type: 'typing', on: false });
-    expect(control.take('k1', 's1', seen, 3)).toEqual({ pieces: [expect.objectContaining({ text: 'rename it' })], interrupted: null });
+    expect(control.take('k1', 's1', seen, 3)).toEqual([expect.objectContaining({ text: 'rename it' })]);
     // The page's update with its draft before Send (seq 2) comes last: it is ignored, so the sent text does not come back as the draft.
     control.composer('k1', true, 'Also, rename it', true, 2);
     expect(typing()).toEqual({ type: 'typing', on: false });
@@ -550,16 +496,15 @@ describe('VoiceControl dictation sent from the composer (architecture.md § Dict
     // update leaves the emptied draft alone.
     control.composer('k1', true, 'Fix', true, 5);
     piece('the build', 'u3');
-    expect(control.take('k1', 's1', lastPiece(notified), 6)).toEqual({ pieces: [expect.objectContaining({ text: 'the build' })], interrupted: null });
+    expect(control.take('k1', 's1', lastPiece(notified), 6)).toEqual([expect.objectContaining({ text: 'the build' })]);
     control.composer('k1', true, null, true, 7);
     piece('more', 'u4');
     expect(lastDraft(notified)).toBe('more');
-    expect(control.take('k1', 's1', lastPiece(notified), 8)?.pieces).toEqual([expect.objectContaining({ text: 'more' })]);
+    expect(control.take('k1', 's1', lastPiece(notified), 8)).toEqual([expect.objectContaining({ text: 'more' })]);
   });
 
-  it("keeps as the next draft the pieces joined after the last one the page had when it sent, with the reply they spoke over", async () => {
+  it('keeps as the next draft the pieces joined after the last one the page had when it sent', async () => {
     const { control, notified, piece, end } = await setup();
-    const interrupted = { replyId: 'r1', said: 'The session token', rest: 'is refreshed.' };
 
     control.composer('k1', true, '', true, 1);
     piece('fix it');
@@ -567,24 +512,23 @@ describe('VoiceControl dictation sent from the composer (architecture.md § Dict
 
     // A piece the hub joined before it took the send, whose draft event the page had not seen: it is not in the sent text.
     piece('and the tests', 'u2');
-    end(false, 'u2', 1, interrupted);
-    // The reply it spoke over goes with it, not with the message sent before it.
-    expect(control.take('k1', 's1', seen, 2)).toEqual({ pieces: [expect.objectContaining({ text: 'fix it' })], interrupted: null });
+    end(false, 'u2', 1);
+    expect(control.take('k1', 's1', seen, 2)).toEqual([expect.objectContaining({ text: 'fix it' })]);
     piece('too', 'u3');
     expect(lastDraft(notified)).toBe('and the tests too');
-    expect(control.take('k1', 's1', lastPiece(notified), 3)).toEqual({ pieces: [expect.objectContaining({ text: 'and the tests' }), expect.objectContaining({ text: 'too' })], interrupted });
-    // A reply spoken over by a piece the page had goes with its message; a later piece kept names none.
+    expect(control.take('k1', 's1', lastPiece(notified), 3)).toEqual([expect.objectContaining({ text: 'and the tests' }), expect.objectContaining({ text: 'too' })]);
+    // A piece the page had goes with its message; a later piece stays.
     piece('stop', 'u5');
-    end(false, 'u5', 1, interrupted);
+    end(false, 'u5', 1);
     const stop = lastPiece(notified);
 
     piece('then retry', 'u6');
-    expect(control.take('k1', 's1', stop, 4)).toEqual({ pieces: [expect.objectContaining({ text: 'stop' })], interrupted });
-    expect(control.take('k1', 's1', lastPiece(notified), 5)).toEqual({ pieces: [expect.objectContaining({ text: 'then retry' })], interrupted: null });
+    expect(control.take('k1', 's1', stop, 4)).toEqual([expect.objectContaining({ text: 'stop' })]);
+    expect(control.take('k1', 's1', lastPiece(notified), 5)).toEqual([expect.objectContaining({ text: 'then retry' })]);
     // None of its pieces seen: the message holds no dictation, and they all stay.
     piece('later', 'u4');
     expect(control.take('k1', 's1', 0, 4)).toBeNull();
-    expect(control.take('k1', 's1')?.pieces).toEqual([expect.objectContaining({ text: 'later' })]);
+    expect(control.take('k1', 's1')).toEqual([expect.objectContaining({ text: 'later' })]);
   });
 
   it('keeps a piece when an empty draft posted before it arrives later', async () => {
@@ -594,7 +538,7 @@ describe('VoiceControl dictation sent from the composer (architecture.md § Dict
     piece('keep this');
     const seen = lastPiece(notified);
     control.composer('k1', true, '', true, 2, 0);
-    expect(control.take('k1', 's1', seen, 3)?.pieces).toEqual([expect.objectContaining({ text: 'keep this' })]);
+    expect(control.take('k1', 's1', seen, 3)).toEqual([expect.objectContaining({ text: 'keep this' })]);
   });
 
   it('keeps a send tagged with its dictation whether an empty draft reaches the hub before or after it, and keeps later speech for the next draft', async () => {
@@ -607,14 +551,14 @@ describe('VoiceControl dictation sent from the composer (architecture.md § Dict
     const first = lastPiece(notified);
 
     control.composer('k1', true, '', true, 2, 0);
-    expect(control.take('k1', 's1', first, 3)).toEqual({ pieces: [expect.objectContaining({ text: 'fix the build' })], interrupted: null });
+    expect(control.take('k1', 's1', first, 3)).toEqual([expect.objectContaining({ text: 'fix the build' })]);
 
     // After: the same empty update (seq 4) reaches the hub only after the send (seq 5) took the piece: it is ignored, and speech heard after
     // the send stays as the next draft.
     piece('and lint', 'u2');
     const second = lastPiece(notified);
 
-    expect(control.take('k1', 's1', second, 5)).toEqual({ pieces: [expect.objectContaining({ text: 'and lint' })], interrupted: null });
+    expect(control.take('k1', 's1', second, 5)).toEqual([expect.objectContaining({ text: 'and lint' })]);
     piece('then deploy', 'u3');
     control.composer('k1', true, '', true, 4, 0);
 
@@ -622,7 +566,7 @@ describe('VoiceControl dictation sent from the composer (architecture.md § Dict
     piece('carefully', 'u4');
     expect(lastDraft(notified)).toBe('then deploy carefully');
     control.composer('k1', false, '', true, 6, second);
-    expect(control.take('k1', 's1', lastPiece(notified), 7)?.pieces).toEqual([expect.objectContaining({ text: 'then deploy' }), expect.objectContaining({ text: 'carefully' })]);
+    expect(control.take('k1', 's1', lastPiece(notified), 7)).toEqual([expect.objectContaining({ text: 'then deploy' }), expect.objectContaining({ text: 'carefully' })]);
   });
 
   it('applies a draft older than a focus that came first, leaving the newer focus, and keeps the unnumbered contract', async () => {
@@ -659,13 +603,11 @@ describe('VoiceControl enrolment', () => {
         stop: () => undefined,
       },
       settings: () => settings,
-      store: { reply: () => null, updateReply: () => undefined, message: () => null, markSeen: () => undefined },
-      windows: { keys: () => (windows > 0 ? ['k1'] : []), scope: (key) => (windows > 0 && key === 'k1' ? scope('k1', 1, 's1') : null) },
+        windows: { keys: () => (windows > 0 ? ['k1'] : []), scope: (key) => (windows > 0 && key === 'k1' ? scope('k1', 1, 's1') : null) },
       focusedWindow: () => null,
       full: () => true,
       enrolledAt: () => '2026-11-20T10:00:00.000Z',
-      replyChanged: () => undefined,
-      notify: () => undefined,
+        notify: () => undefined,
       dockChanged: () => void docks++,
       now: () => 1_000,
       log: (line) => void logs.push(line),
@@ -770,7 +712,7 @@ describe('VoiceControl enrolment', () => {
     end(true, 'u2');
     expect(dictated).toEqual([]);
     expect(events(notified, 'held').at(-1)).toEqual(['k1', { sessionId: 's1', note: HELD_AFTER_NOTE }]);
-    expect(control.take('k1', 's1')?.pieces ?? null).toHaveLength(3);
+    expect(control.take('k1', 's1')).toHaveLength(3);
 
     // Sent by Enter, the draft is free again: the next turn sends on its own.
     piece('and lint', 'u3');

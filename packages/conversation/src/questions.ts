@@ -154,7 +154,7 @@ function optionParts(letter: string, raw: string): QuestionOption {
 /** Words a derived slug leaves out. */
 const STOP = new Set(['a', 'an', 'the', 'or', 'and', 'of', 'to', 'in', 'on', 'at', 'for', 'by', 'it', 'its', 'is', 'are', 'be', 'do', 'does', 'should', 'would', 'could', 'can', 'will', 'i', 'we', 'you', 'your', 'my', 'me', 'this', 'that', 'which', 'what', 'how', 'when', 'where', 'who', 'why', 'as', 'so', 'if', 'with', 'only', 'after', 'before', 'than', 'then', 'there', 'these', 'those']);
 
-/** A slug made from a question's topic or its first three significant words, as `register-persona-save`; "question" when it has none. */
+/** A slug made from a question's topic or its first three significant words, as `register-source-save`; "question" when it has none. */
 export function deriveSlug(topic: string | null, text: string): string {
   const words = (source: string): string[] =>
     source
@@ -720,7 +720,7 @@ export function cardLinks(items: readonly LinkItem[]): CardLinks {
 
 // ---- Answers (the [answers] message) ----
 
-/** The tag that starts the answer message the hub writes; a Switchboard tag like `[spoken]` and `[voice]`. */
+/** The tag that starts the answer message the hub writes; a Switchboard tag like `[voice]`. */
 export const ANSWERS_TAG = '[answers]';
 
 /** What a message gave one question, as the hub stores it on the message (`answers`): by the reply that asked it and its slug. */
@@ -814,7 +814,7 @@ export function answerMessage(entries: readonly AnswerEntry[]): string {
 }
 
 /** The tags Switchboard types before a message, which answers are read without. */
-const LEAD_TAGS = /^\s*(?:\[(?:spoken|expressive|voice|partial)\][ \t]*)+/i;
+const LEAD_TAGS = /^\s*(?:\[(?:voice|partial)\][ \t]*)+/i;
 
 /** An open question as `resolveAnswers` reads it. */
 export interface OpenQuestion {
@@ -1372,65 +1372,16 @@ export function sendLabel(answered: number, total: number): string {
   return total <= 1 ? 'Send answer' : answered >= total ? `Send ${total} answers` : `Send ${answered} of ${total}`;
 }
 
-// ---- Voice ----
-
-/** The words a spoken number reads as. */
-const SPOKEN_COUNT = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
-
-/**
- * A question read aloud (design § 7): its place, topic, text and context, "Select all that apply." for a multi-choice question that does not say
- * so, each option with its letter, label, a recommendation and its description, and how to comment. Plain text, without the slug or Markdown.
- */
-export function questionSpeech(question: Question, step: number, total: number): string {
-  const sentence = (text: string): string => {
-    const clean = plain(text).replace(/\s+/g, ' ').trim().replace(/\s*[;,]$/, '');
-
-    return clean === '' ? '' : /[.?!:]$/.test(clean) ? clean : `${clean}.`;
-  };
-  // Each paragraph and each list item its own sentence, without its marker; a paragraph's lines read as one.
-  const sentences = (markdown: string): string =>
-    markdown
-      .split('\n')
-      .reduce<string[]>((parts, line) => {
-        const item = /^\s*(?:[-*+]|\d{1,9}[.)])\s+(.*)$/.exec(line);
-
-        if (item !== null || line.trim() === '' || parts.length === 0 || parts.at(-1) === '') {
-          parts.push(item === null ? line.trim() : item[1]!);
-        } else {
-          parts[parts.length - 1] += ` ${line.trim()}`;
-        }
-
-        return parts;
-      }, [])
-      .map(sentence)
-      .filter((part) => part !== '')
-      .join(' ');
-  const parts = [
-    total > 1 ? `Question ${step} of ${total}.` : '',
-    question.topic === null ? '' : sentence(question.topic.replace(/[?:.]$/, '')),
-    sentence(question.text),
-    sentences(question.context),
-    question.multi && withoutMultiAsk(question) === question.text ? 'Select all that apply.' : '',
-    ...question.options.map((option) => {
-      const label = plain(option.label);
-      const description = sentences(option.description);
-
-      return `${option.letter}: ${label}${option.recommended ? ', recommended' : ''}${description === '' ? '.' : `: ${description}`}`;
-    }),
-    'Or say Comment and your words.',
-  ];
-
-  return parts.filter((part) => part !== '').join(' ');
-}
+// ---- Dictation ----
 
 /** What an utterance does to the open card (design § 7), or null when it is ordinary dictation. */
-export type CardUtterance = { type: 'pick'; letter: string } | { type: 'pick-index'; index: number } | { type: 'recommended' } | { type: 'comment'; text: string } | { type: 'back' } | { type: 'next' } | { type: 'repeat' } | { type: 'send' };
+export type CardUtterance = { type: 'pick'; letter: string } | { type: 'pick-index'; index: number } | { type: 'recommended' } | { type: 'comment'; text: string } | { type: 'back' } | { type: 'next' } | { type: 'send' };
 
 const ORDINALS: Record<string, number> = { first: 0, second: 1, third: 2, fourth: 3, '1st': 0, '2nd': 1, '3rd': 2, '4th': 3 };
 
 /**
  * The card grammar for a whole utterance (design § 7): a letter, with the recogniser's homophones ("ay", "bee", "see", "dee"), "option B",
- * "B please", "the first one", "the recommended one"; "comment, …", or the older "other, …", with its text; "back", "next" or "skip", "repeat", "send". Null for anything else.
+ * "B please", "the first one", "the recommended one"; "comment, …", or the older "other, …", with its text; "back", "next" or "skip", "send". Null for anything else.
  */
 export function cardUtterance(utterance: string): CardUtterance | null {
   const text = utterance
@@ -1452,10 +1403,6 @@ export function cardUtterance(utterance: string): CardUtterance | null {
 
   if (/^(?:next|skip|skip it|next question)$/.test(words)) {
     return { type: 'next' };
-  }
-
-  if (/^(?:repeat|repeat that|say (?:it|that) again|again)$/.test(words)) {
-    return { type: 'repeat' };
   }
 
   if (/^(?:send|send (?:it|them|the answers?|answers?))$/.test(words)) {

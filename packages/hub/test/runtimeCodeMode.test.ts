@@ -6,7 +6,7 @@ import { ClaudeRunner, CODE_MODE_IDLE_MS, conversationRules, markerState, projec
 import type { RosterEntry } from '@switchboard/claude';
 import { CodexRunner } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
-import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store, toneSection, toneVersion, UNCONFIRMED_DONE } from '@switchboard/core';
+import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store, UNCONFIRMED_DONE } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
@@ -333,45 +333,14 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     expect(context.runtime.contract(session.nativeSessionId!, 'resume')).toBe(conversationRules(join(session.cwd, '.wip', 'artifacts', `w${session.workItemId}`)));
     expect(context.runtime.contract(session.nativeSessionId!, 'resume')).toContain(`artifact folder, \`${join(session.cwd, '.wip', 'artifacts', `w${session.workItemId}`)}\``);
     expect(context.runtime.contract(session.nativeSessionId!, 'compact')).toMatch(/^Report to Switchboard with these commands:\n[\s\S]*\n\n## Conversation view\n/);
-    expect(context.runtime.contract(session.nativeSessionId!, 'resume')).not.toContain('## Spoken replies');
+    expect(context.runtime.contract(session.nativeSessionId!, 'resume')).not.toContain('## Dictated messages');
 
-    // With voice on, the rules carry the spoken-reply section, after a resume and after a compaction.
+    // With voice on, the rules carry the dictation section, after a resume and after a compaction.
     const voiced = config({ codeMode: true });
 
     context.runtime.reload({ ...voiced, settings: { ...voiced.settings, voice: { ...voiced.settings.voice, enabled: true } } });
     expect(context.runtime.contract(session.nativeSessionId!, 'resume')).toBe(conversationRules(join(session.cwd, '.wip', 'artifacts', `w${session.workItemId}`), true));
-    expect(context.runtime.contract(session.nativeSessionId!, 'compact')).toContain('## Spoken replies');
-    context.runtime.stop();
-  });
-
-  it("gives a Code Mode session its persona's tone section last, as the settings have it now, and records it (architecture.md § Personas)", async () => {
-    const codeMode = fakeRunner();
-    const base = config({ codeMode: true });
-    const nova = { id: 'nova', name: 'Nova', voice: 'cedar', style: 'pair', personality: 'Warm and direct.' } as const;
-    const orion = { id: 'orion', name: 'Orion', voice: 'ash', style: 'none', personality: 'Terse.' } as const;
-    const voiced = { ...base, settings: { ...base.settings, voice: { ...base.settings.voice, enabled: true, personas: [nova, orion] } } };
-    const context = setup(voiced, () => T0, { codeMode });
-    const starts: StartAction[] = [];
-
-    codeMode.start = async (action) => (starts.push(action), { shortId: action.nativeSessionId!.slice(0, 8), nativeSessionId: action.nativeSessionId!, launchId: action.launchId! });
-    context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-    await context.runtime.settled();
-
-    const session = context.store.activeSessions()[0]!;
-
-    expect(starts[0]?.tone).toBe(toneSection(nova));
-    expect(context.runtime.contract(session.nativeSessionId!, 'resume')).toMatch(/\n\n## Persona\nIn this session you are Nova\. Warm and direct\.\n[^#]*$/);
-
-    // A persona changed since the launch, as an older hub's pin left it, waits for the hook, which records the section it gave.
-    context.store.updateSession(session.id, { personaId: 'orion' });
-    expect(context.store.session(session.id)?.personaVersion).toBe(toneVersion(toneSection(nova)));
-    expect(context.runtime.contract(session.nativeSessionId!, 'compact')).toContain('In this session you are Orion. Terse.');
-    expect(context.store.session(session.id)?.personaVersion).toBe(toneVersion(toneSection(orion)));
-
-    // With voice off, a reset in place of the section the launch's prompt may still carry.
-    context.runtime.reload(base);
-    expect(context.runtime.contract(session.nativeSessionId!, 'resume')).toMatch(/\n\n## Persona\nNo persona applies in this session any more: ignore any earlier Persona section\.$/);
-    expect(context.store.session(session.id)?.personaVersion).toBeNull();
+    expect(context.runtime.contract(session.nativeSessionId!, 'compact')).toContain('## Dictated messages');
     context.runtime.stop();
   });
 

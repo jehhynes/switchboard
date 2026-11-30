@@ -98,10 +98,9 @@ export interface MessageView {
   text: string;
   delivery: 'open' | 'sent' | 'uncertain' | 'unconfirmed' | 'not-sent' | 'refused' | null;
   error: string | null;
-  /** A dictated message's pieces with their voice checks, a part sent while still being spoken, and the reply it spoke over (architecture.md § Dictation). */
+  /** A dictated message's pieces with their voice checks, and a part sent while still being spoken (architecture.md § Dictation). */
   pieces?: Array<{ text: string; score: number | null; f0: number | null; dropped: boolean }>;
   partial?: boolean;
-  interrupted?: { replyId: string; said: string; rest: string };
   /** The questions it answered or dismissed, as the hub stored them (PRD R103); null or left out for one read by its text. */
   answers?: Array<{ replyId: string; slug: string; letters: string[]; other: string; via: 'card' | 'typed' | 'voice'; dismissed?: boolean }> | null;
 }
@@ -145,9 +144,7 @@ export interface ReplyView {
   rewrittenBy: string | null;
   withdrawn: boolean;
   unread: boolean;
-  speak: string | null;
-  tone: string | null;
-  spoken: { state: string; atMs: number | null; saidChars: number | null };
+  primaryResponse: string | null;
 }
 
 export type ItemView = MessageView | ReplyView;
@@ -183,12 +180,8 @@ export interface VoiceView {
   enabled: boolean;
   here: boolean;
   mic: string;
-  speaking: string | null;
-  speakReplies: boolean;
   error: string | null;
   recognizer: 'gpu' | 'cpu' | null;
-  halfDuplex?: string;
-  fullDuplex?: string;
   roomHold?: boolean;
   deviceOff?: boolean;
 }

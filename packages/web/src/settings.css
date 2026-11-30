@@ -32,8 +32,6 @@
 .settings-page-title { flex: 1; min-width: 0; }
 .settings-page-title h2 { margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
 .settings-lede { margin: 4px 0 0; color: var(--vscode-descriptionForeground); }
-/* A page whose feature is experimental: a badge beside its title and a line under its lede. */
-.settings-experimental { margin-left: 8px; padding: 1px 6px; border: 1px solid var(--vscode-editorWarning-foreground); border-radius: 3px; color: var(--vscode-editorWarning-foreground); font-size: 11px; font-weight: 600; vertical-align: middle; text-transform: uppercase; letter-spacing: 0.04em; }
 .settings-help.settings-file { overflow-wrap: anywhere; }
 .settings-buttons { flex: none; display: flex; gap: 6px; }
 /* A page's removal: one verb, Remove, in the error colour, after the settings it removes. */
@@ -115,7 +113,6 @@ textarea.settings-text.prompt { font-family: var(--vscode-editor-font-family, mo
 .settings-required { margin-left: 6px; padding: 0 5px; border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: 3px; font-size: 11px; color: var(--vscode-descriptionForeground); }
 .settings-with-unit { display: inline-flex; align-items: center; gap: 6px; }
 .settings-unit { min-width: 2.2em; color: var(--vscode-descriptionForeground); }
-.settings-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; }
 /* The Devices page's paired devices and Pair a device (architecture.md § Remote access); the list and the code are drawn as the Pair a device sheet's. */
 .settings-devices { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 9px 14px; }
 .settings-devices .device-list { align-self: stretch; margin-bottom: 4px; }
@@ -169,7 +166,7 @@ textarea.settings-text.prompt { font-family: var(--vscode-editor-font-family, mo
   .settings-check { min-height: 44px; }
   .settings-toggle { min-height: 44px; }
   .settings-table button.link { min-width: 32px; min-height: 32px; text-align: left; }
-  .settings-voice-off button.link, .settings-link-row button.link, .settings-links button.link { min-height: 44px; }
+  .settings-voice-off button.link { min-height: 44px; }
   .settings-table input[type="checkbox"] { width: 20px; height: 20px; margin: 0; }
   /* A checkbox's 20 px mark sits in a 44 px label, which takes the press. */
   .settings-box { min-width: 44px; min-height: 44px; }

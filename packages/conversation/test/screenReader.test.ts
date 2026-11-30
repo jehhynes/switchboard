@@ -47,7 +47,7 @@ describe('screen blocks', () => {
     expect(screenBlocks(['● How is Claude doing this session? (optional)', '  1: Bad    2: Fine   3: Good   0: Dismiss', '', '> '], all)).toEqual([]);
     // An artifact tag keeps a line of its own, its wrapped rest joined to it, so the view never shows it; one still being drawn waits.
     expect(screenBlocks(['● Report ready.', '  [artifact: D:/git/research/topic/2026-11-23/report/', '  summary.md]', '  Next.', '', '> '], all)).toEqual(['Report ready.\n[artifact: D:/git/research/topic/2026-11-23/report/ summary.md]\nNext.']);
-    expect(parseReply(screenBlocks(['● Report ready.', '  [artifact: D:/r/summary.md]', '  Next.', '', '> '], all)[0]!)).toMatchObject({ opening: 'Report ready.\nNext.', speak: 'Report ready.\nNext.' });
+    expect(parseReply(screenBlocks(['● Report ready.', '  [artifact: D:/r/summary.md]', '  Next.', '', '> '], all)[0]!)).toMatchObject({ opening: 'Report ready.\nNext.', primaryResponse: 'Report ready.\nNext.' });
     expect(screenBlocks(['● Report ready.', '  [artifact: D:/git/research/rep', '', '> '], all)).toEqual([null]);
     expect(screenBlocks(['● Done. [asi', '', '> '], all)).toEqual([null]);
     expect(screenBlocks(['● Answer', '', '> '], () => false)).toEqual([]);

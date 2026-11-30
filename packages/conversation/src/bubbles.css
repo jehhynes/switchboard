@@ -26,8 +26,6 @@
    reply has, as claude-collab showed what came after `[details]`; only the reply's own first and last lines lose their margin. */
 .reply .body > :first-child > :first-child { margin-top: 0; }
 .reply .body > :last-child > :last-child { margin-bottom: 0; }
-/* After the operator spoke over the passage, the part not heard. */
-.reply-primary .unheard { color: var(--vscode-descriptionForeground); opacity: 0.7; }
 
 /* Above a message that answered a question card: a quoted line per question answered, which goes to the card. Each line keeps to one line, the
    question giving way before the answer. */

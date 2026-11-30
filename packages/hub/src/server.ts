@@ -143,7 +143,7 @@ const GZIP_MIN_BYTES = 1024;
  * `held-list`, `held-stop` and `held-open` share the holder routes after the page's origin and key checks.
  * The hub itself answers `page-pair`, `page-devices` and `page-device-revoke` (architecture.md § Remote access).
  */
-export const PAGE_COMMANDS = new Set(['held-list', 'held-stop', 'held-open', 'page-new-session', 'page-voice-state', 'page-voice-ticket', 'page-device-voice', 'viewed', 'send', 'card-draft', 'card-dismiss', 'history', 'seen', 'select', 'states', 'commands', 'context-details', 'answer', 'stop-speaking', 'speak-replies', 'replay', 'page-focus', 'row-action', 'row-paste', 'row-open', 'row-command', 'row-move', 'pool-action', 'resume', 'prompt', 'prompt-key', 'mic', 'mic-timing', 'composer', 'providers', 'page-conversation', 'console-input', 'page-source', 'page-tabs', 'page-search', 'page-poll', 'page-history', 'page-holder-restart', 'page-notice-dismiss', 'page-adhoc', 'page-folders', 'page-pair', 'page-devices', 'page-device-revoke', 'page-settings-read', 'page-settings-check', 'page-settings-save', 'page-voice-enroll', 'page-voice-computer', 'page-trace']);
+export const PAGE_COMMANDS = new Set(['held-list', 'held-stop', 'held-open', 'page-new-session', 'page-voice-state', 'page-voice-ticket', 'page-device-voice', 'viewed', 'send', 'card-draft', 'card-dismiss', 'history', 'seen', 'select', 'states', 'commands', 'context-details', 'answer', 'page-focus', 'row-action', 'row-paste', 'row-open', 'row-command', 'row-move', 'pool-action', 'resume', 'prompt', 'prompt-key', 'mic', 'mic-timing', 'composer', 'providers', 'page-conversation', 'console-input', 'page-source', 'page-tabs', 'page-search', 'page-poll', 'page-history', 'page-holder-restart', 'page-notice-dismiss', 'page-adhoc', 'page-folders', 'page-pair', 'page-devices', 'page-device-revoke', 'page-settings-read', 'page-settings-check', 'page-settings-save', 'page-voice-enroll', 'page-voice-computer', 'page-trace']);
 
 /**
  * The page commands a device that reaches the page through a remote host may not post (architecture.md § Remote access): pairing and the device
@@ -424,7 +424,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
   };
   /** Whether this page's device may take the voice, and why not. */
   const voiceState = (cookie: string | undefined, origin: PageOrigin): Reply => {
-    const error = origin.host === null ? 'Use Voice on the computer to use this computer\'s microphone and speaker.' : page?.voice?.enabled() !== true ? VOICE_OFF : !page.access.voiceAllowed(page.access.sessionOf(cookie)) ? VOICE_NOT_ALLOWED : null;
+    const error = origin.host === null ? 'Use Voice on the computer to use this computer\'s microphone.' : page?.voice?.enabled() !== true ? VOICE_OFF : !page.access.voiceAllowed(page.access.sessionOf(cookie)) ? VOICE_NOT_ALLOWED : null;
 
     return { status: 200, body: { allowed: error === null, error } };
   };
@@ -1106,7 +1106,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
     }
 
     if (origin.host === null) {
-      refuse(403, 'Use Voice on the computer to use this computer\'s microphone and speaker.');
+      refuse(403, 'Use Voice on the computer to use this computer\'s microphone.');
       return;
     }
 

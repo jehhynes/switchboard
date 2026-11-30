@@ -10,7 +10,7 @@ import { classifyCodex, CodexRunner, AppServer, AppServerRunner } from '@switchb
 import type { Exec } from '@switchboard/claude';
 import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, PolledTicket, Provider, PullRequestStatus, WorkItemStatus, Session, SessionRunner, Source, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
 import { CONTINUE_TEXT, givesUp, waitsOnLimit } from '@switchboard/core';
-import { activeSession, ADHOC_SOURCE, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, PROVIDERS, recordRefusal, homeRepo, repoOf, resumesHeld, sessionName, deliveredTone, ticketRoot, sessionContract, switchboardHome, triageModel } from '@switchboard/core';
+import { activeSession, ADHOC_SOURCE, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, PROVIDERS, recordRefusal, homeRepo, repoOf, resumesHeld, sessionName, ticketRoot, sessionContract, switchboardHome, triageModel } from '@switchboard/core';
 import { noKind } from './config.js';
 import type { Config } from './config.js';
 import { listWorktrees, reportedWorktree } from './git.js';
@@ -274,11 +274,10 @@ export class Runtime {
         const options = launchOptions(this.config.settings, playbook, session.kind, session.provider);
         return item?.model != null && playbook === null ? { ...options, model: item.model } : options;
       },
-      configured: session => { this.send({ type: 'persona-delivered', sessionId: session.id }); },
       instructionsDelivered: (id, hash, compactionId) => { if (deps.store.session(id) !== null) deps.store.updateSession(id, { instructionsHash: hash, instructionsCompactionId: compactionId }); },
       log: deps.log,
       created: (id, threadId) => { if (deps.store.session(id) !== null) deps.store.updateSession(id, { nativeSessionId: threadId, shortId: threadId }); },
-      instructions: action => `${action.contract}\n\n${conversationRules(artifactsDir(action.cwd, action.workItemId), this.config.settings.voice.enabled, 'codex')}${action.tone == null ? '' : `\n\n${action.tone}`}`,
+      instructions: action => `${action.contract}\n\n${conversationRules(artifactsDir(action.cwd, action.workItemId), this.config.settings.voice.enabled, 'codex')}`,
       state: (sessionId, state, detail, limit) => { this.send({ type: 'marker', sessionId, state, detail, ...(limit === undefined ? {} : { limit }) }); },
       limitFound: (sessionId, limit) => { this.send({ type: 'limit-found', sessionId, limit }); },
       now: deps.now,
@@ -318,7 +317,6 @@ export class Runtime {
           holder: (start) => this.holder.find(start),
           transcriptExists: (cwd, nativeSessionId) => findTranscript(join(dirname(deps.claudeSettings), 'projects'), cwd, nativeSessionId) !== null,
           voice: () => this.config.settings.voice.enabled,
-          tone: (sessionId) => deliveredTone(this.config.settings.voice, this.deps.store.session(sessionId) ?? {}),
           now: deps.now,
           sleep: deps.sleep,
           ...(deps.codeModeIdleMs === undefined ? {} : { idleMs: deps.codeModeIdleMs }),
@@ -1547,13 +1545,7 @@ export class Runtime {
       return null;
     }
 
-    // A Code Mode session's persona tone section comes last, as the settings have it now (architecture.md § Personas).
-    const tone = session.codeMode === true || session.execution === 'app-server' ? deliveredTone(this.config.settings.voice, session) : null;
-    const rules = (): string => `${conversationRules(artifactsDir(session.cwd, session.workItemId), this.config.settings.voice.enabled, session.provider)}${tone === null ? '' : `\n\n${tone}`}`;
-
-    if (session.codeMode === true) {
-      this.send({ type: 'persona-delivered', sessionId: session.id });
-    }
+    const rules = (): string => conversationRules(artifactsDir(session.cwd, session.workItemId), this.config.settings.voice.enabled, session.provider);
 
     if (source === 'resume') {
       this.deps.log(`session ${session.id}: resumed; the session hook supplied Switchboard's conversation rules`, 'debug');

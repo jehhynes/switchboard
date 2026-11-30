@@ -6,8 +6,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ASR_RATE, sherpaRecognizer } from './asr.js';
-import { decibriCapture, decibriOutput } from './decibri.js';
-import { windowsCapture, withFallback } from './windowsCapture.js';
+import { decibriCapture } from './decibri.js';
 import { Dictation } from './dictation.js';
 import { writeHotwords } from './hotwords.js';
 import { watchLock } from './lockWatch.js';
@@ -18,7 +17,6 @@ import { PROTOCOL } from './protocol.js';
 import { parseVoiceRecord, voiceLockAddress, voiceRecordPath } from './record.js';
 import { VoiceServer } from './server.js';
 import { VoiceService } from './service.js';
-import { readKey, SAMPLE_RATE, Tts } from './tts.js';
 import { SPEAKER_MODEL, sherpaEmbedder, Voiceprint } from './voiceprint.js';
 import { gpuCheck, SherpaRuntime } from './sherpa.js';
 
@@ -104,39 +102,30 @@ async function main(): Promise<void> {
 
   const build = option('build') ?? 'dev';
   const token = randomBytes(32).toString('hex');
-  const tts = new Tts({ key: () => readKey() });
   // Models, terms, the glossary and hotword files live in <home>/voice (architecture.md § Dictation); the scripts beside this one.
   const voiceHome = join(home, 'voice');
   const scripts = dirname(process.argv[1]!);
   const vocabulary = new Vocabulary(voiceHome, Date.now, log);
-  const decibri = await decibriCapture(ASR_RATE, SAMPLE_RATE);
-  // On Windows, Windows' own echo cancellation in communications mode; decibri's canceller when its helper fails (mechanics.md M94).
-  const capture =
-    process.platform === 'win32' ? withFallback(windowsCapture({ script: join(scripts, 'commcapture.ps1'), speakers: () => service.settings.outputDevice, log }), decibri, log, "decibri with its tau echo canceller") : decibri;
+  const capture = await decibriCapture(ASR_RATE);
   // sherpa-onnx's build, CUDA or CPU, is chosen when recognition or the voice check first loads, and both use it (architecture.md § Dictation).
   const sherpa = new SherpaRuntime({ models: join(voiceHome, 'models'), requireFrom: process.argv[1]!, check: gpuCheck(join(scripts, 'gpucheck.js')), log });
   // The speaker model loads at its first use, the first piece or enrolment.
   const voiceprint = new Voiceprint({ dir: voiceHome, embedder: () => sherpaEmbedder(join(voiceHome, 'models', SPEAKER_MODEL), sherpa), log });
   const service: VoiceService = new VoiceService({
-    tts,
-    output: await decibriOutput(SAMPLE_RATE),
+    engine: 'decibri',
     send: (message) => server.send(message),
     heard: (heard, meant) => void vocabulary.heard(heard, meant),
     watchLock: (changed) => watchLock({ script: join(scripts, 'lockwatch.ps1'), changed, log }),
-    voiceprint,
     dictation: (hooks) =>
       new Dictation({
         capture: hooks.capture(capture),
         recognizer: (terms) => sherpaRecognizer(sherpa, (modelDir) => writeHotwords(voiceHome, modelDir, terms), log),
         vocabulary,
         turn: turnModel(join(voiceHome, 'models', TURN_MODEL), join(scripts, 'turn.js'), log),
-        watchMicUse: hooks.watchMicUse((changed, failed, devices) => watchMicUse({ script: join(scripts, 'micuse.ps1'), changed, failed, devices, speakers: service.settings.outputDevice, log })),
+        watchMicUse: hooks.watchMicUse((changed, failed) => watchMicUse({ script: join(scripts, 'micuse.ps1'), changed, failed, log })),
         settings: () => service.settings,
         voiceprint,
         send: hooks.send,
-        playing: hooks.playing,
-        playedUntil: hooks.playedUntil,
-        interrupt: hooks.interrupt,
         changed: hooks.changed,
         spoke: hooks.spoke,
         newId: () => randomUUID(),

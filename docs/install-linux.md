@@ -30,7 +30,7 @@ command -v claude
 pactl info
 ```
 
-`pactl` lets dictation pause while another app records audio. `gdbus` watches logind for lock, sleep and session changes. `ptyxis` is the terminal Switchboard opens. A provider sign-in does not supply the speech API key ([Speech API key and first use](#speech-api-key-and-first-use)).
+`pactl` lets dictation pause while another app records audio. `gdbus` watches logind for lock, sleep and session changes. `ptyxis` is the terminal Switchboard opens.
 
 ## Build and install Switchboard
 
@@ -147,29 +147,18 @@ done
 )
 ```
 
-The turn worker reads `onnx/model_q8.onnx`, `tokenizer.json`, `tokenizer_config.json` and, optionally, `languages.json` under `livekit-turn-detector/`. Keep them from the same revision, with the licence beside them, and restart the voice process after adding them ([Speech API key and first use](#speech-api-key-and-first-use)).
+The turn worker reads `onnx/model_q8.onnx`, `tokenizer.json`, `tokenizer_config.json` and, optionally, `languages.json` under `livekit-turn-detector/`. Keep them from the same revision, with the licence beside them, and restart the voice process after adding them ([First use](#first-use)).
 
-## Speech API key and first use
+## First use
 
-Speech output reads `OPENAI_TTS_API_KEY` from `~/.claude/secrets/openai-tts.env`. It is an API credential, separate from a Codex subscription, and local models load without it. Create the file without putting the key in shell history or a repository:
-
-```bash
-mkdir -p "$HOME/.claude/secrets"
-chmod 700 "$HOME/.claude/secrets"
-(umask 077; touch "$HOME/.claude/secrets/openai-tts.env")
-chmod 600 "$HOME/.claude/secrets/openai-tts.env"
-```
-
-Add `OPENAI_TTS_API_KEY=` followed by the key in a local editor, keeping the file's other contents.
-
-Enable Voice in Switchboard's settings, choose the input and output devices, and use **Enroll my voice**.
+Enable Voice in Switchboard's settings, choose the input device, and use **Enroll my voice**.
 
 The voice process picks up new models as follows:
 
 - Recognition model: stop listening and start again.
 - Speaker model added after the voice process first needed it, or the turn model: restart the voice process.
 
-To restart the voice process, check that no reply is playing and no capture is in use, read the PID from `~/.switchboard/voice.json`, check that it is Switchboard's voice process, and send it `SIGTERM`. The hub starts it again within a minute. `~/.switchboard/voice.log` shows which recogniser loaded and any missing-file errors. Never delete models, voiceprints or your running voice process as a test cleanup step.
+To restart the voice process, check that no capture is in use, read the PID from `~/.switchboard/voice.json`, check that it is Switchboard's voice process, and send it `SIGTERM`. The hub starts it again within a minute. `~/.switchboard/voice.log` shows which recogniser loaded and any missing-file errors. Never delete models, voiceprints or your running voice process as a test cleanup step.
 
 ## Verification and troubleshooting
 
@@ -178,6 +167,5 @@ To restart the voice process, check that no reply is playing and no capture is i
 - Turn-model errors: check the pinned revision, all five checksums and the `onnx/model_q8.onnx` path. Without separate permission, leave the model out and use the pause timer.
 - Dictation does not pause for another app: `pactl -f json list source-outputs` and `pactl subscribe` must work in the environment that starts the voice process; a user-local `pactl` must be on that process's PATH.
 - Missing native library: run `ldd` on the failing `.node` or `.so` file and install the distribution package for each `not found` entry. Do not copy Windows DLLs into a Linux build.
-- Playback fails with no key: configure the speech API key; reinstalling models does not fix authentication.
 
-For live acceptance, test a short dictated phrase, a reply through the chosen speakers, and another app taking the microphone; then enrolment, barge-in and room hold. Model-loading checks do not validate recognition accuracy, speaker identity or echo cancellation. See [testing.md](testing.md) and [mechanics.md](mechanics.md) for the recorded checks and their limits.
+For live acceptance, test a short dictated phrase and another app taking the microphone; then enrolment and room hold. Model-loading checks do not validate recognition accuracy or speaker identity. See [testing.md](testing.md) and [mechanics.md](mechanics.md) for the recorded checks and their limits.

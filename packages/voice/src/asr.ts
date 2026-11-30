@@ -66,8 +66,6 @@ export class Transcriber {
   #quietDone = true;
   /** Where the audio of the next piece begins. */
   #pieceStart = 0;
-  /** No audio before this sample goes into a piece's voice check: after a barge-in, the reply's echo before the operator's first word. */
-  #audioFrom = 0;
   /** The samples the stream has been given, and when the audio was last louder than the engine's silence. */
   #fed = 0;
   #loudAt = -Infinity;
@@ -154,13 +152,9 @@ export class Transcriber {
     return out;
   }
 
-  /** A piece's audio for the voice check: the last 4 to 8 seconds, or since the last piece when longer, never before a barge-in's onset. */
+  /** A piece's audio for the voice check: the last 4 to 8 seconds, or since the last piece when longer. */
   recent(): Float32Array {
-    let count = Math.min(KEEP, this.#total, Math.max(4 * ASR_RATE, this.#total - this.#pieceStart));
-
-    if (this.#audioFrom > 0) {
-      count = Math.min(count, this.#total - this.#audioFrom);
-    }
+    const count = Math.min(KEEP, this.#total, Math.max(4 * ASR_RATE, this.#total - this.#pieceStart));
 
     return this.samples(this.#total - count);
   }
@@ -179,24 +173,6 @@ export class Transcriber {
 
     this.#pieceStart = this.#total;
     return { text: rest, audio };
-  }
-
-  /**
-   * A barge-in: recognition starts again on a fresh stream from `from` (an absolute sample count), so the words start with the operator's and
-   * not the reply's echo before them, which the old stream may have followed instead.
-   */
-  restartFrom(from: number): void {
-    const pre = this.samples(from);
-
-    this.#stream = this.engine.stream();
-    this.events.onDropped?.();
-    this.#stream.accept(pre);
-    this.#fed = this.#total;
-    this.#text = this.#stream.text().trim();
-    this.#settled = 0;
-    this.#grewAt = this.#total;
-    this.#quietDone = false;
-    this.#audioFrom = this.#pieceStart = this.#total - pre.length;
   }
 
   /** No more audio comes for this message: the stream gives up the words it held back. `end` must follow. */
@@ -229,7 +205,6 @@ export class Transcriber {
     this.#text = '';
     this.#settled = 0;
     this.#quietDone = true;
-    this.#audioFrom = 0;
   }
 }
 

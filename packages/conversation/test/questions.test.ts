@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { answerBrief, answerMessage, answersIn, BATCH, cardLinks, carriedQuestions, cardSteps, cardUtterance, currentStep, deriveSlug, draftAnswers, moveStep, parseQuestions, pickLetter, questionBrief, questionLedger, questionLines, questionSegments, questionSpeech, resolveAnswers, sendLabel, setComment, stripQuestionMarkup, withdrawals, withoutEndingQuestions, withoutMultiAsk } from '../src/questions.js';
+import { answerBrief, answerMessage, answersIn, BATCH, cardLinks, carriedQuestions, cardSteps, cardUtterance, currentStep, deriveSlug, draftAnswers, moveStep, parseQuestions, pickLetter, questionBrief, questionLedger, questionLines, questionSegments, resolveAnswers, sendLabel, setComment, stripQuestionMarkup, withdrawals, withoutEndingQuestions, withoutMultiAsk } from '../src/questions.js';
 import type { CardLinks, LedgerItem, LinkItem, QuestionLedger, StoredAnswer } from '../src/questions.js';
 
 /** A reply's questions as a session wrote them, from test/fixtures/questions. */
@@ -14,13 +14,13 @@ const ASKED = 'Two things before I start:\n\n1. Which port?\n   - A) 8765 (recom
 const NEW = [
   'Three decisions before I do the phone layout:',
   '',
-  '1. **Persona registration.** Register a persona as soon as you save it, or only after its voice check passes? {#persona-registered}',
+  '1. **Source registration.** Register a source as soon as you save it, or only after its connection check passes? {#source-registered}',
   '   Today Save registers it at once. I keep building the phone layout whichever you pick.',
   "   - A) Register on save (recommended) — keeps today's behaviour; a broken voice shows an error the first time it speaks.",
-  '   - B) Register after the voice check — Save takes about 2 s longer.',
-  '     A new persona cannot be picked until its check plays.',
-  '2. **Phone layout:** How should the persona list look on a phone? {#phone-layout}',
-  '   - A) One card per persona -- about a day of work.',
+  '   - B) Register after the connection check — Save takes about 2 s longer.',
+  '     A new source cannot be picked until its check plays.',
+  '2. **Phone layout:** How should the source list look on a phone? {#phone-layout}',
+  '   - A) One card per source -- about a day of work.',
   '   - B) Two-column table',
   '3. **Design first?** Mock up the phone layout before I build it? {#design-first}',
   '   - A) Design with mockups first',
@@ -33,20 +33,20 @@ describe('parsing questions (PRD R103)', () => {
 
     expect(first).toEqual({
       number: 1,
-      slug: 'persona-registered',
+      slug: 'source-registered',
       written: true,
-      topic: 'Persona registration',
-      text: 'Register a persona as soon as you save it, or only after its voice check passes?',
+      topic: 'Source registration',
+      text: 'Register a source as soon as you save it, or only after its connection check passes?',
       context: 'Today Save registers it at once. I keep building the phone layout whichever you pick.',
       multi: false,
       options: [
         { letter: 'A', label: 'Register on save', description: "keeps today's behaviour; a broken voice shows an error the first time it speaks.", recommended: true, text: 'Register on save' },
-        { letter: 'B', label: 'Register after the voice check', description: 'Save takes about 2 s longer.\nA new persona cannot be picked until its check plays.', recommended: false, text: 'Register after the voice check' },
+        { letter: 'B', label: 'Register after the connection check', description: 'Save takes about 2 s longer.\nA new source cannot be picked until its check plays.', recommended: false, text: 'Register after the connection check' },
       ],
     });
     // A topic ending in ":" or "?", and an option split on " -- ".
-    expect(second).toMatchObject({ slug: 'phone-layout', topic: 'Phone layout', text: 'How should the persona list look on a phone?', context: '' });
-    expect(second!.options[0]).toMatchObject({ label: 'One card per persona', description: 'about a day of work.' });
+    expect(second).toMatchObject({ slug: 'phone-layout', topic: 'Phone layout', text: 'How should the source list look on a phone?', context: '' });
+    expect(second!.options[0]).toMatchObject({ label: 'One card per source', description: 'about a day of work.' });
     expect(second!.options[1]).toMatchObject({ label: 'Two-column table', description: '', recommended: false });
     expect(third).toMatchObject({ slug: 'design-first', topic: 'Design first?', text: 'Mock up the phone layout before I build it?' });
   });
@@ -66,8 +66,8 @@ describe('parsing questions (PRD R103)', () => {
   });
 
   it('derives a meaningful slug from the topic or the first significant words, and suffixes a slug used twice in one reply', () => {
-    expect(deriveSlug('Persona registration', 'Anything?')).toBe('persona-registration');
-    expect(deriveSlug(null, 'Should we register a persona on save?')).toBe('register-persona-save');
+    expect(deriveSlug('Source registration', 'Anything?')).toBe('source-registration');
+    expect(deriveSlug(null, 'Should we register a source on save?')).toBe('register-source-save');
     expect(deriveSlug(null, '42 is the port?')).toBe('q-42-port');
     expect(deriveSlug(null, 'Ok?')).toBe('question');
 
@@ -214,8 +214,8 @@ describe('parsing questions (PRD R103)', () => {
 
 describe('withdraw lines and the markup the views hide', () => {
   it('reads the slugs, all, and a reason inside or after the brackets, outside code', () => {
-    expect(withdrawals('Done.\n[withdraw: persona-registered, design-first]\n[withdraw: phone-layout — your message settled it]\n[withdraw: all] -- starting over\n```\n[withdraw: in-code]\n```\nSay [withdraw: inline] mid-line.')).toEqual([
-      { slugs: ['persona-registered', 'design-first'], reason: null },
+    expect(withdrawals('Done.\n[withdraw: source-registered, design-first]\n[withdraw: phone-layout — your message settled it]\n[withdraw: all] -- starting over\n```\n[withdraw: in-code]\n```\nSay [withdraw: inline] mid-line.')).toEqual([
+      { slugs: ['source-registered', 'design-first'], reason: null },
       { slugs: ['phone-layout'], reason: 'your message settled it' },
       { slugs: 'all', reason: 'starting over' },
     ]);
@@ -231,7 +231,7 @@ describe('the answer message the hub writes (design § 4)', () => {
 
   it('writes one line per answered question with its slug, its text, and the label alone', () => {
     expect(answerMessage([{ question: first!, letters: ['A'], other: '' }, { question: second!, letters: [], other: '' }, { question: third!, letters: [], other: ' only for the list,\n  not the  sheet ' }])).toBe(
-      '[answers]\n- persona-registered: Register a persona as soon as you save it, or only after its voice check passes? → A) Register on save\n- design-first: Mock up the phone layout before I build it? → Comment: only for the list, not the sheet',
+      '[answers]\n- source-registered: Register a source as soon as you save it, or only after its connection check passes? → A) Register on save\n- design-first: Mock up the phone layout before I build it? → Comment: only for the list, not the sheet',
     );
   });
 
@@ -239,8 +239,8 @@ describe('the answer message the hub writes (design § 4)', () => {
     const multi = parseQuestions('1. Where? Pick any that apply. {#where-shown}\n   - A) Web page\n   - B) Dock\n   - C) VS Code view')[0]!;
 
     expect(answerMessage([{ question: multi, letters: ['C', 'A'], other: 'and the phone' }])).toBe('[answers]\n- where-shown: Where? Pick any that apply. → A) Web page; C) VS Code view; Comment: and the phone');
-    expect(answerMessage([{ question: first!, letters: ['B'], other: ' only for new personas ' }])).toBe('[answers]\n- persona-registered: Register a persona as soon as you save it, or only after its voice check passes? → B) Register after the voice check; Comment: only for new personas');
-    expect(answerMessage([{ question: first!, letters: [], other: '', dismissed: true }])).toBe('[answers]\n- persona-registered: Register a persona as soon as you save it, or only after its voice check passes? → No answer (dismissed)');
+    expect(answerMessage([{ question: first!, letters: ['B'], other: ' only for new sources ' }])).toBe('[answers]\n- source-registered: Register a source as soon as you save it, or only after its connection check passes? → B) Register after the connection check; Comment: only for new sources');
+    expect(answerMessage([{ question: first!, letters: [], other: '', dismissed: true }])).toBe('[answers]\n- source-registered: Register a source as soon as you save it, or only after its connection check passes? → No answer (dismissed)');
     expect(answerMessage([{ question: first!, letters: [], other: '   ' }])).toBe('');
   });
 });
@@ -250,20 +250,20 @@ describe('resolving a message against the open questions (design § 4)', () => {
   const open = questions.map((question) => ({ replyId: 'r1', question }));
 
   it('reads [answers] lines by slug, an arrow in the Other text included, and a dismissal', () => {
-    const text = '[spoken] [voice] [answers]\n- persona-registered: Register a persona as soon as you save it, or only after its voice check passes? → B) Register after the voice check\n- design-first: Mock up the phone layout before I build it? → Other: only → the list; not the sheet\n- phone-layout: How should the persona list look on a phone? → No answer (dismissed)\n- unknown-slug: Gone? → A) x';
+    const text = '[voice] [answers]\n- source-registered: Register a source as soon as you save it, or only after its connection check passes? → B) Register after the connection check\n- design-first: Mock up the phone layout before I build it? → Other: only → the list; not the sheet\n- phone-layout: How should the source list look on a phone? → No answer (dismissed)\n- unknown-slug: Gone? → A) x';
 
     expect(resolveAnswers(text, open)).toEqual([
-      { replyId: 'r1', slug: 'persona-registered', letters: ['B'], other: '' },
+      { replyId: 'r1', slug: 'source-registered', letters: ['B'], other: '' },
       { replyId: 'r1', slug: 'design-first', letters: [], other: 'only → the list; not the sheet' },
       { replyId: 'r1', slug: 'phone-layout', letters: [], other: '', dismissed: true },
     ]);
   });
 
   it('reads a pick with a comment, a comment alone, and an older Other line in [answers]', () => {
-    const text = '[answers]\n- persona-registered: Register a persona as soon as you save it, or only after its voice check passes? → B) Register after the voice check; Comment: only for new ones\n- design-first: Mock up the phone layout before I build it? → Comment: list only\n- phone-layout: How should the persona list look on a phone? → A) x; Other: older form';
+    const text = '[answers]\n- source-registered: Register a source as soon as you save it, or only after its connection check passes? → B) Register after the connection check; Comment: only for new ones\n- design-first: Mock up the phone layout before I build it? → Comment: list only\n- phone-layout: How should the source list look on a phone? → A) x; Other: older form';
 
     expect(resolveAnswers(text, open)).toEqual([
-      { replyId: 'r1', slug: 'persona-registered', letters: ['B'], other: 'only for new ones' },
+      { replyId: 'r1', slug: 'source-registered', letters: ['B'], other: 'only for new ones' },
       { replyId: 'r1', slug: 'design-first', letters: [], other: 'list only' },
       { replyId: 'r1', slug: 'phone-layout', letters: ['A'], other: 'older form' },
     ]);
@@ -271,8 +271,8 @@ describe('resolving a message against the open questions (design § 4)', () => {
   });
 
   it('reads "slug B", "slug: B", several on one line, and "slug other: …"', () => {
-    expect(resolveAnswers('persona-registered B, phone-layout: a', open)).toEqual([
-      { replyId: 'r1', slug: 'persona-registered', letters: ['B'], other: '' },
+    expect(resolveAnswers('source-registered B, phone-layout: a', open)).toEqual([
+      { replyId: 'r1', slug: 'source-registered', letters: ['B'], other: '' },
       { replyId: 'r1', slug: 'phone-layout', letters: ['A'], other: '' },
     ]);
     expect(resolveAnswers('design-first other: only the list', open)).toEqual([{ replyId: 'r1', slug: 'design-first', letters: [], other: 'only the list' }]);
@@ -297,7 +297,7 @@ describe('resolving a message against the open questions (design § 4)', () => {
 
     expect(resolveAnswers('1A, 3 Other: maybe', [...older, ...open])).toEqual([
       { replyId: 'r1', slug: 'design-first', letters: [], other: 'maybe' },
-      { replyId: 'r1', slug: 'persona-registered', letters: ['A'], other: '' },
+      { replyId: 'r1', slug: 'source-registered', letters: ['A'], other: '' },
     ]);
     expect(resolveAnswers('Hold off on the voice check idea, it is flaky.', open)).toEqual([]);
     expect(resolveAnswers('anything', [])).toEqual([]);
@@ -313,14 +313,14 @@ describe('the question ledger (design § 5.2)', () => {
   it('keeps questions open across a message that answers nothing', () => {
     const ledger = questionLedger([reply('r1', NEW), message('m1', 'Hold off on the voice check idea.', { answers: [] })]);
 
-    expect(ledger.open).toEqual(['reply:r1#persona-registered', 'reply:r1#phone-layout', 'reply:r1#design-first']);
+    expect(ledger.open).toEqual(['reply:r1#source-registered', 'reply:r1#phone-layout', 'reply:r1#design-first']);
     expect(ledger.answers.size).toBe(0);
   });
 
   it('answers by the links stored on the message, which win over its text, and shows Sending while it is open', () => {
-    const ledger = questionLedger([reply('r1', NEW), message('m1', 'persona-registered A', { delivery: 'open', answers: [stored('r1', 'phone-layout', ['B'])] })]);
+    const ledger = questionLedger([reply('r1', NEW), message('m1', 'source-registered A', { delivery: 'open', answers: [stored('r1', 'phone-layout', ['B'])] })]);
 
-    expect(states(ledger)).toEqual({ 'reply:r1#persona-registered': 'open', 'reply:r1#phone-layout': 'answered', 'reply:r1#design-first': 'open' });
+    expect(states(ledger)).toEqual({ 'reply:r1#source-registered': 'open', 'reply:r1#phone-layout': 'answered', 'reply:r1#design-first': 'open' });
     expect(ledger.questions.get('reply:r1#phone-layout')!.answer).toEqual({ messageId: 'm1', letters: ['B'], other: '', via: 'card', sending: true });
     expect(ledger.answers.get('m1')!.map((one) => one.key)).toEqual(['reply:r1#phone-layout']);
   });
@@ -333,17 +333,17 @@ describe('the question ledger (design § 5.2)', () => {
   });
 
   it('resolves a message stored without links by its text, and ignores one not sent', () => {
-    const ledger = questionLedger([reply('r1', NEW), message('m0', 'design-first B', { delivery: 'not-sent' }), message('m1', 'persona-registered B, design-first A')]);
+    const ledger = questionLedger([reply('r1', NEW), message('m0', 'design-first B', { delivery: 'not-sent' }), message('m1', 'source-registered B, design-first A')]);
 
-    expect(states(ledger)).toEqual({ 'reply:r1#persona-registered': 'answered', 'reply:r1#phone-layout': 'open', 'reply:r1#design-first': 'answered' });
+    expect(states(ledger)).toEqual({ 'reply:r1#source-registered': 'answered', 'reply:r1#phone-layout': 'open', 'reply:r1#design-first': 'answered' });
     expect(ledger.questions.get('reply:r1#design-first')!.answer).toMatchObject({ messageId: 'm1', letters: ['A'], via: 'typed' });
   });
 
   it('withdraws by a withdraw line with its reason, by all, and asks nothing in an aside, a note or a withdrawn reply', () => {
-    const one = questionLedger([reply('r1', NEW), reply('r2', 'Settled.\n[withdraw: persona-registered — your message settled it]')]);
+    const one = questionLedger([reply('r1', NEW), reply('r2', 'Settled.\n[withdraw: source-registered — your message settled it]')]);
 
-    expect(states(one)['reply:r1#persona-registered']).toBe('withdrawn');
-    expect(one.questions.get('reply:r1#persona-registered')!.reason).toBe('your message settled it');
+    expect(states(one)['reply:r1#source-registered']).toBe('withdrawn');
+    expect(one.questions.get('reply:r1#source-registered')!.reason).toBe('your message settled it');
     expect(one.open).toHaveLength(2);
     expect(questionLedger([reply('r1', NEW), reply('r2', '[withdraw: all]')]).open).toEqual([]);
     expect(questionLedger([reply('r1', NEW, { kind: 'aside' }), reply('r2', NEW, { kind: 'note' }), reply('r3', NEW, { withdrawn: true })]).cards.size).toBe(0);
@@ -364,15 +364,15 @@ describe('the question ledger (design § 5.2)', () => {
   });
 
   it('carries a rewritten reply\'s questions over by slug, as they stood, and withdraws the ones the rewrite no longer asks', () => {
-    const rewrite = '1. **Phone layout:** How should it look? {#phone-layout}\n   - A) Cards\n   - B) Table\n2. **Persona registration.** Register on save? {#persona-registered}\n   - A) Yes, on save\n   - B) After the check';
-    const ledger = questionLedger([reply('r1', NEW, { rewrittenBy: 'r2' }), message('m1', 'x', { answers: [stored('r1', 'persona-registered', ['B'])] }), reply('r2', rewrite)]);
+    const rewrite = '1. **Phone layout:** How should it look? {#phone-layout}\n   - A) Cards\n   - B) Table\n2. **Source registration.** Register on save? {#source-registered}\n   - A) Yes, on save\n   - B) After the check';
+    const ledger = questionLedger([reply('r1', NEW, { rewrittenBy: 'r2' }), message('m1', 'x', { answers: [stored('r1', 'source-registered', ['B'])] }), reply('r2', rewrite)]);
 
     expect(states(ledger)).toEqual({
-      'reply:r1#persona-registered': 'answered',
+      'reply:r1#source-registered': 'answered',
       'reply:r1#phone-layout': 'replaced',
       'reply:r1#design-first': 'withdrawn',
       'reply:r2#phone-layout': 'open',
-      'reply:r2#persona-registered': 'answered',
+      'reply:r2#source-registered': 'answered',
     });
     expect(ledger.open).toEqual(['reply:r2#phone-layout']);
   });
@@ -380,7 +380,7 @@ describe('the question ledger (design § 5.2)', () => {
   it('dismisses the questions the operator dismissed, and records a dismissal an answer message reports', () => {
     expect(states(questionLedger([reply('r1', NEW)], { dismissed: ['reply:r1#phone-layout'] }))['reply:r1#phone-layout']).toBe('dismissed');
 
-    const told = questionLedger([reply('r1', NEW), message('m1', '[answers]', { answers: [stored('r1', 'persona-registered', ['A']), stored('r1', 'phone-layout', [], '', { dismissed: true })] })]);
+    const told = questionLedger([reply('r1', NEW), message('m1', '[answers]', { answers: [stored('r1', 'source-registered', ['A']), stored('r1', 'phone-layout', [], '', { dismissed: true })] })]);
 
     expect(states(told)['reply:r1#phone-layout']).toBe('dismissed');
     expect(told.questions.get('reply:r1#phone-layout')!.answer?.messageId).toBe('m1');
@@ -431,7 +431,7 @@ describe('questions carried past retention (PRD R103)', () => {
   // Each item at its index, so a dismissal placed after an item and the carried questions line up with the whole conversation.
   const items: LedgerItem[] = [
     reply('r1', NEW),
-    message('m1', '[answers]', { answers: [stored('r1', 'persona-registered', ['A'])] }),
+    message('m1', '[answers]', { answers: [stored('r1', 'source-registered', ['A'])] }),
     reply('r2', 'Settled.\n[withdraw: phone-layout — not needed]'),
     reply('r3', '1. Design first, really? {#design-first}\n   - A) Yes\n   - B) No\n2. Which port? {#port-choice}\n   - A) 1\n   - B) 2'),
     message('m2', 'port-choice B'),
@@ -526,15 +526,15 @@ describe('a card\'s draft and stepper (design § 6)', () => {
   const card = ledger.cards.get('reply:r1')!;
 
   it('starts at the first question, picks a single option and stays on it, drops it when picked again unless told not to', () => {
-    expect(currentStep(card, undefined)!.question.slug).toBe('persona-registered');
+    expect(currentStep(card, undefined)!.question.slug).toBe('source-registered');
 
-    const first = pickLetter(card, undefined, 'persona-registered', 'A');
+    const first = pickLetter(card, undefined, 'source-registered', 'A');
 
-    expect(first).toEqual({ step: 'persona-registered', picks: { 'persona-registered': { letters: ['A'], other: null } } });
-    expect(currentStep(card, first)!.question.slug).toBe('persona-registered');
-    expect(pickLetter(card, first, 'persona-registered', 'B').picks['persona-registered']!.letters).toEqual(['B']);
-    expect(pickLetter(card, first, 'persona-registered', 'A').picks['persona-registered']!.letters).toEqual([]);
-    expect(pickLetter(card, first, 'persona-registered', 'A', false).picks['persona-registered']!.letters).toEqual(['A']);
+    expect(first).toEqual({ step: 'source-registered', picks: { 'source-registered': { letters: ['A'], other: null } } });
+    expect(currentStep(card, first)!.question.slug).toBe('source-registered');
+    expect(pickLetter(card, first, 'source-registered', 'B').picks['source-registered']!.letters).toEqual(['B']);
+    expect(pickLetter(card, first, 'source-registered', 'A').picks['source-registered']!.letters).toEqual([]);
+    expect(pickLetter(card, first, 'source-registered', 'A', false).picks['source-registered']!.letters).toEqual(['A']);
     // A letter the question does not offer changes nothing.
     expect(pickLetter(card, first, 'phone-layout', 'D')).toBe(first);
   });
@@ -549,15 +549,15 @@ describe('a card\'s draft and stepper (design § 6)', () => {
     expect(draftAnswers(card, pickLetter(card, commented, 'phone-layout', 'A')).map(({ one }) => one.question.slug)).toEqual(['phone-layout']);
     expect(setComment(card, picked, 'phone-layout', '').picks['phone-layout']).toEqual({ letters: ['A'], other: '' });
     expect(moveStep(card, picked, 'next').step).toBe('design-first');
-    expect(moveStep(card, picked, 'back').step).toBe('persona-registered');
-    expect(moveStep(card, { step: 'persona-registered', picks: {} }, 'back').step).toBe('persona-registered');
+    expect(moveStep(card, picked, 'back').step).toBe('source-registered');
+    expect(moveStep(card, { step: 'source-registered', picks: {} }, 'back').step).toBe('source-registered');
     expect(moveStep(card, undefined, 'design-first').step).toBe('design-first');
   });
 
   it('sends only the answered questions, and labels Send for one, all and some', () => {
-    const draft = { step: 'design-first', picks: { 'persona-registered': { letters: ['A'], other: null }, 'design-first': { letters: [], other: 'list only' }, 'phone-layout': { letters: [], other: '  ' } } };
+    const draft = { step: 'design-first', picks: { 'source-registered': { letters: ['A'], other: null }, 'design-first': { letters: [], other: 'list only' }, 'phone-layout': { letters: [], other: '  ' } } };
 
-    expect(draftAnswers(card, draft).map(({ one }) => one.question.slug)).toEqual(['persona-registered', 'design-first']);
+    expect(draftAnswers(card, draft).map(({ one }) => one.question.slug)).toEqual(['source-registered', 'design-first']);
     expect(sendLabel(1, 1)).toBe('Send answer');
     expect(sendLabel(3, 3)).toBe('Send 3 answers');
     expect(sendLabel(2, 3)).toBe('Send 2 of 3');
@@ -572,27 +572,7 @@ describe('a card\'s draft and stepper (design § 6)', () => {
   });
 });
 
-describe('voice (design § 7)', () => {
-  it('reads the current question with its place, topic, context and options, and no slug or Markdown', () => {
-    const question = parseQuestions(NEW)[0]!;
-
-    expect(questionSpeech(question, 1, 3)).toBe(
-      "Question 1 of 3. Persona registration. Register a persona as soon as you save it, or only after its voice check passes? Today Save registers it at once. I keep building the phone layout whichever you pick. A: Register on save, recommended: keeps today's behaviour; a broken voice shows an error the first time it speaks. B: Register after the voice check: Save takes about 2 s longer. A new persona cannot be picked until its check plays. Or say Comment and your words.",
-    );
-    // A list item, or a paragraph, is a sentence of its own, without its marker.
-    expect(questionSpeech(parseQuestions(fixture('settings-rest.md'))[0]!, 1, 1)).toBe(
-      "Other four. Accept the plan's recommendations on the other four decisions? They are: spoken alerts on the Speaking page, with a link from Alerts and display. Collapse details moved to Alerts and display. two pitch-tuning values only in the settings file. no sidebar search for now. A: Accept all four, recommended: I start building after these answers. B: Go through them: I'll ask each one separately. Or say Comment and your words.",
-    );
-    expect(questionSpeech(parseQuestions('1. Which? {#which-one}\n   Two steps:\n   1. build,\n   2. ship\n\n   Then I stop\n   for the day.\n   - A) Go — both steps:\n     - build\n     - ship\n   - B) Wait')[0]!, 1, 1)).toBe(
-      'Which? Two steps: build. ship. Then I stop for the day. A: Go: both steps: build. ship. B: Wait. Or say Comment and your words.',
-    );
-    expect(questionSpeech(parseQuestions('1. **Port** in use? {#port-choice}\n   - A) `8765`\n   - B) 8799')[0]!, 1, 1)).toBe('Port in use? A: 8765. B: 8799. Or say Comment and your words.');
-    // A multi-choice question says so, once.
-    expect(questionSpeech(parseQuestions('1. Where? {#where-shown}\n   Pick any number.\n   - A) Web page\n   - B) Dock')[0]!, 1, 1)).toBe('Where? Pick any number. Select all that apply. A: Web page. B: Dock. Or say Comment and your words.');
-    expect(questionSpeech(parseQuestions('1. Where should it show? Select all that apply. {#where-shown}\n   - A) Web page\n   - B) Dock')[0]!, 1, 1)).toBe('Where should it show? Select all that apply. A: Web page. B: Dock. Or say Comment and your words.');
-    expect(questionSpeech(parseQuestions('1. Where should it show? {#where-shown}\n   Any that apply.\n   - A) Web page\n   - B) Dock')[0]!, 1, 1)).toBe('Where should it show? Any that apply. Select all that apply. A: Web page. B: Dock. Or say Comment and your words.');
-  });
-
+describe('dictation (design § 7)', () => {
   it('reads the card grammar from a whole utterance, homophones included, and nothing else', () => {
     expect(['B', 'bee', 'Be.', 'option C', 'see', 'sea', 'dee', 'ay', 'eh', 'B please'].map(cardUtterance)).toEqual([
       { type: 'pick', letter: 'B' },
@@ -611,7 +591,8 @@ describe('voice (design § 7)', () => {
     expect(cardUtterance('Comment, only the list.')).toEqual({ type: 'comment', text: 'only the list' });
     expect(cardUtterance('Other, only the list.')).toEqual({ type: 'comment', text: 'only the list' });
     expect(cardUtterance('comment')).toEqual({ type: 'comment', text: '' });
-    expect(['back', 'Next.', 'skip', 'repeat', 'send', 'send them'].map((one) => cardUtterance(one)?.type)).toEqual(['back', 'next', 'next', 'repeat', 'send', 'send']);
+    expect(['back', 'Next.', 'skip', 'send', 'send them'].map((one) => cardUtterance(one)?.type)).toEqual(['back', 'next', 'next', 'send', 'send']);
+    expect(cardUtterance('repeat')).toBeNull();
     expect(['fix the login flow', 'B and C', 'be careful', 'otherwise fine', ''].map(cardUtterance)).toEqual([null, null, null, null, null]);
   });
 });

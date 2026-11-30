@@ -16,10 +16,10 @@ describe('ConversationLog native entries', () => {
     expect(store.message('client-1')).toMatchObject({delivery:'sent',error:null,transcriptUuid:'native-1',provisional:false,at:2});
     const reopened = new ConversationLog('s1',1,deps);
     reopened.message('native-1','hello',2,'client-1');
-    reopened.reply('reply-1','[speak]Hello.[/speak]\n[state]\nReady.',4);
-    reopened.reply('reply-1','[speak]Hello.[/speak]\n[state]\nReady.',4);
+    reopened.reply('reply-1','Hello.\n[state]\nReady.',4);
+    reopened.reply('reply-1','Hello.\n[state]\nReady.',4);
     expect(store.conversation('s1',null,100).items).toHaveLength(3);
-    expect(store.latestReplies('s1',10)[0]).toMatchObject({opening:'Hello.',speak:'Hello.',source:'transcript',transcriptUuid:'reply-1'});
+    expect(store.latestReplies('s1',10)[0]).toMatchObject({opening:'Hello.',primaryResponse:'Hello.',source:'transcript',transcriptUuid:'reply-1'});
     expect(store.states('s1',null,100).states.map(s=>s.headline)).toEqual(['Ready.']);
     store.close();
   });

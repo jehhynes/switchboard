@@ -9,7 +9,7 @@ export type FieldKind = 'text' | 'integer' | 'number' | 'boolean' | 'select' | '
 export interface FieldOption {
   value: string;
   label: string;
-  /** A tooltip, such as a persona's ID beside its name. */
+  /** A tooltip. */
   title?: string;
 }
 
@@ -29,8 +29,6 @@ export interface Field {
   hint?: string;
   unit?: string;
   required?: boolean;
-  /** For a select, the choice shown while the value is not a string, such as a number or null. */
-  invalidChoice?: string;
   options?: readonly FieldOption[];
   fallback?: boolean;
   listDefault?: readonly string[];
@@ -46,13 +44,9 @@ export interface Section {
   fields: readonly Field[];
   advanced?: boolean;
   summary?: string;
-  block?: 'devices' | 'file' | 'enroll' | 'used-by' | 'speak-replies';
-  /** For a persona's Used by, the playbooks that take it. */
-  usedBy?: string[];
+  block?: 'devices' | 'file' | 'enroll';
   /** Whether its settings do nothing while the voice is off, so it is dimmed then. */
   needsVoice?: boolean;
-  /** A line in its card that leads to another page, such as Spoken replies for the spoken alerts. */
-  link?: { text: string; label: string; page: string };
 }
 
 /** settings.json as the hub read it: its value, or null and the error when it is not valid JSON. */
@@ -120,61 +114,24 @@ export const json = (value: Json | undefined): string => (value === undefined ? 
 
 export const SEGMENT = /^[a-z0-9][a-z0-9-]*$/;
 
-const ASSIGNMENTS = 'voice.playbookPersonas.';
-
-/** A path's segments; a `voice.playbookPersonas` key is a playbook name, which may hold a dot, so it stays one segment. */
-function segments(path: string): string[] {
-  return path.startsWith(ASSIGNMENTS) && path.length > ASSIGNMENTS.length ? ['voice', 'playbookPersonas', path.slice(ASSIGNMENTS.length)] : path.split('.');
-}
-
-/** A path segment's key and, for a list entry such as `personas[0]`, its index. */
-function step(segment: string): { key: string; index: number | null } {
-  const match = /^(.+)\[(\d+)\]$/.exec(segment);
-
-  return match === null ? { key: segment, index: null } : { key: match[1]!, index: Number(match[2]) };
-}
-
-/** The value at a dotted path, whose segments may index a list, as in `voice.personas[0].name`; undefined when any part is missing. */
+/** The value at a dotted path; undefined when any part is missing. */
 export function getAt(root: Json | undefined, path: string): Json | undefined {
   let node: Json | undefined = root;
 
-  for (const segment of segments(path)) {
-    const { key, index } = step(segment);
-
+  for (const key of path.split('.')) {
     node = isObject(node) && Object.hasOwn(node, key) ? node[key] : undefined;
-
-    if (index !== null) {
-      node = Array.isArray(node) && index < node.length ? node[index] : undefined;
-    }
   }
 
   return node;
 }
 
-/**
- * A copy of `root` with `path` set, or removed when `value` is undefined; intermediate objects are created. A list entry on the path, as in
- * `voice.personas[0].name`, must exist and, when not last, be an object; otherwise nothing changes.
- */
+/** A copy of `root` with `path` set, or removed when `value` is undefined; intermediate objects are created. */
 export function setAt(root: JsonObject, path: string, value: Json | undefined): JsonObject {
   const copy = clone(root);
-  const keys = segments(path);
+  const keys = path.split('.');
   let parent: JsonObject = copy;
 
-  for (const segment of keys.slice(0, -1)) {
-    const { key, index } = step(segment);
-
-    if (index !== null) {
-      const list = parent[key];
-      const entry = Array.isArray(list) && index < list.length ? list[index] : undefined;
-
-      if (!isObject(entry)) {
-        return clone(root);
-      }
-
-      parent = entry;
-      continue;
-    }
-
+  for (const key of keys.slice(0, -1)) {
     const child = parent[key];
 
     if (isObject(child)) {
@@ -187,23 +144,7 @@ export function setAt(root: JsonObject, path: string, value: Json | undefined): 
     }
   }
 
-  const { key: last, index } = step(keys[keys.length - 1]!);
-
-  if (index !== null) {
-    const list = parent[last];
-
-    if (!Array.isArray(list) || index >= list.length) {
-      return clone(root);
-    }
-
-    if (value === undefined) {
-      list.splice(index, 1);
-    } else {
-      list[index] = clone(value);
-    }
-
-    return copy;
-  }
+  const last = keys[keys.length - 1]!;
 
   if (value === undefined) {
     delete parent[last];
@@ -251,15 +192,13 @@ export const providerName = (provider: string): string => (provider === 'claude'
 export const HOME = 'sessions';
 
 /** The settings pages of no list, each with its title, the line under it, and its sections. */
-const PAGES: Readonly<Record<string, { title: string; lede: string; experimental?: string; sections: (state: EditorState) => Section[]; needsVoice?: boolean }>> = {
+const PAGES: Readonly<Record<string, { title: string; lede: string; sections: (state: EditorState) => Section[]; needsVoice?: boolean }>> = {
   sessions: { title: 'Sessions', lede: 'How playbook and ad-hoc sessions run. A playbook can set its own agent, model and permission mode.', sections: (state) => sessionsFields(state) },
   triage: { title: 'Triage', lede: 'How Switchboard chooses a playbook for each new ticket.', sections: () => triageFields() },
   display: { title: 'Alerts and display', lede: 'How the pages tell you that work needs you, and how they show conversations and diffs.', sections: () => displayFields() },
   devices: { title: 'Devices', lede: 'Phones and other computers that open this page through your tailnet.', sections: () => devicesFields() },
   advanced: { title: 'Advanced', lede: 'Experiments, the programs Switchboard runs, and where settings.json is.', sections: () => advancedFields() },
-  'spoken-replies': { title: 'Spoken replies', lede: 'Switchboard speaks replies and alerts to you.', experimental: 'Spoken replies may be unreliable. Replies are spoken only while Speak replies is on; spoken alerts have their own switch below.', sections: (state) => spokenRepliesFields(state) },
   dictation: { title: 'Dictation', lede: 'You speak to Switchboard: the microphone, dictation and your voice.', sections: () => dictationFields(), needsVoice: true },
-  personas: { title: 'Personas', lede: 'The persona each playbook’s sessions take.', sections: (state) => personasFields(state), needsVoice: true },
 };
 
 export class EditorState {
@@ -303,62 +242,6 @@ export class EditorState {
   /** The playbooks of a namespace, sorted. */
   namespacePlaybooks(space: string): string[] {
     return this.playbookNames.filter((name) => name.split(':')[0] === space);
-  }
-
-  /** The ID typed on the New persona page, and whether Create was pressed, so an empty ID shows its error. */
-  newPersona = { name: '', touched: false };
-
-  /** The entries of `voice.personas` in the settings being edited, or none when it is not a list. */
-  get personas(): Json[] {
-    const list = getAt(this.value ?? undefined, 'voice.personas');
-
-    return Array.isArray(list) ? list : [];
-  }
-
-  /** The roster's persona IDs, in roster order; an entry with no ID is left out. */
-  get personaIds(): string[] {
-    return this.personas.map(personaIdOf).filter((id): id is string => id !== null);
-  }
-
-  /** The name of the first persona with an ID, or the ID when it has none. */
-  personaName(id: string): string {
-    return personaNameOf(this.personas.find((persona) => personaIdOf(persona) === id)) ?? id;
-  }
-
-  /** A persona entry's navigation label: its name, else its ID, else its place in the roster. */
-  personaLabel(index: number): string {
-    const persona = this.personas[index];
-
-    return personaNameOf(persona) ?? personaIdOf(persona) ?? `Persona ${index + 1}`;
-  }
-
-  /** A persona entry's ID, or null when it has none. */
-  personaId(index: number): string | null {
-    return personaIdOf(this.personas[index]);
-  }
-
-  /** Why the new persona's ID cannot be used, or null. */
-  get newPersonaError(): string | null {
-    const id = this.newPersona.name.trim();
-
-    if (!SEGMENT.test(id)) {
-      return 'The ID must be lowercase letters, digits and hyphens.';
-    }
-
-    const voice = this.value?.['voice'];
-
-    if (this.value === null || (voice !== undefined && !isObject(voice)) || (isObject(voice) && voice['personas'] !== undefined && !Array.isArray(voice['personas']))) {
-      return 'settings.json must hold a voice object with a personas list.';
-    }
-
-    return this.personaIds.includes(id) ? `A persona with the ID ${id} already exists.` : null;
-  }
-
-  /** The index of the persona page shown, or null on any other page. */
-  personaPage(): number | null {
-    const match = /^persona:(\d+)$/.exec(this.page);
-
-    return match === null ? null : Number(match[1]);
   }
 
   /** The name typed on the New schedule page, and whether Create was pressed, so an empty name shows its error. */
@@ -524,20 +407,11 @@ export class EditorState {
   /** Takes the file read again. A draft that matches the old or the new file holds no edit and is dropped; any other draft is kept, so no edit is lost. */
   refresh(config: EditorConfig): void {
     const unchanged = !this.dirty;
-    const persona = this.personaPage();
-    const id = persona === null ? null : this.personaId(persona);
 
     this.config = config;
 
     if (unchanged || !this.dirty) {
       this.dropDraft();
-    }
-
-    // A persona page is kept by its place in the roster, so a read that moved the persona finds it again by ID, or goes back to Voice.
-    if (persona !== null && (persona >= this.personas.length || this.personaId(persona) !== id)) {
-      const moved = id === null ? -1 : this.personas.findIndex((entry) => personaIdOf(entry) === id);
-
-      this.page = moved >= 0 ? `persona:${moved}` : 'personas';
     }
   }
 
@@ -547,116 +421,20 @@ export class EditorState {
   }
 }
 
-function personaIdOf(persona: Json | undefined): string | null {
-  const id = isObject(persona) ? persona['id'] : undefined;
-
-  return typeof id === 'string' && id !== '' ? id : null;
-}
-
-function personaNameOf(persona: Json | undefined): string | null {
-  const name = isObject(persona) ? persona['name'] : undefined;
-
-  return typeof name === 'string' && name.trim() !== '' ? name.trim() : null;
-}
-
-/** The voices of OpenAI's realtime speech, as core's `TTS_VOICES` lists them. */
-export const TTS_VOICES = ['marin', 'cedar', 'alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse'];
-
-/** The speaking styles, as core's `SPEECH_STYLES` lists them. */
-export const SPEECH_STYLES = ['none', 'pair', 'upbeat', 'deadpan', 'expressive'];
-
-/** The choices of `voice.duplex.local` and `voice.duplex.remote`, as core's `DUPLEX_MODES` lists them. */
-const DUPLEX_MODES: FieldOption[] = [
-  { value: 'auto', label: 'Auto' },
-  { value: 'full', label: 'Keep dictation on' },
-  { value: 'half', label: 'Pause dictation' },
-];
-
-const DUPLEX_INFO = 'Whether you can stop a spoken reply by speaking over it. Auto keeps dictation on while Switchboard speaks when the mic cancels echo; otherwise it pauses dictation while Switchboard speaks, until it finds its speech does not reach the mic, as with headphones.';
-
-const capitalized = (text: string): string => (text === '' ? text : text[0]!.toUpperCase() + text.slice(1));
-
-const choices = (values: readonly string[]): FieldOption[] => values.map((value) => ({ value, label: capitalized(value) }));
-
-/** A string setting, or `fallback` when it is absent or empty. */
-function stringSetting(state: EditorState, path: string, fallback: string): string {
-  const value = getAt(state.value ?? undefined, path);
-
-  return typeof value === 'string' && value !== '' ? value : fallback;
-}
-
-/** The roster's personas as choices: each persona with an ID, by its name and ID, in roster order. */
-export function personaOptions(state: EditorState): FieldOption[] {
-  return [...new Set(state.personaIds)].map((id) => ({ value: id, label: state.personaName(id), title: id }));
-}
-
-/** The choice that stands for a value that is not a string; a colon keeps it apart from any persona ID (`SEGMENT`). */
-const INVALID_CHOICE = ':invalid';
-
-/** Whether an error names exactly `playbook`'s persona assignment, not one whose playbook name merely starts with it. */
-const assignmentError = (error: string, playbook: string): boolean => error.startsWith(`${ASSIGNMENTS}${playbook} `) || error.startsWith(`${ASSIGNMENTS}${playbook}: `);
-
 /** Whether the voice process is off (`voice.enabled`), so the pages that need it say so and dim what it governs. */
 export const voiceOff = (state: EditorState): boolean => getAt(state.value ?? undefined, 'voice.enabled') !== true;
 
-/** A playbook's persona select (`voice.playbookPersonas`): None, which removes the assignment, and the roster's personas. */
-export function personaField(state: EditorState, playbook: string, label: string, help = ''): Field {
-  const path = `voice.playbookPersonas.${playbook}`;
-  const current = getAt(state.value ?? undefined, path);
-  // A value that is not an ID shows as itself, under a value no ID can take, so None or a persona is a change that replaces it.
-  const invalid = current === undefined || typeof current === 'string' ? [] : [{ value: INVALID_CHOICE, label: `${JSON.stringify(current)} (invalid)` }];
-
-  return { path, label, kind: 'select', help, options: [...withCurrent([{ value: '', label: 'None' }, ...personaOptions(state)], current), ...invalid], ...(invalid.length === 0 ? {} : { invalidChoice: INVALID_CHOICE }) };
-}
-
 /**
- * The Spoken replies page (PRD R105): the voice process's switch and the speaker, Speak replies and how replies are read, and the spoken alerts,
- * which need the voice on. Needs-you sound is on Alerts and display, since the page and system notifications play it too.
- */
-export function spokenRepliesFields(state: EditorState): Section[] {
-  const value = state.value ?? undefined;
-
-  return [
-    {
-      heading: 'Voice',
-      fields: [
-        { path: 'voice.enabled', label: 'Use voice', kind: 'boolean', help: 'Starts the voice process, for spoken replies and dictation. When off, Switchboard neither speaks nor takes dictation, and no session gets a persona.', fallback: false },
-        { path: 'voice.outputDevice', label: 'Speaker', kind: 'text', help: 'Part of the playback device’s name, such as Speakers.', hint: 'System default' },
-      ],
-    },
-    {
-      heading: 'Replies',
-      block: 'speak-replies',
-      fields: [
-        { path: 'voice.voice', label: 'Voice', kind: 'select', help: 'Used when no persona applies. OpenAI recommends Marin and Cedar.', placeholder: 'marin', options: withCurrent(choices(TTS_VOICES), getAt(value, 'voice.voice')) },
-        { path: 'voice.style', label: 'Style', kind: 'select', help: 'Used when no persona applies, unless Expressive delivery is on.', placeholder: 'none', options: withCurrent(choices(SPEECH_STYLES), getAt(value, 'voice.style')) },
-        { path: 'voice.speed', label: 'Speed', kind: 'number', help: '0.25 to 1.5; 1 is the voice’s own pace.', placeholder: '1' },
-        { path: 'voice.expressive', label: 'Expressive delivery', kind: 'boolean', help: 'Switchboard asks for a tone with each spoken reply, and speaks the reply in that tone instead of the style.', fallback: false },
-        { path: 'voice.awayMinutes', label: 'Stop speaking when you are away for', kind: 'integer', help: '1 to 1440. You are away while the focus is outside every Switchboard window.', placeholder: '2', unit: 'min' },
-      ],
-    },
-    {
-      heading: 'Spoken alerts',
-      needsVoice: true,
-      fields: [
-        { path: 'voice.spokenAlerts', label: 'Spoken alerts', kind: 'boolean', help: 'Switchboard says when another session finishes or waits on you, as in “Hey Alex? Tinker finished Fix the badge.”, and speaks its reply if you answer “yes”.', fallback: true },
-        { path: 'voice.operatorName', label: 'Your name', kind: 'text', help: 'What alerts call you. Empty says only “Hey?”.', hint: 'No name' },
-        { path: 'voice.alertOn.finished', label: 'A turn finishes', kind: 'boolean', help: '', fallback: true, group: 'Alert when' },
-        { path: 'voice.alertOn.question', label: 'A question', kind: 'boolean', help: '', fallback: true, group: 'Alert when' },
-        { path: 'voice.alertOn.permission', label: 'A permission prompt', kind: 'boolean', help: '', fallback: true, group: 'Alert when' },
-        { path: 'voice.alertAnswerSeconds', label: 'Answer window', kind: 'integer', help: '3 to 60. How long Switchboard waits for your answer by voice after a spoken alert; the mic must be on.', placeholder: '10', unit: 's' },
-      ],
-    },
-  ];
-}
-
-/**
- * The Dictation page (architecture.md § Dictation, § Voice check and barge-in): the microphone with the voice enrolment, dictation, talking
- * over replies, holding dictation while someone else speaks, and under Advanced the voice match threshold. The pitch check's two factors are
+ * The Dictation page (architecture.md § Dictation, § Voice check): the voice process's switch, the microphone with the voice enrolment,
+ * dictation, holding dictation while someone else speaks, and under Advanced the voice match threshold. The pitch check's two factors are
  * settings.json only (operator decision 2026-11-25).
  */
 export function dictationFields(): Section[] {
   return [
+    {
+      heading: 'Voice',
+      fields: [{ path: 'voice.enabled', label: 'Use voice', kind: 'boolean', help: 'Starts the voice process, for dictation. When off, Switchboard takes no dictation.', fallback: false }],
+    },
     { heading: 'Microphone', block: 'enroll', needsVoice: true, fields: [{ path: 'voice.inputDevice', label: 'Microphone', kind: 'text', help: 'Part of the capture device’s name, such as Headset.', hint: 'System default' }] },
     {
       heading: 'Dictation',
@@ -664,15 +442,7 @@ export function dictationFields(): Section[] {
       fields: [
         { path: 'voice.endPauseMs', label: 'End of message after', kind: 'integer', help: '500 to 20000. A pause this long sends what you said; shorter when the words look finished.', placeholder: '3000', unit: 'ms' },
         { path: 'voice.micIdleMinutes', label: 'Stop dictation after', kind: 'integer', help: '0 to 1440 minutes in which the mic picks up no speech; 0 never stops.', placeholder: '10', unit: 'min' },
-      ],
-    },
-    {
-      heading: 'When you speak over a spoken reply',
-      needsVoice: true,
-      fields: [
-        { path: 'voice.duplex.local', label: 'On this computer', kind: 'select', help: DUPLEX_INFO, placeholder: 'auto', options: DUPLEX_MODES },
-        { path: 'voice.duplex.remote', label: 'Over Remote Desktop', kind: 'select', help: 'While Switchboard runs in a Remote Desktop session.', placeholder: 'auto', options: DUPLEX_MODES },
-        { path: 'voice.halfDuplexTailMs', label: 'Resume dictation after', kind: 'integer', help: '0 to 5000, once a spoken reply that paused dictation ends.', placeholder: '800', unit: 'ms' },
+        { path: 'voice.awayMinutes', label: 'Release the voice when you are away for', kind: 'integer', help: '1 to 1440. You are away while the focus is outside every Switchboard window.', placeholder: '2', unit: 'min' },
       ],
     },
     {
@@ -692,57 +462,7 @@ export function dictationFields(): Section[] {
   ];
 }
 
-/**
- * The Personas page (PRD R106): a persona select for each task playbook, by namespace (`voice.playbookPersonas`), and the assignments whose
- * playbook no longer exists, marked missing; None removes an assignment. A playbook's own page edits the same key.
- */
-export function personasFields(state: EditorState): Section[] {
-  const map = getAt(state.value ?? undefined, 'voice.playbookPersonas');
-  const assigned = isObject(map) ? Object.keys(map) : [];
-  const tasks = state.playbookNames.filter((name) => state.playbookValue(name)?.kind === 'task');
-  const sections: Section[] = state.namespaces
-    .map((space) => ({ heading: space, needsVoice: true, fields: tasks.filter((name) => name.split(':')[0] === space).map((name) => personaField(state, name, name.slice(name.indexOf(':') + 1))) }))
-    .filter((section) => section.fields.length > 0);
-  const missing = assigned.filter((name) => !tasks.includes(name));
-
-  if (missing.length > 0) {
-    sections.push({ heading: 'Missing playbooks', needsVoice: true, fields: missing.map((name) => personaField(state, name, `${name} (missing)`, 'This playbook is not in settings.json, or is not a task playbook. Choose None to remove its persona.')) });
-  }
-
-  return sections;
-}
-
-/** A persona's fields (PRD R106); its ID is set by New persona and not edited, because sessions and assignments store it. */
-export function personaFields(state: EditorState, index: number): Section[] {
-  const path = `voice.personas[${index}]`;
-  const value = state.value ?? undefined;
-
-  if (!isObject(getAt(value, path))) {
-    return [];
-  }
-
-  const voice = stringSetting(state, 'voice.voice', 'marin');
-  const style = stringSetting(state, 'voice.style', 'none');
-
-  const id = personaIdOf(getAt(value, path));
-  const map = getAt(value, 'voice.playbookPersonas');
-  const usedBy = id === null || !isObject(map) ? [] : Object.keys(map).filter((playbook) => map[playbook] === id);
-
-  return [
-    {
-      heading: '',
-      fields: [
-        { path: `${path}.name`, label: 'Name', kind: 'text', help: '1 to 40 characters, said in spoken alerts.' },
-        { path: `${path}.voice`, label: 'Voice', kind: 'select', help: '', options: withCurrent([{ value: '', label: `From Spoken replies: ${capitalized(voice)}` }, ...choices(TTS_VOICES)], getAt(value, `${path}.voice`)) },
-        { path: `${path}.style`, label: 'Style', kind: 'select', help: '', options: withCurrent([{ value: '', label: `From Spoken replies: ${capitalized(style)}` }, ...choices(SPEECH_STYLES)], getAt(value, `${path}.style`)) },
-        { path: `${path}.personality`, label: 'Personality', kind: 'prompt', help: 'At most 600 characters. How its spoken replies sound; it never changes how its sessions work.' },
-      ],
-    },
-    { heading: 'Used by', block: 'used-by', usedBy, fields: [] },
-  ];
-}
-
-/** Voiceprint enrolment as the hub reports it (architecture.md § Voice check and barge-in). */
+/** Voiceprint enrolment as the hub reports it (architecture.md § Voice check). */
 export interface Enrollment {
   state: string;
   endsAt: number | null;
@@ -766,7 +486,7 @@ export function parseEnrollment(value: unknown): Enrollment | null {
 export const ENROLL_SENTENCES = [
   'Switchboard listens for my voice, so that only what I say reaches my sessions.',
   'I usually ask for a review, a fix or a status update, and sometimes I think out loud.',
-  'When a reply is spoken and I start speaking over it, the reply should stop.',
+  'When someone else talks in the room, my dictation should wait for me.',
   'The quick brown fox jumps over the lazy dog, and five boxing wizards jump quickly.',
   'Now keep speaking about anything, in your usual voice, until the minute is up.',
 ];
@@ -779,8 +499,8 @@ export function enrollmentRow(enrollment: Enrollment | null, error: string | nul
   const when = enrollment?.enrolledAt === null || enrollment?.enrolledAt === undefined ? null : new Date(enrollment.enrolledAt);
   const enrolled =
     when !== null && !Number.isNaN(when.getTime())
-      ? `Enrolled ${timeAt(when.getTime(), Date.now())}. Dictated speech that does not match it is dropped, and when you speak over a spoken reply while dictation is on, the reply stops.`
-      : 'Not enrolled. Until you enrol, every dictated piece passes the voice check, and when you speak over a spoken reply while dictation is on, the reply stops only on two words that are not the reply’s.';
+      ? `Enrolled ${timeAt(when.getTime(), Date.now())}. Dictated speech that does not match it is dropped.`
+      : 'Not enrolled. Until you enrol, every dictated piece passes the voice check.';
   const status =
     enrollment === null
       ? 'Reading whether your voice is enrolled…'
@@ -1296,7 +1016,6 @@ export function displayFields(): Section[] {
   return [
     {
       heading: 'Notifications',
-      link: { text: 'Spoken alerts are on Spoken replies.', label: 'Open Spoken replies', page: 'spoken-replies' },
       fields: [
         {
           path: 'alerts.surface',
@@ -1310,13 +1029,13 @@ export function displayFields(): Section[] {
             { value: 'system', label: 'Notifications only' },
           ],
         },
-        { path: 'voice.needsYouSound', label: 'Needs-you sound', kind: 'boolean', help: 'A short sound when another work item starts needing you, between spoken replies or with a spoken alert.', fallback: true },
+        { path: 'voice.needsYouSound', label: 'Needs-you sound', kind: 'boolean', help: 'A short sound when another work item starts needing you.', fallback: true },
       ],
     },
     {
       heading: 'Conversations',
       fields: [
-        { path: 'web.messageTimes', label: 'Show message times and notes', kind: 'boolean', help: "Every message shows its time and its marks: dictated, a reply's tone, and a reply that was not spoken. When off, only the first message after each day's divider shows its time.", fallback: false },
+        { path: 'web.messageTimes', label: 'Show message times and notes', kind: 'boolean', help: "Every message shows its time and its marks, such as dictated. When off, only the first message after each day's divider shows its time.", fallback: false },
         { path: 'voice.briefReplies', label: 'Fold reply details', kind: 'boolean', help: "Fold a reply's details under a fade until you open it; the newest reply shows in full.", fallback: false },
       ],
     },
@@ -1572,17 +1291,12 @@ export function pageSections(state: EditorState, page: string): Section[] {
     return scheduleFields(state, page.slice('schedule:'.length));
   }
 
-
-  if (/^persona:\d+$/.test(page)) {
-    return personaFields(state, Number(page.slice('persona:'.length)));
-  }
-
   return [];
 }
 
 /** The settings pages the navigation offers, each of which owns the errors that name its fields. */
 export function settingsPages(state: EditorState): string[] {
-  return [...Object.keys(PAGES), ...state.sourceNames.map((name) => `source:${name}`), ...state.scheduleNames.map((name) => `schedule:${name}`), ...state.personas.map((_, index) => `persona:${index}`)];
+  return [...Object.keys(PAGES), ...state.sourceNames.map((name) => `source:${name}`), ...state.scheduleNames.map((name) => `schedule:${name}`)];
 }
 
 /** Every settings field path, with the page that shows it. */
@@ -1616,7 +1330,7 @@ export function fieldOfError(error: string, paths: readonly string[]): string | 
 function sectionPage(error: string): string | null {
   const section = /^([a-z]+)\b/i.exec(error)?.[1];
 
-  return section === 'voice' ? (/^voice\.pitch/.test(error) ? 'dictation' : 'spoken-replies') : section === 'sessions' ? HOME : section === 'triage' ? 'triage' : section === 'alerts' ? 'display' : section === 'web' ? 'advanced' : null;
+  return section === 'voice' ? 'dictation' : section === 'sessions' ? HOME : section === 'triage' ? 'triage' : section === 'alerts' ? 'display' : section === 'web' ? 'advanced' : null;
 }
 
 /** The page that holds each error's field; an error with no field, or whose page the navigation does not offer, maps to null and shows on every page. */
@@ -1629,9 +1343,8 @@ export function errorPages(state: EditorState): Map<string, string | null> {
   for (const error of state.settingsErrors) {
     const path = fieldOfError(error, paths);
 
-    // A persona's or the voice section's error that names no field, such as an entry that is not an object, shows on its page.
-    const persona = /^voice\.personas\[(\d+)\]/.exec(error);
-    const page = path !== null ? (entries.find((entry) => entry.path === path)?.page ?? null) : persona !== null ? `persona:${persona[1]}` : sectionPage(error);
+    // An error that names no field, such as the voice section holding no object, shows on its section's page.
+    const page = path !== null ? (entries.find((entry) => entry.path === path)?.page ?? null) : sectionPage(error);
 
     pages.set(error, page !== null && offered.has(page) ? page : null);
   }
@@ -1644,7 +1357,7 @@ export function errorPages(state: EditorState): Map<string, string | null> {
  * no field for included, and otherwise each of its fields' keys, since pages such as Sessions and Advanced share the `sessions` object.
  */
 export function pagePaths(state: EditorState, page: string): string[] {
-  return page === 'personas' ? ['voice.playbookPersonas'] : page.startsWith('source:') ? [`sources.${page.slice('source:'.length)}`] : page.startsWith('schedule:') ? [`schedules.${page.slice('schedule:'.length)}`] : PAGES[page] === undefined ? [] : pageSections(state, page).flatMap((section) => section.fields.map((field) => field.path));
+  return page.startsWith('source:') ? [`sources.${page.slice('source:'.length)}`] : page.startsWith('schedule:') ? [`schedules.${page.slice('schedule:'.length)}`] : PAGES[page] === undefined ? [] : pageSections(state, page).flatMap((section) => section.fields.map((field) => field.path));
 }
 
 export function pageDirty(state: EditorState, page: string): boolean {
@@ -1653,20 +1366,11 @@ export function pageDirty(state: EditorState, page: string): boolean {
   }
 
   if (page.startsWith('playbook:')) {
-    const path = `${ASSIGNMENTS}${page.slice('playbook:'.length)}`;
-
-    // Its page edits its persona too, which settings.json keeps under voice.playbookPersonas.
-    return state.playbookDirty(page.slice('playbook:'.length)) || (state.draft !== null && json(getAt(state.draft, path)) !== json(getAt(state.config.settings.value, path)));
+    return state.playbookDirty(page.slice('playbook:'.length));
   }
 
   if (state.draft === null) {
     return false;
-  }
-
-  if (page.startsWith('persona:')) {
-    const path = `voice.personas[${page.slice('persona:'.length)}]`;
-
-    return json(getAt(state.draft, path)) !== json(getAt(state.config.settings.value, path));
   }
 
   // Text typed on a New page before Create is not a change to the file.
@@ -1681,8 +1385,7 @@ export function pageHasErrors(state: EditorState, page: string): boolean {
   if (page.startsWith('playbook:')) {
     const name = page.slice('playbook:'.length);
 
-    // Its persona's errors too, since its page shows that select.
-    return state.playbookErrors(name).length > 0 || (state.hasPlaybook(name) && state.playbookValue(name) === null) || state.settingsErrors.some((error) => assignmentError(error, name));
+    return state.playbookErrors(name).length > 0 || (state.hasPlaybook(name) && state.playbookValue(name) === null);
   }
 
   return [...errorPages(state).values()].includes(page);
@@ -1778,11 +1481,7 @@ export function nav(state: EditorState): NavCategory[] {
     { label: 'App', entries: [item(state, 'display', 'Alerts and display'), item(state, 'devices', 'Devices'), item(state, 'advanced', 'Advanced')] },
     {
       label: 'Voice',
-      entries: [
-        item(state, 'spoken-replies', 'Spoken replies'),
-        item(state, 'dictation', 'Dictation'),
-        group(state, 'personas', 'Personas', [...state.personas.map((_, index) => item(state, `persona:${index}`, state.personaLabel(index))), add(state, 'New persona', 'new-persona')], { page: 'personas', label: 'Playbook personas' }, 'voice.personas'),
-      ],
+      entries: [item(state, 'dictation', 'Dictation')],
     },
   ];
 }
@@ -1879,9 +1578,7 @@ export interface FieldView {
 export interface SectionView {
   heading: string;
   advanced: boolean;
-  block?: 'devices' | 'file' | 'enroll' | 'used-by' | 'speak-replies';
-  usedBy?: string[];
-  link?: { text: string; label: string; page: string };
+  block?: 'devices' | 'file' | 'enroll';
   /** Dimmed, since the voice is off and its settings need it. */
   dimmed: boolean;
   /** What a collapsed Advanced section holds, beside its heading. */
@@ -1929,8 +1626,6 @@ export interface PageView {
   title: string;
   /** One line under the title saying what the page is for, or null. */
   lede: string | null;
-  /** Why the page's feature is marked Experimental, beside its title, or left out. */
-  experimental?: string;
   buttons: PageButton[];
   notes: string[];
   errors: string[];
@@ -1984,25 +1679,6 @@ export function pageView(state: EditorState): PageView {
     return state.scheduleNames.includes(name)
       ? settingsPage(state, name, scheduleFields(state, name), [{ command: 'remove-schedule', label: 'Remove schedule', argument: name, danger: true }], [])
       : { title: name, lede: null, buttons: [], notes: [], errors: [], message: 'This schedule no longer exists.', sections: [] };
-  }
-
-  if (page.startsWith('persona:')) {
-    return personaPage(state, page.slice('persona:'.length));
-  }
-
-  if (page === 'new-persona') {
-    const { name, touched } = state.newPersona;
-
-    return {
-      title: 'New persona',
-      lede: null,
-      buttons: [{ command: 'create', label: 'Create', primary: true }],
-      notes: [],
-      errors: [],
-      message: null,
-      sections: [],
-      newName: { label: 'ID', help: 'Lowercase letters, digits and hyphens. Sessions and playbook assignments name the persona by it, so it cannot change. Create adds the persona to settings.json when you save.', placeholder: 'nova', name, error: name === '' && !touched ? null : state.newPersonaError },
-    };
   }
 
   if (page === 'new-schedule') {
@@ -2060,58 +1736,25 @@ export function pageView(state: EditorState): PageView {
       return { title: name, lede: null, buttons, errors: errors.length > 0 ? errors : [read.error!], message: FIX_ENTRY, ...blank };
     }
 
-    const { loose, sections } = playbookSections(state, read.fields, [...errors, ...state.settingsErrors.filter((error) => assignmentError(error, name))], name);
+    const { loose, sections } = playbookSections(state, read.fields, errors);
 
     return { title: name, lede: null, buttons, notes: [], errors: loose, message: null, sections };
   }
 
   const fixed = PAGES[page] ?? PAGES[HOME]!;
-  const page0 = settingsPage(state, fixed.title, fixed.sections(state), [], [], fixed.lede);
-  const view = fixed.experimental === undefined ? page0 : { ...page0, experimental: fixed.experimental };
-  const shown = fixed.needsVoice === true && voiceOff(state) && view.message === null ? { ...view, voiceOff: true } : view;
+  const view = settingsPage(state, fixed.title, fixed.sections(state), [], [], fixed.lede);
 
-  return page === 'personas' && shown.message === null && state.personaIds.length === 0 ? { ...shown, sections: [], message: 'Add a persona with New persona to give a playbook its own.' } : shown;
+  return fixed.needsVoice === true && voiceOff(state) && view.message === null ? { ...view, voiceOff: true } : view;
 }
 
 const FIX_ENTRY = 'Fix this entry in settings.json in an editor, or delete it.';
-
-/** A persona's page, by its index in `voice.personas`; an entry that is not an object shows its errors and Remove persona. */
-function personaPage(state: EditorState, at: string): PageView {
-  const index = /^\d+$/.test(at) ? Number(at) : -1;
-
-  if (index < 0 || index >= state.personas.length) {
-    return { title: 'Persona', lede: null, buttons: [], notes: [], errors: [], message: 'This persona no longer exists.', sections: [] };
-  }
-
-  const remove: PageButton = {
-    command: 'remove-persona',
-    label: 'Remove persona',
-    danger: true,
-    argument: at,
-    tip: 'Removes the persona and its playbook assignments from the draft. Sessions that have it keep its ID, and their spoken replies use the Spoken replies settings.',
-  };
-  const id = state.personaId(index);
-  // One name, as the navigation shows it; the ID, which cannot change, under it.
-  const title = state.personaLabel(index);
-  const lede = id === null ? null : `ID ${id}, by which sessions and playbooks name it.`;
-  const named = getAt(state.value ?? undefined, `voice.personas[${index}].name`);
-  const name = typeof named === 'string' ? named.trim() : '';
-  // A persona named like a voice reads as a voice choice in the settings and in voice.playbookPersonas.
-  const notes = TTS_VOICES.includes(name.toLowerCase()) ? [`${name} is also the name of an OpenAI voice, which makes the settings hard to read. Choose another name.`] : [];
-  const view = settingsPage(state, title, personaFields(state, index), [remove], notes, lede);
-
-  return view.sections.length === 0 && view.message === null ? { ...view, message: 'Fix this entry in settings.json in an editor, or remove it.' } : view;
-}
 
 /**
  * A playbook page's sections: what it is for, when it starts, what it reports, what it runs as and its prompt, then the rarely changed kind,
  * returns and focus page under Advanced; a triage playbook's are what it is for, its instructions and its kind.
  */
-export function playbookPageSections(state: EditorState, playbook: PlaybookFields, name: string | null = null): Section[] {
-  // A saved task playbook's persona, kept under voice.playbookPersonas, which the Personas page edits too.
-  // It shows with no roster too while the playbook has an assignment, so None can remove one that names a missing persona.
-  const persona = name !== null && playbook.kind === 'task' && (state.personaIds.length > 0 || getAt(state.value ?? undefined, `${ASSIGNMENTS}${name}`) !== undefined) ? [personaField(state, name, 'Persona', 'Its sessions take this persona.')] : [];
-  const fields = [...playbookFields(state, playbook), ...persona];
+export function playbookPageSections(state: EditorState, playbook: PlaybookFields): Section[] {
+  const fields = playbookFields(state, playbook);
   const pick = (test: (path: string) => boolean): Field[] => fields.filter((field) => test(field.path));
   const of = (...paths: string[]): Field[] => paths.flatMap((path) => fields.filter((field) => field.path === path));
 
@@ -2127,15 +1770,15 @@ export function playbookPageSections(state: EditorState, playbook: PlaybookField
     { heading: 'About', fields: of('description') },
     { heading: 'Start', fields: of('autoStart', 'requiresWorktree') },
     { heading: 'Reports', fields: pick((path) => path.startsWith('reports.') || path === 'approvalSends') },
-    { heading: 'Run as', fields: of('provider', 'permissionMode', 'model', ...persona.map((field) => field.path), 'workdir') },
+    { heading: 'Run as', fields: of('provider', 'permissionMode', 'model', 'workdir') },
     { heading: 'Prompt', fields: of('template') },
     { heading: 'Advanced', advanced: true, fields: of('kind', 'returnOf', 'focus') },
   ];
 }
 
 /** The errors that name no field, and the playbook's sections with the errors that name each field. */
-function playbookSections(state: EditorState, playbook: PlaybookFields, errors: readonly string[], name: string | null = null): { loose: string[]; sections: SectionView[] } {
-  const sections = playbookPageSections(state, playbook, name);
+function playbookSections(state: EditorState, playbook: PlaybookFields, errors: readonly string[]): { loose: string[]; sections: SectionView[] } {
+  const sections = playbookPageSections(state, playbook);
   const paths = sections.flatMap((section) => section.fields.map((field) => field.path));
   const loose = errors.filter((error) => playbookFieldOfError(error, paths) === null);
   const views = sections.map((section) => ({
@@ -2143,7 +1786,7 @@ function playbookSections(state: EditorState, playbook: PlaybookFields, errors: 
     advanced: section.advanced === true,
     summary: section.fields.map((field) => field.label).join(', '),
     dimmed: false,
-    fields: section.fields.map((field) => fieldView(field, field.path.startsWith(ASSIGNMENTS) ? getAt(state.value ?? undefined, field.path) : playbookFieldValue(playbook, field.path), errors.filter((error) => playbookFieldOfError(error, paths) === field.path))),
+    fields: section.fields.map((field) => fieldView(field, playbookFieldValue(playbook, field.path), errors.filter((error) => playbookFieldOfError(error, paths) === field.path))),
   }));
 
   return { loose, sections: views };
@@ -2206,8 +1849,6 @@ export function settingsPage(state: EditorState, title: string, sections: readon
     advanced: section.advanced === true,
     summary: section.summary ?? section.fields.map((field) => field.label).join(', '),
     ...(section.block === undefined ? {} : { block: section.block }),
-    ...(section.link === undefined ? {} : { link: section.link }),
-    ...(section.usedBy === undefined ? {} : { usedBy: section.usedBy }),
     dimmed: section.needsVoice === true && voiceOff(state),
     fields: section.fields.map((field) => fieldView(field, getAt(value, field.path), errors.filter((error) => fieldOfError(error, paths) === field.path))),
   }));
@@ -2228,7 +1869,7 @@ export function fieldView(field: Field, value: Json | undefined, errors: string[
             ? value
             : JSON.stringify(value);
   const checked = typeof value === 'boolean' ? value : field.fallback === true;
-  const selected = typeof value === 'string' ? value : value !== undefined && field.invalidChoice !== undefined ? field.invalidChoice : (field.placeholder ?? '');
+  const selected = typeof value === 'string' ? value : (field.placeholder ?? '');
 
   return { field, text: shown, checked, selected, errors };
 }import { timeAt } from '@switchboard/core/time';

@@ -11,7 +11,6 @@ import { focusUrl } from './focus.js';
 import type { Anchor, SourceLink } from './source.js';
 import type { Actor, EventRecord, NewWorkItem, Store } from './store.js';
 import { renderTaskPrompt, sessionContract, sessionPrompt, triagePrompt } from './template.js';
-import { resolvePersona, sessionTone, toneVersion } from './persona.js';
 import type { PlaybookChoice, TemplateVariable } from './template.js';
 
 export const ADHOC_SOURCE = 'adhoc';
@@ -237,8 +236,6 @@ export type FlowEvent =
    */
   | { type: 'item-session'; workItemId: number; prompt: string; provider?: Provider }
   | { type: 'conversation-title'; workItemId: number; text: string; origin?: 'provider-manual' | 'provider-auto' }
-  /** The contract hook gave a Code Mode session's prompt its tone section as the settings have it now (architecture.md § Personas). */
-  | { type: 'persona-delivered'; sessionId: string }
   /** A live Claude session the operator started outside Switchboard, as the roster lists it (PRD R81). */
   | { type: 'register'; nativeSessionId: string; shortId: string; cwd: string; title: string }
   /**
@@ -314,8 +311,6 @@ export type FlowAction =
       /** A held Claude session started with `sessions.codeMode` off, as a plain interactive `claude` (PRD R93). */
       withoutCodeMode?: true;
       execution?: 'app-server';
-      /** A Code Mode session's tone section, appended after its conversation rules (architecture.md § Personas). */
-      tone?: string;
     }
   /**
    * The provider travels with the action, because Delete removes the session's row before its stop runs. `leftovers`: ends the processes of an ended
@@ -390,7 +385,7 @@ function checkModel(model: string | null | undefined): void {
 
 /** A short label while the provider has not named the conversation, or for a session that has no title of its own. */
 export function summarizeMessage(message: string): string {
-  const plain = message.replace(/^(?:\[(?:voice|spoken|expressive)\]\s*)+/i, '').replace(/\s+/g, ' ').trim();
+  const plain = message.replace(/^(?:\[voice\]\s*)+/i, '').replace(/\s+/g, ' ').trim();
   const sentence = plain.split(/(?<=[.!?])\s/, 1)[0] ?? '';
   const subject = sentence.replace(/^(?:please\s+|i(?:'d| would) like (?:you )?to\s+|can you\s+|could you\s+)/i, '').replace(/[.!]+$/, '').trim();
   if (subject.length <= 72) return subject;
@@ -738,8 +733,6 @@ class Flow {
         return this.itemSession(this.openItem(event.workItemId), event.prompt, event.provider);
       case 'conversation-title':
         return this.conversationTitle(event.workItemId, event.text, event.origin);
-      case 'persona-delivered':
-        return this.personaDelivered(event.sessionId);
       case 'register':
         return this.register(event);
       case 'ticket':
@@ -2109,24 +2102,7 @@ class Flow {
     }
 
     if (session?.codeMode === true && session.state === 'ended') {
-      // The resume's prompt carries the tone section as the settings have it now.
-      this.store.updateSession(sessionId, { launchId, personaVersion: toneVersion(sessionTone(this.context.settings.voice, session)) });
-    }
-  }
-
-  /** The persona IDs of the live Code Mode sessions other than `except`, one per session, for the pool (architecture.md § Personas). */
-  private livePersonas(except: string | null): Array<string | null | undefined> {
-    return this.store
-      .activeSessions()
-      .filter((session) => persistent(session) && session.id !== except)
-      .map((session) => session.personaId);
-  }
-
-  private personaDelivered(sessionId: string): void {
-    const session = this.store.session(sessionId);
-
-    if (session !== null && persistent(session)) {
-      this.store.updateSession(sessionId, { personaVersion: toneVersion(sessionTone(this.context.settings.voice, session)) });
+      this.store.updateSession(sessionId, { launchId });
     }
   }
 
@@ -2944,9 +2920,6 @@ class Flow {
     // The guidance waits through a setup session and a failed start for the task session, and an approved prompt does not take it (PRD R77).
     const guided = kind === 'task' && !approved && fresh === null;
     const full = sessionPrompt(prompt, id, guided ? item.guidance : null);
-    // A Code Mode session's persona is resolved once, here, and kept for its life (architecture.md § Personas).
-    const persona = held === null && !appServer ? null : resolvePersona(this.context.settings.voice, item.playbook, this.livePersonas(null));
-    const tone = held === null && !appServer ? null : sessionTone(this.context.settings.voice, { personaId: persona?.id ?? null });
 
     if (kind === 'task' && playbook !== null && fresh === null) {
       this.store.updateWorkItem(item.id, { taskPrompt: full });
@@ -2983,8 +2956,6 @@ class Flow {
       ...(appServer ? { execution: 'app-server' as const } : {}),
       launchId: held?.launchId ?? (appServer ? this.context.newUuid() : null),
       promptless: hosted && prompt === '',
-      personaId: persona?.id ?? null,
-      personaVersion: toneVersion(tone),
     });
     this.setStatus(item.id, { status: kind === 'task' ? 'running' : 'setup', queuedAt: null, error: null });
     // An older app-server thread leaves its subscription (PRD R39); an older held Code Mode session keeps running (PRD R95).
@@ -3004,7 +2975,6 @@ class Flow {
       ...(playbook === null && item.model != null ? { model: item.model } : {}),
       ...(held ?? {}),
       ...(appServer ? { execution: 'app-server' as const } : {}),
-      ...(tone === null ? {} : { tone }),
     });
   }
 

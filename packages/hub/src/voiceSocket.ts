@@ -259,18 +259,12 @@ export class VoiceSockets {
     return this.#reading();
   }
 
-  /** Sends the page that holds the voice socket a binary message; false with none. */
-  sendBinary(data: Buffer): boolean {
-    this.#current?.socket.sendBinary(data);
-    return this.#reading();
-  }
-
   /** Whether the page that holds the socket reads what it is sent; one that leaves over {@link VOICE_QUEUE_MAX} queued is closed. */
   #reading(): boolean {
     const current = this.#current;
 
     if (current !== null && current.socket.queued() > VOICE_QUEUE_MAX) {
-      current.socket.close(1008, 'Voice stopped because audio could not be sent to this device in time.');
+      current.socket.close(1008, 'Voice stopped because this device did not read what Switchboard sent in time.');
     }
 
     return this.#current !== null;

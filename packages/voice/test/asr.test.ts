@@ -60,7 +60,7 @@ describe('Transcriber', () => {
     expect(transcriber.total).toBe(4800);
   });
 
-  it('says a stream was dropped at each message end and barge-in restart, not at the first stream or while it feeds', () => {
+  it('says a stream was dropped at each message end, not at the first stream or while it feeds', () => {
     const engine = new FakeEngine();
     let dropped = 0;
     const transcriber = new Transcriber(engine, { onWords: () => undefined, onPiece: () => undefined, onQuiet: () => undefined, onDropped: () => void dropped++ });
@@ -71,8 +71,7 @@ describe('Transcriber', () => {
     expect([engine.streams, dropped]).toEqual([1, 0]);
     transcriber.end();
     transcriber.end(false);
-    transcriber.restartFrom(0);
-    expect([engine.streams, dropped]).toEqual([4, 3]);
+    expect([engine.streams, dropped]).toEqual([3, 2]);
   });
 
   it('gives a piece the audio since the last piece, at least the last 4 s and at most the last 8 s, for the voice check', () => {
@@ -90,22 +89,6 @@ describe('Transcriber', () => {
     expect(transcriber.take()).toBeNull();
     expect(transcriber.samples(transcriber.total - 3200).length).toBe(3200);
     expect(transcriber.samples(0).length).toBe(128_000);
-  });
-
-  it('starts recognition again from a barge-in\'s onset, and keeps the audio before it out of the next piece\'s voice check', () => {
-    const { engine, audios, transcriber, feed } = setup();
-
-    feed('the session token is', 30);
-    expect(engine.streams).toBe(1);
-    transcriber.restartFrom(transcriber.total - 8000);
-    expect([engine.streams, transcriber.words]).toEqual([2, '']);
-    feed('hold on', 13);
-    expect(transcriber.words).toBe('');
-    expect(audios.at(-1)!.length).toBe(8000 + 13 * 1600);
-    transcriber.end();
-    feed('next', 13);
-    // After the message ends, a piece's audio is no longer cut at the onset.
-    expect(audios.at(-1)!.length).toBe(64_000);
   });
 
   it('stops decoding silence once the hangover after the last loud audio or new words passed, and resumes with the half second before speech', () => {
@@ -151,10 +134,6 @@ describe('Transcriber', () => {
     // The primed half second is not fed again when speech resumes.
     transcriber.feed(loud);
     expect(engine.accepted).toBe(1600 * 18 + hangover + 8000);
-    feed('', 30);
-    transcriber.restartFrom(transcriber.total - 3200);
-    transcriber.feed(loud);
-    expect(engine.accepted).toBe(1600 * 18 + hangover * 2 + 8000 + 3200 + 1600);
   });
 
   it('decodes all audio when the engine sets no silence level', () => {

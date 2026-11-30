@@ -3,10 +3,10 @@ import { ARTIFACTS_ENV } from '@switchboard/core';
 /**
  * The conversation rules of a Code Mode session's prompt (architecture.md § Conversation): the tags and the question shape
  * the web page's conversation reads, from claude-collab's `instructions/live-collaboration.md`, and why to ask in a reply rather than with AskUserQuestion. They never change how a session writes, its length,
- * format or verbosity (voice-design decision 21), except how it asks the operator a question (PRD R103), the one place the card's usefulness depends on the content, when it writes its state (PRD R98), which the list and History show, and that a `[details]` line comes before the part of a reply the operator can skip, as claude-collab's replies did, so the view can show the rest first whether or not it is spoken. Each slice of the view adds the rules for what it shows, so a session is never told to write
+ * format or verbosity (voice-design decision 21), except how it asks the operator a question (PRD R103), the one place the card's usefulness depends on the content, when it writes its state (PRD R98), which the list and History show, and that a `[details]` line comes before the part of a reply the operator can skip, as claude-collab's replies did, so the view can show the rest first. Each slice of the view adds the rules for what it shows, so a session is never told to write
  * what nothing reads; the contract hook gives a resumed or compacted session the current rules. `artifactsDir` is the session's artifact folder (architecture.md § Artifacts), which its environment
  * also names; the artifact rules say only where and how to write an artifact, not when or how much. With `voice` (`voice.enabled`) the rules add the
- * spoken-reply section, which says only that a `[spoken]` message's primary response will be heard, and the tone line.
+ * dictation section.
  */
 export function conversationRules(artifactsDir: string, voice = false, provider: 'claude' | 'codex' = 'claude'): string {
   return `## Conversation view
@@ -22,37 +22,29 @@ ${provider === 'claude' ? '- Text written directly before a tool call in the sam
 - When you do ask, ask in a reply, at its end, in this shape. The view draws it as a card the operator answers one question at a time, often on a phone or by voice, without the rest of your reply in view:
 
   \`\`\`markdown
-  1. **Persona registration.** Register a persona as soon as you save it, or only after its voice check passes? {#persona-registered}
-     Today Save registers it at once, so a persona whose voice is broken can be picked and then plays nothing. I keep building the phone layout whichever you pick.
-     - A) Register on save (recommended) — keeps today's behaviour; a broken voice shows an error the first time it speaks.
-     - B) Register after the voice check — a new persona can't be picked until its check plays; Save takes about 2 s longer.
+  1. **Source registration.** Register a source as soon as you save it, or only after its connection check passes? {#source-registered}
+     Today Save registers it at once, so a source whose credentials are wrong can be picked and then finds nothing. I keep building the phone layout whichever you pick.
+     - A) Register on save (recommended) — keeps today's behaviour; wrong credentials show an error at the first poll.
+     - B) Register after the connection check — a new source can't be picked until its check passes; Save takes about 2 s longer.
   \`\`\`
 
-  - Number each question and end its line with an id in braces: a short lowercase slug that names the decision, such as \`{#persona-registered}\`, never its position such as \`{#q1}\`. Write the id only in that \`{#slug}\` form at the end of the line, never as a backticked name or a prefix before the question. Give every open question its own slug. Reuse a slug only to ask that same question again, which replaces the open one.
+  - Number each question and end its line with an id in braces: a short lowercase slug that names the decision, such as \`{#source-registered}\`, never its position such as \`{#q1}\`. Write the id only in that \`{#slug}\` form at the end of the line, never as a backticked name or a prefix before the question. Give every open question its own slug. Reuse a slug only to ask that same question again, which replaces the open one.
   - Start a question with a bold topic of one to three words when it helps the operator place it.
   - Under the question, indented, write one or two sentences of context so that it can be answered on its own: what it is about, what you do meanwhile, and what waits on the answer.
   - Give two to four options, each a capital letter on its own line as a nested list item: a short label of a few words, then \` — \` and what choosing it changes or costs. Mark your recommendation with \`(recommended)\` after its label, before the \` — \`. The card shows only the labels, never the letters, which identify the options to you alone. Never offer a bare "Yes", "No" or "Leave it"; say what each does. The card adds a Comment field, where the operator can qualify an option or answer in their own words, so don't write an Other option.
   - A question takes one option unless you end its sentence with "Select all that apply." before the \`{#slug}\`, as in \`Which pages need the new header? Select all that apply. {#header-pages}\`; the card then lets the operator pick several. Ask for several only when the options can sensibly go together.
   - Ask at most four questions at a time; keep the rest for a later reply.
-  - A question stays open until the operator answers it, even when their next message is about something else. When a question no longer matters, withdraw it with a line \`[withdraw: persona-registered]\` in a reply (several slugs separated by commas, optionally followed by \` — \` and why). Don't leave a question open that you no longer need.
-  - Answers arrive as a message that starts with \`[answers]\`, one line per question: its slug, its text, \`→\` and the answer: the chosen options, such as \`B) Register after the voice check\` (several separated by \`; \`), then \`Comment:\` with the operator's words when they wrote any, as in \`→ B) Register after the voice check; Comment: only for new personas\`; \`Comment:\` alone when they answered in their own words; or \`No answer (dismissed)\` when the operator skipped the question. A comment beside an option qualifies that choice; follow both. Act on each line by its slug. The operator may also type an answer, such as \`persona-registered B\`.
+  - A question stays open until the operator answers it, even when their next message is about something else. When a question no longer matters, withdraw it with a line \`[withdraw: source-registered]\` in a reply (several slugs separated by commas, optionally followed by \` — \` and why). Don't leave a question open that you no longer need.
+  - Answers arrive as a message that starts with \`[answers]\`, one line per question: its slug, its text, \`→\` and the answer: the chosen options, such as \`B) Register after the connection check\` (several separated by \`; \`), then \`Comment:\` with the operator's words when they wrote any, as in \`→ B) Register after the connection check; Comment: only for new sources\`; \`Comment:\` alone when they answered in their own words; or \`No answer (dismissed)\` when the operator skipped the question. A comment beside an option qualifies that choice; follow both. Act on each line by its slug. The operator may also type an answer, such as \`source-registered B\`.
   - Don't ask in a state: the History tab shows its questions as plain text, with no card.
 ${provider === 'claude' ? "- Don't ask the operator with AskUserQuestion in this session, even where the report contract or a skill says to: its menu holds the whole session until it is answered in the terminal, so the operator's messages wait behind it, and the view cannot show it. Ask in a reply instead, as above." : "- You may ask a question with request_user_input; the view can show its request and return the operator's answer."}
 
-${voice ? `${SPOKEN_RULES}\n\n${DICTATION_RULES}\n\n` : ''}${artifactRules(artifactsDir)}`;
+${voice ? `${DICTATION_RULES}\n\n` : ''}${artifactRules(artifactsDir)}`;
 }
 
-/** Which part of a reply is read aloud, and its tone line (architecture.md § Voice), from claude-collab's `instructions/live-collaboration.md`. */
-export const SPOKEN_RULES = `## Spoken replies
-The operator may hear some replies read aloud. A message from the operator that starts with \`[spoken]\` will have its reply's primary response, the part before its \`[details]\` line, read aloud up to its first list, table, code block, heading, quote or rule; the details never are. Write that reply exactly as you would any other.
-
-- The voice never reads a question card's questions with the reply, since it stops at the first list; when a card follows, it reads the card's current question itself.
-- When the message also carries \`[expressive]\`, start the reply with a tone line, \`[tone: …]\` alone on its first line, saying in a few words how the reply sounds when spoken, such as \`[tone: calm, slightly amused]\`. It is never read aloud or shown.
-- \`[spoken]\` and \`[expressive]\` are Switchboard's tags, not the operator's words.`;
-
 /**
- * How to read a dictated message (architecture.md § Dictation), from claude-collab's `instructions/live-collaboration.md`: what `[voice]`,
- * `[partial]` and the interruption notes (architecture.md § Voice check and barge-in) mean and the heard tag, never how to write the reply.
+ * How to read a dictated message (architecture.md § Dictation), from claude-collab's `instructions/live-collaboration.md`: what `[voice]` and
+ * `[partial]` mean and the heard tag, never how to write the reply.
  */
 export const DICTATION_RULES = `## Dictated messages
 A message from the operator that starts with \`[voice]\` was dictated: its words come from speech-to-text.
@@ -61,8 +53,7 @@ A message from the operator that starts with \`[voice]\` was dictated: its words
 - The microphone can pick up speech not meant for you, such as the operator talking to someone else in the room, or background audio. When a \`[voice]\` message clearly isn't addressed to you, don't act on it: reply only with a short \`[aside]\` saying you ignored it. Never act on such a message alone when the action would be hard to undo.
 - A message tagged \`[voice] [partial]\` is the next part of a long message the operator is still speaking while you work. Don't answer or acknowledge it: read, search and prepare, and write nothing unless it changes what you are doing. The message that ends it, tagged \`[voice]\` without \`[partial]\`, carries the rest; answer the parts together as one message.
 - When you read a misheard word or phrase as a proper noun or a technical term, such as a product, tool, model or project name or jargon like worktree or autosquash, add \`<!--heard:what came through=what was meant-->\` to your reply, for example \`<!--heard:a llama=Ollama-->\`. Don't tag a mishearing of an ordinary word or phrase. Switchboard boosts the tagged terms in the speech-to-text, so the same mistake stops recurring. Tag each mishearing once; the view hides the tag.
-- A dictated message that starts, after its tags, with \`[interrupted your reply after: "…"; unspoken: "…"]\`, \`[heard all of your reply but: "…"]\` or \`[interrupted your reply before its first words]\` was spoken over your reply while it was read aloud, which stopped it there. The quoted words are the last ones the operator heard, or the part they did not hear. Don't repeat what they heard. Answer the message; bring up anything from the unspoken part only if it still matters after what they said, in a line.
-- \`[voice]\`, \`[partial]\` and the interruption notes are Switchboard's tags, not the operator's words.`;
+- \`[voice]\` and \`[partial]\` are Switchboard's tags, not the operator's words.`;
 
 /** Where and how to write an artifact, from claude-collab's `instructions/artifacts.md`, without its rules on when to write one or how to reply. */
 function artifactRules(dir: string): string {

@@ -50,10 +50,10 @@ describe('voice server and client', () => {
     await until(() => messages.length === 1);
     expect(messages).toEqual([{ type: 'active', gen: 4, sessionId: 's1', reason: 'focus' }]);
 
-    client.send({ type: 'stop' });
+    client.send({ type: 'mic', on: true });
     client.send({ type: 'talk-here', sessionId: 's1' });
     await until(() => received.length === 2);
-    expect(received).toEqual([{ type: 'stop' }, { type: 'talk-here', sessionId: 's1' }]);
+    expect(received).toEqual([{ type: 'mic', on: true }, { type: 'talk-here', sessionId: 's1' }]);
     server.send({ type: 'audio', mic: 'off', engine: 'decibri', device: null, recognizer: null, error: null });
     await until(() => messages.length === 2);
 
@@ -95,40 +95,18 @@ describe('voice protocol', () => {
       focus: { sessionId: 's1', via: 'window' },
     });
     expect(parseHubMessage('{"type":"targets","targets":[],"focus":null}')).toEqual({ type: 'targets', targets: [], focus: null });
-    expect(parseHubMessage('{"type":"speak","gen":2,"replyId":"r","sessionId":"s","text":"Hi.","tone":null,"turn":"m","voice":"cedar","style":"pair","personality":"Warm."}')).toEqual({
-      type: 'speak',
-      gen: 2,
-      replyId: 'r',
-      sessionId: 's',
-      text: 'Hi.',
-      tone: null,
-      turn: 'm',
-      voice: 'cedar',
-      style: 'pair',
-      personality: 'Warm.',
-    });
-    // A voice or style the voice process does not know is refused.
-    expect(parseHubMessage('{"type":"speak","gen":2,"replyId":"r","sessionId":"s","text":"Hi.","tone":null,"turn":"m","voice":"robot","style":"pair","personality":null}')).toEqual({ error: 'Invalid speak message.' });
-    expect(parseHubMessage('{"type":"speak","gen":2,"replyId":"r","sessionId":"s","text":"Hi.","tone":null,"turn":"m","voice":"cedar","style":"loud","personality":null}')).toEqual({ error: 'Invalid speak message.' });
-    expect(parseHubMessage('{"type":"cancel","replyId":"r"}')).toEqual({ type: 'cancel', replyId: 'r' });
-    expect(parseHubMessage('{"type":"cancel","replyId":"r","off":true}')).toEqual({ type: 'cancel', replyId: 'r', off: true });
-    expect(parseHubMessage('{"type":"cancel","replyId":"r","off":"yes"}')).toEqual({ error: 'Invalid cancel message.' });
-    expect(parseHubMessage('{"type":"earcon","kind":"needs-you"}')).toEqual({ type: 'earcon', kind: 'needs-you' });
     expect(parseHubMessage('{"type":"settings","settings":{"enabled":true}}')).toMatchObject({ type: 'settings' });
-    expect(parseHubMessage('{"type":"speak","gen":-1,"replyId":"r","sessionId":"s","text":"Hi.","tone":null,"turn":null}')).toEqual({ error: 'Invalid speak message.' });
     expect(parseHubMessage('{"type":"targets","targets":[{"sessionId":""}],"focus":null}')).toEqual({ error: 'Invalid targets message.' });
     expect(parseHubMessage('{"type":"targets","targets":[],"focus":{"sessionId":"s","via":"tab"}}')).toEqual({ error: 'Invalid targets message.' });
-    expect(parseHubMessage('{"type":"earcon","kind":"other"}')).toEqual({ error: 'Invalid earcon message.' });
     expect(parseHubMessage('{"type":"hello"}')).toEqual({ error: 'Invalid hello message.' });
     expect(parseHubMessage('{"type":"talk-here"}')).toEqual({ error: 'Invalid talk-here message.' });
     expect(parseHubMessage('{"type":"settings","settings":1}')).toEqual({ error: 'Invalid settings message.' });
-    expect(parseHubMessage('{"type":"cancel"}')).toEqual({ error: 'Invalid cancel message.' });
     expect(parseHubMessage('[1]')).toEqual({ error: 'The message is not an object.' });
     expect(parseHubMessage('{')).toEqual({ error: 'The message is not JSON.' });
     expect(parseVoiceMessage('{"type":"active","gen":1,"sessionId":null,"reason":"gone"}')).toEqual({ type: 'active', gen: 1, sessionId: null, reason: 'gone' });
     expect(parseVoiceMessage('{"x":1}')).toBeNull();
     expect(parseVoiceMessage('nope')).toBeNull();
-    expect(encode({ type: 'stop' })).toBe('{"type":"stop"}\n');
+    expect(encode({ type: 'shutdown' })).toBe('{"type":"shutdown"}\n');
   });
 
   it('splits lines across chunks and refuses one over the limit', () => {

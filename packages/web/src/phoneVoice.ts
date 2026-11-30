@@ -1,11 +1,8 @@
 /**
  * Voice on this phone (architecture.md § Remote access, Voice on a phone): the page of a paired device holds the hub's voice socket, through
- * which the voice process uses the phone's microphone and speaker. Only a device the computer allowed voice on may open it; the computer's
- * page never does, since its voice is the computer's own.
+ * which the voice process uses the phone's microphone. Only a device the computer allowed voice on may open it; the computer's page never does,
+ * since its voice is the computer's own.
  */
-
-import type { PlayCommand, PlayReport } from './voiceWorklet.js';
-import { PLAY_RATE } from './voiceWorklet.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
 
@@ -13,20 +10,17 @@ type Answer = { status: number; body: Record<string, unknown> };
 export const HIDDEN_MS = 3_000;
 /**
  * How long an interrupted or suspended audio context may take to run again before the voice leaves this phone. iOS interrupts or suspends
- * the page's audio briefly when the route changes, as Bluetooth earbuds move between playback and play-and-record; a call or Siri keeps it
- * longer. It is shorter than the voice's own stall limit (`PHONE_STALL_MS`), so a phone that recovers keeps the voice and the mic.
+ * the page's audio briefly when the route changes, as when Bluetooth earbuds connect; a call or Siri keeps it longer.
  */
 export const RECOVER_MS = 5_000;
 /** How often the page asks an interrupted or suspended audio context to resume while it waits. */
 export const RESUME_RETRY_MS = 500;
-/** The first byte of the hub's binary frame of a playback's PCM, as `PHONE_PCM_FRAME` in the hub. */
-const PCM_FRAME = 1;
 /** The first byte of the page's binary frame of its microphone's PCM, as `PHONE_MIC_FRAME` in the hub. */
 export const MIC_FRAME = 2;
 /** The audio worklet's name under `/page/`, a hash of its content (`packages/web/build.mjs`), so the browser keeps it for good. */
 declare const __VOICE_WORKLET__: string | undefined;
 export const VOICE_WORKLET = typeof __VOICE_WORKLET__ === 'string' ? __VOICE_WORKLET__ : 'voice-worklet.js';
-/** What the page asks of the phone's microphone: iOS's voice processing, which cancels the page's own playback, at the hardware's rate. */
+/** What the page asks of the phone's microphone: iOS's voice processing, at the hardware's rate. */
 export const MIC_CONSTRAINTS = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } } as const;
 
 /** The microphone's track: whether iOS muted it (a call, Siri), and the way to release it. */
@@ -53,20 +47,11 @@ export interface PhoneCaptureNode {
 /** The parts of the browser's audio the page uses; the browser's, fakes in tests. */
 export interface PhoneAudioContext {
   readonly state: string;
-  readonly baseLatency?: number;
-  readonly outputLatency?: number;
   readonly destination: unknown;
   readonly audioWorklet: { addModule(url: string): Promise<void> };
   onstatechange: (() => void) | null;
   resume(): Promise<void>;
   close(): Promise<void>;
-}
-
-/** The playback worklet's node: its port and its connection to the speaker. */
-export interface PhoneAudioNode {
-  readonly port: { postMessage(message: PlayCommand, transfer?: Transferable[]): void; onmessage: ((event: { data: PlayReport }) => void) | null };
-  connect(destination: unknown): void;
-  disconnect(): void;
 }
 
 /** Where the phone's voice is: off, opening the socket, or on. */
@@ -108,8 +93,6 @@ export interface PhoneVoiceDeps {
   origin?(): string;
   /** Makes the audio context in the tap; the browser's `AudioContext` when left out. */
   context?(): PhoneAudioContext;
-  /** Makes the playback node once the worklet loaded; the browser's `AudioWorkletNode` when left out. */
-  node?(context: PhoneAudioContext): PhoneAudioNode;
   /** Opens the microphone; `navigator.mediaDevices.getUserMedia` when left out. */
   media?(constraints: typeof MIC_CONSTRAINTS): Promise<PhoneMicStream>;
   /** Connects the microphone to the capture worklet once it loaded; the browser's nodes when left out. */
@@ -136,8 +119,8 @@ export class PhoneVoice {
   /** Rises at each start and stop, so a late answer about an earlier socket changes nothing. */
   #run = 0;
   #context: PhoneAudioContext | null = null;
-  /** The playback node once its worklet loaded; commands wait for it in order. */
-  #node: Promise<PhoneAudioNode | null> = Promise.resolve(null);
+  /** Whether the audio worklet loaded, once it settles. */
+  #loaded: Promise<boolean> = Promise.resolve(false);
   #hiddenTimer: unknown = null;
   /** The voice ended with nothing to say, as when a hidden page loses it or the operator turns it off, so a Mic on it cuts short says nothing either. */
   #quiet = false;
@@ -182,7 +165,7 @@ export class PhoneVoice {
 
   /**
    * A hidden page loses the voice after {@link HIDDEN_MS}, and it stays off when the page comes back (PRD R119): iOS mutes and suspends a
-   * hidden page's audio, so the phone could not play or hear. It goes without an error, since leaving the page plainly ends talking.
+   * hidden page's audio, so the phone could not hear. It goes without an error, since leaving the page plainly ends talking.
    */
   #visibility(): void {
     const hidden = this.deps.hidden?.() ?? document.visibilityState === 'hidden';
@@ -211,16 +194,15 @@ export class PhoneVoice {
   }
 
   /**
-   * The phone's speaker, opened in the tap, as iOS requires: the audio context resumed in the tap's own call, the audio session set to
-   * playback, or to play and record when the tap is Mic on's, so the session's mode never changes under a playback, and the playback worklet
-   * loaded.
+   * The phone's audio, opened in the tap, as iOS requires: the audio context resumed in the tap's own call, the audio session set to play and
+   * record when the tap is Mic on's, and the audio worklet loaded.
    */
   #openAudio(origin: string, record: boolean): void {
     const context = this.deps.context?.() ?? (new AudioContext({ latencyHint: 'interactive' }) as unknown as PhoneAudioContext);
     const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
 
-    if (session !== undefined) {
-      session.type = record ? 'play-and-record' : 'playback';
+    if (session !== undefined && record) {
+      session.type = 'play-and-record';
     }
 
     this.#context = context;
@@ -245,33 +227,28 @@ export class PhoneVoice {
       }
 
       // iOS interrupts or suspends the page's audio when the route changes, as Bluetooth earbuds do, and for a call or Siri: the page resumes
-      // it and the worklet plays on from where it stopped; only one that stays stopped loses the voice.
+      // it; only one that stays stopped loses the voice.
       if (context.state === 'running') {
         this.#clearRecovering();
       } else if (context.state === 'interrupted' || context.state === 'suspended') {
         this.#recover(context);
       }
     };
-    this.#node = context.audioWorklet.addModule(`${origin}/page/${VOICE_WORKLET}`).then(
+    this.#loaded = context.audioWorklet.addModule(`${origin}/page/${VOICE_WORKLET}`).then(
       () => {
         if (this.#context !== context) {
-          return null;
+          return false;
         }
 
         this.#workletAt = this.deps.now();
-
-        const node = this.deps.node?.(context) ?? (new AudioWorkletNode(context as unknown as AudioContext, 'sb-play', { outputChannelCount: [1] }) as unknown as PhoneAudioNode);
-
-        node.connect(context.destination);
-        node.port.onmessage = (event) => this.#played(context, event.data);
-        return node;
+        return true;
       },
       () => {
         if (this.#context === context) {
           this.#lose('Voice audio did not load on this device.');
         }
 
-        return null;
+        return false;
       },
     );
   }
@@ -314,41 +291,6 @@ export class PhoneVoice {
     if (recovering?.timer != null) {
       (this.deps.clearTimer ?? ((timer) => clearTimeout(timer as ReturnType<typeof setTimeout>)))(recovering.timer);
     }
-  }
-
-  /**
-   * The worklet's report, sent to the hub as heard time: what it played less the output's latency, and the end once that latency passed. It
-   * also says what the output took (`out`), from which the voice counts how far ahead it may send, since a Bluetooth output's latency can be
-   * longer than that lead.
-   */
-  #played(context: PhoneAudioContext, report: PlayReport): void {
-    // A report of a context the page closed since belongs to no playback of the socket open now.
-    if (this.#context !== context) {
-      return;
-    }
-
-    const latencyMs = ((context.outputLatency ?? 0) + (context.baseLatency ?? 0)) * 1000;
-    const ms = (report.frames * 1000) / PLAY_RATE;
-    const socket = this.#socket;
-    const send = (): void => {
-      if (this.#socket === socket && this.#context === context && socket !== null) {
-        socket.send(JSON.stringify({ type: 'played', id: report.id, ms: report.done ? ms : Math.max(0, ms - latencyMs), done: report.done, out: ms }));
-      }
-    };
-
-    if (report.done) {
-      (this.deps.setTimer ?? ((run, wait) => setTimeout(run, wait)))(send, latencyMs);
-    } else {
-      send();
-    }
-  }
-
-  /** A command for the playback worklet, after those before it. */
-  #play(command: PlayCommand, transfer: Transferable[] = []): void {
-    this.#node = this.#node.then((node) => {
-      node?.port.postMessage(command, transfer);
-      return node;
-    });
   }
 
   /** Why Mic on did not open: the voice's error, an empty string when the voice ended with nothing to say, else `fallback`. */
@@ -580,23 +522,12 @@ export class PhoneVoice {
 
       this.#heardAt = this.deps.now();
 
-      if (event.data instanceof ArrayBuffer) {
-        this.#binary(event.data);
-        return;
-      }
-
       if (typeof event.data !== 'string') {
         return;
       }
 
       const message = JSON.parse(event.data) as Record<string, unknown>;
       const type = message['type'];
-      const id = message['id'];
-
-      if ((type === 'play' || type === 'end' || type === 'flush') && typeof id === 'number') {
-        this.#play({ type: type === 'play' ? 'open' : type, id });
-        return;
-      }
 
       if (type === 'capture' && typeof message['on'] === 'boolean') {
         this.#capturing = message['on'];
@@ -698,8 +629,7 @@ export class PhoneVoice {
 
   /**
    * Mic on on this phone, called from its tap (PRD R119): takes the voice to this phone first when it is not here, sets the audio session to
-   * play and record before asking for the microphone, as iOS needs to keep replies on the loudspeaker, opens it with iOS's echo cancellation,
-   * and connects it to the capture worklet. Resolves null once the microphone is open and the voice socket welcomed, else why not, which is
+   * play and record before asking for the microphone, opens it with iOS's voice processing, and connects it to the capture worklet. Resolves null once the microphone is open and the voice socket welcomed, else why not, which is
    * empty when the voice left without a word, as a hidden page loses it. `step` hears when each part was done, for the hub log's timing of the
    * start: those this tap started, and the microphone's permission.
    */
@@ -733,7 +663,7 @@ export class PhoneVoice {
       stream = await (this.deps.media?.(MIC_CONSTRAINTS) ?? (navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS) as unknown as Promise<PhoneMicStream>));
     } catch (error) {
       if (run === this.#micRun) {
-        this.#playbackSession();
+        this.#autoSession();
       } else if (this.error === null && this.#quiet && (this.state as PhoneVoiceState) === 'off') {
         // The voice left without a word while the microphone was asked for, so its refusal says nothing either.
         return '';
@@ -752,7 +682,7 @@ export class PhoneVoice {
       }
 
       if (run === this.#micRun) {
-        this.#playbackSession();
+        this.#autoSession();
       }
 
       if (run !== this.#micRun) {
@@ -783,7 +713,7 @@ export class PhoneVoice {
     }
 
     const context = this.#context;
-    const loaded = await this.#node;
+    const loaded = await this.#loaded;
 
     if (this.#mic !== mic) {
       return this.#why('');
@@ -798,7 +728,7 @@ export class PhoneVoice {
       }
     }
 
-    if (context === null || loaded === null) {
+    if (context === null || !loaded) {
       this.micOff();
       return this.#why('Voice audio did not start on this device.');
     }
@@ -820,7 +750,7 @@ export class PhoneVoice {
     return null;
   }
 
-  /** Mic off on this phone: the microphone is released, so iOS's indicator and audio routing match, and the audio session plays again. */
+  /** Mic off on this phone: the microphone is released, so iOS's indicator and audio routing match, and the audio session is the browser's choice again. */
   micOff(): void {
     this.#micRun++;
     this.#releaseMic();
@@ -860,15 +790,15 @@ export class PhoneVoice {
       track.stop();
     }
 
-    this.#playbackSession();
+    this.#autoSession();
   }
 
-  /** Back to playback only, so replies play at full loudness once the microphone is closed, while the voice stays on this phone. */
-  #playbackSession(): void {
+  /** The audio session back to the browser's choice once the microphone is closed, while the voice stays on this phone. */
+  #autoSession(): void {
     const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
 
     if (session !== undefined && this.#context !== null) {
-      session.type = 'playback';
+      session.type = 'auto';
     }
   }
 
@@ -905,19 +835,6 @@ export class PhoneVoice {
     socket.send(frame.buffer);
   }
 
-  /** A binary frame from the hub: a playback's PCM after its kind and number. */
-  #binary(data: ArrayBuffer): void {
-    const view = new DataView(data);
-
-    if (data.byteLength < 5 || view.getUint8(0) !== PCM_FRAME) {
-      return;
-    }
-
-    const samples = new Int16Array(data.slice(5, 5 + ((data.byteLength - 5) & ~1)));
-
-    this.#play({ type: 'pcm', id: view.getUint32(1, true), samples }, [samples.buffer]);
-  }
-
   /** Pings every {@link PING_MS}; a socket that brought nothing, not even a pong, for three pings is taken for dropped and the voice comes back as for any drop. */
   #pings(socket: WebSocket, key: string): void {
     const ping = (): void => {
@@ -935,7 +852,7 @@ export class PhoneVoice {
     this.#ping = setInterval(ping, PING_MS);
   }
 
-  /** Ends the pings, the hidden wait and the audio: the microphone, the node, the context, and the audio session back to the browser's choice. */
+  /** Ends the pings, the hidden wait and the audio: the microphone, the context, and the audio session back to the browser's choice. */
   #stopped(): void {
     this.#attempt++;
     this.#ticketKey = null;
@@ -959,8 +876,7 @@ export class PhoneVoice {
     this.#context = null;
 
     if (context !== null) {
-      void this.#node.then((node) => node?.disconnect());
-      this.#node = Promise.resolve(null);
+      this.#loaded = Promise.resolve(false);
       context.onstatechange = null;
       void context.close().catch(() => undefined);
 
@@ -983,7 +899,7 @@ function deferred(): { promise: Promise<boolean>; resolve(on: boolean): void } {
   return { promise, resolve };
 }
 
-/** The browser's microphone source connected to the capture worklet, whose silent output keeps it pulled by the speaker. */
+/** The browser's microphone source connected to the capture worklet, whose silent output keeps it pulled by the audio graph. */
 function browserCapture(context: PhoneAudioContext, stream: PhoneMicStream): PhoneCaptureNode {
   const audio = context as unknown as AudioContext;
   const source = audio.createMediaStreamSource(stream as unknown as MediaStream);

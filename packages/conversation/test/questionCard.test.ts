@@ -7,12 +7,12 @@ import { questionLedger } from '../src/questions.js';
 import type { LedgerItem } from '../src/questions.js';
 
 const NEW = [
-  '1. **Persona registration.** Register on save, or after its voice check? {#persona-registered}',
+  '1. **Source registration.** Register on save, or after its connection check? {#source-registered}',
   '   Today Save registers it at once.',
   "   - A) Register on save (recommended) — keeps today's behaviour.",
-  '   - B) Register after the voice check — Save takes about 2 s longer.',
+  '   - B) Register after the connection check — Save takes about 2 s longer.',
   '2. **Phone layout:** How should the list look? {#phone-layout}',
-  '   - A) One card per persona',
+  '   - A) One card per source',
   '   - B) Two-column table',
   '3. **Design first?** Mock it up first? {#design-first}',
   '   - A) Mock up first',
@@ -49,11 +49,11 @@ describe('the question card (design § 6)', () => {
     expect(view.querySelector('.qc-progress')?.textContent).toBe('Question 1 of 3');
     expect(view.querySelectorAll('.qc-dot')).toHaveLength(3);
     expect(view.querySelector('.qc-head')?.textContent).toBe('Question 1 of 3');
-    expect(view.textContent).not.toContain('persona-registered');
-    expect(view.querySelector('.qc-topic')?.textContent).toBe('Persona registration');
-    expect(view.querySelector('.qc-question')?.textContent).toBe('Register on save, or after its voice check?');
+    expect(view.textContent).not.toContain('source-registered');
+    expect(view.querySelector('.qc-topic')?.textContent).toBe('Source registration');
+    expect(view.querySelector('.qc-question')?.textContent).toBe('Register on save, or after its connection check?');
     expect(view.querySelector('.qc-context')?.textContent).toBe('Today Save registers it at once.');
-    expect([...view.querySelectorAll('.qc-option')].map((one) => one.textContent)).toEqual(["Register on saveRecommendedKeeps today's behaviour.", 'Register after the voice checkSave takes about 2 s longer.']);
+    expect([...view.querySelectorAll('.qc-option')].map((one) => one.textContent)).toEqual(["Register on saveRecommendedKeeps today's behaviour.", 'Register after the connection checkSave takes about 2 s longer.']);
     expect([...view.querySelectorAll('.qc-option')].map((one) => [one.getAttribute('role'), one.querySelector('.qc-mark')?.className, one.querySelector('.qc-mark')?.getAttribute('aria-hidden')])).toEqual(Array(2).fill(['radio', 'qc-mark qc-mark-radio', 'true']));
     expect(view.querySelector('.qc-letter, .qc-summary, .qc-chip, [data-action="card-other"]')).toBeNull();
     expect(view.querySelector('.qc-options')?.getAttribute('role')).toBe('radiogroup');
@@ -65,11 +65,11 @@ describe('the question card (design § 6)', () => {
     expect(view.querySelector(`label[for="${comment.id}"]`)?.textContent).toBe('Comment');
     expect(view.querySelector('[data-action="card-back"]')?.hasAttribute('disabled')).toBe(true);
     expect(view.querySelector('[data-action="card-next"]')?.hasAttribute('disabled')).toBe(true);
-    expect(view.querySelector('.qc-sr')?.textContent).toBe('Question 1 of 3: Register on save, or after its voice check?');
+    expect(view.querySelector('.qc-sr')?.textContent).toBe('Question 1 of 3: Register on save, or after its connection check?');
   });
 
   it('marks the pick, fills its dot and enables Next', () => {
-    const view = host(renderQuestionCard(card, { step: 'persona-registered', picks: { 'persona-registered': { letters: ['A'], other: null } } }, { canAnswer: true, inline }));
+    const view = host(renderQuestionCard(card, { step: 'source-registered', picks: { 'source-registered': { letters: ['A'], other: null } } }, { canAnswer: true, inline }));
 
     expect(view.querySelector('.qc-option.qc-selected')?.getAttribute('data-letter')).toBe('A');
     expect(view.querySelector('.qc-option[data-letter="A"]')?.getAttribute('aria-checked')).toBe('true');
@@ -78,7 +78,7 @@ describe('the question card (design § 6)', () => {
   });
 
   it('shows a comment beside a pick, and offers Send 2 of 3 on the last step when one question is left', () => {
-    const view = host(renderQuestionCard(card, { step: 'design-first', picks: { 'persona-registered': { letters: ['A'], other: null }, 'design-first': { letters: ['B'], other: 'only the list' } } }, { canAnswer: true, inline }));
+    const view = host(renderQuestionCard(card, { step: 'design-first', picks: { 'source-registered': { letters: ['A'], other: null }, 'design-first': { letters: ['B'], other: 'only the list' } } }, { canAnswer: true, inline }));
 
     expect(view.querySelector('textarea.qc-comment')?.textContent).toBe('only the list');
     expect(view.querySelector('.qc-option.qc-selected')?.getAttribute('data-letter')).toBe('B');
@@ -115,15 +115,15 @@ describe('the question card (design § 6)', () => {
 
   it('shows withdrawn and replaced questions as struck rows under the stepper, with the reason and a link to the new question', () => {
     const again = '1. **Design first?** Only the list? {#design-first}\n   - A) Only the list\n   - B) Both';
-    const changed = questionLedger([reply('r1', NEW), reply('r2', 'Ok.\n[withdraw: persona-registered — your message settled it]'), reply('r3', again)]);
+    const changed = questionLedger([reply('r1', NEW), reply('r2', 'Ok.\n[withdraw: source-registered — your message settled it]'), reply('r3', again)]);
     const view = host(renderQuestionCard(changed.cards.get('reply:r1')!, undefined, { canAnswer: true, inline }));
 
     expect(view.querySelector('.qc-progress')?.textContent).toBe('Question 1 of 1');
     expect([...view.querySelectorAll('.qc-row')].map((row) => [row.querySelector('.qc-state')?.getAttribute('title'), row.querySelector('.qc-state .codicon')?.className, row.querySelector('.qc-struck')?.textContent, row.querySelector('.qc-row-detail')?.textContent])).toEqual([
-      ['Withdrawn', 'codicon codicon-close', 'Persona registration', 'Withdrawn by the session: "your message settled it"'],
+      ['Withdrawn', 'codicon codicon-close', 'Source registration', 'Withdrawn by the session: "your message settled it"'],
       ['Replaced', 'codicon codicon-arrow-swap', 'Design first?', 'Replaced by a newer version of this question. Go to it'],
     ]);
-    expect(view.querySelector('.qc-row-main')?.getAttribute('title')).toBe('Register on save, or after its voice check?');
+    expect(view.querySelector('.qc-row-main')?.getAttribute('title')).toBe('Register on save, or after its connection check?');
     expect(view.querySelector('[data-action="goto-card"]')?.getAttribute('data-target-card')).toBe('reply:r3');
     expect(view.querySelector('[data-action="card-send"]')?.textContent).toBe('Send answer');
   });
@@ -131,7 +131,7 @@ describe('the question card (design § 6)', () => {
   it('folds to its header once every question is answered, with the Your answer link and no rows', () => {
     const answered = questionLedger([
       reply('r1', NEW),
-      { type: 'message', id: 'm1', text: '[answers]', withdrawn: false, delivery: 'sent', at: 20, answers: ['persona-registered', 'phone-layout', 'design-first'].map((slug) => ({ replyId: 'r1', slug, letters: ['A'], other: '', via: 'card' as const })) },
+      { type: 'message', id: 'm1', text: '[answers]', withdrawn: false, delivery: 'sent', at: 20, answers: ['source-registered', 'phone-layout', 'design-first'].map((slug) => ({ replyId: 'r1', slug, letters: ['A'], other: '', via: 'card' as const })) },
     ]);
     const view = host(renderQuestionCard(answered.cards.get('reply:r1')!, undefined, { canAnswer: true, inline }));
 
@@ -158,7 +158,7 @@ describe('the question card (design § 6)', () => {
   });
 
   it('shows a dismissed question as a row that says the session is told', () => {
-    const dismissed = questionLedger([reply('r1', NEW)], { dismissed: ['reply:r1#persona-registered', 'reply:r1#phone-layout', 'reply:r1#design-first'] });
+    const dismissed = questionLedger([reply('r1', NEW)], { dismissed: ['reply:r1#source-registered', 'reply:r1#phone-layout', 'reply:r1#design-first'] });
     const view = host(renderQuestionCard(dismissed.cards.get('reply:r1')!, undefined, { canAnswer: true, inline }));
 
     expect(view.querySelector('.qc-done')?.textContent).toBe('All 3 questions closed');
@@ -203,15 +203,15 @@ describe('the card keys (design § 6)', () => {
 
 describe('the Answers bubble (design § 4)', () => {
   it('hides the tag and the slugs, shows each line as "Short question: Choice", with the Questions link in its header', () => {
-    const ledger = questionLedger([reply('r1', NEW), { type: 'message', id: 'm1', text: 'x', withdrawn: false, delivery: 'sent', at: 20, answers: [{ replyId: 'r1', slug: 'persona-registered', letters: ['A'], other: '', via: 'card' }] }]);
-    const text = '[spoken] [answers]\n- persona-registered: Register on save, or after its voice check? → A) Register on save\n- design-first: Mock it up first? → Comment: a → b\n- phone-layout: How should the list look? → No answer (dismissed)\n- old-one: Which? → B) Two; C) Three';
+    const ledger = questionLedger([reply('r1', NEW), { type: 'message', id: 'm1', text: 'x', withdrawn: false, delivery: 'sent', at: 20, answers: [{ replyId: 'r1', slug: 'source-registered', letters: ['A'], other: '', via: 'card' }] }]);
+    const text = '[voice] [answers]\n- source-registered: Register on save, or after its connection check? → A) Register on save\n- design-first: Mock it up first? → Comment: a → b\n- phone-layout: How should the list look? → No answer (dismissed)\n- old-one: Which? → B) Two; C) Three';
     const view = host(renderAnswersBubble(text, ledger.answers.get('m1')!));
 
     expect(isAnswerMessage(text)).toBe(true);
-    expect(isAnswerMessage('persona-registered A')).toBe(false);
+    expect(isAnswerMessage('source-registered A')).toBe(false);
     expect(view.querySelector('.answers-head .answers-title')?.textContent).toBe('Answers');
     expect([...view.querySelectorAll('.answers-line')].map((line) => [line.querySelector('.answers-question')?.textContent, line.querySelector('.answers-answer, .answers-dismissed')?.textContent])).toEqual([
-      ['Persona registration:', 'Register on save'],
+      ['Source registration:', 'Register on save'],
       ['Mock it up first?', 'Comment: a → b'],
       ['How should the list look?', 'Skipped'],
       ['Which?', 'Two; Three'],
@@ -220,9 +220,9 @@ describe('the Answers bubble (design § 4)', () => {
     expect(host(renderAnswersBubble('[answers]\n- gone-one: Which? → B) Two; Comment: Step A; B) keep it', [])).querySelector('.answers-answer')?.textContent).toBe('Two; Comment: Step A; B) keep it');
     expect(host(renderAnswersBubble('[answers]\n- gone-one: Which? → B) Two; Other: Step A', [])).querySelector('.answers-answer')?.textContent).toBe('Two; Comment: Step A');
     expect(host(renderAnswersBubble('[answers]\n- gone-one: Which? → Other: mine', [])).querySelector('.answers-answer')?.textContent).toBe('Comment: mine');
-    expect(view.querySelector('.answers-line')?.getAttribute('title')).toBe('Register on save, or after its voice check?');
+    expect(view.querySelector('.answers-line')?.getAttribute('title')).toBe('Register on save, or after its connection check?');
     expect(view.querySelector('.answers-head [data-action="goto-card"]')?.getAttribute('data-target-card')).toBe('reply:r1');
-    expect(view.textContent).not.toMatch(/persona-registered|design-first|phone-layout|old-one/);
+    expect(view.textContent).not.toMatch(/source-registered|design-first|phone-layout|old-one/);
     expect(view.textContent).not.toContain('[answers]');
   });
 });

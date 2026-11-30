@@ -95,7 +95,7 @@ describe('the page', () => {
     const hello = (key: string) => FakeSource.last!.emit('hello', { key, groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
 
     hello('pk');
-    phone.emit('voice', { voice: { enabled: true, here: false, mic: 'off', speaking: null, speakReplies: true, error: null } });
+    phone.emit('voice', { voice: { enabled: true, here: false, mic: 'off', error: null } });
     root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
     await tick();
     expect(sockets.map((one) => one.url)).toEqual([expect.stringMatching(/\/v1\/voice\/socket\?window=pk&ticket=t1$/)]);
@@ -182,7 +182,7 @@ describe('the page', () => {
     expect(root.classList.contains('drawers')).toBe(false);
     expect(history.state).toEqual({ switchboardConversation: true });
     // Back leaves the work item, so the mic on for it turns off.
-    phone.source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', speaking: null, speakReplies: true, error: null } });
+    phone.source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', error: null } });
     root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
     await flush();
     expect(root.classList.contains('listing')).toBe(true);
@@ -453,7 +453,7 @@ it("turns the mic off through Back's path when a phone's conversation is left by
     history.replaceState(null, '', '#');
     window.innerWidth = 375;
 
-    const voice = (mic: string) => ({ voice: { enabled: true, here: true, mic, speaking: null, speakReplies: true, error: null } });
+    const voice = (mic: string) => ({ voice: { enabled: true, here: true, mic, error: null } });
     const mics = () => posts.filter((post) => post.url.endsWith('/mic')).map((post) => post.body['on']);
     const groups = [listGroup('progress', [listRow(1)])];
     const { page, source } = start();
@@ -493,8 +493,6 @@ it("turns the mic off through Back's path when a phone's conversation is left by
     await popped;
     await vi.waitFor(() => expect(root.classList.contains('listing')).toBe(true));
     expect(mics()).toEqual([false, false]);
-    // Speech goes on: no Stop is sent.
-    expect(posts.some((post) => post.url.endsWith('/stop-speaking'))).toBe(false);
     page.close();
   });
 
@@ -730,7 +728,7 @@ it("turns the mic off through Back's path when a phone's conversation is left by
     const { page, source } = start();
 
     source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', speaking: null, speakReplies: true, error: null } });
+    source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', error: null } });
 
     const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
     const hint = root.querySelector<HTMLElement>('.composer-hint')!;
@@ -798,7 +796,7 @@ it("turns the mic off through Back's path when a phone's conversation is left by
     expect(told().at(-1)).toMatchObject({ focused: false, draft: 'mine three' });
     source.emit('draft', { text: '', sessionId: 's' });
     expect(input.value).toBe('');
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'off', speaking: null, speakReplies: true, error: null } });
+    source.emit('voice', { voice: { enabled: true, here: true, mic: 'off', error: null } });
     input.focus();
     expect(hint.hidden).toBe(true);
     page.close();

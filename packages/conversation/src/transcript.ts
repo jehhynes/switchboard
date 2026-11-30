@@ -93,7 +93,7 @@ export function unwrapPasted(text: string): string {
 
 /**
  * A slash command as the operator typed it, `/name args`, from the tags Claude Code records it with; the text itself otherwise, without the tags
- * Switchboard typed before it, such as `[spoken]` (architecture.md § Voice).
+ * Switchboard typed before it, such as `[voice]` (architecture.md § Dictation).
  */
 export function typedText(text: string): string {
   const name = /<command-name>([^<]*)<\/command-name>/.exec(text)?.[1];

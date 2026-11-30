@@ -310,7 +310,7 @@ describe('the page against late answers', () => {
     const told = () => posts.filter((post) => post.url.endsWith('/composer')).map((post) => post.body);
 
     helloFor(source, 1, 3);
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', speaking: null, speakReplies: true, error: null } });
+    source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', error: null } });
     input.focus();
     typeIn('fix it');
     const before = told().length;
@@ -381,7 +381,7 @@ describe('the page against late answers', () => {
     const told = () => posts.filter((post) => post.url.endsWith('/composer')).map((post) => post.body);
 
     helloFor(source, 1, 3);
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', speaking: null, speakReplies: true, error: null } });
+    source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', error: null } });
     input.focus();
     typeIn('Also,');
     source.emit('draft', { text: 'Also, fix it', sessionId: 's1', added: 'fix it', piece: 41 });
@@ -421,7 +421,7 @@ describe('the page against late answers', () => {
     const input = root.querySelector('textarea')!;
 
     helloFor(source, 1, 3);
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', speaking: null, speakReplies: true, error: null } });
+    source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', error: null } });
     input.focus();
     typeIn('fix it');
     key('Enter');

@@ -89,34 +89,11 @@ export function splitState(text: string): { reply: string; state: ReplyState | n
   return { reply: text, state: null };
 }
 
-/** A tone line: `[tone: …]` alone on the reply's first line, how the whole reply sounds when spoken (claude-collab `tts.js` `splitTone`). */
-const TONE_LINE = /^\s*\[tone:([^[\]\n]*)\][ \t]*(?:\n|$)/i;
-/** Only this much of a tone line counts. */
-export const TONE_MAX = 120;
-
-/** The tone line's text, quotes and backslashes removed and cut to `TONE_MAX`, or null with none; and the text without it. */
-export function splitTone(text: string): { tone: string | null; text: string } {
-  const match = TONE_LINE.exec(text);
-
-  if (match === null) {
-    return { tone: null, text };
-  }
-
-  const tone = match[1]!.replace(/["\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, TONE_MAX).trim();
-
-  return { tone: tone === '' ? null : tone, text: text.slice(match[0].length) };
-}
-
 /** A `[details]` line: up to three spaces in, since four or more make an indented code block. */
 const DETAILS_LINE = /^ {0,3}\[details\][ \t]*$/i;
 
 /** A line that is only the details tag, kept apart when the screen's wrapped lines are joined. */
 export const isDetailsLine = (line: string): boolean => DETAILS_LINE.test(line);
-
-/** A line that starts Markdown structure, where the voice stops reading a primary response (claude-collab `tts.js` `STRUCTURE`). */
-const STRUCTURE = /^\s*(?:`{3,}|~{3,}|#{1,6}\s|[-*+•]\s|\d+[.)]\s|\||>|(?:[-*_][ \t]*){3,}$)/;
-/** A line indented as code, which starts an indented code block at the start of a paragraph. */
-const INDENTED = /^(?: {4,}|\t)\S/;
 
 /**
  * A reply's primary response (architecture.md § Conversation), from claude-collab's `[details]` line: the text before its first `[details]`
@@ -155,19 +132,6 @@ export function splitPrimary(text: string): { primary: string | null; text: stri
   return { primary: trimmed.trim() === '' ? null : trimmed, text: trimmed };
 }
 
-/**
- * The part of a primary response the voice reads, as claude-collab's `tts.js` did: its text up to its first list, table, code block, heading,
- * quote or rule, since a reply with no `[details]` line is all primary however it is written. Empty when it opens with one.
- */
-export function speechPart(primary: string): string {
-  const lines = primary.split('\n');
-  const end = lines.findIndex((line, index) => STRUCTURE.test(line) || (INDENTED.test(line) && (index === 0 || lines[index - 1]!.trim() === '')));
-
-  return (end === -1 ? lines : lines.slice(0, end)).join('\n').trim();
-}
-
-/** A `[speak]` or `[/speak]` marker, which replies marked their spoken passage with before the `[details]` line; still read in older replies. */
-const SPEAK_MARK = /\[(\/?)speak\]/gi;
 
 /** The ranges of fenced code blocks and inline code spans, where a marker is only text. */
 function codeRanges(text: string): Array<[number, number]> {
@@ -202,64 +166,6 @@ function codeRanges(text: string): Array<[number, number]> {
   return ranges;
 }
 
-/**
- * The passage an older reply marked to be read aloud, `[speak]`…`[/speak]` (voice-design decision 21), and the text with every marker removed, a
- * marker alone on its line with its line. Several passages are joined; a `[speak]` with no `[/speak]` after it marks nothing. A marker in
- * inline code or a fenced code block, such as "the `[speak]` rule", is text, and a text with no marker is returned as it is.
- */
-export function splitSpeak(text: string): { speak: string | null; text: string } {
-  const code = codeRanges(text);
-  const marks = [...text.matchAll(SPEAK_MARK)].filter((mark) => !code.some(([start, end]) => mark.index >= start && mark.index < end));
-
-  if (marks.length === 0) {
-    return { speak: null, text };
-  }
-
-  const passages: string[] = [];
-  let open: number | null = null;
-
-  for (const mark of marks) {
-    if (mark[1] === '') {
-      open ??= mark.index + mark[0].length;
-    } else if (open !== null) {
-      passages.push(text.slice(open, mark.index).trim());
-      open = null;
-    }
-  }
-
-  // Removed from the end, so earlier positions hold; a marker alone on its line goes with its line break.
-  let without = text;
-
-  for (const mark of [...marks].reverse()) {
-    const lineStart = without.lastIndexOf('\n', mark.index - 1) + 1;
-    const lineEnd = without.indexOf('\n', mark.index + mark[0].length);
-    const end = lineEnd === -1 ? without.length : lineEnd;
-    const alone = without.slice(lineStart, mark.index).trim() === '' && without.slice(mark.index + mark[0].length, end).trim() === '';
-
-    without = alone ? without.slice(0, lineStart) + without.slice(lineEnd === -1 ? end : end + 1) : without.slice(0, mark.index) + without.slice(mark.index + mark[0].length);
-  }
-
-  const speak = passages.filter((passage) => passage !== '').join(' ');
-
-  return { speak: speak === '' ? null : speak, text: without.trim() };
-}
-
-/**
- * A passage as the voice reads it: its Markdown's marks dropped, a link's text kept, its lines joined; the words themselves are left as Claude
- * wrote them (voice-design decision 22).
- */
-export function spokenText(passage: string): string {
-  return passage
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/`+/g, '')
-    .replace(/(\*\*|__|\*|~~)/g, '')
-    .replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, '')
-    .replace(/^\s*#{1,6}\s+/gm, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 /** A reply's parts: an aside or a reply, whether it rewrites the previous reply, its text without the tags, and the state it carries. */
 export interface ParsedReply {
   kind: 'reply' | 'aside';
@@ -267,14 +173,8 @@ export interface ParsedReply {
   /** Empty for a reply that is only a state. */
   opening: string;
   state: ReplyState | null;
-  /**
-   * The primary response (`splitPrimary`), shown first and read aloud up to its first Markdown structure (`speechPart`) while Spoken replies is
-   * on, which `opening` holds too, without the `[details]` line; an older reply's `[speak]` passage, whose markers `opening` leaves out. Null
-   * for an aside or a reply with none.
-   */
-  speak: string | null;
-  /** The tone line, which `opening` leaves out; null with none. */
-  tone: string | null;
+  /** The primary response (`splitPrimary`), shown first, which `opening` holds too, without the `[details]` line. Null for an aside or a reply with none. */
+  primaryResponse: string | null;
   /** The heard tags, which `opening` leaves out, in order (architecture.md § Dictation). */
   heard: HeardTag[];
   /** The artifact tags, which `opening` and `state` leave out, in order (architecture.md § Artifacts). */
@@ -454,73 +354,28 @@ export function parseReply(text: string): ParsedReply {
   const { artifacts, text: untagged } = splitArtifacts(text);
   const { reply, state } = splitState(untagged);
   const { aside, text: unaside } = stripAside(reply);
-  // The tone line is the reply's first line, before or after a rewrite tag.
-  const before = splitTone(unaside);
-  const { rewrite, text: rewritten } = splitRewrite(before.text);
-  const after = before.tone === null ? splitTone(rewritten) : { tone: null, text: rewritten };
-  const { heard, text: unheard } = splitHeard(after.text);
-  const marked = splitSpeak(unheard);
-  // An older reply's [speak] passage stands; any other reply's primary response is what comes before its [details] line.
-  const { primary, text: body } = marked.speak !== null ? { primary: marked.speak, text: marked.text } : splitPrimary(marked.text);
+  const { rewrite, text: rewritten } = splitRewrite(unaside);
+  const { heard, text: unheard } = splitHeard(rewritten);
+  const { primary, text: body } = splitPrimary(unheard);
 
-  return { kind: aside ? 'aside' : 'reply', rewrite: rewrite && !aside, opening: body.trim(), state, speak: aside ? null : primary, tone: before.tone ?? after.tone, heard, artifacts };
+  return { kind: aside ? 'aside' : 'reply', rewrite: rewrite && !aside, opening: body.trim(), state, primaryResponse: aside ? null : primary, heard, artifacts };
 }
 
 /**
- * The tags Switchboard puts before a message it types (architecture.md § Voice, § Dictation): its reply will be heard and read expressively, it
- * was dictated, and it is a part of a message still being spoken.
+ * The tags Switchboard puts before a message it types (architecture.md § Dictation): it was dictated, and it is a part of a message still being
+ * spoken; also `[spoken]`, `[expressive]` and the interruption note, which builds before spoken replies were removed typed, so a message such a
+ * hub typed still matches its transcript line.
  */
 const MESSAGE_TAGS = /^\s*(?:\[(?:spoken|expressive|voice|partial)\][ \t]*)+(?:\[(?:interrupted your reply (?:before its first words|after: "[^"]*"(?:; unspoken: "[^"]*")?)|heard all of your reply but: "[^"]*")\][ \t]*)?/i;
 
-/** A message's text without the tags Switchboard typed before it, and the interruption note after them. */
+/** A message's text without the tags Switchboard typed before it. */
 export function stripMessageTags(text: string): string {
   return text.replace(MESSAGE_TAGS, '').trim();
 }
 
-/**
- * The tags Switchboard types before a message: `[spoken]` when its reply will be heard, with `[expressive]` while `voice.expressive` is on, then
- * `[voice]` for a dictated message and `[voice] [partial]` for a part of one still being spoken (architecture.md § Dictation).
- */
-export function messageTags(spoken: boolean, expressive: boolean, dictated: 'voice' | 'partial' | null = null, note: string | null = null): string {
-  const reply = spoken ? (expressive ? '[spoken] [expressive] ' : '[spoken] ') : '';
-
-  return reply + (dictated === 'voice' ? '[voice] ' : dictated === 'partial' ? '[voice] [partial] ' : '') + (dictated !== null && note !== null ? `${note} ` : '');
-}
-
-const tail = (text: string, count: number): string => {
-  const words = text.split(/\s+/).filter(Boolean);
-
-  return (words.length > count ? '…' : '') + words.slice(-count).join(' ');
-};
-const head = (text: string, count: number): string => {
-  const words = text.split(/\s+/).filter(Boolean);
-
-  return words.slice(0, count).join(' ') + (words.length > count ? '…' : '');
-};
-
-/**
- * The note a dictated message that spoke over a reply is typed with, after its tags (claude-collab `barge.js` `interruptNote`): the last words
- * of the reply heard, or the part not heard when it is short, and the first words not heard. Null when the whole passage was heard.
- */
-export function interruptNote(interrupted: { said: string; rest: string }): string | null {
-  // Double quotes in the quoted words become single ones, so the note's own quotes end it and it can be read back off the message.
-  const said = interrupted.said.trim().replaceAll('"', "'");
-  const rest = interrupted.rest.trim().replaceAll('"', "'");
-  const left = rest.split(/\s+/).filter(Boolean).length;
-
-  if (said === '') {
-    return '[interrupted your reply before its first words]';
-  }
-
-  if (left === 0) {
-    return null;
-  }
-
-  if (left <= 12) {
-    return `[heard all of your reply but: "${rest}"]`;
-  }
-
-  return `[interrupted your reply after: "${tail(said, 10)}"; unspoken: "${head(rest, 6)}"]`;
+/** The tags Switchboard types before a message: `[voice]` for a dictated message and `[voice] [partial]` for a part of one still being spoken (architecture.md § Dictation). */
+export function messageTags(dictated: 'voice' | 'partial' | null = null): string {
+  return dictated === 'voice' ? '[voice] ' : dictated === 'partial' ? '[voice] [partial] ' : '';
 }
 
 /**
@@ -736,7 +591,7 @@ export function drawnKeysOf(text: string): string[] {
   return [...new Set(texts.flatMap((one) => [one, drawnLinks(one)]).map(keyOf))].filter((key) => key !== own);
 }
 
-const TAG_WORDS = ['aside', 'rewrite', 'state', 'status', 'details', 'speak', '/speak', 'tone', 'artifact'];
+const TAG_WORDS = ['aside', 'rewrite', 'state', 'status', 'details', 'artifact'];
 
 /**
  * Whether the text's last line ends in a tag or an HTML comment still being drawn, such as "Done. <!--as" or "[asi": read now, it would be

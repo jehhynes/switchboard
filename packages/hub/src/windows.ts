@@ -14,8 +14,6 @@ export const NOT_SHOWN = 'This page now shows another work item or session, so t
 export const GONE_ITEM = 'Switchboard has no such work item, or that session is not one of its sessions.';
 /** Why the hub refuses to mark seen a reply or status that is not in the session the page shows (403). */
 export const NOT_IN_SESSION = 'That reply or status is not in the session this page shows.';
-/** Why the hub refuses to read a reply again that is not in the session the page shows (403). */
-export const REPLY_NOT_SHOWN = 'That reply is not in the session this page shows, so it was not read again.';
 /** Why the hub refuses a page key that another browser sign-in or origin holds (403). */
 export const OTHER_SIGN_IN = "This page's connection belongs to another sign-in or address. Reload the page.";
 

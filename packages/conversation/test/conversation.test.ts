@@ -106,21 +106,6 @@ describe('SessionConversation', () => {
     expect(changes.map((change) => change.type)).toEqual(['message', 'message', 'reply']);
   });
 
-  it('confirms a message typed with [spoken] by its tagged line, shows it without the tags, and keeps a reply\'s passage and tone line', () => {
-    const { store, conversation, path, append, items } = setup();
-
-    store.addMessage({ id: 'm-spoken', sessionId: 's1', workItemId: 7, at: T0, origin: 'typed', text: '/x? no, why', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'op1', pastedAt: T0, spokenRequested: true });
-    append(user('u1', T0 + 500, '[spoken] [expressive] \\/x? no, why'), user('u2', T0 + 600, '[spoken] typed in the terminal'), assistant('a1', T0 + 1000, '[tone: calm]\n[speak]Because it failed.[/speak]\n\nThe log says so.'));
-    conversation.readTranscript(path);
-
-    expect(items()).toMatchObject([
-      { type: 'message', id: 'm-spoken', delivery: 'sent', transcriptUuid: 'u1', text: '/x? no, why', spokenRequested: true },
-      { type: 'message', origin: 'terminal', text: 'typed in the terminal', spokenRequested: false },
-      { type: 'reply', opening: 'Because it failed.\n\nThe log says so.', speak: 'Because it failed.', tone: 'calm', spokenState: 'none' },
-    ]);
-    expect(items()).toHaveLength(3);
-  });
-
   it('confirms a dictated message and a [partial] part by their tagged lines, and passes on a reply\'s heard tags once, from its transcript copy only', () => {
     const { store, conversation, path, append, items, changes } = setup();
     const voice = { sessionId: 's1', workItemId: 7, origin: 'voice' as const, transcriptUuid: null, provisional: true, withdrawn: false, error: null, delivery: 'open' as const };
@@ -143,17 +128,17 @@ it('confirms messages typed as one by their shared line, each in order with its 
     const { store, conversation, path, append, items, changes } = setup();
     const open = { sessionId: 's1', workItemId: 7, transcriptUuid: null, provisional: true, withdrawn: false, error: null, delivery: 'open' as const, pastedAt: T0 };
 
-    store.addMessage({ ...open, id: 'm-first', at: T0 - 300, origin: 'typed', text: '/x first', opId: 'op1', spokenRequested: true });
+    store.addMessage({ ...open, id: 'm-first', at: T0 - 300, origin: 'typed', text: '/x first', opId: 'op1' });
     store.addMessage({ ...open, id: 'm-said', at: T0 - 200, origin: 'voice', text: 'then this', opId: 'op2' });
     store.addMessage({ ...open, id: 'm-answers', at: T0 - 100, origin: 'typed', text: '[answers]\n- keep-route: Keep it? → A) Yes', opId: 'op3' });
     // Pasted at another time, so not one of them.
     store.addMessage({ ...open, id: 'm-alone', at: T0, origin: 'typed', text: 'then this', opId: 'op4', pastedAt: T0 + 5_000 });
-    append(enqueue(T0 + 400, '[spoken] \\/x first\n\n[voice] then this\n\n[answers]\n- keep-route: Keep it? → A) Yes'));
+    append(enqueue(T0 + 400, '\\/x first\n\n[voice] then this\n\n[answers]\n- keep-route: Keep it? → A) Yes'));
     conversation.readTranscript(path);
     expect(['m-first', 'm-said', 'm-answers', 'm-alone'].map((id) => store.message(id)?.delivery)).toEqual(['sent', 'sent', 'sent', 'open']);
 
     append(
-      user('u1', T0 + 500, '<pasted_content id="1">\n[spoken] \\/x first\n\n[voice] then this\n\n[answers]\n- keep-route: Keep it? → A) Yes\n</pasted_content id="1">'),
+      user('u1', T0 + 500, '<pasted_content id="1">\n\\/x first\n\n[voice] then this\n\n[answers]\n- keep-route: Keep it? → A) Yes\n</pasted_content id="1">'),
       chained(assistant('a1', T0 + 1000, 'Done all three.'), 'u1'),
     );
     conversation.readTranscript(path);
@@ -194,7 +179,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     const message = (text: string) => ({ text }) as Parameters<typeof typedTogether>[1][number];
     const both = [message('/one'), message('two')];
 
-    expect(typedTogether('\\/one\n\n[spoken] [voice] two', both)).toBe(true);
+    expect(typedTogether('\\/one\n\n[voice] two', both)).toBe(true);
     expect(typedTogether('two\n\n\\/one', both)).toBe(false);
     expect(typedTogether('\\/one\n\ntwo and more', both)).toBe(false);
     expect(typedTogether('\\/one\ntwo', both)).toBe(false);

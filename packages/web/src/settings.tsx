@@ -18,10 +18,6 @@ export interface SettingsDeps {
   closed?(): void;
   /** Called once Settings or its question is drawn or removed, so the page makes what lies under the top dialog inert (layers.ts). */
   layered?(): void;
-  /** Whether Spoken replies are on (PRD R105), or null while the hub has no voice; Spoken replies' switch shows it. */
-  spokenReplies?(): boolean | null;
-  /** Turns Spoken replies on or off at once; the hub's voice event then redraws the switch (`voiceChanged`). */
-  setSpokenReplies?(on: boolean): void;
 }
 
 
@@ -61,8 +57,6 @@ interface View {
   enrollError: string | null;
   /** Devices' paired devices and Pair a device (architecture.md § Remote access). */
   remote: RemoteView;
-  /** Spoken replies as the page last heard, read at each draw; null while the hub has no voice. */
-  spokenReplies: boolean | null;
 }
 
 /** The paired devices as the hub last listed them, or null before Devices asked; the pairing link shown, or null; and a refusal. */
@@ -87,13 +81,11 @@ export interface Settings {
   state(): EditorState | null;
   /** Reads settings.json again, as when the page comes back into view. */
   reload(): Promise<void>;
-  /** Draws Spoken replies' switch anew after the hub's voice event. */
-  voiceChanged(): void;
 }
 
 /** Settings drawn into `host`: the navigation, the page and the bar, and a phone's list that drills into each page. */
 export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
-  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, notice: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, enrollment: null, enrollError: null, remote: NO_REMOTE(), spokenReplies: null };
+  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, notice: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, enrollment: null, enrollError: null, remote: NO_REMOTE() };
   let state: EditorState | null = null;
   let loads = 0;
   let seq = 0;
@@ -231,7 +223,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
       void enroll('status');
     }
 
-    view.spokenReplies = deps.spokenReplies?.() ?? null;
     mount(host, renderSettings(state, view, handlers));
 
     // While a question is open, the editor behind it takes no focus or clicks.
@@ -396,8 +387,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
       return;
     }
 
-    // A playbook page's persona is a setting, kept under voice.playbookPersonas, not part of the playbook's entry.
-    if (current.page.startsWith('playbook:') && !field.path.startsWith('voice.playbookPersonas.')) {
+    if (current.page.startsWith('playbook:')) {
       if (setPlaybook(current.page.slice('playbook:'.length), (playbook) => applyPlaybookField(playbook, field.path, input, checked))) {
         view.typing.set(field.path, input);
         edited();
@@ -497,23 +487,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
       return;
     }
 
-    if (current.page === 'new-persona') {
-      if (current.newPersonaError !== null) {
-        current.newPersona = { ...current.newPersona, touched: true };
-        draw();
-        return;
-      }
-
-      const id = current.newPersona.name.trim();
-      const index = current.personas.length;
-      const list = getAt(value, 'voice.personas');
-      const draft = setAt(value, 'voice.personas', [...(Array.isArray(list) ? list : []), { id }]);
-
-      current.newPersona = { name: '', touched: false };
-      change(draft, `persona:${index}`);
-      return;
-    }
-
     if (current.page === 'new-schedule') {
       if (current.newScheduleError !== null) {
         current.newSchedule = { ...current.newSchedule, touched: true };
@@ -579,8 +552,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
 
     if (state.page === 'new-source') {
       state.newSource = { ...state.newSource, [part]: text };
-    } else if (state.page === 'new-persona') {
-      state.newPersona = { ...state.newPersona, name: text };
     } else if (state.page === 'new-schedule') {
       state.newSchedule = { ...state.newSchedule, name: text };
     } else if (state.page === 'new-playbook') {
@@ -588,33 +559,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     }
 
     draw();
-  };
-
-  /**
-   * Removes a persona from the draft, with the playbook assignments that name its ID unless another entry has that ID, since the hub refuses an
-   * assignment to a persona not in the roster. Discard restores it.
-   */
-  const removePersona = (index: number): void => {
-    const current = state;
-    const value = current?.value ?? null;
-
-    if (current === null || value === null || !(index >= 0 && index < current.personas.length)) {
-      return;
-    }
-
-    const id = current.personaId(index);
-    let next = setAt(value, `voice.personas[${index}]`, undefined);
-    const assigned = getAt(next, 'voice.playbookPersonas');
-
-    if (id !== null && !current.personas.some((_, at) => at !== index && current.personaId(at) === id) && typeof assigned === 'object' && assigned !== null && !Array.isArray(assigned)) {
-      for (const [playbook, persona] of Object.entries(assigned)) {
-        if (persona === id) {
-          next = setAt(next, `voice.playbookPersonas.${playbook}`, undefined);
-        }
-      }
-    }
-
-    change(tidy(current, next), 'personas');
   };
 
   /** A page's header button: Create, or the remove of the page's own entry, which only changes the draft. */
@@ -631,9 +575,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
         break;
       case 'delete':
         void askDelete();
-        break;
-      case 'remove-persona':
-        removePersona(Number(pressed.argument));
         break;
       case 'remove-schedule':
         // Its work items stay, and Discard restores it.
@@ -869,9 +810,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     discard: closeNow,
     editCell,
     enroll: (action) => void enroll(action),
-    speakReplies: (on) => deps.setSpokenReplies?.(on),
     voiceSwitch: () => {
-      navigate('spoken-replies');
+      navigate('dictation');
       host.querySelector<HTMLElement>('[data-path="voice.enabled"] input')?.focus();
     },
     pair: () => void devices({ pair: true }),
@@ -985,11 +925,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
 
       return load();
     },
-    voiceChanged: () => {
-      if (view.open) {
-        draw();
-      }
-    },
   };
 }
 
@@ -1009,10 +944,9 @@ interface Handlers {
   discard(): void;
   answer(choice: 'save' | 'discard' | 'keep' | 'delete'): void;
   editCell(name: string, path: string, checked: boolean): void;
-  /** Opens Spoken replies with the focus on the voice's switch. */
+  /** Opens Dictation with the focus on the voice's switch. */
   voiceSwitch(): void;
   enroll(action: string): void;
-  speakReplies(on: boolean): void;
   pair(): void;
   signOut(id: string): void;
   /** Allows or forbids voice on a paired device. */
@@ -1187,12 +1121,8 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
     <>
       <div class="settings-page-head">
         <div class="settings-page-title">
-          <h2 tabIndex={-1}>
-            {page.title}
-            {page.experimental === undefined ? null : <span class="settings-experimental">Experimental</span>}
-          </h2>
+          <h2 tabIndex={-1}>{page.title}</h2>
           {page.lede === null ? null : <p class="settings-lede">{page.lede}</p>}
-          {page.experimental === undefined ? null : <p class="settings-lede settings-experimental-note">{page.experimental}</p>}
         </div>
         <div class="settings-buttons">
           {page.buttons.filter((button) => button.danger !== true).map((button) => (
@@ -1240,22 +1170,10 @@ function SectionBlock({ state, section, pageOff, view, on }: { state: EditorStat
         {/* A page the voice needs as a whole says it is off once, above its sections. */}
         {section.dimmed && !pageOff ? <VoiceOff on={on} /> : null}
         <div class={`settings-card${section.dimmed ? ' dimmed' : ''}`}>
-          {section.block === 'speak-replies' ? <SpeakRepliesRow on={view.spokenReplies} handlers={on} /> : null}
           {rows}
           {section.block === 'enroll' ? <EnrollRow view={view} on={on} /> : null}
           {section.block === 'devices' ? <DevicesBlock remote={view.remote} on={on} /> : null}
           {section.block === 'file' ? <FileBlock state={state} /> : null}
-          {section.block === 'used-by' ? <UsedBy playbooks={section.usedBy ?? []} on={on} /> : null}
-          {section.link === undefined ? null : (
-            <div class="settings-row action settings-link-row">
-              <p class="settings-help">{section.link.text}</p>
-              <div class="settings-input">
-                <button type="button" class="link" onClick={() => on.navigate(section.link!.page)}>
-                  {section.link.label}
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       </section>
     );
@@ -1401,7 +1319,7 @@ function DevicesBlock({ remote, on }: { remote: RemoteView; on: Handlers }) {
                 </span>
               </span>
               {one.host === null ? null : (
-                <button type="button" class="sheet-button secondary" title={one.voice === true ? 'Stop this device from using voice; its current voice connection closes.' : 'Let this device use its microphone and speaker for voice.'} disabled={remote.busy} onClick={() => on.deviceVoice(one.id, one.voice !== true)}>
+                <button type="button" class="sheet-button secondary" title={one.voice === true ? 'Stop this device from using voice; its current voice connection closes.' : 'Let this device use its microphone for voice.'} disabled={remote.busy} onClick={() => on.deviceVoice(one.id, one.voice !== true)}>
                   {one.voice === true ? 'Disable voice' : 'Enable voice'}
                 </button>
               )}
@@ -1454,30 +1372,7 @@ function FileBlock({ state }: { state: EditorState }) {
   );
 }
 
-/**
- * Spoken replies' switch (PRD R105): not a settings.json key, so it applies at once, needs no Save, and is off again when the hub starts but for a
- * restart onto a new build; disabled
- * while the hub has no voice.
- */
-function SpeakRepliesRow({ on, handlers }: { on: boolean | null; handlers: Handlers }) {
-  const id = 'settings-speak-replies';
-
-  return (
-    <div class="settings-row boolean settings-speak-replies">
-      <SwitchRow
-        id={id}
-        label="Speak replies"
-        required={false}
-        help={on === null ? 'Available once the voice runs: turn on Use voice and save.' : 'Switchboard speaks the replies to messages you send to the session the voice is on. Applies at once, with no save; off when Switchboard starts, though an update to a new build keeps it.'}
-        checked={on === true}
-        disabled={on === null}
-        onChange={(checked) => handlers.speakReplies(checked)}
-      />
-    </div>
-  );
-}
-
-/** Dictation's voice enrolment (architecture.md § Voice check and barge-in): how it stands, its button, and the sentences to read. */
+/** Dictation's voice enrolment (architecture.md § Voice check): how it stands, its button, and the sentences to read. */
 function EnrollRow({ view, on }: { view: View; on: Handlers }) {
   const row = enrollmentRow(view.enrollment, view.enrollError, Date.now());
 
@@ -1505,28 +1400,7 @@ function EnrollRow({ view, on }: { view: View; on: Handlers }) {
   );
 }
 
-/** A persona's playbooks, each a link to its page, or a line saying none takes it. */
-function UsedBy({ playbooks, on }: { playbooks: readonly string[]; on: Handlers }) {
-  return (
-    <div class="settings-row action settings-used-by">
-      {playbooks.length === 0 ? (
-        <p class="settings-help">No playbook takes this persona. Give it one on the Personas page or a playbook's page.</p>
-      ) : (
-        <ul class="settings-links">
-          {playbooks.map((playbook) => (
-            <li>
-              <button type="button" class="link" onClick={() => on.navigate(`playbook:${playbook}`)}>
-                {playbook}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-/** Says the voice is off, above settings that need it, with a link to its switch on Spoken replies. */
+/** Says the voice is off, above settings that need it, with a link to its switch on Dictation. */
 function VoiceOff({ on }: { on: Handlers }) {
   return (
     <p class="settings-voice-off">
@@ -1538,20 +1412,12 @@ function VoiceOff({ on }: { on: Handlers }) {
   );
 }
 
-/** Drops the voice containers an edit emptied that the file does not have, so creating and removing a persona leaves no change. */
+/** Drops a voice object an edit emptied that the file does not have, so setting and clearing a voice setting leaves no change. */
 function tidy(state: EditorState, next: JsonObject): JsonObject {
-  let tidied = next;
+  const value = getAt(next, 'voice');
+  const empty = typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length === 0;
 
-  for (const path of ['voice.personas', 'voice.playbookPersonas', 'voice']) {
-    const value = getAt(tidied, path);
-    const empty = (Array.isArray(value) && value.length === 0) || (typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length === 0);
-
-    if (empty && getAt(state.config.settings.value, path) === undefined) {
-      tidied = setAt(tidied, path, undefined);
-    }
-  }
-
-  return tidied;
+  return empty && getAt(state.config.settings.value, 'voice') === undefined ? setAt(next, 'voice', undefined) : next;
 }
 
 /** A copy of `root` with a playbook entry set, or removed when `entry` is undefined; an edited entry keeps its place. */

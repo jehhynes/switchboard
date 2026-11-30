@@ -3,7 +3,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, Store } from '@switchboard/core';
-import type { ConversationMessage, Interruption, Session as StoredSession } from '@switchboard/core';
+import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
 import { ConversationService, MIC_TIMING_MAX_MS, MIC_TIMING_STEPS, refusal, sessionView, typedText } from '../src/conversation.js';
 import type { ConversationServiceDeps, ConversationVoice } from '../src/conversation.js';
@@ -663,13 +663,6 @@ describe('sessionView', () => {
     expect(sessionView(session({ state: 'failed', rateLimit: limit }), true, true).limit).toBeNull();
     // A provider's throttle is told apart from a usage limit, so the page names it Rate limited.
     expect(sessionView(session({ codeMode: true, state: 'failed', rateLimit: { ...limit, kind: 'throttle' } }), true, true).limit).toEqual({ until: NOW + 3_600_000, retry: false, throttle: true });
-  });
-
-  it('sends no persona or pin with a session, since pins were removed (operator decision 2026-11-26)', () => {
-    const view = sessionView(session({ codeMode: true, personaId: 'nova' }), true, true);
-
-    expect(view).not.toHaveProperty('persona');
-    expect(view).not.toHaveProperty('canPin');
   });
 });
 

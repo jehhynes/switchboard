@@ -5,7 +5,7 @@ import type { FSWatcher } from 'node:fs';
 import { dirname, join, posix, win32 } from 'node:path';
 import { homedir } from 'node:os';
 import { claudeSettingsPath, readRoster, readUsage, spawnExec } from '@switchboard/claude';
-import { hostKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, personaById, Store, switchboardHome, ticketRoot } from '@switchboard/core';
+import { hostKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, Store, switchboardHome, ticketRoot } from '@switchboard/core';
 import { CODEX_PERMISSION_MODES, PERMISSION_MODES, PROVIDERS, resumesHeld, settingsWarnings, TEMPLATE_VARIABLES } from '@switchboard/core';
 import type { FlowEvent, SourceSettings, ViewSettings } from '@switchboard/core';
 import { findBash } from './bash.js';
@@ -24,8 +24,7 @@ import { ConversationService, claudePaths, sessionView } from './conversation.js
 import { PageConsole } from './console.js';
 import { CodexConversationAdapter } from './codexConversation.js';
 import { runAppServerDebrief } from '@switchboard/codex';
-import { alertDetail, alertKind, VoiceControl, voiceMark } from './voice.js';
-import { currentStep, questionSpeech } from '@switchboard/conversation';
+import { VoiceControl, voiceMark } from './voice.js';
 import { VoiceLink } from './voiceLink.js';
 import { enrolledAt, parseRemote } from '@switchboard/voice';
 import { buildSnapshot } from './snapshot.js';
@@ -68,9 +67,6 @@ export const PHONE_LOST_NOTE = 'Voice stopped unexpectedly on the paired device.
 
 /** Operator events a page's row controls may post (PRD R27). */
 const OPERATOR_EVENTS = new Set(['adhoc', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'snooze', 'restore', 'comment', 'move', 'reset-position']);
-
-/** What a spoken alert reads of a state when the reply has no text: its body, else its headline. */
-const stateText = (state: { headline: string; body: string | null } | null): string | null => (state === null ? null : (state.body ?? state.headline));
 
 const REPORT_KINDS = new Set(['stage', 'worktree', 'done', 'approval', 'link', 'playbook', 'paste', 'task', 'question']);
 
@@ -496,23 +492,16 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     link: new VoiceLink({ home, nodePath: () => config.settings.sessions.nodePath, log: (line, level) => deps.log(line, level), now: deps.now, sleep: deps.sleep }),
     settings: () => config.settings.voice,
     viewSettings: () => viewSettings(),
-    store,
-    // An earlier session a page shows read-only is never the voice's to speak for or dictate into.
+    // An earlier session a page shows read-only is never the voice's to dictate into.
     windows: { keys: () => scopes.keys(), scope: (key) => liveScope(scopes.scope(key)) },
     focusedWindow: () => focusedWindow,
     // Voice on a phone (architecture.md § Remote access): its voice socket, and whether its page has the focus.
     phone: {
       send: (message) => voiceSockets.send(message),
-      sendBinary: (data) => voiceSockets.sendBinary(data),
       close: (reason) => voiceSockets.close(() => true, reason),
     },
     pageFocused: (key) => focusedPages.has(key),
     remotePage: (key) => remotePages.has(key),
-    repliesSince: (sessionId, since) =>
-      store
-        .conversation(sessionId, null, 100, false)
-        .items.flatMap((item) => (item.type === 'reply' && item.at >= since ? [store.reply(item.id)] : []))
-        .filter((reply): reply is NonNullable<typeof reply> => reply !== null),
     full: (sessionId) => {
       const session = store.session(sessionId);
 
@@ -523,30 +512,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
       return session === null ? null : { workItemId: session.workItemId, cwd: session.cwd };
     },
-    persona: (sessionId) => personaById(config.settings.voice, store.session(sessionId)?.personaId),
-    // Spoken alerts (architecture.md § Spoken alerts): the work item's title and what an answer reads.
-    cardSpeech: (sessionId, replyId) => conversation.cardSpeech(sessionId, replyId),
     cardUtterance: (key, sessionId, text) => conversation.cardUtterance(key, sessionId, text),
-    alertText: (sessionId, cause) => {
-      const session = store.session(sessionId);
-      const item = session === null ? null : store.workItem(session.workItemId);
-
-      if (session === null || item === null) {
-        return null;
-      }
-
-      const latest = [...store.conversation(sessionId, null, 20, false).items].reverse().find((one) => one.type === 'reply' && one.kind === 'reply' && !one.withdrawn && one.rewrittenBy === null);
-      const reply = latest?.type === 'reply' ? { speak: latest.speak ?? null, opening: latest.opening } : null;
-
-      const ledger = conversation.ledger(sessionId);
-      const first = ledger.open.length === 0 ? null : ledger.questions.get(ledger.open[0]!)!;
-      const card = first === null ? null : ledger.cards.get(first.card)!;
-      const current = card === null ? null : currentStep(card, conversation.drafts(sessionId).get(card.key));
-      const questions = current === null ? null : { count: ledger.open.length, first: questionSpeech(current.question, 1, 1) };
-
-      return { title: store.ticket(item.ticketId)?.title ?? '', detail: alertDetail(cause, session.state === 'waiting', reply, stateText(store.latestState(sessionId)), questions) };
-    },
-    replyChanged: (replyId) => conversation.replyUpdated(replyId),
     notify: (key, type, payload) => conversation.notify(key, type, payload),
     // Dictation (architecture.md § Dictation).
     busy: (sessionId) => store.session(sessionId)?.state === 'running',
@@ -562,7 +528,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
       return result.code === 0 ? parseRemote(result.stdout) : null;
     },
-    dictate: (key, sessionId, text, pieces, partial, interrupted) => conversation.dictate(key, sessionId, text, pieces, partial, interrupted ?? null),
+    dictate: (key, sessionId, text, pieces, partial) => conversation.dictate(key, sessionId, text, pieces, partial),
     enrolledAt: () => enrolledAt(home),
     fragmentsDir: join(home, 'voice'),
     // The page's mic mark and voice note follow the voice.
@@ -670,14 +636,9 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     voice: {
       shown: (key) => voice.shown(key),
       settings: () => viewSettings(),
-      spokenFor: (sessionId, command, key) => voice.spokenFor(sessionId, command, key ?? null),
       replyChanged: (reply) => voice.replyChanged(reply),
-      stopSpeaking: (key) => voice.stopSpeaking(key),
-      setSpeakReplies: (on) => voice.setSpeakReplies(on),
-      replay: (key, replyId) => voice.replay(key, replyId),
       update: () => voice.update(),
       selected: (key) => voice.selected(key),
-      expressive: () => config.settings.voice.expressive,
       take: (key, sessionId, heard, seq) => voice.take(key, sessionId, heard, seq),
       heard: (tags) => voice.heard(tags),
       delivered: (message) => voice.delivered(message),
@@ -714,7 +675,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       const built = views();
       const row = voiceRow();
 
-      const mark = row === null ? null : voiceMark(voice.micLive, voice.speakReplies, voice.device === 'phone');
+      const mark = row === null ? null : voiceMark(voice.micLive, voice.device === 'phone');
 
       return pageList(built.dock, built.snapshot, row === null || mark === null ? null : { row, ...mark }, (item) => conversation.waitingQuestions(item));
     },
@@ -898,25 +859,14 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     notices.observe(allNotices(built));
     notices.announce(built.dock.info);
 
-    // Spoken alerts for the live Code Mode sessions' turns and waits; a work item alerted gets no needs-you sound as well (architecture.md § Spoken alerts).
-    const alerted = voice.sessionsChanged(
-      built.snapshot.workItems.flatMap((item) =>
-        item.sessions.flatMap((session) =>
-          session.state !== 'ended' && sessionView(session, true, config.settings.sessions.installHooks).conversation === 'full' ? [{ sessionId: session.id, workItemId: item.id, kind: alertKind(session) }] : [],
-        ),
-      ),
-    );
-    // The needs-you sound, for a work item other than the voice target's (architecture.md § Voice).
+    // The needs-you sound, for a work item other than the voice target's (architecture.md § Needs-you alerts).
     const targetSession = voice.target === null ? null : store.session(voice.target);
-    const unalerted = newlyNeedingIds.filter((id) => !alerted.includes(id));
-    const chimed = voice.needsYou(unalerted, targetSession?.workItemId ?? null);
 
     // One surface, `alerts.surface`, shows each needs-you message: a web page or a system notification.
     if (needing.length > 0) {
       const surface = config.settings.alerts.surface;
       const page = pageTargets.alerting(surface);
-      // A page or notification sounds only where neither the voice's chime nor a spoken alert does, so one event makes one sound.
-      const sound = config.settings.voice.needsYouSound && !chimed && unalerted.some((id) => id !== targetSession?.workItemId);
+      const sound = config.settings.voice.needsYouSound && newlyNeedingIds.some((id) => id !== targetSession?.workItemId);
 
       if (page !== null) {
         conversation.pageNeeds(page, needing.map(({ workItemId, message }) => ({ workItemId, message })), sound && voice.pageMaySound(page));
@@ -994,7 +944,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         enabled: Object.fromEntries(Object.keys(config.settings.sources).map((name) => [name, runtime.enabledSources().has(name)])),
       },
     }),
-    // Dictation's Enroll my voice (architecture.md § Voice check and barge-in): starts or cancels enrolment, or reads how it stands.
+    // Dictation's Enroll my voice (architecture.md § Voice check): starts or cancels enrolment, or reads how it stands.
     enroll: async (body: unknown) => {
       const action = isRecord(body) ? body['action'] : undefined;
 
@@ -1194,9 +1144,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       '/v1/conversation/states': async (body) => (isRecord(body) ? conversation.states(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, before, limit?}.' } }),
       '/v1/conversation/context-details': async (body) => (isRecord(body) ? conversation.contextDetails(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } }),
       '/v1/conversation/commands': async (body) => (isRecord(body) ? conversation.commands(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } }),
-      '/v1/conversation/stop-speaking': async (body) => (isRecord(body) ? conversation.voiceCommand('stop-speaking', body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId}.' } }),
-      '/v1/conversation/speak-replies': async (body) => (isRecord(body) ? conversation.voiceCommand('speak-replies', body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, on}.' } }),
-      '/v1/conversation/replay': async (body) => (isRecord(body) ? conversation.voiceCommand('replay', body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, replyId}.' } }),
       '/v1/conversation/row-action': async (body) => (isRecord(body) ? conversation.rowAction(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, workItemId, label}.' } }),
       '/v1/conversation/prompt': async (body) => (isRecord(body) ? conversation.prompt(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } }),
       '/v1/conversation/console-input': async (body) => (isRecord(body) ? pageConsole.input(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, data, cols?, rows?}.' } }),

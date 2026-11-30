@@ -32,7 +32,7 @@ const scopeOf = (id) => ({ kind: 'page', key: 'k', folder: 'D:/w', title: titles
 const session = (id) => ({ id: 's' + id, title: 'Task session', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null });
 const items = (id) => Array.from({ length: 30 }, (_, i) => [
   { type: 'message', id: 'm' + id + '-' + i, sessionId: 's' + id, workItemId: id, at: now - 100_000 + i * 2_000, ord: i * 2, provisional: false, withdrawn: false, origin: 'typed', text: 'Work item ' + id + ': message ' + i, delivery: 'sent', error: null },
-  { type: 'reply', id: 'r' + id + '-' + i, sessionId: 's' + id, at: now - 99_000 + i * 2_000, ord: i * 2 + 1, provisional: false, kind: 'reply', answers: null, opening: 'Reply ' + i + ' about ' + titles[id - 1] + '.', rewrittenBy: null, withdrawn: false, unread: false, speak: null, tone: null, spoken: { state: 'none', atMs: null, saidChars: null } },
+  { type: 'reply', id: 'r' + id + '-' + i, sessionId: 's' + id, at: now - 99_000 + i * 2_000, ord: i * 2 + 1, provisional: false, kind: 'reply', answers: null, opening: 'Reply ' + i + ' about ' + titles[id - 1] + '.', rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: null },
 ]).flat();
 const fresh = () => ({ down: null, delay: 0, selectFail: false, dropSendOnce: false, failJs: false, silent: false, build: 'b1' });
 let mode = fresh();

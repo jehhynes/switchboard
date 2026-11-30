@@ -39,17 +39,10 @@ export interface ConversationMessage {
   pastedAt: number | null;
   /** The launch of the session a typed message was sent to, so a message a stopped hub left being typed is settled only in that launch. */
   launch?: string | null;
-  /** It was typed with `[spoken]`, so its reply may be spoken (architecture.md § Voice); false when left out. */
-  spokenRequested?: boolean;
   /** A part of a dictated message still being spoken, typed with `[partial]` (architecture.md § Dictation); false when left out. */
   partial?: boolean;
   /** The recognised pieces of a dictated message, in order; empty when left out. */
   pieces?: Piece[];
-  /**
-   * The reply a dictated message spoke over (barge-in): the part of its spoken passage heard and the part not heard, from which its interruption
-   * note is typed (architecture.md § Voice check and barge-in); left out for any other message.
-   */
-  interrupted?: Interruption;
   /**
    * The questions it answered or dismissed (PRD R103), resolved once when it was stored; null for a message stored before the column existed or
    * read from the transcript, whose text is read instead, and left out the same.
@@ -67,13 +60,6 @@ export interface MessageAnswer {
   dismissed?: boolean;
 }
 
-/** A reply an utterance spoke over, as the voice process reports it. */
-export interface Interruption {
-  replyId: string;
-  said: string;
-  rest: string;
-}
-
 /** One recognised segment of a dictated message, with its voice check: its match score and median pitch, null when not judged, and whether it failed. */
 export interface Piece {
   text: string;
@@ -81,11 +67,6 @@ export interface Piece {
   f0: number | null;
   dropped: boolean;
 }
-
-/** What became of a reply's speech (architecture.md § Voice): `none` until it is offered, then queued, playing and how it ended. */
-export const SPOKEN_STATES = ['none', 'queued', 'playing', 'played', 'interrupted', 'skipped', 'stopped-moved', 'failed'] as const;
-
-export type SpokenState = (typeof SPOKEN_STATES)[number];
 
 /** A reply of a session: its text, and how a later copy or a rewrite changed it. */
 export interface ConversationReply {
@@ -112,16 +93,8 @@ export interface ConversationReply {
   ord: number;
   /** When the operator saw it in the conversation (architecture.md § Unread); null while unread. */
   seenAt: number | null;
-  /** Its primary response, the part before its `[details]` line, shown first and read aloud while Spoken replies is on (an older reply's `[speak]` passage); null without one. */
-  speak?: string | null;
-  /** Its tone line, how the reply sounds when spoken, never spoken itself; null without one. */
-  tone?: string | null;
-  /** What became of its speech; `none` when left out. */
-  spokenState?: SpokenState;
-  /** The playback position, while it plays or where it stopped, in milliseconds. */
-  spokenAtMs?: number | null;
-  /** How many characters of the passage were played. */
-  saidChars?: number | null;
+  /** Its primary response, the part before its `[details]` line, shown first (an older reply's `[speak]` passage); null without one. */
+  primaryResponse?: string | null;
 }
 
 /**

@@ -1,7 +1,7 @@
 /**
  * The line under a message or a reply, drawn by the web page for every message and reply (architecture.md
  * § Conversation view, § Web page): its marks on the left and its time at the right. The copy button and error marks always show; the
- * optional marks (a dictated message's, a reply's tone, Not spoken) and every item's time show only with Show message details on; without it only the
+ * optional marks (a dictated message's) and every item's time show only with Show message details on; without it only the
  * first item after a day's divider shows its time, and the others have it as their tooltip. Imports only core's time formats, for browser bundles.
  */
 
@@ -44,7 +44,6 @@ export interface DictatedMessage {
   origin: string;
   partial?: boolean;
   pieces?: ReadonlyArray<{ text: string; score: number | null; f0: number | null; dropped: boolean }>;
-  interrupted?: { said: string };
 }
 
 /** A dictated message's mark, with message details on: the mic glyph, "partial" for a part of one still being spoken, its pieces as the tooltip. */
@@ -55,25 +54,7 @@ export function voiceMark(item: DictatedMessage, details: boolean): string {
 
   const pieces = (item.pieces ?? []).map((piece) => `${piece.dropped ? '(dropped) ' : ''}${piece.text}${piece.score === null ? '' : ` · match ${piece.score.toFixed(2)}`}${piece.f0 === null ? '' : ` · ${Math.round(piece.f0)} Hz`}`);
   const dictated = pieces.length === 0 ? 'Dictated' : `Dictated in ${pieces.length} piece${pieces.length === 1 ? '' : 's'}:\n${pieces.join('\n')}`;
-  // Spoken over a reply being read aloud, which stopped it (architecture.md § Voice check and barge-in).
-  const over = item.interrupted === undefined ? '' : item.interrupted.said === '' ? 'You interrupted the reply before it played.' : `You interrupted the reply after "${item.interrupted.said}".`;
-  const title = over === '' ? dictated : `${dictated}\n${over}`;
-  const label = `${item.partial === true ? 'partial' : 'dictated'}${item.interrupted === undefined ? '' : ' · interrupted the reply'}`;
+  const label = item.partial === true ? 'partial' : 'dictated';
 
-  return `<span class="voice-mark" title="${escape(title)}"><span class="codicon codicon-mic" aria-hidden="true"></span><span>${label}</span></span>`;
-}
-
-/**
- * A reply's speech outcome, with message details on: "Not spoken" when its speech failed, with why in the tooltip; empty otherwise, since routine
- * speech states show nothing (architecture.md § Voice).
- */
-export function spokenMark(state: string, details: boolean): string {
-  return state === 'failed' && details
-    ? '<span class="spoken failed" title="Switchboard could not speak this reply; the hub log says why."><span class="codicon codicon-mute" aria-hidden="true"></span><span>Not spoken</span></span>'
-    : '';
-}
-
-/** A reply's tone, with message details on: how it sounds when spoken. */
-export function toneMark(tone: string | null, details: boolean): string {
-  return tone === null || !details ? '' : `<span class="tone" title="${escape(`How Switchboard speaks the reply: ${tone}`)}">${escape(tone)}</span>`;
+  return `<span class="voice-mark" title="${escape(dictated)}"><span class="codicon codicon-mic" aria-hidden="true"></span><span>${label}</span></span>`;
 }

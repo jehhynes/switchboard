@@ -18,13 +18,11 @@ export interface SocketHandlers {
   closed(): void;
 }
 
-/** One open WebSocket of the hub's own (architecture.md § Remote access): JSON text messages and, where taken, binary ones. */
+/** One open WebSocket of the hub's own (architecture.md § Remote access): JSON text messages it sends, and JSON or binary ones it takes. */
 export interface HubSocket extends Socket {
-  /** Sends one binary message; dropped when the socket is closed or the message is over the frame limit. */
-  sendBinary(data: Buffer): void;
   /** Closes with a code and a reason the peer reads, at most 123 bytes of it. */
   close(code?: number, reason?: string): void;
-  /** Bytes written and not yet sent, for a sender that must not queue audio ahead of a slow peer. */
+  /** Bytes written and not yet sent, for a sender that must not queue messages ahead of a slow peer. */
   queued(): number;
 }
 
@@ -197,11 +195,6 @@ export function acceptWebSocket(request: IncomingMessage, socket: Duplex, head: 
 
       if (open && payload.length <= WEBSOCKET_FRAME_LIMIT) {
         socket.write(frame(0x1, payload));
-      }
-    },
-    sendBinary: (data) => {
-      if (open && data.length <= WEBSOCKET_FRAME_LIMIT) {
-        socket.write(frame(0x2, data));
       }
     },
     close: (code = 1000, reason = '') => end(code, reason),

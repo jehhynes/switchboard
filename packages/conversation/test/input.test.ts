@@ -635,7 +635,7 @@ describe('SessionInput joining queued messages', () => {
 
     session.box = 'typed by hand';
 
-    const sending = ['First thought', '/compact is a word here', '[spoken] [voice] dictated after'].map((text, index) => {
+    const sending = ['First thought', '/compact is a word here', '[voice] dictated after'].map((text, index) => {
       session.clock += 100;
       return input.send(text, (outcome) => outcomes.push(`${index} ${outcome.delivery}`), { combine: 'L1', pasting: (at) => pasted.push([text, at]), steps: (reported) => steps.push([text, reported]) });
     });
@@ -645,10 +645,10 @@ describe('SessionInput joining queued messages', () => {
     session.box = '';
     await Promise.all(sending);
 
-    expect(session.writes).toEqual(['\u001b[200~First thought\n\n\\/compact is a word here\n\n[spoken] [voice] dictated after\u001b[201~', '\r']);
+    expect(session.writes).toEqual(['\u001b[200~First thought\n\n\\/compact is a word here\n\n[voice] dictated after\u001b[201~', '\r']);
     expect(outcomes).toEqual(['0 sent', '1 sent', '2 sent']);
     expect(new Set(pasted.map(([, at]) => at)).size).toBe(1);
-    expect(pasted.map(([text]) => text)).toEqual(['First thought', '/compact is a word here', '[spoken] [voice] dictated after']);
+    expect(pasted.map(([text]) => text)).toEqual(['First thought', '/compact is a word here', '[voice] dictated after']);
     expect(steps.map(([, one]) => one.queuedAt)).toEqual([T0 + 100, T0 + 200, T0 + 300]);
     expect(steps.every(([, one]) => one.enters === 1 && one.confirmedAt !== null)).toBe(true);
     expect(logs.filter((line) => line.includes('joins'))).toEqual([

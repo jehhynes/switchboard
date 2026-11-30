@@ -18,7 +18,6 @@ export interface AppServerRunnerDeps {
   /** The permission mode and model a resumed thread runs with; without them a resume keeps what the daemon loads. */
   resumeOptions?(session: Session): { permissionMode: string; model: string | null };
   currentInstructions?(session: Session): string;
-  configured?(session: Session): void;
   instructionsDelivered?(sessionId: string, hash: string, compactionId: string | null): void;
   log?(line: string): void;
   created(id: string, threadId: string): void;
@@ -220,7 +219,6 @@ export class AppServerRunner implements SessionRunner {
       if (!joined && this.subscription(session) === revision) {
         await this.#configure(session, instructions);
         this.#joined.set(id, this.deps.server.generation);
-        this.deps.configured?.(session);
       }
       return object(result['thread']);
     })().finally(() => this.#following.delete(id));
@@ -240,7 +238,6 @@ export class AppServerRunner implements SessionRunner {
     this.#answered(session.nativeSessionId, await this.deps.server.request('thread/resume', { threadId: session.nativeSessionId, excludeTurns: true, ...this.#resumeOptions(session) }));
     await this.#configure(session, instructions);
     if (session.nativeSessionId !== null) this.#joined.set(session.nativeSessionId, this.deps.server.generation);
-    this.deps.configured?.(session);
   }
 
   /**
@@ -304,7 +301,6 @@ export class AppServerRunner implements SessionRunner {
     const delivered = this.#instructions.get(session.nativeSessionId) ?? { hash: stored?.instructionsHash, compactionId: stored?.instructionsCompactionId };
     if (delivered.hash != null && delivered.compactionId === compactionId) return;
     await this.#configure(session, this.deps.currentInstructions?.(session));
-    this.deps.configured?.(session);
   }
 
   /** Conversation recovery only; history reads and Stop never depend on injecting instructions. */
