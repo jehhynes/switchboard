@@ -6,7 +6,7 @@ import { REPORT } from './flowHarness.js';
 /** The report contract offering `reports`, written out so a change to the contract shows here. */
 export const CONTRACT = (id: string, reports: string[] = ['stage', 'worktree', 'done', 'approval', 'link', 'task']) => {
   const lines: Record<string, string[]> = {
-    stage: [`- ${REPORT} stage ${id} <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.`, `  - The headline states the work now running and what it acts on as an -ing phrase of at most four words with no ending punctuation, optionally after a step count, such as 2/5 fixing tests.`],
+    stage: [`- ${REPORT} stage ${id} <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.`, `  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.`],
     worktree: [`- ${REPORT} worktree ${id} <path>, when you create a worktree.`],
     done: [`- ${REPORT} done ${id}, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.`],
     approval: [
@@ -30,7 +30,7 @@ export const CONTRACT = (id: string, reports: string[] = ['stage', 'worktree', '
     `- ${REPORT} handled ${id} <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.`,
     ...finish,
     ``,
-    `When you need the operator's answer or choice, or cannot continue without them, ask with AskUserQuestion and wait for the answer. Do not report or write a file for a question.`,
+    `When you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question.`,
   ].join('\n');
 };
 

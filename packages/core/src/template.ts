@@ -87,7 +87,7 @@ export function triagePrompt(template: string, choices: readonly PlaybookChoice[
 const REPORT_LINES: Record<Exclude<ReportKind, 'task'>, string> = {
   question: `- {{report}} question {{session.id}} --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.`,
   stage: `- {{report}} stage {{session.id}} <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.
-  - The headline states the work now running and what it acts on as an -ing phrase of at most four words with no ending punctuation, optionally after a step count, such as 2/5 fixing tests.`,
+  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.`,
   worktree: '- {{report}} worktree {{session.id}} <path>, when you create a worktree.',
   done: '- {{report}} done {{session.id}}, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.',
   approval: `- {{report}} approval {{session.id}} --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.
@@ -110,7 +110,7 @@ export function sessionContract(sessionId: string, report: string, reports: read
   // A background Codex run cannot wait on the operator mid-turn, so it reports its question and ends its turn (mechanics M31).
   const ask = provider === 'codex'
     ? 'Ask the operator only with the question report. Do not write a file for a question.'
-    : "When you need the operator's answer or choice, or cannot continue without them, ask with AskUserQuestion and wait for the answer. Do not report or write a file for a question.";
+    : "When you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question.";
 
   return `Report to Switchboard with these commands:
 ${lines.join('\n')}
