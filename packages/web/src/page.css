@@ -273,12 +273,11 @@ svg.source-logo.custom { color: var(--source-icon-color); width: var(--source-ic
 .row.drop-above::after, .row.drop-below::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; height: 2px; background: var(--sb-status-turn); pointer-events: none; }
 .row.drop-above::after { top: -1px; }
 .row.drop-below::after { bottom: -1px; }
-/* Line 1: the priority dot, the title, the waiting questions, the mic mark and the time at its end, muted; its texts at the line's top. */
+/* Line 1: the priority dot, the title, the waiting questions and the time at its end, muted; its texts at the line's top. */
 .row-head { display: flex; align-items: flex-start; gap: 6px; height: 18px; min-width: 0; }
 .row-head .priority { flex: none; align-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--sb-priority); }
 .row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-/* The mic mark before the time on the voice target's row: 8 px after the title. */
-.row-head .voice-mark { flex: none; align-self: center; margin-left: 2px; }
+/* The time: 8 px after the title. */
 .row-time { flex: none; margin-left: 2px; color: var(--sb-row-muted); }
 /* The questions waiting on the operator (PRD R103), after the title: the question icon alone, no count or fill (the operator's decision,
    2026-11-25), in the warning text colour the conversation's questions chip gives the same icon, 3:1 or more on every row background and under
@@ -290,8 +289,8 @@ svg.source-logo.custom { color: var(--source-icon-color); width: var(--source-ic
 /* Lines 2 and 3 stay one line; line 3 clips its end. */
 .row-line { display: flex; align-items: center; gap: 6px; height: 18px; min-width: 0; overflow: hidden; }
 .row-line .mark, .row-line .comment { flex: none; }
-/* The marks, comment icon and mic mark sit 1 px below the middle of their line, which lines a codicon up with Segoe UI's text. */
-.row-line .mark, .row-line .comment, .row-head .voice-mark { position: relative; top: 1px; }
+/* The marks and comment icon sit 1 px below the middle of their line, which lines a codicon up with Segoe UI's text. */
+.row-line .mark, .row-line .comment { position: relative; top: 1px; }
 .row-line .comment { color: var(--sb-row-muted); }
 /* Their texts sit at the line's top, and their icons and pills in its middle. */
 .row-line .playbook, .row-details .row-detail, .row-details .row-detail-separator { align-self: flex-start; }
@@ -844,8 +843,6 @@ body.artifact-window > .artifact-view { height: 100%; }
 .composer .live-mirror { position: absolute; inset: 0; box-sizing: border-box; padding: 10px 14px; overflow: hidden; scrollbar-gutter: stable; font: inherit; line-height: 1.5; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; }
 .composer .mirror-text { color: transparent; }
 .composer .live-words { color: var(--vscode-descriptionForeground); font-style: italic; }
-.composer-hint { padding: 0 10px 2px; color: var(--vscode-descriptionForeground); font-size: 0.85em; }
-.composer-hint[hidden] { display: none; }
 .composer .live-words[hidden] { display: none; }
 .composer .live-words::before { content: attr(data-lead); }
 .live-showing .composer textarea::placeholder { color: transparent; }
@@ -930,7 +927,7 @@ body.artifact-window > .artifact-view { height: 100%; }
 :where(html.phone) .header { padding-top: 0; padding-bottom: 0; }
 /* A phone on its side has under 430 px of height, so the timeline gets most of it (S1 in the 2026-11-26 UI pass): the header and the tab strip
    share one bar, the header's title taking what the tabs leave, and the composer is one row, Attach, the slash commands and the context meter
-   left of the box and the voice controls and Send right of it, its attachments and dictation hint on a row above, with no gap round it. */
+   left of the box and the mic and Send right of it, its attachments on a row above, with no gap round it. */
 @media (orientation: landscape) and (max-height: 500px) {
   :where(html.phone) #head { display: flex; align-items: stretch; }
   :where(html.phone) #head > :not(.tabs) { flex: 1 1 0; min-width: 0; }
@@ -940,7 +937,7 @@ body.artifact-window > .artifact-view { height: 100%; }
   :where(html.phone) #composer, :where(html.phone) #note { padding: 0; }
   :where(html.phone) #composer .composer { flex-flow: row wrap; align-items: flex-end; column-gap: 6px; padding: 5px max(5px, calc(env(safe-area-inset-bottom) - env(safe-area-inset-right))) max(5px, min(14px, env(safe-area-inset-bottom))) max(5px, calc(env(safe-area-inset-bottom) - env(safe-area-inset-left))); border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
   :where(html.phone) #composer .composer-footer { display: contents; }
-  :where(html.phone) #composer :is(.attachments, .composer-hint) { flex: 1 0 100%; }
+  :where(html.phone) #composer .attachments { flex: 1 0 100%; }
   :where(html.phone) #composer .composer-controls { order: 1; flex: none; }
   :where(html.phone) #composer .composer-input { order: 2; flex: 1 1 0; min-width: 0; }
   :where(html.phone) #composer .composer-end { order: 3; flex: none; margin-left: 0; }
@@ -1087,22 +1084,17 @@ a.sheet-button { display: inline-flex; align-items: center; text-decoration: non
 
 /* The mic button (architecture.md § Dictation): one ghost icon whose glyph is its state. */
 .composer-mic { display: flex; flex: none; }
-/* One mic button, a ghost icon whose glyph is its state, each drawn apart: slashed while off, outlined after the idle timeout, filled in the
-   accent colour and pulsing while it listens (faster while it hears, still while it starts), a pause badge while paused. The slash is cut out of the glyph with the input's background, as a codicon mic-off would be; a
-   badge is a small disc in the input's background at the bottom right. */
+/* One mic button, a ghost icon whose glyph is its state: slashed while off, filled in the accent colour and pulsing while it listens, ringed
+   by a turning arc while it starts. The slash is cut out of the glyph with the input's background, as a codicon mic-off would be. */
 .composer .mic { display: flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: 5px; cursor: pointer; color: var(--vscode-foreground); background: transparent; }
 .composer .mic:hover { background: var(--vscode-toolbar-hoverBackground); }
-.composer .mic.off, .composer .mic.elsewhere, .composer .mic.idle { color: var(--vscode-descriptionForeground); }
-.composer .mic.off:hover, .composer .mic.elsewhere:hover, .composer .mic.idle:hover { color: var(--vscode-foreground); }
-.composer .mic.listening, .composer .mic.hearing, .composer .mic.starting { color: var(--vscode-focusBorder); }
+.composer .mic.off { color: var(--vscode-descriptionForeground); }
+.composer .mic.off:hover { color: var(--vscode-foreground); }
+.composer .mic.listening, .composer .mic.starting { color: var(--vscode-focusBorder); }
 .composer .mic.starting .codicon-mic-filled { opacity: 0.6; }
-.composer .mic.unavailable { color: var(--vscode-editorWarning-foreground); }
 .mic-glyph { position: relative; display: inline-flex; }
 .mic-glyph.off::after { content: ''; position: absolute; left: 50%; top: -1px; width: 1.5px; height: 18px; margin-left: -0.75px; background: currentColor; box-shadow: 0 0 0 1px var(--sb-composer-background); transform: rotate(-45deg); }
-.mic-badge { position: absolute; right: -5px; bottom: -4px; display: flex; align-items: center; justify-content: center; width: 11px; height: 11px; border-radius: 50%; color: var(--vscode-foreground); background: var(--sb-composer-background); box-shadow: 0 0 0 1px currentColor; }
-.mic-badge .codicon { font-size: 8px; }
 .composer .mic.listening .codicon-mic-filled { animation: mic-pulse 2s ease-in-out infinite; }
-.composer .mic.hearing .codicon-mic-filled { animation: mic-pulse 0.8s ease-in-out infinite; }
 @keyframes mic-pulse { 50% { opacity: 0.45; } }
 /* The starting ring, a 24 px circle round the mic's middle, turns as a spinner (above). */
 .mic-ring { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; }
@@ -1115,9 +1107,9 @@ a.sheet-button { display: inline-flex; align-items: center; text-decoration: non
    The conversation's pane keeps the width set on its sash, 940 px by default, its timeline and composer as wide as with the column hidden, and
    the column, at least 360 px (DETAIL_MIN), takes the rest of the width, so a wide screen gives the status and artifacts the room. */
 .detail { display: none; }
-/* Where the tabs fold into the conversation's, as on a phone, the other tabs get the whole height while the mic is off: the composer and the
+/* Where the tabs fold into the conversation's, as on a phone, the other tabs get the whole height while dictation is off: the composer and the
    ended session's note above it show only on the Chat tab (#root.off-conversation, set by main.ts), hidden rather than removed so the
-   draft, attachments and live words stay and a voice reply plays on. While the mic is on main.ts leaves the class off, so the composer shows
+   draft, attachments and live words stay. While dictation is on main.ts leaves the class off, so the composer shows
    under every tab, which ends above it, as dictation's sign. A wide layout always shows the conversation here. */
 #root.off-conversation #note, #root.off-conversation #composer { display: none; }
 :where(html:not(.phone)) #root.wide > .main { flex: 0 1 var(--chat-width, 940px); }
@@ -1134,7 +1126,7 @@ a.sheet-button { display: inline-flex; align-items: center; text-decoration: non
 .tab.panel-max, .tab.panel-max:hover, .tab.panel-max:focus, .tab.panel-max:active { background: var(--sb-tab-strip); }
 @media (hover: hover) { .tab.panel-max:hover { background: var(--vscode-toolbar-hoverBackground); } }
 :where(html:not(.phone)) #root.wide.maximized > .detail { position: fixed; inset: var(--sb-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); z-index: var(--sb-z-maximized); min-width: 0; border-left: none; }
-/* While the mic is on (#root.dictating), the maximized column ends above the conversation's composer, its height measured by main.ts, so the
+/* While dictation is on (#root.dictating), the maximized column ends above the conversation's composer, its height measured by main.ts, so the
    composer shows below whatever tab the column shows. */
 :where(html:not(.phone)) #root.wide.maximized.dictating > .detail { bottom: var(--sb-composer-height, 0px); border-bottom: 1px solid var(--vscode-panel-border); }
 /* The column's tab strip starts at the column's top, with no band above, and its tabs keep their own height. One pixel of the strip above

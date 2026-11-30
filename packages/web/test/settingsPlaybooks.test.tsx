@@ -88,7 +88,7 @@ describe('Settings playbooks (architecture.md § Web page)', () => {
     // Playbooks starts closed under Work, counting its playbooks and carrying the error mark of the one it cannot read.
     const playbooks = host.querySelector<HTMLButtonElement>('.settings-nav-entry[data-key="playbooks"]')!;
 
-    expect(texts('.settings-nav-heading')).toEqual(['Work', 'App', 'Voice']);
+    expect(texts('.settings-nav-heading')).toEqual(['Work', 'App']);
     expect(playbooks.getAttribute('aria-expanded')).toBe('false');
     expect(playbooks.querySelector('.settings-nav-count')?.textContent).toBe('3');
     expect(playbooks.querySelector('.settings-errors')).not.toBeNull();

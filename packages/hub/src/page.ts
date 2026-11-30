@@ -36,7 +36,7 @@ export const PAIR_CODE_TRIES = 10;
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 /** Where the page's sign-ins are kept: the hub's store, by each cookie's SHA-256. */
-export type PageSessions = Pick<Store, 'pageSession' | 'pageSessions' | 'savePageSession' | 'renamePageSession' | 'deletePageSessions' | 'trimPageSessions' | 'setPageSessionVoice'>;
+export type PageSessions = Pick<Store, 'pageSession' | 'pageSessions' | 'savePageSession' | 'renamePageSession' | 'deletePageSessions' | 'trimPageSessions'>;
 
 /**
  * The Set-Cookie value that signs a browser in with a cookie value (architecture.md § Web page); `Secure` for a device that reaches the page
@@ -123,12 +123,11 @@ export function knownDevice(label: string): boolean {
   return label !== '' && !label.startsWith('Unknown device') && !label.endsWith(' · browser');
 }
 
-/** A remembered sign-in as the device list shows it: its ID, the start of its hash, its device, when it was made and last used, and whether voice is allowed on it. */
+/** A remembered sign-in as the device list shows it: its ID, the start of its hash, its device, and when it was made and last used. */
 export interface PageDeviceView extends PageDevice {
   id: string;
   createdAt: number;
   usedAt: number;
-  voice: boolean;
 }
 
 /** A pairing link's parts (architecture.md § Remote access): its URL on the remote host, its code, and when both stop working. */
@@ -299,7 +298,7 @@ export class PageAccess {
 
   /** The remembered sign-ins, the one used last first, each with its ID, the first 8 characters of its hash. */
   devices(): PageDeviceView[] {
-    return this.sessions.pageSessions().map(({ hash, label, host, login, createdAt, usedAt, voice }) => ({ id: deviceId(hash), label, host, login, createdAt, usedAt, voice }));
+    return this.sessions.pageSessions().map(({ hash, label, host, login, createdAt, usedAt }) => ({ id: deviceId(hash), label, host, login, createdAt, usedAt }));
   }
 
   /** The stored key of the one sign-in with this ID, or null when none or several have it. */
@@ -321,21 +320,6 @@ export class PageAccess {
   }
 
   /**
-   * Allows or forbids voice on the paired device with this ID (architecture.md § Remote access); answers its stored key, or null when no one
-   * sign-in has it or it is this computer's, whose voice is the computer's own microphone.
-   */
-  allowVoice(id: string, on: boolean): string | null {
-    const hash = this.#find(id);
-
-    if (hash === null || this.sessions.pageSession(hash)?.host == null) {
-      return null;
-    }
-
-    this.sessions.setPageSessionVoice(hash, on);
-    return hash;
-  }
-
-  /**
    * Whether the sign-in with this stored key is still one this hub gave out, made where `origin` names and used within `PAGE_SESSION_MS`, as
    * `allows` checks a request's, without counting a use.
    */
@@ -343,11 +327,6 @@ export class PageAccess {
     const session = this.sessions.pageSession(hash);
 
     return session !== null && session.host === origin.host && session.login === origin.login && this.now() - session.usedAt <= PAGE_SESSION_MS;
-  }
-
-  /** Whether voice is allowed on the sign-in with this stored key. */
-  voiceAllowed(hash: string | null): boolean {
-    return hash !== null && this.sessions.pageSession(hash)?.voice === true;
   }
 
   /** Forgets every sign-in, so every browser needs a new link; answers how many there were. */
@@ -497,19 +476,10 @@ export interface PageRow {
   opens: PageOpen[];
   /** A Done row's date band, such as `Today`, or an older Done row's month, such as `October 2026` (PRD R27); null in the other groups. */
   band: string | null;
-  /** Line 1's mic mark, before the time, on the voice target's row; null on the others. */
-  voice: { glyph: string; title: string } | null;
   /** Line 1's waiting questions after the title: how many of the work item's questions wait on the operator (PRD R103); 0 on a pool ticket's row. */
   questions: number;
   /** The ticket whose History the row's menu opens, as the row's History command names it: its ID and key; null when the row offers none. */
   history: { ticketId: number; key: string } | null;
-}
-
-/** The mic mark of the voice target's row: its key, `item:<work item ID>`, the codicon glyph and the tooltip. */
-export interface PageVoiceMark {
-  row: string;
-  glyph: string;
-  title: string;
 }
 
 /** The hub's row actions the page may run through `row-action`, each on one work item. */
@@ -720,10 +690,9 @@ function hostTitle(host: string): string {
 /**
  * The page's list (architecture.md § Web page): the list view's groups in its order, with their titles, glyphs and empty texts, holding the
  * list view's rows where it puts them: the work items', hosted conversations included (every conversation is a work item), and the pool
- * tickets' in Unstarted and Snoozed; `voice` names the voice target's row, which gets the mic mark, and `questions` counts a work item's waiting
- * questions (`ConversationService.waitingQuestions`).
+ * tickets' in Unstarted and Snoozed; `questions` counts a work item's waiting questions (`ConversationService.waitingQuestions`).
  */
-export function pageList(dock: Pick<DockView, 'groups'>, snapshot: Pick<Snapshot, 'workItems' | 'pool'>, voice: PageVoiceMark | null = null, questions: (item: Snapshot['workItems'][number]) => number = () => 0): PageListGroup[] {
+export function pageList(dock: Pick<DockView, 'groups'>, snapshot: Pick<Snapshot, 'workItems' | 'pool'>, questions: (item: Snapshot['workItems'][number]) => number = () => 0): PageListGroup[] {
   const items = new Map(snapshot.workItems.map((item) => [item.id, item]));
   const pool = new Set(snapshot.pool.map((entry) => entry.ticket.id));
 
@@ -736,7 +705,7 @@ export function pageList(dock: Pick<DockView, 'groups'>, snapshot: Pick<Snapshot
       const ticketId = Number(/^ticket:(\d+)$/.exec(row.key)?.[1] ?? NaN);
 
       if (item !== undefined) {
-        rows.push({ ...pageRow(row, item.id, item.ticket.hostWindow ?? null), voice: row.key === voice?.row ? { glyph: voice.glyph, title: voice.title } : null, questions: questions(item) });
+        rows.push({ ...pageRow(row, item.id, item.ticket.hostWindow ?? null), questions: questions(item) });
       } else if (pool.has(ticketId)) {
         rows.push(pageRow(row, null, null, ticketId));
       }
@@ -775,7 +744,6 @@ export function pageRow(row: DockRow, workItemId: number | null, host: string | 
     opens: pageOpens(row),
     search: row.search,
     band: row.band,
-    voice: null,
     questions: 0,
     history: historyOf(row),
   };
@@ -798,8 +766,6 @@ export interface PageHeader {
   repoRoots: string[];
   /** The schedules the New session form can run now (PRD R82). */
   schedules: { name: string; playbook: string }[];
-  /** Where the voice is while it is not on this computer, with voice on: a paired phone, or none after the phone left (PRD R119); absent otherwise. */
-  voiceDevice?: 'phone' | 'none';
 }
 
 /** The page's list header, from the built list view, so the header and the list agree; the New session form asks `page-folders` for its folders. */

@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, Store } from '@switchboard/core';
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
-import { ConversationService, MIC_TIMING_MAX_MS, MIC_TIMING_STEPS, refusal, sessionView, typedText } from '../src/conversation.js';
-import type { ConversationServiceDeps, ConversationVoice } from '../src/conversation.js';
+import { ConversationService, refusal, sessionView, typedText } from '../src/conversation.js';
+import type { ConversationServiceDeps } from '../src/conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '../src/conversationAdapter.js';
 import type { InputOutcome } from '@switchboard/conversation';
 import { dockView, windowOf } from '../src/dock.js';
@@ -516,11 +516,11 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(page.frames.at(-1)).toMatchObject({ type: 'list', header: { sources: [{ enabled: false }] } });
     expect(page.frames.at(-1)!['groups']).toBeInstanceOf(Array);
 
-    // A voice problem changes the bell's notices outside a build; `pageListChanged` sends it, and nothing when nothing changed.
-    const voice = { id: 'voice', class: 'action' as const, text: 'Voice: the voice process stopped.', at: 1, dismissible: false };
-    setHeader({ notices: [voice], sources: [], repoRoots: [], schedules: [] });
+    // A dismissal changes the bell's notices outside a build; `pageListChanged` sends it, and nothing when nothing changed.
+    const notice = { id: 'holder', class: 'action' as const, text: 'The terminal holder stopped.', at: 1, dismissible: false };
+    setHeader({ notices: [notice], sources: [], repoRoots: [], schedules: [] });
     service.pageListChanged();
-    expect(page.frames.at(-1)).toMatchObject({ type: 'list', header: { notices: [voice] } });
+    expect(page.frames.at(-1)).toMatchObject({ type: 'list', header: { notices: [notice] } });
     const sent = page.frames.length;
 
     service.pageListChanged();
@@ -908,7 +908,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.send({ window: page.key, scopeGen: gen, opId: 'm', sessionId: 's4', launch: null, text: 'hi' })).toEqual({ status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } });
     expect((await service.resume({ window: page.key, scopeGen: gen, opId: 'r', sessionId: 's4' })).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
     expect(service.pageUpload(page.key, gen, 'a.txt', Buffer.from('a')).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
-    expect(service.dictate(page.key, 's4', 'hi', [], false)).toEqual({ refused: 'This is an earlier session of the work item, shown read-only.' });
     // Reading it is allowed.
     expect(service.history({ window: page.key, scopeGen: gen, sessionId: 's4', before: null }).status).toBe(200);
     expect(service.states({ window: page.key, scopeGen: gen, sessionId: 's4', before: null }).status).toBe(200);

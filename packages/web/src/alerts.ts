@@ -4,7 +4,7 @@ export interface NeedsItem {
   message: string;
 }
 
-/** The two tones of the voice process's needs-you chime (`needsYouChime` in packages/voice), in hertz and seconds. */
+/** The two tones of the needs-you chime, in hertz and seconds. */
 const CHIME = [
   { hz: 880, seconds: 0.11 },
   { hz: 1320, seconds: 0.16 },

@@ -224,6 +224,26 @@ describe('Store', () => {
     store.close();
   });
 
+  it('Upgrade_DictationColumns_DroppedKeepingVoiceOrigin', () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('DROP COLUMN pieces'));
+    const path = join(dir, 'dictation.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text, provisional, withdrawn, pieces, partial) VALUES (1, 'm1', 's1', 1, 2, 'voice', 'fix it', 0, 0, '[]', 1);
+      INSERT INTO pageSessions (hash, createdAt, usedAt, voice) VALUES ('p', 1, 2, 1);`);
+    raw.close();
+
+    expect(version).toBeGreaterThan(0);
+    const store = Store.open(path);
+
+    expect(store.message('m1')).toMatchObject({ origin: 'voice', text: 'fix it' });
+    expect(store.message('m1')).not.toHaveProperty('pieces');
+    expect(store.message('m1')).not.toHaveProperty('partial');
+    expect(store.pageSession('p')).toEqual({ hash: 'p', createdAt: 1, usedAt: 2, label: '', host: null, login: null });
+    store.close();
+  });
+
   it('migrates a new file to the current version, in WAL mode, and reopens it without migrating again', () => {
     const path = join(dir, 'switchboard.db');
     const store = Store.open(path);
@@ -971,12 +991,12 @@ describe('Store', () => {
     store.savePageSession('b', 200);
     store.savePageSession('c', 300);
     store.savePageSession('a', 400);
-    expect(store.pageSession('a')).toEqual({ hash: 'a', createdAt: 100, usedAt: 400, label: '', host: null, login: null, voice: false });
+    expect(store.pageSession('a')).toEqual({ hash: 'a', createdAt: 100, usedAt: 400, label: '', host: null, login: null });
     expect(store.pageSession('missing')).toBeNull();
     expect(store.pageSessions().map((one) => one.hash)).toEqual(['a', 'c', 'b']);
     // Used before 250, or not among the 2 used last.
     store.trimPageSessions(250, 2);
-    expect([store.pageSession('a'), store.pageSession('b'), store.pageSession('c')]).toEqual([{ hash: 'a', createdAt: 100, usedAt: 400, label: '', host: null, login: null, voice: false }, null, { hash: 'c', createdAt: 300, usedAt: 300, label: '', host: null, login: null, voice: false }]);
+    expect([store.pageSession('a'), store.pageSession('b'), store.pageSession('c')]).toEqual([{ hash: 'a', createdAt: 100, usedAt: 400, label: '', host: null, login: null }, null, { hash: 'c', createdAt: 300, usedAt: 300, label: '', host: null, login: null }]);
     store.trimPageSessions(0, 1);
     expect(store.pageSession('c')).toBeNull();
     store.savePageSession('d', 500);
@@ -993,7 +1013,7 @@ describe('Store', () => {
 
     store.savePageSession('p', 100, { label: 'Android · Chrome', host: 'pc.tailnet.ts.net', login: 'alex@example.com' });
     store.savePageSession('p', 900, { label: 'other', host: 'other.ts.net', login: 'mallory@example.com' });
-    expect(store.pageSession('p')).toEqual({ hash: 'p', createdAt: 100, usedAt: 900, label: 'Android · Chrome', host: 'pc.tailnet.ts.net', login: 'alex@example.com', voice: false });
+    expect(store.pageSession('p')).toEqual({ hash: 'p', createdAt: 100, usedAt: 900, label: 'Android · Chrome', host: 'pc.tailnet.ts.net', login: 'alex@example.com' });
     expect(store.pageSessions()).toEqual([store.pageSession('p')]);
     store.close();
   });
@@ -1011,23 +1031,4 @@ describe('Store', () => {
     store.close();
   });
 
-  it('allows voice on one sign-in, keeps it across a later use, and forgets it with the sign-in', () => {
-    const store = Store.open(join(dir, 'voice.db'));
-
-    store.savePageSession('p', 100, { label: 'iPhone · Safari', host: 'pc.tailnet.ts.net', login: 'alex@example.com' });
-    store.savePageSession('q', 100);
-    expect(store.setPageSessionVoice('p', true)).toBe(true);
-    expect(store.setPageSessionVoice('missing', true)).toBe(false);
-    store.savePageSession('p', 900);
-    expect(store.pageSession('p')?.voice).toBe(true);
-    expect(store.pageSession('q')?.voice).toBe(false);
-    expect(store.pageSessions().map((one) => [one.hash, one.voice])).toEqual([['p', true], ['q', false]]);
-    expect(store.setPageSessionVoice('p', false)).toBe(true);
-    expect(store.pageSession('p')?.voice).toBe(false);
-    store.setPageSessionVoice('p', true);
-    store.deletePageSessions('p');
-    store.savePageSession('p', 1000);
-    expect(store.pageSession('p')?.voice).toBe(false);
-    store.close();
-  });
 });

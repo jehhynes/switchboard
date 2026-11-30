@@ -32,7 +32,7 @@ function Pill({ classes, glyph, logo, label, text, title, opens }: { classes: st
 }
 
 /**
- * A row of the list, drawn in three lines from the hub's dock row: line 1 the priority dot, the title, the questions waiting, the mic mark and the time; line 2 the
+ * A row of the list, drawn in three lines from the hub's dock row: line 1 the priority dot, the title, the questions waiting and the time; line 2 the
  * comment icon, the playbook with its namespace muted (or a hosted conversation's host), the ticket key as a pill in its source's colour with
  * its source's logo in place of its source's label, the link pills and Returned; the page's CSS shrinks every pill to its icon where line 2 is narrow and leaves out the link
  * pills and Returned whole, from the last, where they do not fit (page.css, Line 2); line 3 the mark and the
@@ -94,11 +94,6 @@ function Row({ row, selected, menu, menuPoint, pillsOpen, movable, drag, index, 
           {waiting === 0 ? null : (
             <span class="questions" role="button" tabIndex={-1} aria-label={waitingText} aria-description="Opens the work item at its questions" title={`${waitingText}\nOpens the work item at its questions`} data-action="goto-questions" data-work-item={String(row.workItemId)}>
               <span class="codicon codicon-question" aria-hidden="true"></span>
-            </span>
-          )}
-          {row.voice === null ? null : (
-            <span class="codicon voice-mark" role="img" title={row.voice.title} aria-label={row.voice.title}>
-              {row.voice.glyph}
             </span>
           )}
           {row.time === null ? null : <span class="row-time" title={row.time.title}>{row.time.text}</span>}

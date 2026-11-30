@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { startPage } from '../src/main.js';
 import { drawAtOnce } from './frame.js';
 import { message, reply, session, scope, FakeSource } from './pageFixtures.js';
+import { FakeRecognition } from './speech.js';
 
 describe('the page against late answers', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -17,6 +18,12 @@ describe('the page against late answers', () => {
     history.replaceState(null, '', '#');
   });
 
+  /** Gives the page the browser's speech recognition, a stand-in a test drives. */
+  const speech = (): void => {
+    FakeRecognition.made.length = 0;
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
+    onTestFinished(() => void vi.unstubAllGlobals());
+  };
   const start = (held: RegExp) => {
     const fetch = vi.fn((url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
@@ -203,7 +210,8 @@ describe('the page against late answers', () => {
     expect(sends()).toHaveLength(3);
     page.close();
   });
-  it("drops the composer list's answer that comes after Escape, a dictated piece or another selection, and closes an open list on a selection", async () => {
+  it("drops the composer list's answer that comes after Escape, dictated words or another selection, and closes an open list on a selection", async () => {
+    speech();
     const { page, source } = start(/commands|files/);
     const menu = root.querySelector<HTMLElement>('.composer-menu')!;
 
@@ -221,22 +229,24 @@ describe('the page against late answers', () => {
     await flush();
     expect(menu.hidden).toBe(true);
 
-    // A piece dictation joins changes the text the answer was for.
+    // Dictated words change the text the answer was for.
+    click('button[data-voice="mic"]');
     typeIn('/co');
-    source.emit('draft', { text: 'now', sessionId: 's1', added: 'now' });
+    FakeRecognition.last!.hear(['now', true]);
     expect(root.querySelector('textarea')!.value).toBe('/co now');
     pending.shift()!.resolve(commands);
     await flush();
     expect(menu.hidden).toBe(true);
 
-    // A list already open closes on a piece, so Enter sends the text rather than picking for the text before it.
+    // A list already open closes on dictated words, so Enter sends the text rather than picking for the text before it.
     typeIn('/co');
     pending.shift()!.resolve(commands);
     await flush();
     expect(menu.hidden).toBe(false);
-    source.emit('draft', { text: 'now more', sessionId: 's1', added: 'more' });
+    FakeRecognition.last!.hear(['more', true]);
     expect(menu.hidden).toBe(true);
     expect(root.querySelector('textarea')!.value).toBe('/co more');
+    click('button[data-voice="mic"]');
 
     // Another work item chosen before its scope comes.
     typeIn('see @sr');
@@ -304,45 +314,193 @@ describe('the page against late answers', () => {
     expect(sends()).toEqual([]);
     page.close();
   });
-  it('keeps the focus in the box while a send is on its way with the mic on, keeping dictation in the draft, and gives it up only once the hub took the message (architecture.md § Dictation)', async () => {
+  it('sends a draft that holds dictated words as dictated and a typed one as not, and stops dictation on Send (architecture.md § Dictation)', async () => {
+    speech();
     const { page, source } = start(/send/);
     const input = root.querySelector('textarea')!;
-    const told = () => posts.filter((post) => post.url.endsWith('/composer')).map((post) => post.body);
+    const mic = () => root.querySelector<HTMLElement>('button[data-voice="mic"]')!;
 
     helloFor(source, 1, 3);
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', error: null } });
-    input.focus();
-    typeIn('fix it');
-    const before = told().length;
-
+    mic().click();
+    FakeRecognition.last!.listen();
+    typeIn('Also,');
+    FakeRecognition.last!.hear(['fix it', true]);
+    expect(input.value).toBe('Also, fix it');
     key('Enter');
     await flush();
-    expect(document.activeElement).toBe(input);
-    // The hub takes its draft with the message: no update empties it first, which could reach the hub before the send.
-    expect(told().slice(before)).toEqual([]);
+    // Send stops dictation at once, so words heard after it are not part of the message, and the hub tags the message from `dictated`.
+    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(mic().getAttribute('data-on')).toBe('true');
+    expect(sends().at(-1)).toEqual({ scopeGen: 3, window: 'pk', opId: expect.any(String), sessionId: 's1', launch: 'L', text: 'Also, fix it', dictated: true });
 
-    // A piece heard meanwhile waits for the answer; refused, it joins the text kept, and the hub's draft becomes the box's.
-    source.emit('draft', { text: 'and more', sessionId: 's1', added: 'and more' });
+    // Refused, the box keeps its text, still dictated.
     pending.shift()!.resolve({ status: 409, body: { error: 'The session ended.' } });
     await flush();
-    expect(input.value).toBe('fix it and more');
-    expect(document.activeElement).toBe(input);
-    expect(told().at(-1)).toMatchObject({ focused: true, draft: 'fix it and more' });
-
-    // Sent with Send, whose press leaves the focus in the box, and taken: the box empties and gives up the focus, so spoken turns send on
-    // their own again.
-    const sendButton = root.querySelector<HTMLButtonElement>('.composer button.send')!;
-
-    expect(sendButton.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))).toBe(false);
-    sendButton.click();
+    expect(input.value).toBe('Also, fix it');
+    key('Enter');
     await flush();
-    expect(document.activeElement).toBe(input);
+    expect(sends().at(-1)).toMatchObject({ text: 'Also, fix it', dictated: true });
+
+    // Taken, the box empties and its next message, typed, is not dictated.
     pending.shift()!.resolve({ status: 200, body: { message: { id: 'm5' } } });
     await flush();
     expect(input.value).toBe('');
-    expect(document.activeElement).not.toBe(input);
-    expect(told().at(-1)).toMatchObject({ focused: false, draft: '' });
-    expect(sends().map((one) => one['text'])).toEqual(['fix it', 'fix it and more']);
+    typeIn('typed');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: 'typed' });
+    expect(sends().at(-1)).not.toHaveProperty('dictated');
+    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm6' } } });
+    await flush();
+
+    // A box emptied after dictation holds no dictated words.
+    mic().click();
+    FakeRecognition.last!.hear(['scratch that', true]);
+    mic().click();
+    typeIn('');
+    typeIn('typed again');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).not.toHaveProperty('dictated');
+    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm7' } } });
+    await flush();
+
+    // Dictated words belong to their work item's draft: another work item stops dictation, and its typed message is not dictated.
+    mic().click();
+    FakeRecognition.last!.hear(['check the logs', true]);
+    const first = FakeRecognition.last!;
+
+    helloFor(source, 2, 4);
+    expect(first.aborted).toBe(true);
+    first.hear(['too late', true]);
+    expect(input.value).toBe('');
+    typeIn('two');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: 'two' });
+    expect(sends().at(-1)).not.toHaveProperty('dictated');
+    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm8' } } });
+    await flush();
+    helloFor(source, 1, 5);
+    expect(input.value).toBe('check the logs');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: 'check the logs', dictated: true });
+    page.close();
+  });
+  it("shows dictation's words that may still change dimmed after the box's text, adds the final words after what was typed, and says why dictation stopped", () => {
+    speech();
+    const { page, source } = start(/send/);
+    const input = root.querySelector('textarea')!;
+    const live = root.querySelector<HTMLElement>('.live-words')!;
+    const mic = () => root.querySelector<HTMLElement>('button[data-voice="mic"]')!;
+
+    helloFor(source, 1, 3);
+    mic().click();
+    const recognition = FakeRecognition.last!;
+
+    // Continuous, with words that may still change, in the browser's language.
+    expect([recognition.started, recognition.continuous, recognition.interimResults, recognition.lang]).toEqual([true, true, true, navigator.language]);
+    expect(mic().classList.contains('starting')).toBe(true);
+    recognition.listen();
+    expect(mic().classList.contains('listening')).toBe(true);
+    typeIn('Please');
+    // The caret stays where it was while words join the end.
+    input.setSelectionRange(2, 2);
+    recognition.hear(['fix the', false]);
+    expect([live.hidden, live.textContent, input.value]).toEqual([false, 'fix the', 'Please']);
+    recognition.hear(['fix the login', true], ['page', false]);
+    expect([live.textContent, input.value, input.selectionStart]).toEqual(['page', 'Please fix the login', 2]);
+    recognition.hear(['page', true]);
+    expect([live.hidden, input.value]).toEqual([true, 'Please fix the login page']);
+
+    // The mic button's stop lets the words still being heard finish and join the box.
+    mic().click();
+    expect([recognition.stopped, recognition.aborted, mic().getAttribute('data-on')]).toEqual([true, false, 'true']);
+    recognition.hear(['now', true]);
+    expect(input.value).toBe('Please fix the login page now');
+
+    // A microphone the browser refuses says why; silence ends dictation without a word.
+    mic().click();
+    FakeRecognition.last!.fail('not-allowed');
+    expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('Dictation needs the microphone. Allow it for this page in the browser.');
+    expect(mic().getAttribute('data-on')).toBe('true');
+    mic().click();
+    expect(root.querySelector('.toast.warning')).toBeNull();
+    FakeRecognition.last!.fail('no-speech');
+    expect(root.querySelector('.toast.warning')).toBeNull();
+    expect(mic().getAttribute('data-on')).toBe('true');
+    page.close();
+  });
+  it('starts no dictation while a message is on its way, so words heard then are not lost when the box empties', async () => {
+    speech();
+    const { page, source } = start(/send/);
+    const input = root.querySelector('textarea')!;
+    const mic = () => root.querySelector<HTMLElement>('button[data-voice="mic"]')!;
+
+    helloFor(source, 1, 3);
+    mic().click();
+    FakeRecognition.last!.hear(['fix it', true]);
+    key('Enter');
+    await flush();
+    const made = FakeRecognition.made.length;
+
+    // The mic's click while the send waits starts nothing.
+    mic().click();
+    expect(FakeRecognition.made).toHaveLength(made);
+    expect(mic().getAttribute('data-on')).toBe('true');
+    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm5' } } });
+    await flush();
+    expect(input.value).toBe('');
+
+    // Once it is answered, the mic starts again.
+    mic().click();
+    expect(FakeRecognition.made).toHaveLength(made + 1);
+    page.close();
+  });
+  it('keeps a draft dictated over a reload, and a dictated message given back stays dictated', async () => {
+    speech();
+    const first = start(/send/);
+
+    helloFor(first.source, 1, 3);
+    root.querySelector<HTMLElement>('button[data-voice="mic"]')!.click();
+    FakeRecognition.last!.hear(['check the logs', true]);
+    first.page.close();
+
+    // The reloaded page has the draft back, still dictated.
+    root = document.createElement('div');
+    document.body.replaceChildren(root);
+    const { page, source } = start(/send/);
+    const input = root.querySelector('textarea')!;
+
+    helloFor(source, 1, 3);
+    expect(input.value).toBe('check the logs');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: 'check the logs', dictated: true });
+    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm5' } } });
+    await flush();
+
+    // A dictated message a stopped hub left unsent comes back dictated; a typed one does not.
+    source.emit('message', { message: message('m9', 9, { workItemId: 1, origin: 'voice', delivery: 'not-sent', error: 'The holder did not answer.', text: 'run the tests' }), giveBack: true });
+    expect(input.value).toBe('run the tests');
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: 'run the tests', dictated: true });
+    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm6' } } });
+    await flush();
+    source.emit('message', { message: message('m10', 10, { workItemId: 1, delivery: 'not-sent', error: 'The holder did not answer.', text: 'typed words' }), giveBack: true });
+    key('Enter');
+    await flush();
+    expect(sends().at(-1)).toMatchObject({ text: 'typed words' });
+    expect(sends().at(-1)).not.toHaveProperty('dictated');
+    page.close();
+  });
+  it('offers no mic button where the browser has no speech recognition', () => {
+    const { page, source } = start(/send/);
+
+    helloFor(source, 1, 3);
+    expect(root.querySelector('.composer-mic')!.innerHTML).toBe('');
     page.close();
   });
   it("names the composer list and its active option for screen readers, as the box's list", async () => {
@@ -373,92 +531,6 @@ describe('the page against late answers', () => {
     await flush();
     expect(menu.querySelector('[role="option"]')!.getAttribute('aria-disabled')).toBe('true');
     expect(input.hasAttribute('aria-activedescendant')).toBe(false);
-    page.close();
-  });
-  it("sends a message with the last dictated piece its box holds, after every composer update, and keeps only the pieces heard while it is on its way (architecture.md § Dictation)", async () => {
-    const { page, source } = start(/send/);
-    const input = root.querySelector('textarea')!;
-    const told = () => posts.filter((post) => post.url.endsWith('/composer')).map((post) => post.body);
-
-    helloFor(source, 1, 3);
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', error: null } });
-    input.focus();
-    typeIn('Also,');
-    source.emit('draft', { text: 'Also, fix it', sessionId: 's1', added: 'fix it', piece: 41 });
-    expect(input.value).toBe('Also, fix it');
-    key('Enter');
-    await flush();
-    const sent = sends().at(-1)!;
-    const seqs = told().map((body) => body['seq'] as number);
-
-    expect(sent).toMatchObject({ text: 'Also, fix it', heard: 41 });
-    expect(seqs.length).toBeGreaterThan(0);
-    expect(sent['composerSeq']).toBeGreaterThan(Math.max(...seqs));
-
-    // The hub's text still holds the message until it takes it: only the piece is kept. A blur meanwhile tells the focus alone, numbered
-    // after the send.
-    source.emit('draft', { text: 'Also, fix it and more', sessionId: 's1', added: 'and more', piece: 42 });
-    input.blur();
-    expect(told().at(-1)).toEqual({ scopeGen: 3, window: 'pk', opId: expect.any(String), focused: false, listen: true, seq: (sent['composerSeq'] as number) + 1, heard: 42 });
-    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm5' } } });
-    await flush();
-    expect(input.value).toBe('and more');
-
-    // Refused, the box keeps its text and the piece heard meanwhile joins it once.
-    input.focus();
-    key('Enter');
-    await flush();
-    expect(sends().at(-1)).toMatchObject({ text: 'and more', heard: 42 });
-    source.emit('draft', { text: 'and more again', sessionId: 's1', added: 'again', piece: 43 });
-    pending.shift()!.resolve({ status: 409, body: { error: 'The session ended.' } });
-    await flush();
-    expect(input.value).toBe('and more again');
-    expect(told().at(-1)).toMatchObject({ focused: true, draft: 'and more again' });
-    page.close();
-  });
-  it('keeps a piece heard while a message is on its way over an older draft event, and as the draft of a work item no longer shown (architecture.md § Dictation)', async () => {
-    const { page, source } = start(/send/);
-    const input = root.querySelector('textarea')!;
-
-    helloFor(source, 1, 3);
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', error: null } });
-    input.focus();
-    typeIn('fix it');
-    key('Enter');
-    await flush();
-    // An older draft without a piece, then a piece: taken, the box holds the piece, which the older draft does not drop.
-    source.emit('draft', { text: '', sessionId: 's1' });
-    source.emit('draft', { text: 'fix it and more', sessionId: 's1', added: 'and more', piece: 42 });
-    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm5' } } });
-    await flush();
-    expect(input.value).toBe('and more');
-
-    // Sent, then another work item shown before the answer: a piece heard meanwhile becomes the first work item's draft.
-    input.focus();
-    key('Enter');
-    await flush();
-    expect(sends().at(-1)).toMatchObject({ text: 'and more', heard: 42 });
-    helloFor(source, 2, 4);
-    source.emit('draft', { text: 'and more then lint', sessionId: 's1', added: 'then lint', piece: 43 });
-    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm6' } } });
-    await flush();
-    expect(input.value).toBe('');
-    helloFor(source, 1, 5);
-    expect(input.value).toBe('then lint');
-
-    // A piece for the session shown meanwhile joins its box once the send answered, after the operator's edits, and its next send names it.
-    key('Enter');
-    await flush();
-    helloFor(source, 2, 6);
-    typeIn('Also,');
-    source.emit('draft', { text: 'check it', sessionId: 's2', added: 'check it', piece: 44 });
-    expect(input.value).toBe('Also,');
-    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm7' } } });
-    await flush();
-    expect(input.value).toBe('Also, check it');
-    key('Enter');
-    await flush();
-    expect(sends().at(-1)).toMatchObject({ text: 'Also, check it', heard: 44 });
     page.close();
   });
 });

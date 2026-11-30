@@ -11,7 +11,6 @@ import type { SourceIcon } from '@switchboard/core';
 import { fullTime } from '@switchboard/conversation/messageMeta';
 import { timeAgo, timeAt } from '@switchboard/core/time';
 import type { NoticeAction, PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
-import type { PhoneVoiceState } from './phoneVoice.js';
 import { ConnectionDot } from './connectionView.js';
 import type { DotView } from './connectionView.js';
 
@@ -39,8 +38,6 @@ export interface ListHeaderDeps {
   now(): number;
   /** Whether the page is the one on this computer, which may pair devices, open Settings and restart the holder (architecture.md § Remote access); false on a paired device. */
   local?: boolean;
-  /** Voice on this phone (architecture.md § Remote access), on a paired device's page only: where it is, its last error, and the tap that moves it. */
-  phoneVoice?: { state(): PhoneVoiceState; error(): string | null; toggle(): void };
   /**
    * Whether the list is pinned as a column rather than a drawer (architecture.md § Web page), for its pin button, whose click the page takes;
    * undefined where the pin would change nothing, which leaves the pin out.
@@ -60,7 +57,7 @@ export interface Pairing {
   expiresAt: number;
 }
 
-/** A signed-in device as the hub lists it, with whether voice is allowed on it (architecture.md § Remote access). */
+/** A signed-in device as the hub lists it (architecture.md § Remote access). */
 export interface Device {
   id: string;
   label: string;
@@ -68,7 +65,6 @@ export interface Device {
   login: string | null;
   usedAt: number;
   current: boolean;
-  voice?: boolean;
 }
 
 /** How long after the last key the New session form asks the hub about a typed folder. */
@@ -293,8 +289,6 @@ export interface HeaderView {
   sheet: HeaderSheet | null;
   /** Whether the page is this computer's, which offers Pair a device, Open Settings and Restart and resume; false on a paired device. */
   local?: boolean;
-  /** Voice on this phone in More Actions, on a paired device's page; null or left out where it is not offered. */
-  phoneVoice?: PhoneVoiceState | null;
   /** The connection's dot beside the title; none before the page first connected. */
   connection?: DotView | null;
   /** Whether the list is pinned, for the pin button at the header's end; left out, the header has no pin. */
@@ -302,7 +296,7 @@ export interface HeaderView {
 }
 
 /** The notice actions only this computer's page runs (architecture.md § Remote access); a paired device's page leaves their buttons out. */
-const LOCAL_ACTIONS: ReadonlySet<NoticeAction['kind']> = new Set(['settings', 'voice-computer', 'holder-restart']);
+const LOCAL_ACTIONS: ReadonlySet<NoticeAction['kind']> = new Set(['settings', 'holder-restart']);
 
 /** A notice's action as this page offers it, or null where it offers none. */
 export function noticeAction(notice: PageNotice, local: boolean): NoticeAction | null {
@@ -475,7 +469,7 @@ export function renderListHeader(header: PageHeader | null, view: HeaderView, no
             <button type="button" class="icon more-actions" data-action="list-more" aria-haspopup="menu" aria-expanded={view.menu === 'more'} title="More actions" aria-label="More actions">
               <span class="codicon codicon-ellipsis" aria-hidden="true"></span>
             </button>
-            {view.menu === 'more' ? renderMoreMenu(header, view.local === true, view.phoneVoice ?? null) : null}
+            {view.menu === 'more' ? renderMoreMenu(header, view.local === true) : null}
           </div>
           {/* Outside the phone's layout (page.css), as VS Code's pin: pinned, the list is a column; unpinned, a drawer. Left out where it changes nothing (main.ts). */}
           {view.pinned === undefined ? null : (
@@ -536,11 +530,10 @@ const Separator = ({ classes = 'menu-separator' }: { classes?: string }) => <li 
 
 /**
  * More actions (PRD R71), in groups: Background sessions; Check sources now,
- * Reload page, Show Switchboard log and Get the browser extension…; then Pair a device, Settings… and, while the voice is not on this computer, Voice on the computer, on this computer's
- * page only, or Voice on this phone, on a paired device's.
+ * Reload page, Show Switchboard log and Get the browser extension…; then Pair a device and Settings…, on this computer's page only.
  * On a phone, where the header has no room for them, the source icons come first as a check row per source.
  */
-export function renderMoreMenu(header: PageHeader | null, local = false, phoneVoice: PhoneVoiceState | null = null): VNode {
+export function renderMoreMenu(header: PageHeader | null, local = false): VNode {
   const sources = (header?.sources ?? []).flatMap((group) =>
     group.sources.map((one) => (
       <li role="none" class="more-source">
@@ -568,25 +561,6 @@ export function renderMoreMenu(header: PageHeader | null, local = false, phoneVo
           <Separator />
           <MoreRow action="list-devices" icon="device-mobile" label="Pair a device…" />
           <MoreRow action="list-settings" icon="settings-gear" label="Settings…" />
-          {header?.voiceDevice === undefined ? null : (
-            <li role="none">
-              <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked="false" data-action="list-voice-computer" title={header.voiceDevice === 'phone' ? "Voice is on a paired device. Select Voice on the computer to use this computer's microphone." : "Voice is off. Select Voice on the computer to use this computer's microphone."}>
-                <Gutter checked={false} />
-                <span class="title">Voice on the computer</span>
-              </button>
-            </li>
-          )}
-        </>
-      ) : null}
-      {!local && phoneVoice !== null ? (
-        <>
-          <Separator />
-          <li role="none">
-            <button type="button" class="menu-row" role="menuitemcheckbox" aria-checked={phoneVoice !== 'off'} data-action="list-phone-voice" title="Use this device's microphone for voice.">
-              <Gutter checked={phoneVoice !== 'off'} />
-              <span class="title">{phoneVoice === 'connecting' ? 'Voice on this device…' : 'Voice on this device'}</span>
-            </button>
-          </li>
         </>
       ) : null}
     </ul>
@@ -699,14 +673,8 @@ function DevicesSheet({ sheet, now }: { sheet: Extract<HeaderSheet, { kind: 'dev
                 </span>
                 <span class="device-detail">
                   {one.host === null ? 'This computer' : `${one.host} as ${one.login ?? ''}`} · last used {usedText(one.usedAt)}
-                  {one.voice === true ? ' · voice enabled' : ''}
                 </span>
               </span>
-              {one.host === null ? null : (
-                <button type="button" class="sheet-button secondary" data-action="list-device-voice" data-id={one.id} data-allow={one.voice === true ? '0' : '1'} disabled={sheet.busy} title={one.voice === true ? 'Stop this device from using voice; its current voice connection closes.' : 'Let this device use its microphone for voice.'}>
-                  {one.voice === true ? 'Disable voice' : 'Enable voice'}
-                </button>
-              )}
               <button type="button" class="sheet-button secondary" data-action="list-device-revoke" data-id={one.id} disabled={sheet.busy}>
                 Sign out
               </button>
@@ -1164,7 +1132,6 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
   let ops = 0;
   const newOp = (): string => `header-${deps.now().toString(36)}-${(++ops).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   let shown: PageHeader | null = null;
-  let shownVoiceError: string | null = null;
   let groups: readonly PageGroup[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
   // Each search asked of the hub, so a newer search or range drops an older answer (F7).
@@ -1489,8 +1456,8 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
     sheetHost.querySelector<HTMLElement>('.sheet-button.primary')?.focus();
     await pairAgain(sheet);
   };
-  /** Signs one device out, or allows or forbids voice on it, then lists the devices again. */
-  const changeDevice = async (command: 'page-device-revoke' | 'page-device-voice', body: Record<string, unknown>, failed: string): Promise<void> => {
+  /** Signs one device out, then lists the devices again. */
+  const changeDevice = async (command: 'page-device-revoke', body: Record<string, unknown>, failed: string): Promise<void> => {
     const sheet = view.sheet;
 
     if (sheet?.kind !== 'devices' || sheet.busy) {
@@ -1756,8 +1723,6 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
       });
     } else if (button?.dataset['action'] === 'list-device-revoke') {
       void revokeDevice(button.dataset['id'] ?? '');
-    } else if (button?.dataset['action'] === 'list-device-voice') {
-      void changeDevice('page-device-voice', { id: button.dataset['id'] ?? '', allow: button.dataset['allow'] === '1' }, 'Voice was not changed on the device.');
     } else if (button?.dataset['action'] === 'list-sheet-cancel' && (!button.classList.contains('sheet-backdrop') || target === button)) {
       // A press on the sheet itself is not one on its backdrop.
       closeSheet();
@@ -1797,16 +1762,6 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
     view.menu = null;
     redraw();
     deps.openSettings?.();
-  };
-  const voiceToComputer = (): void => {
-    view.menu = null;
-    deps.refused(null);
-    redraw();
-    void deps.post('page-voice-computer', {}).then((answer) => {
-      if (answer.status !== 200) {
-        deps.refused(String(answer.body['error'] ?? 'The voice did not move to this computer.'));
-      }
-    });
   };
   /** The bell's × or Dismiss all: the hub keeps it for every device and its next list leaves the notice out; a refusal shows in the toast. */
   const dismissNotice = async (body: { id: string } | { all: true }): Promise<void> => {
@@ -1870,8 +1825,6 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
           openHeld();
         } else if (action?.kind === 'poll') {
           void refresh();
-        } else if (action?.kind === 'voice-computer') {
-          voiceToComputer();
         } else {
           redraw();
         }
@@ -1949,15 +1902,6 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
       case 'list-settings':
         openSettings();
         break;
-      case 'list-voice-computer':
-        voiceToComputer();
-        break;
-      case 'list-phone-voice':
-        // Called in the tap itself, which iOS needs to let the page start audio.
-        view.menu = null;
-        deps.phoneVoice?.toggle();
-        redraw();
-        break;
     }
   };
 
@@ -2028,8 +1972,6 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
         view.menu = null;
       }
 
-      view.phoneVoice = view.local === true ? null : (deps.phoneVoice?.state() ?? null);
-
       const pinned = deps.pinned?.();
 
       if (pinned === undefined) {
@@ -2038,14 +1980,6 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
         view.pinned = pinned;
       }
 
-      const voiceError = view.local === true ? null : (deps.phoneVoice?.error() ?? null);
-
-      // Why the voice left this phone shows in the toast once.
-      if (voiceError !== null && voiceError !== shownVoiceError) {
-        deps.refused(voiceError);
-      }
-
-      shownVoiceError = voiceError;
       view.connection = deps.connection?.() ?? null;
       mount(host, renderListHeader(header, view, deps.now()));
       mount(sheetHost, renderHeaderSheet(view.sheet, header, deps.now(), deps.fetch, view.local === true));

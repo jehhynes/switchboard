@@ -152,22 +152,12 @@ export function pageAsset(name: string, home: string): PageFileAsset | null {
     return { mime: shell.mime, body, immutable: true, gzip };
   }
 
-  const asset = Object.hasOwn(PAGE_ASSETS, name) ? PAGE_ASSETS[name] : VOICE_WORKLET.test(name) ? currentWorklet() : undefined;
+  const asset = Object.hasOwn(PAGE_ASSETS, name) ? PAGE_ASSETS[name] : undefined;
 
-  return asset === undefined ? null : { mime: asset.mime, body: asset.base64 ? Buffer.from(asset.body, 'base64') : asset.body, ...(asset.immutable === true && Object.hasOwn(PAGE_ASSETS, name) ? { immutable: true } : {}) };
+  return asset === undefined ? null : { mime: asset.mime, body: asset.base64 ? Buffer.from(asset.body, 'base64') : asset.body, ...(asset.immutable === true ? { immutable: true } : {}) };
 }
 
 /** Each shell file's hashed name (`page-<hash>.js`, packages/web/build.mjs), by which the page loads it, and the plain name it is kept under. */
 const HASHED = new Map(Object.entries(PAGE_ASSETS).flatMap(([name, asset]): Array<[string, string]> => (asset.hashed === undefined ? [] : [[asset.hashed, name]])));
 /** The shell files gzipped once, by hashed name. */
 const shellGzipped = new Map<string, Buffer>();
-
-/** The audio worklet's names: the build's, a hash of its content, and another build's or none, which a page from another build asks for. */
-const VOICE_WORKLET = /^voice-worklet(-[0-9a-f]{16})?\.js$/;
-
-/** This build's audio worklet, for a page of another build that still has the voice: served under its name, but not kept by the browser. */
-function currentWorklet(): (typeof PAGE_ASSETS)[string] | undefined {
-  const name = Object.keys(PAGE_ASSETS).find((one) => VOICE_WORKLET.test(one));
-
-  return name === undefined ? undefined : PAGE_ASSETS[name];
-}

@@ -15,8 +15,7 @@
   "dependencies": {
     "@switchboard/core": "*",
     "@switchboard/holder": "*",
-    "@switchboard/hub": "*",
-    "@switchboard/voice": "*"
+    "@switchboard/hub": "*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

@@ -5,6 +5,7 @@ import { startPage } from '../src/main.js';
 import { BACKOFF_MS, JITTER } from '../src/connection.js';
 import { drawAtOnce } from './frame.js';
 import { message, reply, session, scope, listRow, listGroup, resizeTo, FakeSource } from './pageFixtures.js';
+import { FakeRecognition } from './speech.js';
 
 describe('the page', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -35,57 +36,17 @@ describe('the page', () => {
   const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 
-  it('takes the voice back over the new stream after a hub restart with no tap, and offers the new build without ever reloading by itself', async () => {
+  it("opens its stream again after a hub restart and offers a paired device's new build without ever reloading by itself", async () => {
     vi.useFakeTimers();
     onTestFinished(() => void vi.useRealTimers());
     history.replaceState(null, '', '#');
 
     const width = window.innerWidth;
-    const tick = () => vi.advanceTimersByTimeAsync(0);
-    const sockets: Array<{ url: string; sent: unknown[]; onopen: (() => void) | null; onmessage: ((event: { data: string }) => void) | null; onclose: ((event: { code: number; reason: string }) => void) | null }> = [];
-    const contexts: Array<{ closed: boolean }> = [];
     const reload = vi.fn();
-
-    vi.stubGlobal('AudioContext', class {
-      state = 'running';
-      destination = {};
-      onstatechange = null;
-      closed = false;
-      audioWorklet = { addModule: async () => undefined };
-      resume = async () => undefined;
-      close = async () => void (this.closed = true);
-      createMediaStreamSource = () => ({ connect: () => undefined, disconnect: () => undefined });
-      constructor() {
-        contexts.push(this);
-      }
-    });
-    vi.stubGlobal('AudioWorkletNode', class {
-      port = { postMessage: () => undefined, onmessage: null };
-      connect(): void {}
-      disconnect(): void {}
-    });
-    vi.stubGlobal('WebSocket', class {
-      binaryType = 'blob';
-      readonly sent: unknown[] = [];
-      onopen: (() => void) | null = null;
-      onmessage: ((event: { data: string }) => void) | null = null;
-      onclose: ((event: { code: number; reason: string }) => void) | null = null;
-      constructor(readonly url: string) {
-        sockets.push(this);
-      }
-      send(data: unknown): void {
-        this.sent.push(typeof data === 'string' ? JSON.parse(data) : data);
-      }
-      close(): void {}
-    });
-    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => ({ getAudioTracks: () => [{ muted: false, readyState: 'live', stop: () => undefined }] }) } });
-    onTestFinished(() => void Reflect.deleteProperty(navigator, 'mediaDevices'));
-    onTestFinished(() => void vi.unstubAllGlobals());
-
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
-      return { status: 200, ok: true, json: async () => (url === '/page/ping' ? { build: 'b2' } : url.endsWith('/page-voice-ticket') ? { ticket: 't1' } : {}), text: async () => '' } as unknown as Response;
+      return { status: 200, ok: true, json: async () => (url === '/page/ping' ? { build: 'b2' } : {}), text: async () => '' } as unknown as Response;
     });
 
     window.innerWidth = 375;
@@ -95,42 +56,18 @@ describe('the page', () => {
     const hello = (key: string) => FakeSource.last!.emit('hello', { key, groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
 
     hello('pk');
-    phone.emit('voice', { voice: { enabled: true, here: false, mic: 'off', error: null } });
-    root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
-    await tick();
-    expect(sockets.map((one) => one.url)).toEqual([expect.stringMatching(/\/v1\/voice\/socket\?window=pk&ticket=t1$/)]);
-    sockets[0]!.onopen?.();
-    sockets[0]!.onmessage?.({ data: JSON.stringify({ type: 'welcome', at: 0 }) });
-    await tick();
-    await tick();
-
-    // The hub restarts onto build b2: it closes the voice for the restart, and the page's stream fails until the new hub answers.
-    sockets[0]!.onclose?.({ code: 4002, reason: 'Switchboard is restarting.' });
+    // The hub restarts onto build b2: the page's stream fails until the new hub answers.
     phone.emit('error', {});
     expect(phone.closed).toBe(true);
     await vi.advanceTimersByTimeAsync(BACKOFF_MS[0]! * (1 + JITTER));
-    expect(contexts.map((one) => one.closed)).toEqual([false]);
     // The page opens its stream again itself, after asking the hub's build.
     expect(FakeSource.last).not.toBe(phone);
-
-    // The new stream has a new key: the voice socket opens with it and takes the voice back.
     hello('pk2');
-    await vi.advanceTimersByTimeAsync(0);
-    expect(sockets.map((one) => one.url)).toEqual([expect.stringMatching(/window=pk&ticket=t1$/), expect.stringMatching(/window=pk2&ticket=t1$/)]);
-    sockets[1]!.onopen?.();
-    expect(sockets[1]!.sent).toEqual([{ type: 'hello', resume: true }]);
-    sockets[1]!.onmessage?.({ data: JSON.stringify({ type: 'welcome', at: 0 }) });
     await vi.advanceTimersByTimeAsync(6_000);
-    // No reload for the new build: the page offers one, since a reload would end the phone's audio until the next tap.
+    // No reload for the new build: the page offers one.
     expect(reload).not.toHaveBeenCalled();
-    expect(contexts).toHaveLength(1);
     expect(root.querySelector('.conn-update')?.textContent).toBe('Update readyReload to use the new version of Switchboard.Reload');
     expect(root.querySelector('.conn-update .codicon-sync')?.getAttribute('aria-hidden')).toBe('true');
-
-    // Not once the voice is off on this phone either; only the chip's Reload reloads.
-    sockets[1]!.onclose?.({ code: 4003, reason: 'Voice is no longer allowed on this device.' });
-    await vi.advanceTimersByTimeAsync(6_000);
-    expect(reload).not.toHaveBeenCalled();
     root.querySelector<HTMLElement>('[data-action="conn-reload"]')!.click();
     expect(reload).toHaveBeenCalledTimes(1);
     window.innerWidth = width;
@@ -142,7 +79,6 @@ describe('the page', () => {
 
     const width = window.innerWidth;
     const groups = [listGroup('progress', [listRow(1), listRow(2)])];
-    const mics = () => posts.filter((post) => post.url.endsWith('/mic')).map((post) => post.body['on']);
     let t = 0;
     const swipe = (target: Element): void => {
       // Fake timers fake performance too, so its clock is mocked after them.
@@ -168,6 +104,7 @@ describe('the page', () => {
     });
     // An iPhone 14 on its side: 844 px wide, its screen 390 by 844.
     vi.stubGlobal('screen', { width: 390, height: 844 });
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
     window.innerWidth = 844;
 
     const phone = start();
@@ -181,12 +118,12 @@ describe('the page', () => {
     expect(root.classList.contains('listing')).toBe(false);
     expect(root.classList.contains('drawers')).toBe(false);
     expect(history.state).toEqual({ switchboardConversation: true });
-    // Back leaves the work item, so the mic on for it turns off.
-    phone.source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', error: null } });
+    // Back leaves the work item, so dictation for it stops.
+    root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
     root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
     await flush();
     expect(root.classList.contains('listing')).toBe(true);
-    expect(mics()).toEqual([false]);
+    expect(FakeRecognition.last!.aborted).toBe(true);
     // A swipe right over the conversation goes back too.
     root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
     expect(root.classList.contains('listing')).toBe(false);
@@ -449,19 +386,20 @@ it('steps back through history once for Back, select and Back in quick successio
     page.close();
   });
 
-it("turns the mic off through Back's path when a phone's conversation is left by a swipe or the browser's back (PRD R119)", async () => {
+it("stops dictation through Back's path when a phone's conversation is left by a swipe or the browser's back", async () => {
     history.replaceState(null, '', '#');
     window.innerWidth = 375;
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
+    onTestFinished(() => void vi.unstubAllGlobals());
 
-    const voice = (mic: string) => ({ voice: { enabled: true, here: true, mic, error: null } });
-    const mics = () => posts.filter((post) => post.url.endsWith('/mic')).map((post) => post.body['on']);
     const groups = [listGroup('progress', [listRow(1)])];
     const { page, source } = start();
     const open = async (): Promise<void> => {
       root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
       await flush();
       source.emit('hello', { key: 'pk', groups, scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [] });
-      source.emit('voice', voice('listening'));
+      root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
+      FakeRecognition.last!.listen();
     };
     const swipe = async (): Promise<void> => {
       const target = root.querySelector('#panel .timeline')!;
@@ -482,7 +420,7 @@ it("turns the mic off through Back's path when a phone's conversation is left by
     await open();
     await swipe();
     expect(root.classList.contains('listing')).toBe(true);
-    expect(mics()).toEqual([false]);
+    expect(FakeRecognition.last!.aborted).toBe(true);
 
     // The browser's back, as Android's back button gives it.
     await open();
@@ -492,7 +430,8 @@ it("turns the mic off through Back's path when a phone's conversation is left by
     history.back();
     await popped;
     await vi.waitFor(() => expect(root.classList.contains('listing')).toBe(true));
-    expect(mics()).toEqual([false, false]);
+    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(FakeRecognition.made.filter((one) => one.aborted)).toHaveLength(FakeRecognition.made.length);
     page.close();
   });
 
@@ -686,152 +625,6 @@ it("turns the mic off through Back's path when a phone's conversation is left by
     await flush();
     expect(input.value).toBe('');
     expect(localStorage.getItem('switchboard.drafts')).toBe('{}');
-    page.close();
-  });
-
-  it("shows dictation's live words dimmed after the box's text and the hub's draft in it, never over text typed after it (architecture.md § Dictation)", () => {
-    const { page, source } = start();
-
-    source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
-
-    const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
-    const live = root.querySelector<HTMLElement>('.live-words')!;
-
-    expect(live.hidden).toBe(true);
-    source.emit('words', { messageId: 'u1', text: 'fix the' });
-    expect(live.hidden).toBe(false);
-    expect(live.textContent).toBe('fix the');
-    // With an empty box they start the line, with no space before them.
-    expect(live.dataset['lead']).toBe('');
-    source.emit('draft', { text: 'fix the', sessionId: 's' });
-    source.emit('words', { messageId: 'u1', text: 'login' });
-    // Then they continue the draft's line, after a space, in the layer under the box.
-    expect(root.querySelector('.live-mirror')!.contains(live)).toBe(true);
-    expect(root.querySelector('.mirror-text')!.textContent).toBe('fix the');
-    expect(live.dataset['lead']).toBe(' ');
-    source.emit('draft', { text: 'fix the login', sessionId: 's' });
-    source.emit('words', { messageId: 'u1', text: '' });
-    expect(live.hidden).toBe(true);
-    expect(input.value).toBe('fix the login');
-    source.emit('draft', { text: 'fix the login flow', sessionId: 's' });
-    expect(input.value).toBe('fix the login flow');
-    // Another session's draft, and one that would replace typed text, leave the box alone.
-    source.emit('draft', { text: 'elsewhere', sessionId: 'other' });
-    expect(input.value).toBe('fix the login flow');
-    input.value = 'my own words';
-    source.emit('draft', { text: 'fix the login flow now', sessionId: 's' });
-    expect(input.value).toBe('my own words');
-    page.close();
-  });
-
-  it('keeps dictation listening while the box has the focus: says so, joins each piece to the end of what was typed, keeps the caret, and tells the hub (architecture.md § Dictation)', async () => {
-    const { page, source } = start();
-
-    source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', error: null } });
-
-    const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
-    const hint = root.querySelector<HTMLElement>('.composer-hint')!;
-    const told = () => posts.filter((post) => post.url.endsWith('/composer')).map((post) => post.body);
-
-    // Unfocused, spoken turns send on their own, so there is no hint.
-    expect(hint.hidden).toBe(true);
-    input.focus();
-    await flush();
-    expect(hint.hidden).toBe(false);
-    expect(hint.textContent).toContain('press Send');
-    expect(told().at(-1)).toMatchObject({ focused: true, draft: '', listen: true });
-
-    // The first piece fills the empty box.
-    source.emit('draft', { text: 'fix the', sessionId: 's', added: 'fix the' });
-    expect(input.value).toBe('fix the');
-    // Typed before the hub heard it, with the caret inside the text: the next piece joins the end, and the caret stays.
-    input.value = 'fix the sign-in';
-    input.setSelectionRange(3, 3);
-    source.emit('draft', { text: 'fix the flow', sessionId: 's', added: 'flow' });
-    expect(input.value).toBe('fix the sign-in flow');
-    expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3]);
-    await flush();
-    expect(told().at(-1)).toMatchObject({ focused: true, draft: 'fix the sign-in flow', listen: true });
-    // Typed again, and two pieces the hub joined to drafts that crossed the page's: each joins once, and nothing typed is lost.
-    input.value = 'fix the sign-in flow, please';
-    input.setSelectionRange(input.value.length, input.value.length);
-    source.emit('draft', { text: 'fix the sign-in flow now', sessionId: 's', added: 'now' });
-    source.emit('draft', { text: 'fix the sign-in flow then', sessionId: 's', added: 'then' });
-    expect(input.value).toBe('fix the sign-in flow, please now then');
-    // A caret at the end stays where it was too, before the words dictated after it.
-    expect([input.selectionStart, input.selectionEnd]).toEqual([28, 28]);
-    // A draft the hub set otherwise replaces the box only while it holds nothing typed since, as the hub's emptied draft after a turn sent,
-    // even once the page told the hub the typing, since the draft may predate it.
-    input.value = 'my own words';
-    source.emit('draft', { text: 'something else', sessionId: 's' });
-    expect(input.value).toBe('my own words');
-    input.dispatchEvent(new Event('input'));
-    // The page tells the hub after a pause in the typing.
-    await vi.waitFor(() => expect(told().at(-1)).toMatchObject({ draft: 'my own words' }));
-    source.emit('draft', { text: '', sessionId: 's' });
-    expect(input.value).toBe('my own words');
-    input.value = '';
-    source.emit('draft', { text: 'from the hub', sessionId: 's' });
-    expect(input.value).toBe('from the hub');
-    source.emit('draft', { text: '', sessionId: 's' });
-    expect(input.value).toBe('');
-
-    // Leaving the box hides the hint; with the mic off it shows on no focus.
-    input.blur();
-    await flush();
-    expect(hint.hidden).toBe(true);
-    expect(told().at(-1)).toMatchObject({ focused: false, listen: true });
-    // Unfocused, a piece joins an edited box too, and the hub's emptied draft once the turn sent it clears it.
-    input.value = 'one edited';
-    source.emit('draft', { text: 'one edited two', sessionId: 's', added: 'two' });
-    expect(input.value).toBe('one edited two');
-    source.emit('draft', { text: '', sessionId: 's' });
-    expect(input.value).toBe('');
-    // A piece joined to a draft the hub had before the edit reached it: the box keeps the edit, and the hub is told the box.
-    input.value = 'mine';
-    source.emit('draft', { text: 'three', sessionId: 's', added: 'three' });
-    expect(input.value).toBe('mine three');
-    await flush();
-    expect(told().at(-1)).toMatchObject({ focused: false, draft: 'mine three' });
-    source.emit('draft', { text: '', sessionId: 's' });
-    expect(input.value).toBe('');
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'off', error: null } });
-    input.focus();
-    expect(hint.hidden).toBe(true);
-    page.close();
-  });
-
-  it("fills the box with a draft that came while a message was being sent once the send answered, keeps each conversation's draft baseline, and clears live words on a switch", async () => {
-    const { page, source } = start();
-    const helloOn = (workItemId: number, sessionId: string) =>
-      source.emit('hello', { key: 'pk', groups: [], scope: { ...scope, workItemId, sessionId }, sessions: [session({ id: sessionId })], items: [], more: false, state: null, artifacts: [] });
-
-    helloOn(1, 's');
-
-    const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
-    const live = root.querySelector<HTMLElement>('.live-words')!;
-
-    input.value = 'typed first';
-    input.dispatchEvent(new Event('input'));
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    // Dictation goes on while the typed message is being sent.
-    source.emit('draft', { text: 'spoken next', sessionId: 's' });
-    expect(input.value).toBe('typed first');
-    await flush();
-    await flush();
-    expect(input.value).toBe('spoken next');
-
-    // A, then B, then A again: A's draft still follows the hub, since nothing was typed over it.
-    source.emit('words', { messageId: 'u1', text: 'half heard' });
-    helloOn(2, 's2');
-    expect(live.hidden).toBe(true);
-    source.emit('draft', { text: 'for two', sessionId: 's2' });
-    expect(input.value).toBe('for two');
-    helloOn(1, 's');
-    expect(input.value).toBe('spoken next');
-    source.emit('draft', { text: 'spoken next and more', sessionId: 's' });
-    expect(input.value).toBe('spoken next and more');
     page.close();
   });
 

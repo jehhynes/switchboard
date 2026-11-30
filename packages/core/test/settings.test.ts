@@ -11,7 +11,7 @@ describe('parseSettings', () => {
         sources: {},
         schedules: {},
         alerts: { surface: 'auto' },
-        voice: { enabled: false, briefReplies: false, awayMinutes: 2, needsYouSound: true, micIdleMinutes: 10, endPauseMs: 3000, inputDevice: null, matchThreshold: 0.6, pitchLowFactor: 1.22, pitchMinLowShare: 0.2, roomHold: true, roomHoldSeconds: 60 },
+        voice: { briefReplies: false, needsYouSound: true },
         web: { port: 47616, iframeBrowser: false, remoteHosts: [], remoteLogins: [], tailscale: false, diffLayout: 'auto', diffWrap: 'auto', messageTimes: false },
       },
       warnings: [],
@@ -38,7 +38,7 @@ describe('parseSettings', () => {
           github: { pollIntervalSeconds: 300, repoRoot: 'D:/git/widgets', triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', repo: 'acme/widgets', logins: ['work-login'] },
         },
         alerts: { surface: 'web' },
-        voice: { enabled: true, briefReplies: true, awayMinutes: 5, needsYouSound: false, micIdleMinutes: 0, endPauseMs: 2500, inputDevice: 'Headset', matchThreshold: 0.7, pitchLowFactor: 1.5, pitchMinLowShare: 0, roomHold: false, roomHoldSeconds: 120 },
+        voice: { briefReplies: true, needsYouSound: false },
         web: { port: 0, iframeBrowser: true, remoteHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], remoteLogins: ['Alex@Example.com'], tailscale: true, diffLayout: 'stacked', diffWrap: 'off', messageTimes: true },
       }),
     );
@@ -61,7 +61,7 @@ describe('parseSettings', () => {
         },
         schedules: {},
         alerts: { surface: 'web' },
-        voice: { enabled: true, briefReplies: true, awayMinutes: 5, needsYouSound: false, micIdleMinutes: 0, endPauseMs: 2500, inputDevice: 'Headset', matchThreshold: 0.7, pitchLowFactor: 1.5, pitchMinLowShare: 0, roomHold: false, roomHoldSeconds: 120 },
+        voice: { briefReplies: true, needsYouSound: false },
         web: { port: 0, iframeBrowser: true, remoteHosts: ['pc.tailnet.ts.net'], remoteLogins: ['alex@example.com'], tailscale: true, diffLayout: 'stacked', diffWrap: 'off', messageTimes: true },
       },
       warnings: [],
@@ -105,17 +105,8 @@ describe('parseSettings', () => {
     expect(parseSettings('{"web":{"tailscale":"yes"}}')).toEqual({ errors: ['web.tailscale must be true or false.'] });
   });
 
-  it('refuses voice values outside their choices and ranges, and other voice keys', () => {
-    expect(parseSettings('{"voice":{"awayMinutes":0,"mic":true}}')).toEqual({ errors: ['voice.mic is not a setting.', 'voice.awayMinutes must be a whole number from 1 to 1440.'] });
-    expect(parseSettings('{"voice":{"micIdleMinutes":-1,"endPauseMs":400,"inputDevice":3}}')).toEqual({
-      errors: ['voice.micIdleMinutes must be a whole number from 0 to 1440.', 'voice.endPauseMs must be a whole number from 500 to 20000.', 'voice.inputDevice must be a device name or null.'],
-    });
-    expect(parseSettings('{"voice":{"matchThreshold":1.2,"pitchLowFactor":0.9,"pitchMinLowShare":"0.2"}}')).toEqual({
-      errors: ['voice.matchThreshold must be a number from 0 to 1.', 'voice.pitchLowFactor must be a number from 1 to 3.', 'voice.pitchMinLowShare must be a number from 0 to 1.'],
-    });
-    expect(parseSettings('{"voice":{"roomHold":"off","roomHoldSeconds":0}}')).toEqual({ errors: ['voice.roomHold must be true or false.', 'voice.roomHoldSeconds must be a whole number from 1 to 3600.'] });
-    expect(parseSettings('{"voice":{"roomHoldSeconds":3601}}')).toEqual({ errors: ['voice.roomHoldSeconds must be a whole number from 1 to 3600.'] });
-    expect(parseSettings('{"voice":{"enabled":"yes"}}')).toEqual({ errors: ['voice.enabled must be true or false.'] });
+  it('refuses voice values that are not true or false, and other voice keys', () => {
+    expect(parseSettings('{"voice":{"needsYouSound":"yes","mic":true}}')).toEqual({ errors: ['voice.mic is not a setting.', 'voice.needsYouSound must be true or false.'] });
   });
 
   it('loads each retired setting with a warning and no error, whatever its value, and alerts.surface dock as auto', () => {
@@ -133,10 +124,11 @@ describe('parseSettings', () => {
     expect(loaded({ dock: {} })).toMatchObject({ warnings: [unused('dock')] });
     expect(loaded({ dock: 'review' })).toMatchObject({ warnings: [unused('dock')] });
     expect(loaded({ web: { chromePane: true } })).toMatchObject({ warnings: [unused('web.chromePane')] });
-    // Spoken replies, spoken alerts and personas were removed; their settings load with any value.
-    expect(loaded({ voice: { voice: 'nova', style: 1, speed: 9, expressive: 'yes', outputDevice: '', halfDuplexTailMs: -1, duplex: 'full', personas: 'x', playbookPersonas: [], spokenAlerts: 1, alertOn: true, alertAnswerSeconds: 0, operatorName: 3, roomHold: false } })).toMatchObject({
-      warnings: ['voice', 'style', 'speed', 'expressive', 'outputDevice', 'halfDuplexTailMs', 'duplex', 'personas', 'playbookPersonas', 'spokenAlerts', 'alertOn', 'alertAnswerSeconds', 'operatorName'].map((key) => unused(`voice.${key}`)),
-      settings: { voice: { roomHold: false } },
+    // Spoken replies, spoken alerts, personas and the hub's dictation were removed; their settings load with any value.
+    const retired = ['voice', 'style', 'speed', 'expressive', 'outputDevice', 'halfDuplexTailMs', 'duplex', 'personas', 'playbookPersonas', 'spokenAlerts', 'alertOn', 'alertAnswerSeconds', 'operatorName', 'enabled', 'awayMinutes', 'micIdleMinutes', 'endPauseMs', 'inputDevice', 'matchThreshold', 'pitchLowFactor', 'pitchMinLowShare', 'roomHold', 'roomHoldSeconds'];
+    expect(loaded({ voice: { ...Object.fromEntries(retired.map((key, index) => [key, index % 2 === 0 ? 'x' : -1])), needsYouSound: false } })).toMatchObject({
+      warnings: retired.map((key) => unused(`voice.${key}`)),
+      settings: { voice: { briefReplies: false, needsYouSound: false } },
     });
     expect(loaded({ alerts: { surface: 'dock' } })).toEqual(expect.objectContaining({ warnings: ['alerts.surface dock is no longer used and can be removed; it now works as auto.'], surface: 'auto' }));
     expect(loaded({ alerts: { surface: 'system' } })).toMatchObject({ warnings: [], surface: 'system' });

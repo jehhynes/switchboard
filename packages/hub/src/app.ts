@@ -20,18 +20,16 @@ import type { Config } from './config.js';
 import type { HubApp } from './serve.js';
 import { Runtime } from './runtime.js';
 import type { ReportBody, RuntimeDeps } from './runtime.js';
-import { ConversationService, claudePaths, sessionView } from './conversation.js';
+import { ConversationService, claudePaths } from './conversation.js';
 import { PageConsole } from './console.js';
 import { CodexConversationAdapter } from './codexConversation.js';
 import { runAppServerDebrief } from '@switchboard/codex';
-import { VoiceControl, voiceMark } from './voice.js';
-import { VoiceLink } from './voiceLink.js';
-import { enrolledAt, parseRemote } from '@switchboard/voice';
 import { buildSnapshot } from './snapshot.js';
 import type { Snapshot } from './snapshot.js';
 import { SnapshotBuilder } from './snapshotBuilder.js';
 import type { Built } from './snapshotBuilder.js';
-import { liveScope, PAGE_GONE, WindowScopes } from './windows.js';
+import { stopLegacyVoice } from './legacyVoice.js';
+import { WindowScopes } from './windows.js';
 import { tailscaleIdentity } from './tailscale.js';
 import { markHubLog, readLog } from './hubLog.js';
 import { labelSessions } from './logLabels.js';
@@ -56,14 +54,10 @@ import type { ModelChoice } from './models.js';
 import { localRoots, mainCheckout, openPageFile } from './localFiles.js';
 import { spawnEnvironment } from './spawn.js';
 import { PageTargets } from './pageTargets.js';
-import { VOICE_CLOSE, VoiceSockets } from './voiceSocket.js';
-import { VOICE_OFF } from './server.js';
 import type { PageBrowser } from './server.js';
 import { browserExtensionZip } from './browserExtension.js';
 
 const RELOAD_DEBOUNCE_MS = 300;
-/** The page's neutral note while no device has the voice because the phone was lost (`VoiceControl.phoneLost`). */
-export const PHONE_LOST_NOTE = 'Voice stopped unexpectedly on the paired device. Select Voice on this device there, or the mic on this computer.';
 
 /** Operator events a page's row controls may post (PRD R27). */
 const OPERATOR_EVENTS = new Set(['adhoc', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'snooze', 'restore', 'comment', 'move', 'reset-position']);
@@ -203,8 +197,7 @@ export interface AppOptions {
    */
   snapshotWorker?: string;
   /** What the hub starts for the web page, such as the browser for a link; tests replace it. */
-  launch?: Launcher;  /** What the hub this one took over from carried to it (`HubApp.handover`), such as the voice's state; null or left out for a hub that started anew. */
-  handover?: Record<string, unknown> | null;
+  launch?: Launcher;
 }
 
 /** Opens the store, loads configuration, and runs the core for the hub process. */
@@ -397,11 +390,11 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       config = next;
       logWarnings(config);
       runtime.reload(config);
-      voice.settingsChanged();
       readRemote(config.settings.web);
 
-      if (!config.settings.voice.enabled) {
-        voiceSockets.close(() => true, VOICE_OFF);
+      // Every window's view reads the settings again.
+      for (const key of scopes.keys()) {
+        conversation.notify(key, 'settings', { settings: viewSettings() });
       }
 
       // Every page's Settings reads the file again (PRD R54).
@@ -410,8 +403,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   };
   const watchers: FSWatcher[] = [watch(configDir, (_event, file) => file === 'settings.json' && reload())];
 
-  // Focused pages participate in voice routing.
-  const focusedPages = new Set<string>();
   // The page that raises needs-you alerts (architecture.md § Web page).
   const pageTargets = new PageTargets();
   // The sign-in each page key's stream was opened with, so a one-time notice goes once to each device.
@@ -439,15 +430,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     now: deps.now,
     log: deps.log,
   });
-  // The window in front, which the voice follows (architecture.md § Voice).
-  let focusedWindow: string | null = null;
   // What a window's view and the web page read of the settings, in each `hello` and again when settings.json is reloaded.
   const viewSettings = (): ViewSettings => ({ briefReplies: config.settings.voice.briefReplies, expandReplies: !config.settings.voice.briefReplies, diffLayout: config.settings.web.diffLayout, diffWrap: config.settings.web.diffWrap, messageTimes: config.settings.web.messageTimes, iframeBrowser: config.settings.web.iframeBrowser });
-  // The page's list and header, sent again when the voice changes a row's mark or the notes; set once the conversation service exists.
-  let pageListChanged = (): void => {};
-  const builtNow = (): void => pageListChanged();
-  // The page keys of paired devices' pages, which cannot take the voice back to this computer (architecture.md § Remote access).
-  const remotePages = new Set<string>();
   // The ad-hoc work item an operator event made, found as the one new ad-hoc ticket's.
   const madeAdhoc = (event: FlowEvent, failed: string): { workItemId: number } | { refused: string } => {
     const before = new Set(store.adhocKeys());
@@ -478,64 +462,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
     return answer ?? [];
   };
-  // The voice socket of a paired device (architecture.md § Remote access).
-  const voiceSockets = new VoiceSockets({
-    now: deps.now,
-    log: (line, level) => deps.log(line, level),
-    opened: (device, resumed) => voice.phoneOpened(device.key, device.hash, resumed),
-    resumable: (device) => voice.resumable(device.hash),
-    closed: (_device, reason, refused) => voice.phoneClosed(reason, refused),
-    message: (_device, data) => voice.phoneMessage(data),
-    audio: (device, data) => voice.phoneAudio(device.key, data),
-  });
-  const voice: VoiceControl = new VoiceControl({
-    link: new VoiceLink({ home, nodePath: () => config.settings.sessions.nodePath, log: (line, level) => deps.log(line, level), now: deps.now, sleep: deps.sleep }),
-    settings: () => config.settings.voice,
-    viewSettings: () => viewSettings(),
-    // An earlier session a page shows read-only is never the voice's to dictate into.
-    windows: { keys: () => scopes.keys(), scope: (key) => liveScope(scopes.scope(key)) },
-    focusedWindow: () => focusedWindow,
-    // Voice on a phone (architecture.md § Remote access): its voice socket, and whether its page has the focus.
-    phone: {
-      send: (message) => voiceSockets.send(message),
-      close: (reason) => voiceSockets.close(() => true, reason),
-    },
-    pageFocused: (key) => focusedPages.has(key),
-    remotePage: (key) => remotePages.has(key),
-    full: (sessionId) => {
-      const session = store.session(sessionId);
-
-      return session !== null && sessionView(session, true, config.settings.sessions.installHooks).conversation === 'full';
-    },
-    session: (sessionId) => {
-      const session = store.session(sessionId);
-
-      return session === null ? null : { workItemId: session.workItemId, cwd: session.cwd };
-    },
-    cardUtterance: (key, sessionId, text) => conversation.cardUtterance(key, sessionId, text),
-    notify: (key, type, payload) => conversation.notify(key, type, payload),
-    // Dictation (architecture.md § Dictation).
-    busy: (sessionId) => store.session(sessionId)?.state === 'running',
-    lastReply: (sessionId) => {
-      const items = store.conversation(sessionId, null, 20, false).items;
-
-      const latest = [...items].reverse().find((item) => item.type === 'reply' && item.kind === 'reply' && !item.withdrawn && item.rewrittenBy === null && item.opening !== '');
-
-      return latest?.type === 'reply' ? latest.opening : null;
-    },
-    originRepo: async (cwd) => {
-      const result = await deps.exec('git', ['remote', 'get-url', 'origin'], { cwd, timeoutMs: 5_000 });
-
-      return result.code === 0 ? parseRemote(result.stdout) : null;
-    },
-    dictate: (key, sessionId, text, pieces, partial) => conversation.dictate(key, sessionId, text, pieces, partial),
-    enrolledAt: () => enrolledAt(home),
-    fragmentsDir: join(home, 'voice'),
-    // The page's mic mark and voice note follow the voice.
-    dockChanged: builtNow,
-    now: deps.now,
-    log: deps.log,
-  });
   // The web page's console of a held session (architecture.md § Web page).
   /**
    * Open in VS Code from the page (architecture.md § Web page): writes the row's workspace file and starts VS Code on it, or on a folder-hosted
@@ -633,20 +559,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         (error: unknown) => deps.log(`explorer: could not learn the folder of ${real}: ${String(error)}`, 'debug'),
       );
     },
-    voice: {
-      shown: (key) => voice.shown(key),
-      settings: () => viewSettings(),
-      replyChanged: (reply) => voice.replyChanged(reply),
-      update: () => voice.update(),
-      selected: (key) => voice.selected(key),
-      take: (key, sessionId, heard, seq) => voice.take(key, sessionId, heard, seq),
-      heard: (tags) => voice.heard(tags),
-      delivered: (message) => voice.delivered(message),
-      timing: (messageId) => voice.timing(messageId),
-      mic: (key, on) => voice.mic(key, on),
-      micTiming: (key, steps, outcome) => voice.micTiming(key, steps, outcome),
-      composer: (key, focused, draft, listen, seq, heard) => voice.composer(key, focused, draft, listen, seq, heard),
-    },
+    viewSettings: () => viewSettings(),
     ...claudePaths(claudeRoot, homedir(), Boolean(process.env['CLAUDE_CONFIG_DIR'])),
     codexHome: runtime.codexHome,
     screen: (session, scrollback) => runtime.heldScreen(session, scrollback),
@@ -673,16 +586,13 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     rememberFolder: (folder) => store.rememberFolders([folder], sameFolder),
     pageList: () => {
       const built = views();
-      const row = voiceRow();
 
-      const mark = row === null ? null : voiceMark(voice.micLive, voice.device === 'phone');
-
-      return pageList(built.dock, built.snapshot, row === null || mark === null ? null : { row, ...mark }, (item) => conversation.waitingQuestions(item));
+      return pageList(built.dock, built.snapshot, (item) => conversation.waitingQuestions(item));
     },
     pageHeader: () => {
       const built = views();
 
-      return { ...pageHeader(built.dock, notices.header(allNotices(built))), ...(config.settings.voice.enabled && voice.device !== 'computer' ? { voiceDevice: voice.device } : {}) };
+      return pageHeader(built.dock, notices.header(allNotices(built)));
     },
     pollSources: () => runtime.pollNow(),
     restartHolder: (detail) => restartHolder(detail),
@@ -804,27 +714,17 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
       return paste === undefined ? null : pasteText(paste.file);
     },
-    // A focused, visible page counts as a focused window for the voice (architecture.md § Web page).
+    // The focused page raises needs-you alerts (architecture.md § Web page).
     pageFocused: (key, focused, notify) => {
       if (notify !== undefined) {
         pageTargets.notifies(key, notify);
       }
 
       if (focused) {
-        focusedPages.add(key);
         pageTargets.focused(key);
-        focusedWindow = key;
         // A page coming to the front reads the pull requests again (PRD R92).
         runtime.refreshPullRequests();
-      } else {
-        focusedPages.delete(key);
-
-        if (focusedWindow === key) {
-          focusedWindow = null;
-        }
       }
-
-      voice.update();
     },
     stateAdded: () => builder.schedule(),
     // Give an unnamed interactive conversation a short label until its provider names it.
@@ -839,7 +739,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     providerTitle: (workItemId, title, origin) => runtime.send({ type: 'conversation-title', workItemId, text: title, origin }),
     log: deps.log,
   });
-  pageListChanged = () => conversation.pageListChanged();
   /** A finished build: windows bound to a new work item start from empty, and every stream gets the new views. */
   let announced: Snapshot | null = null;
   const published = (built: Built): void => {
@@ -848,7 +747,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
     // A web page or a system notification says when a work item starts needing the operator (PRD R65).
     const newly = newlyNeeding(announced, built.snapshot);
-    const newlyNeedingIds = newly.map((item) => item.id);
     const needing = newly.flatMap((item) => {
       const rowKey = rowFor(built.snapshot, { workItemId: item.id });
 
@@ -859,22 +757,18 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     notices.observe(allNotices(built));
     notices.announce(built.dock.info);
 
-    // The needs-you sound, for a work item other than the voice target's (architecture.md § Needs-you alerts).
-    const targetSession = voice.target === null ? null : store.session(voice.target);
-
     // One surface, `alerts.surface`, shows each needs-you message: a web page or a system notification.
     if (needing.length > 0) {
       const surface = config.settings.alerts.surface;
       const page = pageTargets.alerting(surface);
-      const sound = config.settings.voice.needsYouSound && newlyNeedingIds.some((id) => id !== targetSession?.workItemId);
+      // The needs-you sound (architecture.md § Needs-you alerts).
+      const sound = config.settings.voice.needsYouSound;
 
       if (page !== null) {
-        conversation.pageNeeds(page, needing.map(({ workItemId, message }) => ({ workItemId, message })), sound && voice.pageMaySound(page));
+        conversation.pageNeeds(page, needing.map(({ workItemId, message }) => ({ workItemId, message })), sound);
       } else {
-        const here = sound && voice.systemMaySound();
-
         void pageUrl().then(
-          (base) => notifier.notify(needing.map(({ workItemId, title, reason }) => ({ workItemId, title, reason, url: `${base}#w=${workItemId}` })), here),
+          (base) => notifier.notify(needing.map(({ workItemId, title, reason }) => ({ workItemId, title, reason, url: `${base}#w=${workItemId}` })), sound),
           (error: unknown) => deps.log(`system notification not shown: ${String(error)}`, 'warn'),
         );
       }
@@ -897,25 +791,9 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   };
   const views = (): Built => (builder.inThread && builder.dirty ? builder.buildNow() : (builder.latest() ?? builder.buildNow()));
 
-  /** The row of the voice target's work item, which has the mic mark on the page (architecture.md § Voice), or null. */
-  function voiceRow(): string | null {
-    const targetSession = voice.target === null ? null : store.session(voice.target);
-
-    return targetSession === null ? null : `item:${targetSession.workItemId}`;
-  }
-
-  /**
-   * The bell's notices: the dock view's, then the voice's problem and, while the phone was lost, that no device has the voice (architecture.md
-   * § Voice). Voice the operator turned off, or a phone left by choice, has no notice.
-   */
+  /** The bell's notices: the dock view's. */
   function allNotices(built: Built): Notice[] {
-    const voiceError = voice.dockError();
-
-    return [
-      ...built.dock.notices,
-      ...(voiceError === null ? [] : [{ id: 'voice', class: 'action' as const, text: `Voice: ${voiceError}`, dismiss: null }]),
-      ...(config.settings.voice.enabled && voice.phoneLost ? [{ id: 'voice-lost', class: 'action' as const, text: PHONE_LOST_NOTE, dismiss: null, action: { kind: 'voice-computer' as const, label: 'Voice on the computer' } }] : []),
-    ];
+    return built.dock.notices;
   }
 
   runtime.onChange(() => builder.schedule());
@@ -944,18 +822,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         enabled: Object.fromEntries(Object.keys(config.settings.sources).map((name) => [name, runtime.enabledSources().has(name)])),
       },
     }),
-    // Dictation's Enroll my voice (architecture.md § Voice check): starts or cancels enrolment, or reads how it stands.
-    enroll: async (body: unknown) => {
-      const action = isRecord(body) ? body['action'] : undefined;
-
-      if (action !== 'start' && action !== 'cancel' && action !== 'status') {
-        return { status: 400, body: { error: "Expected {action: 'start' | 'cancel' | 'status'}." } };
-      }
-
-      const refused = action === 'status' ? null : voice.enroll(action);
-
-      return refused === null ? { status: 200, body: { enrollment: voice.enrollment() } } : { status: 409, body: { error: refused, enrollment: voice.enrollment() } };
-    },
     check: async (body: unknown) =>
       isRecord(body) && 'settings' in body
         ? await (async () => {
@@ -986,8 +852,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
   const debriefTimer = setInterval(() => void debriefs.scan(), DEBRIEF_SCAN_MS);
 
-  // A hub that took over goes on with the voice as the hub before it left it (architecture.md § Hub lifecycle).
-  voice.restore(options.handover?.['voice']);
+  // A voice process an earlier build left running could still hold the microphone; the hub no longer runs one.
+  void stopLegacyVoice(home, deps.log).catch((error: unknown) => deps.log(`voice: the earlier build's voice process was not stopped: ${String(error)}`, 'warn'));
 
   // What the browser extension reads and posts, on the browser endpoint and through the web page's origin (architecture.md § Browser extension).
   const browser: PageBrowser = {
@@ -1157,20 +1023,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       '/v1/conversation/row-paste': async (body) => (isRecord(body) ? conversation.rowPaste(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, workItemId, label}.' } }),
       '/v1/conversation/page-history': async (body) => (isRecord(body) ? conversation.pageHistory(body) : { status: 400, body: { error: 'Expected {window, ticketId}.' } }),
       '/v1/conversation/page-poll': async (body) => (isRecord(body) ? conversation.pagePoll(body) : { status: 400, body: { error: 'Expected {window}.' } }),
-      // Voice on the computer from this computer's page, taking the voice back from the phone (architecture.md § Remote access).
-      '/v1/conversation/page-voice-computer': async (body) => {
-        if (!isRecord(body) || typeof body['window'] !== 'string') {
-          return { status: 400, body: { error: 'Expected {window}.' } };
-        }
-
-        if (!scopes.isPage(body['window'])) {
-          return { status: 403, body: { error: PAGE_GONE } };
-        }
-
-        const refused = voice.toComputer(body['window']);
-
-        return refused === null ? { status: 200, body: { device: 'computer' } } : { status: 409, body: { error: refused } };
-      },
       // Temporary (mechanics.md M176, M177): a tap or a page shift traced on a touch screen, into the hub's log.
       '/v1/conversation/page-trace': async (body) => {
         deps.log(`page trace: ${JSON.stringify(body).slice(0, 16000)}`);
@@ -1186,29 +1038,18 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       '/v1/conversation/page-tabs': async (body) => (isRecord(body) ? conversation.pageTabs(body) : { status: 400, body: { error: 'Expected {window, workItemId, tab?, close?, reopen?, openOn?}.' } }),
       '/v1/conversation/page-source': async (body) => (isRecord(body) ? conversation.pageSource(body) : { status: 400, body: { error: 'Expected {window, name, enabled}.' } }),
       '/v1/conversation/page-focus': async (body) => (isRecord(body) ? conversation.pageFocus(body) : { status: 400, body: { error: 'Expected {window, focused}.' } }),
-      '/v1/conversation/mic': async (body) => (isRecord(body) ? conversation.voiceCommand('mic', body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, on}.' } }),
-      '/v1/conversation/mic-timing': async (body) => (isRecord(body) ? conversation.voiceCommand('mic-timing', body) : { status: 400, body: { error: 'Expected {window, steps, outcome}.' } }),
-      '/v1/conversation/composer': async (body) => (isRecord(body) ? conversation.voiceCommand('composer', body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, focused, draft}.' } }),
       // The web page's Settings (architecture.md § Web page).
       '/v1/conversation/page-settings-read': settingsRoutes.read,
-      '/v1/conversation/page-voice-enroll': settingsRoutes.enroll,
       '/v1/conversation/page-settings-check': settingsRoutes.check,
       '/v1/conversation/page-settings-save': settingsRoutes.save,
       // Collapse details, from this computer's page's view options menu.
     },
     snapshot: () => runtime.snapshot(),
     windowClosed: (key) => {
-      if (focusedWindow === key) {
-        focusedWindow = null;
-      }
-
-      focusedPages.delete(key);
-      remotePages.delete(key);
       pageSignIns.delete(key);
       pageTargets.closed(key);
       scopes.close(key);
       conversation.windowClosed();
-      voice.windowClosed(key);
     },
     conversation: (key, write) => conversation.open(key, write),
     page: {
@@ -1216,19 +1057,13 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       remote: () => remote,
       hubLog: (lines, name) => readLog(home, name, lines),
       asset: (name) => pageAsset(name, home),
-      opened: (installed, remote, signIn) => {
+      opened: (installed, _remote, signIn) => {
         const key = scopes.openPage();
 
         pageSignIns.set(key, signIn ?? null);
-
-        if (remote === true) {
-          remotePages.add(key);
-        }
-
         pageTargets.opened(key, installed === true);
 
         setImmediate(() => {
-          voice.update();
           notices.pageOpened(key);
         });
         return key;
@@ -1278,11 +1113,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
                   : route === 'search'
                     ? pageTree.search(key, query)
                     : Promise.resolve({ status: 404, body: { error: 'not found' } }),
-      voice: {
-        enabled: () => config.settings.voice.enabled,
-        accept: (request, socket, head, device) => voiceSockets.accept(request, socket, head, device),
-        close: (match, reason, code) => voiceSockets.close(match, reason, code),
-      },
       browser,
     },
     pagePort: () => config.settings.web.port,
@@ -1297,17 +1127,10 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     snoozeUrl: (url, until) => browser.snooze(url, until),
     unsnoozeUrl: (url) => browser.unsnooze(url),
     busy: () => runtime.hasActiveSessions() || debriefs.running(),
-    quiet: () => runtime.restartBlocker() ?? (conversation.sending() ? 'a message is being sent' : (voice.restartBlocker() ?? (debriefs.running() ? 'a friction debrief is running' : null))),
-    // The voice goes on as it was under the hub that takes over: the phone's page takes it back without a tap (architecture.md § Hub lifecycle).
-    handover: () => ({ voice: voice.handoverState() }),
-    handedOver: () => {
-      voice.handOver();
-      voiceSockets.close(() => true, 'Switchboard is restarting.', VOICE_CLOSE.restarting);
-    },
+    quiet: () => runtime.restartBlocker() ?? (conversation.sending() ? 'a message is being sent' : debriefs.running() ? 'a friction debrief is running' : null),
     close: () => {
       clearTimeout(pending);
       clearInterval(debriefTimer);
-      voice.close();
       pageConsole.close();
       conversation.stop();
       builder.close();

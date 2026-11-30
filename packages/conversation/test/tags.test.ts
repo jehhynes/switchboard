@@ -16,11 +16,11 @@ describe('reply tags', () => {
   });
 
   it('parses a reply into its kind, rewrite, text and status, keeps any other bracketed word as text', () => {
-    expect(parseReply('[rewrite] Both done.\n\n- a\n- b')).toEqual({ kind: 'reply', rewrite: true, opening: 'Both done.\n\n- a\n- b', state: null, primaryResponse: 'Both done.\n\n- a\n- b', heard: [], artifacts: [] });
-    expect(parseReply('Done.\n[details]\nx')).toEqual({ kind: 'reply', rewrite: false, opening: 'Done.\n\nx', state: null, primaryResponse: 'Done.', heard: [], artifacts: [] });
-    expect(parseReply('[aside] Reading files.')).toEqual({ kind: 'aside', rewrite: false, opening: 'Reading files.', state: null, primaryResponse: null, heard: [], artifacts: [] });
-    expect(parseReply('[rewrite] Fixed.\n\n[status]\n## Done\n- the badge')).toEqual({ kind: 'reply', rewrite: true, opening: 'Fixed.', state: { headline: 'Done', body: '- the badge' }, primaryResponse: 'Fixed.', heard: [], artifacts: [] });
-    expect(parseReply('[state]\nAll green.')).toEqual({ kind: 'reply', rewrite: false, opening: '', state: { headline: 'All green.', body: null }, primaryResponse: null, heard: [], artifacts: [] });
+    expect(parseReply('[rewrite] Both done.\n\n- a\n- b')).toEqual({ kind: 'reply', rewrite: true, opening: 'Both done.\n\n- a\n- b', state: null, primaryResponse: 'Both done.\n\n- a\n- b', artifacts: [] });
+    expect(parseReply('Done.\n[details]\nx')).toEqual({ kind: 'reply', rewrite: false, opening: 'Done.\n\nx', state: null, primaryResponse: 'Done.', artifacts: [] });
+    expect(parseReply('[aside] Reading files.')).toEqual({ kind: 'aside', rewrite: false, opening: 'Reading files.', state: null, primaryResponse: null, artifacts: [] });
+    expect(parseReply('[rewrite] Fixed.\n\n[status]\n## Done\n- the badge')).toEqual({ kind: 'reply', rewrite: true, opening: 'Fixed.', state: { headline: 'Done', body: '- the badge' }, primaryResponse: 'Fixed.', artifacts: [] });
+    expect(parseReply('[state]\nAll green.')).toEqual({ kind: 'reply', rewrite: false, opening: '', state: { headline: 'All green.', body: null }, primaryResponse: null, artifacts: [] });
   });
 
   it('takes the primary response before a [details] line, and with none the whole reply', () => {
@@ -47,10 +47,9 @@ describe('reply tags', () => {
     expect(parseReply('[aside] Reading files.').primaryResponse).toBeNull();
   });
 
-  it('tags a dictated message and a [partial] part, and untags them only at the start', () => {
+  it('tags a dictated message, and untags it and an earlier hub\'s [partial] only at the start', () => {
     expect(messageTags()).toBe('');
-    expect(messageTags('voice')).toBe('[voice] ');
-    expect(messageTags('partial')).toBe('[voice] [partial] ');
+    expect(messageTags(true)).toBe('[voice] ');
     expect(stripMessageTags('[voice] fix the login flow')).toBe('fix the login flow');
     expect(stripMessageTags('[voice] [partial] fix the')).toBe('fix the');
     expect(stripMessageTags('fix the [voice] tag')).toBe('fix the [voice] tag');
@@ -60,14 +59,10 @@ describe('reply tags', () => {
     expect(typedText('[voice] [partial] fix the')).toBe('fix the');
   });
 
-  it('reads heard tags, leaves them out of the text the view shows, and ignores one in code', () => {
-    expect(parseReply('Ollama is running. <!--heard:a llama=Ollama-->')).toMatchObject({ opening: 'Ollama is running.', heard: [{ heard: 'a llama', meant: 'Ollama' }] });
+  it('leaves heard tags out of the text the view shows, and ignores one in code', () => {
+    expect(parseReply('Ollama is running. <!--heard:a llama=Ollama-->')).toMatchObject({ opening: 'Ollama is running.' });
     expect(parseReply('Done.\n<!--heard:work train=worktree-->\n<!-- heard: nematron = Nemotron -->\nMore.')).toMatchObject({
       opening: 'Done.\nMore.',
-      heard: [
-        { heard: 'work train', meant: 'worktree' },
-        { heard: 'nematron', meant: 'Nemotron' },
-      ],
     });
     expect(splitHeard('Write `<!--heard:a llama=Ollama-->` to teach it.')).toEqual({ heard: [], text: 'Write `<!--heard:a llama=Ollama-->` to teach it.' });
     expect(splitHeard('```\n<!--heard:x=Y-->\n```').heard).toEqual([]);

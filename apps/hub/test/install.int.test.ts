@@ -57,7 +57,7 @@ describe('the standalone build (npm run install-local)', () => {
     expect(installed.stdout).toBe(`Installed hub build ${buildOf(join(BUILD, 'hub.js'))} in ${hubBundlePath(home)}.\nConfig folder: ${switchboardHome(home)}.\n`);
     expect(readFileSync(hubBundlePath(home)).equals(readFileSync(join(BUILD, 'hub.js')))).toBe(true);
 
-    for (const program of ['holder', 'voice']) {
+    for (const program of ['holder']) {
       const build = manifestBuild(join(BUILD, program));
 
       expect(JSON.parse(readFileSync(join(switchboardHome(home), program, 'current.json'), 'utf8'))).toEqual({ build });

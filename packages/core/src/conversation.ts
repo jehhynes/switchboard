@@ -16,8 +16,8 @@ export interface ConversationMessage {
   workItemId: number | null;
   at: number;
   /**
-   * `terminal`: typed into the session's terminal and read from its transcript; `typed`: sent from the view's composer; `voice`: holds dictated text,
-   * however it was sent (architecture.md § Dictation).
+   * `terminal`: typed into the session's terminal and read from its transcript; `typed`: sent from the view's composer; `voice`: dictated on the page
+   * (architecture.md § Dictation).
    */
   origin: 'terminal' | 'typed' | 'voice';
   text: string;
@@ -39,10 +39,6 @@ export interface ConversationMessage {
   pastedAt: number | null;
   /** The launch of the session a typed message was sent to, so a message a stopped hub left being typed is settled only in that launch. */
   launch?: string | null;
-  /** A part of a dictated message still being spoken, typed with `[partial]` (architecture.md § Dictation); false when left out. */
-  partial?: boolean;
-  /** The recognised pieces of a dictated message, in order; empty when left out. */
-  pieces?: Piece[];
   /**
    * The questions it answered or dismissed (PRD R103), resolved once when it was stored; null for a message stored before the column existed or
    * read from the transcript, whose text is read instead, and left out the same.
@@ -58,14 +54,6 @@ export interface MessageAnswer {
   other: string;
   via: 'card' | 'typed' | 'voice';
   dismissed?: boolean;
-}
-
-/** One recognised segment of a dictated message, with its voice check: its match score and median pitch, null when not judged, and whether it failed. */
-export interface Piece {
-  text: string;
-  score: number | null;
-  f0: number | null;
-  dropped: boolean;
 }
 
 /** A reply of a session: its text, and how a later copy or a rewrite changed it. */

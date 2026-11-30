@@ -30,8 +30,7 @@ import { composerInput } from './composerInput.js';
 import { listHeader } from './listHeader.js';
 import { traceTouches } from './touchTrace.js';
 import { modalLayers } from './layers.js';
-import { PhoneVoice } from './phoneVoice.js';
-import { MicStart } from '@switchboard/conversation/voiceControls';
+import { Dictation, speechRecognition } from './dictation.js';
 import { browserBackPreview, swipeBack } from './swipeBack.js';
 import { holdViewport } from './viewportHold.js';
 import { settings } from './settings.js';
@@ -75,7 +74,7 @@ import type { BrowserIdentity } from './iframeBrowser.js';
 /** How long typing in a card's Comment field pauses before the hub hears it. */
 export const COMMENT_SETTLE_MS = 400;
 
-export const EVENTS = ['tabs', 'hello', 'list', 'scope', 'conversations', 'session', 'message', 'reply', 'state', 'artifact', 'unread', 'voice', 'settings', 'words', 'draft', 'questions', 'needs', 'notice', 'config', 'viewed'];
+export const EVENTS = ['tabs', 'hello', 'list', 'scope', 'conversations', 'session', 'message', 'reply', 'state', 'artifact', 'unread', 'settings', 'questions', 'needs', 'notice', 'config', 'viewed'];
 /** How long an unread reply or state must be visible on a focused page before it counts as seen (architecture.md § Unread). */
 export const SEEN_MS = 1_000;
 const SEEN_CHECK_MS = 250;
@@ -89,14 +88,8 @@ export function composerMax(view: { innerHeight: number; visualViewport?: { heig
 }
 /** How long the composer says a message sent from the History or Artifacts tab went. */
 export const SENT_NOTE_MS = 4_000;
-/** How long the composer stays on another tab after the mic goes off other than by its own button, so a moment's change does not move the tab. */
-export const DICTATION_GRACE_MS = 1_500;
-/** The voice view's mic states in which the mic is on, listening, paused or unable to run (architecture.md § Dictation). */
-const MIC_ON = new Set(['listening', 'hearing', 'typing', 'paused-other-app', 'paused-by-voice', 'unavailable', 'starting']);
 /** How often the page reads the prompt a session waits on in its terminal while it waits. */
 export const PROMPT_POLL_MS = 1_000;
-/** How long the box's draft waits before the hub hears it. */
-export const COMPOSER_DRAFT_MS = 300;
 /** The widths the sashes allow for the work items and the conversation, in pixels, their arrow-key step, and where the page keeps them. */
 export const SIDE_MIN = 200;
 export const SIDE_MAX = 600;
@@ -146,6 +139,8 @@ const CONVERSATION_ENTRY = 'switchboardConversation';
 const SEND_OPS = 'switchboard.sendOps';
 /** Where the page keeps each work item's draft, over a reload. */
 const DRAFTS = 'switchboard.drafts';
+/** Where the page keeps the work items whose draft holds dictated words, over a reload. */
+const DICTATED = 'switchboard.dictated';
 /** Where the page keeps New conversation…'s draft, by work item, with its provider and opId, over a reload. */
 const NEW_DRAFTS = 'switchboard.newDrafts';
 
@@ -857,69 +852,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const local = deps.local ?? ['127.0.0.1', 'localhost'].includes(location.hostname);
 
 
-  // Each Mic on tap on a paired device and each leaving of the conversation is counted, so a mic still opening when the page left is not turned
-  // on, and a late answer to an older tap leaves a newer tap's mic alone.
-  let micTaps = 0;
-  let micLeaves = 0;
-  let micOpening = false;
-  // The mic button shows starting from a Mic on tap until the voice view confirms it, and the tap's error if it failed.
-  const micStart = new MicStart(() => draw());
-  let micScope: number | null | undefined;
-  // Why the mic is unavailable, last shown in the toast: a touch screen shows no tooltip, so the reason shows once each time it changes.
-  let micUnavailable: string | null = null;
-  // While the mic is on for the session shown, the composer shows on every tab, so the operator sees that dictation is on (architecture.md
-  // § Web page). It stays DICTATION_GRACE_MS after the mic goes off other than by a tap on its button here, so a moment's change of the voice's
-  // state does not hide it and show it again; another work item drops it at once, and a Mic on tap still starting counts only in its own.
-  let dictationShown = false;
-  let dictationFor: number | null | undefined;
-  let dictationGrace: ReturnType<typeof setTimeout> | undefined;
-  let micOffTapped = false;
-  const micOn = (): boolean =>
-    state.connected &&
-    state.session?.conversation === 'full' &&
-    !draftShown() &&
-    ((state.voice?.here === true && MIC_ON.has(state.voice.mic ?? '')) || (micScope === state.scope?.workItemId && (micStart.pending === 'starting' || micOpening)));
-  const dictating = (): boolean => {
-    const on = micOn();
-    const moved = state.scope?.workItemId !== dictationFor;
-
-    dictationFor = state.scope?.workItemId;
-
-    if (on || !dictationShown || micOffTapped || moved) {
-      clearTimeout(dictationGrace);
-      dictationGrace = undefined;
-      dictationShown = on;
-      micOffTapped &&= on;
-      return on;
-    }
-
-    dictationGrace ??= setTimeout(() => {
-      dictationGrace = undefined;
-      dictationShown = false;
-      draw();
-    }, DICTATION_GRACE_MS);
-    return true;
-  };
-  // A Mic on tap's steps, as milliseconds from the tap, sent to the hub log once its start ends (architecture.md § Dictation).
-  let micTiming: { at: number; steps: Array<{ step: string; ms: number }> } | null = null;
-  const micStep = (step: string, at = deps.now()): void => {
-    if (micTiming !== null && micTiming.steps.length < 11) {
-      micTiming.steps.push({ step, ms: Math.max(0, Math.round(at - micTiming.at)) });
-    }
-  };
-  const micTimed = (outcome: string): void => {
-    const timing = micTiming;
-
-    micTiming = null;
-
-    if (timing !== null) {
-      void post('mic-timing', { steps: timing.steps, outcome });
-    }
-  };
-  // Voice on this phone, on a paired device's page (architecture.md § Remote access).
-  const phoneVoice = local
-    ? null
-    : new PhoneVoice({ key: () => state.key, post: (name, body) => post(name, body), fetch: (url) => readFetch(url, { credentials: 'same-origin' }).then((response) => response.arrayBuffer?.()), changed: () => draw(), now: () => deps.now() });
+  // Dictation into the box with the browser's speech recognition (dictation.ts); while it is on, the composer shows on every tab, so you see
+  // that dictation is on (architecture.md § Web page).
+  const dictating = (): boolean => dictation.state !== 'off';
   const header = listHeader(root.querySelector<HTMLElement>('.side-head')!, list, listSheet, {
     fetch: (...args) => deps.fetch(...args),
     post: (name, body) => post(name, body),
@@ -933,7 +868,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     connection: () => dotView(connectionView(), deps.now()),
     // The pin shows only where it changes the list: with no work item open the list is a column either way.
     pinned: () => (pinWorks() ? listPinned : undefined),
-    ...(phoneVoice === null ? {} : { phoneVoice: { state: () => phoneVoice.state, error: () => phoneVoice.error, toggle: () => (phoneVoice.state === 'off' ? phoneVoice.start() : phoneVoice.stop()) } }),
   });
   /** A command for the conversation the page shows, refused by the hub when the page has moved on since. */
   const command = (name: string, body: Record<string, unknown> = {}, options: { timeout?: number; retryFor?: number; opId?: string } = {}): Promise<Answer> => post(name, () => ({ scopeGen: state.scope?.scopeGen ?? -1, ...body }), false, options);
@@ -949,12 +883,64 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const micSlot = composerHost.querySelector<HTMLElement>('.composer-mic')!;
   const contextSlot = composerHost.querySelector<HTMLElement>('.context-meter')!;
   const liveWords = composerHost.querySelector<HTMLElement>('.live-words')!;
-  const hint = composerHost.querySelector<HTMLElement>('.composer-hint')!;
   const mirror = composerHost.querySelector<HTMLElement>('.live-mirror')!;
   const mirrorText = composerHost.querySelector<HTMLElement>('.mirror-text')!;
   const attachButton = composerHost.querySelector<HTMLButtonElement>('button.attach')!;
   const attachInput = composerHost.querySelector<HTMLInputElement>('input.attach-input')!;
   const chips = composerHost.querySelector<HTMLElement>('.attachments')!;
+  // The work items whose draft holds dictated words, so their message goes as dictated and the hub tags it `[voice]`; kept with the drafts over
+  // a reload, and cleared on send or when the box is emptied.
+  const dictatedDrafts = {
+    read: (): number[] => {
+      try {
+        const kept: unknown = JSON.parse(localStorage.getItem(DICTATED) ?? '[]');
+
+        return Array.isArray(kept) ? kept.filter((one): one is number => typeof one === 'number') : [];
+      } catch {
+        return [];
+      }
+    },
+    has: (workItemId: number): boolean => dictatedDrafts.read().includes(workItemId),
+    set: (workItemId: number, on: boolean): void => {
+      const kept = dictatedDrafts.read().filter((one) => one !== workItemId);
+
+      try {
+        localStorage.setItem(DICTATED, JSON.stringify(on ? [...kept, workItemId].slice(-50) : kept));
+      } catch {
+        // Storage full or refused: the message goes as typed.
+      }
+    },
+  };
+  const dictation = new Dictation(speechRecognition(window), {
+    lang: () => navigator.language,
+    interim: (text) => {
+      liveWords.textContent = text;
+      liveWords.hidden = text === '';
+      showLive();
+      // The box grew or shrank under the conversation, which stays at its end.
+      followEnd();
+    },
+    final: (text) => {
+      if (draftOf === null) {
+        return;
+      }
+
+      // Heard words join the end of the box, and the caret and selection stay where they were.
+      const { selectionStart, selectionEnd, selectionDirection } = input;
+
+      input.value = input.value === '' || /\s$/.test(input.value) ? `${input.value}${text}` : `${input.value} ${text}`;
+      input.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
+      dictatedDrafts.set(draftOf, true);
+      // An open list was for the text before the words.
+      box.changed(input.value);
+      closeMenu();
+      keepDraft();
+      grow();
+      refresh();
+    },
+    changed: () => draw(),
+    failed: (error) => showError(error),
+  });
   // A drag of a Ready for review row moves it (PRD R73); its drop line redraws before the next repaint.
   const reorder = rowDrag(list, {
     changed: (drag) => {
@@ -976,88 +962,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     },
     { signal: listening.signal },
   );
-  // The draft the hub last sent for dictation, per session, so a newer one replaces it in the box but never text typed over it.
-  const hubDrafts = new Map<string, string>();
-  // The number of the last dictated piece joined to the box, per session, which `send` carries as `heard`, so the hub takes with the message
-  // only the pieces its text holds (architecture.md § Dictation).
-  const heardPieces = new Map<string, number>();
-  // While a message is on its way: the pieces heard meanwhile, which fill the box once the hub took it or join its text when refused, and the
-  // hub's other drafts, applied once it answered.
-  let heardWhileSending: { sessionId: string; text: string } | null = null;
-  const draftsWhileSending: Array<{ sessionId: string; text: string; added: string | null; piece: number | null }> = [];
-  // The session the message on its way goes to, whose pieces are kept for its box even when the page shows another work item meanwhile.
-  let sendingTo: string | null = null;
-  const takeHubDraft = (sessionId: string, text: string, added: string | null = null, piece: number | null = null): void => {
-    // The hub's text still holds the message until it takes it, so only the piece is kept; an older draft of the session waiting for the
-    // answer would now drop it, so it is dropped instead.
-    if (sending && added !== null && sessionId === sendingTo) {
-      hubDrafts.set(sessionId, text);
-
-      if (piece !== null) {
-        heardPieces.set(sessionId, piece);
-      }
-
-      for (let i = draftsWhileSending.length - 1; i >= 0; i--) {
-        if (draftsWhileSending[i]!.sessionId === sessionId) draftsWhileSending.splice(i, 1);
-      }
-
-      const so = heardWhileSending?.text ?? '';
-
-      heardWhileSending = { sessionId, text: so === '' || /\s$/.test(so) ? `${so}${added.trimStart()}` : `${so} ${added.trimStart()}` };
-      return;
-    }
-
-    if (sending) {
-      draftsWhileSending.push({ sessionId, text, added, piece });
-      return;
-    }
-
-    const before = hubDrafts.get(sessionId) ?? '';
-
-    hubDrafts.set(sessionId, text);
-
-    // New conversation…'s draft is no session's: dictation for the session shown waits in the hub's draft for it.
-    if (sessionId !== state.session?.id || draftShown()) {
-      return;
-    }
-
-    if (piece !== null) {
-      heardPieces.set(sessionId, piece);
-    }
-
-    // Each piece the hub names joins the end of what the box holds now, so the operator's edits since stay, as while the box has the focus
-    // and dictation keeps listening, and the caret and selection stay where they were (architecture.md § Dictation). A box that differs
-    // from the hub's draft then is told to the hub, whose draft it becomes.
-    if (added !== null) {
-      const { selectionStart, selectionEnd, selectionDirection } = input;
-
-      input.value = input.value === '' || /\s$/.test(input.value) ? `${input.value}${added.trimStart()}` : `${input.value} ${added.trimStart()}`;
-      input.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
-      // An open list was for the text before the piece.
-      box.changed(input.value);
-      closeMenu();
-      keepDraft();
-      grow();
-      refresh();
-
-      if (input.value !== text) {
-        hubDrafts.set(sessionId, input.value);
-        tellHub();
-      }
-
-      return;
-    }
-
-    // Any other draft, as the hub's emptied one once a turn sent, replaces the box only while it holds nothing typed since.
-    if (input.value === '' || input.value === before) {
-      input.value = text;
-      box.changed(text);
-      closeMenu();
-      keepDraft();
-      grow();
-      refresh();
-    }
-  };
   let sending = false;
   /**
    * The `opId` of the last message each work item sent without an answer that settled it, with its session, launch and text, kept in local
@@ -1103,7 +1007,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const mine = new Set<string>();
   const unsent = new Map<string, { text: string; error: string; workItemId: number | null }>();
   // Returns that arrived while the composer was sending, put back once it answered.
-  const held: Array<{ text: string; error: string; workItemId: number | null }> = [];
+  const held: Array<{ text: string; error: string; workItemId: number | null; dictated: boolean }> = [];
   let menuOpen: { kind: 'files'; start: number; items: Array<{ path: string; dir: boolean }> } | { kind: 'commands'; items: Array<{ name: string; description: string }> } | null = null;
   let active = 0;
 
@@ -1278,7 +1182,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     showError(null);
     grow();
     refresh();
-    tellHub();
   };
   // New conversation…'s draft sends its text alone, with no session yet to take files or commands.
   const canSend = (): boolean =>
@@ -1386,8 +1289,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const target = { sessionId: state.session.id, launch: state.session.launch };
     const from = draftOf;
 
+    // Words heard after Send are not part of the message.
+    dictation.abort();
     sending = true;
-    sendingTo = target.sessionId;
     input.readOnly = true;
     composerHost.classList.add('sending');
     // A list open or asked for belongs to the text being sent.
@@ -1402,11 +1306,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     keepSendOp(from, { key: sendKey, opId: op });
 
-    // The hub takes its draft with the message, the pieces up to `heard` as its dictation, so no composer update has to empty it first, and
-    // `composerSeq` puts every update posted before it behind it (architecture.md § Dictation). While dictating, the box keeps the focus
-    // until the hub takes the message, so what is heard meanwhile joins the draft rather than sending.
-    clearTimeout(composerTimer);
-    const sent = command('send', { ...target, text, ...(asCommand ? { command: true } : {}), heard: heardPieces.get(target.sessionId) ?? 0, composerSeq: ++composerSeq }, { timeout: SEND_TRY_MS, retryFor: SEND_RETRY_MS, opId: op });
+    // A draft with dictated words goes as dictated (architecture.md § Dictation).
+    const dictated = from !== null && dictatedDrafts.has(from);
+    const sent = command('send', { ...target, text, ...(asCommand ? { command: true } : {}), ...(dictated ? { dictated: true } : {}) }, { timeout: SEND_TRY_MS, retryFor: SEND_RETRY_MS, opId: op });
 
     toEnd();
 
@@ -1419,10 +1321,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     sending = false;
-    sendingTo = null;
-    const dictated = heardWhileSending?.text ?? '';
-
-    heardWhileSending = null;
     input.readOnly = false;
     composerHost.classList.remove('sending');
 
@@ -1435,8 +1333,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
 
 
+      if (from !== null) {
+        dictatedDrafts.set(from, false);
+      }
+
       if (from === draftOf) {
-        input.value = dictated;
+        input.value = '';
         box.changed(input.value);
         showError(null);
         confirmSent();
@@ -1445,14 +1347,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       const all = drafts();
 
       if (from !== null) {
-        // Shown elsewhere meanwhile, the work item's draft becomes what was heard while it was on its way.
-        if (from !== draftOf && dictated !== '') {
-          all[from] = dictated;
-          hubDrafts.set(target.sessionId, dictated);
-        } else {
-          delete all[from];
-        }
-
+        delete all[from];
         localStorage.setItem(DRAFTS, JSON.stringify(all));
         // Files attached while it was sent stay for the next message.
         attachedFiles.sent(from, files);
@@ -1468,58 +1363,34 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         showError(late.error);
       } else {
         // Its files stay attached, so only the typed text goes back.
-        giveBack(from, dictated.trim() === '' ? typed : `${typed.replace(/\s+$/, '')} ${dictated.trim()}`, late.error);
+        giveBack(from, typed, late.error, dictated);
       }
     } else if (from === draftOf) {
       showError(notSent(answer));
     } else {
-      giveBack(from, dictated.trim(), notSent(answer));
-    }
-
-    if (from === draftOf && answer.status === 200 && late === undefined) {
-      // Taken: the box gives up the focus, so later spoken turns send on their own again.
-      if (state.voice?.here === true && !['off', 'idle-off', 'unavailable'].includes(state.voice.mic) && document.activeElement === input) {
-        input.blur();
-      }
-    } else if (from === draftOf) {
-      // Not taken: the box keeps its text and the focus, dictation heard meanwhile joins its end, and the hub's draft becomes the box's.
-      const heard = dictated.trim();
-
-      if (heard !== '') {
-        input.value = input.value === '' || /\s$/.test(input.value) ? `${input.value}${heard}` : `${input.value} ${heard}`;
-        box.changed(input.value);
-        keepDraft();
-      }
-
-      tellHub();
-    }
-
-    // The box now holds the hub's draft: taken, the pieces heard meanwhile; refused, the box's text, told to the hub. The hub's other drafts
-    // that came meanwhile apply now, as any other.
-    if (from === draftOf) {
-      hubDrafts.set(target.sessionId, input.value);
-    }
-
-    for (const one of draftsWhileSending.splice(0)) {
-      takeHubDraft(one.sessionId, one.text, one.added, one.piece);
+      giveBack(from, '', notSent(answer));
     }
 
     for (const one of held.splice(0)) {
-      giveBack(one.workItemId, one.text, one.error);
+      giveBack(one.workItemId, one.text, one.error, one.dictated);
     }
 
     box.changed(input.value);
     grow();
     refresh();
   };
-  /** Puts a message's text that was not sent back in its own work item's draft, below what is there, with why. */
-  const giveBack = (workItemId: number | null, text: string, error: string): void => {
+  /** Puts a message's text that was not sent back in its own work item's draft, below what is there, with why; dictated text keeps the draft dictated. */
+  const giveBack = (workItemId: number | null, text: string, error: string, dictated = false): void => {
     const below = (draft: string): string => (text === '' ? draft : draft.trim() === '' ? text : `${draft.replace(/\n+$/, '')}\n\n${text}`);
 
     if (workItemId === null || workItemId === draftOf) {
       if (sending) {
-        held.push({ text, error, workItemId });
+        held.push({ text, error, workItemId, dictated });
         return;
+      }
+
+      if (dictated && text !== '' && draftOf !== null) {
+        dictatedDrafts.set(draftOf, true);
       }
 
       input.value = below(input.value);
@@ -1537,6 +1408,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     if (draft !== '') {
       all[workItemId] = draft;
+    }
+
+    if (dictated && text !== '') {
+      dictatedDrafts.set(workItemId, true);
     }
 
     localStorage.setItem(DRAFTS, JSON.stringify(all));
@@ -1617,7 +1492,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       choose(Number(row.dataset['index']));
     }
   });
-  // A press on Send leaves the focus in the box, so dictation keeps joining the draft while the message is on its way; Tab still reaches it.
+  // A press on Send leaves the focus in the box, so you can go on typing; Tab still reaches it.
   send.addEventListener('mousedown', (event) => {
     if (document.activeElement === input) {
       event.preventDefault();
@@ -1714,123 +1589,17 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    const on = button.dataset['on'] === 'true';
-    let attempt = 0;
+    // Not while a message is on its way: the box is read-only until the hub answers, and taken, it empties.
+    if (button.dataset['on'] === 'true') {
+      if (sending) {
+        return;
+      }
 
-    micOffTapped = !on;
-
-    const timing = on ? { at: deps.now(), steps: [] } : null;
-
-    if (on) {
-      attempt = micStart.start();
-      micTiming = timing;
+      showError(null);
+      dictation.start();
     } else {
-      micStart.clear();
-      micTiming = null;
+      dictation.stop();
     }
-
-    const failed = (error: string): void => {
-      // A refused Mic off leaves the mic on, so a later off by other means keeps the grace.
-      if (!on) {
-        micOffTapped = false;
-      }
-
-      // A refusal answered after a later tap or Mic off is not shown.
-      if (on && !micStart.fail(error, attempt)) {
-        return;
-      }
-
-      if (on) {
-        micTimed(`failed: ${error}`);
-      }
-
-      draw();
-      showError(error);
-    };
-    const refused = (answer: Answer): void => void (answer.status === 200 || failed(String(answer.body['error'] ?? 'The mic did not change.')));
-
-    // On a paired device the mic is this phone's (PRD R119): its tap opens the phone's microphone, taking the voice here first.
-    if (phoneVoice !== null) {
-      if (!on) {
-        // A Mic on still opening is dropped.
-        micTaps++;
-        micOpening = false;
-        phoneVoice.micOff();
-        void command('mic', { on: false }).then(refused);
-        return;
-      }
-
-      const tap = ++micTaps;
-      const leaves = micLeaves;
-
-      micOpening = true;
-      void phoneVoice.micOn((step, at) => tap === micTaps && micStep(step, at)).then(async (error) => {
-        // A newer tap owns the mic now.
-        if (tap !== micTaps) {
-          return;
-        }
-
-        // The page left the conversation while the mic opened: it stays off.
-        if (leaves !== micLeaves) {
-          phoneVoice.micOff();
-          return;
-        }
-
-        // The voice ended with nothing to say, as when a hidden page loses it or the operator turns voice or the mic off: the mic is off.
-        if (error === '') {
-          micOpening = false;
-          micStart.clear();
-          micTiming = null;
-          draw();
-          return;
-        }
-
-        if (error !== null) {
-          micOpening = false;
-          failed(error);
-          return;
-        }
-
-        micStep('mic on sent');
-
-        const answer = await command('mic', { on: true });
-
-        if (tap !== micTaps) {
-          return;
-        }
-
-        micStep('hub answered');
-        micOpening = false;
-
-        if (leaves !== micLeaves) {
-          // Left while Mic on was answered: off again, after it, so the hub ends with the mic off.
-          if (answer.status === 200) {
-            phoneVoice.micOff();
-            void command('mic', { on: false });
-          }
-
-          return;
-        }
-
-        if (answer.status !== 200) {
-          phoneVoice.micOff();
-        }
-
-        refused(answer);
-      });
-      // After micOn, so the microphone and the audio start in the tap, as iOS needs.
-      draw();
-      return;
-    }
-
-    void command('mic', { on }).then((answer) => {
-      if (answer.status === 200 && timing !== null && micTiming === timing) {
-        micStep('hub answered');
-      }
-
-      refused(answer);
-    });
-    draw();
   });
   // The context meter's menu (architecture.md § Context meter): closed, open, or asking to confirm Compact, which sends /compact as a chosen
   // slash command to the session the page shows, leaving the box's draft alone.
@@ -1950,39 +1719,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     { signal: listening.signal },
   );
 
-  // The box's focus and draft, for the focus rule of dictation (architecture.md § Dictation). The box keeps
-  // dictation listening while it has the focus (`listen`): spoken turns join its draft and wait for Send.
-  let composerTimer: ReturnType<typeof setTimeout> | undefined;
-  // Each `composer` and `send` is numbered, so the hub ignores an update that arrives after a newer one (architecture.md § Dictation).
-  let composerSeq = 0;
-  const tellHub = (): void => {
-    clearTimeout(composerTimer);
-
-    if (state.scope !== null && state.voice?.enabled === true) {
-      // New conversation…'s box is not the session's: the hub sees it unfocused, its draft for the session as it was. While a message is on
-      // its way only the focus goes: the hub takes its draft with the message.
-      const drafting = draftShown();
-      const draft = drafting ? (hubDrafts.get(state.session?.id ?? '') ?? '') : sending ? null : input.value;
-
-      void command('composer', { focused: !drafting && document.activeElement === input, ...(draft === null ? {} : { draft }), listen: true, seq: ++composerSeq, heard: heardPieces.get(state.session?.id ?? '') ?? 0 });
-    }
-  };
-  /** The hint that dictation joins the draft and waits for Send, while the box has the focus and the mic is on here. */
-  const syncHint = (): void => {
-    hint.hidden = !(document.activeElement === input && state.voice?.here === true && !['off', 'idle-off', 'unavailable'].includes(state.voice.mic));
-  };
-
-  input.addEventListener('focus', () => {
-    tellHub();
-    syncHint();
-  });
-  input.addEventListener('blur', () => {
-    tellHub();
-    syncHint();
-  });
+  // Dictation stops when the page is hidden, as when you switch apps.
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && dictation.abort(), { signal: listening.signal });
+  // A box emptied holds no dictated words any more.
   input.addEventListener('input', () => {
-    clearTimeout(composerTimer);
-    composerTimer = setTimeout(tellHub, COMPOSER_DRAFT_MS);
+    if (input.value === '' && draftOf !== null) {
+      dictatedDrafts.set(draftOf, false);
+    }
   });
 
   /** The composer follows the selected work item: its own draft, enabled only for a session it can talk to. */
@@ -1995,10 +1738,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         view.newDraft = null;
       }
 
+      // Dictation belongs to the work item it was started in.
+      dictation.abort();
       draftOf = id;
-      // Live words belong to the conversation they were heard for; its clearing event may never reach this one.
-      liveWords.textContent = '';
-      liveWords.hidden = true;
       input.value = id === null ? '' : (drafts()[id] ?? '');
 
       // New conversation…'s draft left unsent, as before a reload, comes back with its text, provider and opId.
@@ -2021,11 +1763,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     const drafting = draftShown();
-    // The draft's composer types the new conversation's first message; the voice and the mic stay with the sessions.
+    // The draft's composer types the new conversation's first message; the mic stays with the sessions.
     const live = state.connected && state.session?.conversation === 'full' && !drafting;
     const full = live || (state.connected && drafting);
 
-    // Shown under the other tabs where they fold only while the mic is on (page.css, #root.off-conversation).
+    // Shown under the other tabs where they fold only while dictation is on (page.css, #root.off-conversation).
     composerHost.hidden = state.scope === null;
     input.disabled = !full;
     attachButton.disabled = !live;
@@ -2038,44 +1780,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         : state.session?.state === 'ended' && state.session.conversation !== 'none'
           ? 'Resume the session to send a message.'
         : (state.session?.reason ?? (state.connected ? 'No session has started yet.' : connection.state === 'offline' ? 'Messages cannot be sent while offline.' : connection.state === 'signedOut' ? 'Signed out.' : 'Connecting to Switchboard…'));
-    syncHint();
-    // The mic shows while the voice is elsewhere too, off: its tap takes the voice to this page's session, or on a paired device to this phone (PRD R119).
-    const micView = state.voice;
-
-    // While voice is on, a paired device keeps the audio worklet in its cache, so a Mic on tap does not wait to fetch it.
-    if (state.voice?.enabled === true) {
-      phoneVoice?.preload();
+    // Dictation stops when the session can no longer take a message.
+    if (!live) {
+      dictation.abort();
     }
 
-    // A start or its failure belongs to the conversation it was tapped in.
-    if (state.scope?.workItemId !== micScope) {
-      micScope = state.scope?.workItemId;
-      micStart.clear();
-      micTiming = null;
-    }
-
-    if (micView?.here === true) {
-      micStart.view(micView.mic);
-    }
-
-    // The start ended: confirmed by the voice view, or failed with why.
-    if (micTiming !== null && micStart.pending !== 'starting') {
-      micStep('voice confirmed');
-      micTimed(micStart.pending === null ? (micView?.mic ?? 'off') : `failed: ${micStart.pending.error}`);
-    }
-
-    const unavailable = live && micView?.here === true && micView.mic === 'unavailable' ? (micView.error ?? 'unknown error') : null;
-
-    if (unavailable !== null && unavailable !== micUnavailable) {
-      showError(`Mic unavailable: ${unavailable}`);
-    }
-
-    micUnavailable = unavailable;
-    mount(micSlot, live ? renderShared(renderMicButton(micView, micStart.pending)) : null);
-    // The hub's mic turned off while the voice is here, as by Mic off in another of this phone's views: the phone's microphone is released too.
-    if (state.voice?.here === true) {
-      phoneVoice?.viewMic(state.voice.mic);
-    }
+    mount(micSlot, live && dictation.supported ? renderShared(renderMicButton(dictation.state)) : null);
     drawContext();
     grow();
     refresh();
@@ -2478,10 +2188,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const composerSized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { root.style.setProperty('--sb-composer-height', `${composerHost.offsetHeight}px`); fitUpdateSpace(); }) : null;
 
   composerSized?.observe(composerHost);
-  listening.signal.addEventListener('abort', () => {
-    composerSized?.disconnect();
-    clearTimeout(dictationGrace);
-  });
+  listening.signal.addEventListener('abort', () => composerSized?.disconnect());
 
   let listFocus: string | null = null;
   let pendingRowControl: { key: string; run: () => void } | null = null;
@@ -2765,22 +2472,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const listing = view.list || wanted === null;
 
     // Leaving the conversation for the list in the phone's layout (Back, a swipe right or the browser's back, all through back(), or a refused
-    // open) leaves the work item, so a mic on for it turns off and a phone's microphone is released; what plays goes on (PRD R119).
-    const leftConversation = listing && !wasListing && isPhone() && ((state.voice?.here === true && state.voice.mic !== 'off') || micOpening || micStart.pending === 'starting');
+    // open) leaves the work item, so dictation stops, after this draw, since stopping draws again.
+    if (listing && !wasListing && isPhone() && dictating()) {
+      queueMicrotask(() => dictation.abort());
+    }
 
     wasListing = listing;
-
-    // After this draw, since releasing the phone's microphone draws again.
-    if (leftConversation) {
-      micLeaves++;
-      micOpening = false;
-      micStart.clear();
-      micTiming = null;
-      queueMicrotask(() => {
-        phoneVoice?.micOff();
-        void command('mic', { on: false });
-      });
-    }
 
     root.classList.toggle('listing', listing);
 
@@ -2842,7 +2539,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     root.classList.toggle('wide', side);
     root.classList.toggle('item-opening', pending !== null);
-    // Where the tabs fold into the conversation's, the composer and the note show only on the Chat tab while the mic is off (page.css);
+    // Where the tabs fold into the conversation's, the composer and the note show only on the Chat tab while dictation is off (page.css);
     // while it is on, the composer shows under every tab, and the maximized column ends above it.
     // A work item being opened opens on the Chat tab there, so its composer keeps its place meanwhile.
     const micShown = dictating();
@@ -2850,7 +2547,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     root.classList.toggle('dictating', micShown);
     root.classList.toggle('off-conversation', state.scope !== null && pending === null && mainTab() !== 'conversation' && !micShown);
 
-    // The hidden box gives up the focus, so its blur tells the hub, and spoken turns send as messages again rather than join a draft out of view.
+    // The hidden box gives up the focus.
     if (root.classList.contains('off-conversation') && composerHost.contains(document.activeElement)) {
       (document.activeElement as HTMLElement).blur();
     }
@@ -3770,7 +3467,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   const seenTimer = setInterval(checkSeen, SEEN_CHECK_MS);
 
-  // ---- Focus: a focused, visible page counts as a focused window for the voice ----
+  // ---- Focus: whether the page is focused and visible, for unread replies and needs-you alerts ----
   let focusSent: boolean | null = null;
   const reportFocus = (force = false): void => {
     const focused = focusedVisible();
@@ -4402,7 +4099,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   listening.signal.addEventListener('abort', () => document.documentElement.classList.remove('phone'));
 
   // ---- Cards (PRD R103) ----
-  // The hub keeps each card's draft for every page, window and the voice; a page shows its own change at once, until the hub's `questions` follows.
+  // The hub keeps each card's draft for every page and window; a page shows its own change at once, until the hub's `questions` follows.
   const cardUi = (key: string): CardDraft => {
     let ui = view.cards.get(key);
 
@@ -5288,7 +4985,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         const message = state.items.find((item) => item.id === id && item.type === 'message');
 
         if (message?.type === 'message') {
-          giveBack(message.workItemId, message.text, 'Check the terminal first: the session may already have this message.');
+          giveBack(message.workItemId, message.text, 'Check the terminal first: the session may already have this message.', message.origin === 'voice');
         }
 
         break;
@@ -6448,14 +6145,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
           rebound = true;
           acked = null;
           selectInFlight = false;
-          // After a hub restart the voice comes back to this phone over the new stream's key (architecture.md § Hub lifecycle).
-          phoneVoice?.keyChanged();
         }
 
         reconcile();
       }
 
-      // Dictation (architecture.md § Dictation): live words show dimmed after the box's text; the hub's draft fills the box unless the operator typed over it.
       // An open History reads again soon after the list changed, as the History tab does after a stream state.
       // A new pinned state moves the one before it into the timeline, which the next read brings.
       if ((type === 'list' || (type === 'state' && state.state?.id !== before.state?.id)) && historyLive && historyChange === null) {
@@ -6506,16 +6200,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         takeDrafts(data['questions']);
       }
 
-      if (type === 'words') {
-        liveWords.textContent = String(data['text'] ?? '');
-        liveWords.hidden = liveWords.textContent === '';
-        showLive();
-        // The box grew or shrank under the conversation, which stays at its end.
-        followEnd();
-      } else if (type === 'draft' && typeof data['sessionId'] === 'string') {
-        takeHubDraft(data['sessionId'], String(data['text'] ?? ''), typeof data['added'] === 'string' ? data['added'] : null, typeof data['piece'] === 'number' ? data['piece'] : null);
-      }
-
       // A message this page sent that was not sent: a card's answer goes back to its card, any other text to its own work item's draft.
       if (type === 'message' && (data['message'] as { delivery?: string }).delivery === 'not-sent') {
         const message = data['message'] as Extract<ItemView, { type: 'message' }>;
@@ -6529,7 +6213,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
           // An answer message's questions reopen with their picks; its text never goes into the composer.
           mine.delete(message.id);
         } else if (mine.delete(message.id) || data['giveBack'] === true) {
-          giveBack(message.workItemId, message.text, error);
+          giveBack(message.workItemId, message.text, error, message.origin === 'voice');
         } else {
           // Its send may not have answered yet.
           unsent.set(message.id, { text: message.text, error, workItemId: message.workItemId });
@@ -6687,9 +6371,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         clearTimeout(timer);
       }
 
-      // A start still pending neither redraws nor reports its timing from a closed page.
-      micStart.clear();
-      micTiming = null;
+      dictation.abort();
       listening.abort();
       dropDrawer();
       dropFileIcons();

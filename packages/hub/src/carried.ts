@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { hubBundlePath, switchboardHome } from '@switchboard/core';
 import { installBundle } from './bundle.js';
-import { installHolder, installVoice, MANIFEST_FILE } from './holderInstall.js';
+import { installHolder, MANIFEST_FILE } from './holderInstall.js';
 import { installBrowserExtension } from './browserExtension.js';
 import { installDiffViewer } from './pageAssets.js';
 
@@ -15,7 +15,7 @@ export interface CarriedInstall {
 /**
  * Installs what a build folder carries into the home: apps/hub's standalone build (`npm run install-local`) or the extension's `dist`, which
  * activation installs (architecture.md § Hub lifecycle): the hub bundle, which a running hub then restarts onto, and the web page's Mermaid, diff viewer and browser extension at once, then the
- * terminal holder's and the voice process's builds. A hub bundle that cannot be copied throws; a program
+ * terminal holder's build. A hub bundle that cannot be copied throws; a program
  * that cannot be installed fails only what it runs, so its error is returned.
  */
 export function installCarried(dist: string, home: string, platform: NodeJS.Platform = process.platform): CarriedInstall {
@@ -43,7 +43,7 @@ export function installCarried(dist: string, home: string, platform: NodeJS.Plat
   }
 
   const target = switchboardHome(home);
-  const installs = [installHolder(join(dist, 'holder'), target), installVoice(join(dist, 'voice'), target)];
+  const installs = [installHolder(join(dist, 'holder'), target)];
 
   return { hub, programs: Promise.all(installs).then((results) => results.flatMap((result) => ('error' in result ? [result.error] : []))) };
 }

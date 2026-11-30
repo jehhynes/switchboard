@@ -265,7 +265,7 @@ export interface DockGroup {
 /** Everything the list view holds, built whole on each change (PRD R71). */
 export interface DockView {
   /**
-   * The bell's notices but the voice's, which the hub adds (architecture.md § Web page, List header): settings, playbook, hook and source
+   * The bell's notices (architecture.md § Web page, List header): settings, playbook, hook and source
    * errors, what an unconfigured home lacks, background sessions without a work item, and the terminal holder's.
    */
   notices: Notice[];

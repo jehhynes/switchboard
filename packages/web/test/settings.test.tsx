@@ -108,15 +108,14 @@ describe('the Settings model (settingsModel.ts)', () => {
   it("places an error that names a settings.json section but no field on the page that shows that section's settings", () => {
     const state = new EditorState(parseConfig(config({})));
 
-    state.errors = ['web must be an object.', 'sessions must be an object.', 'triage must be an object.', 'alerts must be an object.', 'voice must be an object.', 'voice.pitchLowFactor must be a number from 1 to 3.', 'Unknown key: extra.'];
+    state.errors = ['web must be an object.', 'sessions must be an object.', 'triage must be an object.', 'alerts must be an object.', 'voice must be an object.', 'Unknown key: extra.'];
     expect([...errorPages(state).entries()]).toEqual([
       ['web must be an object.', 'advanced'],
       ['sessions must be an object.', 'sessions'],
       ['triage must be an object.', 'triage'],
       ['alerts must be an object.', 'display'],
-      ['voice must be an object.', 'dictation'],
-      // The pitch check's factors are settings.json only, so their errors go to Dictation, which has the voice check.
-      ['voice.pitchLowFactor must be a number from 1 to 3.', 'dictation'],
+      // The voice section holds only Alerts and display's needs-you sound and reply folding.
+      ['voice must be an object.', 'display'],
       ['Unknown key: extra.', null],
     ]);
   });
@@ -197,8 +196,8 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     await opened();
 
     expect(named('page-settings-read')).toHaveLength(1);
-    expect(texts('.settings-nav-heading')).toEqual(['Work', 'App', 'Voice']);
-    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Devices', 'Advanced', 'Dictation']);
+    expect(texts('.settings-nav-heading')).toEqual(['Work', 'App']);
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Devices', 'Advanced']);
     expect(texts('.settings-nav-entry.group[aria-expanded="false"] .settings-nav-label')).toEqual(['Sources', 'Playbooks', 'Schedules']);
     expect(host.querySelector('.settings-nav-entry.current')?.textContent).toContain('Sessions');
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('Sessions');
@@ -396,19 +395,9 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     // The list is its own section, before Remote access.
     expect(host.querySelector('.settings-devices')?.closest('.settings-section')?.querySelector('.settings-section-heading')?.textContent).toBe('Paired devices');
 
-    // Voice is allowed only on a paired device, never this computer's sign-in, and the list then says so.
+    // Each device offers Sign out alone: it has no voice setting of its own.
     expect([...host.querySelectorAll('[data-key="device-89abcdef"] button')].map((one) => one.textContent)).toEqual(['Sign out']);
-    answers['page-device-voice'] = { status: 200, body: { voice: true } };
-    answers['page-devices'] = { status: 200, body: { devices: [{ ...phone, voice: true }, own] } };
-    buttonIn('[data-key="device-0123abcd"]', 'Enable voice').click();
-    await settle();
-    expect(named('page-device-voice').map((one) => one.body)).toEqual([{ id: '0123abcd', allow: true }]);
-    expect(texts('.settings-devices .device-detail')[0]).toMatch(/ · voice enabled$/);
-    answers['page-device-voice'] = { status: 404, body: { error: 'No paired device has the ID 0123abcd.' } };
-    buttonIn('[data-key="device-0123abcd"]', 'Disable voice').click();
-    await settle();
-    expect(named('page-device-voice').at(-1)!.body).toEqual({ id: '0123abcd', allow: false });
-    expect(host.querySelector('.settings-devices .settings-error')?.textContent).toBe('No paired device has the ID 0123abcd.');
+    expect([...host.querySelectorAll('[data-key="device-0123abcd"] button')].map((one) => one.textContent)).toEqual(['Sign out']);
 
     // Sign out posts the device's ID and lists the devices again.
     answers['page-device-revoke'] = { status: 200, body: { revoked: 1 } };
@@ -448,9 +437,9 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     pane.requestClose();
     pane.open();
     await settle();
-    expect(named('page-devices')).toHaveLength(6);
+    expect(named('page-devices')).toHaveLength(4);
     await go('devices');
-    expect(named('page-devices')).toHaveLength(7);
+    expect(named('page-devices')).toHaveLength(5);
     expect(host.querySelector('.settings-devices .pair')).toBeNull();
   });
 
@@ -725,7 +714,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     back();
     await settle();
     expect(settingsBox.getAttribute('data-depth')).toBe('0');
-    expect(texts('.settings-nav-heading')).toEqual(['Work', 'App', 'Voice']);
+    expect(texts('.settings-nav-heading')).toEqual(['Work', 'App']);
     expect(document.activeElement?.getAttribute('data-key')).toBe('playbooks');
 
     // An Add entry's new page takes the focus from the hidden navigation.
@@ -741,7 +730,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     back();
     await settle();
     expect(settingsBox.getAttribute('data-depth')).toBe('0');
-    expect(texts('.settings-nav-heading')).toEqual(['Work', 'App', 'Voice']);
+    expect(texts('.settings-nav-heading')).toEqual(['Work', 'App']);
   });
 
   it("shows a field's help under its label, read with its control, and no help where it has none", async () => {

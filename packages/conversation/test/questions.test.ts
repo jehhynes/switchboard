@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { answerBrief, answerMessage, answersIn, BATCH, cardLinks, carriedQuestions, cardSteps, cardUtterance, currentStep, deriveSlug, draftAnswers, moveStep, parseQuestions, pickLetter, questionBrief, questionLedger, questionLines, questionSegments, resolveAnswers, sendLabel, setComment, stripQuestionMarkup, withdrawals, withoutEndingQuestions, withoutMultiAsk } from '../src/questions.js';
+import { answerBrief, answerMessage, answersIn, BATCH, cardLinks, carriedQuestions, cardSteps, currentStep, deriveSlug, draftAnswers, moveStep, parseQuestions, pickLetter, questionBrief, questionLedger, questionLines, questionSegments, resolveAnswers, sendLabel, setComment, stripQuestionMarkup, withdrawals, withoutEndingQuestions, withoutMultiAsk } from '../src/questions.js';
 import type { CardLinks, LedgerItem, LinkItem, QuestionLedger, StoredAnswer } from '../src/questions.js';
 
 /** A reply's questions as a session wrote them, from test/fixtures/questions. */
@@ -569,31 +569,6 @@ describe('a card\'s draft and stepper (design § 6)', () => {
 
     expect(cardSteps(big).map((one) => one.question.slug)).toEqual(['question-1', 'question-2', 'question-3', 'question-4']);
     expect(BATCH).toBe(4);
-  });
-});
-
-describe('dictation (design § 7)', () => {
-  it('reads the card grammar from a whole utterance, homophones included, and nothing else', () => {
-    expect(['B', 'bee', 'Be.', 'option C', 'see', 'sea', 'dee', 'ay', 'eh', 'B please'].map(cardUtterance)).toEqual([
-      { type: 'pick', letter: 'B' },
-      { type: 'pick', letter: 'B' },
-      { type: 'pick', letter: 'B' },
-      { type: 'pick', letter: 'C' },
-      { type: 'pick', letter: 'C' },
-      { type: 'pick', letter: 'C' },
-      { type: 'pick', letter: 'D' },
-      { type: 'pick', letter: 'A' },
-      { type: 'pick', letter: 'A' },
-      { type: 'pick', letter: 'B' },
-    ]);
-    expect(cardUtterance('The second one.')).toEqual({ type: 'pick-index', index: 1 });
-    expect(cardUtterance('the recommended one')).toEqual({ type: 'recommended' });
-    expect(cardUtterance('Comment, only the list.')).toEqual({ type: 'comment', text: 'only the list' });
-    expect(cardUtterance('Other, only the list.')).toEqual({ type: 'comment', text: 'only the list' });
-    expect(cardUtterance('comment')).toEqual({ type: 'comment', text: '' });
-    expect(['back', 'Next.', 'skip', 'send', 'send them'].map((one) => cardUtterance(one)?.type)).toEqual(['back', 'next', 'next', 'send', 'send']);
-    expect(cardUtterance('repeat')).toBeNull();
-    expect(['fix the login flow', 'B and C', 'be careful', 'otherwise fine', ''].map(cardUtterance)).toEqual([null, null, null, null, null]);
   });
 });
 

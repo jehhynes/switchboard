@@ -13,7 +13,7 @@ const COPIED_MS = 3_000;
 type Tail = { text: string; more: boolean; limited: boolean; missing: boolean; file?: string; size?: number; withheld?: string; earlierWithheld?: boolean };
 
 /** The logs the view can show, each read through the same route. */
-export const LOG_SOURCES = [{ value: 'hub', label: 'Switchboard', writer: 'Switchboard' }, { value: 'voice', label: 'Voice', writer: 'the voice process' }, { value: 'holder', label: 'Terminal holder', writer: 'the terminal holder' }] as const;
+export const LOG_SOURCES = [{ value: 'hub', label: 'Switchboard', writer: 'Switchboard' }, { value: 'holder', label: 'Terminal holder', writer: 'the terminal holder' }] as const;
 type Source = (typeof LOG_SOURCES)[number]['value'];
 
 /** A read's lines without their line endings, and whether the last one has no newline yet. */
@@ -110,7 +110,7 @@ type Model = {
   note: string | null;
   file: string;
   size: number;
-  /** Why the hub gives this log no lines yet, such as voice.log before the voice process runs this build. */
+  /** Why the hub gives this log no lines yet. */
   withheld: string | null;
   /** The hub leaves out the lines older builds wrote, which can hold draft and spoken text. */
   earlierWithheld: boolean;

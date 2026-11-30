@@ -39,22 +39,11 @@ export function metaLine(marks: readonly string[], at: number, shown: boolean): 
     : `<div class="meta"${shown ? '' : ` title="${escape(fullTime(at))}"`}>${left.length === 0 ? '' : `<span class="meta-marks">${left.join('')}</span>`}${shown ? stampTime(at) : ''}</div>`;
 }
 
-/** What a dictated message carries for its mark (architecture.md § Dictation). */
-export interface DictatedMessage {
-  origin: string;
-  partial?: boolean;
-  pieces?: ReadonlyArray<{ text: string; score: number | null; f0: number | null; dropped: boolean }>;
-}
-
-/** A dictated message's mark, with message details on: the mic glyph, "partial" for a part of one still being spoken, its pieces as the tooltip. */
-export function voiceMark(item: DictatedMessage, details: boolean): string {
+/** A dictated message's mark, with message details on: the mic glyph and "dictated" (architecture.md § Dictation). */
+export function voiceMark(item: { origin: string }, details: boolean): string {
   if (!details || item.origin !== 'voice') {
     return '';
   }
 
-  const pieces = (item.pieces ?? []).map((piece) => `${piece.dropped ? '(dropped) ' : ''}${piece.text}${piece.score === null ? '' : ` · match ${piece.score.toFixed(2)}`}${piece.f0 === null ? '' : ` · ${Math.round(piece.f0)} Hz`}`);
-  const dictated = pieces.length === 0 ? 'Dictated' : `Dictated in ${pieces.length} piece${pieces.length === 1 ? '' : 's'}:\n${pieces.join('\n')}`;
-  const label = item.partial === true ? 'partial' : 'dictated';
-
-  return `<span class="voice-mark" title="${escape(dictated)}"><span class="codicon codicon-mic" aria-hidden="true"></span><span>${label}</span></span>`;
+  return '<span class="voice-mark" title="Dictated"><span class="codicon codicon-mic" aria-hidden="true"></span><span>dictated</span></span>';
 }

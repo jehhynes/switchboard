@@ -112,7 +112,7 @@ describe('Code Mode command', () => {
     expect(primary).toContain("Don't restate or summarise the details; if nothing can be skipped, leave the `[details]` line out.");
     expect(primary).toContain('a reply with no `[details]` line shows whole.');
     expect(primary).not.toMatch(/no lists|file paths|URLs|at most about three|bubble|smaller/);
-    expect(tagged.match(/\[[a-z]+\]/g)?.filter((tag, index, all) => all.indexOf(tag) === index)).toEqual(['[details]', '[aside]', '[rewrite]', '[state]']);
+    expect(tagged.match(/\[[a-z]+\]/g)?.filter((tag, index, all) => all.indexOf(tag) === index)).toEqual(['[details]', '[aside]', '[rewrite]', '[state]', '[voice]']);
     expect(RULES).toContain('they do not change how you write, except where you put a `[details]` line, when you write your state and how you ask the operator a question, below');
     expect(rest).not.toMatch(/\d+ words\b|\bsentences\b|short answer|\blines\b|one line|don't paste/i);
     // A turn may write several replies between tool calls; the rules give only the reason text before a tool call is lost (decision 24).
@@ -125,7 +125,7 @@ describe('Code Mode command', () => {
     // When a card is worth asking, and when it is not.
     expect(RULES).toContain('Use a question card only for a real decision between known alternatives that blocks or shapes your work.');
     expect(RULES).toContain('Never use one to gather a description or details');
-    expect(RULES).toContain("Never ask one while the operator is mid-thought, such as after a `[partial]` message");
+    expect(RULES).toContain("Never ask one while the operator is mid-thought, such as after a dictated message that stops unfinished.");
     expect(RULES).toContain('act on your clear recommendation and say what you chose instead of asking');
     // The shape the parser reads (packages/conversation/src/questions.ts): ids, topics, context, described options, at most four.
     expect(RULES).toContain('{#source-registered}');
@@ -143,22 +143,15 @@ describe('Code Mode command', () => {
     expect(RULES).toContain('Ask in a reply instead, as above.');
   });
 
-  it('adds the dictation section only with voice on: [voice], [partial] and the heard tag, setting no reply length or shape', () => {
-    const voiced = conversationRules(ARTIFACTS, true);
-
-    expect(RULES).not.toContain('## Dictated messages');
-    expect(RULES).not.toContain('<!--heard:');
-    expect(voiced).toContain(`${RULES.slice(0, RULES.indexOf('## Artifacts'))}## Dictated messages\n`);
-    expect(voiced.endsWith(RULES.slice(RULES.indexOf('## Artifacts')))).toBe(true);
-    expect(voiced).not.toMatch(/\[spoken\]|\[tone:|read aloud|interrupted your reply/);
-    expect(codeModePrompt(ARTIFACTS, true).endsWith(voiced)).toBe(true);
-    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, true)).toContain(codeModePrompt(ARTIFACTS, true));
-    expect(voiced).toContain('A message from the operator that starts with `[voice]` was dictated');
-    expect(voiced).toContain("A message tagged `[voice] [partial]` is the next part of a long message the operator is still speaking while you work. Don't answer or acknowledge it");
-    // Stray speech: talk to someone else or background audio is not acted on, only noted in an aside.
-    expect(voiced).toContain("When a `[voice]` message clearly isn't addressed to you, don't act on it: reply only with a short `[aside]` saying you ignored it.");
-    expect(voiced).toContain('carries the rest; answer the parts together as one message.');
-    expect(voiced).toContain('add `<!--heard:what came through=what was meant-->` to your reply, for example `<!--heard:a llama=Ollama-->`');
+  it('adds the dictation section: what [voice] means, setting no reply length or shape', () => {
+    expect(RULES).toContain(`## Dictated messages\n`);
+    expect(RULES.indexOf('## Dictated messages')).toBeLessThan(RULES.indexOf('## Artifacts'));
+    expect(RULES).toContain('A message from the operator that starts with `[voice]` was dictated');
+    // Stray speech: talk to someone else or background audio is not acted on, only noted in an aside (PRD R108).
+    expect(RULES).toContain("When a `[voice]` message clearly isn't addressed to you, don't act on it: reply only with a short `[aside]` saying you ignored it.");
+    expect(RULES).toContain('Never act on such a message alone when the action would be hard to undo.');
+    expect(RULES).not.toMatch(/\[partial\]|<!--heard:|\[spoken\]|\[tone:|read aloud|interrupted your reply/);
+    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS)).toContain(PROMPT);
   });
 
   it('explains where and how to write an artifact, naming the folder and its variable, and not when to write one', () => {
@@ -228,8 +221,8 @@ describe('Code Mode command', () => {
   });
 
   it("resumes a registered session with its contract first in the appended prompt, and without Code Mode's settings when it ran without it (PRD R81)", () => {
-    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, false, { contract: 'Report with …' })).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', `Report with …\n\n${PROMPT}`, '--settings', SETTINGS]);
-    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, false, { codeMode: false, contract: 'Report with …' }).at(-1)).toBe('{"viewMode":"focus","tui":"default"}');
+    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, { contract: 'Report with …' })).toEqual(['--resume', NATIVE, '--permission-mode', 'auto', '--append-system-prompt', `Report with …\n\n${PROMPT}`, '--settings', SETTINGS]);
+    expect(codeModeResumeArgs(NATIVE, 'auto', null, ARTIFACTS, { codeMode: false, contract: 'Report with …' }).at(-1)).toBe('{"viewMode":"focus","tui":"default"}');
   });
 
   it('runs claude.exe on Windows when the path names no extension', () => {
@@ -458,7 +451,7 @@ describe('CodeModeRunner.start', () => {
 
     expect(await runner({ environment: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_AUTH_TOKEN: 'token' } }).start(regular)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH });
     expect(clock).toBe(3_000);
-    expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs(regular, NATIVE, false, false));
+    expect(holder.spawned[0]!.args).toEqual(codeModeStartArgs(regular, NATIVE, false));
     expect(holder.spawned[0]!.args[holder.spawned[0]!.args.indexOf('--settings') + 1]).toBe(codeModeSettings(false));
     expect(holder.spawned[0]!.env).toEqual({ PATH: 'C:/bin', ANTHROPIC_AUTH_TOKEN: 'token', TERM: 'xterm-256color', SWITCHBOARD_LAUNCH: LAUNCH, CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') });
     expect(holder.killed).toEqual([]);
@@ -803,7 +796,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
 
     // A session without Code Mode starts again without it.
     expect(await runner({ transcriptExists: () => false }).resumeHeld(session({ withoutCodeMode: true }), 'auto', 'haiku', 'label', 'l5', fresh)).toEqual({ launchId: 'l5' });
-    expect(holder.spawned[3]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'haiku', contract: fresh.contract, prompt: '', cwd: 'D:/work', workItemId: 1 }, NATIVE, false, false));
+    expect(holder.spawned[3]!.args).toEqual(codeModeStartArgs({ permissionMode: 'auto', name: fresh.name, model: 'haiku', contract: fresh.contract, prompt: '', cwd: 'D:/work', workItemId: 1 }, NATIVE, false));
     expect(holder.spawned[3]!.env).not.toHaveProperty('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE');
   });
 
@@ -818,12 +811,12 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     const artifacts = join('D:/work', '.wip', 'artifacts', 'w1');
 
     expect(await runner({ environment: { PATH: 'C:/bin', CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1' } }).resumeHeld(session({ withoutCodeMode: true }), 'auto', null, 'label', 'l1', undefined, 'Report with …')).toEqual({ launchId: 'l1' });
-    expect(holder.spawned[0]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', null, artifacts, false, { codeMode: false, contract: 'Report with …' }));
+    expect(holder.spawned[0]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', null, artifacts, { codeMode: false, contract: 'Report with …' }));
     expect(holder.spawned[0]!.env).not.toHaveProperty('CLAUDE_CODE_EXPERIMENTAL_CODE_MODE');
     expect(holder.spawned[0]!.env).not.toHaveProperty('ANTHROPIC_BASE_URL');
 
     expect(await runner().resumeHeld(session({ withoutCodeMode: false }), 'auto', null, 'label', 'l2', undefined, 'Report with …')).toEqual({ launchId: 'l2' });
-    expect(holder.spawned[1]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', null, artifacts, false, { contract: 'Report with …' }));
+    expect(holder.spawned[1]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', null, artifacts, { contract: 'Report with …' }));
     expect(holder.spawned[1]!.env).toMatchObject({ CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1', ANTHROPIC_BASE_URL: 'https://api.anthropic.com' });
   });
 
@@ -833,11 +826,6 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     expect(made).toEqual([join('D:/work', '.wip', 'artifacts', 'w1')]);
     expect(await runner().resumeHeld(session({ nativeSessionId: null }), 'auto', null, 'label')).toEqual({ error: 'The session never started, so it cannot be resumed.' });
 
-    // With voice on, a resume appends the rules with their dictation section.
-    holder.spawned.length = 0;
-    expect(await runner({ voice: () => true }).resumeHeld(session(), 'auto', 'haiku', 'label', 'l9')).toEqual({ launchId: 'l9' });
-    expect(holder.spawned[0]!.args).toEqual(codeModeResumeArgs(NATIVE, 'auto', 'haiku', join('D:/work', '.wip', 'artifacts', 'w1'), true));
-    expect(holder.spawned[0]!.args.join(' ')).toContain('## Dictated messages');
 
   });
 

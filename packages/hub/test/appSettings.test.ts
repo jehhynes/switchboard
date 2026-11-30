@@ -206,33 +206,9 @@ describe('createHubApp', () => {
     app.conversation!(app.page!.opened(false), (frame) => pageFrames.push(frame));
     writeSettings({ sessions: { installHooks: false, concurrency: 3 } });
     await until(() => (pageFrames.some((frame) => frame.includes('\nevent: config\n')) ? true : null));
-  });
-
-  it('answers Dictation\'s Enroll my voice with how enrolment stands, refusing a start while voice is off (architecture.md § Voice check)', async () => {
-    writeSettings({ sessions: { installHooks: false } });
-    mkdirSync(join(temp.home, '.switchboard', 'voice'), { recursive: true });
-    writeFileSync(join(temp.home, '.switchboard', 'voice', 'voiceprint.json'), JSON.stringify({ at: '2026-11-20T10:00:00.000Z', windows: 20, vector: [1, 0], pitch: null }));
-    const app = await start();
-    const idle = { state: 'idle', endsAt: null, error: null, enrolledAt: '2026-11-20T10:00:00.000Z' };
-
-    expect(await app.post['/v1/conversation/page-voice-enroll']!({ action: 'status' })).toEqual({ status: 200, body: { enrollment: idle } });
-    expect(await app.post['/v1/conversation/page-voice-enroll']!({ action: 'start' })).toEqual({ status: 409, body: { error: 'Voice is off (voice.enabled).', enrollment: idle } });
-    expect(await app.post['/v1/conversation/page-voice-enroll']!({ action: 'cancel' })).toEqual({ status: 200, body: { enrollment: idle } });
-    expect(await app.post['/v1/conversation/page-voice-enroll']!({ action: 'finish' })).toEqual({ status: 400, body: { error: "Expected {action: 'start' | 'cancel' | 'status'}." } });
-  });
-
-  it("logs a page's Mic on timing in the hub log, with each step from the tap (architecture.md § Dictation)", async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
-    const logs: string[] = [];
-    const app = await start((line) => logs.push(line));
-    const page = app.page!.opened();
-
-    app.runtime.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/scratch', start: false });
-    await app.runtime.settled();
-    expect(await app.post['/v1/conversation/select']!({ window: page, opId: 'o1', workItemId: 1 })).toMatchObject({ status: 200 });
-
-    expect(await app.post['/v1/conversation/mic-timing']!({ window: page, steps: [{ step: 'hub answered', ms: 40 }, { step: 'voice confirmed', ms: 90 }], outcome: 'listening' })).toEqual({ status: 200, body: { done: true } });
-    expect(logs.filter((line) => line.startsWith('voice: mic on'))).toEqual(["voice: mic on from this computer's page; listening after 0.1 s", 'voice: mic on steps from the tap: hub answered at 40 ms, voice confirmed at 90 ms']);
+    // The page's view reads the settings again too.
+    writeSettings({ sessions: { installHooks: false, concurrency: 3 }, voice: { briefReplies: true } });
+    await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings\n') && frame.includes('"briefReplies":true')) ? true : null));
   });
 
   it('reads, checks and saves settings.json with its playbooks for the Settings window, refusing a stale version', async () => {
@@ -280,24 +256,21 @@ describe('createHubApp', () => {
     });
     expect(app.post['/config/delete']).toBeUndefined();
     // The Settings routes are page commands only.
-    for (const path of ['/config/read', '/config/check', '/config/save', '/config/voice-enroll']) {
+    for (const path of ['/config/read', '/config/check', '/config/save']) {
       expect(app.post[path]).toBeUndefined();
     }
     expect(await app.post['/v1/conversation/page-settings-save']!({ window: 'page-1', opId: 'o', value: {}, version: 'stale' })).toMatchObject({ status: 409 });
-    // Voice on the computer takes only a page's key.
-    expect(await app.post['/v1/conversation/page-voice-computer']!({})).toEqual({ status: 400, body: { error: 'Expected {window}.' } });
-    expect(await app.post['/v1/conversation/page-voice-computer']!({ window: 'page-unknown' })).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
   });
 
   it('Routes_RemovedVoiceAndDisplayCommands_NotServed', async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();
 
-    for (const route of ['/v1/conversation/brief-replies', '/v1/conversation/personas', '/v1/conversation/persona', '/v1/conversation/speak-replies', '/v1/conversation/stop-speaking', '/v1/conversation/replay']) {
+    for (const route of ['/v1/conversation/brief-replies', '/v1/conversation/personas', '/v1/conversation/persona', '/v1/conversation/speak-replies', '/v1/conversation/stop-speaking', '/v1/conversation/replay', '/v1/conversation/mic', '/v1/conversation/mic-timing', '/v1/conversation/composer', '/v1/conversation/page-voice-enroll', '/v1/conversation/page-voice-computer']) {
       expect(app.post[route]).toBeUndefined();
     }
 
-    expect(app.post['/v1/conversation/mic']).toBeDefined();
+    expect(app.post['/v1/conversation/send']).toBeDefined();
   });
 
 });

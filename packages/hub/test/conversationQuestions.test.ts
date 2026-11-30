@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, Store } from '@switchboard/core';
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
-import { ConversationService, MIC_TIMING_MAX_MS, MIC_TIMING_STEPS, refusal, sessionView, typedText } from '../src/conversation.js';
-import type { ConversationServiceDeps, ConversationVoice } from '../src/conversation.js';
+import { ConversationService, refusal, sessionView, typedText } from '../src/conversation.js';
+import type { ConversationServiceDeps } from '../src/conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '../src/conversationAdapter.js';
 import type { InputOutcome } from '@switchboard/conversation';
 import { dockView, windowOf } from '../src/dock.js';
@@ -41,7 +41,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     it("counts a work item's waiting questions for its list row, as the chip does, and sends the pages their list again when the count changes (PRD R103)", () => {
       let counter: ConversationService | null = null;
       const item2 = (status = 'running') => ({ status, sessions: [{ id: 's2' }] });
-      const context = setupSend(new FakeHeld(), undefined, undefined, {
+      const context = setupSend(new FakeHeld(), undefined, {
         pageList: () => [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [{ workItemId: 2, questions: counter!.waitingQuestions(item2()) } as never] }],
       });
       const { service, store, open, body } = context;
@@ -360,7 +360,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     it('dismisses an open question, tells the session with the next answer message, and ends the wait', async () => {
       const settledFor: string[] = [];
-      const context = setupSend(new FakeHeld(), undefined, undefined, { questionsSettled: (id) => settledFor.push(id) });
+      const context = setupSend(new FakeHeld(), undefined, { questionsSettled: (id) => settledFor.push(id) });
       const { service, store, open, body, view } = context;
 
       store.setPagePref('questionsLedgerSince', '1');
@@ -417,67 +417,6 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       // Once it is sent, the draft of a card with nothing open goes.
       store.updateMessage(sent.id, { delivery: 'sent' });
       expect(service.questionsView('s2').drafts['reply:q1']).toBeUndefined();
-    });
-
-    it('CardUtterance_CardGrammar_ChangesDraftAndSendsAfterLastAnswer', () => {
-      const { service, store, open } = setupCards();
-      const mine = open(2);
-      const sentMessages = () => store.conversation('s2', null, 10).items.filter((item) => item.type === 'message');
-
-      // Ordinary words, and "repeat", which no longer reads the question, go to the session as words.
-      for (const words of ['fix the login flow', 'repeat']) {
-        expect(service.cardUtterance(mine.key, 's2', words)).toBe(false);
-      }
-
-      // A card command that cannot apply goes nowhere, and the page says why.
-      const notices = () => mine.frames.flatMap((frame) => (typeof (frame['notice'] as { text?: unknown } | undefined)?.text === 'string' ? [(frame['notice'] as { text: string }).text] : []));
-
-      for (const words of ['the fourth one', 'send', 'Comment']) {
-        expect(service.cardUtterance(mine.key, 's2', words)).toBe(true);
-      }
-
-      expect(notices()).toEqual(['There is no such option.', 'Nothing to send yet. Pick an answer first.', 'Say Comment and then your words.']);
-      expect(sentMessages()).toEqual([]);
-      expect(service.drafts('s2').get('reply:q1')).toBeUndefined();
-      expect(service.cardUtterance(mine.key, 's2', 'the recommended one')).toBe(true);
-      expect(service.drafts('s2').get('reply:q1')).toEqual({ step: 'keep-route', picks: { 'port-choice': { letters: ['A'], other: null } } });
-      expect(service.cardUtterance(mine.key, 's2', 'back')).toBe(true);
-      expect(service.drafts('s2').get('reply:q1')?.step).toBe('port-choice');
-      expect(service.cardUtterance(mine.key, 's2', 'next')).toBe(true);
-      expect(service.drafts('s2').get('reply:q1')?.step).toBe('keep-route');
-      // A pick that answers the last question waits, so a comment can follow it; saying the pick again keeps it.
-      expect(service.cardUtterance(mine.key, 's2', 'B')).toBe(true);
-      expect(service.cardUtterance(mine.key, 's2', 'B')).toBe(true);
-      expect(service.drafts('s2').get('reply:q1')?.picks['keep-route']).toEqual({ letters: ['B'], other: null });
-      expect(sentMessages()).toEqual([]);
-      expect(service.cardUtterance(mine.key, 's2', 'Comment, keep it for a week.')).toBe(true);
-
-      const sent = sentMessages().at(-1)!;
-
-      expect(sent).toMatchObject({ origin: 'voice', text: '[answers]\n- port-choice: Which port? → A) 8765\n- keep-route: Keep the old route? → B) Remove it; Comment: keep it for a week' });
-      expect((sent as { answers?: Array<{ via: string }> }).answers?.map((one) => one.via)).toEqual(['voice', 'voice']);
-      // With nothing open, a letter is dictation.
-      expect(service.cardUtterance(mine.key, 's2', 'B')).toBe(false);
-    });
-
-    it('sends a one-question card by voice on "send" after its pick, and a comment alone, said as the older "other", at once', () => {
-      const { service, store, open } = setupCards();
-      const mine = open(2);
-      const last = (): unknown => store.conversation('s2', null, 10).items.filter((item) => item.type === 'message').at(-1);
-
-      ask(store, 'q2', '1. Ship it today? {#ship-today}\n   - A) Ship now — tag the release\n   - B) Wait — after the review');
-      // The operator works in the first card.
-      service.cardCommand('card-draft', { window: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft: { step: 'port-choice', picks: {} } });
-      expect(service.cardUtterance(mine.key, 's2', 'Other, neither port')).toBe(true);
-      expect(service.drafts('s2').get('reply:q1')?.step).toBe('keep-route');
-      expect(service.cardUtterance(mine.key, 's2', 'A')).toBe(true);
-      expect(last()).toBeUndefined();
-      expect(service.cardUtterance(mine.key, 's2', 'send')).toBe(true);
-      expect(last()).toMatchObject({ text: '[answers]\n- port-choice: Which port? → Comment: neither port\n- keep-route: Keep the old route? → A) Keep it' });
-      // The one-question card is current now: its pick waits for send too.
-      expect(service.cardUtterance(mine.key, 's2', 'B')).toBe(true);
-      expect(service.cardUtterance(mine.key, 's2', 'send')).toBe(true);
-      expect(last()).toMatchObject({ text: '[answers]\n- ship-today: Ship it today? → B) Wait' });
     });
   });
 

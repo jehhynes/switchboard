@@ -5,6 +5,7 @@ import { ARTIFACT_DOCS_KEPT, startPage } from '../src/main.js';
 import type { MessageView, ReplyView } from '@switchboard/protocol';
 import { drawAtOnce } from './frame.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource } from './pageFixtures.js';
+import { FakeRecognition } from './speech.js';
 
 describe('drawing the page', () => {
   let root: HTMLElement;
@@ -115,6 +116,8 @@ describe('drawing the page', () => {
   });
 
   it('Draw_LiveWords_AskForNoDraw', () => {
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
+    onTestFinished(() => void vi.unstubAllGlobals());
     const frames: Array<() => void> = [];
     const fetch = vi.fn(async () => ({ status: 200, ok: true, json: async () => ({}), text: async () => '' }) as unknown as Response);
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: (run) => void frames.push(run), now: () => 10_000 });
@@ -129,8 +132,11 @@ describe('drawing the page', () => {
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope, sessions: [session()], items: [reply('r1', 1), reply('r2', 2)], more: false, state: null, artifacts: [] });
     drawn();
 
+    root.querySelector<HTMLButtonElement>('button[data-voice="mic"]')!.click();
+    FakeRecognition.last!.listen();
+    drawn();
     // Live words show at once, with no draw.
-    source.emit('words', { messageId: 'u1', text: 'fix the' });
+    FakeRecognition.last!.hear(['fix the', false]);
     expect(drawn()).toBe(0);
     expect(root.querySelector<HTMLElement>('.live-words')!.textContent).toBe('fix the');
 

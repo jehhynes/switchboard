@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, Store } from '@switchboard/core';
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
-import { ConversationService, MIC_TIMING_MAX_MS, MIC_TIMING_STEPS, refusal, sessionView, typedText } from '../src/conversation.js';
-import type { ConversationServiceDeps, ConversationVoice } from '../src/conversation.js';
+import { ConversationService, refusal, sessionView, typedText } from '../src/conversation.js';
+import type { ConversationServiceDeps } from '../src/conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '../src/conversationAdapter.js';
 import type { InputOutcome } from '@switchboard/conversation';
 import { dockView, windowOf } from '../src/dock.js';
@@ -20,14 +20,14 @@ import { questionCardOpen } from '../src/runtime.js';
 import type { PageHeader } from '../src/page.js';
 import { NOW, item, session, snapshot } from './views.js';
 import { openPageFile } from '../src/localFiles.js';
-import { dir, stored, pageOn, FakeHeld, settled, setupSend, fakeVoice } from './conversationFixtures.js';
+import { dir, stored, pageOn, FakeHeld, settled, setupSend } from './conversationFixtures.js';
 
 describe('ConversationService send', { timeout: 20_000 }, () => {
 
   it("logs one provider's failing reads once and its recovery, whatever another provider's reads do", async () => {
     let failing = true;
     const adapter = { supports: () => false, poll: async () => { if (failing) throw new Error('The connection to Codex closed.'); }, readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
-    const { service, logs } = setupSend(new FakeHeld(), undefined, undefined, { adapters: () => [adapter] });
+    const { service, logs } = setupSend(new FakeHeld(), undefined, { adapters: () => [adapter] });
     const read = (): string[] => logs.filter((line) => line.startsWith('sessions: '));
 
     await service.poll();
@@ -81,11 +81,12 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   });
 
   it('Send_TypedMessageAndSlashCommand_TypedUntagged', async () => {
-    const { voice, calls } = fakeVoice();
-    const { service, held, open, body, store } = setupSend(new FakeHeld(), undefined, voice);
+    const settings = { briefReplies: true, expandReplies: false, diffLayout: 'auto' as const, diffWrap: 'auto' as const, messageTimes: false };
+    const { service, held, open, body, store } = setupSend(new FakeHeld(), undefined, { viewSettings: () => settings });
     const mine = open(2);
 
-    expect(mine.frames[0]).toMatchObject({ type: 'hello', voice: { enabled: true, here: true, mic: 'off' }, settings: { briefReplies: true } });
+    expect(mine.frames[0]).toMatchObject({ type: 'hello', settings: { briefReplies: true } });
+    expect(mine.frames[0]).not.toHaveProperty('voice');
     expect(service.send(body(mine.key, { text: '/x why' }))).toMatchObject({ status: 200, body: { message: { id: 'm-1', text: '/x why', origin: 'typed' } } });
     await settled(() => expect(store.message('m-1')?.delivery).toBe('sent'));
     // A typed message's leading slash is escaped, as it is not a command; nothing is put before it.
@@ -96,239 +97,51 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(service.send(body(mine.key, { opId: 'op-2', text: '/compact', command: true }))).toMatchObject({ status: 200, body: { message: { origin: 'typed' } } });
     await settled(() => expect(store.message('m-2')?.delivery).toBe('sent'));
     expect(held.writes[2]).toBe('\u001b[200~/compact\u001b[201~');
-    expect(calls).not.toContain('update');
   });
 
-  it('gives the fragments log a dictated message the transcript confirmed before its typing ended', async () => {
-    const { voice, calls } = fakeVoice();
-    const held = new FakeHeld();
-    const pieces = [{ text: 'fix the build', score: null, f0: null, dropped: false }];
-    let dictatedId = '';
-
-    voice.delivered = (message) => void calls.push(`delivered ${message.id} ${message.delivery}`);
-
-    const { service, open, view, store } = setupSend(held, undefined, voice);
+  it('logs one timing line per typed message with its input steps', async () => {
+    const { service, open, body, logs } = setupSend();
     const mine = open(2);
-    const write = held.write.bind(held);
 
-    // The transcript reader confirms the dictated message as its Enter goes in, before its typing ends.
-    held.write = async (session, data) => {
-      const result = await write(session, data);
-
-      if (data === '\r' && dictatedId !== '') {
-        store.updateMessage(dictatedId, { delivery: 'sent' });
-      }
-
-      return result;
-    };
-
-    const sent = service.dictate(mine.key, 's2', 'fix the build', pieces, false);
-
-    dictatedId = 'message' in sent ? sent.message.id : '';
-    await vi.waitFor(() => expect(calls).toContain(`delivered ${dictatedId} sent`));
-  });
-
-  it('logs one timing line per typed message, with the voice\'s steps for a dictated one', async () => {
-    const { voice, calls } = fakeVoice();
-    const held = new FakeHeld();
-    const pieces = [{ text: 'fix the build', score: null, f0: null, dropped: false }];
-    let dictatedId = '';
-
-    voice.delivered = (message) => void calls.push(`delivered ${message.id} ${message.delivery}`);
-    voice.timing = (id) => (id === dictatedId ? 'last word → turn model decision 600 ms, decision → voice sent 200 ms, voice → hub 2 ms' : null);
-
-    const { service, open, body, view, store, logs } = setupSend(held, undefined, voice);
-    const mine = open(2);
-    const write = held.write.bind(held);
-
-    // The transcript reader confirms the dictated message as its Enter goes in, before its typing ends.
-    held.write = async (session, data) => {
-      const result = await write(session, data);
-
-      if (data === '\r' && dictatedId !== '') {
-        store.updateMessage(dictatedId, { delivery: 'sent' });
-      }
-
-      return result;
-    };
-
-    const sent = service.dictate(mine.key, 's2', 'fix the build', pieces, false);
-
-    dictatedId = 'message' in sent ? sent.message.id : '';
-    await vi.waitFor(() => expect(calls).toContain(`delivered ${dictatedId} sent`));
-    expect(logs.filter((line) => line.includes(`message ${dictatedId}`))).toEqual([
-      expect.stringMatching(new RegExp(`^session s2: message ${dictatedId} sent, steps: last word → turn model decision 600 ms, decision → voice sent 200 ms, voice → hub 2 ms, queue 0 ms, guards \\d+ ms, paste→echo \\d+ ms, paste→Enter \\d+ ms, Enter→transcript \\d+ ms, \\d+ screen reads in \\d+ ms, \\d+ ms in all$`)),
-    ]);
-
-    // A typed message's line has the input steps only.
-    dictatedId = '';
     expect(service.send(body(mine.key, { text: 'Typed', opId: 'op-typed' }))).toMatchObject({ status: 200 });
     await vi.waitFor(() => expect(logs.some((line) => /^session s2: message m-\d+ sent, steps: queue \d+ ms, guards/.test(line))).toBe(true));
     // A message sent quickly gets only a short debug line besides its steps (operator decision 2026-11-25).
     expect(logs.filter((line) => /^session s2: message sent/.test(line)).every((line) => /^session s2: message sent in \d+\.\d s$/.test(line))).toBe(true);
   });
 
-  it('types a draft that holds dictation as a [voice] message with its pieces, and the voice\'s turns and [partial] parts with their tags (architecture.md § Dictation)', async () => {
-    const { voice, calls } = fakeVoice();
-    const pieces = [{ text: 'fix the build', score: null, f0: null, dropped: false }];
-    let held = pieces as typeof pieces | null;
-
-    voice.take = (key, _sessionId, heard, seq) => {
-      calls.push(`take ${key} ${heard} ${seq}`);
-      const taken = held;
-
-      held = null;
-      return taken;
-    };
-    voice.delivered = (message) => void calls.push(`delivered ${message.id} ${message.delivery}`);
-
-    const { service, held: holder, open, body, view, store } = setupSend(new FakeHeld(), undefined, voice);
+  it('Send_DictatedDraft_TypedWithVoiceTagButCommandUntagged', async () => {
+    const { service, held, open, body, store } = setupSend();
     const mine = open(2);
 
-    // The send says which pieces its text holds (`heard`) and orders itself after the composer's updates (`composerSeq`).
-    expect(service.send(body(mine.key, { text: 'Fix the build, please', heard: 7, composerSeq: 3 }))).toMatchObject({ status: 200, body: { message: { id: 'm-1', origin: 'voice', pieces } } });
-    expect(calls).toContain(`take ${mine.key} 7 3`);
+    expect(service.send(body(mine.key, { text: 'Fix the build, please', dictated: true }))).toMatchObject({ status: 200, body: { message: { id: 'm-1', origin: 'voice' } } });
     await settled(() => expect(store.message('m-1')?.delivery).toBe('sent'));
-    expect(holder.writes[0]).toBe('\u001b[200~[voice] Fix the build, please\u001b[201~');
-    expect(calls).toContain('delivered m-1 sent');
+    expect(held.writes[0]).toBe('\u001b[200~[voice] Fix the build, please\u001b[201~');
 
-    // The voice's own turn, and a [partial] part.
-    expect(service.dictate(mine.key, 's2', 'and the tests', pieces, true)).toMatchObject({ message: { id: 'm-3', origin: 'voice', partial: true } });
+    // A slash command chosen after dictating goes untagged.
+    expect(service.send(body(mine.key, { opId: 'op-2', text: '/compact', command: true, dictated: true }))).toMatchObject({ status: 200, body: { message: { origin: 'typed' } } });
+    await settled(() => expect(store.message('m-2')?.delivery).toBe('sent'));
+    expect(held.writes).toContain('\u001b[200~/compact\u001b[201~');
+
+    // dictated is true or false, or left out.
+    expect(service.send(body(mine.key, { opId: 'op-3', text: 'x', dictated: 'yes' })).status).toBe(400);
+    expect(service.send(body(mine.key, { opId: 'op-4', text: 'Typed', dictated: false }))).toMatchObject({ status: 200, body: { message: { origin: 'typed' } } });
     await settled(() => expect(store.message('m-3')?.delivery).toBe('sent'));
-    expect(holder.writes.at(-2)).toBe('\u001b[200~[voice] [partial] and the tests\u001b[201~');
-    const sent = service.dictate(mine.key, 's2', 'too', pieces, false);
-
-    expect(sent).toMatchObject({ message: { origin: 'voice' } });
-    // The queue types in order, so this, the last message, settling means none is still typing when the test's folder is removed.
-    await settled(() => expect(store.message((sent as { message: { id: string } }).message.id)?.delivery).toBe('sent'));
-    expect(holder.writes).toContain('\u001b[200~[voice] too\u001b[201~');
-
-    // Refused for another session than the window's, before anything is stored, with a refused message to the window only.
-    expect(service.dictate(mine.key, 's3', 'hello', pieces, false)).toEqual({ refused: "The voice's session is no longer this window's." });
-    expect(mine.frames.filter((frame) => frame.type === 'message' && (frame.message as { delivery: string }).delivery === 'refused')).toMatchObject([
-      { message: { origin: 'voice', text: 'hello', delivery: 'refused', error: "The voice's session is no longer this window's." } },
-    ]);
-    expect(store.conversation('s3', null, 10).items).toEqual([]);
-    expect(service.voiceCommand('composer', { window: mine.key, scopeGen: 1, opId: 'o', focused: 'yes', draft: '' })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, focused, draft?, listen?, seq?, heard?}.' } });
   });
 
-  it("takes the window's draft only with a message it accepts: never for a refusal, a repeat, a card's answers or a bad number, and a slash command goes untagged (architecture.md § Dictation)", async () => {
-    const { voice, calls } = fakeVoice();
-    const pieces = [{ text: 'compact it', score: null, f0: null, dropped: false }];
-
-    voice.take = (key, sessionId, heard, seq) => (calls.push(`take ${key} ${sessionId} ${heard} ${seq}`), pieces);
-
-    const { service, held: holder, open, body, store } = setupSend(new FakeHeld(), undefined, voice);
-    const mine = open(2);
-    const takes = () => calls.filter((call) => call.startsWith('take'));
-
-    expect(service.send(body(mine.key, { text: 'x', scopeGen: 0, heard: 1, composerSeq: 1 })).status).toBe(409);
-    expect(service.send(body(mine.key, { text: 'x', heard: -1 })).status).toBe(400);
-    expect(service.send(body(mine.key, { text: 'x', composerSeq: 'two' })).status).toBe(400);
-    expect(service.send(body(mine.key, { text: ' ', heard: 1 })).status).toBe(400);
-    expect(takes()).toEqual([]);
-
-    // A slash command takes the draft, as the box empties, but its pieces do not tag it.
-    expect(service.send(body(mine.key, { text: '/compact', command: true, heard: 2, composerSeq: 2 }))).toMatchObject({ status: 200, body: { message: { origin: 'typed' } } });
-    expect(takes()).toEqual([`take ${mine.key} s2 2 2`]);
-    await settled(() => expect(store.message('m-1')?.delivery).toBe('sent'));
-    expect(holder.writes[0]).toBe('\u001b[200~/compact\u001b[201~');
-    // Sent again with the same opId, as after a lost answer: the first message, and nothing taken again.
-    expect(service.send(body(mine.key, { text: '/compact', command: true, heard: 3, composerSeq: 3 }))).toMatchObject({ status: 200, body: { message: { id: 'm-1' } } });
-    expect(takes()).toHaveLength(1);
-
-    // A card's answers are not the draft, which stays.
-    store.setPagePref('questionsLedgerSince', '1');
-    store.addReply({ id: 'q1', sessionId: 's2', workItemId: store.session('s2')!.workItemId, at: NOW, kind: 'reply', answers: null, opening: '1. Which port? {#port-choice}\n   - A) 8765\n   - B) 8799', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: 'q1' });
-    const answered = service.send(body(mine.key, { opId: 'op-card', text: undefined, answers: [{ card: 'reply:q1', slug: 'port-choice', letters: ['B'], other: '' }], heard: 4, composerSeq: 4 }));
-
-    expect(answered.status).toBe(200);
-    expect(takes()).toHaveLength(1);
-    await settled(() => expect(store.message((answered.body as { message: { id: string } }).message.id)?.delivery).toBe('sent'));
-  });
-
-  it("passes a page's Mic on timing to the voice for the hub log, and refuses a malformed or unknown one (architecture.md § Dictation)", () => {
-    const { voice } = fakeVoice();
-    const timed: unknown[] = [];
-
-    voice.micTiming = (key, steps, outcome) => void timed.push({ key, steps, outcome });
-
-    const { service, open, view } = setupSend(new FakeHeld(), undefined, voice);
-    const mine = open(2);
-    const steps = [{ step: 'microphone allowed', ms: 2_400 }, { step: 'hub answered', ms: 2_600 }];
-
-    expect(service.voiceCommand('mic-timing', { window: mine.key, steps, outcome: 'listening\nnext\u001b[31m line' })).toEqual({ status: 200, body: { done: true } });
-    // No control character reaches the log.
-    expect(timed).toEqual([{ key: mine.key, steps, outcome: 'listening next [31m line' }]);
-
-    for (const bad of [
-      { window: 'nobody', steps, outcome: 'listening' },
-      { window: mine.key, steps: [{ step: 'Bad<b>', ms: 1 }], outcome: 'listening' },
-      { window: mine.key, steps: [{ step: 'late', ms: MIC_TIMING_MAX_MS + 1 }], outcome: 'listening' },
-      { window: mine.key, steps: Array.from({ length: MIC_TIMING_STEPS + 1 }, () => ({ step: 'step', ms: 1 })), outcome: 'listening' },
-      { window: mine.key, steps, outcome: 'x'.repeat(201) },
-    ]) {
-      expect(service.voiceCommand('mic-timing', bad).status).toBe(400);
-    }
-
-    expect(timed).toHaveLength(1);
-  });
-
-  it('VoiceCommand_MicAndComposer_ReachVoiceForTheWindowOnly', () => {
-    const { voice, calls } = fakeVoice();
-    const { service, open } = setupSend(new FakeHeld(), undefined, voice);
-    const mine = open(2);
-    const theirs = open(3);
-    const command = (name: Parameters<typeof service.voiceCommand>[0], patch: Record<string, unknown> = {}, window = mine.key) => service.voiceCommand(name, { window, scopeGen: 1, opId: 'o', ...patch });
-
-    expect(command('mic', { on: true }, 'forged')).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
-    expect(command('mic', { on: true, scopeGen: 0 })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
-    // The mic and the composer reach the voice; a hub with no mic says so.
-    expect(command('mic', { on: true })).toEqual({ status: 409, body: { error: 'This hub has no voice.' } });
-    voice.mic = (key, on) => (key === mine.key ? (calls.push(`mic ${on}`), null) : 'Voice is off (voice.enabled).');
-    voice.composer = (key, focused, draft, listen, seq) => void calls.push(`composer ${focused} ${draft}${listen === true ? ' listen' : ''}${seq === undefined ? '' : ` seq ${seq}`}`);
-    expect(command('mic', { on: true })).toEqual({ status: 200, body: { on: true } });
-    expect(command('mic', { on: true }, theirs.key)).toEqual({ status: 409, body: { error: 'Voice is off (voice.enabled).' } });
-    expect(command('mic')).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, on}.' } });
-    expect(service.voiceCommand('mic', { window: mine.key, scopeGen: 1, on: true })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, on}.' } });
-    expect(command('composer', { focused: true, draft: 'fix' })).toEqual({ status: 200, body: { done: true } });
-    expect(calls.slice(-2)).toEqual(['mic true', 'composer true fix']);
-    // The web page's composer keeps dictation listening while it has the focus; anything but a boolean is refused.
-    expect(command('composer', { focused: true, draft: 'fix', listen: true })).toEqual({ status: 200, body: { done: true } });
-    expect(calls.at(-1)).toBe('composer true fix listen');
-    // A page's update while its message is on its way carries no draft, and each is numbered; a bad draft or number is refused.
-    expect(command('composer', { focused: false, listen: true, seq: 4 })).toEqual({ status: 200, body: { done: true } });
-    expect(calls.at(-1)).toBe('composer false null listen seq 4');
-    for (const bad of [{ listen: 'yes' }, { draft: 3 }, { draft: 'x'.repeat(10_001) }, { seq: -1 }, { seq: 1.5 }, { seq: '2' }]) {
-      expect(command('composer', { focused: true, draft: 'fix', ...bad })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, focused, draft?, listen?, seq?, heard?}.' } });
-    }
-    // Selecting a conversation tells the voice, which moves at once when the window has the focus.
-    expect(service.select({ window: mine.key, scopeGen: 1, opId: 'sel', workItemId: 2 }).status).toBe(200);
-    expect(calls).toContain(`selected ${mine.key}`);
-
-    // Without voice, the commands are not part of the hub.
-    const plain = setupSend();
-    const key = plain.open(2).key;
-
-    expect(plain.service.voiceCommand('mic', { window: key, scopeGen: plain.scopes.scope(key)!.scopeGen, opId: 'o', on: true })).toEqual({ status: 404, body: { error: 'This hub has no voice.' } });
-  });
-
-  it('ReplyAdded_PrimaryResponse_SentToWindowsAndVoice', async () => {
-    const { voice, calls } = fakeVoice();
-    const { service, open } = setupSend(new FakeHeld(), undefined, voice);
+  it('ReplyAdded_PrimaryResponse_SentToWindows', async () => {
+    const { service, open } = setupSend();
     const mine = open(2);
     const theirs = open(3);
 
     writeFileSync(join(dir, 'projects', projectSlug('D:/w12'), 'n2.jsonl'), `${JSON.stringify({ type: 'assistant', uuid: 'a1', timestamp: new Date(NOW).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: 'Done.\n[details]\nMore.' }] } })}\n`);
     await service.poll();
-    expect(calls).toContain('reply Done.\n\nMore.');
     expect(mine.frames.filter((frame) => frame.type === 'reply').at(-1)).toMatchObject({ reply: { primaryResponse: 'Done.' } });
     // A page of an earlier build, still open across the upgrade, reads the same reply from the fields it knows.
     expect(mine.frames.filter((frame) => frame.type === 'reply').at(-1)).toMatchObject({ reply: { speak: 'Done.', tone: null, spoken: { state: 'none', atMs: null, saidChars: null } } });
-    // Voice events go to the one window named.
-    service.notify(mine.key, 'voice', { voice: { enabled: true } });
-    expect(mine.frames.at(-1)).toMatchObject({ type: 'voice' });
-    expect(theirs.frames.some((frame) => frame.type === 'voice' && frame !== theirs.frames[0]) || theirs.frames.some((frame) => JSON.stringify(frame).includes('Done.'))).toBe(false);
+    // An event goes to the one window named.
+    service.notify(mine.key, 'settings', { settings: { briefReplies: true } });
+    expect(mine.frames.at(-1)).toMatchObject({ type: 'settings' });
+    expect(theirs.frames.some((frame) => frame.type === 'settings') || theirs.frames.some((frame) => JSON.stringify(frame).includes('Done.'))).toBe(false);
   });
 
   it('refuses a malformed command, another window, a forged session, a stale scope, an empty or long text, and a session that cannot take it', async () => {
@@ -337,7 +150,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const other = open(3).key;
     const refused = (patch: Record<string, unknown>, window = key) => service.send(body(window, patch));
 
-    expect(service.send({ window: key, scopeGen: 1, sessionId: 's2', text: 'x' })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, heard?, composerSeq?}.' } });
+    expect(service.send({ window: key, scopeGen: 1, sessionId: 's2', text: 'x' })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.' } });
     expect(refused({}, 'forged')).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
     expect(refused({ sessionId: 's3', launch: 'launch-3' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
     expect(refused({}, other)).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
@@ -364,7 +177,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     expect(service.send(body(key, { opId: 'op-c0', text: '/compact\nnow', command: true }))).toEqual({ status: 400, body: { error: 'A slash command is one line that starts with /name.' } });
     expect(service.send(body(key, { opId: 'op-c1', text: 'compact now', command: true }))).toEqual({ status: 400, body: { error: 'A slash command is one line that starts with /name.' } });
-    expect(service.send(body(key, { opId: 'op-c2', text: '/compact', command: 'yes' }))).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, heard?, composerSeq?}.' } });
+    expect(service.send(body(key, { opId: 'op-c2', text: '/compact', command: 'yes' }))).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.' } });
     expect(held.writes).toEqual([]);
 
     expect(service.send(body(key, { opId: 'op-c3', text: '/compact keep the plan', command: true }))).toMatchObject({ status: 200, body: { message: { id: 'm-1', text: '/compact keep the plan' } } });
@@ -500,10 +313,9 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   });
 
   it('settles a dictated message a stopped hub left open by the text it typed, tags included', async () => {
-    const { voice } = fakeVoice();
-    const { store, make, held, scopes, view } = setupSend(new FakeHeld(), undefined, voice);
+    const { store, make, held, scopes, view } = setupSend();
 
-    store.addMessage({ id: 'm-spoken', sessionId: 's2', workItemId: 2, at: NOW, origin: 'voice', text: 'half typed', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'op-s', pastedAt: NOW, launch: 'launch-1', pieces: [{ text: 'half typed', score: null, f0: null, dropped: false }] });
+    store.addMessage({ id: 'm-spoken', sessionId: 's2', workItemId: 2, at: NOW, origin: 'voice', text: 'half typed', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'op-s', pastedAt: NOW, launch: 'launch-1' });
     held.box = '[voice] half typed';
 
     const service = make();
@@ -639,7 +451,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       cannotSend: () => null,
       close: () => undefined,
     } as unknown as ConversationAdapter;
-    const { store, make, scopes, view } = setupSend(new FakeHeld(), undefined, undefined, { adapters: () => [adapter] });
+    const { store, make, scopes, view } = setupSend(new FakeHeld(), undefined, { adapters: () => [adapter] });
     const typed = { sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null, pastedAt: NOW, launch: 'launch-1' };
 
     store.updateSession('s2', { codeMode: false });

@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { timeline } from '../src/model.js';
 import { renderMicButton } from '../src/render.js';
 import { html } from './html.js';
-import { ELSEWHERE_TIP } from '@switchboard/conversation/voiceControls';
+import { FakeRecognition } from './speech.js';
 import { SEND_RETRY_MS } from '../src/main.js';
 import { loadMermaid, startPage } from '../src/main.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../src/connection.js';
@@ -66,7 +66,9 @@ describe('the page in use', () => {
   const hello = (source: FakeSource, patch: Record<string, unknown> = {}) =>
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side', host: 'w' })])], scope: { ...scope, conversations: [...scope.conversations, { ...scope.conversations[0]!, workItemId: 2, title: 'Side', primary: false }] }, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
 
-  it('puts back a message a stopped hub left unsent, only that, with why, and drives the voice from its mic', async () => {
+  it("puts back a message a stopped hub left unsent, only that, with why, and dictates with the browser's own speech recognition, telling the hub nothing", async () => {
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
+    onTestFinished(() => void vi.unstubAllGlobals());
     const { page, source } = start();
 
     hello(source);
@@ -76,71 +78,25 @@ describe('the page in use', () => {
     source.emit('message', { message: message('m8', 8, { delivery: 'not-sent', error: 'x', text: 'not mine' }) });
     expect(root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!.value).toBe('lost words');
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('The holder did not answer.');
-    // While the voice is elsewhere the mic shows off, its tap the way to take the voice here; the composer has no other voice control.
-    expect(root.querySelector('.composer-mic .mic.off')?.getAttribute('title')).toBe(ELSEWHERE_TIP);
-    source.emit('voice', { voice: { enabled: true, here: true, error: null } });
+    // The composer's one voice control is the mic, off, before Send.
     expect(root.querySelectorAll('.composer [data-voice]')).toHaveLength(1);
     expect(root.querySelector('.composer-footer > .composer-end > .composer-mic ~ .send')).not.toBeNull();
+    expect(root.querySelector('.composer-mic')!.innerHTML).toBe(renderMicButton('off'));
 
-    // The mic is packages/conversation's button, and drives the computer's voice process.
-    expect(root.querySelector('.composer-mic')!.innerHTML).toBe(renderMicButton({ enabled: true, here: true, error: null }));
-    click('.composer-mic [data-voice="mic"]');
-    // Starting from the click, before the hub answers.
-    expect(root.querySelector('.composer-mic .mic.starting')).not.toBeNull();
-    await flush();
-    expect(posts.find((post) => post.url.endsWith('/mic'))?.body).toMatchObject({ on: true, scopeGen: 3 });
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'paused-other-app', error: null } });
-    expect(root.querySelector('.composer-mic .mic')!.getAttribute('title')).toContain('another app is using the microphone');
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', error: null } });
-    expect(root.querySelector('.composer-mic .mic.listening')).not.toBeNull();
-    await flush();
-    // The tap's start, timed from the click, goes to the hub log once the voice confirmed it.
-    expect(posts.filter((post) => post.url.endsWith('/mic-timing')).map((post) => [post.body['outcome'], (post.body['steps'] as Array<{ step: string }>).map((one) => one.step)])).toEqual([['paused-other-app', ['hub answered', 'voice confirmed']]]);
-
-    // Focusing the box and leaving it tell the hub, for the focus rule of dictation.
-    const box = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
-    // A report the page sent before, such as at a redraw, is not this focus's.
+    // The click starts the browser's recognition; the hub hears of neither the mic nor the box's focus.
     const earlier = posts.length;
+
+    click('.composer-mic [data-voice="mic"]');
+    expect(root.querySelector('.composer-mic')!.innerHTML).toBe(renderMicButton('starting'));
+    FakeRecognition.last!.listen();
+    expect(root.querySelector('.composer-mic')!.innerHTML).toBe(renderMicButton('listening'));
+
+    const box = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
 
     box.focus();
     box.blur();
-    await vi.waitFor(() => expect(posts.slice(earlier).filter((post) => post.url.endsWith('/composer')).map((post) => post.body['focused'])).toEqual([true, false]));
-    page.close();
-  });
-
-  it("takes the voice to this computer's page and turns the mic on in one tap, shows a refusal, and shows why the mic is unavailable", async () => {
-    const { page, source } = start();
-
-    hello(source, { voice: { enabled: true, here: false, mic: 'listening', error: null } });
-    // The voice listens on another session: here the mic is off, and its tap asks for Mic on, which the hub answers by moving the voice here.
-    expect(root.querySelector('.composer-mic .mic.off')?.getAttribute('title')).toBe(ELSEWHERE_TIP);
-    expect(root.querySelector('.composer-mic .mic')?.getAttribute('aria-label')).toBe(ELSEWHERE_TIP);
-    click('.composer-mic [data-voice="mic"]');
-    expect(root.querySelector('.composer-mic .mic.starting')?.getAttribute('aria-label')).toMatch(/^Starting\. /);
     await flush();
-    expect(posts.filter((post) => /\/(mic|talk-here)$/.test(post.url)).map((post) => [post.url.split('/').at(-1), post.body['on']])).toEqual([['mic', true]]);
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'listening', error: null } });
-    expect(root.querySelector('.composer-mic .mic.listening')?.getAttribute('aria-label')).toMatch(/^Listening\. Mic on: /);
-
-    // The voice moves away again; a refused tap says why and leaves the mic off.
-    source.emit('voice', { voice: { enabled: true, here: false, mic: 'off', error: null } });
-    answers['/mic'] = { status: 409, body: { error: 'Voice is on another device.' } };
-    click('.composer-mic [data-voice="mic"]');
-    await flush();
-    expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('Voice is on another device.');
-    expect(root.querySelector('.composer-mic .mic.unavailable')?.getAttribute('aria-label')).toBe('Mic failed. The mic did not start: Voice is on another device. Click to try again.');
-    root.querySelector<HTMLElement>('.toast.warning .dismiss')!.click();
-    delete answers['/mic'];
-
-    // A mic on but unavailable says why in the toast, once each time the reason changes, as a touch screen shows no tooltip.
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'unavailable', error: 'No microphone found.' } });
-    expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('Mic unavailable: No microphone found.');
-    expect(root.querySelector('.composer-mic .mic.unavailable')?.getAttribute('aria-label')).toMatch(/^Mic unavailable\. /);
-    root.querySelector<HTMLElement>('.toast.warning .dismiss')!.click();
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'unavailable', error: 'No microphone found.' } });
-    expect(root.querySelector('.toast.warning .toast-text')).toBeNull();
-    source.emit('voice', { voice: { enabled: true, here: true, mic: 'unavailable', error: 'Microphone in use.' } });
-    expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('Mic unavailable: Microphone in use.');
+    expect(posts.slice(earlier).map((post) => post.url).filter((url) => /\/(mic|composer|mic-timing)$/.test(url))).toEqual([]);
     page.close();
   });
 
@@ -160,30 +116,17 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it('shows a paired device\'s mic off while the voice is elsewhere, so its tap can take the voice to the phone, and fetches its audio worklet ahead (PRD R119)', () => {
+  it("offers the same mic on a paired device's page, which needs no permission from this computer", () => {
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
+    onTestFinished(() => void vi.unstubAllGlobals());
     const fetch = vi.fn(async () => ({ status: 200, ok: true, json: async () => ({}), text: async () => '' }) as unknown as Response);
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false });
-    const source = FakeSource.last!;
-
-    hello(source);
-    const worklets = () => fetch.mock.calls.filter((call) => String((call as unknown[])[0]).endsWith('/page/voice-worklet.js')).length;
-
-    // The audio worklet is fetched once voice is on, ahead of the tap, and once only.
-    source.emit('voice', { voice: { enabled: true, here: false, mic: 'off', error: null } });
-    expect(root.querySelector('.composer-mic [data-voice="mic"]')?.getAttribute('data-on')).toBe('true');
-    source.emit('voice', { voice: { enabled: true, here: false, mic: 'off', error: null } });
-    expect(worklets()).toBe(1);
-    page.close();
-
-    // This computer's page shows the same mic, off, with no Talk here beside it, and fetches no audio worklet, since its microphone is the computer's.
-    const local = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: true });
 
     hello(FakeSource.last!);
-    FakeSource.last!.emit('voice', { voice: { enabled: true, here: false, mic: 'off', error: null } });
-    expect(root.querySelector('.composer-mic [data-voice="mic"]')?.getAttribute('data-on')).toBe('true');
-    expect(root.querySelector('[data-voice="talk-here"]')).toBeNull();
-    expect(worklets()).toBe(1);
-    local.close();
+    expect(root.querySelector('.composer-mic')!.innerHTML).toBe(renderMicButton('off'));
+    click('.composer-mic [data-voice="mic"]');
+    expect(FakeRecognition.last!.started).toBe(true);
+    page.close();
   });
 
   it('marks an unread reply seen once it has shown for a second on a focused page', async () => {

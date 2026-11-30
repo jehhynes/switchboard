@@ -118,7 +118,7 @@ describe('createHubApp', () => {
     expect(await app.post['/v1/conversation/page-new-session']!({ window: page, folder: temp.home, opId: 'd1', provider: 'claude' })).toEqual({ status: 409, body: { error: 'Claude sessions need Install hooks turned on in Settings › Advanced.' } });
     expect(app.runtime.snapshot().workItems).toHaveLength(1);
   });
-  it("shows the page no mic mark while no session is the voice target, and a voice problem as a notice in the list's header (architecture.md § Voice)", async () => {
+  it('App_RetiredVoiceEnabled_NoMicMarkVoiceNoticeOrVoiceRoutes', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } }, voice: { enabled: true } });
     const app = await start(() => {});
 
@@ -127,18 +127,13 @@ describe('createHubApp', () => {
 
     const key = app.page!.opened();
     const frames: string[] = [];
-    const notes = () =>
-      frames
-        .filter((frame) => frame.includes('event: list\n') || frame.includes('event: hello\n'))
-        .flatMap((frame) => (JSON.parse(frame.slice(frame.indexOf('data: ') + 6)) as { header?: { notices: Array<{ text: string }> } }).header?.notices.map((one) => one.text) ?? []);
 
     app.conversation!(key, (frame) => frames.push(frame));
-    // No session is the voice target, so no row has the mic mark.
-    expect((app.page!.list() as Array<{ rows: Array<{ voice: unknown }> }>).flatMap((group) => group.rows).map((row) => row.voice)).toEqual([null]);
     expect(await app.post['/v1/conversation/select']!({ window: key, opId: 's', workItemId: 1 })).toMatchObject({ status: 200 });
-    // No voice build is installed in this home, so the process cannot start: the page says so.
-    await until(() => (notes().some((note) => note.startsWith('Voice: The voice process is not installed')) ? true : null));
-    for (const path of ['/dock/select', '/dock/focus', '/dock/page', '/dock/click', '/dock/search', '/dock/show']) {
+    // The hub runs no voice: no row has a mic mark, the header has no voice notice, and the voice's commands are gone.
+    expect((app.page!.list() as Array<{ rows: Array<Record<string, unknown>> }>).flatMap((group) => group.rows).map((row) => 'voice' in row)).toEqual([false]);
+    expect(frames.join('\n')).not.toMatch(/Voice:|voiceDevice/);
+    for (const path of ['/dock/select', '/dock/focus', '/dock/page', '/dock/click', '/dock/search', '/dock/show', '/v1/conversation/mic', '/v1/conversation/mic-timing', '/v1/conversation/composer', '/v1/conversation/page-voice-enroll', '/v1/conversation/page-voice-computer']) {
       expect(app.post[path]).toBeUndefined();
     }
   });

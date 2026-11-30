@@ -196,7 +196,7 @@ describe('serveHub restart onto a new build', () => {
         log: (line) => lines.push(line),
         browserPort: null,
         // A value JSON cannot write.
-        app: async () => ({ ...app(() => null), handover: () => ({ voice: 1n }), handedOver }),
+        app: async () => ({ ...app(() => null), handover: () => ({ state: 1n }), handedOver }),
         restart: { bundle, checkMs: 20, successor: async () => ({ pid: process.pid, cancel }) },
       }),
     );
@@ -224,7 +224,7 @@ describe('serveHub restart onto a new build', () => {
         browserPort: null,
         app: async (given) => {
           fresh.push(given);
-          return { ...app(() => null), handover: () => (handed.push('handed'), { voice: { device: 'phone', phoneHash: 'h' } }), handedOver: () => void handed.push('let go') };
+          return { ...app(() => null), handover: () => (handed.push('handed'), { state: { device: 'phone', hash: 'h' } }), handedOver: () => void handed.push('let go') };
         },
         restart: {
           bundle,
@@ -250,7 +250,7 @@ describe('serveHub restart onto a new build', () => {
     await until(() => (exit.mock.calls.length > 0 ? true : null));
     served(await successor!);
     expect(handed).toEqual(['handed', 'let go']);
-    expect(carried).toEqual({ voice: { device: 'phone', phoneHash: 'h' } });
+    expect(carried).toEqual({ state: { device: 'phone', hash: 'h' } });
     expect(existsSync(handoverPath(home))).toBe(false);
   });
 });

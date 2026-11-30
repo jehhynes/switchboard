@@ -217,9 +217,9 @@ describe('handover', () => {
 
     expect(handedOver(home, 4242, at)).toBeNull();
     mkdirSync(join(home, '.switchboard'));
-    writeHandover(home, 4242, at, { voice: { device: 'phone' } });
+    writeHandover(home, 4242, at, { state: { device: 'phone' } });
     expect(pendingHandover(home, () => true, at + 1000)).toEqual({ pid: 4242 });
-    expect(handedOver(home, 4242, at + 1000)).toEqual({ voice: { device: 'phone' } });
+    expect(handedOver(home, 4242, at + 1000)).toEqual({ state: { device: 'phone' } });
     expect(handedOver(home, 99, at + 1000)).toBeNull();
     expect(handedOver(home, 4242, at + TAKEOVER_WAIT_MS)).toBeNull();
     writeHandover(home, 4242, at);

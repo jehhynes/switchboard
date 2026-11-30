@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, Store } from '@switchboard/core';
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
-import { ConversationService, MIC_TIMING_MAX_MS, MIC_TIMING_STEPS, refusal, sessionView, typedText } from '../src/conversation.js';
-import type { ConversationServiceDeps, ConversationVoice } from '../src/conversation.js';
+import { ConversationService, refusal, sessionView, typedText } from '../src/conversation.js';
+import type { ConversationServiceDeps } from '../src/conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '../src/conversationAdapter.js';
 import type { InputOutcome } from '@switchboard/conversation';
 import { dockView, windowOf } from '../src/dock.js';
@@ -134,7 +134,7 @@ export class FakeHeld {
 /** Waits for typing to settle: each screen read replays it in xterm, which waits on a real timer, so the wait has no budget of its own below the test's. */
 export const settled = (check: () => void) => vi.waitFor(check, { timeout: 15_000 });
 
-export function setupSend(held = new FakeHeld(), holderAnswerMs?: number, voice?: ConversationVoice, extra: Partial<ConversationServiceDeps> = {}) {
+export function setupSend(held = new FakeHeld(), holderAnswerMs?: number, extra: Partial<ConversationServiceDeps> = {}) {
   const store = Store.open(':memory:');
   const view = world();
   let keys = 0;
@@ -159,7 +159,6 @@ export function setupSend(held = new FakeHeld(), holderAnswerMs?: number, voice?
         await new Promise((resolve) => setImmediate(resolve));
       },
       newId: () => String(++id),
-      ...(voice === undefined ? {} : { voice }),
       log: (line) => logs.push(line),
       ...extra,
     });
@@ -185,17 +184,3 @@ export function setupSend(held = new FakeHeld(), holderAnswerMs?: number, voice?
   return { store, view, service, held, logs, open, body, make, scopes, setHooks: (on: boolean) => (hooks = on) };
 }
 
-
-/** A voice that records what the conversation layer asks of it. */
-export function fakeVoice() {
-  const calls: string[] = [];
-  const voice: ConversationVoice = {
-    shown: (key) => ({ enabled: true, here: key === 'k1', mic: 'off', error: null, recognizer: null }),
-    settings: () => ({ briefReplies: true, expandReplies: false, diffLayout: 'auto', diffWrap: 'auto', messageTimes: false }),
-    replyChanged: (reply) => void calls.push(`reply ${reply.opening}`),
-    update: () => void calls.push('update'),
-    selected: (key) => void calls.push(`selected ${key}`),
-  };
-
-  return { voice, calls };
-}

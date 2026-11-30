@@ -271,8 +271,8 @@ export function handoverPath(home: string): string {
 }
 
 /**
- * Names the successor before the old hub lets go of the lock, with what the app hands it (`carried`), such as the voice's device and target
- * (architecture.md § Hub lifecycle).
+ * Names the successor before the old hub lets go of the lock, with what the app hands it (`carried`) (architecture.md § Hub
+ * lifecycle).
  */
 export function writeHandover(home: string, pid: number, now: number = Date.now(), carried?: Record<string, unknown>): void {
   const path = handoverPath(home);

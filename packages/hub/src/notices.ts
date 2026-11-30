@@ -3,9 +3,9 @@
  * dismissals kept here, so a × applies on every device and outlives a reload; and one-time notices, which go to the pages open as a toast.
  */
 
-/** What a notice's button does; `settings`, `voice-computer` and `holder-restart` work on this computer's page only (architecture.md § Remote access). */
+/** What a notice's button does; `settings` and `holder-restart` work on this computer's page only (architecture.md § Remote access). */
 export type NoticeAction =
-  | { kind: 'settings' | 'held' | 'poll' | 'voice-computer'; label: string }
+  | { kind: 'settings' | 'held' | 'poll'; label: string }
   | { kind: 'holder-restart'; label: string; confirm: { question: string; detail: string; action: string } };
 
 /**

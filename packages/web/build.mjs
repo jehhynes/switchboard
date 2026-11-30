@@ -66,10 +66,6 @@ const bundle = async (entry, define = {}) =>
       define,
     })
   ).outputFiles[0].text;
-// The phone's audio worklet (architecture.md § Remote access, Voice on a phone), named by a hash of its content, so the browser keeps it for good
-// and a Mic on tap that opens the phone's audio loads it from the browser's cache, not over the network.
-const worklet = await bundle('src/voiceWorklet.ts');
-const workletName = `voice-worklet-${createHash('sha256').update(worklet).digest('hex').slice(0, 16)}.js`;
 const codicons = dirname(require.resolve('@vscode/codicons/dist/codicon.css'));
 const theme = readFileSync('src/theme.css', 'utf8');
 // The installed page's window and splash take the colour of the page's bars and header, the side bar's: 2026 Dark's, the default, and in
@@ -105,8 +101,8 @@ const ttf = readFileSync(join(codicons, 'codicon.ttf'));
 const extraTtf = readFileSync(join(ICONS_DIR, ICON_FONT));
 const shell = { 'codicon.ttf': hashedName('codicon.ttf', ttf), [ICON_FONT]: hashedName(ICON_FONT, extraTtf) };
 const codiconCss = readFileSync(join(codicons, 'codicon.css'), 'utf8').replace(/url\("\.\/codicon\.ttf(\?[^"]*)?"\)/, `url("./${shell['codicon.ttf']}")`) + extraIconCss(`./${shell[ICON_FONT]}`);
-// The page imports the diff viewer from the build it was built with (`__DIFF_BUILD__`), and the audio worklet by its name (`__VOICE_WORKLET__`).
-const pageJs = await bundle('src/entry.ts', { __DIFF_BUILD__: JSON.stringify(diffBuild), __VOICE_WORKLET__: JSON.stringify(workletName) });
+// The page imports the diff viewer from the build it was built with (`__DIFF_BUILD__`).
+const pageJs = await bundle('src/entry.ts', { __DIFF_BUILD__: JSON.stringify(diffBuild) });
 // The bubbles' and the composer's styles the Conversation view shares come first, so the page's own rules can build on them.
 const pageCss = ['@switchboard/conversation/bubbles.css', '@switchboard/conversation/composer.css', '@switchboard/conversation/picker.css', '@switchboard/conversation/menu.css', '@switchboard/conversation/questionCard.css'].map((name) => readFileSync(require.resolve(name), 'utf8')).join('') + readFileSync('src/page.css', 'utf8') + readFileSync('src/settings.css', 'utf8') + readFileSync('src/changes.css', 'utf8');
 
@@ -134,7 +130,6 @@ const shellText = (name, mime, body) => ({ ...text(mime, body), hashed: shell[na
 const assets = {
   'index.html': text('text/html; charset=utf-8', indexHtml),
   'page.js': shellText('page.js', 'text/javascript; charset=utf-8', pageJs),
-  [workletName]: { ...text('text/javascript; charset=utf-8', worklet), immutable: true },
   // The console's script and xterm.js's styles, loaded only when a console first shows.
   'console.js': text('text/javascript; charset=utf-8', await bundle('src/consoleEntry.ts')),
   'xterm.css': text('text/css; charset=utf-8', readFileSync(require.resolve('@xterm/xterm/css/xterm.css'), 'utf8')),

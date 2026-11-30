@@ -39,7 +39,6 @@
     "@switchboard/github": "*",
     "@switchboard/holder": "*",
     "@switchboard/protocol": "*",
-    "@switchboard/voice": "*",
     "@switchboard/web": "*",
     "@switchboard/zoho": "*"
   },

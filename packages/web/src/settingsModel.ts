@@ -37,16 +37,14 @@ export interface Field {
 
 /**
  * A page section; an `advanced` one starts collapsed, showing `summary`, or else its fields' labels, beside its heading. A `block` section
- * holds what Settings draws besides fields: the paired devices, where settings.json and the config folder are, or the voice enrolment.
+ * holds what Settings draws besides fields: the paired devices, or where settings.json and the config folder are.
  */
 export interface Section {
   heading: string;
   fields: readonly Field[];
   advanced?: boolean;
   summary?: string;
-  block?: 'devices' | 'file' | 'enroll';
-  /** Whether its settings do nothing while the voice is off, so it is dimmed then. */
-  needsVoice?: boolean;
+  block?: 'devices' | 'file';
 }
 
 /** settings.json as the hub read it: its value, or null and the error when it is not valid JSON. */
@@ -192,13 +190,12 @@ export const providerName = (provider: string): string => (provider === 'claude'
 export const HOME = 'sessions';
 
 /** The settings pages of no list, each with its title, the line under it, and its sections. */
-const PAGES: Readonly<Record<string, { title: string; lede: string; sections: (state: EditorState) => Section[]; needsVoice?: boolean }>> = {
+const PAGES: Readonly<Record<string, { title: string; lede: string; sections: (state: EditorState) => Section[] }>> = {
   sessions: { title: 'Sessions', lede: 'How playbook and ad-hoc sessions run. A playbook can set its own agent, model and permission mode.', sections: (state) => sessionsFields(state) },
   triage: { title: 'Triage', lede: 'How Switchboard chooses a playbook for each new ticket.', sections: () => triageFields() },
   display: { title: 'Alerts and display', lede: 'How the pages tell you that work needs you, and how they show conversations and diffs.', sections: () => displayFields() },
   devices: { title: 'Devices', lede: 'Phones and other computers that open this page through your tailnet.', sections: () => devicesFields() },
   advanced: { title: 'Advanced', lede: 'Experiments, the programs Switchboard runs, and where settings.json is.', sections: () => advancedFields() },
-  dictation: { title: 'Dictation', lede: 'You speak to Switchboard: the microphone, dictation and your voice.', sections: () => dictationFields(), needsVoice: true },
 };
 
 export class EditorState {
@@ -419,110 +416,6 @@ export class EditorState {
   signature(): string {
     return [this.page, this.config.configDir, JSON.stringify(this.value), this.config.settings.path, this.config.settings.error].join('\n');
   }
-}
-
-/** Whether the voice process is off (`voice.enabled`), so the pages that need it say so and dim what it governs. */
-export const voiceOff = (state: EditorState): boolean => getAt(state.value ?? undefined, 'voice.enabled') !== true;
-
-/**
- * The Dictation page (architecture.md § Dictation, § Voice check): the voice process's switch, the microphone with the voice enrolment,
- * dictation, holding dictation while someone else speaks, and under Advanced the voice match threshold. The pitch check's two factors are
- * settings.json only (operator decision 2026-11-25).
- */
-export function dictationFields(): Section[] {
-  return [
-    {
-      heading: 'Voice',
-      fields: [{ path: 'voice.enabled', label: 'Use voice', kind: 'boolean', help: 'Starts the voice process, for dictation. When off, Switchboard takes no dictation.', fallback: false }],
-    },
-    { heading: 'Microphone', block: 'enroll', needsVoice: true, fields: [{ path: 'voice.inputDevice', label: 'Microphone', kind: 'text', help: 'Part of the capture device’s name, such as Headset.', hint: 'System default' }] },
-    {
-      heading: 'Dictation',
-      needsVoice: true,
-      fields: [
-        { path: 'voice.endPauseMs', label: 'End of message after', kind: 'integer', help: '500 to 20000. A pause this long sends what you said; shorter when the words look finished.', placeholder: '3000', unit: 'ms' },
-        { path: 'voice.micIdleMinutes', label: 'Stop dictation after', kind: 'integer', help: '0 to 1440 minutes in which the mic picks up no speech; 0 never stops.', placeholder: '10', unit: 'min' },
-        { path: 'voice.awayMinutes', label: 'Release the voice when you are away for', kind: 'integer', help: '1 to 1440. You are away while the focus is outside every Switchboard window.', placeholder: '2', unit: 'min' },
-      ],
-    },
-    {
-      heading: 'Another person speaks near the mic',
-      needsVoice: true,
-      fields: [
-        { path: 'voice.roomHold', label: 'Hold dictation', kind: 'boolean', help: 'When Switchboard hears another voice, dictated messages wait in the composer until you press Enter. Turn it off if other people often speak near the mic.', fallback: true },
-        { path: 'voice.roomHoldSeconds', label: 'Hold for', kind: 'integer', help: '1 to 3600, after Switchboard last heard another voice.', placeholder: '60', unit: 's' },
-      ],
-    },
-    {
-      heading: 'Advanced',
-      advanced: true,
-      needsVoice: true,
-      fields: [{ path: 'voice.matchThreshold', label: 'Voice match threshold', kind: 'number', help: '0 to 1. A dictated piece that matches your enrolled voice less than this is dropped as someone else’s; one or two words get 0.15 less.', placeholder: '0.6' }],
-    },
-  ];
-}
-
-/** Voiceprint enrolment as the hub reports it (architecture.md § Voice check). */
-export interface Enrollment {
-  state: string;
-  endsAt: number | null;
-  error: string | null;
-  enrolledAt: string | null;
-}
-
-export const enrollmentActive = (enrollment: Enrollment | null): boolean => enrollment !== null && (enrollment.state === 'starting' || enrollment.state === 'recording');
-
-export function parseEnrollment(value: unknown): Enrollment | null {
-  if (!isObject(value as Json)) {
-    return null;
-  }
-
-  const entry = value as JsonObject;
-
-  return { state: text(entry['state']) ?? 'idle', endsAt: typeof entry['endsAt'] === 'number' ? entry['endsAt'] : null, error: text(entry['error']), enrolledAt: text(entry['enrolledAt']) };
-}
-
-/** What enrolment asks the operator to read first; any speech in their usual voice serves, so they keep talking after. */
-export const ENROLL_SENTENCES = [
-  'Switchboard listens for my voice, so that only what I say reaches my sessions.',
-  'I usually ask for a review, a fix or a status update, and sometimes I think out loud.',
-  'When someone else talks in the room, my dictation should wait for me.',
-  'The quick brown fox jumps over the lazy dog, and five boxing wizards jump quickly.',
-  'Now keep speaking about anything, in your usual voice, until the minute is up.',
-];
-
-/**
- * The enrolment row: how enrolment stands, with a refusal first, and Enroll my voice, Enroll again or Cancel;
- * the sentences show only while it records.
- */
-export function enrollmentRow(enrollment: Enrollment | null, error: string | null, now: number): { status: string; button: string; command: string; sentences: string[] } {
-  const when = enrollment?.enrolledAt === null || enrollment?.enrolledAt === undefined ? null : new Date(enrollment.enrolledAt);
-  const enrolled =
-    when !== null && !Number.isNaN(when.getTime())
-      ? `Enrolled ${timeAt(when.getTime(), Date.now())}. Dictated speech that does not match it is dropped.`
-      : 'Not enrolled. Until you enrol, every dictated piece passes the voice check.';
-  const status =
-    enrollment === null
-      ? 'Reading whether your voice is enrolled…'
-      : enrollment.state === 'starting'
-        ? 'Starting the voice process…'
-        : enrollment.state === 'recording' && enrollment.endsAt !== null
-          ? `Recording. Read these sentences aloud in your usual voice, then keep speaking: ${Math.max(0, Math.ceil((enrollment.endsAt - now) / 1000))} s left.`
-          : enrollment.state === 'recording'
-            ? 'Recording. Read these sentences aloud in your usual voice, then keep speaking.'
-            : enrollment.state === 'failed'
-              ? `Enrolment failed: ${enrollment.error ?? 'unknown error'} ${enrolled}`
-              : enrollment.state === 'cancelled'
-                ? `Enrolment cancelled. ${enrolled}`
-                : enrolled;
-  const active = enrollmentActive(enrollment);
-
-  return {
-    status: error === null ? status : `${error} ${status}`,
-    button: active ? 'Cancel' : enrollment?.enrolledAt !== null && enrollment?.enrolledAt !== undefined ? 'Enroll again' : 'Enroll my voice',
-    command: active ? 'cancel' : 'start',
-    sentences: enrollment?.state === 'recording' ? ENROLL_SENTENCES : [],
-  };
 }
 
 /** Sorts as .NET's ordinal comparison does, by UTF-16 code unit. */
@@ -1330,7 +1223,7 @@ export function fieldOfError(error: string, paths: readonly string[]): string | 
 function sectionPage(error: string): string | null {
   const section = /^([a-z]+)\b/i.exec(error)?.[1];
 
-  return section === 'voice' ? 'dictation' : section === 'sessions' ? HOME : section === 'triage' ? 'triage' : section === 'alerts' ? 'display' : section === 'web' ? 'advanced' : null;
+  return section === 'voice' ? 'display' : section === 'sessions' ? HOME : section === 'triage' ? 'triage' : section === 'alerts' ? 'display' : section === 'web' ? 'advanced' : null;
 }
 
 /** The page that holds each error's field; an error with no field, or whose page the navigation does not offer, maps to null and shows on every page. */
@@ -1444,7 +1337,7 @@ function group(state: EditorState, key: string, label: string, children: NavEntr
   };
 }
 
-/** The navigation, in the order a ticket takes: its source, its playbook, the schedules that start playbooks, then voice, an optional feature. */
+/** The navigation, in the order a ticket takes: its source, its playbook, the schedules that start playbooks; then the app's own pages. */
 export function nav(state: EditorState): NavCategory[] {
   const sources = state.sourceNames;
   const sourceEntries: NavEntry[] = sources.map((name) => item(state, `source:${name}`, sourceTitle(state, name), state.config.enabled[name] === true ? undefined : 'Off'));
@@ -1479,10 +1372,6 @@ export function nav(state: EditorState): NavCategory[] {
       ],
     },
     { label: 'App', entries: [item(state, 'display', 'Alerts and display'), item(state, 'devices', 'Devices'), item(state, 'advanced', 'Advanced')] },
-    {
-      label: 'Voice',
-      entries: [item(state, 'dictation', 'Dictation')],
-    },
   ];
 }
 
@@ -1578,9 +1467,7 @@ export interface FieldView {
 export interface SectionView {
   heading: string;
   advanced: boolean;
-  block?: 'devices' | 'file' | 'enroll';
-  /** Dimmed, since the voice is off and its settings need it. */
-  dimmed: boolean;
+  block?: 'devices' | 'file';
   /** What a collapsed Advanced section holds, beside its heading. */
   summary: string;
   fields: FieldView[];
@@ -1619,8 +1506,6 @@ export interface PlaybookTable {
 }
 
 export interface PageView {
-  /** Whether the voice is off and the whole page needs it, so it says so above its dimmed settings. */
-  voiceOff?: boolean;
   newName?: NewNameView;
   table?: PlaybookTable;
   title: string;
@@ -1742,9 +1627,7 @@ export function pageView(state: EditorState): PageView {
   }
 
   const fixed = PAGES[page] ?? PAGES[HOME]!;
-  const view = settingsPage(state, fixed.title, fixed.sections(state), [], [], fixed.lede);
-
-  return fixed.needsVoice === true && voiceOff(state) && view.message === null ? { ...view, voiceOff: true } : view;
+  return settingsPage(state, fixed.title, fixed.sections(state), [], [], fixed.lede);
 }
 
 const FIX_ENTRY = 'Fix this entry in settings.json in an editor, or delete it.';
@@ -1849,7 +1732,6 @@ export function settingsPage(state: EditorState, title: string, sections: readon
     advanced: section.advanced === true,
     summary: section.summary ?? section.fields.map((field) => field.label).join(', '),
     ...(section.block === undefined ? {} : { block: section.block }),
-    dimmed: section.needsVoice === true && voiceOff(state),
     fields: section.fields.map((field) => fieldView(field, getAt(value, field.path), errors.filter((error) => fieldOfError(error, paths) === field.path))),
   }));
 
@@ -1872,5 +1754,4 @@ export function fieldView(field: Field, value: Json | undefined, errors: string[
   const selected = typeof value === 'string' ? value : (field.placeholder ?? '');
 
   return { field, text: shown, checked, selected, errors };
-}import { timeAt } from '@switchboard/core/time';
-
+}

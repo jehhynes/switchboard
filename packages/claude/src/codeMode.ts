@@ -89,8 +89,8 @@ export const LINK_PROMPT = `## Links in this terminal
 Start each relative file link target with "./", as in [filename.ts:42](./src/filename.ts#L42), so VS Code's terminal makes it clickable.`;
 
 /** The panel's sections, then Switchboard's link section and the conversation rules, appended to every Code Mode start and resume. */
-export function codeModePrompt(artifacts: string, voice = false): string {
-  return `${PANEL_PROMPT}\n\n${LINK_PROMPT}\n\n${conversationRules(artifacts, voice)}`;
+export function codeModePrompt(artifacts: string): string {
+  return `${PANEL_PROMPT}\n\n${LINK_PROMPT}\n\n${conversationRules(artifacts)}`;
 }
 
 /**
@@ -114,7 +114,6 @@ export function codeModeSettings(codeMode = true): string {
 export function codeModeStartArgs(
   action: Pick<StartAction, 'permissionMode' | 'name' | 'model' | 'contract' | 'prompt' | 'cwd' | 'workItemId'>,
   nativeSessionId: string,
-  voice = false,
   codeMode = true,
 ): string[] {
   return [
@@ -125,7 +124,7 @@ export function codeModeStartArgs(
     ...(action.name === '' ? [] : ['-n', action.name]),
     ...(action.model === null ? [] : ['--model', action.model]),
     '--append-system-prompt',
-    `${action.contract}\n\n${codeModePrompt(artifactsDir(action.cwd, action.workItemId), voice)}`,
+    `${action.contract}\n\n${codeModePrompt(artifactsDir(action.cwd, action.workItemId))}`,
     '--settings',
     codeModeSettings(codeMode),
     ...(action.prompt === '' ? [] : [action.prompt]),
@@ -143,10 +142,9 @@ export function codeModeResumeArgs(
   permissionMode: PermissionMode,
   model: string | null,
   artifacts: string,
-  voice = false,
   held: { codeMode?: boolean; contract?: string } = {},
 ): string[] {
-  const prompt = codeModePrompt(artifacts, voice);
+  const prompt = codeModePrompt(artifacts);
 
   return [
     '--resume',
@@ -389,8 +387,6 @@ export interface CodeModeRunnerDeps {
   transcriptExists?(cwd: string, nativeSessionId: string): boolean;
   /** Makes a work item's artifact folder before its session starts; `makeArtifactsDir` by default. */
   makeArtifactsDir?(dir: string): void;
-  /** Whether the conversation rules carry the dictation section (`voice.enabled`), read at each start and resume; off when left out. */
-  voice?(): boolean;
 }
 
 /** The members of a tree the table lists with the same pid and creation time, so a reused pid does not match. */
@@ -510,7 +506,7 @@ export class CodeModeRunner implements SessionRunner {
     const nativeSessionId = action.nativeSessionId ?? this.newId();
     const launchId = action.launchId ?? this.newId();
     const codeMode = action.withoutCodeMode !== true;
-    const args = codeModeStartArgs(action, nativeSessionId, this.deps.voice?.() === true, codeMode);
+    const args = codeModeStartArgs(action, nativeSessionId, codeMode);
     const spawned = await this.spawn(action.sessionId, `${action.name} ${nativeSessionId}`, args, action.cwd, launchId, artifactsDir(action.cwd, action.workItemId), codeMode);
 
     if ('error' in spawned) {
@@ -548,8 +544,8 @@ export class CodeModeRunner implements SessionRunner {
     const again = fresh !== undefined && this.deps.transcriptExists?.(session.cwd, session.nativeSessionId) === false;
     const codeMode = session.withoutCodeMode !== true;
     const args = again
-      ? codeModeStartArgs({ permissionMode, name: fresh.name, model, contract: fresh.contract, prompt: '', cwd: session.cwd, workItemId: session.workItemId }, session.nativeSessionId, this.deps.voice?.() === true, codeMode)
-      : codeModeResumeArgs(session.nativeSessionId, permissionMode, model, artifacts, this.deps.voice?.() === true, { codeMode, ...(contract === undefined ? {} : { contract }) });
+      ? codeModeStartArgs({ permissionMode, name: fresh.name, model, contract: fresh.contract, prompt: '', cwd: session.cwd, workItemId: session.workItemId }, session.nativeSessionId, codeMode)
+      : codeModeResumeArgs(session.nativeSessionId, permissionMode, model, artifacts, { codeMode, ...(contract === undefined ? {} : { contract }) });
     const spawned = await this.spawn(session.id, label, args, session.cwd, launchId, artifacts, codeMode);
 
     return 'error' in spawned ? spawned : { launchId };

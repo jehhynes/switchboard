@@ -66,7 +66,7 @@ describe('HTML from the shared renderers', () => {
 
   it('is drawn as nodes in the conversation, with message details on and off', () => {
     const items = [
-      message('m1', { origin: 'voice', pieces: [{ text: 'hi', score: 0.9, f0: 120, dropped: false }] }),
+      message('m1', { origin: 'voice' }),
       message('m2', { delivery: 'uncertain', error: 'No answer' }),
       reply('r1', { opening: 'Intro.\n\nSaid aloud.\n\n\`\`\`\ncode\n\`\`\`', primaryResponse: 'Intro.' }),
       reply('r2', { opening: 'Pick:\n- A) **x**\n- B) y' }),
@@ -81,11 +81,10 @@ describe('HTML from the shared renderers', () => {
 
   it('is drawn as nodes in the header, the composer and an open Markdown artifact', () => {
     const view = { ...newView(), picker: true };
-    const voice = { enabled: true, here: true, mic: 'hearing', error: 'Mic busy', recognizer: null };
-
     expect(markupText(renderHeader(state(), view))).toEqual([]);
-    expect(markupText(renderShared(renderMicButton({ ...voice, here: false })))).toEqual([]);
-    expect(markupText(renderShared(renderMicButton(voice)))).toEqual([]);
+    for (const mic of ['off', 'starting', 'listening'] as const) {
+      expect(markupText(renderShared(renderMicButton(mic)))).toEqual([]);
+    }
     expect(markupText(<FileBody kind="markdown" name="A" html={renderMarkdown('# A\n\n\`\`\`\ncode\n\`\`\`')} />)).toEqual([]);
   });
 });

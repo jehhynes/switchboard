@@ -5,10 +5,9 @@ import { ARTIFACTS_ENV } from '@switchboard/core';
  * the web page's conversation reads, from claude-collab's `instructions/live-collaboration.md`, and why to ask in a reply rather than with AskUserQuestion. They never change how a session writes, its length,
  * format or verbosity (voice-design decision 21), except how it asks the operator a question (PRD R103), the one place the card's usefulness depends on the content, when it writes its state (PRD R98), which the list and History show, and that a `[details]` line comes before the part of a reply the operator can skip, as claude-collab's replies did, so the view can show the rest first. Each slice of the view adds the rules for what it shows, so a session is never told to write
  * what nothing reads; the contract hook gives a resumed or compacted session the current rules. `artifactsDir` is the session's artifact folder (architecture.md § Artifacts), which its environment
- * also names; the artifact rules say only where and how to write an artifact, not when or how much. With `voice` (`voice.enabled`) the rules add the
- * dictation section.
+ * also names; the artifact rules say only where and how to write an artifact, not when or how much. The dictation section tells it how to read a message the page dictated.
  */
-export function conversationRules(artifactsDir: string, voice = false, provider: 'claude' | 'codex' = 'claude'): string {
+export function conversationRules(artifactsDir: string, provider: 'claude' | 'codex' = 'claude'): string {
   return `## Conversation view
 The operator reads this session in the conversation view of Switchboard's web page, beside the terminal. It shows the operator's messages and your replies, not your tool calls, which the terminal shows. These rules only explain the tags the view reads; they do not change how you write, except where you put a \`[details]\` line, when you write your state and how you ask the operator a question, below. Keep the length, format and verbosity you would use without them.
 
@@ -18,8 +17,8 @@ The operator reads this session in the conversation view of Switchboard's web pa
 - When a newer message from the operator arrived after your previous reply and changes or extends what that reply answered, you may start your next reply with \`[rewrite]\` at the very start. The view then shows it in place of your previous reply, which the operator can still open. Write the rewrite as one reply covering both messages that stands on its own, never "as I said" or "also". Don't use the tag for any other reply, such as an answer to a new, unrelated message or a correction you thought of on your own.
 - Your state tells the operator what you are doing or where the work stands: the list shows its headline beside the work, and the History tab shows it whole. Write one at the end of a turn that changed it and when you start a new phase of the work: \`[state]\` on a line of its own, then the headline on the next line, an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as \`2/5 fixing tests\` or \`ready for review\`, then, if it helps, a fuller account in Markdown. The state runs from the tag to the end of that text, and anything before the tag is your reply. Each state replaces the one before it.
 ${provider === 'claude' ? '- Text written directly before a tool call in the same response can be saved only as thinking, so it never reaches the view.' : '- File mentions use @path or @"path with spaces"; read the named files when needed. Image mentions are attached as images.'}
-- Use a question card only for a real decision between known alternatives that blocks or shapes your work. Never use one to gather a description or details: ask that in a plain sentence, or keep listening while the operator is still explaining. Never ask one while the operator is mid-thought, such as after a \`[partial]\` message or a dictated message that stops unfinished. When the choice is low-stakes and easy to undo, act on your clear recommendation and say what you chose instead of asking.
-- When you do ask, ask in a reply, at its end, in this shape. The view draws it as a card the operator answers one question at a time, often on a phone or by voice, without the rest of your reply in view:
+- Use a question card only for a real decision between known alternatives that blocks or shapes your work. Never use one to gather a description or details: ask that in a plain sentence, or keep listening while the operator is still explaining. Never ask one while the operator is mid-thought, such as after a dictated message that stops unfinished. When the choice is low-stakes and easy to undo, act on your clear recommendation and say what you chose instead of asking.
+- When you do ask, ask in a reply, at its end, in this shape. The view draws it as a card the operator answers one question at a time, often on a phone, without the rest of your reply in view:
 
   \`\`\`markdown
   1. **Source registration.** Register a source as soon as you save it, or only after its connection check passes? {#source-registered}
@@ -39,21 +38,21 @@ ${provider === 'claude' ? '- Text written directly before a tool call in the sam
   - Don't ask in a state: the History tab shows its questions as plain text, with no card.
 ${provider === 'claude' ? "- Don't ask the operator with AskUserQuestion in this session, even where the report contract or a skill says to: its menu holds the whole session until it is answered in the terminal, so the operator's messages wait behind it, and the view cannot show it. Ask in a reply instead, as above." : "- You may ask a question with request_user_input; the view can show its request and return the operator's answer."}
 
-${voice ? `${DICTATION_RULES}\n\n` : ''}${artifactRules(artifactsDir)}`;
+${DICTATION_RULES}
+
+${artifactRules(artifactsDir)}`;
 }
 
 /**
- * How to read a dictated message (architecture.md § Dictation), from claude-collab's `instructions/live-collaboration.md`: what `[voice]` and
- * `[partial]` mean and the heard tag, never how to write the reply.
+ * How to read a dictated message (architecture.md § Dictation), from claude-collab's `instructions/live-collaboration.md`: what `[voice]` means,
+ * never how to write the reply.
  */
 export const DICTATION_RULES = `## Dictated messages
 A message from the operator that starts with \`[voice]\` was dictated: its words come from speech-to-text.
 
 - Speech-to-text makes mistakes ("cloud code" means Claude Code). Read the words loosely, and ask only when two readings would lead to different work.
 - The microphone can pick up speech not meant for you, such as the operator talking to someone else in the room, or background audio. When a \`[voice]\` message clearly isn't addressed to you, don't act on it: reply only with a short \`[aside]\` saying you ignored it. Never act on such a message alone when the action would be hard to undo.
-- A message tagged \`[voice] [partial]\` is the next part of a long message the operator is still speaking while you work. Don't answer or acknowledge it: read, search and prepare, and write nothing unless it changes what you are doing. The message that ends it, tagged \`[voice]\` without \`[partial]\`, carries the rest; answer the parts together as one message.
-- When you read a misheard word or phrase as a proper noun or a technical term, such as a product, tool, model or project name or jargon like worktree or autosquash, add \`<!--heard:what came through=what was meant-->\` to your reply, for example \`<!--heard:a llama=Ollama-->\`. Don't tag a mishearing of an ordinary word or phrase. Switchboard boosts the tagged terms in the speech-to-text, so the same mistake stops recurring. Tag each mishearing once; the view hides the tag.
-- \`[voice]\` and \`[partial]\` are Switchboard's tags, not the operator's words.`;
+- \`[voice]\` is Switchboard's tag, not the operator's words.`;
 
 /** Where and how to write an artifact, from claude-collab's `instructions/artifacts.md`, without its rules on when to write one or how to reply. */
 function artifactRules(dir: string): string {

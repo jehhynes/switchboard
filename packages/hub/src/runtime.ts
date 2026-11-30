@@ -277,7 +277,7 @@ export class Runtime {
       instructionsDelivered: (id, hash, compactionId) => { if (deps.store.session(id) !== null) deps.store.updateSession(id, { instructionsHash: hash, instructionsCompactionId: compactionId }); },
       log: deps.log,
       created: (id, threadId) => { if (deps.store.session(id) !== null) deps.store.updateSession(id, { nativeSessionId: threadId, shortId: threadId }); },
-      instructions: action => `${action.contract}\n\n${conversationRules(artifactsDir(action.cwd, action.workItemId), this.config.settings.voice.enabled, 'codex')}`,
+      instructions: action => `${action.contract}\n\n${conversationRules(artifactsDir(action.cwd, action.workItemId), 'codex')}`,
       state: (sessionId, state, detail, limit) => { this.send({ type: 'marker', sessionId, state, detail, ...(limit === undefined ? {} : { limit }) }); },
       limitFound: (sessionId, limit) => { this.send({ type: 'limit-found', sessionId, limit }); },
       now: deps.now,
@@ -316,7 +316,6 @@ export class Runtime {
           hooks,
           holder: (start) => this.holder.find(start),
           transcriptExists: (cwd, nativeSessionId) => findTranscript(join(dirname(deps.claudeSettings), 'projects'), cwd, nativeSessionId) !== null,
-          voice: () => this.config.settings.voice.enabled,
           now: deps.now,
           sleep: deps.sleep,
           ...(deps.codeModeIdleMs === undefined ? {} : { idleMs: deps.codeModeIdleMs }),
@@ -1545,7 +1544,7 @@ export class Runtime {
       return null;
     }
 
-    const rules = (): string => conversationRules(artifactsDir(session.cwd, session.workItemId), this.config.settings.voice.enabled, session.provider);
+    const rules = (): string => conversationRules(artifactsDir(session.cwd, session.workItemId), session.provider);
 
     if (source === 'resume') {
       this.deps.log(`session ${session.id}: resumed; the session hook supplied Switchboard's conversation rules`, 'debug');

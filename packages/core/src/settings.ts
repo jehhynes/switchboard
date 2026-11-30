@@ -154,35 +154,15 @@ export interface WebSettings {
 export const REMOTE_HOST = /^(?=.{1,253}$)(?!\d+(\.\d+)*$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
 
-/** Dictation (architecture.md § Voice): machine-wide, off by default. */
+/** The `voice` section, which keeps two page settings from when it held dictation's. */
 export interface VoiceSettings {
-  /** The central voice setting: no voice process, no dictation and no voice controls while off. */
-  enabled: boolean;
   /**
    * Collapse details, the key kept from its earlier name Brief replies: show a reply's primary response first, its details folded behind Show more
    * (focused mode), but the newest reply whole until a newer one comes; off, every reply shows whole.
    */
   briefReplies: boolean;
-  /** Minutes with the focus outside every scoped window after which the voice drops its target. */
-  awayMinutes: number;
   /** The web page and system notifications play a short sound when a work item starts needing the operator (architecture.md § Needs-you alerts). */
   needsYouSound: boolean;
-  /** Minutes of silence after which capture stops even with the voice here; 0 never stops it. */
-  micIdleMinutes: number;
-  /** The end-of-message pause in milliseconds, which turn detection shortens when the words look finished. */
-  endPauseMs: number;
-  /** The capture device, a case-insensitive part of its name; null for the system default. */
-  inputDevice: string | null;
-  /** The voice check's least match score against the enrolled voiceprint, from 0 to 1 (voice-design decision 27). */
-  matchThreshold: number;
-  /** The multiple of the enrolled voice's p90 pitch below which a voiced frame counts as low. */
-  pitchLowFactor: number;
-  /** The least share of low frames a piece needs to pass the pitch check. */
-  pitchMinLowShare: number;
-  /** The room hold: after the voice check hears a voice that is not the operator's, dictated turns stay in the composer unsent for a while. */
-  roomHold: boolean;
-  /** How long the room hold lasts after the latest voice that is not the operator's, in seconds. */
-  roomHoldSeconds: number;
 }
 
 export interface Settings {
@@ -205,7 +185,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sources: {},
   schedules: {},
   alerts: { surface: 'auto' },
-  voice: { enabled: false, briefReplies: false, awayMinutes: 2, needsYouSound: true, micIdleMinutes: 10, endPauseMs: 3000, inputDevice: null, matchThreshold: 0.6, pitchLowFactor: 1.22, pitchMinLowShare: 0.2, roomHold: true, roomHoldSeconds: 60 },
+  voice: { briefReplies: false, needsYouSound: true },
   web: { port: 47616, iframeBrowser: false, remoteHosts: [], remoteLogins: [], tailscale: false, diffLayout: 'auto', diffWrap: 'auto', messageTimes: false },
 };
 
@@ -334,22 +314,6 @@ class Reader {
     return [...new Set(value.map((one: string) => one.trim().toLowerCase()))];
   }
 
-  /** A non-empty string, or null. */
-  optionalName(section: Json, key: string, path: string): string | null {
-    const value = section[key];
-
-    if (value === undefined || value === null) {
-      return null;
-    }
-
-    if (typeof value !== 'string' || value.trim() === '') {
-      this.errors.push(`${path}.${key} must be a device name or null.`);
-      return null;
-    }
-
-    return value;
-  }
-
   /** A string from a fixed list. */
   choice<T extends string>(section: Json, key: string, path: string, choices: readonly T[], fallback: T): T {
     const value = this.string(section, key, path, fallback);
@@ -399,8 +363,8 @@ class Reader {
 // alerts.surface dock case, so they become errors.
 const RETIRED_SECTIONS = ['dock'];
 const RETIRED_WEB_KEYS = ['chromePane'];
-// Settings of spoken replies, spoken alerts and personas, which were removed.
-const RETIRED_VOICE_KEYS = ['voice', 'style', 'speed', 'expressive', 'outputDevice', 'halfDuplexTailMs', 'duplex', 'personas', 'playbookPersonas', 'spokenAlerts', 'alertOn', 'alertAnswerSeconds', 'operatorName'];
+// Settings of spoken replies, spoken alerts, personas and the hub's dictation, which were removed.
+const RETIRED_VOICE_KEYS = ['voice', 'style', 'speed', 'expressive', 'outputDevice', 'halfDuplexTailMs', 'duplex', 'personas', 'playbookPersonas', 'spokenAlerts', 'alertOn', 'alertAnswerSeconds', 'operatorName', 'enabled', 'awayMinutes', 'micIdleMinutes', 'endPauseMs', 'inputDevice', 'matchThreshold', 'pitchLowFactor', 'pitchMinLowShare', 'roomHold', 'roomHoldSeconds'];
 
 /** A warning for each retired setting in a settings.json value; alerts.surface dock loads as auto. */
 export function settingsWarnings(value: unknown): string[] {
@@ -548,22 +512,12 @@ export function parseSettings(text: string): SettingsResult {
   const alerts: AlertSettings = { surface: read.choice(alertsIn['surface'] === 'dock' ? { surface: 'auto' } : alertsIn, 'surface', 'alerts', ALERT_SURFACES, defaults.alerts.surface) };
 
   const voiceIn = read.section(root, 'voice', 'voice');
-  read.unknown(voiceIn, ['enabled', ...RETIRED_VOICE_KEYS, 'briefReplies', 'expandReplies', 'awayMinutes', 'needsYouSound', 'micIdleMinutes', 'endPauseMs', 'inputDevice', 'matchThreshold', 'pitchLowFactor', 'pitchMinLowShare', 'roomHold', 'roomHoldSeconds'], 'voice');
+  read.unknown(voiceIn, [...RETIRED_VOICE_KEYS, 'briefReplies', 'expandReplies', 'needsYouSound'], 'voice');
 
   const voice: VoiceSettings = {
-    enabled: read.boolean(voiceIn, 'enabled', 'voice', defaults.voice.enabled),
     // voice.expandReplies, which Brief replies replaced, still counts as its inverse in a file with no voice.briefReplies.
     briefReplies: read.boolean(voiceIn, 'briefReplies', 'voice', !read.boolean(voiceIn, 'expandReplies', 'voice', !defaults.voice.briefReplies)),
-    awayMinutes: read.integer(voiceIn, 'awayMinutes', 'voice', defaults.voice.awayMinutes, 1, 1440),
     needsYouSound: read.boolean(voiceIn, 'needsYouSound', 'voice', defaults.voice.needsYouSound),
-    micIdleMinutes: read.integer(voiceIn, 'micIdleMinutes', 'voice', defaults.voice.micIdleMinutes, 0, 1440),
-    endPauseMs: read.integer(voiceIn, 'endPauseMs', 'voice', defaults.voice.endPauseMs, 500, 20_000),
-    inputDevice: read.optionalName(voiceIn, 'inputDevice', 'voice'),
-    matchThreshold: read.number(voiceIn, 'matchThreshold', 'voice', defaults.voice.matchThreshold, 0, 1),
-    pitchLowFactor: read.number(voiceIn, 'pitchLowFactor', 'voice', defaults.voice.pitchLowFactor, 1, 3),
-    pitchMinLowShare: read.number(voiceIn, 'pitchMinLowShare', 'voice', defaults.voice.pitchMinLowShare, 0, 1),
-    roomHold: read.boolean(voiceIn, 'roomHold', 'voice', defaults.voice.roomHold),
-    roomHoldSeconds: read.integer(voiceIn, 'roomHoldSeconds', 'voice', defaults.voice.roomHoldSeconds, 1, 3600),
   };
 
   const webIn = read.section(root, 'web', 'web');

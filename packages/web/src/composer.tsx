@@ -1,5 +1,5 @@
 // The page's frame and the composer's parts (architecture.md § Web page): the hosts each region is drawn into, the composer's box and footer,
-// its `@` and `/` lists, its voice controls and the ended session's note above it.
+// its `@` and `/` lists, its mic button and the ended session's note above it.
 import type { VNode } from 'preact';
 import type { PageState } from './model.js';
 import type { NewDraft } from './render.js';
@@ -62,10 +62,6 @@ export function renderComposer(): VNode {
           {/* The box names the list it completes from and its active option, as a combobox does; a textarea may not take that role. */}
           <textarea rows={1} aria-label="Message" aria-autocomplete="list" aria-controls="composer-list"></textarea>
         </div>
-        {/* While the box has the focus and the mic is on here: dictation joins the draft and waits for Send (architecture.md § Dictation). */}
-        <div class="composer-hint" hidden>
-          Your dictation goes into the draft — press Send
-        </div>
         <div class="composer-footer">
           <div class="composer-controls">
             <button class="composer-tool attach" type="button" title="Attach files…" aria-label="Attach files">
@@ -124,7 +120,7 @@ export function renderComposerMenu(menu: ComposerMenu, active: number): VNode {
   );
 }
 
-/** HTML of the voice controls, the mic and the context meter, drawn by the renderers in packages/conversation. */
+/** HTML of the mic button and the context meter, drawn by the renderers in packages/conversation. */
 export function renderShared(html: string): VNode {
   return <>{trusted(html)}</>;
 }

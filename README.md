@@ -38,10 +38,10 @@ Meanwhile a feature request waits for you to press Start. Once it has a plan, th
 - **Starts work on its own, when you let it.** You choose which playbooks start right after triage. Let the ones that only read, draft or commit locally start themselves, and have the ones that push, post or comment wait for your Start, or stop for your Approve before that step.
 - **One list of what needs you.** Work items fall into Ready for review, Blocked on you, In progress, Unstarted, Snoozed and Done. A failed or blocked item says why.
 - **Real sessions, never cut off.** Each Claude Code session runs in a terminal Switchboard holds, so it survives a closed browser and a hub restart. Open its console on the page at any time. A session that hits a usage limit waits for the reset and carries on, and says so if it can't.
-- **Questions as cards.** A session asks numbered questions with lettered options, and you answer them one at a time, by tap or by voice. The work item shows it's waiting on your answer.
+- **Questions as cards.** A session asks numbered questions with lettered options, and you answer them one at a time. The work item shows it's waiting on your answer.
 - **Artifacts and diffs beside the conversation.** Plans, reviews, clickable HTML mockups and demo videos that a session shares as artifacts open as tabs next to the chat, with the worktree's changes in a Changes tab and the session's live terminal in a Console tab.
 - **Your phone is a remote.** After a one-time Tailscale Serve setup and pairing, open the page on your phone and answer, approve or start work from anywhere.
-- **Talk to it.** Optional dictation: speak to a session and answer question cards out loud, recognised on your own machine.
+- **Talk to it.** Dictate into the composer with your browser's speech recognition in Chrome, Edge or Safari, then edit and send.
 - **Start without a ticket.** Start a session from a prompt in a folder you choose, and it joins the same list.
 - **Pick from a queue.** A source can have a pool of unclaimed tickets, each triaged in advance, for you to pick from.
 - **GitHub project boards.** A browser extension marks the cards Switchboard is working on with their status and playbook, and adds Snooze and Open in Switchboard.
@@ -154,7 +154,7 @@ node ~/.switchboard/hub.js web              # prints a sign-in link to the web p
 
 To try it before setting up a source, press **+** in the list's header, pick a folder and type a prompt. For tickets, put your `settings.json` in the config folder and turn the source on from its icon in the list's header. `node ~/.switchboard/hub.js autostart on` starts the hub at login and restarts it after a crash.
 
-Dictation needs local speech models; [docs/install-linux.md](docs/install-linux.md) describes them. To install the browser extension on another computer, see [docs/install-browser-extension.md](docs/install-browser-extension.md).
+To install the browser extension on another computer, see [docs/install-browser-extension.md](docs/install-browser-extension.md).
 
 ## Learn more
 

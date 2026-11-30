@@ -287,7 +287,7 @@ describe('drawing', () => {
   it('shows the time only on the first item after a day\'s divider, and the optional marks and every time only with message details on', () => {
     const at = (hour: number, minute = 0): number => new Date(2026, 10, 20, hour, minute).getTime();
     const items = [
-      message('m1', 1, { at: at(9), origin: 'voice', pieces: [{ text: 'hello there', score: 0.91, f0: 140, dropped: false }] }),
+      message('m1', 1, { at: at(9), origin: 'voice' }),
       reply('r1', 2, { at: at(9, 5) }),
       message('m2', 3, { at: at(10), delivery: 'uncertain', error: 'Check the terminal.' }),
       message('m3', 4, { at: at(11) }),
@@ -308,7 +308,7 @@ describe('drawing', () => {
     host.innerHTML = html(renderTimeline({ ...pageState(items), messageTimes: true }, newView(), at(12)));
     expect(stamps()).toEqual(['m1:9:00 AM', 'r1:9:05 AM', 'm2:10:00 AM', 'm3:11:00 AM']);
     expect(host.querySelector('li[data-id="m1"] .voice-mark')!.textContent).toBe('dictated');
-    expect(host.querySelector('li[data-id="m1"] .voice-mark')!.getAttribute('title')).toBe('Dictated in 1 piece:\nhello there · match 0.91 · 140 Hz');
+    expect(host.querySelector('li[data-id="m1"] .voice-mark')!.getAttribute('title')).toBe('Dictated');
     expect(host.querySelector('li[data-id="r1"] .meta')!.hasAttribute('title')).toBe(false);
   });
 
@@ -752,16 +752,6 @@ describe('drawing', () => {
     expect(html(renderList([listGroup('progress', [])], null, new Set()))).toBe('<p class="empty">No work items yet. They appear here when Switchboard starts one.</p>');
   });
 
-  it("puts the mic mark before the time on the voice target's row only, with its tooltip", () => {
-    const root = document.createElement('div');
-
-    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { time: { text: '2h', title: 'In queue' }, voice: { glyph: '\u{ec12}', title: 'Voice is set to this session. Mic on.' } }), listRow(2, { voice: null })])], null, new Set()));
-    expect([...root.querySelector('[data-work-item="1"] .row-head')!.children].map((child) => child.className)).toEqual(['row-title', 'codicon voice-mark', 'row-time']);
-    expect(root.querySelector('[data-work-item="1"] .voice-mark')!.getAttribute('aria-label')).toBe('Voice is set to this session. Mic on.');
-    expect(root.querySelector('[data-work-item="1"] .voice-mark')!.textContent).toBe('\u{ec12}');
-    expect(root.querySelector('[data-work-item="2"] .voice-mark')).toBeNull();
-  });
-
   it('puts the waiting questions after the title on line 1 as an icon alone, a button named by their count, on any row that has them', () => {
     const root = document.createElement('div');
 
@@ -835,18 +825,8 @@ describe('drawing', () => {
     expect(root.querySelector('button.picker .picker-session')).toBeNull();
   });
 
-  it("shows only the page's own voice state, with only the mic, off, when the voice is elsewhere", () => {
-    expect(renderMicButton(null)).toBe('');
-    expect(renderMicButton({ enabled: true, here: false, mic: 'listening', error: null, recognizer: null })).toContain('class="mic off" type="button" data-voice="mic" data-on="true" title="Mic off. Click to use voice for this session and turn the mic on."');
-    // One renderer from packages/conversation: every mic state is drawn by its own button.
+  it('draws the mic button from the shared renderer', () => {
     expect(renderMicButton).toBe(viewMicButton);
-    expect(renderMicButton({ enabled: true, here: true, mic: 'paused-by-voice', error: null })).toContain('data-on="true"');
-    // Each mic state names the actor: you dictate, and Switchboard takes dictation.
-    const mic = (patch: Partial<Parameters<typeof renderMicButton>[0] & object>): string => renderMicButton({ enabled: true, here: true, error: null, ...patch });
-    expect(mic({ mic: 'listening' })).toContain('title="Mic on: Switchboard is ready for your dictation. It sends when you pause.');
-    expect(mic({ mic: 'hearing' })).toContain('title="Mic on: Switchboard is taking dictation.');
-    expect(mic({ mic: 'listening' })).not.toMatch(/speak|duplex/i);
-    expect(mic({ mic: 'listening', roomHold: true })).toContain('Switchboard heard another voice, so your dictation waits in the composer until you send it.');
   });
 
   it('draws the spinner after the newest item while the session is in a turn, so progress and replies written mid-turn show above it', () => {

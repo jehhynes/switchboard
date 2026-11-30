@@ -3,7 +3,7 @@ import type { Comment, Link, Paste, Session, Ticket, Triage, WorkItem, WorkItemS
 import { ownPrompt } from './group.js';
 import { pathKey } from './repo.js';
 import { CONVERSATION_RETENTION, TURN_SLACK_MS, TURN_STATES } from './conversation.js';
-import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, Piece, TranscriptCheckpoint } from './conversation.js';
+import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, TranscriptCheckpoint } from './conversation.js';
 
 export const MIGRATIONS = [
   `CREATE TABLE tickets (
@@ -450,7 +450,7 @@ export const MIGRATIONS = [
   `ALTER TABLE sessions ADD COLUMN instructionsHash TEXT;`,
   `ALTER TABLE sessions ADD COLUMN instructionsCompactionId TEXT;
   CREATE INDEX IF NOT EXISTS sessionsByNativeId ON sessions (nativeSessionId);`,
-  // Dictation (architecture.md § Dictation): a message's recognised pieces, and whether it is a [partial] part of one still being spoken.
+  // Dictation's recognised pieces of a message, and whether it is a [partial] part of one still being spoken, since removed.
   `ALTER TABLE messages ADD COLUMN pieces TEXT;
   ALTER TABLE messages ADD COLUMN partial INTEGER NOT NULL DEFAULT 0;`,
   // Barge-in, since removed: the reply a dictated message spoke over, and what of its passage was heard and not.
@@ -510,7 +510,7 @@ export const MIGRATIONS = [
    ALTER TABLE sourceStates DROP COLUMN volumeLastAt;
    ALTER TABLE sourceStates DROP COLUMN volumeInterval;
    ALTER TABLE sourceStates DROP COLUMN volumeTimezone;`,
-  // Voice on a paired device (architecture.md § Remote access): allowed only from this computer, per sign-in, so revoking or pairing anew drops it.
+  // Voice on a paired device, allowed per sign-in, since removed.
   `ALTER TABLE pageSessions ADD COLUMN voice INTEGER NOT NULL DEFAULT 0;`,
   // Registered sessions (PRD R81), which resume in the terminal holder once ended, known from the register event's session insert, and a held
   // session that runs without Code Mode (architecture.md § Code Mode sessions).
@@ -614,6 +614,10 @@ export const MIGRATIONS = [
   ALTER TABLE replies DROP COLUMN saidChars;
   ALTER TABLE sessions DROP COLUMN personaId;
   ALTER TABLE sessions DROP COLUMN personaVersion;`,
+  // The hub's dictation was removed; the page dictates into its composer, so a message keeps only its voice origin.
+  `ALTER TABLE messages DROP COLUMN pieces;
+  ALTER TABLE messages DROP COLUMN partial;
+  ALTER TABLE pageSessions DROP COLUMN voice;`,
 ];
 
 /**
@@ -641,12 +645,11 @@ export interface PageDevice {
   login: string | null;
 }
 
-/** A remembered web page sign-in (architecture.md § Web page): its cookie's SHA-256, when it was made and last used, its device, and whether voice is allowed on it. */
+/** A remembered web page sign-in (architecture.md § Web page): its cookie's SHA-256, when it was made and last used, and its device. */
 export interface PageSession extends PageDevice {
   hash: string;
   createdAt: number;
   usedAt: number;
-  voice: boolean;
 }
 
 /**
@@ -1555,7 +1558,7 @@ export class Store {
   /** Adds a message to a session's conversation, outside the activity log, keeping the newest `CONVERSATION_RETENTION` items. */
   addMessage(message: Omit<ConversationMessage, 'ord'>): void {
     this.#db
-      .prepare('INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text, transcriptUuid, provisional, withdrawn, delivery, error, opId, pastedAt, launch, pieces, partial, answers) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .prepare('INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text, transcriptUuid, provisional, withdrawn, delivery, error, opId, pastedAt, launch, answers) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(
         this.#nextOrd(),
         message.id,
@@ -1572,8 +1575,6 @@ export class Store {
         message.opId,
         message.pastedAt,
         message.launch ?? null,
-        message.pieces === undefined || message.pieces.length === 0 ? null : JSON.stringify(message.pieces),
-        message.partial === true ? 1 : 0,
         message.answers == null ? null : JSON.stringify(message.answers),
       );
     this.#changed(message.sessionId);
@@ -1926,9 +1927,7 @@ export class Store {
 
   /** A remembered web page sign-in by its cookie's hash (architecture.md § Web page), or null. */
   pageSession(hash: string): PageSession | null {
-    const row = this.#db.prepare('SELECT hash, createdAt, usedAt, label, host, login, voice FROM pageSessions WHERE hash = ?').get(hash) as (Omit<PageSession, 'voice'> & { voice: number }) | undefined;
-
-    return row === undefined ? null : { ...row, voice: row.voice === 1 };
+    return (this.#db.prepare('SELECT hash, createdAt, usedAt, label, host, login FROM pageSessions WHERE hash = ?').get(hash) as PageSession | undefined) ?? null;
   }
 
   /** Every remembered sign-in, the one used last first. */
@@ -2044,14 +2043,7 @@ export class Store {
   }
 
   pageSessions(): PageSession[] {
-    const rows = this.#db.prepare('SELECT hash, createdAt, usedAt, label, host, login, voice FROM pageSessions ORDER BY usedAt DESC, createdAt DESC').all() as unknown as Array<Omit<PageSession, 'voice'> & { voice: number }>;
-
-    return rows.map((row) => ({ ...row, voice: row.voice === 1 }));
-  }
-
-  /** Allows or forbids voice on one sign-in's device (architecture.md § Remote access); false when no sign-in has the hash. */
-  setPageSessionVoice(hash: string, on: boolean): boolean {
-    return Number(this.#db.prepare('UPDATE pageSessions SET voice = ? WHERE hash = ?').run(on ? 1 : 0, hash).changes) === 1;
+    return this.#db.prepare('SELECT hash, createdAt, usedAt, label, host, login FROM pageSessions ORDER BY usedAt DESC, createdAt DESC').all() as unknown as PageSession[];
   }
 
   /** Stores a sign-in with its device, or for one already stored only the time it was last used. */
@@ -2087,23 +2079,18 @@ export class Store {
 
   #messageRows(sql: string, ...params: Array<SQLInputValue | Record<string, SQLInputValue>>): ConversationMessage[] {
     return (this.#db.prepare(sql).all(...(params as SQLInputValue[])) as unknown as Array<
-        Omit<ConversationMessage, 'provisional' | 'withdrawn' | 'pieces' | 'partial' | 'answers'> & {
+        Omit<ConversationMessage, 'provisional' | 'withdrawn' | 'answers'> & {
           seq: number;
           provisional: number;
           withdrawn: number;
-          pieces: string | null;
-          partial: number;
           answers: string | null;
         }
-      >).map(({ seq: _seq, pieces, partial, answers, ...message }) => ({
+      >).map(({ seq: _seq, answers, ...message }) => ({
       ...message,
       // Left out for a message stored without them, which is read by its text.
       ...(answers === null ? {} : { answers: JSON.parse(answers) as MessageAnswer[] }),
       provisional: message.provisional === 1,
       withdrawn: message.withdrawn === 1,
-      // Left out unless set, as on a message that holds no dictation.
-      ...(partial === 1 ? { partial: true } : {}),
-      ...(pieces === null ? {} : { pieces: JSON.parse(pieces) as Piece[] }),
     }));
   }
 

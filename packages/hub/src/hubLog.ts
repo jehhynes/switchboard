@@ -13,16 +13,9 @@ export const HUB_LOG_MAX_BYTES = 4 * 1024 * 1024;
  */
 export type LogTail = { text: string; more: boolean; limited: boolean; missing: boolean; file: string; size: number; withheld?: string; earlierWithheld?: boolean };
 
-/** The logs the page can read, each a fixed file in the Switchboard home: the hub's, the voice process's and the terminal holder's. */
-export const LOG_FILES = { hub: 'hub.log', voice: 'voice.log', holder: 'holder.log' } as const;
+/** The logs the page can read, each a fixed file in the Switchboard home: the hub's and the terminal holder's. */
+export const LOG_FILES = { hub: 'hub.log', holder: 'holder.log' } as const;
 export type LogName = keyof typeof LOG_FILES;
-
-/**
- * Written once voice.log was moved aside to voice.log.1 when a voice process of a build that keeps no spoken, heard or alert text in it started
- * (architecture.md § Hub log); until it exists the page is not given voice.log, whose older lines can hold that text.
- */
-export const VOICE_LOG_MARKER = 'voice-log.json';
-export const VOICE_LOG_WITHHELD = 'The voice log shows once the voice process restarts on this build, which keeps no spoken or heard words in it.';
 
 /**
  * Names the hub.log file (its identity) and the byte in it where the first hub of a build that keeps no draft text, spoken words or Tailscale
@@ -108,10 +101,6 @@ function cleanStart(home: string): CleanStart | null {
 
 /** Reads only the tail of one of the fixed logs; no caller-supplied path or writes. */
 export async function readLog(home: string, name: LogName, lines: number): Promise<LogTail> {
-  if (name === 'voice' && !existsSync(join(home, VOICE_LOG_MARKER))) {
-    return { text: '', more: false, limited: false, missing: true, file: '', size: 0, withheld: VOICE_LOG_WITHHELD };
-  }
-
   const start = name === 'hub' ? cleanStart(home) : null;
 
   // Without a valid marker, which lines older builds wrote is unknown, so none are given.

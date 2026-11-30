@@ -52,7 +52,6 @@ const SETTINGS_PAGES = {
   'settings-display': ['display'],
   'settings-devices': ['devices'],
   'settings-advanced': ['advanced'],
-  'settings-dictation': ['dictation'],
 };
 /** The modal sheets, each opened by OPEN's presses and checked by modalFailures: Delete's question, Snooze, an input dialog, the header's sheets. */
 // History's State reports sheet: opened from the pinned state at the latest, paged back two, and opened from a timeline entry.
@@ -86,7 +85,7 @@ const SIZES = [
   { device: 'desktop', label: '1920', orientation: 'landscape', width: 1920, height: 1080, screen: [1920, 1080], insets: { top: 0, bottom: 0, left: 0, right: 0 }, phone: false, mouse: true, views: ['tabs', 'mic-max-history', 'mic-max-changes', 'mic-max-artifact'] },
 ];
 /** Settings' views that show switches or checkboxes, so their touch targets are measured. */
-const SWITCHED = ['settings-source', 'settings-playbook', 'settings-table', 'settings-display', 'settings-devices', 'settings-advanced', 'settings-dictation'];
+const SWITCHED = ['settings-source', 'settings-playbook', 'settings-table', 'settings-display', 'settings-devices', 'settings-advanced'];
 /**
  * The mic-on views (architecture.md § Web page): the mic listening while another tab shows, where the tabs fold (`mic-`) and in a desktop's
  * maximized column (`mic-max-`), so the composer shows under the tab.
@@ -136,7 +135,7 @@ localStorage.removeItem('switchboard.tabs');
 if (view === 'attachments') localStorage.setItem('switchboard.attachments', JSON.stringify({ 1: [{ name: 'dialer-registration-log.txt', path: 'D:/w/.uploads/a.txt', image: false }, { name: 'screenshot.png', path: 'D:/w/.uploads/b.png', image: true }] })); else localStorage.removeItem('switchboard.attachments');
 sessionStorage.removeItem('switchboard.scroll');
 const now = Date.now();
-const row = (id, title, patch = {}) => ({ workItemId: id, ticketId: id, title, priority: null, time: null, ticket: 'gh ' + id, ticketNumber: String(id), sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, host: null, actions: [], main: null, pastes: [], search: '', opens: [], band: null, voice: null, history: null, ...patch });
+const row = (id, title, patch = {}) => ({ workItemId: id, ticketId: id, title, priority: null, time: null, ticket: 'gh ' + id, ticketNumber: String(id), sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, host: null, actions: [], main: null, pastes: [], search: '', opens: [], band: null, history: null, ...patch });
 // Line 3 with a state's headline (architecture.md § States): one dimmed as of the last turn, one current, so the lists are as tall as a running list.
 const state = (text, tone) => ({ text, title: null, tone });
 const remove = { label: 'Delete', action: 'delete', icon: 'trash', group: 'state', confirm: { question: 'Delete Fix it?', detail: 'It goes for good.', action: 'delete' }, input: null };
@@ -222,6 +221,8 @@ history.replaceState(null, '', location.search + (open ? (view?.endsWith('-chang
 // The tabs view's work item has more artifacts, with long titles but the newest's, than any strip here fits.
 // The mic views' work item has one long Markdown artifact.
 const mic = view?.startsWith('mic-') === true;
+// The mic views dictate with a stand-in for the browser's speech recognition, which listens once started.
+if (mic) window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { setTimeout(() => this.onstart?.(), 0); } stop() { this.onend?.(); } abort() {} };
 // The file views' work item has one file of docs/ as an external artifact, which a tag named (FILE_VIEWS).
 const fileKind = view?.startsWith('file-') ? (view.split('-')[2] ?? 'md') : null;
 const FILES = { md: { name: 'plan.md', type: 'markdown', local: 'markdown', media: null }, code: { name: 'renew.ts', type: 'file', local: 'text', media: null }, image: { name: 'shot.png', type: 'image', local: 'image', media: 'image/png' }, pdf: { name: 'spec.pdf', type: 'file', local: 'pdf', media: 'application/pdf' } };
@@ -238,7 +239,7 @@ class FakeSource {
     window.__source = this;
     // The one-time notice the hub sends after a holder restart that went well, shown as a toast.
     if (view === 'notice-toast') setTimeout(() => this.emit('notice', { notice: { id: 'holder-restarted:1', text: 'Background sessions restarted and 2 sessions resumed.', at: now } }), 120);
-    setTimeout(() => this.emit('hello', { key: 'pk', groups, header, scope, sessions: open && !loading ? [session] : [], items, more: false, state: view === 'history' || view?.startsWith('history-report') ? { id: 'st', sessionId: 's', shortId: 'a3f9', endedAt: hcase === 'ended' ? now - 60000 : null, at: now - 240000, headline: 'Fix built; two tests still failing', body: 'Rebuilt the dialer registration refresh so a lapsed SIP registration renews itself.\\n\\n- **Done:** \`RegistrationMonitor\` renews 30 s before expiry; 14 of 16 tests pass.\\n- **Next:** fix \`Reconnect_AfterLapse_RestoresInbound\` and \`Renew_DuringCall_KeepsCall\`.\\n- **Needs you:** nothing yet.', stale: hcase === 'ended' ? 'session' : hcase === 'turn' ? 'turn' : null, unread: hcase !== 'ended' && hcase !== 'turn' } : view === 'tabs' ? { id: 'st', sessionId: 's', at: now, headline: 'Built', body: 'Built.', stale: null, unread: true } : null, artifacts, unread: 0, ...(mic ? { voice: { enabled: true, here: true, mic: 'listening', error: null, recognizer: null } } : {}) }), 20);
+    setTimeout(() => this.emit('hello', { key: 'pk', groups, header, scope, sessions: open && !loading ? [session] : [], items, more: false, state: view === 'history' || view?.startsWith('history-report') ? { id: 'st', sessionId: 's', shortId: 'a3f9', endedAt: hcase === 'ended' ? now - 60000 : null, at: now - 240000, headline: 'Fix built; two tests still failing', body: 'Rebuilt the dialer registration refresh so a lapsed SIP registration renews itself.\\n\\n- **Done:** \`RegistrationMonitor\` renews 30 s before expiry; 14 of 16 tests pass.\\n- **Next:** fix \`Reconnect_AfterLapse_RestoresInbound\` and \`Renew_DuringCall_KeepsCall\`.\\n- **Needs you:** nothing yet.', stale: hcase === 'ended' ? 'session' : hcase === 'turn' ? 'turn' : null, unread: hcase !== 'ended' && hcase !== 'turn' } : view === 'tabs' ? { id: 'st', sessionId: 's', at: now, headline: 'Built', body: 'Built.', stale: null, unread: true } : null, artifacts, unread: 0, }), 20);
     // The tabs view's artifacts change after the page first shows them, so each is unread until its tab shows it.
     if (view === 'tabs') setTimeout(() => artifacts.forEach((artifact) => this.emit('artifact', { artifact: { ...artifact, updatedAt: artifact.updatedAt + 60000 } })), 120);
     // check-resize pauses the stream (window.__paused), so a resize is shown without a redraw.
@@ -288,9 +289,9 @@ const historyView = { key: 'gh 1', title: longTitle, url: 'https://github.com/o/
   { key: 'ticket', workItemId: null, title: 'Ticket', status: '', tone: null, facts: ['Assignment, pool, snoozes and worktree'], prompt: null, entries: [he('d1', 1600, { category: 'ticket', icon: 'issues', text: 'Switchboard first saw the ticket, assigned to you' })] },
 ] };
 // Settings reads a file with checkboxes on General and in the playbooks' table.
-const settingsRead = { settings: { path: 'C:/Users/someone/.switchboard/settings.json', version: 'v1', value: { sessions: { codeMode: true }, web: { tailscale: true }, sources: { github: { repo: 'o/r', logins: ['me'], repoRoot: 'D:/git/r' } }, schedules: { weekly: { playbook: 'dev:build', repoRoot: 'D:/git/r', every: 'week', day: 'mon', at: '09:00' } }, voice: { enabled: true }, playbooks: { 'dev:build': { description: 'Build it', template: 'Build.', reports: ['done', 'approval'] }, 'dev:plan': { description: 'Plan it', template: 'Plan.', autoStart: true } } }, error: null }, permissionModes: ['default', 'auto'], codexPermissionModes: ['default'], providers: ['claude', 'codex'], templateVariables: [], sourceKinds: ['github'], sourceLabels: { github: 'GitHub' }, inUse: {}, enabled: { github: true }, configDir: 'C:/Users/someone/.switchboard' };
+const settingsRead = { settings: { path: 'C:/Users/someone/.switchboard/settings.json', version: 'v1', value: { sessions: { codeMode: true }, web: { tailscale: true }, sources: { github: { repo: 'o/r', logins: ['me'], repoRoot: 'D:/git/r' } }, schedules: { weekly: { playbook: 'dev:build', repoRoot: 'D:/git/r', every: 'week', day: 'mon', at: '09:00' } }, playbooks: { 'dev:build': { description: 'Build it', template: 'Build.', reports: ['done', 'approval'] }, 'dev:plan': { description: 'Plan it', template: 'Plan.', autoStart: true } } }, error: null }, permissionModes: ['default', 'auto'], codexPermissionModes: ['default'], providers: ['claude', 'codex'], templateVariables: [], sourceKinds: ['github'], sourceLabels: { github: 'GitHub' }, inUse: {}, enabled: { github: true }, configDir: 'C:/Users/someone/.switchboard' };
 // Pair a device and Devices list more devices than the sheet shows at once, so its list scrolls, and a pairing address longer than a phone's line.
-const pairDevices = [{ id: 'a1', label: 'Windows · Edge', host: null, login: null, createdAt: now, usedAt: now, current: true }, { id: 'b2', label: 'iPhone · Safari', host: 'pc.tailnet.ts.net', login: 'someone@example.com', createdAt: now, usedAt: now, current: false, voice: true }, ...['Android · Chrome', 'iPad · Safari', 'Mac · Safari', 'Windows · Chrome', 'Linux · Firefox', 'Android · Firefox'].map((label, i) => ({ id: 'c' + i, label, host: 'some-long-computer-name.tail1234ab.ts.net', login: 'someone@example.com', createdAt: now, usedAt: now - i * 86400000, current: false }))];
+const pairDevices = [{ id: 'a1', label: 'Windows · Edge', host: null, login: null, createdAt: now, usedAt: now, current: true }, { id: 'b2', label: 'iPhone · Safari', host: 'pc.tailnet.ts.net', login: 'someone@example.com', createdAt: now, usedAt: now, current: false }, ...['Android · Chrome', 'iPad · Safari', 'Mac · Safari', 'Windows · Chrome', 'Linux · Firefox', 'Android · Firefox'].map((label, i) => ({ id: 'c' + i, label, host: 'some-long-computer-name.tail1234ab.ts.net', login: 'someone@example.com', createdAt: now, usedAt: now - i * 86400000, current: false }))];
 const pairing = { url: 'https://some-long-computer-name.tail1234ab.ts.net/page?t=' + 'a'.repeat(64), code: 'ABCD-EFGH', host: 'some-long-computer-name.tail1234ab.ts.net', expiresAt: now + 5 * 60000 };
 // The Changes views' routes: three changed files of a branch of one commit, the worktree's files, and each file's patch and sides.
 const changesList = { scopeGen: 3, base: 'b0', head: 'c1', from: 'base', to: 'worktree', commits: [{ sha: 'c1', parent: 'b0', subject: 'Renew the registration before it lapses', authored: Math.floor(now / 1000) - 600, committed: Math.floor(now / 1000) - 120 }], commitsMore: false, rows: [{ path: 'src/dialer/registration.ts', status: 'M', stages: ['committed'], additions: 30, deletions: 4, binary: false, hash: 'h1', viewed: false }, { path: 'src/dialer/monitor.ts', status: 'M', stages: ['working'], additions: 3, deletions: 1, binary: false, hash: 'h2', viewed: false }, { path: 'src/dialer/timer.ts', status: 'M', stages: ['working'], additions: 1, deletions: 0, binary: false, hash: 'h3', viewed: false }], stages: { committed: 1, staged: 0, working: 2, untracked: 0 }, shown: 3, total: 3 };
@@ -311,7 +312,7 @@ window.fetch = async (url, init) => {
   if (inPlace && String(url).endsWith('/select')) setTimeout(() => window.__source.emit('hello', { key: 'pk', groups, header, scope: { kind: 'page', key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 4, conversations: [{ workItemId: 1, title: 'Fix it', primary: true, sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }], workItemId: 1, cwd: 'D:/w', sessionId: 's' }, sessions: [session], items: [], more: false, state: null, artifacts: [], unread: 0 }), 30);
   return answer(url);
 };
-const answer = async (url) => ({ status: 200, ok: true, headers: new Headers(), json: async () => (changeRoute(String(url)) ?? (String(url).endsWith('/held-list') ? { held: heldRows } : String(url).endsWith('/page-devices') ? { devices: pairDevices } : String(url).endsWith('/page-pair') ? pairing : String(url).endsWith('/page-voice-enroll') ? { enrollment: { state: 'idle', endsAt: null, error: null, enrolledAt: '2026-10-02T10:00:00.000Z' } } : String(url).endsWith('/page-history') ? { view: historyView, categories: [{ key: 'state', label: 'States', icon: 'pulse' }, { key: 'you', label: 'You', icon: 'account' }, { key: 'session', label: 'Sessions', icon: 'terminal' }, { key: 'report', label: 'Reports', icon: 'comment' }, { key: 'triage', label: 'Triage', icon: 'filter' }, { key: 'ticket', label: 'Ticket', icon: 'issues' }] } : String(url).endsWith('/page-settings-read') ? settingsRead : String(url).endsWith('/page-settings-check') ? { errors: [] } : String(url).endsWith('/context-details') ? { details: contextDetails } : {})), text: async () => (String(url).includes('/v1/conversation/artifact/') ? (fileKind === 'code' ? codeText : planText) : '') });
+const answer = async (url) => ({ status: 200, ok: true, headers: new Headers(), json: async () => (changeRoute(String(url)) ?? (String(url).endsWith('/held-list') ? { held: heldRows } : String(url).endsWith('/page-devices') ? { devices: pairDevices } : String(url).endsWith('/page-pair') ? pairing : String(url).endsWith('/page-history') ? { view: historyView, categories: [{ key: 'state', label: 'States', icon: 'pulse' }, { key: 'you', label: 'You', icon: 'account' }, { key: 'session', label: 'Sessions', icon: 'terminal' }, { key: 'report', label: 'Reports', icon: 'comment' }, { key: 'triage', label: 'Triage', icon: 'filter' }, { key: 'ticket', label: 'Ticket', icon: 'issues' }] } : String(url).endsWith('/page-settings-read') ? settingsRead : String(url).endsWith('/page-settings-check') ? { errors: [] } : String(url).endsWith('/context-details') ? { details: contextDetails } : {})), text: async () => (String(url).includes('/v1/conversation/artifact/') ? (fileKind === 'code' ? codeText : planText) : '') });
 const matchMedia = window.matchMedia.bind(window);
 window.matchMedia = (query) => (query.includes('display-mode: standalone') ? { matches: true, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : matchMedia(query));
 </script>`;
@@ -837,6 +838,8 @@ function openTab(selector) {
 
 /** The steps that open the History tab from the Actions menu. */
 const HISTORY = ['[data-action=actions]', '.actions-menu [data-action=row-history]'];
+/** The composer's mic button while dictation is off, whose click turns it on. */
+const MIC_ON = 'button[data-voice="mic"][data-on="true"]';
 
 const OPEN = {
   // History opened as the operator asks for it, from the conversation header's Actions menu, which selects it; and opened, then closed by its close mark.
@@ -884,14 +887,15 @@ const OPEN = {
   'history-report': [...HISTORY, '.hist-now [data-action=history-report]'],
   'history-report-back': [...HISTORY, '.hist-now [data-action=history-report]', '[data-action=history-report-step][data-step="-1"]', '[data-action=history-report-step][data-step="-1"]'],
   'history-report-entry': [...HISTORY, '.hist-entry[data-entry="st-2"] [data-action=history-report]'],
-  // The mic views' tab, from the strip or from More where the strip has no room for it; the desktop's in its column, then maximized.
-  'mic-history': HISTORY,
-  'mic-changes': [openTab('[data-action="diff-tab"]')],
-  'mic-artifact': [openTab('[data-action="artifact"][data-path="chat/plan.md"]')],
-  'mic-console': [openTab('[data-tab="console"]')],
-  'mic-max-history': [...HISTORY, '.panel-max'],
-  'mic-max-changes': [openTab('[data-action="diff-tab"]'), '.panel-max'],
-  'mic-max-artifact': [openTab('[data-action="artifact"][data-path="chat/plan.md"]'), '.panel-max'],
+  // The mic views turn dictation on, then show their tab, from the strip or from More where the strip has no room for it; the desktop's in its
+  // column, then maximized.
+  'mic-history': [MIC_ON, ...HISTORY],
+  'mic-changes': [MIC_ON, openTab('[data-action="diff-tab"]')],
+  'mic-artifact': [MIC_ON, openTab('[data-action="artifact"][data-path="chat/plan.md"]')],
+  'mic-console': [MIC_ON, openTab('[data-tab="console"]')],
+  'mic-max-history': [MIC_ON, ...HISTORY, '.panel-max'],
+  'mic-max-changes': [MIC_ON, openTab('[data-action="diff-tab"]'), '.panel-max'],
+  'mic-max-artifact': [MIC_ON, openTab('[data-action="artifact"][data-path="chat/plan.md"]'), '.panel-max'],
   // The long menus (menuFailures): the open work item's Actions, the list's More actions, and a row's menu by a right click or long press on it.
   'actions-menu': ['[data-action=actions]'],
   'more-menu': ['[data-action=list-more]'],

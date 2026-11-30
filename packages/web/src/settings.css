@@ -55,7 +55,7 @@
 /* A row: the label and help on the left, the control on the right; a list or a prompt takes the row's width under its label. */
 .settings-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; padding: 9px 14px; }
 .settings-row.list, .settings-row.prompt, .settings-row.group { grid-template-columns: minmax(0, 1fr); }
-.settings-row-errors, .settings-enroll-sentences { grid-column: 1 / -1; }
+.settings-row-errors { grid-column: 1 / -1; }
 .settings-caption { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
 .settings-input { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 0; }
 .settings-row.list .settings-input, .settings-row.prompt .settings-input, .settings-row.group .settings-input { align-items: stretch; }
@@ -103,10 +103,6 @@ textarea.settings-text.prompt { font-family: var(--vscode-editor-font-family, mo
 .settings-table tbody tr:first-child td { border-top: 1px solid var(--vscode-panel-border); }
 .settings-table td { padding: 4px 5px; text-align: center; }
 .settings-table td.settings-table-name { display: flex; align-items: center; gap: 6px; }
-/* Settings that need the voice while it is off: dimmed, still editable, under a line that leads to the voice's switch. */
-.settings-card.dimmed > * { opacity: 0.55; }
-.settings-voice-off { margin: 0 0 8px; color: var(--vscode-descriptionForeground); }
-.settings-page > .settings-voice-off { margin-top: 12px; }
 .settings button.link { padding: 0; border: none; background: transparent; font: inherit; color: var(--vscode-textLink-foreground); cursor: pointer; }
 .settings button.link:hover { text-decoration: underline; }
 .settings-label { font-size: 13px; }
@@ -117,10 +113,6 @@ textarea.settings-text.prompt { font-family: var(--vscode-editor-font-family, mo
 .settings-devices { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 9px 14px; }
 .settings-devices .device-list { align-self: stretch; margin-bottom: 4px; }
 .settings-devices .pair { align-self: stretch; margin-top: 8px; }
-.settings-enroll-status { margin: 0; }
-.settings-enroll-sentences { margin-left: 12px; font-size: 14px; }
-.settings-enroll-sentences:empty { display: none; }
-.settings-enroll-sentences p { margin: 4px 0; }
 .settings-bar { flex: none; display: flex; align-items: center; gap: 12px; min-height: 52px; box-sizing: border-box; padding: 8px 16px; border-top: 1px solid var(--vscode-panel-border); background: var(--vscode-sideBar-background); }
 .settings-bar-text { flex: 1; min-width: 0; max-height: 25vh; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 4px; }
 .settings-status { color: var(--vscode-descriptionForeground); }
@@ -166,7 +158,6 @@ textarea.settings-text.prompt { font-family: var(--vscode-editor-font-family, mo
   .settings-check { min-height: 44px; }
   .settings-toggle { min-height: 44px; }
   .settings-table button.link { min-width: 32px; min-height: 32px; text-align: left; }
-  .settings-voice-off button.link { min-height: 44px; }
   .settings-table input[type="checkbox"] { width: 20px; height: 20px; margin: 0; }
   /* A checkbox's 20 px mark sits in a 44 px label, which takes the press. */
   .settings-box { min-width: 44px; min-height: 44px; }

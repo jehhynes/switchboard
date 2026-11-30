@@ -1,8 +1,9 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
 import { timeline } from '../src/model.js';
-import { DICTATION_GRACE_MS, SENT_NOTE_MS, startPage } from '../src/main.js';
+import { SENT_NOTE_MS, startPage } from '../src/main.js';
 import { drawAtOnce } from './frame.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource } from './pageFixtures.js';
+import { FakeRecognition } from './speech.js';
 
 describe('the page', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -31,6 +32,12 @@ describe('the page', () => {
     return { page, source: FakeSource.last! };
   };
   const flush = () => new Promise((resolve) => setImmediate(resolve));
+  /** Gives the page the browser's speech recognition, a stand-in a test drives. */
+  const speech = (): void => {
+    FakeRecognition.made.length = 0;
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
+    onTestFinished(() => void vi.unstubAllGlobals());
+  };
   /** Keeps work item 1's History tab open, on the Chat tab, so it is there to switch to. */
   const keepHistoryOpen = () =>
     localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'history', tab: 'conversation', artifact: null, changes: false, changesFile: null, files: [], file: null, history: true } }));
@@ -226,111 +233,86 @@ describe('the page', () => {
     page.close();
   });
 
-  it('shows the composer on every tab while the mic is on for the session shown, hiding it at once after its own Mic off and after a grace otherwise', () => {
-    vi.useFakeTimers();
-    onTestFinished(() => void vi.useRealTimers());
+  it('shows the composer on every tab while dictation is on for the session shown, and hides it as soon as dictation stops', () => {
+    speech();
     window.innerWidth = 700;
     keepHistoryOpen();
 
     const { page, source } = start();
     const composer = root.querySelector<HTMLElement>('#composer')!;
     const input = composer.querySelector('textarea')!;
-    const voice = (mic: string, patch: Record<string, unknown> = {}) => ({ voice: { enabled: true, here: true, mic, error: null, ...patch } });
+    const mic = () => composer.querySelector<HTMLElement>('button[data-voice="mic"]')!;
     const offTab = () => root.classList.contains('off-conversation');
 
-    source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [], ...voice('off') });
+    source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [] });
     root.querySelector<HTMLElement>('[data-tab="history"]')!.click();
     expect(offTab()).toBe(true);
     expect(root.classList.contains('dictating')).toBe(false);
 
-    // Every state in which the mic is on keeps the composer under the History tab, the mic button in it, and lets its box keep the focus.
-    for (const mic of ['listening', 'hearing', 'typing', 'paused-other-app', 'paused-by-voice', 'unavailable', 'starting']) {
-      source.emit('voice', voice(mic));
-      expect([mic, offTab(), root.classList.contains('dictating')]).toEqual([mic, false, true]);
-    }
-    expect(composer.querySelector('button[data-voice="mic"]')).not.toBeNull();
+    // From the click, starting and then listening, the composer stays under the History tab with its mic button, and its box keeps the focus.
+    root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
+    mic().click();
+    root.querySelector<HTMLElement>('[data-tab="history"]')!.click();
+    expect([offTab(), root.classList.contains('dictating')]).toEqual([false, true]);
+    FakeRecognition.last!.listen();
+    expect([offTab(), root.classList.contains('dictating')]).toEqual([false, true]);
+    expect(mic().classList.contains('listening')).toBe(true);
     input.focus();
-    source.emit('voice', voice('typing'));
+    source.emit('unread', { workItemId: 1, count: 1 });
     expect(document.activeElement).toBe(input);
 
-    // Mic off from its own button hides it as soon as the voice says the mic is off.
-    source.emit('voice', voice('listening'));
-    composer.querySelector<HTMLElement>('button[data-voice="mic"]')!.click();
-    expect(offTab()).toBe(false);
-    source.emit('voice', voice('off'));
+    // Stopped by its own button, it hides at once.
+    mic().click();
+    expect(FakeRecognition.last!.stopped).toBe(true);
     expect(offTab()).toBe(true);
     expect(document.activeElement).not.toBe(input);
 
-    // The mic going off by other means, as the idle timeout, keeps it DICTATION_GRACE_MS, and the mic on again meanwhile keeps it for good.
-    source.emit('voice', voice('listening'));
-    source.emit('voice', voice('idle-off'));
-    expect(offTab()).toBe(false);
-    vi.advanceTimersByTime(DICTATION_GRACE_MS - 1);
-    source.emit('voice', voice('hearing'));
-    vi.advanceTimersByTime(DICTATION_GRACE_MS);
-    expect(offTab()).toBe(false);
-    source.emit('voice', voice('off'));
-    vi.advanceTimersByTime(DICTATION_GRACE_MS - 1);
-    expect(offTab()).toBe(false);
-    vi.advanceTimersByTime(1);
+    // Ended by the browser, as after a silence, it hides at once too.
+    root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
+    mic().click();
+    root.querySelector<HTMLElement>('[data-tab="history"]')!.click();
+    FakeRecognition.last!.listen();
+    FakeRecognition.last!.end();
     expect(offTab()).toBe(true);
+
+    // A session the page can no longer talk to stops it.
+    root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
+    mic().click();
+    source.emit('session', { session: session({ state: 'ended', conversation: 'read-only', reason: 'Ended.' }) });
+    expect(FakeRecognition.last!.aborted).toBe(true);
     expect(root.classList.contains('dictating')).toBe(false);
 
-    // The voice in another window, or a session the page cannot talk to, is no mic on for this page.
-    source.emit('voice', voice('listening', { here: false }));
-    expect(offTab()).toBe(true);
-    source.emit('voice', voice('listening'));
-    expect(offTab()).toBe(false);
-    source.emit('session', { session: session({ state: 'ended', conversation: 'read-only', reason: 'Ended.' }) });
-    vi.advanceTimersByTime(DICTATION_GRACE_MS);
-    expect(offTab()).toBe(true);
-
-    // On the Chat tab nothing changes, and the wide layout keeps the composer with the conversation, marking the mic for the maximized column.
+    // The wide layout keeps the composer with the conversation, marking dictation for the maximized column.
     source.emit('session', { session: session() });
-    root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
-    expect(offTab()).toBe(false);
+    mic().click();
     resizeTo(1920);
     expect(root.classList.contains('wide')).toBe(true);
     expect(root.classList.contains('dictating')).toBe(true);
     resizeTo(1024);
     page.close();
+    expect(FakeRecognition.last!.aborted).toBe(true);
   });
 
-  it('keeps the grace after a refused Mic off, and counts a Mic on still starting only for the work item it was tapped in', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    onTestFinished(() => void vi.useRealTimers());
-    window.innerWidth = 700;
-
-    keepHistoryOpen();
-    const fetch = vi.fn(async (url: string) =>
-      (url.endsWith('/mic') ? { status: 409, ok: false, json: async () => ({ error: 'The mic did not change.' }), text: async () => '' } : { status: 200, ok: true, json: async () => ({}), text: async () => '' }) as unknown as Response,
-    );
-    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
-    const source = FakeSource.last!;
-    const voice = (mic: string) => ({ voice: { enabled: true, here: true, mic, error: null } });
-    const offTab = () => root.classList.contains('off-conversation');
+  it('stops dictation when another work item opens or the page is hidden', () => {
+    speech();
+    const { page, source } = start();
     const mic = () => root.querySelector<HTMLElement>('#composer button[data-voice="mic"]')!;
 
-    source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [], ...voice('listening') });
-    root.querySelector<HTMLElement>('[data-tab="history"]')!.click();
-    expect(offTab()).toBe(false);
-
-    // The hub refuses Mic off, so the mic stays on; the inactivity timeout later turns it off, and the grace still applies.
+    source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [reply('r1', 1)], more: false, state: null, artifacts: [] });
     mic().click();
-    await flush();
-    await flush();
-    expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('The mic did not change.');
-    source.emit('voice', voice('idle-off'));
-    expect(offTab()).toBe(false);
-    vi.advanceTimersByTime(DICTATION_GRACE_MS);
-    expect(offTab()).toBe(true);
-
-    // A Mic on tap still starting shows the composer under History; another work item, whose mic is off, does not inherit it.
-    mic().click();
-    expect(offTab()).toBe(false);
-    expect(root.classList.contains('dictating')).toBe(true);
-    source.emit('hello', { key: 'pk', groups: [], scope: { ...scope, scopeGen: 4, workItemId: 2, conversations: [{ ...scope.conversations[0]!, workItemId: 2 }] }, sessions: [session()], items: [], more: false, state: null, artifacts: [], ...voice('off') });
+    FakeRecognition.last!.listen();
+    source.emit('hello', { key: 'pk', groups: [], scope: { ...scope, scopeGen: 4, workItemId: 2, conversations: [{ ...scope.conversations[0]!, workItemId: 2 }] }, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
+    expect(FakeRecognition.last!.aborted).toBe(true);
     expect(root.classList.contains('dictating')).toBe(false);
+    expect(mic().getAttribute('data-on')).toBe('true');
+
+    mic().click();
+    const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    hidden.mockRestore();
+    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(mic().getAttribute('data-on')).toBe('true');
     page.close();
   });
 
@@ -358,10 +340,11 @@ describe('the page', () => {
     page.close();
   });
 
-  it('keeps the focus on a voice control over an unrelated stream event, and opens one header menu at a time', () => {
+  it('keeps the focus on the mic button over an unrelated stream event, and opens one header menu at a time', () => {
+    speech();
     const { page, source } = start();
 
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { actions: [{ label: 'Mark done', action: 'done', icon: 'check', group: 'state', confirm: null, input: null }] })])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [], voice: { enabled: true, here: true, mic: 'off', error: null, recognizer: null } });
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { actions: [{ label: 'Mark done', action: 'done', icon: 'check', group: 'state', confirm: null, input: null }] })])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
 
     const control = root.querySelector<HTMLElement>('.composer-mic button')!;
 
@@ -455,12 +438,11 @@ describe('the page', () => {
     page.close();
   });
 
-  it('turns the mic off when a phone\'s width leaves the conversation for the list, and not on a wide page or with the mic off (PRD R119)', async () => {
+  it("stops dictation when a phone's width leaves the conversation for the list, and not on a wide page", async () => {
+    speech();
     history.replaceState(null, '', '#');
 
     const width = window.innerWidth;
-    const voice = (mic: string) => ({ voice: { enabled: true, here: true, mic, error: null } });
-    const mics = () => posts.filter((post) => post.url.endsWith('/mic')).map((post) => post.body['on']);
     const { page, source } = start();
     const open = async (): Promise<void> => {
       root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
@@ -471,192 +453,22 @@ describe('the page', () => {
     window.innerWidth = 375;
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1)])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     await open();
-    source.emit('voice', voice('listening'));
-    root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
-    await flush();
-    expect(mics()).toEqual([false]);
-
-    // A tap still starting while the voice is on another session counts as on: Back sends Mic off after it, so dictation never runs unseen.
-    await open();
-    source.emit('voice', { voice: { enabled: true, here: false, mic: 'listening', error: null } });
     root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
+    FakeRecognition.last!.listen();
     root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
     await flush();
-    expect(mics()).toEqual([false, true, false]);
-    posts.length = 0;
-    posts.push({ url: '/mic', body: { on: false } });
+    expect(FakeRecognition.last!.aborted).toBe(true);
+    expect(root.classList.contains('dictating')).toBe(false);
 
-    // With the mic already off, Back sends nothing.
-    await open();
-    source.emit('voice', voice('off'));
-    root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
-    await flush();
-    expect(mics()).toEqual([false]);
-
-    // A wide page keeps the conversation beside the list: nothing is left.
+    // A wide page keeps the conversation beside the list: dictation goes on.
     window.innerWidth = 1440;
     await open();
-    source.emit('voice', voice('listening'));
+    root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
     root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
     await flush();
-    expect(mics()).toEqual([false]);
-    page.close();
-
-    // A paired device's page, which holds a phone's microphone, does the same, once.
-    window.innerWidth = 375;
-    posts.length = 0;
-    root = document.createElement('div');
-    document.body.replaceChildren(root);
-
-    let holdMic: Promise<void> | null = null;
-    const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
-      posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
-
-      if (url.endsWith('/mic') && holdMic !== null) {
-        await holdMic;
-      }
-
-      return { status: 200, ok: true, json: async () => (url.endsWith('/page-voice-ticket') ? { ticket: 't1' } : {}), text: async () => '' } as unknown as Response;
-    });
-    const paired = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false });
-    const phone = FakeSource.last!;
-
-    history.replaceState(null, '', '#');
-    phone.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1)])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
-    root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
-    await flush();
-    phone.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
-    phone.emit('voice', voice('listening'));
-    root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
-    await flush();
-    expect(mics()).toEqual([false]);
-
-    // A Mic on still opening when Back is tapped is not turned on afterwards: the phone's audio and socket never answer here.
-    const sockets: Array<{ onopen: (() => void) | null; onmessage: ((event: { data: string }) => void) | null }> = [];
-
-    vi.stubGlobal('AudioContext', class {
-      state = 'running';
-      destination = {};
-      onstatechange = null;
-      audioWorklet = { addModule: async () => undefined };
-      resume = async () => undefined;
-      close = async () => undefined;
-      createMediaStreamSource = () => ({ connect: () => undefined, disconnect: () => undefined });
-    });
-    vi.stubGlobal('AudioWorkletNode', class {
-      port = { postMessage: () => undefined, onmessage: null };
-      connect(): void {}
-      disconnect(): void {}
-    });
-    vi.stubGlobal('WebSocket', class {
-      binaryType = 'blob';
-      onopen: (() => void) | null = null;
-      onmessage: ((event: { data: string }) => void) | null = null;
-      constructor() {
-        sockets.push(this);
-      }
-      send(): void {}
-      close(): void {}
-    });
-    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => ({ getAudioTracks: () => [{ muted: false, readyState: 'live', stop: () => undefined }] }) } });
-    onTestFinished(() => void Reflect.deleteProperty(navigator, 'mediaDevices'));
-    onTestFinished(() => void vi.unstubAllGlobals());
-    posts.length = 0;
-    root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
-    await flush();
-    phone.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
-    phone.emit('voice', voice('off'));
-    root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
-    // Starting from the tap, while the voice socket and the microphone open.
-    expect(root.querySelector('.composer-mic .mic.starting')?.getAttribute('aria-busy')).toBe('true');
-    root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
-    await flush();
-    // The socket is welcomed only after Back.
-    sockets[0]!.onopen?.();
-    sockets[0]!.onmessage?.({ data: JSON.stringify({ type: 'welcome', at: 0 }) });
-    await flush();
-    await flush();
-    expect(sockets).toHaveLength(1);
-    expect(mics().filter((on) => on === true)).toEqual([]);
-
-    // Back while the hub has not answered Mic on yet: the page sends Mic off after that answer.
-    let answerMic!: () => void;
-
-    holdMic = new Promise((resolve) => (answerMic = resolve));
-    posts.length = 0;
-    root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
-    await flush();
-    phone.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
-    phone.emit('voice', voice('off'));
-    // The voice is already on this phone, its socket welcomed.
-    root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
-    await flush();
-    await flush();
-    expect(sockets).toHaveLength(1);
-    expect(mics()).toEqual([true]);
-    root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
-    await flush();
-    holdMic = null;
-
-    const before = mics().length;
-
-    answerMic();
-    await flush();
-    await flush();
-    // Sent after the hub answered Mic on, so it cannot arrive first and leave the mic on.
-    expect(mics().slice(before)).toEqual([false]);
-
-    // Back, then the conversation again and Mic on, while the first Mic on is still unanswered: its late answer leaves the new mic alone.
-    let answerFirst!: () => void;
-
-    holdMic = new Promise((resolve) => (answerFirst = resolve));
-    root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
-    await flush();
-    phone.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
-    phone.emit('voice', voice('off'));
-    root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
-    await flush();
-    await flush();
-    root.querySelector<HTMLElement>('.header > button.back-toggle')!.click();
-    await flush();
-    root.querySelector<HTMLElement>('[data-work-item="1"]')!.click();
-    await flush();
-    phone.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1)])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
-    phone.emit('voice', voice('off'));
-    holdMic = null;
-    root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
-    await flush();
-    await flush();
-
-    const second = mics().length;
-
-    answerFirst();
-    await flush();
-    await flush();
-    expect(mics().slice(second)).toEqual([]);
-    expect(mics().at(-1)).toBe(true);
-    // Starting until the voice view says the mic listens.
-    expect(root.querySelector('.composer-mic .mic.starting')).not.toBeNull();
-    phone.emit('voice', voice('listening'));
-    expect(root.querySelector('.composer-mic .mic.listening')).not.toBeNull();
-    await flush();
-    // The phone's steps, from the tap: its microphone, the hub's answer and the voice's confirmation.
-    expect((posts.filter((post) => post.url.endsWith('/mic-timing')).at(-1)?.body['steps'] as Array<{ step: string }>).map((one) => one.step)).toEqual(['microphone allowed', 'capture connected', 'mic on sent', 'hub answered', 'voice confirmed']);
-    root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
-    phone.emit('voice', voice('off'));
-    // A refused microphone shows on the button, and the next tap tries again.
-    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' })) } });
-    root.querySelector<HTMLElement>('.composer-mic [data-voice="mic"]')!.click();
-    await flush();
-    await flush();
-    expect(root.querySelector('.composer-mic .mic.unavailable')?.getAttribute('title')).toBe('The mic did not start: Microphone access was not allowed on this device. Click to try again.');
-    expect(root.querySelector('.composer-mic [data-voice="mic"]')?.getAttribute('data-on')).toBe('true');
-    // The failure belongs to its conversation: another one's mic shows the hub's state.
-    phone.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: { ...scope, workItemId: 2 }, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
-    phone.emit('voice', voice('off'));
-    expect(root.querySelector('.composer-mic .mic.unavailable')).toBeNull();
+    expect(FakeRecognition.last!.aborted).toBe(false);
     window.innerWidth = width;
-    paired.close();
+    page.close();
   });
 
 });

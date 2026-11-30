@@ -1,17 +1,17 @@
 import type { LogLevel } from '@switchboard/core';
 import { plainError, RepeatedLog, seconds } from '@switchboard/core';
 import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switchboard/core';
-import type { ConversationMessage, ConversationReply, ConversationState, Piece, Provider, Session, Store } from '@switchboard/core';
+import type { ConversationMessage, ConversationReply, ConversationState, Provider, Session, Store } from '@switchboard/core';
 import { artifactsDir, backgroundCounts, PERMISSION_PROMPT, resumesHeld, START_PROMPT, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts, ViewSettings } from '@switchboard/core';
-import { ArtifactFolder, realInside, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, MAX_MESSAGE_CHARS, NotWritten, answerMessage, cardSteps, cardUtterance, currentStep, draftAnswers, messageTags, moveStep, pasteText, picked, pickLetter, questionKey, resolveAnswers, setComment, SLUG } from '@switchboard/conversation';
+import { ArtifactFolder, realInside, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, MAX_MESSAGE_CHARS, NotWritten, answerMessage, cardSteps, currentStep, messageTags, pasteText, questionKey, resolveAnswers, SLUG } from '@switchboard/conversation';
 import type { UsageWindow } from '@switchboard/conversation';
-import type { CardDraft, CarriedQuestion, LedgerCard, LedgerQuestion, QuestionLedger } from '@switchboard/conversation';
+import type { CardDraft, CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
 import type { MessageAnswer } from '@switchboard/core';
 import { carriedCards, dismissedAt, questionIndex, questionsSince } from './questions.js';
 import { promptKeyData, readPrompt, screenRows, stepsText, TYPING_PAUSE_MS } from '@switchboard/conversation';
 import type { QuestionsView } from '@switchboard/protocol';
-import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationChange, HeardTag, InputOutcome, InputSteps, PromptKey, ScreenPrompt, SlashCommand } from '@switchboard/conversation';
+import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationChange, InputOutcome, InputSteps, PromptKey, ScreenPrompt, SlashCommand } from '@switchboard/conversation';
 import { SESSION_ENDED, SESSION_RELAUNCHED } from './runtime.js';
 import { artifactFile, artifactMime, findFiles, MAX_INPUT_CHARS } from './page.js';
 import { LOCAL_RAW_MAX_BYTES, localTarget } from './localFiles.js';
@@ -24,7 +24,6 @@ import { CATEGORIES, historyView } from './history.js';
 import type { PageActionExtra, PageFile, PageHeader, PageListGroup, PageRow } from './page.js';
 import { GONE_ITEM, NOT_IN_SESSION, outOfScope, PAGE_GONE } from './windows.js';
 import type { ConversationRef, WindowScope, WindowScopes } from './windows.js';
-import type { VoiceView } from './voice.js';
 import { ClaudeConversationAdapter } from './claudeConversation.js';
 import { SessionTitles } from './sessionTitles.js';
 import type { ConversationAdapter, ConversationChanged, DeliveryOutcome, NativeRequest } from './conversationAdapter.js';
@@ -292,8 +291,8 @@ export interface ConversationServiceDeps {
   providerTitle?(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
   /** Resumes an ended Codex app-server session before a message typed to it is sent (PRD R107); why not, or null. */
   resume?(sessionId: string): Promise<string | null>;
-  /** Dictation (architecture.md § Voice); without it no window has voice. */
-  voice?: ConversationVoice;
+  /** The settings the view and the web page read, which a `hello` carries; without it a `hello` carries none. */
+  viewSettings?(): ViewSettings;
   /** The web page's list, in the list view's groups (architecture.md § Web page); without it a page lists nothing. */
   pageList?(): PageListGroup[];
   /** The web page's list header: the configured sources (architecture.md § Web page). */
@@ -318,7 +317,7 @@ export interface ConversationServiceDeps {
   rememberFolder?(folder: string): void;
   /** The Done rows from `since` up to the Done list whose search text holds every word of `text`: the list's search further back (PRD R63). */
   searchDone?(text: string, since: number): { rows: PageRow[]; more: boolean };
-  /** A page's focus changed: a focused, visible page counts as a focused window for the voice; `notify`, when sent, whether it may show notifications. */
+  /** A page's focus changed, which picks the page that raises needs-you alerts; `notify`, when sent, whether it may show notifications. */
   pageFocused?(key: string, focused: boolean, notify?: boolean): void;
   /**
    * Runs one of the page's row actions (`PAGE_ACTIONS`) on a work item, after checking that its list row still offers it: why not, or null
@@ -357,39 +356,8 @@ export interface ConversationServiceDeps {
 /** How long the hub gathers a session's changes before it sends its windows the questions again. */
 export const QUESTIONS_SETTLE_MS = 40;
 
-/** What the conversation layer asks of the hub's voice (`VoiceControl`). */
-export interface ConversationVoice {
-  /** A window's voice state for its `hello`; later changes come as `voice` events. */
-  shown(key: string): VoiceView;
-  /** The settings the view and the web page read. */
-  settings(): ViewSettings;
-  /** A reply was added or changed, which the turn model may read as the session's latest. */
-  replyChanged(reply: ConversationReply): void;
-  /** A window's selection or a session changed, which can change the voice's targets. */
-  update(): void;
-  /** The window selected another conversation: while it has the focus, the voice moves there at once (voice-design § 2.3). */
-  selected(key: string): void;
-  /**
-   * Takes the window's draft as it is sent: the pieces of the dictation its text holds, up to the piece numbered `heard` (architecture.md
-   * § Dictation), or null for a text with none. `seq` orders it after the window's `composer` updates.
-   */
-  take?(key: string, sessionId: string, heard?: number, seq?: number): Piece[] | null;
-  /** A reply's heard tags, for the glossary. */
-  heard?(tags: HeardTag[]): void;
-  /** A dictated message settled, for the fragments log. */
-  delivered?(message: ConversationMessage): void;
-  /** The voice's steps of a dictated message, for its timing line, taken once; null for a message turn detection did not end. */
-  timing?(messageId: string): string | null;
-  /** The mic command: why it was refused, or null. */
-  mic?(key: string, on: boolean): string | null;
-  micTiming?(key: string, steps: Array<{ step: string; ms: number }>, outcome: string): void;
-  /** The composer command: the window's composer gained or lost the focus, or its draft changed; a null `draft` leaves the draft. */
-  composer?(key: string, focused: boolean, draft: string | null, listen?: boolean, seq?: number, heard?: number): void;
-}
-
 /** The most IDs one `seen` command marks. */
 export const SEEN_MAX_IDS = 200;
-/** The most steps a page's Mic on timing names, and the longest a step may take, since a start that long has failed. */
 /** A sent message slower than this, from its queueing to its outcome, gets a warning in the hub log. */
 export const SLOW_SEND_MS = 3_000;
 
@@ -411,8 +379,6 @@ export function sentLine(steps: InputSteps, now: number): { line: string; level:
 
   return { line: `message sent in ${seconds(total)}`, level: 'debug' };
 }
-export const MIC_TIMING_STEPS = 12;
-export const MIC_TIMING_MAX_MS = 120_000;
 
 type Send = (type: string, payload: Record<string, unknown>) => void;
 
@@ -643,11 +609,6 @@ export class ConversationService {
       return;
     }
 
-    if (change.type === 'heard') {
-      this.deps.voice?.heard?.(change.heard);
-      return;
-    }
-
     if (change.type === 'artifacts') {
       this.#tagged(sessionId, change.artifacts);
       return;
@@ -668,10 +629,6 @@ export class ConversationService {
       this.#send(key, change.type, change.type === 'message' ? { message: item, ...extra } : { reply: item, ...extra });
     }
 
-    if (change.type === 'reply') {
-      this.deps.voice?.replyChanged(change.reply);
-    }
-
     // A new message can push an unread reply past the retention limit, so every change counts again.
     this.#unreadChanged(sessionId);
 
@@ -682,7 +639,7 @@ export class ConversationService {
 
   // ---- Questions (PRD R103) ----
 
-  /** Each session's card drafts by card key, kept for every window, page and the voice (design § 5.2). */
+  /** Each session's card drafts by card key, kept for every window and page (design § 5.2). */
   readonly #drafts = new Map<string, Map<string, CardDraft>>();
   /** The card a session's operator last worked in, whose current question a lone typed or spoken letter answers. */
   readonly #lastCard = new Map<string, string>();
@@ -976,138 +933,6 @@ export class ConversationService {
     return { text, answers, dismissals: dismissals.map(({ one }) => ({ replyId: one.replyId, slug: one.slug })) };
   }
 
-  /**
-   * Sends a card's draft as its answer message, as dictation does after the last answer (design § 7): a `[voice] [answers]` message. The
-   * message, or why not.
-   */
-  sendCard(sessionId: string, card: string, key: string | null): { message: ConversationMessage } | { refused: string } {
-    const session = this.deps.store.session(sessionId);
-
-    if (session === null) {
-      return { refused: SESSION_ENDED };
-    }
-
-    const view = this.#view(session, true, this.deps.hooks());
-
-    if (view.conversation !== 'full') {
-      return { refused: view.reason ?? SESSION_ENDED };
-    }
-
-    const asked = this.ledger(sessionId).cards.get(card);
-    const given = asked === undefined ? [] : draftAnswers(asked, this.drafts(sessionId).get(card)).map(({ one, pick }) => ({ card, slug: one.question.slug, letters: pick.letters, other: pick.other ?? '' }));
-    const written = this.#answerText(sessionId, given, 'voice');
-
-    if ('refused' in written) {
-      return written;
-    }
-
-    const message = this.#type(session, key, session.launchId ?? null, written.text, { opId: `card-${this.deps.newId()}`, command: false, pieces: null, partial: false, answers: written.answers, voiced: true });
-
-    if (written.dismissals.length > 0) {
-      this.deps.store.reportDismissals(session.id, written.dismissals, message.id);
-    }
-
-    return { message };
-  }
-
-  /**
-   * A whole utterance applied to the session's open card when it is a card command (design § 7): a letter, an ordinal, "the recommended one",
-   * "comment, …" (or "other, …"), "back", "next" or "send". A single-choice pick or a comment moves on to the next unanswered question; once every
-   * question of the card's batch has an answer, a comment or "send" sends them as a `[voice] [answers]` message, and a pick waits for either, so a
-   * comment can still follow it. True when it changed the card; false for dictation, as for a letter the question does not offer, a comment with
-   * no words or "send" with nothing picked, which then go to the session as words.
-   */
-  cardUtterance(key: string, sessionId: string, text: string): boolean {
-    const command = cardUtterance(text);
-
-    if (command === null) {
-      return false;
-    }
-
-    const ledger = this.ledger(sessionId);
-    const current = this.currentQuestion(sessionId, ledger);
-    const card = current === null ? undefined : ledger.cards.get(current.card);
-
-    if (current === null || card === undefined) {
-      return false;
-    }
-
-    const drafts = this.drafts(sessionId);
-    const steps = cardSteps(card);
-    const step = currentStep(card, drafts.get(card.key))!;
-    const save = (draft: CardDraft): void => {
-      drafts.set(card.key, draft);
-      this.#lastCard.set(sessionId, card.key);
-      this.questionsChangedNow(sessionId);
-    };
-    // A card command that cannot apply is still a card command: the page says why, and nothing goes to the session.
-    const refuse = (text: string): true => {
-      const at = this.deps.now();
-
-      this.notify(key, 'notice', { notice: { id: `card-${at}`, text, at } });
-      return true;
-    };
-    const send = (): true => {
-      const sent = this.sendCard(sessionId, card.key, key);
-
-      if ('refused' in sent) {
-        this.deps.log(`session ${sessionId}: dictated answers not sent: ${sent.refused}`, 'warn');
-        refuse(`Answers not sent: ${sent.refused}`);
-      }
-
-      return true;
-    };
-    const options = step.question.options;
-    const letter = command.type === 'pick' ? command.letter : command.type === 'pick-index' ? options[command.index]?.letter : command.type === 'recommended' ? options.find((option) => option.recommended)?.letter : undefined;
-
-    switch (command.type) {
-      case 'back':
-      case 'next':
-        save(moveStep(card, drafts.get(card.key), command.type));
-        return true;
-      case 'send':
-        return draftAnswers(card, drafts.get(card.key)).length === 0 ? refuse('Nothing to send yet. Pick an answer first.') : send();
-      case 'comment': {
-        if (command.text === '') {
-          return refuse('Say Comment and then your words.');
-        }
-
-        // The comment joins any option picked before it, as on the card.
-        const draft = setComment(card, drafts.get(card.key), step.question.slug, command.text);
-
-        save(draft);
-        return step.question.multi ? true : this.#afterVoicePick(card, draft, steps, step, save, send);
-      }
-      default: {
-        if (letter === undefined || !options.some((option) => option.letter === letter)) {
-          return refuse(command.type === 'recommended' ? 'No option is recommended.' : 'There is no such option.');
-        }
-
-        // A spoken letter picks it, never drops it, so saying it again keeps the answer.
-        const draft = pickLetter(card, drafts.get(card.key), step.question.slug, letter, false);
-
-        save(draft);
-        return step.question.multi ? true : this.#afterVoicePick(card, draft, steps, step, save, send, false);
-      }
-    }
-  }
-
-  /**
-   * After a dictated answer: moves to the next question without one; once every question of its batch has one, sends the card after a comment,
-   * but after a pick (`sendNow` false) waits for "send" or a comment, which could not be added once sent.
-   */
-  #afterVoicePick(card: LedgerCard, draft: CardDraft, steps: LedgerQuestion[], step: LedgerQuestion, save: (draft: CardDraft) => void, send: () => true, sendNow = true): true {
-    const after = steps.slice(steps.indexOf(step) + 1).concat(steps.slice(0, steps.indexOf(step)));
-    const next = after.find((one) => !picked(draft.picks[one.question.slug]));
-
-    if (next === undefined) {
-      return sendNow ? send() : true;
-    }
-
-    save(moveStep(card, draft, next.question.slug));
-    return true;
-  }
-
   /** What a typed or dictated message answers, against the questions open now; empty when it answers none. */
   #resolveTyped(sessionId: string, text: string, via: MessageAnswer['via']): MessageAnswer[] {
     const ledger = this.ledger(sessionId);
@@ -1202,7 +1027,7 @@ export class ConversationService {
     return { groups: this.pageList(), ...(header === undefined ? {} : { header }) };
   }
 
-  /** Sends each page its list when it or its header changed, as after the voice changed a row's mark or a note. */
+  /** Sends each page its list when it or its header changed. */
   pageListChanged(): void {
     this.#listChanged();
   }
@@ -1722,7 +1547,7 @@ export class ConversationService {
   }
 
   /**
-   * `page-focus {window, focused, notify?}`: a page's focus and visibility, for the voice, and whether the browser lets it show notifications, for
+   * `page-focus {window, focused, notify?}`: a page's focus and visibility, and whether the browser lets it show notifications, for
    * needs-you alerts (architecture.md § Web page); 403 for a key that is not a page's.
    */
   pageFocus(body: Record<string, unknown>): { status: number; body: unknown } {
@@ -1950,7 +1775,7 @@ export class ConversationService {
     return [...this.#streams.keys()].filter((key) => this.deps.windows.isPage(key));
   }
 
-  /** Sends an event to a window's conversation streams, as the voice's `voice` and `settings`. */
+  /** Sends an event to a window's conversation streams, such as `settings`. */
   notify(key: string, type: string, payload: Record<string, unknown>): void {
     this.#send(key, type, payload);
   }
@@ -2034,7 +1859,7 @@ export class ConversationService {
     if (scope === null) {
       this.#stateShown.delete(key);
       this.#conversationsShown.delete(key);
-      return { protocol: CONVERSATION_PROTOCOL, scope: null, sessions: [], items: [], more: false, state: null, unread: 0, artifactsDir: null, artifacts: [], ...this.#voiceHello(key), ...pageHello };
+      return { protocol: CONVERSATION_PROTOCOL, scope: null, sessions: [], items: [], more: false, state: null, unread: 0, artifactsDir: null, artifacts: [], ...this.#settingsHello(), ...pageHello };
     }
 
     const current = scope.sessionId === null ? null : this.deps.store.session(scope.sessionId);
@@ -2072,7 +1897,7 @@ export class ConversationService {
       // The artifact folder's files, then the work item's external artifacts.
       artifacts: [...(folder?.list() ?? []), ...(this.deps.windows.isPage(key) && scope.workItemId !== null ? (this.#external.get(scope.workItemId)?.list() ?? []) : [])].sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path)),
       questions: scope.sessionId === null ? null : this.#questionsHello(key, scope.sessionId),
-      ...this.#voiceHello(key),
+      ...this.#settingsHello(),
       ...pageHello,
       // A page's tabs for its work item, kept for every device (architecture.md § Web page).
       ...(this.deps.windows.isPage(key) && scope.workItemId !== null ? { tabs: this.deps.store.pageTabs(scope.workItemId), openOn: openOnPref(this.deps.store.pagePref('openOn')) } : {}),
@@ -2340,11 +2165,11 @@ export class ConversationService {
     return { key, ...event };
   }
 
-  /** The voice state and the settings the view reads, which a `hello` carries with voice (architecture.md § Voice). */
-  #voiceHello(key: string): Record<string, unknown> {
-    const voice = this.deps.voice;
+  /** The settings the view reads, which a `hello` carries. */
+  #settingsHello(): Record<string, unknown> {
+    const settings = this.deps.viewSettings?.();
 
-    return voice === undefined ? {} : { voice: voice.shown(key), settings: voice.settings() };
+    return settings === undefined ? {} : { settings };
   }
 
   /**
@@ -2494,7 +2319,6 @@ export class ConversationService {
 
     if (keys.length > 0) {
       this.#followArtifacts();
-      this.deps.voice?.update();
     }
   }
 
@@ -2511,7 +2335,6 @@ export class ConversationService {
     // A state reported with `report stage`, or a turn or session that ended, which makes the state shown old.
     this.#stateChanged(this.#streams.keys());
     this.conversationsChanged();
-    this.deps.voice?.update();
   }
 
   /** The session a window shows, as it is sent: an earlier session the page chose is read-only, with no request to answer. */
@@ -2555,13 +2378,13 @@ export class ConversationService {
    * list without the escape that keeps every other message a message; it must be one line that starts with `/name`.
    */
   send(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, scopeGen, opId, sessionId, launch, command, answers, heard, composerSeq } = body;
+    const { window, scopeGen, opId, sessionId, launch, command, answers, dictated } = body;
     const given = answers === undefined ? null : parseAnswers(answers);
     // A card's Send posts its answers, whose text the hub writes (`answerMessage`).
     const text = given === null ? body['text'] : '';
 
-    if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof opId !== 'string' || opId === '' || opId.length > 200 || typeof sessionId !== 'string' || !(launch === null || typeof launch === 'string') || typeof text !== 'string' || !(command === undefined || typeof command === 'boolean') || (answers !== undefined && (given === null || command === true)) || !isCount(heard) || !isCount(composerSeq)) {
-      return { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, heard?, composerSeq?}.' } };
+    if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof opId !== 'string' || opId === '' || opId.length > 200 || typeof sessionId !== 'string' || !(launch === null || typeof launch === 'string') || typeof text !== 'string' || !(command === undefined || typeof command === 'boolean') || (answers !== undefined && (given === null || command === true)) || !(dictated === undefined || typeof dictated === 'boolean')) {
+      return { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.' } };
     }
 
     const scope = this.deps.windows.scope(window);
@@ -2630,7 +2453,7 @@ export class ConversationService {
         return { status: 409, body: { error: written.refused } };
       }
 
-      const message = this.#type(session, window, launch, written.text, { opId, command: false, pieces: null, partial: false, answers: written.answers });
+      const message = this.#type(session, window, launch, written.text, { opId, command: false, answers: written.answers });
 
       if (written.dismissals.length > 0) {
         this.deps.store.reportDismissals(session.id, written.dismissals, message.id);
@@ -2639,11 +2462,8 @@ export class ConversationService {
       return { status: 200, body: { message: itemView({ type: 'message', ...message }) } };
     }
 
-    // Sending takes the draft in the same step, so no composer update the page posted around it can drop its dictation (architecture.md §
-    // Dictation). A draft that holds dictation goes as a [voice] message with its pieces, however it was sent; a command never.
-    const taken = this.deps.voice?.take?.(window, session.id, heard as number | undefined, composerSeq as number | undefined) ?? null;
-    const pieces = command === true ? null : taken;
-    const message = this.#type(session, window, launch, text, { opId, command: command === true, pieces, partial: false });
+    // A draft the page dictated into goes as a [voice] message (architecture.md § Dictation); a command never.
+    const message = this.#type(session, window, launch, text, { opId, command: command === true, dictated: command !== true && dictated === true });
 
     return { status: 200, body: { message: itemView({ type: 'message', ...message }) } };
   }
@@ -2672,32 +2492,31 @@ export class ConversationService {
     }
 
     // `guard` is checked again just before the typing, as the session's queue may hold it until the limit no longer applies.
-    this.#type(session, null, session.launchId ?? null, text, { opId: `limit-${this.deps.newId()}`, command: false, pieces: null, partial: false, guard });
+    this.#type(session, null, session.launchId ?? null, text, { opId: `limit-${this.deps.newId()}`, command: false, guard });
 
     return null;
   }
 
   /**
-   * Stores a message `open` and queues its typing in the session's input, with `[voice]` or `[voice] [partial]` before dictation (architecture.md
-   * § Dictation).
+   * Stores a message `open` and queues its typing in the session's input, with `[voice]` before a dictated one (architecture.md § Dictation).
    */
   #type(
     session: Session,
     window: string | null,
     launch: string | null,
     text: string,
-    options: { opId: string; command: boolean; pieces: Piece[] | null; partial: boolean; auto?: boolean; guard?: () => string | null; answers?: MessageAnswer[]; voiced?: boolean },
+    options: { opId: string; command: boolean; dictated?: boolean; guard?: () => string | null; answers?: MessageAnswer[] },
   ): ConversationMessage {
     const sessionId = session.id;
-    const dictated = options.voiced === true ? 'voice' : options.pieces === null ? null : options.partial ? 'partial' : 'voice';
-    // What it answers, resolved once now against the questions open (design § 4); a command, a [partial] part or the hub's own message none.
-    const answers = options.answers ?? (options.command || options.partial || options.auto === true || window === null ? [] : this.#resolveTyped(sessionId, text, options.pieces === null ? 'typed' : 'voice'));
+    const dictated = options.dictated === true;
+    // What it answers, resolved once now against the questions open (design § 4); a command or the hub's own message none.
+    const answers = options.answers ?? (options.command || window === null ? [] : this.#resolveTyped(sessionId, text, dictated ? 'voice' : 'typed'));
     const added: Omit<ConversationMessage, 'ord'> = {
       id: `m-${this.deps.newId()}`,
       sessionId,
       workItemId: session.workItemId,
       at: this.deps.now(),
-      origin: dictated === null ? 'typed' : 'voice',
+      origin: dictated ? 'voice' : 'typed',
       text,
       // Not in the transcript until Claude receives it, so it waits after the items that are (`inTranscript`).
       transcriptUuid: null,
@@ -2708,22 +2527,14 @@ export class ConversationService {
       opId: options.opId,
       pastedAt: null,
       launch,
-      ...(options.pieces === null ? {} : { pieces: options.pieces }),
-      ...(options.partial ? { partial: true } : {}),
       answers,
     };
-    const typed = dictated !== null ? `${messageTags(dictated)}${session.codeMode === true ? pasteText(text) : text}` : text;
+    const typed = dictated ? `${messageTags(true)}${session.codeMode === true ? pasteText(text) : text}` : text;
 
     this.deps.store.addMessage(added);
-    // A message dictated into a terminal has no window waiting on it.
     if (window !== null) {
       this.#senders.set(added.id, window);
     }
-
-    if (options.auto === true) {
-      this.#dictated.add(added.id);
-    }
-
 
     const message = this.deps.store.message(added.id)!;
 
@@ -2758,42 +2569,6 @@ export class ConversationService {
   }
 
   /**
-   * Dictated text the voice sends into the window's selected conversation's current session (architecture.md § Dictation): a spoken turn's end
-   * as a `[voice]` message, or a `[partial]` part of one still being spoken. Refused, before anything is stored, for a session the window no longer shows, one that cannot
-   * take a message or a holder that cannot type; the window then gets a `message` event with delivery `refused` and why, and its draft keeps
-   * the text.
-   */
-  dictate(key: string, sessionId: string, text: string, pieces: Piece[], partial: boolean): { message: ConversationMessage } | { refused: string } {
-    const scope = this.deps.windows.scope(key);
-    const session = this.deps.store.session(sessionId);
-    const view = session === null ? null : this.#view(session, true, this.deps.hooks());
-    const refused =
-      scope === null || scope.sessionId !== sessionId || session === null || view === null
-        ? "The voice's session is no longer this window's."
-        : scope.earlier === true
-          ? EARLIER_SESSION
-          : view.conversation !== 'full'
-          ? (view.reason ?? SESSION_ENDED)
-          : text.length > MAX_MESSAGE_CHARS
-            ? `The message is longer than ${MAX_MESSAGE_CHARS.toLocaleString('en-US')} characters.`
-            : session!.state === 'ended'
-              ? null
-              : (this.#adapter(session!)?.cannotSend(session!) ?? null);
-
-    if (refused !== null || session === null) {
-      const why = refused ?? SESSION_ENDED;
-      const at = this.deps.now();
-
-      this.#send(key, 'message', {
-        message: { type: 'message', id: `refused-${this.deps.newId()}`, sessionId, workItemId: session?.workItemId ?? null, at, ord: 0, origin: 'voice', text, provisional: false, withdrawn: false, delivery: 'refused', error: why, pieces, ...(partial ? { partial: true } : {}) },
-      });
-      return { refused: why };
-    }
-
-    return { message: this.#type(session, key, session.launchId ?? null, text, { opId: `voice-${this.deps.newId()}`, command: false, pieces, partial, auto: true }) };
-  }
-
-  /**
    * Why a message for this session and launch can no longer be typed; null while it can.
    */
   #check(sessionId: string, launch: string | null): string | null {
@@ -2814,9 +2589,6 @@ export class ConversationService {
    * A typed message's outcome; a message its transcript entry already confirmed stays sent. `giveBack` asks every window showing the session to
    * put a message that was not sent back in its composer, for one whose sender this hub does not know.
    */
-  /** The messages the voice sent itself, which no composer is waiting on. */
-  readonly #dictated = new Set<string>();
-
   #delivered(id: string, outcome: DeliveryOutcome, giveBack = false): void {
     if (this.#closed) return;
     const message = this.deps.store.message(id);
@@ -2824,17 +2596,14 @@ export class ConversationService {
     const sender = this.#senders.get(id);
 
     this.#senders.delete(id);
-    // A message the voice sent itself has no composer waiting on it, so one not sent returns its text to the draft of every window showing it.
-    giveBack ||= this.#dictated.delete(id);
     this.#logTiming(id, message, outcome);
 
     if (message === null) {
       return;
     }
 
-    // The transcript confirmed it before its typing ended; the fragments log still gets its delivery.
+    // The transcript confirmed it before its typing ended.
     if (message.delivery === 'sent') {
-      this.deps.voice?.delivered?.(message);
       return;
     }
 
@@ -2862,7 +2631,6 @@ export class ConversationService {
       }
 
       this.#changed(message.sessionId, { type: 'message', message: gone }, sender, giveBack ? { giveBack: true } : {});
-      this.deps.voice?.delivered?.(gone);
       return;
     }
 
@@ -2875,7 +2643,6 @@ export class ConversationService {
     // A sent message waits for its provider confirmation.
     this.deps.store.updateMessage(id, { delivery: 'sent', error: null });
     this.#changed(message.sessionId, { type: 'message', message: this.deps.store.message(id)! });
-    this.deps.voice?.delivered?.(this.deps.store.message(id)!);
   }
 
   /** Each typed message's input steps, from its typing's end until its outcome is logged. */
@@ -2883,12 +2650,10 @@ export class ConversationService {
   readonly #repeated = new RepeatedLog((line, level) => this.deps.log(line, level), () => this.deps.now());
 
   /**
-   * One hub log line per typed message with the duration of each step (architecture.md § Typing a message): the voice's, for a dictated message,
-   * then the input transaction's.
+   * One hub log line per typed message with the duration of each step of its input transaction (architecture.md § Typing a message).
    */
   #logTiming(id: string, message: ConversationMessage | null, outcome: DeliveryOutcome): void {
     const steps = this.#steps.get(id);
-    const voice = this.deps.voice?.timing?.(id) ?? null;
 
     this.#steps.delete(id);
 
@@ -2905,7 +2670,7 @@ export class ConversationService {
       this.deps.log(`${session}: ${sent.line}`, sent.level);
     }
 
-    this.deps.log(`${session}: message ${id} ${message.delivery === 'sent' ? 'sent' : outcome.delivery}, steps: ${voice === null ? '' : `${voice}, `}${stepsText(steps, now)}`, 'debug');
+    this.deps.log(`${session}: message ${id} ${message.delivery === 'sent' ? 'sent' : outcome.delivery}, steps: ${stepsText(steps, now)}`, 'debug');
   }
 
   /**
@@ -2955,66 +2720,6 @@ export class ConversationService {
   }
 
   /**
-   * The voice commands (architecture.md § Voice): `mic {on}`, `composer` and `mic-timing`. Refused with 403 outside the window's scope, 409 for a
-   * stale `scopeGen` and with the voice's refusal, and 404 while voice is not part of this hub.
-   */
-  voiceCommand(name: 'mic' | 'mic-timing' | 'composer', body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, scopeGen, opId, on, focused, draft, listen, steps, outcome, seq, heard } = body;
-
-    // A page's Mic on tap timed, for the hub log (architecture.md § Dictation): any window or page key the hub knows, at any scope.
-    if (name === 'mic-timing') {
-      const valid =
-        typeof window === 'string' &&
-        this.deps.windows.scope(window) !== null &&
-        Array.isArray(steps) &&
-        steps.length <= MIC_TIMING_STEPS &&
-        steps.every((one: unknown) => typeof one === 'object' && one !== null && typeof (one as { step?: unknown }).step === 'string' && /^[a-z][a-z -]{0,39}$/.test((one as { step: string }).step) && typeof (one as { ms?: unknown }).ms === 'number' && Number.isFinite((one as { ms: number }).ms) && (one as { ms: number }).ms >= 0 && (one as { ms: number }).ms <= MIC_TIMING_MAX_MS) &&
-        typeof outcome === 'string' &&
-        outcome.length <= 200;
-
-      if (!valid) {
-        return { status: 400, body: { error: `Expected {window, steps, outcome}: at most ${MIC_TIMING_STEPS} steps of {step, ms}, a lowercase name and 0 to ${MIC_TIMING_MAX_MS} ms each, and an outcome of at most 200 characters.` } };
-      }
-
-      this.deps.voice?.micTiming?.(window as string, steps as Array<{ step: string; ms: number }>, (outcome as string).replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' '));
-      return { status: 200, body: { done: true } };
-    }
-
-    if (
-      typeof window !== 'string' ||
-      typeof scopeGen !== 'number' ||
-      typeof opId !== 'string' ||
-      (name === 'mic' && typeof on !== 'boolean') ||
-      (name === 'composer' && (typeof focused !== 'boolean' || !(draft === undefined || (typeof draft === 'string' && draft.length <= MAX_MESSAGE_CHARS)) || (listen !== undefined && typeof listen !== 'boolean') || !isCount(seq) || !isCount(heard)))
-    ) {
-      const fields = name === 'mic' ? ', on' : ', focused, draft?, listen?, seq?, heard?';
-
-      return { status: 400, body: { error: `Expected {window, scopeGen, opId${fields}}.` } };
-    }
-
-    const refused = refusal(this.#page(window), scopeGen, null);
-
-    if (refused !== null) {
-      return refused;
-    }
-
-    const voice = this.deps.voice;
-
-    if (voice === undefined) {
-      return { status: 404, body: { error: 'This hub has no voice.' } };
-    }
-
-    if (name === 'composer') {
-      voice.composer?.(window, focused as boolean, (draft as string | undefined) ?? null, listen === true, seq as number | undefined, heard as number | undefined);
-      return { status: 200, body: { done: true } };
-    }
-
-    const why = voice.mic === undefined ? 'This hub has no voice.' : voice.mic(window, on as boolean);
-
-    return why === null ? { status: 200, body: { on } } : { status: 409, body: { error: why } };
-  }
-
-  /**
    * `select` (architecture.md § Window scope): selects a work item on the page, raising its `scopeGen`; the page gets `scope` and a fresh
    * `hello`. `sessionId` names one of the work item's sessions, an earlier one to show read-only (architecture.md § Web page). 403 for an
    * unknown key or work item, or a session that is not the work item's. Not refused for a stale `scopeGen`, since it names its whole target.
@@ -3031,7 +2736,6 @@ export class ConversationService {
     }
 
     this.scopesChanged([window]);
-    this.deps.voice?.selected(window);
 
     return { status: 200, body: { scopeGen: this.deps.windows.scope(window)?.scopeGen ?? null } };
   }
@@ -3216,18 +2920,13 @@ export function pastedTogether(messages: readonly ConversationMessage[]): Conver
 
 /** The text a message was typed as, with the tags Switchboard put before it (architecture.md § Dictation). */
 export function typedText(message: ConversationMessage, codeMode: boolean): string {
-  const dictated = message.origin !== 'voice' ? null : message.partial === true ? 'partial' : 'voice';
-
-  return dictated !== null ? `${messageTags(dictated)}${codeMode ? pasteText(message.text) : message.text}` : message.text;
+  return message.origin === 'voice' ? `${messageTags(true)}${codeMode ? pasteText(message.text) : message.text}` : message.text;
 }
 
 /** Why a command for a conversation the window no longer shows is refused. */
 // Kept as it is: an open page of an older build compares it to keep a send's opId for a retry; the page shows its own words for it
 // (packages/web/src/request.ts).
 export const CONVERSATION_CHANGED = "The window's conversation changed.";
-
-/** An optional count a page sends, such as `seq` or `heard`: absent, or a whole number from 0. */
-const isCount = (value: unknown): boolean => value === undefined || (Number.isSafeInteger(value) && (value as number) >= 0);
 
 /** How many not-sent `opId`s the service remembers, for a `send` repeated after its message left the conversation. */
 const UNSENT_KEPT = 100;

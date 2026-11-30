@@ -46,7 +46,7 @@ export interface HubApp {
   /** Why the hub cannot restart onto a new build now, or null when it is quiet (architecture.md § Hub lifecycle). */
   quiet?(): string | null;
   /**
-   * What the app carries to its successor's app as the hub hands over, such as the voice's device and target, written to `hub-handover.json`;
+   * What the app carries to its successor's app as the hub hands over, written to `hub-handover.json`;
    * it changes nothing (architecture.md § Hub lifecycle).
    */
   handover?(): Record<string, unknown>;

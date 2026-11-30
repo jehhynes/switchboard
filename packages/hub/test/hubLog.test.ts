@@ -3,8 +3,7 @@ import { mkdir, mkdtemp, writeFile, appendFile, rename, rm, truncate } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { markHubLog, readHubLog, readLog, readTail, HUB_LOG_MARKER, HUB_LOG_WITHHELD, HUB_LOG_MAX_BYTES, VOICE_LOG_MARKER, VOICE_LOG_WITHHELD } from '../src/hubLog.js';
-import { prepareVoiceLog } from '../src/voiceLink.js';
+import { markHubLog, readHubLog, readLog, readTail, HUB_LOG_MARKER, HUB_LOG_WITHHELD, HUB_LOG_MAX_BYTES } from '../src/hubLog.js';
 
 vi.mock('node:fs/promises', async (original) => {
   const fs = await original<typeof import('node:fs/promises')>();
@@ -68,32 +67,10 @@ describe('the hub log tail', () => {
   });
 });
 
-describe('the voice and terminal holder logs', () => {
-  it('reads holder.log, and never voice.log before the marker, whose older lines can hold spoken and alert text', async () => {
+describe('the terminal holder log', () => {
+  it('reads holder.log', async () => {
     await writeFile(join(home, 'holder.log'), '2026-11-26T01:00:00.000Z info  Listening\n');
     expect((await readLog(home, 'holder', 10)).text).toBe('2026-11-26T01:00:00.000Z info  Listening\n');
-    await writeFile(join(home, 'voice.log'), '2026-11-20T01:00:00Z alert a1 for session s2 (turn-finished): "Hey Alex? Tinker finished Fix the badge."\n');
-    expect(await readLog(home, 'voice', 10)).toEqual({ text: '', more: false, limited: false, missing: true, file: '', size: 0, withheld: VOICE_LOG_WITHHELD });
-  });
-
-  it('moves voice.log aside once before a voice process starts, then serves only the new lines and rotates it like hub.log', async () => {
-    const path = join(home, 'voice.log');
-    await writeFile(path, 'old private line\n');
-    prepareVoiceLog(home, path);
-    expect(existsSync(join(home, VOICE_LOG_MARKER))).toBe(true);
-    expect(readFileSync(`${path}.1`, 'utf8')).toBe('old private line\n');
-    expect(await readLog(home, 'voice', 10)).toMatchObject({ text: '', missing: true });
-    await writeFile(path, 'new line\n');
-    expect((await readLog(home, 'voice', 10)).text).toBe('new line\n');
-    // With the marker written, a later start keeps a small log where it is.
-    prepareVoiceLog(home, path);
-    expect(readFileSync(path, 'utf8')).toBe('new line\n');
-    expect(readFileSync(`${path}.1`, 'utf8')).toBe('old private line\n');
-  });
-
-  it('writes the marker with no voice.log yet', () => {
-    prepareVoiceLog(home, join(home, 'voice.log'));
-    expect(existsSync(join(home, VOICE_LOG_MARKER))).toBe(true);
   });
 });
 
@@ -125,7 +102,7 @@ describe("hub.log's lines from before the cleaned log", () => {
     const kept = marker();
     markHubLog(home);
     expect(marker()).toEqual(kept);
-    // Holder and voice logs are not cut by the hub's marker.
+    // The holder log is not cut by the hub's marker.
     await writeFile(join(home, 'holder.log'), '2026-11-20T10:00:00.000Z Listening\n');
     expect(await readLog(home, 'holder', 10)).toMatchObject({ text: '2026-11-20T10:00:00.000Z Listening\n' });
     expect((await readLog(home, 'holder', 10)).earlierWithheld).toBeUndefined();

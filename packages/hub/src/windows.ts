@@ -239,8 +239,3 @@ export class WindowScopes {
     return [...this.#pages.keys()].filter((key) => this.holds(key, workItemId));
   }
 }
-
-/** The scope with no session while it shows an earlier session read-only, for what acts only on a current session, as the voice does. */
-export function liveScope(scope: WindowScope | null): WindowScope | null {
-  return scope?.earlier === true ? { ...scope, sessionId: null } : scope;
-}

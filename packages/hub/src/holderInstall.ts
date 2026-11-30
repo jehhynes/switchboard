@@ -4,14 +4,13 @@ import { createConnection, createServer } from 'node:net';
 import type { Server } from 'node:net';
 import { join, resolve, win32 } from 'node:path';
 import { parseHolderRecord, recordPath } from '@switchboard/holder';
-import { parseVoiceRecord, voiceRecordPath } from '@switchboard/voice';
 
 /**
- * A program installed per build in its own folder of the home, as the terminal holder is, the voice process (architecture.md § Voice): its folder, its entry file, what errors call it, and the build its running process loaded, read from its
- * record.
+ * A program installed per build in its own folder of the home, as the terminal holder is: its folder, its entry file, what errors call it, and the
+ * build its running process loaded, read from its record.
  */
 export interface InstallKind {
-  name: 'holder' | 'voice';
+  name: 'holder';
   entry: string;
   title: string;
   running(home: string): { build: string; pid: number } | null;
@@ -22,13 +21,6 @@ export const HOLDER_INSTALL: InstallKind = {
   entry: 'holder.js',
   title: 'the terminal holder',
   running: (home) => parseHolderRecord(readFileSync(recordPath(home), 'utf8')),
-};
-
-export const VOICE_INSTALL: InstallKind = {
-  name: 'voice',
-  entry: 'voice.js',
-  title: 'the voice process',
-  running: (home) => parseVoiceRecord(readFileSync(voiceRecordPath(home), 'utf8')),
 };
 
 /** The holder build the extension carries, written by its build: a hash of every file's path and content, and the files, relative to its folder. */
@@ -69,7 +61,7 @@ function complete(dir: string, build: string): boolean {
   return manifest?.build === build && manifest.files.every((file) => existsSync(join(dir, file)));
 }
 
-/** The holder build a hub starts, or with `kind` the voice process's, or null when none is installed. */
+/** The holder build a hub starts, or null when none is installed. */
 export function currentHolderBuild(home: string, kind: InstallKind = HOLDER_INSTALL): string | null {
   try {
     const raw = JSON.parse(readFileSync(join(home, kind.name, CURRENT_FILE), 'utf8')) as { build?: unknown };
@@ -257,15 +249,9 @@ function recentlyUsed(dir: string, now: () => number): boolean {
   }
 }
 
-/** Installs the voice process's build the extension carries into `<home>/voice/<build>/`, as `installHolder` installs the holder's. */
-export function installVoice(source: string, home: string, running: (pid: number) => boolean = alive, now: () => number = Date.now): Promise<{ build: string } | { error: string }> {
-  return installHolder(source, home, running, now, VOICE_INSTALL);
-}
-
 /**
  * Removes build folders, and copies an install left, other than `keep`, the running process's and recent ones; a folder a process has loaded
- * stays until a later install. Any other entry is never touched, since `<home>/voice/` also holds the operator's models, terms, glossary,
- * voiceprints and logs.
+ * stays until a later install. Any other entry is never touched.
  */
 function removeOldBuilds(home: string, keep: string, running: (pid: number) => boolean, now: () => number, kind: InstallKind): void {
   const root = join(home, kind.name);

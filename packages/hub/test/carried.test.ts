@@ -6,7 +6,6 @@ import { carriesBuilds, installCarried } from '../src/carried.js';
 import { tempHome } from './helpers.js';
 
 const HOLDER = '0123456789abcdef';
-const VOICE = 'fedcba9876543210';
 const HELPER = '00112233445566ff';
 
 let root: string;
@@ -31,7 +30,6 @@ beforeEach(() => {
   mkdirSync(join(dist, 'chrome'));
   writeFileSync(join(dist, 'chrome', 'manifest.json'), '{"manifest_version":3}');
   program('holder', HOLDER, 'holder.js');
-  program('voice', VOICE, 'voice.js');
 });
 
 afterEach(() => {
@@ -39,7 +37,7 @@ afterEach(() => {
 });
 
 describe('installCarried', () => {
-  it('installs the hub bundle, Mermaid and the browser extension at once, then the holder and voice builds, and reports a hub bundle it did not change', async () => {
+  it('installs the hub bundle, Mermaid and the browser extension at once, then the holder build, and reports a hub bundle it did not change', async () => {
     const first = installCarried(dist, home, 'linux');
 
     expect(first.hub).toBe(true);
@@ -48,7 +46,7 @@ describe('installCarried', () => {
     expect(readFileSync(join(switchboardHome(home), 'web', 'chrome', 'manifest.json'), 'utf8')).toBe('{"manifest_version":3}');
     expect(await first.programs).toEqual([]);
     expect(JSON.parse(readFileSync(join(switchboardHome(home), 'holder', 'current.json'), 'utf8'))).toEqual({ build: HOLDER });
-    expect(JSON.parse(readFileSync(join(switchboardHome(home), 'voice', 'current.json'), 'utf8'))).toEqual({ build: VOICE });
+    expect(existsSync(join(switchboardHome(home), 'voice'))).toBe(false);
 
     const again = installCarried(dist, home, 'linux');
 
@@ -61,8 +59,8 @@ describe('installCarried', () => {
   });
 
   it('reports a program that cannot be installed', async () => {
-    writeFileSync(join(dist, 'voice', 'manifest.json'), '{}');
-    expect(await installCarried(dist, home, 'linux').programs).toEqual([`${join(dist, 'voice', 'manifest.json')} is missing or invalid.`]);
+    writeFileSync(join(dist, 'holder', 'manifest.json'), '{}');
+    expect(await installCarried(dist, home, 'linux').programs).toEqual([`${join(dist, 'holder', 'manifest.json')} is missing or invalid.`]);
   });
 
   it('throws when the hub bundle is missing, before installing anything else', () => {

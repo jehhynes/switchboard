@@ -6,7 +6,7 @@ import type { HoldOptions, Via } from './screenHold.js';
 import { ScreenReader } from './screenReader.js';
 import { pasteText } from './input.js';
 import { drawnKeysOf, keyOf, parseReply, stripAside, stripMessageTags } from './tags.js';
-import type { ArtifactTag, HeardTag } from './tags.js';
+import type { ArtifactTag } from './tags.js';
 import { imageLines, imagePasted, parseLine, readHead, readLines, readLinesBefore, transcriptEnd } from './transcript.js';
 import type { TranscriptEntry } from './transcript.js';
 import type { ScreenRead } from './screen.js';
@@ -47,8 +47,6 @@ export type ConversationChange =
   | { type: 'message'; message: ConversationMessage }
   | { type: 'reply'; reply: ConversationReply }
   | { type: 'state'; state: ConversationState }
-  /** A reply's transcript copy carries heard tags, for the voice's glossary (architecture.md § Dictation); sent once per reply. */
-  | { type: 'heard'; replyId: string; heard: HeardTag[] }
   /** A reply's transcript copy names files outside the artifact folder as artifacts (architecture.md § Artifacts); each tag sent once per reply. */
   | { type: 'artifacts'; replyId: string; artifacts: ArtifactTag[] };
 

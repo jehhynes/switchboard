@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createServer } from 'node:net';
-import { currentHolderBuild, installHolder, installLockAddress, installVoice, reserveHolderBuild, VOICE_INSTALL } from '../src/holderInstall.js';
+import { currentHolderBuild, installHolder, installLockAddress, reserveHolderBuild } from '../src/holderInstall.js';
 
 const temps: string[] = [];
 
@@ -36,71 +36,29 @@ function carried(build: string, text = 'holder'): string {
 const BUILD_A = 'aaaaaaaaaaaaaaaa';
 const BUILD_B = 'bbbbbbbbbbbbbbbb';
 
-describe('installVoice', () => {
-  it("installs the voice process's build in its own folder beside the holder's, keeping the build its running process loaded", async () => {
+describe('removing old holder builds', () => {
+  it('removes only old build folders and the copies an install left, keeping every other entry', async () => {
     const home = temp();
-    const voiceBuild = (build: string) => {
-      const dir = temp();
-
-      writeFileSync(join(dir, 'voice.js'), 'voice');
-      writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ build, files: ['voice.js'] }));
-
-      return dir;
-    };
-
-    expect(await installVoice(voiceBuild(BUILD_A), home)).toEqual({ build: BUILD_A });
-    expect(readFileSync(join(home, 'voice', BUILD_A, 'voice.js'), 'utf8')).toBe('voice');
-    expect(currentHolderBuild(home, VOICE_INSTALL)).toBe(BUILD_A);
-    expect(currentHolderBuild(home)).toBeNull();
-    expect(await reserveHolderBuild(home, BUILD_A, VOICE_INSTALL)).toBe(true);
-    writeFileSync(join(home, 'voice.json'), JSON.stringify({ protocol: 1, build: BUILD_A, port: 5000, token: 't', pid: 4242, startedAt: 'x' }));
-    expect(await installVoice(voiceBuild(BUILD_B), home, (pid) => pid === 4242, () => Date.now() + 3_600_000)).toEqual({ build: BUILD_B });
-    expect(existsSync(join(home, 'voice', BUILD_A, 'voice.js'))).toBe(true);
-    await installVoice(voiceBuild(BUILD_B), home, () => false, () => Date.now() + 3_600_000);
-    expect(existsSync(join(home, 'voice', BUILD_A))).toBe(false);
-    expect(installLockAddress('C:/h', 'win32', VOICE_INSTALL)).toMatch(/switchboard-voice-install-[0-9a-f]{16}$/);
-    expect(installLockAddress('C:/h', 'win32')).toMatch(/switchboard-holder-install-[0-9a-f]{16}$/);
-  });
-
-  it("removes only old build folders, keeping the operator's models, terms, glossary, voiceprints and logs", async () => {
-    const home = temp();
-    const voice = join(home, 'voice');
+    const holder = join(home, 'holder');
     const old = 'cccccccccccccccc';
-    const kept = [
-      'models/sherpa-onnx-nemotron/model.onnx',
-      'models/livekit-turn-detector/model.onnx',
-      'terms/user.txt',
-      'terms/repos/acme/widgets.txt',
-      'hotwords/hotwords-abc.txt',
-      'audio/clip.wav',
-      'glossary.json',
-      'voiceprint.json',
-      'fragments-2026-11-20.jsonl',
-      'DDDDDDDDDDDDDDDD/notes.txt',
-      'cccccccccccccccc-backup/notes.txt',
-      'cccccccccccccccc.123.old/notes.txt',
-      'cccccccccccccccc.123.456.tmp/notes.txt',
-    ];
+    const kept = ['notes.txt', 'DDDDDDDDDDDDDDDD/notes.txt', 'cccccccccccccccc-backup/notes.txt', 'cccccccccccccccc.123.old/notes.txt', 'cccccccccccccccc.123.456.tmp/notes.txt'];
 
-    for (const file of [...kept, `${old}/voice.js`, `${old}.123.tmp/voice.js`, `${old}.123.456.old/voice.js`]) {
-      mkdirSync(join(voice, file, '..'), { recursive: true });
-      writeFileSync(join(voice, file), file);
+    for (const file of [...kept, `${old}/holder.js`, `${old}.123.tmp/holder.js`, `${old}.123.456.old/holder.js`]) {
+      mkdirSync(join(holder, file, '..'), { recursive: true });
+      writeFileSync(join(holder, file), file);
     }
 
-    const carried = temp();
-
-    writeFileSync(join(carried, 'voice.js'), 'voice');
-    writeFileSync(join(carried, 'manifest.json'), JSON.stringify({ build: BUILD_A, files: ['voice.js'] }));
-    expect(await installVoice(carried, home, () => false, () => Date.now() + 3_600_000)).toEqual({ build: BUILD_A });
+    expect(await installHolder(carried(BUILD_A), home, () => false, () => Date.now() + 3_600_000)).toEqual({ build: BUILD_A });
 
     for (const file of kept) {
-      expect(readFileSync(join(voice, file), 'utf8')).toBe(file);
+      expect(readFileSync(join(holder, file), 'utf8')).toBe(file);
     }
 
-    expect(existsSync(join(voice, old))).toBe(false);
-    expect(existsSync(join(voice, `${old}.123.tmp`))).toBe(false);
-    expect(existsSync(join(voice, `${old}.123.456.old`))).toBe(false);
-    expect(readFileSync(join(voice, BUILD_A, 'voice.js'), 'utf8')).toBe('voice');
+    expect(existsSync(join(holder, old))).toBe(false);
+    expect(existsSync(join(holder, `${old}.123.tmp`))).toBe(false);
+    expect(existsSync(join(holder, `${old}.123.456.old`))).toBe(false);
+    expect(readFileSync(join(holder, BUILD_A, 'holder.js'), 'utf8')).toBe('holder');
+    expect(installLockAddress('C:/h', 'win32')).toMatch(/switchboard-holder-install-[0-9a-f]{16}$/);
   });
 });
 

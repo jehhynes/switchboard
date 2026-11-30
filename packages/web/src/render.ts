@@ -5,7 +5,7 @@ import type { PageState } from './model.js';
 import { copyButton, escape, renderInline, renderMarkdown } from './markdown.js';
 import { questionSegments, stripQuestionMarkup } from '@switchboard/conversation/questions';
 import type { CardDraft as SharedDraft } from '@switchboard/conversation/questions';
-import type { ArtifactView, MessageView, NativeRequest, PageAction, PageGroup, PageRow, ReplyView, ScreenPrompt, StateView, VoiceView } from '@switchboard/protocol';
+import type { ArtifactView, MessageView, NativeRequest, PageAction, PageGroup, PageRow, ReplyView, ScreenPrompt, StateView } from '@switchboard/protocol';
 import type { SnoozeChoice } from '@switchboard/core/snooze';
 import type { DotView } from './connectionView.js';
 import { UNMEASURED } from './tabs.js';

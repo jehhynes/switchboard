@@ -407,16 +407,13 @@ describe('pageList', () => {
     expect(list.map((group) => group.glyph)).toEqual(dock.groups.map((group) => group.glyph));
     const shown = list.flatMap((group) => group.rows).find((row) => row.workItemId === 1)!;
 
-    expect(shown).toMatchObject({ workItemId: 1, ticketId: null, title: 'Fix the badge', priority: null, time: { text: '0m', title: 'Started working 2026-10-03 12:00 UTC' }, ticket: 'gh 101', ticketNumber: '101', sourceKind: 'github', url: 'https://github.com/o/r/issues/101', playbook: 'dev:develop', links: [], returned: 0, comment: null, mark: { kind: 'running', title: 'Working' }, details: [{ text: 'Working', title: null, tone: null }], stripe: null, dim: false, host: null, main: null, pastes: [], opens: [{ label: 'Open in VS Code', icon: 'vscode' }], search: 'Fix the badge · gh 101 · dev:develop · In progress', band: null, voice: null, questions: 0, history: { ticketId: 1, key: 'gh 101' } });
+    expect(shown).toMatchObject({ workItemId: 1, ticketId: null, title: 'Fix the badge', priority: null, time: { text: '0m', title: 'Started working 2026-10-03 12:00 UTC' }, ticket: 'gh 101', ticketNumber: '101', sourceKind: 'github', url: 'https://github.com/o/r/issues/101', playbook: 'dev:develop', links: [], returned: 0, comment: null, mark: { kind: 'running', title: 'Working' }, details: [{ text: 'Working', title: null, tone: null }], stripe: null, dim: false, host: null, main: null, pastes: [], opens: [{ label: 'Open in VS Code', icon: 'vscode' }], search: 'Fix the badge · gh 101 · dev:develop · In progress', band: null, questions: 0, history: { ticketId: 1, key: 'gh 101' } });
     expect(shown.actions.map((one) => one.label)).toEqual(['Stop session', 'Mark done', 'Snooze…', 'Add comment…', 'Delete']);
     // Each work item's row carries its waiting questions as counted.
-    const counted = pageList(dock, view, null, (one) => (one.id === 4 ? 3 : 0)).flatMap((group) => group.rows);
+    const counted = pageList(dock, view, (one) => (one.id === 4 ? 3 : 0)).flatMap((group) => group.rows);
 
     expect(counted.map((row) => [row.workItemId, row.questions]).sort()).toEqual([[1, 0], [4, 3], [5, 0]]);
-    // The voice target's row alone has the mic mark.
-    const marked = pageList(dock, view, { row: 'item:1', glyph: '\u{ec12}', title: 'Voice is set to this session. Mic on.' }).flatMap((group) => group.rows);
-
-    expect(marked.filter((row) => row.voice !== null).map((row) => [row.workItemId, row.voice])).toEqual([[1, { glyph: '\u{ec12}', title: 'Voice is set to this session. Mic on.' }]]);
+    expect(shown).not.toHaveProperty('voice');
     expect(pageOpens(ownRow).map((one) => one.label)).toEqual(['Open in VS Code']);
     // The list view's row offers Open in terminal for a session it can attach to or resume; the page leaves it out, as its Console tab shows that terminal.
     const codeMode = item(7, { status: 'running', sessions: [session({ id: 's7', workItemId: 7, codeMode: true, state: 'running' })] });
@@ -729,20 +726,6 @@ describe('pageAsset', () => {
     expect(PAGE_CSP).toContain(`script-src 'self' 'sha256-${createHash('sha256').update(boot).digest('base64')}'`);
     expect(pageAsset('page-0123456789abcdef.js', dir)).toBeNull();
   });
-
-  it("serves the audio worklet for good under its content's hash, and under another build's name or none without keeping it", () => {
-    const name = Object.keys(PAGE_ASSETS).find((one) => /^voice-worklet-[0-9a-f]{16}\.js$/.test(one))!;
-    const worklet = pageAsset(name, dir);
-
-    expect(worklet).toMatchObject({ mime: 'text/javascript; charset=utf-8', immutable: true });
-    expect(String(worklet?.body)).toContain('sb-capture');
-
-    for (const other of ['voice-worklet.js', 'voice-worklet-0123456789abcdef.js']) {
-      expect(pageAsset(other, dir)).toEqual({ mime: worklet!.mime, body: worklet!.body });
-    }
-
-    expect(pageAsset('voice-worklet-x.js', dir)).toBeNull();
-  });
 });
 
 /** A port nothing listens on now. */
@@ -931,7 +914,7 @@ describe('the web page routes', () => {
           return { status: 200, body: { started: true } };
         },
         ...Object.fromEntries(
-          ['row-open', 'row-command', 'page-settings-read', 'page-settings-check', 'page-settings-save', 'page-voice-enroll', 'page-voice-computer', 'page-new-session', 'page-folders'].map((command) => [
+          ['row-open', 'row-command', 'page-settings-read', 'page-settings-check', 'page-settings-save', 'page-new-session', 'page-folders'].map((command) => [
             `/v1/conversation/${command}`,
             async (body: unknown) => {
               posted.push(body);
@@ -971,12 +954,12 @@ describe('the web page routes', () => {
     expect(JSON.parse((await get('?lines=1000')).body).more).toBe(false);
     for (const count of ['0', '-1', '1.5', 'abc', '', '20001', 'Infinity']) expect((await get(`?lines=${count}`)).status).toBe(400);
     // The picker's logs are fixed names, never a path.
-    expect(JSON.parse((await get('?lines=5&log=voice')).body).text).toBe('2026-11-22T12:00:00Z 5 lines of voice\n');
+    expect(JSON.parse((await get('?lines=5&log=hub')).body).text).toBe('2026-11-22T12:00:00Z 5 lines\n');
     expect(JSON.parse((await get('?log=holder')).body).text).toBe('2026-11-22T12:00:00Z 500 lines of holder\n');
-    for (const name of ['', 'Hub', '../hub', 'C:/private/hub.log', 'toString', '__proto__']) {
+    for (const name of ['', 'Hub', 'voice', '../hub', 'C:/private/hub.log', 'toString', '__proto__']) {
       const refused = await get(`?log=${encodeURIComponent(name)}`);
       expect(refused.status).toBe(400);
-      expect(JSON.parse(refused.body)).toEqual({ error: 'Choose the hub, voice or holder log.' });
+      expect(JSON.parse(refused.body)).toEqual({ error: 'Choose the hub or holder log.' });
     }
     expect((await send(server.port, 'POST', '/v1/page/hub-log', { Cookie: cookie })).status).toBe(405);
   });
@@ -1390,7 +1373,7 @@ describe('the web page routes', () => {
     // A paired device posts from its own origin and may not pair, list devices, drive the browser pane, open a link, a held terminal or VS Code on this computer, restart the holder, or use Settings.
     expect((await post('page-source', { ...ts, Cookie: phone, Origin: here })).status).toBe(403);
     expect((await post('page-source', { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' })).status).toBe(200);
-    for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-open', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save', 'page-voice-enroll', 'page-voice-computer']) {
+    for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-open', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']) {
       const refused = await post(command, { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' });
 
       expect(refused.status).toBe(403);
@@ -1411,13 +1394,15 @@ describe('the web page routes', () => {
     }
 
     // This computer's page still opens links and VS Code, restarts the holder and uses Settings.
-    for (const command of ['held-open', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save', 'page-voice-enroll', 'page-voice-computer']) {
+    for (const command of ['held-open', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']) {
       expect((await post(command, { Cookie: localCookie, Origin: here })).status).toBe(200);
     }
 
-    expect([...LOCAL_PAGE_COMMANDS]).toEqual(['held-open', 'page-pair', 'page-devices', 'page-device-revoke', 'page-device-voice', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save', 'page-voice-enroll', 'page-voice-computer']);
-    // The mic takes the voice to its page, so there is no separate Talk here command (operator decision 2026-11-27).
-    expect(PAGE_COMMANDS.has('talk-here')).toBe(false);
+    expect([...LOCAL_PAGE_COMMANDS]).toEqual(['held-open', 'page-pair', 'page-devices', 'page-device-revoke', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']);
+    // The hub's dictation was removed with its commands.
+    for (const command of ['talk-here', 'mic', 'mic-timing', 'composer', 'page-voice-state', 'page-voice-ticket', 'page-device-voice', 'page-voice-enroll', 'page-voice-computer']) {
+      expect(PAGE_COMMANDS.has(command)).toBe(false);
+    }
 
     const devices = JSON.parse((await post('page-devices', { Cookie: localCookie, Origin: here })).body) as { devices: Array<{ id: string; label: string; host: string | null; login: string | null; current: boolean }> };
 

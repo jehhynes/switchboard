@@ -1,11 +1,10 @@
 import type { LogLevel } from '@switchboard/core';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { closeSync, createReadStream } from 'node:fs';
-import { createServer, STATUS_CODES } from 'node:http';
+import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 import { pipeline } from 'node:stream';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
-import type { Duplex } from 'node:stream';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core';
 import type { Card, HubIdentity } from '@switchboard/core';
 import { handleSnooze, handleUnsnooze } from './browserSnooze.js';
@@ -15,15 +14,12 @@ import type { PageAccess, PageOrigin, RemoteAccess } from './page.js';
 import { MAX_UPLOAD_BYTES } from './uploads.js';
 import { LOCAL_FILES_PAIRED_ONLY, rawMime } from './localFiles.js';
 import type { LocalOpened } from './localFiles.js';
-import { isWebSocketUpgrade } from './webSocket.js';
-import { VOICE_SOCKET_PATH } from './voiceSocket.js';
 import { OTHER_SIGN_IN, PAGE_GONE } from './windows.js';
 import { HUB_LOG_LINES, HUB_LOG_MAX_LINES } from './hubLog.js';
 import type { LogName, LogTail } from './hubLog.js';
 import { LOG_FILES } from './hubLog.js';
 import { appShortcut, linuxAppShortcut } from './appShortcut.js';
 import { zip } from './browserExtension.js';
-import type { VoiceDevice } from './voiceSocket.js';
 
 export interface Reply {
   status: number;
@@ -90,8 +86,6 @@ export interface PageRoutes {
   changes?(route: string, key: string, query: URLSearchParams, ifNoneMatch: string | undefined): Promise<Reply & { etag?: string }>;
   /** `file-raw`'s answer: a picture's or a PDF's bytes of the selected conversation's worktree under the Changes routes' checks, or a refusal. */
   changesRaw?(key: string, query: URLSearchParams): Promise<Reply | { status: 200; raw: { mime: string; bytes: Buffer } }>;
-  /** Voice on a paired device (architecture.md § Remote access); without it the hub refuses every voice socket. */
-  voice?: PageVoice;
   /**
    * A local file or folder a link in the page's selected conversation names (architecture.md § Web page), by its real path, read only inside
    * that conversation's folders and scratchpads, or for a paired device (`paired`) only a file inside its current session's working folder;
@@ -119,15 +113,6 @@ export interface PageBrowser {
 /** The browser extension's download under `/page/` (PRD R121). */
 export const EXTENSION_DOWNLOAD = '/page/switchboard-extension.zip';
 
-/** The voice socket's side of the page routes: whether voice is on, and the sockets the server accepted and asks to close. */
-export interface PageVoice {
-  /** Whether `voice.enabled` is on. */
-  enabled(): boolean;
-  accept(request: IncomingMessage, socket: Duplex, head: Buffer, device: VoiceDevice): void;
-  /** Closes the voice sockets of the devices `match` picks, telling each page `reason`. */
-  close(match: (device: VoiceDevice) => boolean, reason: string, code?: number): void;
-}
-
 /** The page's read-only change routes, under `/v1/conversation/` (architecture.md § Web page). */
 export const CHANGE_ROUTES = new Set(['changes', 'diff', 'file', 'stack', 'tree', 'search', 'file-raw']);
 
@@ -143,14 +128,14 @@ const GZIP_MIN_BYTES = 1024;
  * `held-list`, `held-stop` and `held-open` share the holder routes after the page's origin and key checks.
  * The hub itself answers `page-pair`, `page-devices` and `page-device-revoke` (architecture.md § Remote access).
  */
-export const PAGE_COMMANDS = new Set(['held-list', 'held-stop', 'held-open', 'page-new-session', 'page-voice-state', 'page-voice-ticket', 'page-device-voice', 'viewed', 'send', 'card-draft', 'card-dismiss', 'history', 'seen', 'select', 'states', 'commands', 'context-details', 'answer', 'page-focus', 'row-action', 'row-paste', 'row-open', 'row-command', 'row-move', 'pool-action', 'resume', 'prompt', 'prompt-key', 'mic', 'mic-timing', 'composer', 'providers', 'page-conversation', 'console-input', 'page-source', 'page-tabs', 'page-search', 'page-poll', 'page-history', 'page-holder-restart', 'page-notice-dismiss', 'page-adhoc', 'page-folders', 'page-pair', 'page-devices', 'page-device-revoke', 'page-settings-read', 'page-settings-check', 'page-settings-save', 'page-voice-enroll', 'page-voice-computer', 'page-trace']);
+export const PAGE_COMMANDS = new Set(['held-list', 'held-stop', 'held-open', 'page-new-session', 'viewed', 'send', 'card-draft', 'card-dismiss', 'history', 'seen', 'select', 'states', 'commands', 'context-details', 'answer', 'page-focus', 'row-action', 'row-paste', 'row-open', 'row-command', 'row-move', 'pool-action', 'resume', 'prompt', 'prompt-key', 'providers', 'page-conversation', 'console-input', 'page-source', 'page-tabs', 'page-search', 'page-poll', 'page-history', 'page-holder-restart', 'page-notice-dismiss', 'page-adhoc', 'page-folders', 'page-pair', 'page-devices', 'page-device-revoke', 'page-settings-read', 'page-settings-check', 'page-settings-save', 'page-trace']);
 
 /**
  * The page commands a device that reaches the page through a remote host may not post (architecture.md § Remote access): pairing and the device
  * list, so a paired device cannot pair others or sign this computer out;
  * opening a held session's terminal app, a link in the browser or VS Code on this computer, and restarting the terminal holder; and Settings' and Collapse details, which change settings.json, which the operator keeps to this computer.
  */
-export const LOCAL_PAGE_COMMANDS = new Set(['held-open', 'page-pair', 'page-devices', 'page-device-revoke', 'page-device-voice', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save', 'page-voice-enroll', 'page-voice-computer']);
+export const LOCAL_PAGE_COMMANDS = new Set(['held-open', 'page-pair', 'page-devices', 'page-device-revoke', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']);
 
 /**
  * The page commands told whether they came through a remote host (`remote` in the body, which the server sets over any the page sent), since
@@ -161,17 +146,8 @@ const REMOTE_AWARE_COMMANDS = new Set(['page-new-session', 'page-folders']);
 /** The page routes only the hub token reaches, which the page's own routes never answer. */
 const HUB_PAGE_ROUTES = new Set(['/page/link', '/page/revoke', '/page/pair', '/page/devices']);
 
-/** The page commands the hub answers itself: pairing a device, the device list and voice on a device (architecture.md § Remote access). */
-const DEVICE_COMMANDS = new Set(['page-pair', 'page-devices', 'page-device-revoke', 'page-device-voice', 'page-voice-state', 'page-voice-ticket']);
-
-/** Why a voice socket is refused while voice is off. */
-/** How long a voice ticket signs in a voice socket for. */
-export const VOICE_TICKET_MS = 30_000;
-/** How many voice tickets a page key holds at most. */
-export const VOICE_TICKETS_PER_PAGE = 4;
-export const VOICE_OFF = 'Voice is off. Turn it on in Settings on the computer that runs Switchboard.';
-/** Why a voice socket is refused from a device voice is not allowed on. */
-export const VOICE_NOT_ALLOWED = 'Voice is not allowed on this device. Allow it in Pair a device on the computer that runs Switchboard.';
+/** The page commands the hub answers itself: pairing a device and the device list (architecture.md § Remote access). */
+const DEVICE_COMMANDS = new Set(['page-pair', 'page-devices', 'page-device-revoke']);
 
 /** Why a pairing link cannot be made with no remote host and login. */
 export const REMOTE_OFF = 'Pairing a device needs remote access: turn on Tailscale, or set the allowed hosts and logins, on the Devices page of Settings, and run tailscale serve.';
@@ -351,28 +327,16 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
   const originOf = (origin: PageOrigin): string => (origin.host === null ? 'local' : `${origin.host} ${origin.login}`);
   const page = options.page;
 
-  // The sign-in each open page key's stream opened with, so a voice socket names a key of its own sign-in (architecture.md § Remote access).
+  // The sign-in each open page key's stream opened with, so a page route names a key of its own sign-in (architecture.md § Remote access).
   const pageKeySessions = new Map<string, string | null>();
-  // The voice tickets given out and not yet used: the sign-in, page key and origin each was given to, and when it lapses.
-  const voiceTickets = new Map<string, { hash: string; key: string; origin: string; until: number }>();
-  /** Forgets the voice tickets given for this page key, and every lapsed one. */
-  const dropVoiceTickets = (key: string): void => {
-    for (const [one, held] of voiceTickets) {
-      if (held.key === key || held.until < now()) {
-        voiceTickets.delete(one);
-      }
-    }
-  };
 
-  /** Ends the open page streams and voice sockets of one sign-in, by its stored key, or of every sign-in. */
+  /** Ends the open page streams of one sign-in, by its stored key, or of every sign-in. */
   const endPages = (session?: string): void => {
     for (const [stream, one] of pageStreams) {
       if (session === undefined || one === session) {
         stream.end();
       }
     }
-
-    page?.voice?.close((device) => session === undefined || device.hash === session, 'This device was signed out.');
   };
   /** A pairing link for the first remote host (architecture.md § Remote access), or why not while remote access is off. */
   const pairing = (): Reply => {
@@ -402,80 +366,15 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
     endPages(hash);
     return { status: 200, body: { revoked: 1 } };
   };
-  /** Allows or forbids voice on one paired device by its ID; forbidding it closes the device's voice socket. */
-  const deviceVoice = (body: unknown): Reply => {
-    const { id, allow } = (body ?? {}) as { id?: unknown; allow?: unknown };
-
-    if (typeof id !== 'string' || !/^[0-9a-f]{8}$/i.test(id) || typeof allow !== 'boolean') {
-      return { status: 400, body: { error: 'Expected {id, allow}, a device ID of 8 hex characters and true or false.' } };
-    }
-
-    const hash = page?.access.allowVoice(id, allow) ?? null;
-
-    if (hash === null) {
-      return { status: 404, body: { error: `No paired device has the ID ${id}.` } };
-    }
-
-    if (!allow) {
-      page?.voice?.close((device) => device.hash === hash, 'Voice is no longer allowed on this device.');
-    }
-
-    return { status: 200, body: { voice: allow } };
-  };
-  /** Whether this page's device may take the voice, and why not. */
-  const voiceState = (cookie: string | undefined, origin: PageOrigin): Reply => {
-    const error = origin.host === null ? 'Use Voice on the computer to use this computer\'s microphone.' : page?.voice?.enabled() !== true ? VOICE_OFF : !page.access.voiceAllowed(page.access.sessionOf(cookie)) ? VOICE_NOT_ALLOWED : null;
-
-    return { status: 200, body: { allowed: error === null, error } };
-  };
-  /**
-   * A one-use ticket that signs in the voice socket of the page with this key, for a page whose socket goes without its cookie: a browser leaves
-   * a `SameSite=Strict` cookie off a WebSocket opened in a frame of the browser extension's tab, though it sends it on the frame's requests
-   * (mechanics.md M154).
-   */
-  const voiceTicket = (cookie: string | undefined, origin: PageOrigin, key: string): Reply => {
-    const hash = page?.access.sessionOf(cookie) ?? null;
-
-    if (hash === null || pageKeySessions.get(key) !== hash || pageKeyOrigins.get(key) !== originOf(origin)) {
-      return { status: 403, body: { error: pageKeySessions.has(key) ? OTHER_SIGN_IN : PAGE_GONE } };
-    }
-
-    // At most VOICE_TICKETS_PER_PAGE per page key, the oldest dropped first, so the map stays small while taps that overlap, as Voice off and
-    // on again while a ticket is asked for, each keep theirs whatever order the hub answers them in.
-    const held = [...voiceTickets].filter(([, one]) => one.key === key || one.until < now());
-
-    for (const [one, { until }] of held) {
-      if (until < now()) {
-        voiceTickets.delete(one);
-      }
-    }
-
-    const live = held.filter(([, { until }]) => until >= now());
-
-    for (const [one] of live.slice(0, Math.max(0, live.length - (VOICE_TICKETS_PER_PAGE - 1)))) {
-      voiceTickets.delete(one);
-    }
-
-    const ticket = randomBytes(32).toString('hex');
-
-    voiceTickets.set(ticket, { hash, key, origin: originOf(origin), until: now() + VOICE_TICKET_MS });
-    return { status: 200, body: { ticket } };
-  };
   /** A device command the page posts, which the hub answers itself; null for any other command. */
-  const devicesRoute = (command: string, body: unknown, cookie: string | undefined, origin: PageOrigin): Reply | null =>
+  const devicesRoute = (command: string, body: unknown, cookie: string | undefined): Reply | null =>
     command === 'page-pair'
       ? pairing()
       : command === 'page-devices'
         ? devices(cookie)
         : command === 'page-device-revoke'
           ? revokeDevice((body as { id?: unknown } | null)?.id)
-          : command === 'page-device-voice'
-            ? deviceVoice(body)
-            : command === 'page-voice-state'
-              ? voiceState(cookie, origin)
-              : command === 'page-voice-ticket'
-                ? voiceTicket(cookie, origin, String((body as { window?: unknown } | null)?.window))
-                : null;
+          : null;
 
   /** The web page's routes (architecture.md § Web page); false for any other request. */
   const servePage = (request: IncomingMessage, response: ServerResponse, url: URL): boolean => {
@@ -678,7 +577,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
         if ((value !== null && !/^[1-9]\d*$/.test(value)) || !Number.isSafeInteger(lines) || lines > HUB_LOG_MAX_LINES) {
           json(response, 400, { error: `Choose 1 to ${HUB_LOG_MAX_LINES} lines.` });
         } else if (!Object.hasOwn(LOG_FILES, name)) {
-          json(response, 400, { error: 'Choose the hub, voice or holder log.' });
+          json(response, 400, { error: 'Choose the hub or holder log.' });
         } else {
           void page.hubLog(lines, name as LogName).then((tail) => {
             // A revoked sign-in or removed remote login must not receive a pending read.
@@ -769,14 +668,8 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
         remoteStreams.delete(response);
 
         if (key !== null) {
-          const ended = key;
-
           pageKeyOrigins.delete(key);
           pageKeySessions.delete(key);
-          dropVoiceTickets(key);
-          // A stream that ends may be a dropped connection rather than the page leaving, so it closes as going away, not refused: the voice
-          // counts the phone lost unless its page said it leaves or was hidden (architecture.md § Remote access).
-          page.voice?.close((device) => device.key === ended, 'The page that opened the voice closed.', 1001);
           options.windowClosed?.(key);
           key = null;
         }
@@ -1029,7 +922,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
           return;
         }
 
-        const own = devicesRoute(command, body, request.headers.cookie, origin);
+        const own = devicesRoute(command, body, request.headers.cookie);
 
         if (own !== null) {
           json(response, own.status, own.body);
@@ -1046,101 +939,6 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
     return true;
   };
 
-  /**
-   * An upgrade on the page's origin: only the voice socket of a paired device (architecture.md § Remote access), checked as a page command is,
-   * by where it comes from, its sign-in and `Origin`, then by a page key its own sign-in's open stream holds, through the same remote host and
-   * login, and by voice being on and allowed on the device. Any refusal is an HTTP answer with its reason, never a socket.
-   */
-  const upgradeVoice = (request: IncomingMessage, socket: Duplex, head: Buffer): void => {
-    const refuse = (status: number, reason: string): void => {
-      const text = `${reason}\n`;
-
-      options.log?.(`voice socket: refused ${status}: ${reason}`);
-      socket.on('error', () => undefined);
-      socket.end(`HTTP/1.1 ${status} ${STATUS_CODES[status] ?? ''}\r\nConnection: close\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(text)}\r\n\r\n${text}`);
-    };
-    const url = new URL(request.url ?? '/', 'http://127.0.0.1');
-    const given = url.searchParams.get('ticket');
-    // A ticket signs in a socket whose cookie the browser left off, as in the browser extension's frame; the upgrade that names it uses it up,
-    // whatever it is refused for.
-    const ticket = given === null ? undefined : voiceTickets.get(given);
-
-    if (given !== null) {
-      voiceTickets.delete(given);
-    }
-
-    if (page === undefined || url.pathname !== VOICE_SOCKET_PATH || !isWebSocketUpgrade(request)) {
-      refuse(404, 'Not found.');
-      return;
-    }
-
-    if (closing || held !== null) {
-      refuse(503, held ?? 'Switchboard is stopping.');
-      return;
-    }
-
-    const origin = pageOrigin(request.headers, request.socket.remoteAddress, request.socket.localPort ?? 0, page.remote?.() ?? { hosts: [], logins: [] });
-
-    if ('refused' in origin) {
-      refuse(403, origin.refused);
-      return;
-    }
-
-    const key = url.searchParams.get('window') ?? '';
-
-    if (given !== null ? ticket === undefined || ticket.until < now() || ticket.key !== key || ticket.origin !== originOf(origin) || !page.access.signedIn(ticket.hash, origin) : !page.access.allows(request.headers.cookie, origin)) {
-      refuse(401, 'Not signed in.');
-      return;
-    }
-
-    if (request.headers.origin !== origin.origin) {
-      refuse(403, 'The page opens the voice only from its own origin.');
-      return;
-    }
-
-    const hash = ticket?.hash ?? page.access.sessionOf(request.headers.cookie);
-
-    if (!page.isPage(key) || pageKeySessions.get(key) !== hash || pageKeyOrigins.get(key) !== originOf(origin) || hash === null) {
-      refuse(403, page.isPage(key) ? OTHER_SIGN_IN : PAGE_GONE);
-      return;
-    }
-
-    if (origin.host === null) {
-      refuse(403, 'Use Voice on the computer to use this computer\'s microphone.');
-      return;
-    }
-
-    if (page.voice === undefined || !page.voice.enabled()) {
-      refuse(403, VOICE_OFF);
-      return;
-    }
-
-    if (!page.access.voiceAllowed(hash)) {
-      refuse(403, VOICE_NOT_ALLOWED);
-      return;
-    }
-
-    const label = page.access.devices().find((one) => one.id === deviceId(hash))?.label ?? '';
-    const voice = page.voice;
-    const from = origin;
-    // Checked again at each message the page sends, so a socket does not outlive its sign-in, its permission or remote access.
-    const allowed = (): string | null => {
-      const now = page.remote?.() ?? { hosts: [], logins: [] };
-
-      return !now.hosts.includes(from.host) || !now.logins.includes(from.login)
-        ? 'Remote access no longer allows this device.'
-        : !page.access.signedIn(hash, from)
-          ? 'This device was signed out.'
-          : !voice.enabled()
-            ? VOICE_OFF
-            : !page.access.voiceAllowed(hash)
-              ? 'Voice is no longer allowed on this device.'
-              : null;
-    };
-
-    voice.accept(request, socket, head, { hash, key, host: origin.host, login: origin.login, label, allowed });
-  };
-
   /** A listener on the page's fixed port, which serves the page's routes and nothing else. */
   const listenPageOnce = (port: number): Promise<Server> =>
     new Promise((resolve, reject) => {
@@ -1154,7 +952,6 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
         }
       });
 
-      one.on('upgrade', upgradeVoice);
       one.once('error', reject);
       one.listen(port, '127.0.0.1', () => {
         one.off('error', reject);
@@ -1239,7 +1036,6 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
       json(response, 404, { error: 'not found' });
     }
   });
-  server.on('upgrade', upgradeVoice);
 
   // Each page stream gets a `tick` event, which its watchdog sees, rather than a comment, since a browser shows a page no comment.
   const heartbeat = setInterval(() => {
@@ -1277,7 +1073,6 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
             }
           }
 
-          page?.voice?.close((device) => !remote.hosts.includes(device.host) || !remote.logins.includes(device.login), 'Remote access no longer allows this device.');
         },
         listenPage: (wanted, waitMs = PAGE_PORT_WAIT_MS) => {
           const listened = (async (): Promise<string | null> => {
@@ -1335,7 +1130,6 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
               }
             };
 
-            page?.voice?.close(() => true, 'Switchboard stopped.');
             server.close(closed);
             server.closeAllConnections();
             pageServer?.close(closed);

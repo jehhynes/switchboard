@@ -1,7 +1,7 @@
 import { SESSION_ICONS, SESSION_TONES, sessionIcon } from '@switchboard/core/group';
 import type { IconTone, SessionIcon } from '@switchboard/core/group';
 import { timeAt } from '@switchboard/core/time';
-import type { ArtifactView, ConversationEntry, ItemView, PageGroup, PageHeader, PageRow, QuestionsView, ReplyView, ScopeView, SessionView, StateView, VoiceView } from '@switchboard/protocol';
+import type { ArtifactView, ConversationEntry, ItemView, PageGroup, PageHeader, PageRow, QuestionsView, ReplyView, ScopeView, SessionView, StateView } from '@switchboard/protocol';
 
 /** What the page shows, kept from its conversation stream (architecture.md § Web page). */
 export interface PageState {
@@ -22,7 +22,6 @@ export interface PageState {
   /** The work item's artifact folder from `hello`, against which an artifact's pictures outside it are read; null or absent when it has none. */
   artifactsDir?: string | null;
   unread: number;
-  voice: VoiceView | null;
   /** The session's questions as the hub keeps them (PRD R103): the open count, the oldest open card and the card drafts; null before the hub sent them. */
   questions: QuestionsView | null;
   /** Fold reply details (`voice.briefReplies`) and Show message times and notes (`web.messageTimes`), from the `hello` and each `settings` event. */
@@ -34,7 +33,7 @@ export interface PageState {
   diffWrap: 'auto' | 'on' | 'off';
 }
 
-export const EMPTY: PageState = { key: null, connected: false, groups: [], header: null, scope: null, session: null, items: [], more: false, state: null, artifacts: [], unread: 0, voice: null, questions: null, briefReplies: false, messageTimes: false, diffLayout: 'auto', diffWrap: 'auto' };
+export const EMPTY: PageState = { key: null, connected: false, groups: [], header: null, scope: null, session: null, items: [], more: false, state: null, artifacts: [], unread: 0, questions: null, briefReplies: false, messageTimes: false, diffLayout: 'auto', diffWrap: 'auto' };
 
 /** The diff viewer's settings an event carries, each kept as it was when the event lacks it or names a value the page does not know. */
 function diffSettings(settings: Record<string, unknown> | undefined, state: PageState): Pick<PageState, 'diffLayout' | 'diffWrap'> {
@@ -102,7 +101,6 @@ export function applyEvent(state: PageState, event: Event, local = true): PageSt
         artifacts: newestFirst(event['artifacts'] ?? []),
         artifactsDir: event['artifactsDir'] ?? null,
         unread: event['unread'] ?? 0,
-        voice: event['voice'] ?? null,
         questions: event['questions'] ?? null,
         briefReplies: event['settings']?.briefReplies ?? state.briefReplies,
         messageTimes: event['settings']?.messageTimes ?? state.messageTimes,
@@ -135,8 +133,6 @@ export function applyEvent(state: PageState, event: Event, local = true): PageSt
       // The count is the current session's, so it does not change the shown count of an earlier session.
       return { ...state, scope, unread: event['workItemId'] === state.scope?.workItemId && state.scope?.earlier !== true ? event['count'] : state.unread };
     }
-    case 'voice':
-      return { ...state, voice: event['voice'] };
     case 'questions':
       return event['questions']?.sessionId === state.scope?.sessionId ? { ...state, questions: event['questions'] } : state;
     case 'settings':

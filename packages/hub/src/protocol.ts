@@ -11,7 +11,6 @@ import type { DockSourceGroup } from './dock.js';
 import type { CATEGORIES, Entry, HistoryView, Section } from './history.js';
 import type { PageAction, PageHeader, PageListGroup, PageRow } from './page.js';
 import type { InfoNotice, PageNotice } from './notices.js';
-import type { VoiceView } from './voice.js';
 import type { ChangeRow, ChangesView, DiffView, FileView } from './changes.js';
 
 /** `Sent`, which must carry every field `Read` has, with types the page accepts. */
@@ -26,7 +25,6 @@ export type PageProtocolChecks = [
   Carries<ReplyView, Page.ReplyView>,
   Carries<StateView, Page.StateView>,
   Carries<ArtifactView, Page.ArtifactView>,
-  Carries<VoiceView, Page.VoiceView>,
   Carries<PageRow, Page.PageRow>,
   Carries<PageAction, Page.PageAction>,
   Carries<PageListGroup, Page.PageGroup>,

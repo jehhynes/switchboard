@@ -6,8 +6,8 @@ import { ModalFrame } from './sheetFrame.js';
 import { isPhone } from './layout.js';
 import { copyAddress, PairAddress, QrCode, usedText } from './listHeader.js';
 import type { Device, Pairing } from './listHeader.js';
-import { applyPlaybookCell, configFolderHelp, applyPlaybookField, bar, enrollmentActive, enrollmentRow, parseEnrollment, clone, COMMON_SOURCE_KEYS, EditorState, emptyNewPlaybook, getAt, HOME, nav, navEntry, navPathTo, newPlaybookName, pageSections, pageView, parseConfig, playbookEntry, readField, readPlaybook, samePlaybook, setAt, sourceKind } from './settingsModel.js';
-import type { Enrollment, Field, FieldView, Json, JsonObject, NavEntry, NewNameView, PageButton, PageView, PlaybookFields, PlaybookTable, SectionView } from './settingsModel.js';
+import { applyPlaybookCell, configFolderHelp, applyPlaybookField, bar, clone, COMMON_SOURCE_KEYS, EditorState, emptyNewPlaybook, getAt, HOME, nav, navEntry, navPathTo, newPlaybookName, pageSections, pageView, parseConfig, playbookEntry, readField, readPlaybook, samePlaybook, setAt, sourceKind } from './settingsModel.js';
+import type { Field, FieldView, Json, JsonObject, NavEntry, NewNameView, PageButton, PageView, PlaybookFields, PlaybookTable, SectionView } from './settingsModel.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
 
@@ -20,9 +20,6 @@ export interface SettingsDeps {
   layered?(): void;
 }
 
-
-/** How often Settings asks how a running enrolment stands. */
-export const ENROLL_POLL_MS = 1_000;
 
 /** The draft is checked this long after the last edit, carried over from the retired dock. */
 export const CHECK_DELAY_MS = 250;
@@ -51,10 +48,6 @@ interface View {
   /** The text typed in each field since the page was drawn, so a field shows what was typed, not the value read from it. */
   typing: Map<string, string>;
   ask: Ask | null;
-  /** Voiceprint enrolment as the hub last said, or null before Dictation asked. */
-  enrollment: Enrollment | null;
-  /** Why the last enrolment request was refused or failed, or null. */
-  enrollError: string | null;
   /** Devices' paired devices and Pair a device (architecture.md § Remote access). */
   remote: RemoteView;
 }
@@ -85,7 +78,7 @@ export interface Settings {
 
 /** Settings drawn into `host`: the navigation, the page and the bar, and a phone's list that drills into each page. */
 export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
-  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, notice: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, enrollment: null, enrollError: null, remote: NO_REMOTE() };
+  const view: View = { open: false, drill: 'nav', navPath: [], expanded: new Set(), collapsed: new Set(), error: null, notice: null, opened: new Set(), erred: new Set(), typing: new Map(), ask: null, remote: NO_REMOTE() };
   let state: EditorState | null = null;
   let loads = 0;
   let seq = 0;
@@ -95,23 +88,18 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
   let saving: Promise<boolean> | null = null;
   // Whether the hub's config event came while a save ran.
   let reloadDue = false;
-  let polling = false;
-  let asked = false;
-  // Each enrolment request, so an answer that a later request or a close overtook is dropped.
-  let enrollSeq = 0;
   // Whether Devices listed the devices since Settings opened, and each devices request, so an answer a close overtook is dropped.
   let devicesAsked = false;
   let remoteSeq = 0;
 
   /**
-   * Devices' paired devices (architecture.md § Remote access): lists them, with `pair` a new pairing link first, with `revoke` after
-   * signing one out and with `voice` after allowing or forbidding voice on one, through the page's device commands, which the hub refuses
-   * from a paired device.
+   * Devices' paired devices (architecture.md § Remote access): lists them, with `pair` a new pairing link first, or with `revoke` after
+   * signing one out, through the page's device commands, which the hub refuses from a paired device.
    */
-  const devices = async (action: { pair?: true; revoke?: string; voice?: { id: string; allow: boolean } } = {}): Promise<void> => {
+  const devices = async (action: { pair?: true; revoke?: string } = {}): Promise<void> => {
     const remote = view.remote;
 
-    if (remote.busy && action.pair === undefined && action.revoke === undefined && action.voice === undefined) {
+    if (remote.busy && action.pair === undefined && action.revoke === undefined) {
       return;
     }
 
@@ -122,8 +110,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     draw();
 
     const [first, listed] = await (async () => {
-      if (action.revoke !== undefined || action.voice !== undefined) {
-        const answer = action.voice !== undefined ? await deps.post('page-device-voice', action.voice) : await deps.post('page-device-revoke', { id: action.revoke });
+      if (action.revoke !== undefined) {
+        const answer = await deps.post('page-device-revoke', { id: action.revoke });
 
         return [answer, await deps.post('page-devices', {})] as const;
       }
@@ -140,7 +128,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     remote.error = listed.status === 200 ? null : String(listed.body['error'] ?? 'Switchboard did not list the devices.');
 
     if (first !== null && first.status !== 200) {
-      remote.error = String(first.body['error'] ?? (action.pair === true ? 'Switchboard did not give a code.' : action.voice !== undefined ? 'Voice was not changed on the device.' : 'The device was not signed out.'));
+      remote.error = String(first.body['error'] ?? (action.pair === true ? 'Switchboard did not give a code.' : 'The device was not signed out.'));
     }
 
     if (action.pair === true) {
@@ -149,59 +137,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     }
 
     draw();
-  };
-
-  /** Enroll my voice: `start`, `cancel` or `status`; while enrolment starts or records, asks again every second until it ends. */
-  const enroll = async (action: string): Promise<void> => {
-    const ask = async (what: string): Promise<{ enrollment: Enrollment | null; error: string | null } | null> => {
-      const mine = ++enrollSeq;
-      const answer = await deps.post('page-voice-enroll', { action: what });
-
-      return mine !== enrollSeq ? null : { enrollment: parseEnrollment(answer.body['enrollment']), error: answer.status === 200 ? null : String(answer.body['error'] ?? 'Switchboard did not answer.') };
-    };
-    const reply = await ask(action);
-
-    if (reply === null) {
-      return;
-    }
-
-    view.enrollError = reply.error;
-    view.enrollment = reply.enrollment ?? view.enrollment;
-    draw();
-
-    if (polling || !enrollmentActive(view.enrollment)) {
-      return;
-    }
-
-    polling = true;
-
-    try {
-      while (view.open && enrollmentActive(view.enrollment)) {
-        await new Promise((resolve) => setTimeout(resolve, ENROLL_POLL_MS));
-
-        if (!view.open) {
-          break;
-        }
-
-        const status = await ask('status');
-
-        if (status === null) {
-          break;
-        }
-
-        // A hub that stopped answering leaves the last state shown, with why.
-        if (status.enrollment === null) {
-          view.enrollError = status.error;
-          draw();
-          break;
-        }
-
-        view.enrollment = status.enrollment;
-        draw();
-      }
-    } finally {
-      polling = false;
-    }
   };
 
   const draw = (): void => {
@@ -215,12 +150,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     if (state?.page === 'devices' && !devicesAsked) {
       devicesAsked = true;
       void devices();
-    }
-
-    // Dictation reads how enrolment stands when it first shows.
-    if (state?.page === 'dictation' && !asked) {
-      asked = true;
-      void enroll('status');
     }
 
     mount(host, renderSettings(state, view, handlers));
@@ -686,10 +615,6 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     view.ask = null;
     // The draft goes with Settings.
     state = null;
-    asked = false;
-    enrollSeq++;
-    view.enrollment = null;
-    view.enrollError = null;
     devicesAsked = false;
     remoteSeq++;
     view.remote = NO_REMOTE();
@@ -809,14 +734,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     saveStay: () => void save(),
     discard: closeNow,
     editCell,
-    enroll: (action) => void enroll(action),
-    voiceSwitch: () => {
-      navigate('dictation');
-      host.querySelector<HTMLElement>('[data-path="voice.enabled"] input')?.focus();
-    },
     pair: () => void devices({ pair: true }),
     signOut: (id) => void devices({ revoke: id }),
-    deviceVoice: (id, allow) => void devices({ voice: { id, allow } }),
     copyAddress: () => {
       const remote = view.remote;
       const pairing = remote.pairing;
@@ -944,13 +863,8 @@ interface Handlers {
   discard(): void;
   answer(choice: 'save' | 'discard' | 'keep' | 'delete'): void;
   editCell(name: string, path: string, checked: boolean): void;
-  /** Opens Dictation with the focus on the voice's switch. */
-  voiceSwitch(): void;
-  enroll(action: string): void;
   pair(): void;
   signOut(id: string): void;
-  /** Allows or forbids voice on a paired device. */
-  deviceVoice(id: string, allow: boolean): void;
   /** Copies the pairing address. */
   copyAddress(): void;
 }
@@ -1140,12 +1054,11 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
           {error}
         </p>
       ))}
-      {page.voiceOff === true ? <VoiceOff on={on} /> : null}
       {page.message === null ? null : <p class="settings-message">{page.message}</p>}
       {page.newName === undefined ? null : <NameFields names={page.newName} on={on} />}
       {page.table === undefined ? null : <Table table={page.table} on={on} />}
       {page.sections.map((section) => (
-        <SectionBlock state={state} section={section} pageOff={page.voiceOff === true} view={view} on={on} />
+        <SectionBlock state={state} section={section} view={view} on={on} />
       ))}
       {page.buttons.some((button) => button.danger === true) ? (
         <div class="settings-page-end">
@@ -1160,18 +1073,15 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
   );
 }
 
-function SectionBlock({ state, section, pageOff, view, on }: { state: EditorState; section: SectionView; pageOff: boolean; view: View; on: Handlers }) {
+function SectionBlock({ state, section, view, on }: { state: EditorState; section: SectionView; view: View; on: Handlers }) {
   const rows = runs(section.fields).map((run) => (run.length > 1 || run[0]!.field.group !== undefined ? <GroupRow views={run} heading={section.heading} on={on} /> : <FieldRow field={run[0]!} view={view} on={on} />));
 
   if (!section.advanced) {
     return (
       <section class="settings-section">
         {section.heading === '' ? null : <h3 class="settings-section-heading">{section.heading}</h3>}
-        {/* A page the voice needs as a whole says it is off once, above its sections. */}
-        {section.dimmed && !pageOff ? <VoiceOff on={on} /> : null}
-        <div class={`settings-card${section.dimmed ? ' dimmed' : ''}`}>
+        <div class="settings-card">
           {rows}
-          {section.block === 'enroll' ? <EnrollRow view={view} on={on} /> : null}
           {section.block === 'devices' ? <DevicesBlock remote={view.remote} on={on} /> : null}
           {section.block === 'file' ? <FileBlock state={state} /> : null}
         </div>
@@ -1207,7 +1117,7 @@ function SectionBlock({ state, section, pageOff, view, on }: { state: EditorStat
           {open ? null : <span class="settings-toggle-summary">{section.summary}</span>}
         </button>
       </h3>
-      {open ? <div class={`settings-card${section.dimmed ? ' dimmed' : ''}`}>{rows}</div> : null}
+      {open ? <div class="settings-card">{rows}</div> : null}
     </section>
   );
 }
@@ -1315,14 +1225,8 @@ function DevicesBlock({ remote, on }: { remote: RemoteView; on: Handlers }) {
                 </span>
                 <span class="device-detail">
                   {one.host === null ? 'This computer' : `${one.host} as ${one.login ?? ''}`} · last used {usedText(one.usedAt)}
-                  {one.voice === true ? ' · voice enabled' : ''}
                 </span>
               </span>
-              {one.host === null ? null : (
-                <button type="button" class="sheet-button secondary" title={one.voice === true ? 'Stop this device from using voice; its current voice connection closes.' : 'Let this device use its microphone for voice.'} disabled={remote.busy} onClick={() => on.deviceVoice(one.id, one.voice !== true)}>
-                  {one.voice === true ? 'Disable voice' : 'Enable voice'}
-                </button>
-              )}
               <button type="button" class="sheet-button secondary" title="Sign this device out of Switchboard" disabled={remote.busy} onClick={() => on.signOut(one.id)}>
                 Sign out
               </button>
@@ -1369,46 +1273,6 @@ function FileBlock({ state }: { state: EditorState }) {
         </div>
       </div>
     </>
-  );
-}
-
-/** Dictation's voice enrolment (architecture.md § Voice check): how it stands, its button, and the sentences to read. */
-function EnrollRow({ view, on }: { view: View; on: Handlers }) {
-  const row = enrollmentRow(view.enrollment, view.enrollError, Date.now());
-
-  return (
-    <div class="settings-enroll">
-        <div class="settings-row action">
-          <div class="settings-caption">
-            <span class="settings-label">Your voice</span>
-            <p class="settings-help settings-enroll-status">{row.status}</p>
-          </div>
-          <div class="settings-input">
-            <button type="button" class="sheet-button secondary" title="Records a minute of your speech through the voice process; nothing of it reaches a session." onClick={() => on.enroll(row.command)}>
-              {row.button}
-            </button>
-          </div>
-          {row.sentences.length === 0 ? null : (
-            <div class="settings-enroll-sentences">
-              {row.sentences.map((sentence) => (
-                <p>{sentence}</p>
-              ))}
-            </div>
-          )}
-        </div>
-    </div>
-  );
-}
-
-/** Says the voice is off, above settings that need it, with a link to its switch on Dictation. */
-function VoiceOff({ on }: { on: Handlers }) {
-  return (
-    <p class="settings-voice-off">
-      Voice is off, so these settings do nothing until you enable it.{' '}
-      <button type="button" class="link" onClick={on.voiceSwitch}>
-        Enable voice
-      </button>
-    </p>
   );
 }
 

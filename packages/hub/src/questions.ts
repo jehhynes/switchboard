@@ -70,7 +70,7 @@ type IndexStore = Pick<Store, 'conversation' | 'dismissals' | 'message' | 'reply
 
 /**
  * Each session's question ledger, built once per conversation revision and cutover, so the reads of one operation (a card draft's check and its
- * broadcast, a send, a voice command, a turn's end) share one. It carries a session's unresolved questions past retention: just before the store
+ * broadcast, a send, a turn's end) share one. It carries a session's unresolved questions past retention: just before the store
  * deletes a session's oldest items, it folds them into the session's carried questions (`carriedQuestions`), which the store keeps across
  * restarts. Questions retention deleted before the carry existed are not recovered.
  */

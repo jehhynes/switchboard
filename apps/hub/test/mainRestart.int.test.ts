@@ -78,14 +78,14 @@ describe('hub entry point', () => {
     const bundle = hubBundlePath(home);
     const dist = join(home, 'build');
 
-    for (const dir of [join(board, 'holder'), join(dist, 'holder'), join(dist, 'voice')]) {
+    for (const dir of [join(board, 'holder'), join(dist, 'holder')]) {
       mkdirSync(dir, { recursive: true });
     }
 
     writeFileSync(bundle, 'old build');
     writeFileSync(join(dist, 'hub.js'), `import(${JSON.stringify(pathToFileURL(main).href)});\n`);
 
-    for (const [program, build] of [['holder', '0123456789abcdef'], ['voice', 'fedcba9876543210']] as const) {
+    for (const [program, build] of [['holder', '0123456789abcdef']] as const) {
       writeFileSync(join(dist, program, `${program}.js`), '');
       writeFileSync(join(dist, program, 'manifest.json'), JSON.stringify({ build, files: [`${program}.js`] }));
     }
@@ -191,12 +191,9 @@ describe('hub entry point', () => {
     const holderBuild = '0123456789abcdef';
 
     mkdirSync(join(dist, 'holder'), { recursive: true });
-    mkdirSync(join(dist, 'voice'), { recursive: true });
     writeFileSync(join(dist, 'hub.js'), `import(${JSON.stringify(pathToFileURL(main).href)});\n`);
     writeFileSync(join(dist, 'holder', 'holder.js'), '');
     writeFileSync(join(dist, 'holder', 'manifest.json'), JSON.stringify({ build: holderBuild, files: ['holder.js'] }));
-    writeFileSync(join(dist, 'voice', 'voice.js'), '');
-    writeFileSync(join(dist, 'voice', 'manifest.json'), JSON.stringify({ build: 'fedcba9876543210', files: ['voice.js'] }));
 
     // A scratch VS Code setting under the test home, and a running hub on another folder: the install imports the running hub's folder, which
     // its restart onto the new build then reads, rather than the setting.
@@ -239,12 +236,9 @@ describe('hub entry point', () => {
     const shim = `import(${JSON.stringify(pathToFileURL(main).href)});\n`;
 
     mkdirSync(join(dist, 'holder'), { recursive: true });
-    mkdirSync(join(dist, 'voice'), { recursive: true });
     writeFileSync(join(dist, 'hub.js'), shim);
     writeFileSync(join(dist, 'holder', 'holder.js'), '');
     writeFileSync(join(dist, 'holder', 'manifest.json'), JSON.stringify({ build: '0123456789abcdef', files: ['holder.js'] }));
-    writeFileSync(join(dist, 'voice', 'voice.js'), '');
-    writeFileSync(join(dist, 'voice', 'manifest.json'), JSON.stringify({ build: 'fedcba9876543210', files: ['voice.js'] }));
 
     const first = await launch(join(dist, 'hub.js'), {}, ['install', '--wait']).exited;
 

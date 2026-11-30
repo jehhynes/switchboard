@@ -175,8 +175,6 @@ export interface ParsedReply {
   state: ReplyState | null;
   /** The primary response (`splitPrimary`), shown first, which `opening` holds too, without the `[details]` line. Null for an aside or a reply with none. */
   primaryResponse: string | null;
-  /** The heard tags, which `opening` leaves out, in order (architecture.md § Dictation). */
-  heard: HeardTag[];
   /** The artifact tags, which `opening` and `state` leave out, in order (architecture.md § Artifacts). */
   artifacts: ArtifactTag[];
 }
@@ -324,8 +322,8 @@ export interface HeardTag {
 const HEARD_TAG = /<!--\s*heard:\s*([^=\n]{1,100}?)\s*=\s*([^\n]{1,100}?)\s*-->/gi;
 
 /**
- * The heard tags of a text (architecture.md § Dictation), and the text without them, a tag alone on its line with its line. A tag in inline code
- * or a fenced code block, as when a reply explains the rule, is text and counts for nothing.
+ * The heard tags of a text, which sessions wrote while the hub's dictation boosted the terms they named, and the text without them, a tag alone on
+ * its line with its line, so the view still hides them. A tag in inline code or a fenced code block, as when a reply explains the rule, is text.
  */
 export function splitHeard(text: string): { heard: HeardTag[]; text: string } {
   const code = codeRanges(text);
@@ -355,16 +353,16 @@ export function parseReply(text: string): ParsedReply {
   const { reply, state } = splitState(untagged);
   const { aside, text: unaside } = stripAside(reply);
   const { rewrite, text: rewritten } = splitRewrite(unaside);
-  const { heard, text: unheard } = splitHeard(rewritten);
+  const { text: unheard } = splitHeard(rewritten);
   const { primary, text: body } = splitPrimary(unheard);
 
-  return { kind: aside ? 'aside' : 'reply', rewrite: rewrite && !aside, opening: body.trim(), state, primaryResponse: aside ? null : primary, heard, artifacts };
+  return { kind: aside ? 'aside' : 'reply', rewrite: rewrite && !aside, opening: body.trim(), state, primaryResponse: aside ? null : primary, artifacts };
 }
 
 /**
- * The tags Switchboard puts before a message it types (architecture.md § Dictation): it was dictated, and it is a part of a message still being
- * spoken; also `[spoken]`, `[expressive]` and the interruption note, which builds before spoken replies were removed typed, so a message such a
- * hub typed still matches its transcript line.
+ * The tags Switchboard puts before a message it types (architecture.md § Dictation): it was dictated; also `[partial]`, `[spoken]`,
+ * `[expressive]` and the interruption note, which builds before the hub's dictation and spoken replies were removed typed, so a message such a hub
+ * typed still matches its transcript line.
  */
 const MESSAGE_TAGS = /^\s*(?:\[(?:spoken|expressive|voice|partial)\][ \t]*)+(?:\[(?:interrupted your reply (?:before its first words|after: "[^"]*"(?:; unspoken: "[^"]*")?)|heard all of your reply but: "[^"]*")\][ \t]*)?/i;
 
@@ -373,9 +371,9 @@ export function stripMessageTags(text: string): string {
   return text.replace(MESSAGE_TAGS, '').trim();
 }
 
-/** The tags Switchboard types before a message: `[voice]` for a dictated message and `[voice] [partial]` for a part of one still being spoken (architecture.md § Dictation). */
-export function messageTags(dictated: 'voice' | 'partial' | null = null): string {
-  return dictated === 'voice' ? '[voice] ' : dictated === 'partial' ? '[voice] [partial] ' : '';
+/** The tag Switchboard types before a message: `[voice]` for a dictated message (architecture.md § Dictation). */
+export function messageTags(dictated = false): string {
+  return dictated ? '[voice] ' : '';
 }
 
 /**

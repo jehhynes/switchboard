@@ -98,14 +98,11 @@ export interface MessageView {
   text: string;
   delivery: 'open' | 'sent' | 'uncertain' | 'unconfirmed' | 'not-sent' | 'refused' | null;
   error: string | null;
-  /** A dictated message's pieces with their voice checks, and a part sent while still being spoken (architecture.md § Dictation). */
-  pieces?: Array<{ text: string; score: number | null; f0: number | null; dropped: boolean }>;
-  partial?: boolean;
   /** The questions it answered or dismissed, as the hub stored them (PRD R103); null or left out for one read by its text. */
   answers?: Array<{ replyId: string; slug: string; letters: string[]; other: string; via: 'card' | 'typed' | 'voice'; dismissed?: boolean }> | null;
 }
 
-/** A card's draft, which the hub keeps for every window, page and the voice (PRD R103): its current question by slug, and the picks so far. */
+/** A card's draft, which the hub keeps for every window and page (PRD R103): its current question by slug, and the picks so far. */
 export interface CardDraftView {
   step: string | null;
   picks: Record<string, { letters: string[]; other: string | null }>;
@@ -175,17 +172,6 @@ export interface ArtifactView {
   file?: string;
 }
 
-/** The page's voice state, as a window's (`VoiceView` in the hub), which the shared voice controls draw. */
-export interface VoiceView {
-  enabled: boolean;
-  here: boolean;
-  mic: string;
-  error: string | null;
-  recognizer: 'gpu' | 'cpu' | null;
-  roomHold?: boolean;
-  deviceOff?: boolean;
-}
-
 /** A row of the page's list: the hub's dock row's three lines, mark and stripe (`PageRow` in the hub's `page.ts`). */
 export interface PageRow {
   /** The work item's ID, or null on a pool ticket's row, which has no conversation and carries its ticket's ID instead. */
@@ -228,8 +214,6 @@ export interface PageRow {
   opens: Array<{ label: string; icon: string; file?: string }>;
   /** A Done row's date band, such as `Today`, or an older Done row's month, such as `October 2026`; null in the other groups. */
   band: string | null;
-  /** Line 1's mic mark before the time on the voice target's row: its codicon glyph and tooltip; null on the others. */
-  voice: { glyph: string; title: string } | null;
   /** Line 1's waiting questions after the title: how many of the work item's questions wait on the operator (PRD R103); missing or 0 for none. */
   questions?: number;
   /** The ticket whose History the row's menu opens: its ID and key; null when the row offers none. */
@@ -317,9 +301,9 @@ export interface SourceGroup {
   sources: Array<{ name: string; enabled: boolean }>;
 }
 
-/** What a notice's button does (`NoticeAction` in the hub's `notices.ts`); `settings`, `voice-computer` and `holder-restart` work on this computer's page only. */
+/** What a notice's button does (`NoticeAction` in the hub's `notices.ts`); `settings` and `holder-restart` work on this computer's page only. */
 export type NoticeAction =
-  | { kind: 'settings' | 'held' | 'poll' | 'voice-computer'; label: string }
+  | { kind: 'settings' | 'held' | 'poll'; label: string }
   | { kind: 'holder-restart'; label: string; confirm: { question: string; detail: string; action: string } };
 
 /**
@@ -352,8 +336,6 @@ export interface PageHeader {
   repoRoots: string[];
   /** The schedules the New session form can run now. */
   schedules: Array<{ name: string; playbook: string }>;
-  /** Where the voice is while it is not on this computer: a paired phone, or none after the phone left; absent otherwise. */
-  voiceDevice?: 'phone' | 'none';
 }
 
 /** A prompt the session waits on in its terminal, as the hub read it from the screen (`ScreenPrompt` in the conversation package). */

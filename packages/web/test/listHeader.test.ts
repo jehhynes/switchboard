@@ -28,7 +28,7 @@ class FakeSource {
   close(): void {}
 }
 
-const listRow = (workItemId: number, patch: Partial<PageRow> = {}): PageRow => ({ workItemId, ticketId: null, title: `Item ${workItemId}`, priority: null, time: null, ticket: `gh ${workItemId}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, host: null, actions: [], main: null, pastes: [], search: '', opens: [], band: null, voice: null, history: null, ...patch });
+const listRow = (workItemId: number, patch: Partial<PageRow> = {}): PageRow => ({ workItemId, ticketId: null, title: `Item ${workItemId}`, priority: null, time: null, ticket: `gh ${workItemId}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, host: null, actions: [], main: null, pastes: [], search: '', opens: [], band: null, history: null, ...patch });
 const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup> = {}): PageGroup => ({ key, title: key, glyph: '\u{ea70}', empty: null, rows, ...patch });
 const github: SourceGroup = { kind: 'github', enabled: true, title: 'gh: on\nClick to stop polling gh', sources: [{ name: 'gh', enabled: true }] };
 const zoho: SourceGroup = { kind: 'zoho', label: 'Zoho Desk', enabled: true, title: 'desk: on\nhelp: off\nClick to choose', sources: [{ name: 'desk', enabled: true }, { name: 'help', enabled: false }] };
@@ -706,56 +706,6 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
   });
 
-  it("lists a lost phone's notice with Voice on the computer on this computer's page only, and moves the voice from it (PRD R119)", async () => {
-    const lost = notice('voice-lost', { text: 'Voice stopped unexpectedly on the paired device.', action: { kind: 'voice-computer', label: 'Voice on the computer' } });
-    const computer = start(true);
-
-    hello(computer.source, { header: header({ notices: [lost], voiceDevice: 'none' }) });
-    click('.notice-bell');
-    click('[data-action="list-notice-action"][data-id="voice-lost"]');
-    await flush();
-    expect(posts.filter((one) => one.url === '/v1/conversation/page-voice-computer')).toHaveLength(1);
-    computer.page.close();
-
-    const phone = start(false);
-
-    hello(phone.source, { header: header({ notices: [lost], voiceDevice: 'none' }) });
-    click('.notice-bell');
-    expect(root.querySelector('.notice[data-id="voice-lost"] .notice-text')?.textContent).toBe('Voice stopped unexpectedly on the paired device.');
-    expect(root.querySelector('[data-action="list-notice-action"]')).toBeNull();
-    phone.page.close();
-  });
-
-  it('offers Voice on the computer on this computer\'s page only while the voice is not here, and says why it did not move (PRD R119)', async () => {
-    const { page, source } = start(true);
-
-    hello(source);
-    click('.more-actions');
-    expect(root.querySelector('[data-action="list-voice-computer"]')).toBeNull();
-    click('.more-actions');
-    source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ voiceDevice: 'phone' }) });
-    click('.more-actions');
-    expect(menuRows().at(-1)).toBe('Voice on the computer');
-    expect(root.querySelector('[data-action="list-voice-computer"]')?.getAttribute('title')).toContain('on a paired device');
-    answers['/page-voice-computer'] = { status: 409, body: { error: 'Voice is off (voice.enabled).' } };
-    click('.more-menu [data-action="list-voice-computer"]');
-    await flush();
-    await flush();
-    expect(posts.filter((one) => one.url === '/v1/conversation/page-voice-computer')).toHaveLength(1);
-    expect(root.querySelector('.more-menu')).toBeNull();
-    expect(root.textContent).toContain('Voice is off (voice.enabled).');
-    page.close();
-
-    // A paired device's page never offers it.
-    const remote = start(false);
-
-    hello(remote.source);
-    remote.source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ voiceDevice: 'none' }) });
-    click('.more-actions');
-    expect(root.querySelector('[data-action="list-voice-computer"]')).toBeNull();
-    remote.page.close();
-  });
-
   it('offers a shortcut download on this computer and on a paired device, without a local hub command', () => {
     for (const local of [true, false]) {
       const { page, source } = start(local); hello(source);
@@ -777,9 +727,9 @@ describe('the list header (architecture.md § Web page)', () => {
 
     hello(remote.source);
     click('.more-actions');
-    // Settings stays on this computer too; the menu ends with Voice on this device, off until tapped.
-    expect(menuRows().slice(-8)).toEqual(['-', 'Check sources now', 'Reload page', 'Show Switchboard log', 'Get the browser extension…', 'Download app shortcut…', '-', 'Voice on this device']);
-    expect(root.querySelector('[data-action="list-phone-voice"]')?.getAttribute('aria-checked')).toBe('false');
+    // Settings stays on this computer too, and the menu offers no voice.
+    expect(menuRows().slice(-6)).toEqual(['-', 'Check sources now', 'Reload page', 'Show Switchboard log', 'Get the browser extension…', 'Download app shortcut…']);
+    expect(root.querySelector('.more-menu')?.textContent).not.toMatch(/voice/i);
     expect(root.querySelector('[data-action="list-settings"]')).toBeNull();
     // A paired device's copy reaches the hub through this page, so it is loaded in this browser (PRD R121).
     click('.more-menu [data-action="list-extension"]');
@@ -847,22 +797,8 @@ describe('the list header (architecture.md § Web page)', () => {
     expect([...sheet.querySelectorAll('.device-name')].map((one) => one.textContent)).toEqual(['Android · Chrome', 'Windows · Edge (this browser)']);
     expect(sheet.querySelector('.device-detail')?.textContent).toMatch(/^pc\.tail\.ts\.net as alex@example\.com · last used /);
     expect([...sheet.querySelectorAll('.device-detail')][1]?.textContent).toMatch(/^This computer · last used /);
-    // This computer's page offers no voice of its own, and only a paired device has Enable voice.
-    expect(root.querySelector('[data-action="list-phone-voice"]')).toBeNull();
-    expect([...sheet.querySelectorAll('[data-action="list-device-voice"]')].map((one) => [(one as HTMLElement).dataset['id'], one.textContent])).toEqual([['0123abcd', 'Enable voice']]);
-
-    // Enable voice posts the device's ID and lists the devices again, which then say so.
-    answers['/page-devices'] = { status: 200, body: { devices: [{ ...phone, voice: true }, own] } };
-    click('#list-sheet [data-action="list-device-voice"][data-id="0123abcd"]');
-    await flush();
-    await flush();
-    expect(posts.filter((one) => one.url === '/v1/conversation/page-device-voice').map((one) => [one.body['id'], one.body['allow']])).toEqual([['0123abcd', true]]);
-    expect(root.querySelector('#list-sheet .device-detail')?.textContent).toMatch(/ · voice enabled$/);
-    expect(root.querySelector('#list-sheet [data-action="list-device-voice"]')?.textContent).toBe('Disable voice');
-    click('#list-sheet [data-action="list-device-voice"][data-id="0123abcd"]');
-    await flush();
-    await flush();
-    expect(posts.filter((one) => one.url === '/v1/conversation/page-device-voice').map((one) => one.body['allow'])).toEqual([true, false]);
+    // A device offers Sign out alone: no device has a voice setting.
+    expect([...sheet.querySelectorAll('.device button')].map((one) => one.textContent)).toEqual(['Sign out', 'Sign out']);
 
     // Sign out posts the device's ID and lists the devices again.
     answers['/page-devices'] = { status: 200, body: { devices: [own] } };

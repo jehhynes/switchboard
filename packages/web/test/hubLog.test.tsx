@@ -370,18 +370,12 @@ describe('the hub log sheet', () => {
     expect(lines()).toEqual(['one', 'two', 'three']);
   });
 
-  it('picks the voice or terminal holder log, starting the view again, and says when the hub withholds the voice log', async () => {
+  it('picks the terminal holder log, starting the view again, and offers no voice log', async () => {
     const read = vi.fn().mockResolvedValue(reply('2026-11-26T01:00:00.000Z info  hub: started\n'));
     await act(() => render(<HubLog fetch={read} />, host));
     await flush();
     const picker = host.querySelector<HTMLSelectElement>('select[aria-label=Log]')!;
-    expect([...picker.options].map((one) => one.textContent)).toEqual(['Switchboard', 'Voice', 'Terminal holder']);
-    read.mockResolvedValue({ ok: true, json: async () => ({ text: '', more: false, limited: false, missing: true, file: '', size: 0, withheld: 'The voice log shows once the voice process restarts on this build, which keeps no spoken or heard words in it.' }) });
-    await act(() => { picker.value = 'voice'; picker.dispatchEvent(new Event('change', { bubbles: true })); });
-    await flush();
-    expect(read.mock.calls.at(-1)![0]).toBe('/v1/page/hub-log?lines=500&log=voice');
-    expect(lines()).toEqual([]);
-    expect(status()).toContain('The voice log shows once the voice process restarts on this build');
+    expect([...picker.options].map((one) => one.textContent)).toEqual(['Switchboard', 'Terminal holder']);
     read.mockResolvedValue(reply('2026-11-26T01:00:00.000Z info  Listening on 127.0.0.1:1\n', false, { file: 'h1' }));
     await act(() => { picker.value = 'holder'; picker.dispatchEvent(new Event('change', { bubbles: true })); });
     await flush();
@@ -390,9 +384,9 @@ describe('the hub log sheet', () => {
     // A new file of another log is no replacement: no note says the log was cut.
     expect(host.textContent).not.toContain('replaced or cut');
     read.mockResolvedValue({ ok: true, json: async () => ({ text: '', more: false, limited: false, missing: true, file: '', size: 0 }) });
-    await act(() => { picker.value = 'voice'; picker.dispatchEvent(new Event('change', { bubbles: true })); });
+    await act(() => { picker.value = 'hub'; picker.dispatchEvent(new Event('change', { bubbles: true })); });
     await flush();
-    expect(status()).toContain('No log yet. It appears when the voice process writes its first line.');
+    expect(status()).toContain('No log yet. It appears when Switchboard writes its first line.');
   });
 
   it('retries an interrupted Load earlier lines after returning', async () => {
