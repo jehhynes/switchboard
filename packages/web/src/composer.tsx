@@ -65,7 +65,7 @@ export function renderComposer(): VNode {
         <div class="composer-footer">
           <div class="composer-controls">
             <button class="composer-tool attach" type="button" title="Attach files…" aria-label="Attach files">
-              <span class="codicon codicon-add" aria-hidden="true"></span>
+              <span class="codicon codicon-attach" aria-hidden="true"></span>
             </button>
             <input class="attach-input" type="file" multiple hidden tabindex={-1} aria-hidden="true" />
             <button class="composer-tool slash" type="button" title="Show slash commands (/)" aria-label="Show slash commands">
