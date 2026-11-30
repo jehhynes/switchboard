@@ -15,7 +15,7 @@ import type { ComponentChild, VNode } from 'preact';
 import { renderList, renderListPane, sourceIcons } from './list.js';
 import { rowDrag } from './reorder.js';
 import type { DragView } from './reorder.js';
-import { menuRows, renderHeader, renderMaximize, renderSideSwitch, renderTabs } from './header.js';
+import { menuRows, renderHeader, renderMaximize, renderPoolHead, renderPoolTabs, renderSideSwitch, renderTabs } from './header.js';
 import { CHAT_MIN, chatNeed, fitLayout, isPhone, sideLimit, sideWidth, type Layout } from './layout.js';
 import { pageLedger, renderTimeline, timelineInputs } from './timeline.js';
 import { fitFade } from './replyFade.js';
@@ -392,6 +392,61 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const itemLinks = (): boolean => frameLinks(selectedRow(state)).length > 0 || (linkItem !== null && linkItem === state.scope?.workItemId);
   /** Whether the Browser tab shows: embedded tabs enabled for this page, and links of the open work item to show; the operator's History or Browser choice stays. */
   const showBrowser = (): boolean => browserTab() && itemLinks();
+  /**
+   * The pool ticket whose ticket the page shows in the Browser pane, in the place of a work item's conversation (PRD R125), by its row's key,
+   * and the work item the hub had the page on then; null with none. A pool ticket has no work item, so the hub is told nothing and keeps the
+   * page's work item, which shows again when its row is chosen.
+   */
+  let poolKey: string | null = null;
+  let poolOver: number | null = null;
+  /** Whether a click on a pool ticket's row shows its ticket: where the extension's host shows this page's link tabs, for a ticket with a web link. */
+  const poolOpens = (row: PageRow): boolean => row.workItemId === null && row.ticketId !== null && !isPhone() && browserTab() && iframe.hosted && iframe.available && frameLinks(row).length > 0;
+  /** The row of the pool ticket shown: while the list has it, still as a pool ticket, and the hub has shown the page no other work item since. */
+  const poolRow = (): PageRow | null => {
+    if (poolKey === null) {
+      return null;
+    }
+
+    const row = rowByKey(poolKey);
+
+    // Not `browserTab`, which a host's wait for a tab's site rules can turn off for a moment.
+    if (row === null || row.workItemId !== null || frameLinks(row).length === 0 || state.iframeBrowser !== true || !iframe.hosted || opening !== null || (state.scope?.workItemId ?? null) !== poolOver) {
+      poolKey = null;
+      return null;
+    }
+
+    return row;
+  };
+  /**
+   * Shows a pool ticket's ticket in the Browser pane, at `url` for one of its links, else at the tab it last showed. The conversation it
+   * covers keeps its place for when its row is chosen again.
+   */
+  const showPool = (key: string, url: string | null = null): void => {
+    const row = rowByKey(key);
+
+    if (row === null || !poolOpens(row)) {
+      return;
+    }
+
+    if (poolRow() === null) {
+      keepScroll();
+      rememberTabs();
+
+      if (state.scope !== null && mainTab() === 'conversation') {
+        left = { conversation: `${state.scope.workItemId ?? ''} ${state.session?.id ?? ''}`, pinned, top: panel.scrollTop };
+      }
+    }
+
+    listFocus = key;
+    closeMenus();
+    view.picker = false;
+    closeDrawer();
+    poolKey = key;
+    poolOver = state.scope?.workItemId ?? null;
+    iframe.follow(row);
+    iframe.open(url ?? (iframe.selected !== '' ? iframe.selected : frameLinks(row)[0]!.url));
+    draw();
+  };
   /** Whether the Console tab shows: an active session, not ended, that the terminal holder may hold; otherwise its console would be blank, so there is no tab. */
   const showConsole = (): boolean => hasConsole(state.session);
   /** Whether the open work item's row offers its ticket's History, which the History tab reads under the state. */
@@ -456,13 +511,18 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     return browserTab() && (iframe.ready) && row !== null && itemLinks();
   };
   const browserFirst = (): boolean => browserUseful() && state.session === null;
+  /**
+   * The tab a work item opens on where the column folds into the conversation's tabs: Chat, or Browser for a work item with no session yet,
+   * as an unstarted one, whose Chat tab is empty, while it has links to show (PRD R109).
+   */
+  const foldedTab = (): Tab => (browserFirst() ? 'browser' : 'conversation');
   /** The tab every work item opens on, History or Browser, as the operator last chose it on any device; null before any choice. */
   let openOn: 'history' | 'browser' | null = null;
   /**
    * The tabs a work item opens on: Console or an artifact kept for it while it still applies; otherwise Browser when embedded tabs has links of
    * the work item to show and the operator last chose Browser, or the work item has no state yet, or before any choice when it also has no
    * session yet, or History is closed; otherwise History while it is open, else Changes (`sideFallback`). That is the column's tab; where the
-   * column folds into the conversation's tabs, the work item opens on the Chat tab.
+   * column folds into the conversation's tabs, the work item opens on the Chat tab, or on Browser while it has no session yet (`foldedTab`).
    */
   const openTabs = (): void => {
     const saved = savedTabs?.workItemId === state.scope?.workItemId ? savedTabs?.tab : null;
@@ -474,7 +534,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const chosen: Tab = kept ?? (browser ? 'browser' : sideFallback());
 
     view.side = chosen as SideTab;
-    view.tab = !wide() || chosen === 'history' || chosen === 'diff' ? 'conversation' : chosen;
+    view.tab = !wide() ? (chosen === 'browser' ? foldedTab() : 'conversation') : chosen === 'history' || chosen === 'diff' ? 'conversation' : chosen;
     view.artifact = chosen === 'artifacts' ? path : null;
   };
   /**
@@ -560,6 +620,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const chooseTab = (tab: Tab): void => {
     // Where the tab left was is kept, for when it shows again.
     keepScroll();
+    // A tab chosen is the work item's, which shows again in a pool ticket's place.
+    poolKey = null;
     tabChosen = true;
     // More closes for a tab chosen any way, a press, a key or its menu's row.
     view.tabMenu = false;
@@ -2163,7 +2225,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   panel.addEventListener('scroll', showWaiting);
   window.addEventListener('resize', showWaiting, { signal: listening.signal });
   panel.addEventListener('scroll', () => {
-    if (mainTab() !== 'conversation') {
+    if (mainTab() !== 'conversation' || poolKey !== null) {
       return;
     }
 
@@ -2529,10 +2591,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // From the wide layout History, Artifacts, Console and Browser are a column of their own; embedded tabs covers the Browser tab's area.
     // While another work item opens, the columns keep their widths and the conversation's composer its place (page.css), so nothing moves when it comes.
     const pending = openingShown();
-    const side = wide() && (state.scope !== null || pending !== null);
+    // A pool ticket shown has its Browser pane alone, with no column beside it.
+    const pool = poolRow();
+    const side = wide() && pool === null && (state.scope !== null || pending !== null);
 
-    // The maximized column restores for another work item's open, so its placeholder or why it failed shows.
-    if (pending !== null && panelMaximized) {
+    // The maximized column restores for another work item's open, so its placeholder or why it failed shows, and for a pool ticket's pane.
+    if ((pending !== null || pool !== null) && panelMaximized) {
       panelMaximized = false;
       root.classList.remove('maximized');
     }
@@ -2545,7 +2609,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const micShown = dictating();
 
     root.classList.toggle('dictating', micShown);
-    root.classList.toggle('off-conversation', state.scope !== null && pending === null && mainTab() !== 'conversation' && !micShown);
+    // A pool ticket has no conversation, so no composer either.
+    root.classList.toggle('off-conversation', pool !== null || (state.scope !== null && pending === null && mainTab() !== 'conversation' && !micShown));
 
     // The hidden box gives up the focus.
     if (root.classList.contains('off-conversation') && composerHost.contains(document.activeElement)) {
@@ -2570,6 +2635,23 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     if (turnEnded) {
       localFiles.refresh();
       changes.refreshFile();
+    }
+
+    if (pool !== null) {
+      iframe.follow(pool);
+      followHistory(false);
+      mount(reportHost, null);
+      modals.sync();
+      mount(head, [barFrame(renderPoolHead(pool, view)), renderPoolTabs(state, { links: iframe.tabs, link: iframe.selected, open: null, fit: view.tabFit, menu: view.tabMenu, now: deps.now() })]);
+      plainPane(panel);
+      panel.classList.add('browser-pane');
+      takePane(panel);
+      iframe.draw(panel, pool, false);
+      // The work item's panes are drawn anew, at their kept places, when it shows again.
+      shown = null;
+      shownSide = null;
+      updateComposer();
+      return;
     }
 
     if (state.scope === null || pending !== null) {
@@ -2857,13 +2939,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** The sizing rules the strip's tabs were last measured under: `--sb-tab-pad`, `--sb-tab-label-least` and `--sb-tab-close-room`. */
   let tabSizing = '';
   const fitStripTabs = (): boolean => {
-    const strip = (wide() ? detailHead : head).querySelector<HTMLElement>('.tabs');
+    // A pool ticket's strip is in the head at every width.
+    const strip = (wide() && poolKey === null ? detailHead : head).querySelector<HTMLElement>('.tabs');
 
     if (strip === null) {
       return false;
     }
 
-    const width = (node: Element | null): number => node?.getBoundingClientRect().width ?? 0;
+    const width =(node: Element | null): number => node?.getBoundingClientRect().width ?? 0;
 
     // A strip not laid out, as under the phone's list, shows every tab until it is.
     if (width(strip) <= 0) {
@@ -3031,8 +3114,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** Puts the route in the address and keeps it on this device, once the work item asked for shows (route.ts). */
   let keptRoute: string | null = null;
   const keepRoute = (): void => {
-    // Until Back's step back lands, the conversation's entry keeps its route, for the browser's forward.
-    if (backPending) {
+    // Until Back's step back lands, the conversation's entry keeps its route, for the browser's forward. A pool ticket shown has no route, so
+    // the address stays its work item's.
+    if (backPending || poolKey !== null) {
       return;
     }
 
@@ -3118,7 +3202,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const keepScroll = (): void => {
     const w = state.scope?.workItemId;
 
-    if (w == null || openingShown() !== null || restoringTabs) {
+    // A pool ticket shown covers the work item's panes, whose places were kept as it came (`showPool`).
+    if (w == null || openingShown() !== null || restoringTabs || poolKey !== null) {
       return;
     }
 
@@ -3224,7 +3309,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const w = state.scope?.workItemId;
 
     // Between a select and its work item's `hello`, the tabs drawn are still the work item's before, or already cleared for the next one.
-    if (w == null || restoringTabs || openingShown() !== null || openedItem !== w || wanted !== w) {
+    if (w == null || restoringTabs || openingShown() !== null || openedItem !== w || wanted !== w || poolKey !== null) {
       return;
     }
 
@@ -3287,8 +3372,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       view.side = set.side as SideTab;
     }
 
-    // Where the column folds into the conversation's strip, every opening shows the Chat tab (PRD R109); the column's tab waits in `side`.
-    view.tab = wide() && TABS.some((one) => one.tab === set.tab) ? (set.tab as Tab) : 'conversation';
+    // Where the column folds into the conversation's strip, every opening shows the Chat tab, or Browser for a work item with no session yet
+    // (PRD R109, `foldedTab`); the column's tab waits in `side`.
+    view.tab = wide() && TABS.some((one) => one.tab === set.tab) ? (set.tab as Tab) : foldedTab();
 
     // An artifact gone or closed since leaves its tab to History or Changes (`sideTab`, `mainTab`).
     view.artifact = set.artifact !== null && state.artifacts.some((one) => one.path === set.artifact) && !closedNow().has(set.artifact) ? set.artifact : null;
@@ -3736,6 +3822,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // Where the work item left is kept, and its tabs, for when it is opened again.
     keepScroll();
     rememberTabs();
+    // A work item chosen shows in a pool ticket's place.
+    poolKey = null;
 
     // Choosing a work item hides the drawer, unless the control acts in place.
     if (!behind) closeDrawer();
@@ -3774,7 +3862,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // Where the column folds into the conversation's tabs, the work item already open shows its Chat tab again; another opens on it
     // with its hello (`openTabs`), so a refused select leaves the open work item's tab as it was.
     if (state.scope?.workItemId === workItemId && !wide()) {
-      view.tab = 'conversation';
+      view.tab = foldedTab();
     }
 
     // Nothing to ask while the page shows what the hub last took, or what it shows with nothing taken since; an answer whose scope has not
@@ -3802,6 +3890,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     closeMenus();
+    poolKey = null;
     leaveDraft();
     selections++;
     closeMenu();
@@ -3827,7 +3916,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    * The work item the list draws selected: the one opening, else the page's latest choice under the shown head while it is pending (`hostPending`),
    * else the one shown, also when the hub itself shows another, as New session does.
    */
-  const listSelected = (): number | null => opening?.workItemId ?? hostPending ?? state.scope?.workItemId ?? null;
+  const listSelected = (): number | string | null => (poolRow() !== null ? poolKey : (opening?.workItemId ?? hostPending ?? state.scope?.workItemId ?? null));
   /** Room at the panes' ends for the Update ready card (--sb-update-space): how far it reaches above the conversation pane's bottom, plus a gap. */
   function fitUpdateSpace(): void {
     const card = connectionHost.querySelector<HTMLElement>('.conn-update');
@@ -4078,7 +4167,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     if (!wide()) {
-      view.tab = 'conversation';
+      view.tab = foldedTab();
+
+      // A route that names no tab chose none, so the extension answering later still opens a work item with no session on Browser (`openTabs`).
+      if (tab === null) {
+        tabChosen = false;
+      }
     }
   };
 
@@ -4812,6 +4906,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         const key = button!.dataset['row'] ?? '';
         const open = view.rowMenu === key;
 
+        const row = rowByKey(key);
+
+        // Where the page embeds links, the click shows the ticket (`showPool`), and the row's menu opens with a right-click or the keyboard.
+        if (row !== null && poolOpens(row)) {
+          showPool(key);
+          break;
+        }
+
         // The menu is fixed to the viewport and flips up where the row has no room under it (`fitMenus`), so the list does not scroll for it.
         if (open) { closeMenus(); draw(); } else { openRowMenu(key); }
         break;
@@ -4885,10 +4987,33 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         artifactWindow(button!);
         break;
       case 'iframe-open':
-        openDoc(`link:${button?.dataset['url'] ?? ''}`);
+        // A pool ticket's link tab is its own, not the work item's the hub has the page on.
+        if (poolRow() !== null) {
+          // Without the extension, as after it stopped answering, the tab selects all the same, and its pane offers the link in a browser tab.
+          if (!iframe.open(button?.dataset['url'] ?? '')) {
+            iframe.select(button?.dataset['url'] ?? '');
+          }
+
+          view.tabMenu = false;
+          draw();
+        } else {
+          openDoc(`link:${button?.dataset['url'] ?? ''}`);
+        }
+
         break;
       case 'iframe-close':
-        closeDoc(`link:${button?.dataset['url'] ?? ''}`);
+        if (poolRow() !== null) {
+          iframe.close(button?.dataset['url'] ?? '');
+
+          // With its last tab closed the pool ticket has nothing to show, so the work item shows again.
+          if (iframe.tabs.length === 0) {
+            poolKey = null;
+            draw();
+          }
+        } else {
+          closeDoc(`link:${button?.dataset['url'] ?? ''}`);
+        }
+
         break;
       case 'close-history':
         closeDoc('history', button!.closest('.history-tab')?.contains(document.activeElement) === true);
@@ -5615,6 +5740,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
     if (state.iframeBrowser === true && iframe.available && row.workItemId !== null && frameUrl(target)) { forRow(key, () => openBrowserLink(target), true); return; }
+    // A pool ticket's link shows in its own tab, with the ticket (`showPool`).
+    if (poolOpens(row) && frameUrl(target)) { showPool(key, target); return; }
     openTab(target, () => {
       if (standalone() && localPage()) {
         void post('row-open', { ...rowTarget(row), url }).then((answer) => answer.status === 200 || showError(String(answer.body['error'] ?? `The link did not open (status ${answer.status}).`)));
@@ -5934,7 +6061,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     const covered = !holes && browserTab() && framesCovered();
-    iframe.place(browserTab() && state.connected && openingShown() === null && showBrowser() && (wide() ? sideTab() : mainTab()) === 'browser' && !covered && (holes || !settingsPane.isOpen()) && !(isPhone() && root.classList.contains('listing')), holes && browserTab() ? frameLayers() : undefined);
+    iframe.place(browserTab() && state.connected && openingShown() === null && (poolRow() !== null || (showBrowser() && (wide() ? sideTab() : mainTab()) === 'browser')) && !covered && (holes || !settingsPane.isOpen()) && !(isPhone() && root.classList.contains('listing')), holes && browserTab() ? frameLayers() : undefined);
   };
   const browserResize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => reportFrames()) : null;
 

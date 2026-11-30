@@ -103,6 +103,14 @@ export function frameLinks(row: PageRow | null): FrameLink[] {
   return links.filter((link, i) => frameUrl(link.url) && links.findIndex((one) => one.url === link.url) === i);
 }
 
+/**
+ * Whose link tabs a row's are: its work item's ID, or for a pool ticket, which has no work item, its ticket's ID negated, so a ticket and a
+ * work item never share tabs; null for no row.
+ */
+export function frameItem(row: PageRow | null): number | null {
+  return row === null ? null : (row.workItemId ?? (row.ticketId === null ? null : -row.ticketId));
+}
+
 /** A page layer over the website frame, in viewport pixels, that the extension host cuts out of the frame (extensions/chrome/src/iframeFrames.ts). */
 export interface FrameHole {
   left: number;
@@ -209,6 +217,10 @@ export class IframeBrowser {
     return this.#ready;
   }
   get available(): boolean { return this.#available; }
+  /** Whether the extension's host shows this page, so a link tab shows its website; the ordinary page only launches that host (`open`). */
+  get hosted(): boolean { return this.#hosted; }
+  /** The work item the host is told the tabs are of; null for a pool ticket's, which the host takes as tabs of no work item. */
+  #hostItem(): number | null { return this.#item !== null && this.#item > 0 ? this.#item : null; }
   get tabs(): FrameLink[] { return this.#links.filter((link) => !this.#closed.has(link.url)); }
   get selected(): string { return this.#url; }
   /** Whether the extension host cuts the page's layers out of the website frame; an older host does not, so the page hides the frame under them. */
@@ -220,7 +232,7 @@ export class IframeBrowser {
     return true;
   }
   follow(row: PageRow | null, review = false): void {
-    const item = row?.workItemId ?? null;
+    const item = frameItem(row);
     if (item !== this.#item) {
       this.#discard();
       this.#closed.clear();
@@ -340,7 +352,7 @@ export class IframeBrowser {
   async #launch(item: number | null, url: string): Promise<void> {
     this.#launchError = null;
     try {
-      const result = await this.deps.send({ type: 'iframe-launch', workItemId: item, url }) as { ok?: unknown; error?: unknown } | null;
+      const result = await this.deps.send({ type: 'iframe-launch', workItemId: item !== null && item > 0 ? item : null, url }) as { ok?: unknown; error?: unknown } | null;
       if (result?.ok !== true) this.#launchError = String(result?.error ?? 'Could not open embedded tabs. Open it in a browser tab, or retry.');
     } catch { this.#launchError = 'Could not reach the extension. Open it in a browser tab, or retry.'; }
     if (this.#launchError !== null) this.deps.changed();
@@ -425,8 +437,8 @@ export class IframeBrowser {
     const layers = cover === undefined ? {} : { holes: cover.holes, dim: cover.dim, modal: cover.modal };
     const message =
       rect === null
-        ? { type: 'switchboard-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: this.#item, tabs: this.tabs.map((link) => link.url) }
-        : { type: 'switchboard-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: this.#item, tabs: this.tabs.map((link) => link.url), url: this.#url, left: rect.left, top: rect.top, width: rect.width, height: rect.height, ...layers };
+        ? { type: 'switchboard-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: this.#hostItem(), tabs: this.tabs.map((link) => link.url) }
+        : { type: 'switchboard-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: this.#hostItem(), tabs: this.tabs.map((link) => link.url), url: this.#url, left: rect.left, top: rect.top, width: rect.width, height: rect.height, ...layers };
     window.parent.postMessage(message, `chrome-extension://${IFRAME_EXTENSION_ID}`);
   }
   dispose(): void {

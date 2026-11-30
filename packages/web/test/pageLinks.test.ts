@@ -670,6 +670,149 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it('EmbeddedTabs_WorkItemWithNoSessionWhereTheColumnFolds_OpensOnBrowserAndOneWithASessionOnChat', async () => {
+    window.innerWidth = 1000;
+    const page = startPage(root, {
+      fetch: (async () => ({ status: 200, ok: true, json: async () => ({}) })) as unknown as typeof globalThis.fetch,
+      EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false,
+      extensionInstallable: () => true, toExtension: async () => ({ ok: true }),
+    });
+    const source = FakeSource.last!;
+    const groups = [listGroup('unstarted', [listRow(1, { url: 'https://github.com/o/r/issues/1' })]), listGroup('progress', [listRow(2, { url: 'https://github.com/o/r/issues/2' }), listRow(3)])];
+    const shown = (): string | null | undefined => root.querySelector('.bar-frame + .tabs [data-action="iframe-open"][aria-selected="true"]')?.getAttribute('data-url');
+    const chat = (): string | null | undefined => root.querySelector('.tabs [data-tab="conversation"]')?.getAttribute('aria-selected');
+
+    // An unstarted work item has no session, so its Chat tab is empty: it opens on its ticket.
+    hello(source, { settings: { iframeBrowser: true }, groups, sessions: [], items: [], state: null, artifacts: [] }); await flush();
+    expect(root.classList.contains('wide')).toBe(false);
+    expect(shown()).toBe('https://github.com/o/r/issues/1');
+    expect(chat()).toBe('false');
+    // Its row chosen again shows the ticket again, not the empty Chat tab.
+    click('.tabs [data-tab="conversation"]');
+    expect(chat()).toBe('true');
+    click('#list [data-work-item="1"]'); await flush();
+    expect(shown()).toBe('https://github.com/o/r/issues/1');
+    // A work item with a session opens on Chat, as does one with no session and no link.
+    hello(source, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId: 2 } }); await flush();
+    expect(chat()).toBe('true');
+    expect(shown()).toBeUndefined();
+    hello(source, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId: 3 }, sessions: [], items: [], state: null, artifacts: [] }); await flush();
+    expect(chat()).toBe('true');
+    page.close();
+  });
+
+  it('EmbeddedTabs_ReloadAtAWorkItemWithNoSessionWhereTheColumnFolds_OpensOnBrowser', async () => {
+    window.innerWidth = 1000;
+    history.replaceState(null, '', '#w=1');
+    const page = startPage(root, {
+      fetch: (async () => ({ status: 200, ok: true, json: async () => ({}) })) as unknown as typeof globalThis.fetch,
+      EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false,
+      extensionInstallable: () => true, toExtension: async () => ({ ok: true }),
+    });
+
+    hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups: [listGroup('unstarted', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])], sessions: [], items: [], state: null, artifacts: [] }); await flush();
+    expect(root.querySelector('.bar-frame + .tabs [data-action="iframe-open"][aria-selected="true"]')?.getAttribute('data-url')).toBe('https://github.com/o/r/issues/1');
+    expect(root.querySelector('.tabs [data-tab="conversation"]')?.getAttribute('aria-selected')).toBe('false');
+    page.close();
+  });
+
+  it('EmbeddedTabs_PoolTicketRowClickedInTheHost_ShowsItsTicketInTheBrowserPaneUntilAWorkItemIsChosen', async () => {
+    const postMessage = vi.fn();
+    vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window);
+    onTestFinished(() => { vi.restoreAllMocks(); });
+    window.innerWidth = 1920;
+    const page = startPage(root, {
+      fetch: (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} }); return { status: 200, ok: true, json: async () => ({}) }; }) as typeof globalThis.fetch,
+      EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, toExtension: async () => ({ ok: true }),
+    });
+    const source = FakeSource.last!;
+    const actions = [{ label: 'Start', action: 'pick', icon: 'play', group: 'main' as const, confirm: null, input: null }];
+    const forum = { label: 'Forum', url: 'https://forum.example.com/t/9', kind: 'url' as const, badge: 'Forum', glyph: null, mentioned: true };
+    const ticket = 'https://desk.zoho.com/agent/ticket/9';
+    const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', ticket: 'zoho 9', sourceKind: 'zoho', url: ticket, links: [forum], actions, main: 'Start' });
+    const bare = listRow(0, { workItemId: null, ticketId: 8, title: 'No link', actions, main: 'Start' });
+    const groups = [listGroup('progress', [listRow(1, { title: 'Fix it', url: 'https://github.com/o/r/issues/1' })]), listGroup('unstarted', [pool, bare])];
+    const told = (): Record<string, unknown> => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'switchboard-iframe').at(-1)!;
+    const tabs = (): Array<string | null> => [...root.querySelectorAll('.bar-frame + .tabs [data-action="iframe-open"]')].map((one) => one.getAttribute('data-url'));
+    const shown = (): string | null | undefined => root.querySelector('.bar-frame + .tabs [data-action="iframe-open"][aria-selected="true"]')?.getAttribute('data-url');
+
+    hello(source, { settings: { iframeBrowser: true }, groups }); await flush();
+    expect(root.classList.contains('wide')).toBe(true);
+    posts = [];
+
+    // The click shows the ticket in the conversation's place, with the pool ticket's tabs alone and no column, and asks the hub for nothing.
+    click('#list .row[data-row="ticket:9"]'); await flush();
+    expect(root.querySelector('#list .row-menu')).toBeNull();
+    expect(root.querySelector('#list .row.selected')?.getAttribute('data-row')).toBe('ticket:9');
+    expect(root.querySelector('#list .row[data-row="ticket:9"]')?.getAttribute('aria-current')).toBe('true');
+    expect(root.classList.contains('wide')).toBe(false);
+    expect(root.classList.contains('off-conversation')).toBe(true);
+    expect(root.querySelector('.pool-head .title')?.textContent).toBe('Pool ticket');
+    expect(tabs()).toEqual([ticket, forum.url]);
+    expect(shown()).toBe(ticket);
+    expect(root.querySelector('#panel .iframe-browser.hosted')).not.toBeNull();
+    expect(root.querySelector('#panel .timeline')).toBeNull();
+    expect(told()).toMatchObject({ item: null, tabs: [ticket, forum.url], url: ticket });
+    expect(posts.filter((post) => post.url.endsWith('/select'))).toEqual([]);
+
+    // Its link's pill and tab show that link, and its head's Start runs on the ticket.
+    click('#list .row[data-row="ticket:9"] .pill.link'); await flush();
+    expect(shown()).toBe(forum.url);
+    expect(told()).toMatchObject({ item: null, url: forum.url });
+    click(`.bar-frame + .tabs [data-action="iframe-open"][data-url="${ticket}"]`); await flush();
+    expect(shown()).toBe(ticket);
+    click('.pool-head .row-main'); await flush();
+    expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).toMatchObject({ ticketId: 9, label: 'Start' });
+    expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).not.toHaveProperty('workItemId');
+
+    // A pool ticket with no web link has nothing to show, so its click opens its menu and the ticket shown stays.
+    click('#list .row[data-row="ticket:8"]'); await flush();
+    expect(root.querySelector('#list .row-menu')).not.toBeNull();
+    expect(root.querySelector('#list .row.selected')?.getAttribute('data-row')).toBe('ticket:9');
+    root.querySelector('#list .row-menu .menu-row')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    // The work item's row shows its conversation and column again, with its own link tab.
+    click('#list [data-work-item="1"]'); await flush();
+    expect(root.querySelector('#list .row.selected')?.getAttribute('data-work-item')).toBe('1');
+    expect(root.classList.contains('wide')).toBe(true);
+    expect(root.querySelector('.pool-head')).toBeNull();
+    expect(root.querySelector('#panel .timeline')).not.toBeNull();
+    expect([...root.querySelectorAll('#detail [data-action="iframe-open"]')].map((one) => one.getAttribute('data-url'))).toEqual(['https://github.com/o/r/issues/1']);
+    expect(told()).toMatchObject({ item: 1, tabs: ['https://github.com/o/r/issues/1'] });
+
+    // Closing the pool ticket's last tab shows the work item again, and a ticket that left the pool does too.
+    click('#list .row[data-row="ticket:9"]'); await flush();
+    click(`.bar-frame + .tabs [data-action="iframe-close"][data-url="${forum.url}"]`); await flush();
+    expect(tabs()).toEqual([ticket]);
+    click(`.bar-frame + .tabs [data-action="iframe-close"][data-url="${ticket}"]`); await flush();
+    expect(root.querySelector('.pool-head')).toBeNull();
+    expect(root.querySelector('#list .row.selected')?.getAttribute('data-work-item')).toBe('1');
+    click('#list .row[data-row="ticket:9"]'); await flush();
+    expect(shown()).toBe(ticket);
+    hello(source, { settings: { iframeBrowser: true }, groups: [groups[0]!, listGroup('unstarted', [bare])] }); await flush();
+    expect(root.querySelector('.pool-head')).toBeNull();
+    expect(root.querySelector('#panel .timeline')).not.toBeNull();
+    page.close();
+  });
+
+  it('EmbeddedTabs_PoolTicketRowClickedOutsideTheHost_OpensItsMenu', async () => {
+    window.innerWidth = 1920;
+    const page = startPage(root, {
+      fetch: (async () => ({ status: 200, ok: true, json: async () => ({}) })) as unknown as typeof globalThis.fetch,
+      EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false,
+      extensionInstallable: () => true, toExtension: async () => ({ ok: true }),
+    });
+    const pool = listRow(0, { workItemId: null, ticketId: 9, title: 'Pool ticket', url: 'https://desk.zoho.com/agent/ticket/9', actions: [{ label: 'Start', action: 'pick', icon: 'play', group: 'main' as const, confirm: null, input: null }], main: 'Start' });
+
+    // The ordinary page shows no website itself, only the extension's host does, so the row keeps its menu.
+    hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })]), listGroup('unstarted', [pool])] }); await flush();
+    click('#list .row[data-row="ticket:9"]'); await flush();
+    expect(root.querySelector('#list .row-menu')).not.toBeNull();
+    expect(root.querySelector('.pool-head')).toBeNull();
+    expect(root.querySelector('#list .row.selected')?.getAttribute('data-work-item')).toBe('1');
+    page.close();
+  });
+
   it('shows the experimental GitHub frame on a remote page only after extension confirmation and removes it when disabled', async () => {
     window.innerWidth = 1920;
     const sent: unknown[] = [];

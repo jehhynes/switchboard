@@ -79,10 +79,10 @@ function Row({ row, selected, menu, menuPoint, pillsOpen, movable, drag, index, 
     index > 0 ? <span class="row-detail-separator" aria-hidden="true">·</span> : null,
     <span class={`row-detail${detail.tone === null ? '' : ` ${detail.tone}`}`} title={detail.title ?? undefined}>{detail.text}</span>,
   ]);
-  // A pool ticket has no conversation to open, so its click opens its menu under it.
+  // A pool ticket has no conversation to open, so its click shows its ticket in the Browser pane, or without one opens its menu under it (main.ts).
   const click: Record<string, string> =
     row.workItemId === null
-      ? { 'data-action': 'pool-menu', 'data-row': key }
+      ? { 'data-action': 'pool-menu', 'data-row': key, ...(selected ? { 'aria-current': 'true' } : {}) }
       : { 'data-action': 'select', 'data-work-item': String(row.workItemId), 'aria-current': String(selected) };
 
   return (
@@ -171,11 +171,11 @@ export function bandRuns(rows: readonly PageRow[]): Array<{ band: string | null;
  * only the groups with rows show, every one open, and the search's end says when none matched. `menu` is the row whose menu is
  * open, by its key, with the menu's rows. An open group's rows with a band, Done's, sit under their band's heading, a muted label with its count
  * and a rule that opens or closes it (`bands`, else `OPEN_BANDS`); a closed band still shows the selected row, and a search opens every band.
- `selected` is the work item whose conversation is open, or is opening, and only its row is drawn selected and `aria-current`; keyboard focus,
+ `selected` is the work item whose conversation is open, or is opening, or the key of the pool ticket's row the page shows in its place (`rowKey`), and only its row is drawn selected and `aria-current`; keyboard focus,
  * hover and an open row menu never move it, and the focus shows only as the focus ring (page.css). `drag` is a drag of a Ready for review row under way (reorder.ts): the dragged row and its drop line.
  * `icons` are the source plugins' own logos by kind (`sourceIcons`), which key pills show before the built-in ones.
  */
-export function renderList(groups: readonly PageGroup[], selected: number | null, collapsed: ReadonlySet<string>, filtering = false, menu: { row: string; rows: ComponentChildren; point?: { x: number; y: number } } | null = null, bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, drag: DragView | null = null, icons: Readonly<Record<string, SourceIcon>> = {}): VNode | null {
+export function renderList(groups: readonly PageGroup[], selected: number | string | null, collapsed: ReadonlySet<string>, filtering = false, menu: { row: string; rows: ComponentChildren; point?: { x: number; y: number } } | null = null, bands: ReadonlyMap<string, boolean> = new Map(), pillsOpen = false, drag: DragView | null = null, icons: Readonly<Record<string, SourceIcon>> = {}): VNode | null {
   if (groups.every((group) => group.rows.length === 0)) {
     return filtering ? null : <p class="empty">No work items yet. They appear here when Switchboard starts one.</p>;
   }
@@ -184,11 +184,11 @@ export function renderList(groups: readonly PageGroup[], selected: number | null
     <nav class="work-list" aria-label="Work items">
       {groups.map((group) => {
         const open = filtering || !collapsed.has(group.key);
-        const isSelected = (row: PageRow): boolean => row.workItemId !== null && row.workItemId === selected;
+        const isSelected = (row: PageRow): boolean => (typeof selected === 'string' ? rowKey(row) === selected : row.workItemId !== null && row.workItemId === selected);
         const rows = open ? group.rows : group.rows.filter(isSelected);
         const rowList = (shown: readonly PageRow[]) =>
           shown.length === 0 ? null : group.key === 'done' ? (
-            <WindowRows rows={shown} selected={selected} renderRow={(row, index) => (
+            <WindowRows rows={shown} selected={typeof selected === 'number' ? selected : null} renderRow={(row, index) => (
               <KeptRow key={rowKey(row)} row={row} selected={isSelected(row)} menu={menu !== null && menu.row === rowKey(row) ? menu.rows : null} menuPoint={menu?.row === rowKey(row) ? menu.point : undefined} pillsOpen={pillsOpen} movable={false} drag={null} index={index} total={shown.length} icons={icons} />
             )} />
           ) : (

@@ -294,6 +294,26 @@ export function renderHeader(state: PageState, view: View, now = Date.now()): VN
 }
 
 /**
+ * A pool ticket's head, while the page shows its ticket in the Browser pane (PRD R125): its title in the dropdown's place, as it has no
+ * conversation, and its row's actions.
+ */
+export function renderPoolHead(row: PageRow, view: View): VNode {
+  return (
+    <header class="header pool-head">
+      <button type="button" class="icon list-toggle" data-action="drawer" title="Work items" aria-label="Work items" aria-controls="list" aria-expanded={view.drawer !== null}>
+        <span class="codicon codicon-layout-sidebar-left" aria-hidden="true"></span>
+      </button>
+      {/* Drawn as the picker a work item's head has, so the head keeps its height. */}
+      <button type="button" class="picker opening-title" title={row.title} tabindex={-1} disabled>
+        <span class="title">{row.title}</span>
+      </button>
+      <Actions row={row} view={view} workItem={false} />
+      <ConnectionDot dot={view.connection} />
+    </header>
+  );
+}
+
+/**
  * A tab, drawn alike in the strip and in the side column's switch: its codicon and its label, cut but never hidden (page.css), its name also its
  * tooltip and accessible name; with the unread dot ([Unread](architecture.md § Unread)) on its icon's corner while `unread`.
  */
@@ -524,6 +544,18 @@ export function renderMaximize(maximized: boolean): VNode {
     <button type="button" class="tab panel-max" data-action="panel-max" title={label} aria-label={label} aria-controls="detail">
       <span class={`codicon codicon-${maximized ? 'screen-normal' : 'screen-full'}`} aria-hidden="true"></span>
     </button>
+  );
+}
+
+/**
+ * The strip over a pool ticket's Browser pane: its link tabs alone (`strip.links`), as it has no conversation, changes, artifacts or session,
+ * fitted with More as any strip (`stripContent`).
+ */
+export function renderPoolTabs(state: PageState, strip: ArtifactStrip): VNode {
+  return (
+    <nav class="tabs" role="tablist">
+      {stripContent('wide', 'browser', { ...state, artifacts: [], state: null }, true, strip, false)}
+    </nav>
   );
 }
 
