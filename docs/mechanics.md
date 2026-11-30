@@ -200,7 +200,7 @@ This entry moved, with the forum source it covered, to that source plugin's own 
   - `runDebrief` returned `{"friction": [], "cache": {"read": 48955, "created": 2353, "costUsd": 0.115}, "subagents": []}`.
   - From the hub (an isolated home with `sessions.debriefs` on): an ad-hoc session in `.wip/mech` made 16 tool calls, delegated one Codex task through agent-delegate and reported done. The next scan, 2 minutes after the start, forked it with no wait because its work item was done: one friction report, $0.72, cache read 69,695 tokens. The Codex thread was asked right after through `debrief.mjs` and answered with no friction. The log got a `claude` line naming the thread in `delegated` and a `codex` line with the session as parent; `store.mjs input analysis` read both. A restarted hub ran a scan and asked neither again. An unknown thread made `debrief.mjs` exit 3.
 - **Not verified:** a fork that messages subagents (GC M64 verified it on CLI 2.1.286).
-- **Current use:** friction debriefs and their roster check before a fork (architecture.md § Friction debriefs). M74 covers Code Mode sessions, which debriefs skip.
+- **Superseded (2026-11-30):** R55 was withdrawn. Switchboard no longer runs these forks.
 
 ## M20. Git Bash rewriting report arguments
 
@@ -902,7 +902,7 @@ Checked 2026-11-18 on Windows 11 with Codex CLI 0.167.0.
 - **Versions:** Claude Code CLI 2.1.327 (native build), Haiku 5.5, on Windows 11 Pro 10.0.26300.
 - **Result:** `claude -p --resume <Code Mode session> --fork-session` with `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` printed `Warning: Code Mode (experimental) isn't available: for now it only works in the interactive terminal.` and, with or without the variable, `Failed to resume session: This session was started in Code Mode (experimental), which isn't available because for now it only works in the interactive terminal, so it can't be resumed here.` and exited 1.
 - **Pass criteria (plan E13):** recorded. **Passed:** refused.
-- **Current use:** debriefs skip Code Mode sessions (architecture.md § Code Mode sessions).
+- **Superseded (2026-11-30):** R55 was withdrawn. The CLI limitation remains historical evidence.
 
 ## M75. Memory of held sessions and how to read it
 
@@ -1626,7 +1626,7 @@ Current use: the console's resync after each fit ([architecture.md](architecture
 ## M132. Provider conversation title records, 2026-11-22
 
 - **Versions:** Claude Code 2.1.330 and Codex CLI 0.171.0 on Windows.
-- **Method:** inspected the repository's recorded Claude transcript fixtures (`packages/claude/test/fixtures/fork-plain-copy.jsonl` and `packages/claude/test/debrief.test.ts`), and generated Codex's installed app-server v2 schema with `codex app-server generate-json-schema` in a scratch directory. Compared the schema's `Thread`, `ThreadNameUpdatedNotification` and `thread/name/set` definitions with the hub adapters.
+- **Method:** inspected the repository's recorded Claude transcript fixtures (`packages/claude/test/fixtures/fork-plain-copy.jsonl`), and generated Codex's installed app-server v2 schema with `codex app-server generate-json-schema` in a scratch directory. Compared the schema's `Thread`, `ThreadNameUpdatedNotification` and `thread/name/set` definitions with the hub adapters.
 - **Result:** Claude transcript `custom-title` entries have `customTitle`; recorded `ai-title` entries have `aiTitle`. An existing Switchboard session launched with `-n` has a `custom-title` equal to Switchboard's launch name, which must be ignored when adopting provider titles. Codex's `thread/name/updated` notification carries `threadId` and nullable `threadName`; a `Thread` returned by `thread/read` or `thread/resume` carries nullable `name`. `thread/name/set` takes a name that would otherwise be set by Switchboard itself.
 - **Not verified:** a live promptless Claude session without `-n` producing `ai-title`; which Codex client sets a thread name automatically rather than manually. The app-server notification does not say which did it.
 - **Current use:** interactive work items start without Switchboard setting a native title; the hub follows provider titles and keeps a short initial label until one appears (architecture.md § Hosted conversations and § Standalone sessions).

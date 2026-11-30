@@ -1016,12 +1016,6 @@ export function advancedFields(): Section[] {
         { path: 'sessions.installHooks', label: 'Install hooks', kind: 'boolean', help: 'Add Switchboard’s hooks to your Claude and Codex settings, so the list shows when a session waits for you.', fallback: true },
       ],
     },
-    {
-      heading: 'Developer',
-      fields: [
-        { path: 'sessions.debriefs', label: 'Friction debriefs', kind: 'boolean', help: 'Ask each session what slowed it down, once its work is done; the answers go to ~/.claude/.wip/debrief.', fallback: false },
-      ],
-    },
     { heading: 'Settings file', block: 'file', fields: [] },
   ];
 }

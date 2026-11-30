@@ -238,7 +238,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     expect([...field<HTMLSelectElement>('web.diffWrap').options].map((one) => one.textContent)).toContain('Off');
     expect(await shown('devices')).toEqual({ title: 'Devices', headings: ['Paired devices', 'Remote access', 'Advanced'], labels: ['Tailscale'] });
     expect(host.querySelector('.settings-toggle-summary')?.textContent).toBe('Allowed hosts, Allowed logins');
-    expect(await shown('advanced')).toEqual({ title: 'Advanced', headings: ['Experiments', 'Programs', 'Developer', 'Settings file'], labels: ['Code Mode', 'Embedded browser tabs', 'Claude Code path', 'Codex path', 'Node.js path', 'Install hooks', 'Friction debriefs'] });
+    expect(await shown('advanced')).toEqual({ title: 'Advanced', headings: ['Experiments', 'Programs', 'Settings file'], labels: ['Code Mode', 'Embedded browser tabs', 'Claude Code path', 'Codex path', 'Node.js path', 'Install hooks'] });
     // Install hooks shows the file's false over its default true.
     expect(field<HTMLInputElement>('sessions.installHooks').checked).toBe(false);
     // The hub keeps the config folder outside settings.json, so Advanced names it and how to change it, without a warning's colour.
@@ -276,7 +276,6 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
       ['advanced', 'sessions.codexPath', 'C:/codex', 'C:/codex'],
       ['advanced', 'sessions.nodePath', 'C:/node', 'C:/node'],
       ['advanced', 'sessions.installHooks', true, true],
-      ['advanced', 'sessions.debriefs', true, true],
     ];
 
     for (const [page, path, input, value] of moved) {

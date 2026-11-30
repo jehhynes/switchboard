@@ -94,8 +94,7 @@ try {
   const id = payload.session_id;
   const event = typeof payload.hook_event_name === 'string' ? payload.hook_event_name : null;
 
-  // A debrief fork is not a session.
-  if (process.env.FRICTION_DEBRIEF !== '1' && typeof id === 'string' && /^[A-Za-z0-9._-]+$/.test(id) && owned(id)) {
+  if (typeof id === 'string' && /^[A-Za-z0-9._-]+$/.test(id) && owned(id)) {
     const dir = fileURLToPath(new URL('./activity/', import.meta.url));
     const marker = dir + id + '.json';
 

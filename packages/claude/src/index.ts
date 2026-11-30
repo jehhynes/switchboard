@@ -4,7 +4,7 @@ export * from './exec.js';
 export * from './hooks.js';
 export * from './runner.js';
 export * from './install.js';
-export * from './debrief.js';
+export * from './transcript.js';
 export * from './fork.js';
 export * from './sessionRunner.js';
 export * from './codeMode.js';

@@ -32,8 +32,3 @@ export function tomlString(text: string): string {
 export function codexPrompt(prompt: string): string {
   return prompt.replace(/^\/([A-Za-z0-9][\w:-]*)(?=\s|$)/, '$$$1');
 }
-
-/** An ephemeral, read-only fork for a friction debrief, with its prompt on stdin: it writes no rollout and leaves the thread unchanged (mechanics M31). */
-export function forkArgs(threadId: string): string[] {
-  return ['exec', 'fork', '--json', '--ephemeral', ...modeArgs('plan'), threadId, '-'];
-}

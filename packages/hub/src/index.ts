@@ -15,7 +15,6 @@ export * from './config.js';
 export * from './git.js';
 export * from './runtime.js';
 export * from './report.js';
-export * from './debriefs.js';
 export * from './dock.js';
 export * from './holderInstall.js';
 export * from './holder.js';

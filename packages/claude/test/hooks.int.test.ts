@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CONTRACT_HOOK_SOURCE, CONTRACT_HOOK_WAIT_MS, contractHookSource, HOOK_SOURCE } from '../src/hooks.js';
 
 /** The test's environment without the variables the hook reads, so a run inside a Switchboard session's terminal, which sets SWITCHBOARD_LAUNCH, gives the same result. */
-const HOOK_ENV: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !['SWITCHBOARD_LAUNCH', 'FRICTION_DEBRIEF'].includes(name.toUpperCase())));
+const HOOK_ENV: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'SWITCHBOARD_LAUNCH'));
 
 describe('hook writer', () => {
   let dir: string;
@@ -91,14 +91,6 @@ describe('hook writer', () => {
 
     expect('launch' in marker).toBe(false);
     expect('startSource' in marker).toBe(false);
-  });
-
-  it('writes no marker for a debrief fork', () => {
-    expect(run({ session_id: 'abc-123', hook_event_name: 'Stop' }, { ...HOOK_ENV, FRICTION_DEBRIEF: '1' })).toEqual({ status: 0, stdout: '' });
-    expect(existsSync(markerPath())).toBe(false);
-
-    run({ session_id: 'abc-123', hook_event_name: 'Stop' }, { ...HOOK_ENV, FRICTION_DEBRIEF: '' });
-    expect(existsSync(markerPath())).toBe(true);
   });
 
   it('writes a marker, ignores subagent events, deletes it on SessionEnd, and always exits 0 silently', () => {

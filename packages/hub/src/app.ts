@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, watch, writeFileSync } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { dirname, join, posix, win32 } from 'node:path';
 import { homedir } from 'node:os';
-import { claudeSettingsPath, readRoster, readUsage, spawnExec } from '@switchboard/claude';
+import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
 import { hostKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, Store, switchboardHome, ticketRoot } from '@switchboard/core';
 import { CODEX_PERMISSION_MODES, PERMISSION_MODES, PROVIDERS, resumesHeld, settingsWarnings, TEMPLATE_VARIABLES } from '@switchboard/core';
 import type { FlowEvent, SourceSettings, ViewSettings } from '@switchboard/core';
@@ -13,7 +13,6 @@ import { cardsOf } from './cards.js';
 import { DoneSearch } from './dockSearch.js';
 import { dockView, windowsDir, writeWorkspaceFile } from './dock.js';
 import { isPastePath } from './report.js';
-import { DEBRIEF_SCAN_MS, Debriefs } from './debriefs.js';
 import { checkSettings, filePluginPaths, loadConfig, noKind, pluginPaths, readConfigFile, saveSettings } from './config.js';
 import { PluginRegistry } from './plugins.js';
 import type { Config } from './config.js';
@@ -23,7 +22,6 @@ import type { ReportBody, RuntimeDeps } from './runtime.js';
 import { ConversationService, claudePaths } from './conversation.js';
 import { PageConsole } from './console.js';
 import { CodexConversationAdapter } from './codexConversation.js';
-import { runAppServerDebrief } from '@switchboard/codex';
 import { buildSnapshot } from './snapshot.js';
 import type { Snapshot } from './snapshot.js';
 import { SnapshotBuilder } from './snapshotBuilder.js';
@@ -312,25 +310,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   const launch = options.launch ?? launcher();
   const notifier = systemNotifier(deps.log);
   const claudeRoot = dirname(deps.claudeSettings).replaceAll('\\', '/');
-  const debriefs = new Debriefs({
-    appServer: { history: id => runtime.codexAppServer.history(id), run: (id, prompt, timeoutMs) => runAppServerDebrief(runtime.codexServer, id, prompt, timeoutMs) },
-    dir: `${claudeRoot}/.wip/debrief`,
-    promptPath: `${claudeRoot}/skills/friction-review/prompt.md`,
-    projectsDir: `${claudeRoot}/projects`,
-    claudePath: () => config.settings.sessions.claudePath,
-    codexScript: `${claudeRoot}/tools/agent-delegate/debrief.mjs`,
-    codexPath: () => config.settings.sessions.codexPath,
-    codexHome: deps.codex?.home ?? join(homedir(), '.codex'),
-    nodePath: process.execPath,
-    exec: deps.exec,
-    enabled: () => config.settings.sessions.debriefs,
-    sessions: () => store.startedSessions(),
-    workItemDone: (id) => store.workItem(id)?.status === 'done',
-    roster: () => readRoster(config.settings.sessions.claudePath, deps.exec),
-    now: deps.now,
-    newId: randomUUID,
-    log: deps.log,
-  });
 
   /** The local web page's URL, which a system notification's click opens; the server's, once it attaches it. */
   let pageUrl = (): Promise<string> => Promise.resolve(`http://127.0.0.1:${config.settings.web.port}/page/`);
@@ -850,8 +829,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     },
   };
 
-  const debriefTimer = setInterval(() => void debriefs.scan(), DEBRIEF_SCAN_MS);
-
   // A voice process an earlier build left running could still hold the microphone; the hub no longer runs one.
   void stopLegacyVoice(home, deps.log).catch((error: unknown) => deps.log(`voice: the earlier build's voice process was not stopped: ${String(error)}`, 'warn'));
 
@@ -1126,11 +1103,10 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     cards: () => browser.cards(),
     snoozeUrl: (url, until) => browser.snooze(url, until),
     unsnoozeUrl: (url) => browser.unsnooze(url),
-    busy: () => runtime.hasActiveSessions() || debriefs.running(),
-    quiet: () => runtime.restartBlocker() ?? (conversation.sending() ? 'a message is being sent' : debriefs.running() ? 'a friction debrief is running' : null),
+    busy: () => runtime.hasActiveSessions(),
+    quiet: () => runtime.restartBlocker() ?? (conversation.sending() ? 'a message is being sent' : null),
     close: () => {
       clearTimeout(pending);
-      clearInterval(debriefTimer);
       pageConsole.close();
       conversation.stop();
       builder.close();

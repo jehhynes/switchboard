@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isCodexPermissionMode } from '@switchboard/core';
-import { codexPrompt, forkArgs, modeArgs, tomlString } from '../src/args.js';
+import { codexPrompt, modeArgs, tomlString } from '../src/args.js';
 
 
 describe('modeArgs', () => {
@@ -35,11 +35,5 @@ describe('codexPrompt', () => {
     expect(codexPrompt('/d/git/widgets is the repo')).toBe('/d/git/widgets is the repo');
     expect(codexPrompt('Run /sb-plan 1')).toBe('Run /sb-plan 1');
     expect(codexPrompt('Fix the bug')).toBe('Fix the bug');
-  });
-});
-
-describe('forkArgs', () => {
-  it('forks read-only without persisting, with the prompt on stdin', () => {
-    expect(forkArgs('thread-1')).toEqual(['exec', 'fork', '--json', '--ephemeral', '-c', 'approval_policy="never"', '-c', 'sandbox_mode="read-only"', 'thread-1', '-']);
   });
 });

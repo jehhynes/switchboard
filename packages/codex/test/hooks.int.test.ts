@@ -66,8 +66,7 @@ describe('the hook script', () => {
     expect(existsSync(join(dir, 'activity'))).toBe(false);
   });
 
-  it('writes nothing for a debrief fork, a malformed ID or a payload that is not JSON, and still exits 0', () => {
-    expect(run({ session_id: 't1', hook_event_name: 'Stop' }, { FRICTION_DEBRIEF: '1' }).status).toBe(0);
+  it('writes nothing for a malformed ID or a payload that is not JSON, and still exits 0', () => {
     expect(run({ session_id: '../t1', hook_event_name: 'Stop' }).status).toBe(0);
     expect(spawnSync(process.execPath, [join(dir, 'codex-hook.mjs')], { input: 'not json', encoding: 'utf8' }).status).toBe(0);
     expect(existsSync(join(dir, 'activity'))).toBe(false);

@@ -43,8 +43,6 @@ export interface SessionSettings {
   nodePath: string;
   codex: CodexSettings;
   installHooks: boolean;
-  /** Ask each finished Claude session what slowed it down, for the friction-review skill (PRD R55). */
-  debriefs: boolean;
   /** Start new Claude sessions in Code Mode; every Claude session is held in the terminal holder either way (PRD R93). Experimental, off by default. */
   codeMode: boolean;
 }
@@ -180,7 +178,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   plugins: [],
   // Codex sessions default to its sandbox too; gh and git work there only with the operator's own Codex and git settings (mechanics M151).
-  sessions: { provider: 'claude', concurrency: 2, permissionMode: 'auto', model: '', claudePath: 'claude', codexPath: 'codex', nodePath: 'node', codex: { permissionMode: 'auto', model: '' }, installHooks: true, debriefs: false, codeMode: false },
+  sessions: { provider: 'claude', concurrency: 2, permissionMode: 'auto', model: '', claudePath: 'claude', codexPath: 'codex', nodePath: 'node', codex: { permissionMode: 'auto', model: '' }, installHooks: true, codeMode: false },
   triage: { model: '', concurrency: 2, timeoutSeconds: 180 },
   sources: {},
   schedules: {},
@@ -425,7 +423,7 @@ export function parseSettings(text: string): SettingsResult {
 
   const sessionsIn = read.section(root, 'sessions', 'sessions');
   const defaults = DEFAULT_SETTINGS;
-  read.unknown(sessionsIn, ['provider', 'concurrency', 'permissionMode', 'model', 'claudePath', 'codexPath', 'nodePath', 'codex', 'installHooks', 'debriefs', 'codeMode'], 'sessions');
+  read.unknown(sessionsIn, ['provider', 'concurrency', 'permissionMode', 'model', 'claudePath', 'codexPath', 'nodePath', 'codex', 'installHooks', 'codeMode'], 'sessions');
   const codexIn = read.section(sessionsIn, 'codex', 'sessions.codex');
   read.unknown(codexIn, ['permissionMode', 'model'], 'sessions.codex');
   const sessions: SessionSettings = {
@@ -441,7 +439,6 @@ export function parseSettings(text: string): SettingsResult {
       model: read.string(codexIn, 'model', 'sessions.codex', defaults.sessions.codex.model),
     },
     installHooks: read.boolean(sessionsIn, 'installHooks', 'sessions', defaults.sessions.installHooks),
-    debriefs: read.boolean(sessionsIn, 'debriefs', 'sessions', defaults.sessions.debriefs),
     codeMode: read.boolean(sessionsIn, 'codeMode', 'sessions', defaults.sessions.codeMode),
   };
 
