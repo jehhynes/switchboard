@@ -6,11 +6,12 @@
 // Each scenario prints ok or FAIL with why; --shots <dir> saves a screenshot of each; --only <a,b> and --skip <a,b> run only those scenarios or
 // all but those; --assets <dist/index.js> runs against another build of the page, as the one before a change. Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { removeTemp, stopBrowser } from './browserProfile.mjs';
 import { pinArgs, pinPage, settle } from './pin.mjs';
 
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
@@ -685,11 +686,9 @@ try {
 
   socket.close();
 } finally {
-  browser.kill();
-  await exited;
+  await stopBrowser(browser, exited);
   server.close();
-  // A killed browser can hold its profile's files for a few seconds, longer while other checks' browsers load the machine.
-  rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  removeTemp(dir);
 }
 
 process.exit(failed === 0 ? 0 : 1);

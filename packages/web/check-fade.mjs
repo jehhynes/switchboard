@@ -6,11 +6,12 @@
 // conversation folded and opened, the long reply alone, and the newest reply before and after a newer one comes; --linear draws the fade's
 // box with a linear mask instead, to compare; --report prints the measurements.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PAGE_ASSETS } from './dist/index.js';
+import { removeTemp, stopBrowser } from './browserProfile.mjs';
 import { pinArgs, pinPage, settle } from './pin.mjs';
 
 const SIZES = [
@@ -319,11 +320,9 @@ try {
   socket.close();
   if (report) console.log(JSON.stringify(results, null, 1));
 } finally {
-  browser.kill();
-  await exited;
+  await stopBrowser(browser, exited);
   server.close();
-  // A killed browser can hold its profile's files for a few seconds, longer while other checks' browsers load the machine.
-  rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  removeTemp(dir);
 }
 
 process.exitCode = failed === 0 ? 0 : 1;

@@ -31,12 +31,13 @@
 // Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install. --report prints the measurements;
 // --schemes and --sizes check only some schemes and sizes, so appearance.mjs can run them at once.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PAGE_ASSETS } from './dist/index.js';
+import { removeTemp, stopBrowser } from './browserProfile.mjs';
 import { pinArgs, pinPage, settle } from './pin.mjs';
 
 const DIFF_DIR = fileURLToPath(new URL('./dist/diff/', import.meta.url));
@@ -2116,11 +2117,9 @@ try {
   socket.close();
   if (report) console.log(JSON.stringify(results, null, 1));
 } finally {
-  browser.kill();
-  await exited;
+  await stopBrowser(browser, exited);
   server.close();
-  // A killed browser can hold its profile's files for a few seconds, longer while other checks' browsers load the machine.
-  rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  removeTemp(dir);
 }
 
 process.exitCode = failed === 0 ? 0 : 1;

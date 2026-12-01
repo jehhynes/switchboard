@@ -3,11 +3,12 @@
 // --shots <dir> saves a screenshot of the pane with its output in each scenario, dark and light.
 // Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PAGE_ASSETS } from './dist/index.js';
+import { removeTemp, stopBrowser } from './browserProfile.mjs';
 import { pinArgs, pinPage, settle } from './pin.mjs';
 
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
@@ -216,8 +217,7 @@ async function inBrowser(url) {
     socket.close();
     return results;
   } finally {
-    browser.kill();
-    await exited;
+    await stopBrowser(browser, exited);
   }
 }
 
@@ -241,6 +241,5 @@ try {
 
   process.exitCode = failed === 0 ? 0 : 1;
 } finally {
-  // A killed browser can hold its profile's files for a few seconds, longer while other checks' browsers load the machine.
-  rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  removeTemp(dir);
 }
