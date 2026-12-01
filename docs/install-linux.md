@@ -47,7 +47,7 @@ To start the hub at login and from `switchboard:` links, and have it started aga
 
 Run `node ~/.switchboard/hub.js web` for a sign-in link to the web page, and open it in your browser. To reinstall after a change, see [AGENTS.md § Reinstalling after a change](../AGENTS.md#reinstalling-after-a-change); for checks, see [testing.md](testing.md).
 
-Optional native npm dependencies must install: without `node-pty` there are no held terminals. If npm blocks an install script, read its warning and approve that package before rebuilding; do not turn off script checks globally.
+Optional native npm dependencies must install: without `node-pty` the build has no terminal holder native module, and `npm run install-local` refuses the release (exit code 3), leaving the installed Switchboard as it was. Install `node-pty` (with Python and a C++ toolchain where npm builds it from source), then run `npm run install-local` again. If npm blocks an install script, read its warning and approve that package before rebuilding; do not turn off script checks globally.
 
 For browser integration:
 

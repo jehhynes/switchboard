@@ -4,7 +4,7 @@ import { answers, hubBundlePath, hubLogPath, lockAddress, logLine, switchboardHo
 import type { LogLevel } from '@switchboard/core';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { ATTACH_TIMEOUT_MS, buildOf, carriesBuilds, installCarried, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createHubApp, dropColourOverrides, logWriter, findHub, gitBashRoot, handledBody, holdSupervisorLock, HubSupervisor, isSnapshotWorker, pendingHandover, postToHub, readStopped, recordedHubPid, registerTitle, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, serveHub, START_FLAGS, START_WAIT_MS, startDetached, stopHub, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody } from '@switchboard/hub';
+import { ATTACH_TIMEOUT_MS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createHubApp, dropColourOverrides, logWriter, findHub, gitBashRoot, handledBody, holdSupervisorLock, HubSupervisor, isSnapshotWorker, pendingHandover, postToHub, readStopped, recordedHubPid, registerTitle, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, serveHub, START_FLAGS, START_WAIT_MS, startDetached, stopHub, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody } from '@switchboard/hub';
 
 declare const __SWITCHBOARD_VERSION__: string | undefined;
 
@@ -318,10 +318,10 @@ async function web(home: string, rest: readonly string[]): Promise<number> {
 }
 
 /**
- * Installs the builds a build folder carries into the home (architecture.md § Hub lifecycle): the running hub restarts onto the hub bundle
+ * Installs the release a build folder carries into the home (architecture.md § Hub lifecycle): the running hub restarts onto the hub bundle
  * once quiet, and `--wait` waits for that, as `hub.js restart` does. Run as `apps/hub/dist/install/hub.js install` (`npm run install-local`).
- * Exit codes: 0 installed,
- * 1 usage or not a build folder, 3 a program that could not be installed, 4 with `--wait`, the hub not restarted within 60 seconds.
+ * Exit codes: 0 installed, 1 usage or not a build folder, 3 the release incomplete or not installed, leaving the installed hub bundle, or the
+ * config folder not imported, 4 with `--wait`, the hub not restarted within 60 seconds.
  */
 async function install(home: string, rest: readonly string[], bundle: string | undefined): Promise<number> {
   const dist = bundle === undefined ? null : dirname(resolve(bundle));
@@ -331,23 +331,23 @@ async function install(home: string, rest: readonly string[], bundle: string | u
     return 1;
   }
 
-  if (!carriesBuilds(dist) || resolve(dist, 'hub.js') === resolve(hubBundlePath(home))) {
-    process.stderr.write(`Run the hub.js of a Switchboard build folder, such as apps/hub/dist/install; ${dist} carries no terminal holder build.\n`);
+  if (!isBuildFolder(dist) || resolve(dist, 'hub.js') === resolve(hubBundlePath(home))) {
+    process.stderr.write(`Run the hub.js of a Switchboard build folder, such as apps/hub/dist/install; ${dist} carries no release manifest.\n`);
     return 1;
   }
 
-  // Found before the bundle is replaced: once it is, the hub can restart onto it by itself while the programs install, and then no hub answers
-  // for a moment.
+  // Found before the bundle is replaced: once it is, the hub can restart onto it by itself, and then no hub answers for a moment.
   const running = await findHub(home);
-  const installed = installCarried(dist, home);
-  const errors = await installed.programs;
+  const installed = await installRelease(dist, home);
+
+  if ('error' in installed) {
+    process.stderr.write(`${installed.error}\nThe installed hub bundle is unchanged.\n`);
+    return 3;
+  }
+
   const build = buildOf(hubBundlePath(home));
 
   process.stdout.write(`${installed.hub ? 'Installed' : 'Already installed:'} hub build ${build} in ${hubBundlePath(home)}.\n`);
-
-  for (const error of errors) {
-    process.stderr.write(`${error}\n`);
-  }
 
   // The installed hub starts on config.json's folder, so import it now (architecture.md § Config folder).
   // A running hub's folder is what a window or a login entry chose, and its restart onto this build reads config.json.
@@ -363,7 +363,7 @@ async function install(home: string, rest: readonly string[], bundle: string | u
     process.stdout.write(`Config folder: ${loaded.dir}.\n`);
   }
 
-  const failed = errors.length > 0 || 'error' in loaded ? 3 : 0;
+  const failed = 'error' in loaded ? 3 : 0;
 
   if (running === null || running.build === build) {
     return failed;

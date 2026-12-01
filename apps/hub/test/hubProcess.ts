@@ -1,15 +1,52 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
-import { basename, delimiter, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { hubLogPath, hubRecordPath, parseHubRecord } from '@switchboard/core';
 import type { HubRecord } from '@switchboard/core';
 import { afterEach, beforeEach } from 'vitest';
 
 export const main = join(import.meta.dirname, '..', 'dist', 'main.js');
+
+/** The files of a stand-in build folder, by release part. */
+const RELEASE_PARTS: Record<string, string[]> = {
+  hub: ['hub.js'],
+  holder: ['holder/holder.js', 'holder/manifest.json'],
+  holderNative: ['holder/pty.node'],
+  mermaid: ['mermaid/mermaid.min.js'],
+  diffViewer: ['diff/manifest.json', 'diff/diff.js'],
+  browserExtension: ['chrome/manifest.json'],
+};
+
+/**
+ * Writes a build folder as apps/hub/carried.cjs does, with the given hub bundle, a holder build and stand-ins for the other parts, and its
+ * release manifest. Call it again after changing a file, to list the new content.
+ */
+export function writeBuildFolder(dist: string, hub: string, holderBuild = '0123456789abcdef'): void {
+  const files: Record<string, string> = {
+    'hub.js': hub,
+    'holder/holder.js': '',
+    'holder/pty.node': '',
+    'holder/manifest.json': JSON.stringify({ build: holderBuild, files: ['holder.js', 'pty.node'] }),
+    'mermaid/mermaid.min.js': '',
+    'diff/diff.js': '',
+    'diff/manifest.json': JSON.stringify({ build: 'dddddddddddddddd', files: ['diff.js'] }),
+    'chrome/manifest.json': '{}',
+  };
+
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dist, file)), { recursive: true });
+    writeFileSync(join(dist, file), text);
+  }
+
+  const sha256 = (file: string): string => createHash('sha256').update(readFileSync(join(dist, file))).digest('hex');
+
+  writeFileSync(join(dist, 'release.json'), JSON.stringify({ parts: Object.fromEntries(Object.entries(RELEASE_PARTS).map(([part, names]) => [part, Object.fromEntries(names.map((file) => [file, sha256(file)]))])) }));
+}
 
 /** The temporary home of the test that runs now. */
 export let home: string;

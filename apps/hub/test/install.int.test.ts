@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -70,6 +71,34 @@ describe('the standalone build (npm run install-local)', () => {
 
     // The installed copy is not a build folder.
     expect((await run([hubBundlePath(home), 'install', `--home=${home}`])).code).toBe(1);
+  }, 60_000);
+  it("refuses a release without the holder's native module and leaves the installed release in place", async () => {
+    const home = join(root, 'home-incomplete');
+    const incomplete = join(root, 'incomplete');
+
+    mkdirSync(home);
+    expect((await run([join(copy, 'hub.js'), 'install', `--home=${home}`])).code).toBe(0);
+
+    // A newer hub bundle, listed in the release manifest, in a build that lacks the native module.
+    cpSync(BUILD, incomplete, { recursive: true });
+    writeFileSync(join(incomplete, 'hub.js'), `${readFileSync(join(incomplete, 'hub.js'), 'utf8')}\n// newer\n`);
+
+    const release = JSON.parse(readFileSync(join(incomplete, 'release.json'), 'utf8')) as { parts: Record<string, Record<string, string>> };
+
+    release.parts['hub'] = { 'hub.js': createHash('sha256').update(readFileSync(join(incomplete, 'hub.js'))).digest('hex') };
+    writeFileSync(join(incomplete, 'release.json'), JSON.stringify(release));
+
+    const binaries = Object.keys(release.parts['holderNative']!);
+
+    expect(binaries.length).toBeGreaterThan(0);
+    rmSync(join(incomplete, binaries[0]!));
+
+    const installed = await run([join(incomplete, 'hub.js'), 'install', `--home=${home}`]);
+
+    expect(installed).toMatchObject({ code: 3, stdout: '' });
+    expect(installed.stderr).toBe(`The release in ${incomplete} is incomplete: ${binaries[0]} is missing or differs from release.json.\nThe installed hub bundle is unchanged.\n`);
+    expect(readFileSync(hubBundlePath(home)).equals(readFileSync(join(BUILD, 'hub.js')))).toBe(true);
+    expect(readdirSync(join(switchboardHome(home), 'holder')).filter((entry) => /^[0-9a-f]{16}$/.test(entry))).toEqual([manifestBuild(join(BUILD, 'holder'))]);
   }, 60_000);
 });
 

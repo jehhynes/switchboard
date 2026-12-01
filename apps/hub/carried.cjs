@@ -1,5 +1,5 @@
 // The builds hub.js install copies into the Switchboard home (architecture.md § Hub lifecycle): the hub bundle, the terminal holder with its
-// native module, Mermaid, the web page's diff viewer and the browser extension. apps/hub/build.cjs writes them to
+// native module, Mermaid, the web page's diff viewer and the browser extension, listed in release.json. apps/hub/build.cjs writes them to
 // apps/hub/dist/install for npm run install-local.
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -34,8 +34,8 @@ function copyNodePty(holderDir) {
   try {
     source = path.dirname(require.resolve('node-pty/package.json'));
   } catch {
-    // An optional dependency npm could not build here; Code Mode starts then fail with the holder's load error.
-    console.warn('node-pty is not installed, so the terminal holder has no pseudo-terminals.');
+    // An optional dependency npm could not build here; the release then lacks the holder's native module, and hub.js install refuses it.
+    console.warn('node-pty is not installed, so the release has no terminal holder native module and cannot be installed.');
     return;
   }
 
@@ -46,7 +46,7 @@ function copyNodePty(holderDir) {
     ((file.startsWith(`${prebuilds}/`) || file.startsWith('build/Release/')) && !/\.(pdb|lib|exp|iobj|ipdb|obj|tlog|lastbuildstate|recipe)$/.test(file) && !file.includes('/obj/'));
 
   if (!filesUnder(source).filter(wanted).some((file) => file.endsWith('.node'))) {
-    console.warn(`node-pty has no binary for ${process.platform}-${process.arch}, so the terminal holder has no pseudo-terminals.`);
+    console.warn(`node-pty has no binary for ${process.platform}-${process.arch}, so the release cannot be installed.`);
   }
 
   copyFiles(source, path.join(holderDir, 'node_modules', 'node-pty'), wanted);
@@ -64,6 +64,38 @@ function writeManifest(dir) {
   fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ build: hash.digest('hex').slice(0, 16), files }, null, 2));
 }
 
+/** The release manifest's file name; packages/hub/src/release.ts reads it. */
+const RELEASE_FILE = 'release.json';
+
+/**
+ * Writes the release manifest: each part the build folder carries, with the SHA-256 of each of its files, so an install can tell a complete
+ * release from an incomplete one. A part the build could not make is left out, and an install refuses the release.
+ */
+function writeRelease(outdir) {
+  const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(path.join(outdir, file))).digest('hex');
+  const under = (dir) => (fs.existsSync(path.join(outdir, dir)) ? filesUnder(path.join(outdir, dir)).map((file) => `${dir}/${file}`) : []);
+  const holder = under('holder');
+  const parts = {
+    hub: ['hub.js'],
+    holder: holder.filter((file) => !file.endsWith('.node')),
+    holderNative: holder.filter((file) => file.endsWith('.node')),
+    mermaid: ['mermaid/mermaid.min.js'],
+    diffViewer: under('diff'),
+    browserExtension: under('chrome'),
+  };
+  const release = { parts: {} };
+
+  for (const [name, files] of Object.entries(parts)) {
+    const present = files.filter((file) => fs.existsSync(path.join(outdir, file)));
+
+    if (present.length > 0) {
+      release.parts[name] = Object.fromEntries(present.map((file) => [file, sha256(file)]));
+    }
+  }
+
+  fs.writeFileSync(path.join(outdir, RELEASE_FILE), `${JSON.stringify(release, null, 2)}\n`);
+}
+
 /**
  * Copies the files the home's web folder takes: Mermaid's self-contained build, which sets `globalThis.mermaid`, so diagrams draw offline;
  * the web page's diff viewer, built by packages/web into its own folder with a manifest; and the browser extension's unpacked build, which the
@@ -78,7 +110,7 @@ function copyWebAssets(outdir) {
   if (fs.existsSync(path.join(diff, 'manifest.json'))) {
     fs.cpSync(diff, path.join(outdir, 'diff'), { recursive: true });
   } else {
-    console.warn('packages/web has not built its diff viewer, so the web page shows no diffs. Build packages/web first.');
+    console.warn('packages/web has not built its diff viewer, so the release cannot be installed. Build packages/web first.');
   }
 
   const chrome = path.join(ROOT, 'extensions', 'chrome', 'dist');
@@ -86,7 +118,7 @@ function copyWebAssets(outdir) {
   if (fs.existsSync(path.join(chrome, 'manifest.json'))) {
     fs.cpSync(chrome, path.join(outdir, 'chrome'), { recursive: true });
   } else {
-    console.warn('extensions/chrome has not been built, so the web page offers no browser extension. Build extensions/chrome first.');
+    console.warn('extensions/chrome has not been built, so the release cannot be installed. Build extensions/chrome first.');
   }
 }
 
@@ -99,18 +131,20 @@ function carriedConfigs(outdir, version) {
   const common = { absWorkingDir: __dirname, bundle: true, format: 'cjs', platform: 'node', target: 'node22', logLevel: 'info' };
   const holderDir = path.join(out, 'holder');
   const after = (name, done) => ({ name, setup: (build) => build.onEnd((result) => { if (result.errors.length === 0) done(); }) });
+  // In watch mode each rebuild rewrites the release manifest, so the folder stays installable.
+  const release = after('release', () => writeRelease(out));
 
   return [
-    { ...common, entryPoints: { hub: 'src/main.ts' }, define: { __SWITCHBOARD_VERSION__: JSON.stringify(version) }, outdir: out, sourcemap: true },
+    { ...common, entryPoints: { hub: 'src/main.ts' }, define: { __SWITCHBOARD_VERSION__: JSON.stringify(version) }, outdir: out, sourcemap: true, plugins: [release] },
     // The terminal holder runs on the operator's Node.js because node-pty is a native module (mechanics M76).
     // node-pty stays outside the bundle: it loads its binaries, a worker script and a console-list agent from its own folder.
     // After each build, watch mode included, the folder gets node-pty and a new manifest, so it can be installed.
-    { ...common, entryPoints: { holder: '../../packages/holder/src/main.ts' }, external: ['node-pty'], outdir: holderDir, plugins: [after('holder-files', () => { copyNodePty(holderDir); writeManifest(holderDir); })] },
+    { ...common, entryPoints: { holder: '../../packages/holder/src/main.ts' }, external: ['node-pty'], outdir: holderDir, plugins: [after('holder-files', () => { copyNodePty(holderDir); writeManifest(holderDir); }), release] },
   ];
 }
 
 /**
- * Writes the carried builds into `outdir`, in the layout installCarried reads (packages/hub/src/carried.ts). With `watch`, keeps rebuilding the
+ * Writes the carried builds and their release manifest into `outdir`, in the layout installRelease reads (packages/hub/src/release.ts). With `watch`, keeps rebuilding the
  * hub and holder builds until the process ends.
  */
 async function buildCarried(outdir, { version, watch = false }) {
@@ -127,6 +161,8 @@ async function buildCarried(outdir, { version, watch = false }) {
   }
 
   await Promise.all(configs.map((config) => esbuild.build(config)));
+  // Once both builds have ended, since each build's own rewrite can read the other's files mid-write.
+  writeRelease(outdir);
 }
 
 module.exports = { buildCarried };
