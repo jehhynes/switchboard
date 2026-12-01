@@ -4,7 +4,8 @@ import { MESSAGES } from '../src/flow.js';
 import { markOf } from '../src/group.js';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, givesUp, limitFor, MAX_ATTEMPTS, RESET_MARGIN_MS, TEXT_MARGIN_MS, waitsOnLimit } from '../src/limit.js';
 import type { LimitReading } from '../src/model.js';
-import { queueWaits } from '../src/queue.js';
+import { queueWaits } from '../src/starts.js';
+import { queueRecords, queuedItem } from '../src/startsStore.js';
 import { Harness, HOUR, issue, MINUTE, T0 } from './flowHarness.js';
 
 const RESET = T0 + 2 * HOUR;
@@ -317,8 +318,8 @@ describe('the queue during a usage limit (PRD R38)', () => {
 
     expect(h.triaged(triage, 'dev:develop')).toEqual([]);
     expect(h.status(2)).toBe('queued');
-    expect(queueWaits(h.store, h.item(2), 5, undefined, 'claude', h.now)).toEqual([{ kind: 'limit', provider: 'claude', until: RESET }]);
-    expect(queueWaits(h.store, h.item(2), 5, undefined, 'codex', h.now)).toEqual([]);
+    expect(queueWaits(queueRecords(h.store, 5), queuedItem(h.store, h.item(2), 'claude'), h.now)).toEqual([{ kind: 'limit', provider: 'claude', until: RESET }]);
+    expect(queueWaits(queueRecords(h.store, 5), queuedItem(h.store, h.item(2), 'codex'), h.now)).toEqual([]);
 
     h.now = RESET;
     expect(h.act({ type: 'tick' })).toEqual([expect.objectContaining({ type: 'start-session', workItemId: 2 })]);

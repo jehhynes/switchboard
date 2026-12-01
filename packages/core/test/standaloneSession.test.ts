@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../src/flow.js';
-import { heldSlots } from '../src/queue.js';
+import { heldSlots } from '../src/starts.js';
+import { liveSessions } from '../src/startsStore.js';
 import { Harness, settings } from './flowHarness.js';
 
 function start(h: Harness, provider: 'claude' | 'codex' = 'codex', model: string | null = null, prompt?: string) {
@@ -85,12 +86,12 @@ describe('standalone interactive sessions', () => {
     const h = new Harness();
     const action = start(h);
     h.act({ type: 'session-started', sessionId: action.sessionId, nativeSessionId: 'thread-1', shortId: 'thread-1' });
-    expect(heldSlots(h.store)).toBe(0);
+    expect(heldSlots(liveSessions(h.store))).toBe(0);
     h.act({ type: 'marker', sessionId: action.sessionId, state: 'running', detail: null });
-    expect(heldSlots(h.store)).toBe(1);
+    expect(heldSlots(liveSessions(h.store))).toBe(1);
     h.act({ type: 'marker', sessionId: action.sessionId, state: 'idle', detail: null });
     expect(h.item(1).status).toBe('running');
-    expect(heldSlots(h.store)).toBe(0);
+    expect(heldSlots(liveSessions(h.store))).toBe(0);
     h.act({ type: 'roster', sessions: [], checked: [action.sessionId] } as never);
     expect(h.item(1).status).toBe('running');
   });

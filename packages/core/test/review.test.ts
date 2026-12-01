@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { groupOf } from '../src/group.js';
-import { heldSlots } from '../src/queue.js';
+import { heldSlots } from '../src/starts.js';
+import { liveSessions } from '../src/startsStore.js';
 import { HOUR, Harness, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
 
 // dev:question offers approval and done, so a held run can finish either way.
@@ -76,7 +77,7 @@ describe('readyAt (PRD R27)', () => {
     expect(h.act({ type: 'approve', workItemId: 1 })).toEqual([]);
     expect(h.item(1).status).toBe('queued');
     expect(groupOfItem(h, 1)).toBe('review');
-    expect(heldSlots(h.store)).toBe(1);
+    expect(heldSlots(liveSessions(h.store))).toBe(1);
 
     h.act({ type: 'roster', sessions: [] });
     expect(h.item(2).status).toBe('blocked');
