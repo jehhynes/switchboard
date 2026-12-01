@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../src/flow.js';
-import { MESSAGES, UNCONFIRMED_DONE } from '../src/flow.js';
+import { MESSAGES } from '../src/flow.js';
+import { UNCONFIRMED_DONE } from '../src/group.js';
 import { failedAtTriage } from '../src/group.js';
 import { heldSlots } from '../src/queue.js';
 import { Harness, T0, issue, playbooks, settings } from './flowHarness.js';

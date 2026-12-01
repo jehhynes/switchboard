@@ -1,6 +1,26 @@
-import type { PolledTicket } from './flow.js';
-import type { Ticket } from './model.js';
+import type { Ticket, TicketBlocker } from './model.js';
 import type { FocusPage } from './playbook.js';
+
+/** One ticket from a complete poll. A ticket of the source missing from the poll is not in the assigned state. */
+export interface PolledTicket {
+  sourceKey: string;
+  /** The reference people use, such as `#123` or `T456`; the source sets it (`{{ticket.ref}}`). */
+  ref: string;
+  /** The repository, `owner/name` in lowercase, for a source with repositories; empty otherwise. */
+  repo: string;
+  sourceId: string | null;
+  title: string;
+  url: string;
+  assigned: boolean;
+  /** Unclaimed in a queue the operator works, so they may pick it (PRD R47). Never true with `assigned`. */
+  pool: boolean;
+  /** When the customer has waited since, such as Zoho's `customerResponseTime`; it orders the pool (PRD R27). */
+  sortAt: number | null;
+  /** When the ticket last entered the source's scope, as the source records it, such as a Zoho ticket's move to its scope value; null when unknown (PRD R27). */
+  enteredAt: number | null;
+  /** The open issues blocking the ticket (PRD R90); a source that does not read them omits it. */
+  blockers?: TicketBlocker[];
+}
 
 /** A complete read of the source's tickets, or why the read failed or was incomplete. A failed read changes nothing. */
 export type PollResult = { tickets: PolledTicket[] } | { error: string };

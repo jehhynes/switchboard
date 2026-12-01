@@ -1,12 +1,15 @@
 import type { Playbook } from './playbook.js';
-import { activeSession, failedAtTriage, retries, ownPrompt, QUESTION_CARD, resumesHeld, START_PROMPT, waitsOnCard, waitsOnPermission, waitsToStart } from './group.js';
+import { playbookRefusal } from './playbook.js';
+import type { AssignmentEvent } from './assignment.js';
+import { applyArrival, applyPick, applyPoll, applyRetriagePool } from './assignmentStore.js';
+import { activeSession, awaitsRecheck, failedAtTriage, retries, ownPrompt, QUESTION_CARD, resumesHeld, START_PROMPT, UNCONFIRMED_DONE, waitsOnCard, waitsOnPermission, waitsToStart } from './group.js';
 import { heldSlots, queueWaits } from './queue.js';
 import { backoff, givesUp, limitFor, MAX_ATTEMPTS, providerLimitUntil, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
 import { latestDue, SCHEDULE_SOURCE, scheduleText } from './schedule.js';
 import { homeRepo, isRootPattern, repoOf, repoRoots, samePath, ticketRoot } from './repo.js';
 import type { PermissionMode, Provider, ScheduleSettings, Settings } from './settings.js';
 import { REPORT_KINDS } from './model.js';
-import type { Immediacy, LimitReading, ReportKind, Session, SessionKind, SessionState, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus } from './model.js';
+import type { Immediacy, LimitReading, ReportKind, Session, SessionKind, SessionState, Severity, Ticket, Triage, WorkItem, WorkItemStatus } from './model.js';
 import { focusUrl } from './focus.js';
 import { UNSNOOZED } from './notes.js';
 import type { NoteEvent } from './notes.js';
@@ -50,9 +53,6 @@ export const MESSAGES = {
   legacyCodexEnded: 'Switchboard no longer runs codex exec, so it ended this Codex session. Open it in a terminal to resume it with codex resume.',
 } as const;
 
-/** Starts a task session's `outcomeDetail` while its done report waits for the hub's second read of the ticket (PRD R10). */
-export const UNCONFIRMED_DONE = 'Waiting to read the ticket again';
-
 /**
  * Why a work item cannot be reopened, or null (PRD R86): it must be done, its ticket's latest work item with no open one, and its ticket not
  * registered as handled by another session, whose work the scheduler would not start.
@@ -69,29 +69,6 @@ export function reopenRefusal(item: Pick<WorkItem, 'id' | 'status'>, ticketItems
   return ticket.handledAssignmentKey == null ? null : "Another session handles the ticket's assignment.";
 }
 
-/**
- * The task playbooks Start with guidance… offers, triage's choice among them: those of the work item's playbook namespace, in settings order. None for
- * a work item without a playbook, such as an ad-hoc one, or a scheduled run, which keeps its schedule's (PRD R35).
- */
-export function playbookChoices(playbook: string | null, source: string, playbooks: ReadonlyMap<string, Playbook>): string[] {
-  if (playbook === null || source === SCHEDULE_SOURCE) {
-    return [];
-  }
-
-  const namespace = namespaceOf(playbook);
-
-  return [...playbooks.values()].filter((candidate) => candidate.kind === 'task' && namespaceOf(candidate.name) === namespace).map((candidate) => candidate.name);
-}
-
-function namespaceOf(playbook: string): string {
-  return playbook.split(':')[0]!;
-}
-
-/** A task session's done report whose first read still listed the ticket, on a work item the second read can still settle. */
-export function awaitsRecheck(item: Pick<WorkItem, 'status'>, session: Pick<Session, 'kind' | 'outcome' | 'outcomeDetail'>): boolean {
-  return session.kind === 'task' && session.outcome === 'done' && !!session.outcomeDetail?.startsWith(UNCONFIRMED_DONE) && (item.status === 'running' || item.status === 'awaiting-approval');
-}
-
 /** When an earlier work item of the ticket took in its activity, and that work item's playbook (PRD R80). */
 export interface HandledWork {
   at: number;
@@ -101,27 +78,6 @@ export interface HandledWork {
 /** True when the source reports no activity after the earlier work item took it in, so nothing new asks for an action (PRD R80). */
 export function nothingNew(handled: HandledWork | null, activityAt: number | null | undefined): boolean {
   return handled !== null && activityAt !== undefined && (activityAt === null || activityAt <= handled.at);
-}
-
-/** One ticket from a complete poll. A ticket of the source missing from the poll is not in the assigned state. */
-export interface PolledTicket {
-  sourceKey: string;
-  /** The reference people use, such as `#123` or `T456`; the source sets it (`{{ticket.ref}}`). */
-  ref: string;
-  /** The repository, `owner/name` in lowercase, for a source with repositories; empty otherwise. */
-  repo: string;
-  sourceId: string | null;
-  title: string;
-  url: string;
-  assigned: boolean;
-  /** Unclaimed in a queue the operator works, so they may pick it (PRD R47). Never true with `assigned`. */
-  pool: boolean;
-  /** When the customer has waited since, such as Zoho's `customerResponseTime`; it orders the pool (PRD R27). */
-  sortAt: number | null;
-  /** When the ticket last entered the source's scope, as the source records it, such as a Zoho ticket's move to its scope value; null when unknown (PRD R27). */
-  enteredAt: number | null;
-  /** The open issues blocking the ticket (PRD R90); a source that does not read them omits it. */
-  blockers?: TicketBlocker[];
 }
 
 export type Report =
@@ -165,7 +121,7 @@ export interface ObservedFork {
 }
 
 export type FlowEvent =
-  | { type: 'poll'; source: string; tickets: PolledTicket[]; assignments?: { ticketId: number; expectedKey: string; key: string | null }[] }
+  | AssignmentEvent
   | { type: 'handled'; sessionId: string; source: string; sourceKey: string; ref: string; repo: string; title: string; url: string; key: string; release: boolean; assigned: boolean }
   | { type: 'poll-failed'; source: string; error: string }
   | {
@@ -252,13 +208,11 @@ export type FlowEvent =
   | { type: 'stop'; workItemId: number; sessionId?: string }
   /** `guidance` is added to the task session's prompt (PRD R77); `playbook` replaces triage's choice (PRD R35); `prompt` replaces an ad-hoc one (PRD R77). */
   | { type: 'start'; workItemId: number; guidance?: string | null; playbook?: string | null; prompt?: string | null }
-  | { type: 'pick'; ticketId: number; guidance?: string | null; playbook?: string | null }
   /**
    * The hub started: Claude sessions an earlier hub ran in Claude's background service, and Codex sessions it ran as `codex exec`, end, since nothing
    * observes them now (PRD R93, R107).
    */
   | { type: 'end-legacy' }
-  | { type: 'retriage-pool'; ticketId: number }
   | NoteEvent
   | { type: 'tick' };
 
@@ -662,7 +616,7 @@ class Flow {
   apply(event: FlowEvent): void {
     switch (event.type) {
       case 'poll':
-        return this.poll(event.source, event.tickets, event.assignments);
+        return applyPoll(this.store, event, this.now, (workItemId) => this.done(this.store.work.workItem(workItemId)!, 'unassigned', null));
       case 'handled':
         return this.registerHandled(event);
       case 'poll-failed':
@@ -750,9 +704,11 @@ class Flow {
       case 'end-legacy':
         return this.endLegacy();
       case 'pick':
-        return this.pick(this.poolTicket(event.ticketId), textOf(event.guidance), event.playbook ?? null);
-      case 'retriage-pool':
-        return this.retriagePool(this.poolTicket(event.ticketId));
+      case 'retriage-pool': {
+        const refused = event.type === 'pick' ? applyPick(this.store, event, this.now, this.context.playbooks) : applyRetriagePool(this.store, event);
+        if (refused !== null) throw new Refusal(refused);
+        return;
+      }
       case 'snooze':
       case 'comment':
       case 'restore':
@@ -791,7 +747,7 @@ class Flow {
       ended.push(ticket.id);
 
       if (ticket.assigned) {
-        this.createWorkItem(ticket.id);
+        applyArrival(this.store, ticket.id, this.now);
       }
     }
 
@@ -802,145 +758,6 @@ class Flow {
 
   // Sources
 
-  private poll(source: string, polled: PolledTicket[], assignments: Extract<FlowEvent, { type: 'poll' }>['assignments'] = []): void {
-    const returned = new Set<number>();
-    const assignmentChanges: { ticketId: number; reason: string }[] = [];
-    for (const assignment of assignments) {
-      const ticket = this.store.work.ticket(assignment.ticketId);
-      if (ticket?.source !== source || ticket.handledAssignmentKey !== assignment.expectedKey || assignment.key === assignment.expectedKey) continue;
-      this.store.work.updateTicket(ticket.id, { handledAssignmentKey: null });
-      assignmentChanges.push({ ticketId: ticket.id, reason: assignment.key === null ? 'unassigned' : 'reassigned' });
-      returned.add(ticket.id);
-    }
-    if (assignmentChanges.length > 0) this.store.noteEvent({ assignmentChanges });
-    const seen = new Set<string>();
-
-    for (const entry of polled) {
-      seen.add(entry.sourceKey);
-
-      const known = this.store.work.findTicket(source, entry.sourceKey);
-      const fields = {
-        ref: entry.ref,
-        repo: entry.repo,
-        sourceId: entry.sourceId,
-        title: entry.title,
-        url: entry.url,
-        assigned: entry.assigned,
-        pool: entry.pool,
-        sortAt: entry.sortAt,
-        scopeAt: this.scopeAt(known, entry),
-        lastPolledAt: this.now,
-        // A read that does not list blockers, such as GitHub's read of an issue missing from the search, keeps the last ones seen.
-        ...(entry.blockers === undefined ? {} : { blockers: entry.blockers }),
-        ...(entry.assigned || entry.pool ? {} : UNSNOOZED),
-      };
-
-      if (known === null) {
-        const ticket = this.store.work.insertTicket({ source, sourceKey: entry.sourceKey, repoRoot: '', snoozed: false, snoozedUntil: null, ...fields });
-
-        if (entry.assigned) {
-          this.createWorkItem(ticket.id);
-        }
-
-        continue;
-      }
-
-      this.store.work.updateTicket(known.id, fields);
-
-      if (known.pool && !entry.pool) {
-        this.leftPool(known.id);
-      } else if (!known.pool && entry.pool) {
-        this.reenteredPool(known.id);
-      }
-
-      if (entry.assigned && (!known.assigned || returned.has(known.id))) {
-        this.createWorkItem(known.id);
-      } else if (!entry.assigned && known.assigned) {
-        this.left(known.id);
-      }
-    }
-
-    for (const ticket of this.store.work.currentTickets(source)) {
-      if (!seen.has(ticket.sourceKey)) {
-        this.store.work.updateTicket(ticket.id, { assigned: false, pool: false, lastPolledAt: this.now, ...UNSNOOZED });
-
-        if (ticket.pool) {
-          this.leftPool(ticket.id);
-        }
-
-        if (ticket.assigned) {
-          this.left(ticket.id);
-        }
-      }
-    }
-  }
-
-  /**
-   * When the ticket entered the source's scope (PRD R53). The source's time wins, because its scope can be wider than the assigned state and
-   * the pool, such as a GitHub issue on another status. Without one, the ticket keeps its time, or takes this poll's when it has none.
-   */
-  private scopeAt(known: Ticket | null, entry: PolledTicket): number | null {
-    return entry.enteredAt ?? known?.scopeAt ?? (entry.assigned || entry.pool ? this.now : null);
-  }
-
-  /** A ticket that entered the assigned state gets a work item, unless it already has an open one, such as a picked pool ticket's (PRD R48). */
-  private createWorkItem(ticketId: number): void {
-    if (this.store.work.ticket(ticketId)?.handledAssignmentKey != null) return;
-    const open = this.store.work.workItemsForTicket(ticketId).filter((item) => item.status !== 'done');
-
-    if (open.length > 0) {
-      // Assigned again: the deferred unassignment no longer applies (PRD R10).
-      for (const item of open.filter((entry) => entry.unassignedAt !== null)) {
-        this.store.work.updateWorkItem(item.id, { unassignedAt: null });
-      }
-
-      return;
-    }
-
-    this.store.work.insertWorkItem({
-      ticketId,
-      playbook: null,
-      status: 'triaging',
-      taskPrompt: null,
-      guidance: null,
-      reportedPrompt: null,
-      warning: null,
-      error: null,
-      unassignedAt: null,
-      queuedAt: null,
-      approvalPrompt: null,
-      approvalSummary: null,
-      approvalReport: null,
-      approvalHeld: false,
-      createdAt: this.now,
-      statusAt: this.now,
-      readyAt: null,
-      orderAt: null,
-      runStartedAt: this.now,
-      scopeAt: null,
-      doneAt: null,
-      doneReason: null,
-      parentId: null,
-    });
-  }
-
-  /**
-   * A ticket that left the pool without a pick loses its pool triage, so it is triaged again if it returns (PRD R47). A running one is kept
-   * until it ends, so it still counts toward `triage.concurrency` and a work item on the ticket waits for it rather than starting a second.
-   */
-  private leftPool(ticketId: number): void {
-    for (const triage of this.store.work.poolTriages(ticketId)) {
-      if (triage.endedAt !== null) this.store.work.deleteTriage(triage.id);
-    }
-  }
-
-  /** A ticket back in the pool drops a pool triage still running from before it left, so the new entry is triaged afresh. */
-  private reenteredPool(ticketId: number): void {
-    for (const triage of this.store.work.poolTriages(ticketId)) {
-      this.store.work.deleteTriage(triage.id);
-    }
-  }
-
   /** Drops a pool triage that ends after its ticket left the pool, before its result touches the ticket; true when it did. */
   private leftPoolTriage(triage: Triage): boolean {
     if (triage.workItemId !== null || this.store.work.ticket(triage.ticketId)!.pool) {
@@ -949,35 +766,6 @@ class Flow {
 
     this.store.work.deleteTriage(triage.id);
     return true;
-  }
-
-  /**
-   * PRD R10: deleted when it never had a session, done now when no session is active or its session reported done, otherwise
-   * when the active session reports or ends. A running triage also defers the deletion, so its row keeps holding a `triage.concurrency`
-   * slot until the classifier finishes.
-   */
-  private left(ticketId: number): void {
-    const running = new Set(this.store.work.runningTriages().map((triage) => triage.workItemId));
-
-    for (const item of this.store.work.workItemsForTicket(ticketId)) {
-      if (item.status === 'done') {
-        continue;
-      }
-
-      const active = this.activeSession(item);
-
-      if (this.store.sessionsFor(item.id).length === 0) {
-        if (!running.has(item.id)) {
-          this.store.deleteWorkItem(item.id);
-        } else if (item.unassignedAt === null) {
-          this.store.work.updateWorkItem(item.id, { unassignedAt: this.now });
-        }
-      } else if (active === null || (active.kind === 'task' && active.outcome === 'done' && item.status === 'blocked') || awaitsRecheck(item, active)) {
-        this.done(item, 'unassigned', null);
-      } else if (item.unassignedAt === null) {
-        this.store.work.updateWorkItem(item.id, { unassignedAt: this.now });
-      }
-    }
   }
 
   /** Deletes a work item whose ticket left during its triage, when it never had a session (PRD R10). */
@@ -1573,7 +1361,7 @@ class Flow {
       if (ticket.handledAssignmentKey !== event.key) throw new Refusal('The handled assignment changed; the release was not applied.');
       this.store.work.updateTicket(ticket.id, { handledAssignmentKey: null, assigned: event.assigned });
       this.store.noteEvent({ assignmentReason: 'released' });
-      if (event.assigned) this.createWorkItem(ticket.id);
+      if (event.assigned) applyArrival(this.store, ticket.id, this.now);
       return;
     }
     if (ticket?.handledAssignmentKey === event.key) return;
@@ -2430,72 +2218,6 @@ class Flow {
     return item;
   }
 
-  private poolTicket(ticketId: number): Ticket {
-    const ticket = this.store.work.ticket(ticketId);
-
-    if (ticket === null || !ticket.pool) {
-      throw new Refusal('The ticket is not in the pool.');
-    }
-
-    if (this.hasOpenWorkItem(ticket.id)) {
-      throw new Refusal('The ticket already has a work item.');
-    }
-
-    return ticket;
-  }
-
-  /** PRD R48: a queued work item with the pool triage's playbook; its task session's skill claims the ticket. */
-  private pick(ticket: Ticket, guidance: string | null, playbook: string | null): void {
-    const triages = this.store.work.poolTriages(ticket.id);
-    const triaged = triages.filter((triage) => triage.playbook !== null).at(-1);
-
-    if (triaged?.playbook == null) {
-      throw new Refusal('The ticket has no triage result yet.');
-    }
-
-    const item = this.store.work.insertWorkItem({
-      ticketId: ticket.id,
-      playbook: this.chosenPlaybook(triaged.playbook, ticket, playbook),
-      status: 'queued',
-      taskPrompt: null,
-      guidance,
-      reportedPrompt: null,
-      warning: null,
-      error: null,
-      unassignedAt: null,
-      queuedAt: this.now,
-      approvalPrompt: null,
-      approvalSummary: null,
-      approvalReport: null,
-      approvalHeld: false,
-      createdAt: this.now,
-      statusAt: this.now,
-      readyAt: null,
-      orderAt: null,
-      runStartedAt: this.now,
-      scopeAt: null,
-      doneAt: null,
-      doneReason: null,
-      parentId: null,
-    });
-
-    for (const triage of triages) {
-      this.store.work.updateTriage(triage.id, { workItemId: item.id });
-    }
-  }
-
-  private retriagePool(ticket: Ticket): void {
-    const triages = this.store.work.poolTriages(ticket.id);
-
-    if (triages.some((triage) => triage.endedAt === null)) {
-      throw new Refusal('Triage is already running.');
-    }
-
-    for (const triage of triages) {
-      this.store.work.deleteTriage(triage.id);
-    }
-  }
-
   private approve(item: WorkItem): void {
     if (item.status !== 'awaiting-approval') {
       throw new Refusal('The work item is not awaiting approval.');
@@ -2521,15 +2243,13 @@ class Flow {
 
   /** The playbook Start with guidance… chose, or triage's when it chose none (PRD R35). */
   private chosenPlaybook(triaged: string | null, ticket: Ticket, chosen: string | null): string | null {
-    if (chosen === null || chosen === triaged) {
-      return triaged;
+    const refused = playbookRefusal(triaged, ticket.source, chosen, this.context.playbooks);
+
+    if (refused !== null) {
+      throw new Refusal(refused);
     }
 
-    if (!playbookChoices(triaged, ticket.source, this.context.playbooks).includes(chosen)) {
-      throw new Refusal(triaged === null || ticket.source === SCHEDULE_SOURCE ? 'The playbook of this work item cannot change.' : `${chosen} is not a task playbook in the ${namespaceOf(triaged)} namespace.`);
-    }
-
-    return chosen;
+    return chosen ?? triaged;
   }
 
   /**
@@ -2687,7 +2407,7 @@ class Flow {
   private scheduleTriage(): void {
     const running = this.store.work.runningTriages();
     const busy = new Set(running.map((triage) => triage.workItemId));
-    // A work item waits for a pool triage still running on its ticket (`leftPool`).
+    // A work item waits for a pool triage still running on its ticket (`droppedPoolTriages`).
     const busyTickets = new Set(running.filter((triage) => triage.workItemId === null).map((triage) => triage.ticketId));
     let free = this.context.settings.triage.concurrency - running.length;
     const start = (ticket: Ticket, item: WorkItem | null) => {

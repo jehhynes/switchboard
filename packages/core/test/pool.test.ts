@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { FlowAction, PolledTicket } from '../src/flow.js';
+import type { FlowAction } from '../src/flow.js';
+import type { PolledTicket } from '../src/source.js';
 import { Harness, T0, playbooks, settings } from './flowHarness.js';
 
 /** A Zoho ticket: in the pool, assigned to the operator, or neither. Its R ref shows that the source, not core, chooses the reference. */

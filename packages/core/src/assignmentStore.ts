@@ -1,0 +1,152 @@
+import { arrival, departure, droppedPoolTriages, pick, poll, retriagePool } from './assignment.js';
+import type { DepartingItem, KnownTicket, PickEvent, PollEvent, PoolRecords, RetriagePoolEvent } from './assignment.js';
+import type { Session } from './model.js';
+import type { Playbook } from './playbook.js';
+import type { WorkQueries } from './work.js';
+
+/** What the assignment transitions read and write: the work queries, a work item's sessions, its deletion with its activity, and the event's detail. */
+export interface AssignmentStore {
+  work: Pick<
+    WorkQueries,
+    'ticket' | 'findTicket' | 'currentTickets' | 'insertTicket' | 'updateTicket' | 'workItemsForTicket' | 'insertWorkItem' | 'updateWorkItem' | 'poolTriages' | 'runningTriages' | 'updateTriage' | 'deleteTriage'
+  >;
+  sessionsFor(workItemId: number): readonly Pick<Session, 'kind' | 'state' | 'outcome' | 'outcomeDetail'>[];
+  /** Deletes a work item with its sessions and activity, so History does not show it (PRD R10). */
+  deleteWorkItem(id: number): void;
+  noteEvent(detail: Record<string, unknown>): void;
+}
+
+/**
+ * Loads the poll's records, runs it, and writes its changes in order, with each arrival and departure it names. `done` makes a departing work
+ * item done as unassigned, which the flow owns because it ends the work item's held sessions too.
+ */
+export function applyPoll(store: AssignmentStore, event: PollEvent, now: number, done: (workItemId: number) => void): void {
+  const { changes } = poll({ tickets: pollTickets(store, event) }, event, now);
+
+  for (const { ticketId } of changes.released) {
+    store.work.updateTicket(ticketId, { handledAssignmentKey: null });
+  }
+
+  if (changes.released.length > 0) {
+    store.noteEvent({ assignmentChanges: changes.released });
+  }
+
+  const inserted = new Map<string, number>();
+
+  for (const write of changes.tickets) {
+    if ('insert' in write) {
+      const ticket = store.work.insertTicket(write.insert);
+
+      inserted.set(ticket.sourceKey, ticket.id);
+
+      if (write.assignment === 'arrived') {
+        applyArrival(store, ticket.id, now);
+      }
+
+      continue;
+    }
+
+    const id = write.id ?? inserted.get(write.sourceKey)!;
+
+    store.work.updateTicket(id, write.patch);
+
+    for (const triageId of write.pool === null ? [] : droppedPoolTriages(write.pool, store.work.poolTriages(id))) {
+      store.work.deleteTriage(triageId);
+    }
+
+    if (write.assignment === 'arrived') {
+      applyArrival(store, id, now);
+    } else if (write.assignment === 'departed') {
+      applyDeparture(store, id, now, done);
+    }
+  }
+}
+
+/** The stored tickets the poll names by key or by handled assignment, and the source's tickets assigned or in the pool, in ID order. */
+function pollTickets(store: AssignmentStore, event: PollEvent): KnownTicket[] {
+  const tickets = new Map<number, KnownTicket>();
+  const add = (ticket: KnownTicket | null) => {
+    if (ticket !== null) tickets.set(ticket.id, ticket);
+  };
+
+  event.tickets.forEach((entry) => add(store.work.findTicket(event.source, entry.sourceKey)));
+  store.work.currentTickets(event.source).forEach(add);
+  event.assignments?.forEach((read) => add(store.work.ticket(read.ticketId)));
+
+  return [...tickets.values()].sort((a, b) => a.id - b.id);
+}
+
+/** Gives a ticket that entered the assigned state a work item, or continues its open one (PRD R7). */
+export function applyArrival(store: AssignmentStore, ticketId: number, now: number): void {
+  const ticket = store.work.ticket(ticketId)!;
+  const open = store.work.workItemsForTicket(ticketId).filter((item) => item.status !== 'done');
+  const changes = arrival({ ticket, open }, now);
+
+  for (const id of changes.resumed) {
+    store.work.updateWorkItem(id, { unassignedAt: null });
+  }
+
+  if (changes.insert !== null) {
+    store.work.insertWorkItem(changes.insert);
+  }
+}
+
+function applyDeparture(store: AssignmentStore, ticketId: number, now: number, done: (workItemId: number) => void): void {
+  const running = new Set(store.work.runningTriages().map((triage) => triage.workItemId));
+  const items: DepartingItem[] = store.work
+    .workItemsForTicket(ticketId)
+    .filter((item) => item.status !== 'done')
+    .map((item) => ({ id: item.id, status: item.status, unassignedAt: item.unassignedAt, latest: store.sessionsFor(item.id).at(-1) ?? null, triaging: running.has(item.id) }));
+
+  for (const { id, change } of departure(items)) {
+    if (change === 'delete') {
+      store.deleteWorkItem(id);
+    } else if (change === 'unassign') {
+      store.work.updateWorkItem(id, { unassignedAt: now });
+    } else {
+      done(id);
+    }
+  }
+}
+
+function poolRecords(store: AssignmentStore, ticketId: number): PoolRecords {
+  const ticket = store.work.ticket(ticketId);
+
+  return {
+    ticket,
+    open: ticket !== null && store.work.workItemsForTicket(ticketId).some((item) => item.status !== 'done'),
+    triages: ticket === null ? [] : store.work.poolTriages(ticketId),
+  };
+}
+
+/** Runs a pick and writes the work item it creates; returns the refusal, or null. */
+export function applyPick(store: AssignmentStore, event: PickEvent, now: number, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>): string | null {
+  const outcome = pick({ ...poolRecords(store, event.ticketId), playbooks }, event, now);
+
+  if ('refused' in outcome) {
+    return outcome.refused;
+  }
+
+  const item = store.work.insertWorkItem(outcome.changes.insert);
+
+  for (const id of outcome.changes.triages) {
+    store.work.updateTriage(id, { workItemId: item.id });
+  }
+
+  return null;
+}
+
+/** Runs Triage again on a pool ticket and deletes its triages; returns the refusal, or null. */
+export function applyRetriagePool(store: AssignmentStore, event: RetriagePoolEvent): string | null {
+  const outcome = retriagePool(poolRecords(store, event.ticketId));
+
+  if ('refused' in outcome) {
+    return outcome.refused;
+  }
+
+  for (const id of outcome.changes.deleted) {
+    store.work.deleteTriage(id);
+  }
+
+  return null;
+}

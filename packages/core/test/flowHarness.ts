@@ -1,5 +1,6 @@
 import { handle } from '../src/flow.js';
-import type { FlowAction, FlowEvent, FlowResult, PolledTicket } from '../src/flow.js';
+import type { FlowAction, FlowEvent, FlowResult } from '../src/flow.js';
+import type { PolledTicket } from '../src/source.js';
 import { parsePlaybook } from '../src/playbook.js';
 import type { Playbook } from '../src/playbook.js';
 import { DEFAULT_SETTINGS } from '../src/settings.js';

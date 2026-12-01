@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PolledTicket } from '../src/flow.js';
+import type { PolledTicket } from '../src/source.js';
 import { MESSAGES } from '../src/flow.js';
 import { resumesHeld } from '../src/group.js';
 import { Harness, homeIdentity, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';

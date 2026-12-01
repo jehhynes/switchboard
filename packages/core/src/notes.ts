@@ -1,4 +1,4 @@
-import { groupOf, reviewKey } from './group.js';
+import { inReview, reviewKey } from './group.js';
 import type { Comment, Ticket, Triage, WorkItem } from './model.js';
 
 /**
@@ -99,8 +99,7 @@ function reviewRefusal(item: ReviewCandidate | null, workItemId: number): string
     return 'The work item is done.';
   }
 
-  // Sessions only tell Blocked on you from In progress, which groupOf decides after Ready for review.
-  return item.snoozed || groupOf({ ...item, sessions: [] }) !== 'review' ? 'The work item is not in Ready for review.' : null;
+  return item.snoozed || !inReview(item) ? 'The work item is not in Ready for review.' : null;
 }
 
 /**

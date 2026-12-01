@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeSession, adhocLabel, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, backgroundLabel, failedAtTriage, groupOf, holdsSlot, MARK_ICONS, MARK_TONES, markOf, needsYou, QUESTION_CARD, reviewOrder, SESSION_ICONS, SESSION_TONES, sessionIcon, triageLabel, turnOf, urlKey, waitsOnCard } from '../src/group.js';
+import { activeSession, adhocLabel, BACKGROUND_DETAIL, backgroundCounts, backgroundDetail, backgroundLabel, failedAtTriage, groupOf, holdsSlot, inReview, MARK_ICONS, MARK_TONES, markOf, needsYou, QUESTION_CARD, reviewOrder, SESSION_ICONS, SESSION_TONES, sessionIcon, triageLabel, turnOf, urlKey, waitsOnCard } from '../src/group.js';
 import type { DoneReason, SessionOutcome, SessionState, WorkItemStatus } from '../src/model.js';
 
 const item = (status: WorkItemStatus, ...states: SessionState[]) => ({
@@ -48,6 +48,15 @@ describe('background work after a turn', () => {
     expect(backgroundLabel({ agents: 0, shells: 0, other: 1 })).toBe('1 background task running');
     expect(backgroundLabel({ agents: 2, shells: 0, other: 1 })).toBe('2 agents · 1 other task running');
     expect(backgroundLabel({ agents: 0, shells: 0, other: 0 })).toBe('Background tasks running');
+  });
+});
+
+describe('inReview', () => {
+  it('holds a ready work item whatever its sessions, and none that is done, unstarted, triaging, failed at triage or never ready', () => {
+    expect(['awaiting-approval', 'finished', 'running', 'queued', 'blocked', 'failed'].map((status) => inReview(ready(status as WorkItemStatus)))).toEqual([true, true, true, true, true, true]);
+    expect(['done', 'unstarted', 'triaging'].map((status) => inReview(ready(status as WorkItemStatus)))).toEqual([false, false, false]);
+    expect(inReview(triageFailed('failed', 1000))).toBe(false);
+    expect(inReview(item('finished'))).toBe(false);
   });
 });
 

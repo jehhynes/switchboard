@@ -1,5 +1,6 @@
 import { CODEX_PERMISSION_MODES, isCodexPermissionMode, PERMISSION_MODES, PROVIDERS } from './settings.js';
 import type { PermissionMode, Provider } from './settings.js';
+import { SCHEDULE_SOURCE } from './schedule.js';
 
 /** The reports a task playbook can offer its session; stage and link are always offered (PRD R23). */
 export const PLAYBOOK_REPORTS = ['done', 'approval', 'worktree', 'playbook', 'paste'] as const;
@@ -239,4 +240,32 @@ export function parsePlaybooks(value: unknown, defaultProvider: Provider = 'clau
   }
 
   return { playbooks, errors };
+}
+
+/**
+ * The task playbooks Start with guidance… offers, triage's choice among them: those of the work item's playbook namespace, in settings order. None for
+ * a work item without a playbook, such as an ad-hoc one, or a scheduled run, which keeps its schedule's (PRD R35).
+ */
+export function playbookChoices(playbook: string | null, source: string, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>): string[] {
+  if (playbook === null || source === SCHEDULE_SOURCE) {
+    return [];
+  }
+
+  const namespace = namespaceOf(playbook);
+
+  return [...playbooks.values()].filter((candidate) => candidate.kind === 'task' && namespaceOf(candidate.name) === namespace).map((candidate) => candidate.name);
+}
+
+function namespaceOf(playbook: string): string {
+  return playbook.split(':')[0]!;
+}
+
+
+/** Why the operator's `chosen` playbook cannot replace triage's `triaged` one, or null when it can (PRD R35). */
+export function playbookRefusal(triaged: string | null, source: string, chosen: string | null, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>): string | null {
+  if (chosen === null || chosen === triaged || playbookChoices(triaged, source, playbooks).includes(chosen)) {
+    return null;
+  }
+
+  return triaged === null || source === SCHEDULE_SOURCE ? 'The playbook of this work item cannot change.' : `${chosen} is not a task playbook in the ${namespaceOf(triaged)} namespace.`;
 }

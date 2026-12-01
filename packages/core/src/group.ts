@@ -126,6 +126,14 @@ export function activeSession<S extends Pick<Session, 'state'>>(item: { sessions
   return latest !== undefined && latest.state !== 'ended' ? latest : null;
 }
 
+/** Starts a task session's `outcomeDetail` while its done report waits for the hub's second read of the ticket (PRD R10). */
+export const UNCONFIRMED_DONE = 'Waiting to read the ticket again';
+
+/** A task session's done report whose first read still listed the ticket, on a work item the second read can still settle. */
+export function awaitsRecheck(item: Pick<WorkItem, 'status'>, session: Pick<Session, 'kind' | 'outcome' | 'outcomeDetail'>): boolean {
+  return session.kind === 'task' && session.outcome === 'done' && !!session.outcomeDetail?.startsWith(UNCONFIRMED_DONE) && (item.status === 'running' || item.status === 'awaiting-approval');
+}
+
 /** A work item's sessions as the question rules read them; without `stateDetail`, a question card's wait is not seen. */
 type Asking = Pick<WorkItem, 'status'> & { sessions: (Pick<Session, 'state' | 'outcome'> & { stateDetail?: string | null })[] };
 
@@ -158,8 +166,7 @@ export function groupOf(item: Grouped): Group {
     return 'unstarted';
   }
 
-  // A ready work item keeps its place in Ready for review while it runs again, waits for a slot, asks a question, blocks or fails.
-  if (item.readyAt !== null) {
+  if (inReview(item)) {
     return 'review';
   }
 
@@ -169,6 +176,14 @@ export function groupOf(item: Grouped): Group {
 
   // A queued item waits for a slot or for another session of its ticket to end its turn (queueWaits).
   return item.status === 'queued' ? 'unstarted' : 'progress';
+}
+
+/**
+ * The work item is in Ready for review, which its sessions do not decide (PRD R27, R73): it has been ready, and it is neither done nor waiting in
+ * Unstarted. A ready work item keeps its place while it runs again, waits for a slot, asks a question, blocks or fails.
+ */
+export function inReview(item: Pick<WorkItem, 'status' | 'readyAt'> & { triage: Pick<Triage, 'error'> | null }): boolean {
+  return item.readyAt !== null && item.status !== 'done' && item.status !== 'unstarted' && item.status !== 'triaging' && !failedAtTriage(item);
 }
 
 /** Whose turn it is (PRD R27): idle hosted conversations have none; blocked work and review wait on the operator. */

@@ -5,7 +5,7 @@ import { adhocLabel, DONE_WORDS, MARK_ICONS, PERMISSION_PROMPT, resumesHeld, STA
 import { timeAt } from '@switchboard/core/time';
 import { shownKey, ticketKey } from './rows.js';
 
-/** The stored start of a done report waiting for the second read (`UNCONFIRMED_DONE` in core's flow.ts, which the flow matches), and its words. */
+/** The stored start of a done report waiting for the second read (`UNCONFIRMED_DONE` in core's group.ts, which the flow matches), and its words. */
 const UNCONFIRMED_STORED = 'Waiting to read the ticket again';
 
 /** A session's outcome detail in History's words. */
