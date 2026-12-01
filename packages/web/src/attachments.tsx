@@ -1,6 +1,7 @@
 // Files attached to a message from the composer (architecture.md § Web page): each work item's files, kept over a reload, each one's upload to
 // the hub, and their chips above the box.
 import { mount } from './island.js';
+import { device } from './deviceStorage.js';
 
 /** Where the page keeps each work item's attached files, over a reload. */
 const ATTACHMENTS = 'switchboard.attachments';
@@ -51,13 +52,9 @@ export function attachments(deps: AttachmentDeps): Attachments {
   let attachedId = 0;
 
   const kept = (): Kept => {
-    try {
-      const all = JSON.parse(localStorage.getItem(ATTACHMENTS) ?? '{}') as unknown;
+    const all = device.readJson(ATTACHMENTS);
 
-      return typeof all === 'object' && all !== null ? (all as Kept) : {};
-    } catch {
-      return {};
-    }
+    return typeof all === 'object' && all !== null ? (all as Kept) : {};
   };
   const of = (workItemId: number): Attached[] => {
     let list = attached.get(workItemId);
@@ -84,11 +81,7 @@ export function attachments(deps: AttachmentDeps): Attachments {
     }
 
     // Best effort: a device that cannot store them, such as one out of space, still sends the files; they are only lost on a reload.
-    try {
-      localStorage.setItem(ATTACHMENTS, JSON.stringify(all));
-    } catch {
-      // Nothing to recover: the files stay attached for this page.
-    }
+    device.writeJson(ATTACHMENTS, all);
   };
   /** Sends one file to the hub for the work item it was attached to, and puts its path on its chip, or drops the chip and says why. */
   const upload = async (workItemId: number, key: string, scopeGen: number, file: File, entry: Attached): Promise<void> => {
