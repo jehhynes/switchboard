@@ -163,7 +163,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
     returned,
     view: (item) => {
       const ticket = store.work.ticket(item.ticketId)!;
-      const triages = store.triagesFor(item.id);
+      const triages = store.work.triagesFor(item.id);
 
       return {
         ...item,
@@ -206,7 +206,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs): Snapshot {
       // A disabled source's pool is not read, so its tickets are not shown.
       .filter(({ ticket, items }) => sources.has(ticket.source) && items.every((item) => item.status === 'done'))
       .map(({ ticket, items }) => {
-        const triages = store.poolTriages(ticket.id);
+        const triages = store.work.poolTriages(ticket.id);
         const triage = triages.at(-1) ?? null;
 
         return { ticket, triage, focus: effectiveFocus(triages, ticket.url), links: store.linksFor(ticket.id), returned: returned(items, triage?.playbook ?? null, ticket), playbookChoices: playbookChoices(triage?.playbook ?? null, ticket.source, playbooks) };

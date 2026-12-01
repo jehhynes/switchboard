@@ -674,7 +674,7 @@ export class Runtime {
       await this.installHooks(PROVIDERS);
     }
 
-    for (const triage of this.deps.store.runningTriages()) {
+    for (const triage of this.deps.store.work.runningTriages()) {
       this.send({ type: 'triage-cancelled', triageId: triage.id });
     }
 

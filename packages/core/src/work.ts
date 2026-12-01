@@ -1,5 +1,5 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
-import type { DoneReason, Ticket, TicketBlocker, WorkItem, WorkItemStatus } from './model.js';
+import type { DoneReason, Immediacy, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus } from './model.js';
 import type { Provider } from './settings.js';
 import { flag, json, number, optional, optionalNumber, optionalText, readRow, text, textAs, writeRow } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
@@ -17,6 +17,7 @@ export interface ChangeLog {
 
 export type NewTicket = Omit<Ticket, 'id' | 'adhocKey' | 'repo'> & { adhocKey?: string | null; repo?: string };
 export type NewWorkItem = Omit<WorkItem, 'id'>;
+export type NewTriage = Omit<Triage, 'id'>;
 
 /** A done work item as the list's search reads it (PRD R63). */
 export interface DoneSearchEntry {
@@ -100,6 +101,26 @@ export function decodeWorkItem(row: StoredRow): WorkItem {
   return readRow('workItems', WORK_ITEM, row);
 }
 
+const TRIAGE: Columns<Triage> = {
+  id: number,
+  ticketId: number,
+  workItemId: optionalNumber,
+  context: optionalText,
+  playbook: optionalText,
+  model: optionalText,
+  startedAt: number,
+  endedAt: optionalNumber,
+  error: optionalText,
+  immediacy: optional(textAs<Immediacy>()),
+  severity: optional(textAs<Severity>()),
+  focus: optionalText,
+};
+
+/** Reads a `triages` row; throws naming the column when the row does not hold a triage. */
+export function decodeTriage(row: StoredRow): Triage {
+  return readRow('triages', TRIAGE, row);
+}
+
 function isTextList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((one) => typeof one === 'string');
 }
@@ -141,7 +162,7 @@ function decodeRepo(row: StoredRow): string {
 }
 
 /**
- * Tickets, work items and what belongs to them (architecture.md § Store): their rows in the `tickets`, `sourceHomes` and `workItems` tables, each read through
+ * Tickets, work items and what belongs to them (architecture.md § Store): their rows in the `tickets`, `sourceHomes`, `workItems` and `triages` tables, each read through
  * its decode function. Writes of logged rows go to the activity log.
  */
 export class WorkQueries {
@@ -172,6 +193,12 @@ export class WorkQueries {
   readonly #workItemsWithStatus: StatementSync;
   readonly #workItems: StatementSync;
   readonly #doneSearchEntries: StatementSync;
+  readonly #triage: StatementSync;
+  readonly #triagesFor: StatementSync;
+  readonly #triagesForTicket: StatementSync;
+  readonly #poolTriages: StatementSync;
+  readonly #runningTriages: StatementSync;
+  readonly #deleteTriage: StatementSync;
 
   constructor(db: DatabaseSync, log: ChangeLog) {
     this.#db = db;
@@ -215,6 +242,12 @@ export class WorkQueries {
       FROM workItems w JOIN tickets t ON t.id = w.ticketId LEFT JOIN worktrees wt ON wt.ticketId = w.ticketId
       WHERE w.status = 'done' AND w.doneAt >= ? AND w.doneAt < ? AND t.snoozed = 0 ORDER BY w.doneAt DESC, w.id DESC`,
     );
+    this.#triage = db.prepare('SELECT * FROM triages WHERE id = ?');
+    this.#triagesFor = db.prepare('SELECT * FROM triages WHERE workItemId = ? ORDER BY id');
+    this.#triagesForTicket = db.prepare('SELECT * FROM triages WHERE ticketId = ? ORDER BY startedAt, id');
+    this.#poolTriages = db.prepare('SELECT * FROM triages WHERE ticketId = ? AND workItemId IS NULL ORDER BY id');
+    this.#runningTriages = db.prepare('SELECT * FROM triages WHERE endedAt IS NULL ORDER BY id');
+    this.#deleteTriage = db.prepare('DELETE FROM triages WHERE id = ?');
   }
 
   #statement(sql: string): StatementSync {
@@ -399,6 +432,48 @@ export class WorkQueries {
    */
   doneSearchEntries(since: number, until: number): DoneSearchEntry[] {
     return this.#doneSearchEntries.all(since, until).map(decodeDoneSearchEntry);
+  }
+
+  insertTriage(triage: NewTriage): Triage {
+    return { id: this.#insert('triages', TRIAGE, triage), ...triage };
+  }
+
+  updateTriage(id: number, patch: Partial<NewTriage>): void {
+    this.#update('triages', TRIAGE, id, patch);
+  }
+
+  triage(id: number): Triage | null {
+    const row = this.#triage.get(id);
+
+    return row === undefined ? null : decodeTriage(row);
+  }
+
+  triagesFor(workItemId: number): Triage[] {
+    return this.#triagesFor.all(workItemId).map(decodeTriage);
+  }
+
+  /** Every triage of a ticket, pool triages included, in the order they started. */
+  triagesForTicket(ticketId: number): Triage[] {
+    return this.#triagesForTicket.all(ticketId).map(decodeTriage);
+  }
+
+  /** Triages of a ticket made while it was in the pool and not yet attached to a work item. */
+  poolTriages(ticketId: number): Triage[] {
+    return this.#poolTriages.all(ticketId).map(decodeTriage);
+  }
+
+  runningTriages(): Triage[] {
+    return this.#runningTriages.all().map(decodeTriage);
+  }
+
+  deleteTriage(id: number): void {
+    const before = (this.#triage.get(id) as StoredRow | undefined) ?? null;
+
+    this.#deleteTriage.run(id);
+
+    if (before !== null) {
+      this.#log.write('triages', TRIAGE, 'delete', before, null);
+    }
   }
 
   #oneTicket(statement: StatementSync, ...params: SQLInputValue[]): Ticket | null {

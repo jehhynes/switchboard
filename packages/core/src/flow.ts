@@ -574,7 +574,7 @@ function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId'
   }
 
   if ('triageId' in event) {
-    const triage = store.triage(event.triageId);
+    const triage = store.work.triage(event.triageId);
     return triage === null ? none : { ticketId: triage.ticketId, workItemId: triage.workItemId, sessionId: null };
   }
 
@@ -929,15 +929,15 @@ class Flow {
    * until it ends, so it still counts toward `triage.concurrency` and a work item on the ticket waits for it rather than starting a second.
    */
   private leftPool(ticketId: number): void {
-    for (const triage of this.store.poolTriages(ticketId)) {
-      if (triage.endedAt !== null) this.store.deleteTriage(triage.id);
+    for (const triage of this.store.work.poolTriages(ticketId)) {
+      if (triage.endedAt !== null) this.store.work.deleteTriage(triage.id);
     }
   }
 
   /** A ticket back in the pool drops a pool triage still running from before it left, so the new entry is triaged afresh. */
   private reenteredPool(ticketId: number): void {
-    for (const triage of this.store.poolTriages(ticketId)) {
-      this.store.deleteTriage(triage.id);
+    for (const triage of this.store.work.poolTriages(ticketId)) {
+      this.store.work.deleteTriage(triage.id);
     }
   }
 
@@ -947,7 +947,7 @@ class Flow {
       return false;
     }
 
-    this.store.deleteTriage(triage.id);
+    this.store.work.deleteTriage(triage.id);
     return true;
   }
 
@@ -957,7 +957,7 @@ class Flow {
    * slot until the classifier finishes.
    */
   private left(ticketId: number): void {
-    const running = new Set(this.store.runningTriages().map((triage) => triage.workItemId));
+    const running = new Set(this.store.work.runningTriages().map((triage) => triage.workItemId));
 
     for (const item of this.store.work.workItemsForTicket(ticketId)) {
       if (item.status === 'done') {
@@ -1160,7 +1160,7 @@ class Flow {
     const existing = this.store.work.findTicket(event.source, event.sourceKey);
 
     if (existing !== null) {
-      const bare = existing.handledAssignmentKey == null && this.store.work.workItemsForTicket(existing.id).length === 0 && this.store.worktreeFor(existing.id) === null && this.store.linksFor(existing.id).length === 0 && this.store.poolTriages(existing.id).length === 0;
+      const bare = existing.handledAssignmentKey == null && this.store.work.workItemsForTicket(existing.id).length === 0 && this.store.worktreeFor(existing.id) === null && this.store.linksFor(existing.id).length === 0 && this.store.work.poolTriages(existing.id).length === 0;
 
       if (!bare) {
         throw new Refusal(`Switchboard already has ${event.source} ${event.sourceKey}.`);
@@ -1382,7 +1382,7 @@ class Flow {
   // Triage
 
   private triageSucceeded(event: Extract<FlowEvent, { type: 'triage-succeeded' }>): void {
-    const triage = this.store.triage(event.triageId);
+    const triage = this.store.work.triage(event.triageId);
 
     if (triage === null || triage.endedAt !== null || this.leftPoolTriage(triage)) {
       return;
@@ -1395,7 +1395,7 @@ class Flow {
       return;
     }
 
-    this.store.updateTriage(triage.id, {
+    this.store.work.updateTriage(triage.id, {
       endedAt: this.now,
       context: event.context,
       playbook: event.playbook,
@@ -1438,13 +1438,13 @@ class Flow {
   }
 
   private triageFailed(triageId: number, error: string, context: string | null): void {
-    const triage = this.store.triage(triageId);
+    const triage = this.store.work.triage(triageId);
 
     if (triage === null || triage.endedAt !== null || this.leftPoolTriage(triage)) {
       return;
     }
 
-    this.store.updateTriage(triage.id, { endedAt: this.now, error, context });
+    this.store.work.updateTriage(triage.id, { endedAt: this.now, error, context });
 
     const item = triage.workItemId === null ? null : this.store.work.workItem(triage.workItemId)!;
 
@@ -1454,7 +1454,7 @@ class Flow {
   }
 
   private triageCancelled(triageId: number): void {
-    const triage = this.store.triage(triageId);
+    const triage = this.store.work.triage(triageId);
 
     if (triage === null || triage.endedAt !== null) {
       return;
@@ -1462,9 +1462,9 @@ class Flow {
 
     // A cancelled pool triage is removed, so the pool ticket is due again; a work item stays triaging.
     if (triage.workItemId === null) {
-      this.store.deleteTriage(triage.id);
+      this.store.work.deleteTriage(triage.id);
     } else {
-      this.store.updateTriage(triage.id, { endedAt: this.now, error: 'Cancelled.' });
+      this.store.work.updateTriage(triage.id, { endedAt: this.now, error: 'Cancelled.' });
       this.deletedAfterTriage(this.store.work.workItem(triage.workItemId)!);
     }
   }
@@ -1477,7 +1477,7 @@ class Flow {
     const prefix = source?.namespace ? `${source.namespace}:` : '';
     // The failed triage row marks a work item failed at triage (PRD R34).
     const fail = (error: string) => {
-      this.store.insertTriage({ ...EMPTY_TRIAGE, ticketId: ticket.id, workItemId: item?.id ?? null, startedAt: this.now, endedAt: this.now, error });
+      this.store.work.insertTriage({ ...EMPTY_TRIAGE, ticketId: ticket.id, workItemId: item?.id ?? null, startedAt: this.now, endedAt: this.now, error });
 
       if (item !== null) {
         this.fail(item, error);
@@ -1505,7 +1505,7 @@ class Flow {
       return;
     }
 
-    const triage = this.store.insertTriage({ ...EMPTY_TRIAGE, ticketId: ticket.id, workItemId: item?.id ?? null, startedAt: this.now, endedAt: null, error: null });
+    const triage = this.store.work.insertTriage({ ...EMPTY_TRIAGE, ticketId: ticket.id, workItemId: item?.id ?? null, startedAt: this.now, endedAt: null, error: null });
 
     this.actions.push({
       type: 'triage',
@@ -2446,7 +2446,7 @@ class Flow {
 
   /** PRD R48: a queued work item with the pool triage's playbook; its task session's skill claims the ticket. */
   private pick(ticket: Ticket, guidance: string | null, playbook: string | null): void {
-    const triages = this.store.poolTriages(ticket.id);
+    const triages = this.store.work.poolTriages(ticket.id);
     const triaged = triages.filter((triage) => triage.playbook !== null).at(-1);
 
     if (triaged?.playbook == null) {
@@ -2480,19 +2480,19 @@ class Flow {
     });
 
     for (const triage of triages) {
-      this.store.updateTriage(triage.id, { workItemId: item.id });
+      this.store.work.updateTriage(triage.id, { workItemId: item.id });
     }
   }
 
   private retriagePool(ticket: Ticket): void {
-    const triages = this.store.poolTriages(ticket.id);
+    const triages = this.store.work.poolTriages(ticket.id);
 
     if (triages.some((triage) => triage.endedAt === null)) {
       throw new Refusal('Triage is already running.');
     }
 
     for (const triage of triages) {
-      this.store.deleteTriage(triage.id);
+      this.store.work.deleteTriage(triage.id);
     }
   }
 
@@ -2548,7 +2548,7 @@ class Flow {
       return;
     }
 
-    if (failedAtTriage({ ...item, triage: this.store.triagesFor(item.id).at(-1) ?? null })) {
+    if (failedAtTriage({ ...item, triage: this.store.work.triagesFor(item.id).at(-1) ?? null })) {
       this.setStatus(item.id, { status: 'triaging', error: null });
     } else {
       this.queue(item);
@@ -2685,7 +2685,7 @@ class Flow {
 
   /** Triages work items, then pool tickets that have no triage yet, up to `triage.concurrency` at once (PRD R47). */
   private scheduleTriage(): void {
-    const running = this.store.runningTriages();
+    const running = this.store.work.runningTriages();
     const busy = new Set(running.map((triage) => triage.workItemId));
     // A work item waits for a pool triage still running on its ticket (`leftPool`).
     const busyTickets = new Set(running.filter((triage) => triage.workItemId === null).map((triage) => triage.ticketId));
@@ -2713,7 +2713,7 @@ class Flow {
         return;
       }
 
-      if (!ticket.snoozed && ticket.handledAssignmentKey == null && this.store.poolTriages(ticket.id).length === 0 && !this.hasOpenWorkItem(ticket.id)) {
+      if (!ticket.snoozed && ticket.handledAssignmentKey == null && this.store.work.poolTriages(ticket.id).length === 0 && !this.hasOpenWorkItem(ticket.id)) {
         start(ticket, null);
       }
     }
@@ -2887,7 +2887,7 @@ class Flow {
   }
 
   private values(ticket: Ticket, item: WorkItem): Record<Exclude<TemplateVariable, 'session.id'>, string> {
-    const triage = this.store.triagesFor(item.id).filter((entry) => entry.playbook !== null).at(-1);
+    const triage = this.store.work.triagesFor(item.id).filter((entry) => entry.playbook !== null).at(-1);
     const repo = repoOf(this.context.settings, ticket);
 
     return {

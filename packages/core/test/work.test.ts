@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StoredRow } from '../src/columns.js';
 import { MIGRATIONS } from '../src/store.js';
-import { decodeDoneSearchEntry, decodeTicket, decodeWorkItem, WorkQueries } from '../src/work.js';
+import { decodeDoneSearchEntry, decodeTicket, decodeTriage, decodeWorkItem, WorkQueries } from '../src/work.js';
 import type { ChangeLog, LoggedColumns, NewTicket, NewWorkItem } from '../src/work.js';
 
 const TICKET_ROW = {
@@ -105,6 +105,21 @@ const NEW_WORK_ITEM: NewWorkItem = {
   parentId: null,
 };
 
+const TRIAGE_ROW = {
+  id: 4,
+  ticketId: 1,
+  workItemId: null,
+  context: 'The ticket text.',
+  playbook: 'dev:fix',
+  model: null,
+  startedAt: 10,
+  endedAt: 12,
+  error: null,
+  immediacy: 'URGENT',
+  severity: null,
+  focus: 'https://example.com/acme/app/7',
+};
+
 const DONE_SEARCH_ROW = {
   id: 3,
   playbook: 'dev:fix',
@@ -135,6 +150,16 @@ describe('work row decoders', () => {
 
   it('read a work item with its flags', () => {
     expect(decodeWorkItem(WORK_ITEM_ROW)).toEqual({ ...WORK_ITEM_ROW, approvalHeld: true, interactive: false });
+  });
+
+  it('read a triage', () => {
+    expect(decodeTriage(TRIAGE_ROW)).toEqual(TRIAGE_ROW);
+  });
+
+  it('refuse a triage row whose column has the wrong type, naming the column', () => {
+    expect(() => decodeTriage({ ...TRIAGE_ROW, startedAt: null })).toThrow("A triages row's startedAt is not a number.");
+    expect(() => decodeTriage({ ...TRIAGE_ROW, workItemId: '3' })).toThrow("A triages row's workItemId is not a number.");
+    expect(() => decodeTriage({ ...TRIAGE_ROW, immediacy: 2 })).toThrow("A triages row's immediacy is not text.");
   });
 
   it('read a done search entry with its ticket and link targets', () => {
@@ -244,6 +269,31 @@ describe('WorkQueries', () => {
     expect(work.doneSearchEntries(0, 100)).toEqual([
       { id: parent.id, playbook: 'dev:fix', parentId: null, prompted: true, interactive: false, first: true, ticket: { title: 'Fix the app', source: 'acme', sourceKey: '7', sourceId: null, hostWindow: null, adhocKey: null }, branch: 'fix-7', links: [] },
     ]);
+  });
+
+  it('keeps triages in a database given only its connection, and logs their writes and deletion', () => {
+    const log = recordingLog();
+    const work = new WorkQueries(db, log);
+    const ticket = work.insertTicket(NEW_TICKET);
+    const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
+    const base = { ticketId: ticket.id, context: null, playbook: null, model: null, endedAt: null, error: null, immediacy: null, severity: null, focus: null };
+    const pool = work.insertTriage({ ...base, workItemId: null, startedAt: 5 });
+    const attached = work.insertTriage({ ...base, workItemId: item.id, startedAt: 3 });
+
+    work.updateTriage(attached.id, { endedAt: 4, playbook: 'dev:fix', immediacy: 'URGENT' });
+
+    expect(work.triage(attached.id)).toEqual({ ...attached, endedAt: 4, playbook: 'dev:fix', immediacy: 'URGENT' });
+    expect(work.triage(99)).toBeNull();
+    expect(work.triagesFor(item.id).map((one) => one.id)).toEqual([attached.id]);
+    expect(work.poolTriages(ticket.id).map((one) => one.id)).toEqual([pool.id]);
+    expect(work.triagesForTicket(ticket.id).map((one) => one.id)).toEqual([attached.id, pool.id]);
+    expect(work.runningTriages().map((one) => one.id)).toEqual([pool.id]);
+
+    log.writes.length = 0;
+    work.deleteTriage(pool.id);
+    work.deleteTriage(pool.id);
+    expect(work.triage(pool.id)).toBeNull();
+    expect(log.writes).toEqual([expect.objectContaining({ table: 'triages', op: 'delete', before: expect.objectContaining({ id: pool.id, startedAt: 5 }), after: null })]);
   });
 
   it('logs each ticket write with its stored row and the columns that read it, and an update only while logging', () => {

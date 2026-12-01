@@ -42,5 +42,5 @@ function writeOrder(store: Store, { orderAt }: OrderChanges): void {
 function candidate(store: Store, workItemId: number): ReviewCandidate | null {
   const item = store.work.workItem(workItemId);
 
-  return item === null ? null : { id: item.id, status: item.status, readyAt: item.readyAt, snoozed: store.work.ticket(item.ticketId)!.snoozed, triage: store.triagesFor(item.id).at(-1) ?? null };
+  return item === null ? null : { id: item.id, status: item.status, readyAt: item.readyAt, snoozed: store.work.ticket(item.ticketId)!.snoozed, triage: store.work.triagesFor(item.id).at(-1) ?? null };
 }

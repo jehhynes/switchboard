@@ -738,7 +738,6 @@ function toParams(values: Row): Record<string, SQLInputValue> {
   return result;
 }
 
-export type NewTriage = Omit<Triage, 'id'>;
 export type NewWorktree = Omit<Worktree, 'id'>;
 
 /** A triage without its context, which History does not show. */
@@ -1138,7 +1137,7 @@ export class Store {
   deleteWorkItem(id: number): void {
     this.#bump(this.work.workItem(id)?.ticketId ?? null);
 
-    const triageIds = JSON.stringify(this.#all<{ id: number }>('SELECT id FROM triages WHERE workItemId = ?', id).map((triage) => triage.id));
+    const triageIds = JSON.stringify(this.work.triagesFor(id).map((triage) => triage.id));
 
     // A pick attaches pool triages logged before the work item existed, so their activity is found by triage too.
     this.#db
@@ -1189,41 +1188,6 @@ export class Store {
       JOIN changes c ON c.eventId = e.id WHERE c.ticketId = ? AND e.type = 'handled'
       AND json_extract(e.detail, '$.reportedBySessionId') = ? AND json_extract(e.detail, '$.release') = 0
       AND e.refused IS NULL ORDER BY e.id DESC LIMIT 1`, ticketId, sessionId)?.key ?? null;
-  }
-
-  insertTriage(triage: NewTriage): Triage {
-    return { id: this.#insert('triages', triage as unknown as Row), ...triage };
-  }
-
-  updateTriage(id: number, patch: Partial<NewTriage>): void {
-    this.#update('triages', id, patch);
-  }
-
-  triage(id: number): Triage | null {
-    return this.#one('SELECT * FROM triages WHERE id = ?', id);
-  }
-
-  triagesFor(workItemId: number): Triage[] {
-    return this.#all('SELECT * FROM triages WHERE workItemId = ? ORDER BY id', workItemId);
-  }
-
-  /** Triages of a ticket made while it was in the pool and not yet attached to a work item. */
-  poolTriages(ticketId: number): Triage[] {
-    return this.#all('SELECT * FROM triages WHERE ticketId = ? AND workItemId IS NULL ORDER BY id', ticketId);
-  }
-
-  deleteTriage(id: number): void {
-    const before = this.#raw('triages', id);
-
-    this.#db.prepare('DELETE FROM triages WHERE id = ?').run(id);
-
-    if (before !== null) {
-      this.#log('triages', 'delete', before, null);
-    }
-  }
-
-  runningTriages(): Triage[] {
-    return this.#all('SELECT * FROM triages WHERE endedAt IS NULL ORDER BY id');
   }
 
   worktreeFor(ticketId: number): Worktree | null {
@@ -1918,6 +1882,23 @@ export class Store {
     return this.work.workItems(doneSince);
   }
 
+  // The triage methods below pass through to `work`, kept for the tests written against the store until nothing calls them.
+  triage(id: number): Triage | null {
+    return this.work.triage(id);
+  }
+
+  triagesFor(workItemId: number): Triage[] {
+    return this.work.triagesFor(workItemId);
+  }
+
+  poolTriages(ticketId: number): Triage[] {
+    return this.work.poolTriages(ticketId);
+  }
+
+  runningTriages(): Triage[] {
+    return this.work.runningTriages();
+  }
+
   #replyRows(sql: string, ...params: Array<SQLInputValue | Record<string, SQLInputValue>>): ConversationReply[] {
     return (this.#db.prepare(sql).all(...(params as SQLInputValue[])) as unknown as Array<Omit<ConversationReply, 'withdrawn'> & { seq: number; withdrawn: number | boolean; apiMessageId?: unknown; blocks?: unknown }>).map(({ seq: _seq, apiMessageId: _api, blocks: _blocks, ...reply }) => ({
       ...reply,
@@ -1988,7 +1969,7 @@ export class Store {
       return null;
     }
 
-    const triages = this.#all<Triage>('SELECT * FROM triages WHERE ticketId = ? ORDER BY startedAt, id', ticketId).map(({ context: _context, ...triage }) => triage);
+    const triages = this.work.triagesForTicket(ticketId).map(({ context: _context, ...triage }) => triage);
     const workItems = this.work.workItemsForTicket(ticketId).reverse().map(({ taskPrompt, approvalPrompt: _approval, reportedPrompt: _reported, ...item }) => ({
       ...item,
       prompted: taskPrompt !== null,
