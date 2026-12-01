@@ -3,7 +3,10 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { Store } from '../src/store.js';
+import { h } from 'preact';
+import { Store, useSlice } from '../src/store.js';
+import type { Readable } from '../src/store.js';
+import { mount, unmount } from '../src/island.js';
 
 // The page's state rule (store.ts, architecture.md § Web page, State): each slice has one owner, the module that takes its writer from the
 // store, and only that module holds the writer; other features read the slice through the selectors the owner exports, and a slice's
@@ -177,6 +180,70 @@ describe("the page's state", () => {
     counter.set(2);
 
     expect(seen).toEqual(['first 1', 'first 2', 'late 2']);
+  });
+
+  it("redraws a component that reads a slice through useSlice after the change's microtasks, and stops when it leaves the page", async () => {
+    const writer = new Store().own<'count', number>('count', 1);
+    let subscribed = 0;
+    const slice: Readable<number> = {
+      get: writer.get,
+      subscribe: (listener) => {
+        const stop = writer.subscribe(listener);
+
+        subscribed++;
+        return () => {
+          subscribed--;
+          stop();
+        };
+      },
+    };
+    let draws = 0;
+    const Count = () => {
+      draws++;
+      return h('b', null, String(useSlice(slice)));
+    };
+    const host = document.createElement('div');
+
+    mount(host, h(Count, null));
+    expect(host.textContent).toBe('1');
+    writer.set(2);
+    // Not at once: Preact redraws once the change's task has run its microtasks.
+    expect(host.textContent).toBe('1');
+    await Promise.resolve();
+    expect(host.textContent).toBe('2');
+    expect(draws).toBe(2);
+    // A set of the same value draws nothing.
+    writer.set(2);
+    await Promise.resolve();
+    expect(draws).toBe(2);
+    expect(subscribed).toBe(1);
+    unmount(host);
+    expect(subscribed).toBe(0);
+    writer.set(3);
+    await Promise.resolve();
+    expect(draws).toBe(2);
+    expect(host.textContent).toBe('');
+  });
+
+  it('redraws a component whose slice changed between its draw and its subscription', async () => {
+    const writer = new Store().own<'count', number>('count', 1);
+    // The first read draws; the change comes before the component subscribes.
+    let reads = 0;
+    const slice: Readable<number> = {
+      get: () => {
+        reads++;
+        if (reads === 2) writer.set(5);
+        return writer.get();
+      },
+      subscribe: writer.subscribe,
+    };
+    const host = document.createElement('div');
+
+    mount(host, h(() => h('b', null, String(useSlice(slice))), null));
+    expect(host.textContent).toBe('1');
+    await Promise.resolve();
+    expect(host.textContent).toBe('5');
+    unmount(host);
   });
 
   it('refuses a write to a slice from outside its owner, a writable value, a second owner and the store outside the owners', () => {

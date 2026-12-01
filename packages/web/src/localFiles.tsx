@@ -88,8 +88,10 @@ export interface LocalFilesDeps {
   draw(): void;
   /** Shows the file tab, in the side column on a wide screen and in the conversation's strip on a narrower one. */
   show(): void;
-  /** Opens a document's tab or shows the one it has (`openDoc` in main.ts): `file:<path>` at a line, or `artifact:<path>`; not `chosen` for a restore. */
-  openDoc(id: string, line: number | null, chosen?: boolean): void;
+  /** Opens an artifact's tab or shows the one it has (main.ts); not `chosen` for a restore. */
+  openArtifact(path: string, chosen?: boolean): void;
+  /** Opens a file's tab at a line or shows the one it has, as the operator's choice (main.ts). */
+  openFile(path: string, line: number | null): void;
   /** Whether the page shows the file tab now: the column's tab on a wide page, the conversation's on a narrower one. */
   fileShown(): boolean;
   /** Makes an artifact the column's choice in place of a file tab kept there but not shown, as on a narrow page, without changing what shows. */
@@ -300,7 +302,7 @@ export class LocalFilesController {
 
         if (seen) {
           // A restored tab, or one read again, gives way without the operator choosing it.
-          this.deps.openDoc(`artifact:${artifact}`, null, !again && !this.#restored.has(tab));
+          this.deps.openArtifact(artifact, !again && !this.#restored.has(tab));
         } else {
           this.deps.keepArtifact(artifact);
         }
@@ -344,7 +346,7 @@ export class LocalFilesController {
       const link = linkTarget(button!.dataset['target'] ?? '');
 
       if (link !== null) {
-        this.deps.openDoc(`file:${link.path}`, link.line);
+        this.deps.openFile(link.path, link.line);
       }
 
       return true;
@@ -353,7 +355,7 @@ export class LocalFilesController {
     const tab = this.view.tabs.find((one) => one.id === Number(button?.dataset['local']));
 
     if (action === 'local-tab' && tab !== undefined) {
-      this.deps.openDoc(`file:${filePath(tab)}`, null);
+      this.deps.openFile(filePath(tab), null);
       return true;
     }
 

@@ -3,8 +3,11 @@
 import type { ArtifactView } from '@switchboard/protocol';
 import type { FrameLink } from './iframeBrowser.js';
 import type { LocalFilesView, LocalTab } from './localFiles.js';
+import type { VNode } from 'preact';
+import type { ChangesView } from './changes.js';
 import type { Tab } from './render.js';
-import type { Store } from './store.js';
+import type { Route } from './route.js';
+import type { Readable, Store } from './store.js';
 
 /** Which strip: the side column's on a wide page, or the conversation's on a narrower one, which adds Chat. */
 export type StripLayout = 'wide' | 'narrow';
@@ -31,85 +34,117 @@ export interface StripState {
   files: LocalFilesView;
   changes: boolean;
   console: boolean;
+  /** The Changes tab's view, which draws it; none for a strip only listed, not drawn. */
+  changesView?: ChangesView | undefined;
+  /** The artifacts this device has not shown at their version (`unreadArtifacts`). */
+  unread?: ReadonlySet<string> | undefined;
+  /** The time for the artifacts' ages. */
+  now?: number;
 }
 
-interface TabBase {
-  /** `history`, `changes`, `files`, `console`, `conversation` and `browser` for the fixed tabs, `link:<url>`, `artifact:<path>` or `file:<path>`. */
-  id: string;
-  selected: boolean;
+/** A tab of a strip, as its kind gives it. */
+export interface TabView {
+  /** Its identity across draws and the strip's measures: `history`, `changes`, `files`, `console`, `conversation` and `browser` for the fixed tabs, `link:<url>`, `artifact:<path>` or `file:<path>`. */
+  readonly id: string;
+  /** Its place in the strip: Chat, Changes, Files, History, links, artifacts, files, Console (`ORDER`). */
+  readonly order: number;
+  /** Which tabs a strip short of room keeps first after the selected one, the lowest first; `FIT_REST` for the rest, in strip order (`fitTabs`). */
+  readonly fit: number;
+  readonly selected: boolean;
+  /** The one unread dot, on its icon and on More while More holds it. */
+  readonly unread: boolean;
+  /** Whether it has a close mark. */
+  readonly closable: boolean;
+  /** What the tab shows, for its kind's actions: an artifact's path, a link's URL, a file tab's id; empty for a fixed tab. */
+  readonly subject: string;
+  /** Its tab in the strip. */
+  tab(): VNode;
+  /** Its row in More. */
+  row(): VNode;
 }
 
-/** A strip's tab: a fixed tab, a link, an artifact, a file or Changes. */
-export type DocTab =
-  | (TabBase & { kind: 'fixed'; tab: 'conversation' | 'history' | 'browser' | 'console' | 'files'; unread: boolean })
-  | (TabBase & { kind: 'link'; link: FrameLink })
-  | (TabBase & { kind: 'artifact'; artifact: ArtifactView })
-  | (TabBase & { kind: 'file'; file: LocalTab })
-  | (TabBase & { kind: 'changes' });
+/** The strip's order of tab kinds (`TabView.order`). */
+export const ORDER = { conversation: 0, changes: 1, files: 2, history: 3, links: 4, artifacts: 5, file: 6, console: 7 } as const;
+
+/** The fit of a tab no strip keeps ahead of the others (`TabView.fit`). */
+export const FIT_REST = Number.POSITIVE_INFINITY;
+
+/** A row More lists after the tabs the strip does not show, as a closed artifact. */
+export interface MoreRow {
+  readonly unread: boolean;
+  row(): VNode;
+}
+
+/** A kind of tab as a strip draws it: the tabs it has for what the strip can show. */
+export interface StripKind {
+  tabs(state: StripState, layout: StripLayout): readonly TabView[];
+  /** Rows More lists for this kind beyond its tabs, as the closed artifacts; only a kind with such rows has one. */
+  more?(state: StripState): readonly MoreRow[];
+}
+
+/**
+ * A kind of tab with what the page does with it (architecture.md § Web page, Tabs): the page offers an address to each kind in turn, closes a
+ * tab and shows its neighbour through the tab's kind.
+ */
+export interface TabKind extends StripKind {
+  /** The pane that shows its tabs. */
+  readonly pane: Tab;
+  /** Shows one of its tabs, as no choice of the operator's: a closed tab's neighbour; only a kind whose tabs have close marks has one. */
+  show?(tab: TabView): void;
+  /** Closes one of its tabs, by its close mark; only a kind whose tabs have close marks has one. */
+  close?(tab: TabView): void;
+  /** Opens the tab an address names, its legacy forms among them, as no choice of the operator's; false for an address that names none of its tabs. */
+  open(route: Route): boolean;
+  /** Its part of the address while its pane shows: `t` and what the tab shows. */
+  route(): Pick<Route, 't' | 'f' | 'p' | 'l' | 'u'>;
+}
 
 /** A file tab's path, as its id names it: the file's own once read, else the target its link named. */
 export const filePath = (tab: LocalTab): string => (tab.entry.state === 'ok' ? tab.entry.data.path : tab.target);
 
-/**
- * The strip's tabs in order, each only while it applies: Chat (narrow strip only), Changes and Files, History while open, the links (or Browser),
- * the artifacts newest first but those closed, unless shown, the file tabs in the order they were opened, then Console.
- */
-export function stripTabs(state: StripState, layout: StripLayout): DocTab[] {
-  const { shown } = state;
-  const fixed = (tab: 'conversation' | 'history' | 'browser' | 'console' | 'files'): DocTab => ({ id: tab, kind: 'fixed', tab, selected: shown === tab, unread: tab === 'history' && state.stateUnread && shown !== tab });
-  const artifacts = [...state.artifacts]
-    .sort((a, b) => b.updatedAt - a.updatedAt)
-    .filter((artifact) => !state.closed.has(artifact.path) || (shown === 'artifacts' && artifact.path === state.open));
-
-  return [
-    ...(layout === 'narrow' ? [fixed('conversation')] : []),
-    ...(state.changes ? [{ id: 'changes', kind: 'changes' as const, selected: shown === 'diff' }, fixed('files')] : []),
-    ...(state.history === true ? [fixed('history')] : []),
-    ...(state.links === undefined ? (state.browser ? [fixed('browser')] : []) : state.links.map((link): DocTab => ({ id: `link:${link.url}`, kind: 'link', link, selected: shown === 'browser' && state.link === link.url }))),
-    ...artifacts.map((artifact): DocTab => ({ id: `artifact:${artifact.path}`, kind: 'artifact', artifact, selected: shown === 'artifacts' && artifact.path === state.open })),
-    ...state.files.tabs.map((file): DocTab => ({ id: `file:${filePath(file)}`, kind: 'file', file, selected: shown === 'file' && file.id === state.files.open })),
-    ...(state.console ? [fixed('console')] : []),
-  ];
+/** The strip's tabs in order, each only while it applies, each with the kind that gave it. */
+export function stripTabs<K extends StripKind>(state: StripState, layout: StripLayout, kinds: readonly K[]): Array<TabView & { readonly kind: K }> {
+  // A stable sort: a kind's tabs keep the order it gives them.
+  return kinds.flatMap((kind) => kind.tabs(state, layout).map((tab) => ({ ...tab, kind }))).sort((a, b) => a.order - b.order);
 }
 
 /**
- * What a strip has room for, measured after a draw (main.ts): the strip's width for its tabs and More, without the maximize button, 0 while
+ * What a strip has room for, measured after a draw (`measure`): the strip's width for its tabs and More, without the maximize button, 0 while
  * unmeasured; More's width; and each tab's least width, its label cut to `--sb-tab-label-least` (page.css), as drawn by id, else by whether it has
  * a close mark (`plain`, `closable`).
  */
 export interface TabFit {
-  width: number;
-  more: number;
-  plain: number;
-  closable: number;
-  measured: Readonly<Record<string, number>>;
+  readonly width: number;
+  readonly more: number;
+  readonly plain: number;
+  readonly closable: number;
+  readonly measured: Readonly<Record<string, number>>;
 }
 
 /** A strip not measured yet, which shows every tab. */
 export const UNMEASURED: TabFit = { width: 0, more: 0, plain: 0, closable: 0, measured: {} };
 
-/** Whether a tab has a close mark: History, a link, an artifact or a file. */
-export const closable = (tab: DocTab): boolean => tab.id === 'history' || tab.kind === 'link' || tab.kind === 'artifact' || tab.kind === 'file';
-
-/** The tabs a strip short of room keeps first after the selected one, in this order. */
-const FIRST_KEPT = ['conversation', 'changes', 'history'];
+/** Whether a tab has a close mark. */
+export const closable = (tab: TabView): boolean => tab.closable;
 
 /**
  * Which of a strip's tabs show and which go in More, each list in strip order. Every tab shows while all fit at their least widths, with More
  * beside them when `menu` (closed artifacts for it to list). Else More takes its room and the tabs are kept in this order while they fit: the
- * selected tab, Chat, Changes, History, then the rest in strip order, stopping at the first that does not fit; so a very narrow strip drops
- * History first, then Changes, then Chat, and keeps the selected tab whatever its width, every tab reachable through More. An unmeasured strip shows them all.
+ * selected tab, then the others by their `fit`, lowest first (Chat, Changes, History), then the rest in strip order, stopping at the first that
+ * does not fit; so a very narrow strip drops History first, then Changes, then Chat, and keeps the selected tab whatever its width, every tab
+ * reachable through More. An unmeasured strip shows them all.
  */
-export function fitTabs(tabs: readonly DocTab[], fit: TabFit, menu = false): { shown: DocTab[]; hidden: DocTab[] } {
-  const least = (tab: DocTab): number => fit.measured[tab.id] ?? (closable(tab) ? fit.closable : fit.plain);
+export function fitTabs<T extends TabView>(tabs: readonly T[], fit: TabFit, menu = false): { shown: T[]; hidden: T[] } {
+  const least = (tab: T): number => fit.measured[tab.id] ?? (tab.closable ? fit.closable : fit.plain);
   const total = tabs.reduce((sum, tab) => sum + least(tab), 0);
 
   if (fit.width <= 0 || total + (menu ? fit.more : 0) <= fit.width) {
     return { shown: [...tabs], hidden: [] };
   }
 
-  const order = [...tabs.filter((tab) => tab.selected), ...FIRST_KEPT.flatMap((id) => tabs.filter((tab) => tab.id === id && !tab.selected)), ...tabs.filter((tab) => !tab.selected && !FIRST_KEPT.includes(tab.id))];
-  const kept = new Set<DocTab>();
+  // A stable sort: tabs of one fit keep their strip order.
+  const order = [...tabs.filter((tab) => tab.selected), ...tabs.filter((tab) => !tab.selected).sort((a, b) => (a.fit === b.fit ? 0 : a.fit - b.fit))];
+  const kept = new Set<T>();
   let room = fit.width - fit.more;
 
   for (const tab of order) {
@@ -137,5 +172,87 @@ export function opened(store: Store) {
     /** A `hello` showed the work item, or none; each subscriber runs when it differs from the one opened last. */
     open: (workItemId: number | null): void => slice.set(workItemId),
     subscribe: slice.subscribe,
+  };
+}
+
+/**
+ * The fitting slice: the shown strip's room for its tabs (`fitTabs`), which the strips follow. Only this module writes it, measuring the strip
+ * after a draw (`measure`).
+ */
+export function fitting(store: Store) {
+  const slice = store.own<'tabFit', TabFit>('tabFit', UNMEASURED);
+  /** The sizing rules the strip's tabs were last measured under: `--sb-tab-pad`, `--sb-tab-label-least` and `--sb-tab-close-room`. */
+  let sizing = '';
+  const fit: Readable<TabFit> = { get: slice.get, subscribe: slice.subscribe };
+
+  return {
+    fit,
+    /**
+     * Measures the shown strip (`strip`, none while no strip shows): its width less the maximize button's, More's width, and each tab's least
+     * width, its label cut to `--sb-tab-label-least` (page.css): a drawn tab's as drawn less what its label has beyond that, kept while it is in
+     * More under the same sizing rules, and an undrawn one's from page.css's numbers, with a close mark or without. True when that changes, so the
+     * page draws again.
+     */
+    measure: (strip: HTMLElement | null): boolean => {
+      if (strip === null) {
+        return false;
+      }
+
+      const before = slice.get();
+      const width = (node: Element | null): number => node?.getBoundingClientRect().width ?? 0;
+
+      // A strip not laid out, as under the phone's list, shows every tab until it is.
+      if (width(strip) <= 0) {
+        if (before.width > 0) {
+          slice.set({ ...before, width: 0 });
+        }
+
+        return before.width > 0;
+      }
+
+      // The sizing rule's own numbers; a page without its stylesheet, as under test, has none and takes page.css's.
+      const read = (node: Element | null, name: string, fallback: number): number => {
+        const style = node === null ? null : (getComputedStyle(node) as Partial<CSSStyleDeclaration> | null);
+
+        return parseFloat(typeof style?.getPropertyValue === 'function' ? style.getPropertyValue(name) : '') || fallback;
+      };
+      const first = strip.querySelector(':scope > .tab[data-id]');
+      const pad = read(first, '--sb-tab-pad', 14);
+      const label = read(first, '--sb-tab-label-least', 44);
+      const close = read(first, '--sb-tab-close-room', 32);
+      // A tab measured under other sizing rules, as across the 480 px breakpoint or on a touch screen, is measured again, or taken from page.css's
+      // numbers while it is not drawn.
+      const now = first === null ? sizing : `${pad} ${label} ${close}`;
+      const measured: Record<string, number> = now === sizing ? { ...before.measured } : {};
+
+      sizing = now;
+
+      for (const tab of strip.querySelectorAll<HTMLElement>(':scope > [data-id]')) {
+        // Only a closable tab's label, in its open button, is cut: a fixed tab's least width is its whole width as drawn (page.css), or, not laid
+        // out, its least label's.
+        const fixed = tab.querySelector(':scope > .tab-label');
+        const cut = fixed !== null && width(tab) > 0 ? null : (fixed ?? tab.querySelector('.tab-open > .tab-label'));
+
+        // A tab cut to its least label is never narrower than its own min-width.
+        measured[tab.dataset['id']!] = Math.ceil(Math.max(width(tab) - width(cut) + (cut === null ? 0 : label), read(tab, 'min-width', 0)));
+      }
+
+      // The icon, its gap and the border with the label; More's 44 px before it is drawn, its touch target and more than its icon and padding.
+      const next: TabFit = {
+        width: Math.floor(width(strip) - [...strip.querySelectorAll(':scope > .panel-max')].reduce((sum, one) => sum + width(one), 0)),
+        more: Math.ceil(width(strip.querySelector(':scope > .tab-more')) || 44),
+        plain: Math.ceil(2 * pad + 23 + label),
+        closable: Math.ceil(pad + 23 + label + close),
+        measured,
+      };
+      const changed = JSON.stringify(next) !== JSON.stringify(before);
+
+      // The same numbers keep the value, so the strip is not drawn again for them.
+      if (changed) {
+        slice.set(next);
+      }
+
+      return changed;
+    },
   };
 }

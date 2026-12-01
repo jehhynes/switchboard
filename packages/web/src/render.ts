@@ -9,8 +9,6 @@ import type { ArtifactView, MessageView, NativeRequest, PageAction, PageGroup, P
 import type { SnoozeChoice } from '@switchboard/core/snooze';
 import type { ProviderDescriptor } from '@switchboard/core';
 import type { DotView } from './connectionView.js';
-import { UNMEASURED } from './tabs.js';
-import type { TabFit } from './tabs.js';
 
 /** `diff` shows the open file's diff tab (`changes.tsx`), which has no fixed tab of its own. */
 export type Tab = 'conversation' | 'history' | 'artifacts' | 'console' | 'browser' | 'diff' | 'files' | 'file';
@@ -180,8 +178,7 @@ export interface View {
   newDraft: NewDraft | null;
   /** The prompt the session waits on in its terminal, as last read, for the session it was read for; a key being sent waits. */
   prompt: { sessionId: string; prompt: ScreenPrompt | null; sending: boolean } | null;
-  /** The shown strip's room for its tabs (`fitTabs`), measured after each draw, and whether its More menu is open. */
-  tabFit: TabFit;
+  /** Whether the shown strip's More menu is open. */
   tabMenu: boolean;
   /** The connection's dot in the conversation's head (connectionView.tsx); none before the page first connected. */
   connection?: DotView | null;
@@ -206,7 +203,7 @@ export type Sheet =
   | { kind: 'snooze'; row: string; label: string; title: string; choices: SnoozeChoice[]; picked: string; date: string; comment: string }
   | { kind: 'text'; title: string; text: string };
 
-export const newView = (): View => ({ tab: 'conversation', open: new Set(), picker: false, cards: new Map(), artifact: null, requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, actions: false, linkMenu: false, copyMenu: false, rowMenu: null, sheet: null, acting: false, prompt: null, newDraft: null, side: 'history', tabFit: UNMEASURED, tabMenu: false });
+export const newView = (): View => ({ tab: 'conversation', open: new Set(), picker: false, cards: new Map(), artifact: null, requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, actions: false, linkMenu: false, copyMenu: false, rowMenu: null, sheet: null, acting: false, prompt: null, newDraft: null, side: 'history', tabMenu: false });
 
 /** The longest menu label for a link, carried over from the retired dock; a longer one is cut with an ellipsis and shown whole in its tooltip. */
 export const LINK_LABEL_MAX = 48;

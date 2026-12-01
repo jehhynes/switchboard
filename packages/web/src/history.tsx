@@ -5,7 +5,7 @@ import type { HistoryCategory, HistoryEntry, HistoryLink, HistorySection, Histor
 import { fullTime } from '@switchboard/conversation/messageMeta';
 import { stripQuestionMarkup } from '@switchboard/conversation/questions';
 import { timeAt } from '@switchboard/core/time';
-import { UnreadDot } from './header.js';
+import { UnreadDot } from './strip.js';
 import { SourceLogo } from './listHeader.js';
 import { renderMarkdown } from './markdown.js';
 import { ago, dayLabel } from './render.js';

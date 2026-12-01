@@ -1,14 +1,41 @@
 // The page's state: one store with a slice per owning feature (architecture.md § Web page, State). The owner alone holds its slice's
 // writer and writes it; other features read it through the selectors the owner exports, and subscribe to it through the `subscribe` the
 // owner exports. test/slices.test.ts refuses a writer outside its owner.
+import { useLayoutEffect, useReducer } from 'preact/hooks';
 
-/** A slice's value and the only way to change it, held by the slice's owner; `N` is the slice's name, so each slice's writer has its own type. */
-export interface Writer<N extends string, T> {
+/** What a slice's owner exports for others to read it: its value and its changes. */
+export interface Readable<T> {
   get(): T;
-  /** Sets the value; when it is another value, runs the slice's listeners in the order they subscribed, with the value before it. */
-  set(next: T): void;
   /** Runs `listener` after each change of the slice until the returned function is called. */
   subscribe(listener: (next: T, before: T) => void): () => void;
+}
+
+/** A slice's value and the only way to change it, held by the slice's owner; `N` is the slice's name, so each slice's writer has its own type. */
+export interface Writer<N extends string, T> extends Readable<T> {
+  /** Sets the value; when it is another value, runs the slice's listeners in the order they subscribed, with the value before it. */
+  set(next: T): void;
+}
+
+/**
+ * A component's view of a slice: its value as the component draws, and a redraw of the component after each change. Preact redraws it after the
+ * current task's microtasks, not at once, so a caller that reads the page right after a change draws the page itself first.
+ */
+export function useSlice<T>(slice: Readable<T>): T {
+  const [, redraw] = useReducer((count: number) => count + 1, 0);
+  const drawn = slice.get();
+
+  useLayoutEffect(() => {
+    const stop = slice.subscribe(() => redraw(undefined));
+
+    // A change between the draw and the subscription.
+    if (!Object.is(slice.get(), drawn)) {
+      redraw(undefined);
+    }
+
+    return stop;
+  }, [slice]);
+
+  return drawn;
 }
 
 export class Store {

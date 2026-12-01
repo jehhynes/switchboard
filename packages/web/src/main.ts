@@ -47,8 +47,9 @@ import type { Answer } from './request.js';
 import { dotView, renderBanner, renderScreen, renderUpdate } from './connectionView.js';
 import type { ConnectionView } from './connectionView.js';
 import { renderOpening, renderOpeningHead, renderOpeningSide, renderOpeningTabs } from './opening.js';
-import { closable, opened as openedSlice, stripTabs } from './tabs.js';
-import type { DocTab, TabFit } from './tabs.js';
+import { filePath, fitting, opened as openedSlice, stripTabs } from './tabs.js';
+import type { TabKind, TabView } from './tabs.js';
+import { artifactsStrip, changesStrip, consoleStrip, conversationStrip, fileStrip, filesStrip, historyStrip, linksStrip } from './strip.js';
 import type { Opening } from './opening.js';
 import { LIST_HASH, parseRoute, parseScrolls, parseTabSets, ROUTE_KEY, routeHash, routing as routingSlice, SCROLL_KEY, startRoute, tabSetKey, TABS_KEY, withScroll, withTabSet } from './route.js';
 import type { Route, ScrollPlace, TabSet } from './route.js';
@@ -737,7 +738,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       chooseTab('file');
       draw();
     },
-    openDoc: (id, line, chosen = true) => openDoc(id, { line, chosen }),
+    openArtifact: (path, chosen = true) => openArtifactTab(path, chosen),
+    openFile: (path, line) => openFileTab(path, line),
     fileShown: () => (wide() ? sideTab() : mainTab()) === 'file',
     keepArtifact: (path) => {
       if (view.side === 'file' && state.artifacts.some((one) => one.path === path) && !closedNow().has(path)) {
@@ -780,6 +782,164 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const rowControl = rowControlSlice(store);
   // What the extension's host asked the page to show (iframeBrowser.ts, `applyHostSelection`).
   const hostSelection = hostSelectionSlice(store);
+  // The shown strip's room for its tabs (tabs.ts), which the strips follow.
+  const tabFit = fitting(store);
+  /**
+   * The page's kinds of tab (tabs.ts), in strip order: each draws its tabs (strip.tsx), opens the tab an address names and gives its part of the
+   * address, and shows and closes its tabs with close marks.
+   */
+  const tabKinds: readonly TabKind[] = [
+    {
+      ...conversationStrip,
+      pane: 'conversation',
+      open: (route) => {
+        if (route.t !== null || route.h != null) return false;
+        chooseTab('conversation');
+        return true;
+      },
+      route: () => ({ t: null }),
+    },
+    {
+      ...changesStrip,
+      pane: 'diff',
+      open: (route) => {
+        if (route.t !== 'changes') return false;
+        changes.openChanges(route.f ?? null);
+        return true;
+      },
+      route: () => ({ t: 'changes', f: changes.focusPath }),
+    },
+    {
+      ...filesStrip,
+      pane: 'files',
+      open: (route) => {
+        if (route.t !== 'files') return false;
+
+        if (route.p != null) {
+          changes.openDiskFile(route.p, route.l ?? null);
+        } else {
+          changes.openFiles();
+        }
+
+        return true;
+      },
+      route: () => ({ t: 'files', p: changes.diskFile?.path ?? null, l: changes.diskFile?.line ?? null }),
+    },
+    {
+      ...historyStrip,
+      pane: 'history',
+      // An address from before History was a tab kept it as `h`, which opens the tab.
+      open: (route) => {
+        if (route.t !== 'history' && !(route.t === null && route.h != null)) return false;
+        historyFor = route.w;
+        chooseTab('history');
+        return true;
+      },
+      route: () => ({ t: 'history' }),
+      show: () => chooseTab('history'),
+      // Kept closed for the work item on this device (`rememberTabs`), until History is asked for again.
+      close: () => void (historyFor = null),
+    },
+    {
+      ...linksStrip,
+      pane: 'browser',
+      // An address from before link tabs had URLs names Browser, which shows the link tabs as they are.
+      open: (route) => {
+        if (route.t !== 'link') return false;
+
+        if (route.u != null) {
+          openLinkTab(route.u, '', false);
+        } else if (showBrowser()) {
+          chooseTab('browser');
+        }
+
+        return true;
+      },
+      route: () => ({ t: 'link', u: iframe.selected || null }),
+      show: (tab) => {
+        if (!iframe.open(tab.subject)) {
+          iframe.select(tab.subject);
+        }
+
+        chooseTab('browser');
+      },
+      close: (tab) => iframe.close(tab.subject),
+    },
+    {
+      ...artifactsStrip,
+      pane: 'artifacts',
+      // An artifact gone or closed on every device gives way to History or Changes.
+      open: (route) => {
+        if (route.t?.startsWith('artifact:') !== true) return false;
+
+        const path = route.t.slice('artifact:'.length);
+
+        if (state.artifacts.some((one) => one.path === path) && !closedNow().has(path)) {
+          openArtifactTab(path, false);
+        } else {
+          view.artifact = null;
+          chooseTab(sideFallback());
+        }
+
+        return true;
+      },
+      route: () => ({ t: `artifact:${openArtifact() ?? ''}` }),
+      show: (tab) => {
+        view.artifact = tab.subject;
+        chooseTab('artifacts');
+      },
+      close: (tab) => {
+        setClosed(tab.subject, true);
+
+        // Nor does the column show it later, on a wider page.
+        if (view.artifact === tab.subject) {
+          view.artifact = null;
+        }
+      },
+    },
+    {
+      ...fileStrip,
+      pane: 'file',
+      open: (route) => {
+        if (route.t !== 'file') return false;
+
+        if (route.p != null) {
+          openFileTab(route.p, route.l ?? null, false);
+        }
+
+        return true;
+      },
+      route: () => {
+        const shown = localFiles.shown();
+
+        return shown === null ? { t: null } : { t: 'file', p: shown.target, l: shown.line };
+      },
+      show: (tab) => {
+        const file = localFiles.view.tabs.find((one) => filePath(one) === tab.subject);
+
+        if (file !== undefined) {
+          localFiles.select(file.id);
+        }
+
+        chooseTab('file');
+      },
+      close: (tab) => localFiles.remove(tab.subject),
+    },
+    {
+      ...consoleStrip,
+      pane: 'console',
+      open: (route) => {
+        if (route.t !== 'console') return false;
+
+        if (showConsole()) {
+          chooseTab('console');
+        }
+
+        return true;
+      },
+      route: () => ({ t: 'console' }),
+    },
+  ];
 
   // A work item opened anew: its opening tabs (`openTabs`), then the tabs this device kept for it.
   opened.subscribe((item, left) => {
@@ -2634,7 +2794,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       followHistory(false);
       mount(reportHost, null);
       modals.sync();
-      mount(head, [barFrame(renderPoolHead(pool, view)), renderPoolTabs(state, { links: iframe.tabs, link: iframe.selected, open: null, fit: view.tabFit, menu: view.tabMenu, now: deps.now() })]);
+      mount(head, [barFrame(renderPoolHead(pool, view)), renderPoolTabs(state, { links: iframe.tabs, link: iframe.selected, open: null, fit: tabFit.fit, menu: view.tabMenu, now: deps.now(), kinds: tabKinds })]);
       plainPane(panel);
       panel.classList.add('browser-pane');
       takePane(panel);
@@ -2685,7 +2845,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       artifactsOpened(state.artifacts.filter((one) => one.path === shownArtifact));
     }
 
-    const strip = { ...(browserTab() ? { links: iframe.tabs, link: iframe.selected } : {}), open: shownArtifact, fit: view.tabFit, menu: view.tabMenu, now: deps.now(), closed: closedNow(), unread: unreadArtifacts(state.artifacts, state.scope.workItemId ?? null, artifactsSeen), files: localFiles.view, changes: changes.view, history: historyShown() };
+    const strip = { ...(browserTab() ? { links: iframe.tabs, link: iframe.selected } : {}), open: shownArtifact, fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds, now: deps.now(), closed: closedNow(), unread: unreadArtifacts(state.artifacts, state.scope.workItemId ?? null, artifactsSeen), files: localFiles.view, changes: changes.view, history: historyShown() };
 
     // The History tab reads the hub only while it shows, and shows its State reports sheet only then.
     const historyShows = (side ? sideTab() : mainTab()) === 'history' && !(isPhone() && root.classList.contains('listing'));
@@ -2922,72 +3082,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     placeMenus(root, { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }, (menu) => parseFloat(getComputedStyle(menu as unknown as Element).maxWidth) || MENU_MAX_WIDTH);
     placeTreeMenus();
   };
-  /**
-   * The shown strip's room for its tabs (`fitTabs` in tabs.ts), measured after a draw: its width less the maximize button's, More's width, and
-   * each tab's least width, its label cut to `--sb-tab-label-least` (page.css): a drawn tab's as drawn less what its label has beyond that, kept
-   * while it is in More under the same sizing rules, and an undrawn one's from page.css's numbers, with a close mark or without. True when that changes, so the strip is drawn
-   * again; a change of the strip's width draws again (`stripWidth`).
-   */
-  /** The sizing rules the strip's tabs were last measured under: `--sb-tab-pad`, `--sb-tab-label-least` and `--sb-tab-close-room`. */
-  let tabSizing = '';
-  const fitStripTabs = (): boolean => {
-    // A pool ticket's strip is in the head at every width.
-    const strip = (wide() && poolKey === null ? detailHead : head).querySelector<HTMLElement>('.tabs');
-
-    if (strip === null) {
-      return false;
-    }
-
-    const width =(node: Element | null): number => node?.getBoundingClientRect().width ?? 0;
-
-    // A strip not laid out, as under the phone's list, shows every tab until it is.
-    if (width(strip) <= 0) {
-      const changed = view.tabFit.width > 0;
-
-      view.tabFit = { ...view.tabFit, width: 0 };
-      return changed;
-    }
-
-    // The sizing rule's own numbers; a page without its stylesheet, as under test, has none and takes page.css's.
-    const read = (node: Element | null, name: string, fallback: number): number => {
-      const style = node === null ? null : (getComputedStyle(node) as Partial<CSSStyleDeclaration> | null);
-
-      return parseFloat(typeof style?.getPropertyValue === 'function' ? style.getPropertyValue(name) : '') || fallback;
-    };
-    const first = strip.querySelector(':scope > .tab[data-id]');
-    const pad = read(first, '--sb-tab-pad', 14);
-    const label = read(first, '--sb-tab-label-least', 44);
-    const close = read(first, '--sb-tab-close-room', 32);
-    // A tab measured under other sizing rules, as across the 480 px breakpoint or on a touch screen, is measured again, or taken from page.css's
-    // numbers while it is not drawn.
-    const sizing = first === null ? tabSizing : `${pad} ${label} ${close}`;
-    const measured = sizing === tabSizing ? { ...view.tabFit.measured } : {};
-
-    tabSizing = sizing;
-
-    for (const tab of strip.querySelectorAll<HTMLElement>(':scope > [data-id]')) {
-      // Only a closable tab's label, in its open button, is cut: a fixed tab's least width is its whole width as drawn (page.css), or, not laid
-      // out, its least label's.
-      const fixed = tab.querySelector(':scope > .tab-label');
-      const cut = fixed !== null && width(tab) > 0 ? null : (fixed ?? tab.querySelector('.tab-open > .tab-label'));
-
-      // A tab cut to its least label is never narrower than its own min-width.
-      measured[tab.dataset['id']!] = Math.ceil(Math.max(width(tab) - width(cut) + (cut === null ? 0 : label), read(tab, 'min-width', 0)));
-    }
-
-    // The icon, its gap and the border with the label; More's 44 px before it is drawn, its touch target and more than its icon and padding.
-    const fit: TabFit = {
-      width: Math.floor(width(strip) - [...strip.querySelectorAll(':scope > .panel-max')].reduce((sum, one) => sum + width(one), 0)),
-      more: Math.ceil(width(strip.querySelector(':scope > .tab-more')) || 44),
-      plain: Math.ceil(2 * pad + 23 + label),
-      closable: Math.ceil(pad + 23 + label + close),
-      measured,
-    };
-    const changed = JSON.stringify(fit) !== JSON.stringify(view.tabFit);
-
-    view.tabFit = fit;
-    return changed;
-  };
+  /** The shown strip's room for its tabs (tabs.ts), measured after a draw; true when it changed, so the page draws again. A pool ticket's strip is in the head at every width. */
+  const fitStripTabs = (): boolean => tabFit.measure((wide() && poolKey === null ? detailHead : head).querySelector<HTMLElement>('.tabs'));
   /** The connection as the page draws it. */
   const connectionView = (): ConnectionView => ({ state: connection.state, since: connection.since, lastLiveAt: connection.lastLiveAt, nextAt: connection.nextAt, update: connection.update });
   const bannerHosts = shell.banners;
@@ -3093,15 +3189,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     drawConnection();
     keepRoute();
   };
-  /** The tab the route names for the shown work item: the column's on a wide page, else the conversation pane's; null for Chat. */
-  /** The route for what the page shows: its work item, the column's tab on a wide page, else the conversation pane's, History among them, and what that tab shows (route.ts). */
+  /** The route for what the page shows: its work item, and the part of the address of the kind whose pane shows, the column's on a wide page, else the conversation pane's (route.ts). */
   const routeOf = (): Route => {
     const tab = wide() ? sideTab() : mainTab();
-    const shownFile = tab === 'file' ? localFiles.shown() : null;
-    const disk = tab === 'files' ? changes.diskFile : null;
-    const t = tab === 'artifacts' ? `artifact:${openArtifact() ?? ''}` : tab === 'console' || tab === 'history' || tab === 'files' ? tab : tab === 'browser' ? 'link' : tab === 'diff' ? 'changes' : shownFile !== null ? 'file' : null;
+    const shown = tabKinds.find((kind) => kind.pane === tab)?.route() ?? { t: null };
 
-    return { w: wanted(), t, f: tab === 'diff' ? changes.focusPath : null, p: disk?.path ?? shownFile?.target ?? null, l: disk?.line ?? shownFile?.line ?? null, u: tab === 'browser' ? iframe.selected || null : null, h: null };
+    return { w: wanted(), f: null, p: null, l: null, u: null, ...shown, h: null };
   };
   /** Puts the route in the address and keeps it on this device, once the work item asked for shows (route.ts). */
   let keptRoute: string | null = null;
@@ -4010,8 +4103,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
   };
   /**
-   * Shows the tab the route names for the work item shown, as no choice of the operator's (`openDoc` without `chosen`): an artifact gone or
-   * closed on every device gives way to History. Where the column folds into the conversation's strip, the route's tab waits in the column's
+   * Shows the tab the route names for the work item shown, through the first kind that opens it (`TabKind.open`), as no choice of the operator's:
+   * an artifact gone or closed on every device gives way to History. Where the column folds into the conversation's strip, the route's tab waits in the column's
    * choice and the page shows the Chat tab, as every opening does there (PRD R109).
    */
   const routeTab = (): void => {
@@ -4021,47 +4114,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    // History is a tab of the work item's (an address from before kept it as `h`), so a route that named it opens that tab.
-    const tab = route.t ?? (route.h != null ? 'history' : null);
-    const path = tab?.startsWith('artifact:') === true ? tab.slice('artifact:'.length) : null;
-
     restoringTabs = true;
     // The Changes and file tabs follow the work item from now on, as the next draw would make them.
     changes.follow(followed(), false);
     localFiles.follow(followed());
 
     try {
-      if (path !== null) {
-        if (state.artifacts.some((one) => one.path === path) && !closedNow().has(path)) {
-          openDoc(`artifact:${path}`, { chosen: false });
-        } else {
-          view.artifact = null;
-          chooseTab(sideFallback());
-        }
-      } else if (tab === 'link') {
-        if (route.u != null) {
-          openDoc(`link:${route.u}`, { chosen: false });
-        } else if (showBrowser()) {
-          chooseTab('browser');
-        }
-      } else if (tab === 'history') {
-        historyFor = route.w;
-        chooseTab(tab);
-      } else if (tab === 'console' && showConsole()) {
-        chooseTab(tab);
-      } else if (tab === 'changes') {
-        changes.openChanges(route.f ?? null);
-      } else if (tab === 'files') {
-        if (route.p != null) {
-          changes.openDiskFile(route.p, route.l ?? null);
-        } else {
-          changes.openFiles();
-        }
-      } else if (tab === 'file' && route.p != null) {
-        openDoc(`file:${route.p}`, { line: route.l ?? null, chosen: false });
-      } else if (tab === null) {
-        chooseTab('conversation');
-      }
+      // Each kind in turn, until one opens the tab the route names.
+      tabKinds.some((kind) => kind.open(route));
     } finally {
       restoringTabs = false;
     }
@@ -4070,7 +4130,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       view.tab = foldedTab();
 
       // A route that names no tab chose none, so the extension answering later still opens a work item with no session on Browser (`openTabs`).
-      if (tab === null) {
+      if (route.t === null && route.h == null) {
         tabChosen = false;
       }
     }
@@ -4319,123 +4379,96 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     (wide() ? detailHead : head).querySelector<HTMLElement>('[data-side="history"], [data-tab="history"]')?.focus();
   };
   /** The strip's tabs as drawn (tabs.ts), in its order at the page's width. */
-  const docTabs = (): DocTab[] =>
-    stripTabs({ shown: wide() ? sideTab() : mainTab(), stateUnread: false, history: historyShown(), browser: showBrowser(), ...(browserTab() ? { links: iframe.tabs, link: iframe.selected } : {}), artifacts: state.artifacts, open: openArtifact(), closed: closedNow(), files: localFiles.view, changes: true, console: showConsole() }, wide() ? 'wide' : 'narrow');
+  const docTabs = (): Array<TabView & { readonly kind: TabKind }> =>
+    stripTabs({ shown: wide() ? sideTab() : mainTab(), stateUnread: false, history: historyShown(), browser: showBrowser(), ...(browserTab() ? { links: iframe.tabs, link: iframe.selected } : {}), artifacts: state.artifacts, open: openArtifact(), closed: closedNow(), files: localFiles.view, changes: true, console: showConsole() }, wide() ? 'wide' : 'narrow', tabKinds);
   /**
-   * Opens a document's tab, or selects the tab it has (architecture.md § Web page), whatever opened it: a conversation or History link, Open
-   * report, an artifact card, the More menu or a route. `id` is `artifact:<path>`, `file:<path>` at `line` or `link:<url>` named `name`. A file the hub reads as an artifact gives way to that artifact's tab (localFiles.tsx). Without `chosen`, as for a restore, it is no
+   * Opens an artifact's tab, or selects the tab it has (architecture.md § Web page), whatever opened it: a conversation or History link, an
+   * artifact card, the More menu, a file the hub reads as an artifact (localFiles.tsx) or a route. Without `chosen`, as for a restore, it is no
    * choice of the operator's: it keeps nothing in the hub (`page-tabs`) and opens no closed artifact again.
    */
-  const openDoc = (id: string, { line = null, name = '', chosen = true }: { line?: number | null; name?: string; chosen?: boolean } = {}): void => {
+  const openArtifactTab = (path: string, chosen = true): void => {
     view.tabMenu = false;
 
-    if (id.startsWith('artifact:')) {
-      const path = id.slice('artifact:'.length);
-
-      if (!chosen && closedNow().has(path)) {
-        draw();
-        return;
-      }
-
-      leaving('artifacts');
-      chooseTab('artifacts');
-      view.artifact = path;
-
-      // Choosing a closed artifact opens its tab again.
-      if (closedNow().has(path)) {
-        setClosed(path, false);
-      }
-
+    if (!chosen && closedNow().has(path)) {
       draw();
-
-      if (chosen) {
-        saveTab();
-      }
-    } else if (id.startsWith('file:')) {
-      localFiles.open(id.slice('file:'.length), line, chosen);
-    } else if (id.startsWith('link:')) {
-      const url = id.slice('link:'.length);
-      const w = state.scope?.workItemId ?? null;
-
-      if (!chosen) {
-        // A route's link tab: kept among the work item's link tabs and selected, with or without the extension, never opened in a browser tab.
-        if (w !== null && browserTab() && frameUrl(url)) {
-          const kept = iframe.kept(w) ?? { open: [], closed: [], selected: '' };
-
-          iframe.restore(w, { ...kept, open: kept.open.some((one) => one.url === url) ? kept.open : [...kept.open, { url, name: '' }], selected: url });
-          linkItem = w;
-          chooseTab('browser');
-        }
-
-        draw();
-      } else if (browserTab() && !iframe.available && iframe.select(url)) {
-        // Without the extension a link tab selects all the same, and its pane offers the link in a browser tab.
-        leaving('browser');
-        chooseTab('browser');
-        draw();
-      } else {
-        openWebLink(url, name);
-      }
-    }
-  };
-  /** Shows a tab of the strip, `sideFallback` on a wide page or the conversation on a narrow one for none, without keeping it as a choice (`closeDoc`). */
-  const showDoc = (tab: DocTab | undefined): void => {
-    if (tab?.kind === 'artifact') {
-      view.artifact = tab.artifact.path;
-      chooseTab('artifacts');
-    } else if (tab?.kind === 'file') {
-      localFiles.select(tab.file.id);
-      chooseTab('file');
-    } else if (tab?.kind === 'link') {
-      if (!iframe.open(tab.link.url)) {
-        iframe.select(tab.link.url);
-      }
-
-      chooseTab('browser');
-    } else if (tab?.id === 'history') {
-      chooseTab('history');
-    } else {
-      chooseTab(wide() ? sideFallback() : 'conversation');
-    }
-  };
-  /**
-   * Closes a document's tab: a link, an artifact or a file (architecture.md § Web page). Closing the tab shown shows its neighbour in
-   * the strip, the one before it, else the one after it; closing another changes nothing else. What shows next is no choice of the operator's,
-   * so it posts no `page-tabs`; only an artifact's close is kept, for every device. The focus goes to the tab shown when the closed tab showed or
-   * had the focus (`focused`).
-   */
-  const closeDoc = (id: string, focused = false): void => {
-    const docs = docTabs().filter(closable);
-    const at = docs.findIndex((tab) => tab.id === id);
-    const shown = at !== -1 && docs[at]!.selected;
-
-    if (id.startsWith('artifact:')) {
-      const path = id.slice('artifact:'.length);
-
-      setClosed(path, true);
-
-      // Nor does the column show it later, on a wider page.
-      if (view.artifact === path) {
-        view.artifact = null;
-      }
-    } else if (id.startsWith('link:')) {
-      iframe.close(id.slice('link:'.length));
-    } else if (id.startsWith('file:')) {
-      localFiles.remove(id.slice('file:'.length));
-    } else if (id === 'history') {
-      // Kept closed for the work item on this device (`rememberTabs`), until History is asked for again.
-      historyFor = null;
+      return;
     }
 
-    view.tabMenu = false;
+    leaving('artifacts');
+    chooseTab('artifacts');
+    view.artifact = path;
 
-    if (shown) {
-      showDoc(docs[at - 1] ?? docs[at + 1]);
+    // Choosing a closed artifact opens its tab again.
+    if (closedNow().has(path)) {
+      setClosed(path, false);
     }
 
     draw();
 
-    if (shown || focused) {
+    if (chosen) {
+      saveTab();
+    }
+  };
+  /** Opens a file's tab at `line`, or selects the tab it has (localFiles.tsx); not `chosen` for a restore. */
+  const openFileTab = (path: string, line: number | null = null, chosen = true): void => {
+    view.tabMenu = false;
+    localFiles.open(path, line, chosen);
+  };
+  /**
+   * Opens a web link's tab, named `name` when the work item has none for it, or selects the tab it has. Without `chosen`, as for a route, it is
+   * kept among the work item's link tabs and selected, with or without the extension, never opened in a browser tab.
+   */
+  const openLinkTab = (url: string, name = '', chosen = true): void => {
+    view.tabMenu = false;
+
+    const w = state.scope?.workItemId ?? null;
+
+    if (!chosen) {
+      if (w !== null && browserTab() && frameUrl(url)) {
+        const kept = iframe.kept(w) ?? { open: [], closed: [], selected: '' };
+
+        iframe.restore(w, { ...kept, open: kept.open.some((one) => one.url === url) ? kept.open : [...kept.open, { url, name: '' }], selected: url });
+        linkItem = w;
+        chooseTab('browser');
+      }
+
+      draw();
+    } else if (browserTab() && !iframe.available && iframe.select(url)) {
+      // Without the extension a link tab selects all the same, and its pane offers the link in a browser tab.
+      leaving('browser');
+      chooseTab('browser');
+      draw();
+    } else {
+      openWebLink(url, name);
+    }
+  };
+  /**
+   * Closes a tab with a close mark: History, a link, an artifact or a file (architecture.md § Web page), through its kind. Closing the tab shown
+   * shows its neighbour in the strip, the one before it, else the one after it, or with none `sideFallback` on a wide page and the conversation on
+   * a narrow one; closing another changes nothing else. What shows next is no choice of the operator's, so it posts no `page-tabs`; only an
+   * artifact's close is kept, for every device. The focus goes to the tab shown when the closed tab showed or had the focus (`focused`).
+   */
+  const closeDoc = (id: string, focused = false): void => {
+    const docs = docTabs().filter((tab) => tab.closable);
+    const at = docs.findIndex((tab) => tab.id === id);
+    const tab = docs[at];
+
+    tab?.kind.close?.(tab);
+    view.tabMenu = false;
+
+    if (tab?.selected === true) {
+      const next = docs[at - 1] ?? docs[at + 1];
+
+      if (next === undefined) {
+        chooseTab(wide() ? sideFallback() : 'conversation');
+      } else {
+        next.kind.show?.(next);
+      }
+    }
+
+    draw();
+
+    if (tab?.selected === true || focused) {
       (wide() ? detailHead : head).querySelector<HTMLElement>('.tabs [role="tab"][aria-selected="true"]')?.focus();
     }
   };
@@ -4772,13 +4805,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         const target = tabUrl(button!.dataset['url'] ?? '');
 
         if (target !== null) {
-          openDoc(`link:${target}`, { name: button!.dataset['label'] ?? '' });
+          openLinkTab(target, button!.dataset['label'] ?? '');
         }
 
         break;
       }
       case 'history-file':
-        openDoc(`file:${button!.dataset['path'] ?? ''}`);
+        openFileTab(button!.dataset['path'] ?? '');
         break;
       case 'history-folder':
         void runCommand(OPEN_IN_VSCODE);
@@ -4797,7 +4830,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       case 'row-report':
         forRow(button!.dataset['row'] ?? '', () => {
           closeMenus();
-          openDoc(`file:${button!.dataset['file'] ?? ''}`);
+          openFileTab(button!.dataset['file'] ?? '');
         }, true);
         break;
       case 'row-menu':
@@ -4863,7 +4896,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         }
 
         if (button!.dataset['path'] !== undefined) {
-          openDoc(`artifact:${button!.dataset['path']}`);
+          openArtifactTab(button!.dataset['path']);
         }
 
         break;
@@ -4896,7 +4929,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
           view.tabMenu = false;
           draw();
         } else {
-          openDoc(`link:${button?.dataset['url'] ?? ''}`);
+          openLinkTab(button?.dataset['url'] ?? '');
         }
 
         break;
