@@ -10,11 +10,14 @@
 // Checks run without the caller's GIT_* variables and fail if they changed the
 // repository's shared git config (tools/git-guard.mjs). It first fails on a name
 // tools/blocked-names.txt lists in a tracked file, unless the pre-commit hook
-// started it and searched the staged files itself. See docs/testing.md.
+// started it and searched the staged files itself, then on an import of an
+// implementation package or a count of implementation names that
+// tools/names-inventory.json does not record (tools/names.mjs). See docs/testing.md.
 import { spawnSync } from 'node:child_process';
 import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
+import { checkNames, INVENTORY } from './names.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
 import { runAll, unitTests, workspaceJobs } from './run-tests.mjs';
@@ -35,6 +38,13 @@ const blocked = process.env[STAGED_ONLY] ? [] : blockedNames(root);
 
 if (blocked.length > 0) {
   console.error(`verify: tracked files hold names ${LIST} blocks; use the examples in AGENTS.md § Example data:\n${blocked.join('\n')}`);
+  process.exit(1);
+}
+
+const names = checkNames(root);
+
+if (names.length > 0) {
+  console.error(`verify: the inventory of implementation names, ${INVENTORY}, does not match (docs/testing.md):\n${names.join('\n')}`);
   process.exit(1);
 }
 

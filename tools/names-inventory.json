@@ -1,0 +1,47 @@
+{
+  "imports": {
+    "packages/hub/src/app.ts": [
+      "@switchboard/claude",
+      "@switchboard/github"
+    ],
+    "packages/hub/src/claudeConversation.ts": [
+      "@switchboard/claude"
+    ],
+    "packages/hub/src/codexConversation.ts": [
+      "@switchboard/codex"
+    ],
+    "packages/hub/src/codexTerminal.ts": [
+      "@switchboard/claude"
+    ],
+    "packages/hub/src/git.ts": [
+      "@switchboard/claude"
+    ],
+    "packages/hub/src/models.ts": [
+      "@switchboard/codex"
+    ],
+    "packages/hub/src/plugins.ts": [
+      "@switchboard/github",
+      "@switchboard/zoho"
+    ],
+    "packages/hub/src/runtime.ts": [
+      "@switchboard/claude",
+      "@switchboard/codex"
+    ],
+    "packages/hub/src/sessionTitles.ts": [
+      "@switchboard/claude"
+    ],
+    "packages/hub/src/stack.ts": [
+      "@switchboard/github"
+    ]
+  },
+  "counts": {
+    "extensions/chrome": 0,
+    "extensions/firefox": 0,
+    "packages/conversation": 4,
+    "packages/core": 53,
+    "packages/holder": 0,
+    "packages/hub": 135,
+    "packages/protocol": 1,
+    "packages/web": 14
+  }
+}
