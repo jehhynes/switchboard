@@ -683,7 +683,7 @@ export class CodeModeRunner implements SessionRunner {
     let entries: SessionEntry[];
 
     try {
-      entries = await found.holder.list();
+      entries = await bounded(found.holder.list(), this.readMs());
     } catch (error) {
       return { error: (error as Error).message };
     }
@@ -726,7 +726,7 @@ export class CodeModeRunner implements SessionRunner {
       }
 
       if (marker !== undefined && session.stateDetail === START_PROMPT && session.withoutCodeMode !== true) {
-        const screen = await found.holder.screen(session.id).catch(() => null);
+        const screen = await bounded(found.holder.screen(session.id), this.readMs()).catch(() => null);
         const evidence = screen === null ? null : codeModeEvidence(screen.head);
 
         // A failed read is no evidence either way; the next observation looks again.
@@ -821,7 +821,7 @@ export class CodeModeRunner implements SessionRunner {
     }
 
     try {
-      return (await found.holder.list()).some((entry) => entry.session === target.sessionId && entry.exitedAt === null);
+      return (await bounded(found.holder.list(), this.readMs())).some((entry) => entry.session === target.sessionId && entry.exitedAt === null);
     } catch {
       return false;
     }
@@ -919,7 +919,7 @@ export class CodeModeRunner implements SessionRunner {
           return 'error' in found ? { sessionId: session.id, pending: found.error } : { sessionId: session.id, failed: 'Switchboard stopped while the session was starting.' };
         }
 
-        const held = await found.holder.list().then((entries) => entries.some((one) => one.session === session.id), () => null);
+        const held = await bounded(found.holder.list(), this.readMs()).then((entries) => entries.some((one) => one.session === session.id), () => null);
 
         if (held === null) {
           return { sessionId: session.id, pending: 'The terminal holder did not answer.' };

@@ -4,6 +4,7 @@ import { claudeFile } from '@switchboard/claude';
 import type { HolderLookup } from '@switchboard/claude';
 import type { Session } from '@switchboard/core';
 import { cliEnvironment, executableDirOnPath } from '@switchboard/core';
+import { HolderError } from '@switchboard/holder';
 
 /** The size a Codex terminal starts at; the first console that types resizes it to its own. */
 const COLS = 120;
@@ -54,6 +55,11 @@ export class CodexTerminals {
   readonly #queues = new Map<string, Promise<unknown>>();
   /** Sessions whose terminal an end could not end, so a later holder read ends it again even when the session's row is gone, as after Delete. */
   readonly #unended = new Set<string>();
+  /**
+   * Sessions whose spawn answer was lost, so a terminal may start later, after an end found none; kept until an end kills a listed terminal or
+   * a spawn is answered, so a later holder read ends a late one.
+   */
+  readonly #unconfirmed = new Set<string>();
 
   constructor(private readonly deps: CodexTerminalsDeps) {}
 
@@ -70,7 +76,7 @@ export class CodexTerminals {
 
   /** Whether an end of the session's terminal failed and none has succeeded since. */
   unended(sessionId: string): boolean {
-    return this.#unended.has(sessionId);
+    return this.#unended.has(sessionId) || this.#unconfirmed.has(sessionId);
   }
 
   /** Ends the session's terminal, if the holder holds one; a holder that is gone or does not hold it has nothing to end. */
@@ -121,7 +127,7 @@ export class CodexTerminals {
     const codexPath = this.deps.codexPath();
     const env = cliEnvironment(this.deps.environment ?? process.env);
 
-    await found.holder.spawn({
+    const spawned = found.holder.spawn({
       session: sessionId,
       label: this.deps.label(session!),
       file: claudeFile(codexPath, this.deps.platform),
@@ -131,6 +137,19 @@ export class CodexTerminals {
       cols: COLS,
       rows: ROWS,
     });
+
+    try {
+      await spawned;
+      this.#unconfirmed.delete(sessionId);
+    } catch (error) {
+      if (error instanceof HolderError && !error.refused) {
+        this.#unconfirmed.add(sessionId);
+        this.deps.log(`session ${sessionId}: the terminal holder did not confirm its Codex terminal's start, so it may run: ${error.message}`, 'warn');
+      }
+
+      throw error;
+    }
+
     this.deps.log(`session ${sessionId}: started its Codex terminal in the terminal holder`);
 
     // An end that the session's state asked for while the spawn ran found no terminal, so this one is ended here.
@@ -161,6 +180,7 @@ export class CodexTerminals {
 
       if (live) {
         await found.holder.kill(sessionId);
+        this.#unconfirmed.delete(sessionId);
         this.deps.log(`session ${sessionId}: ended its Codex terminal`);
       }
 

@@ -1,10 +1,11 @@
 import { connect } from 'node:net';
 import type { Socket } from 'node:net';
-import { LineReader, MAX_HOST_LINE_BYTES, PROTOCOL, encode, parseHostMessage } from './protocol.js';
+import { START_TIMEOUT_MS } from './nodePty.js';
+import { KILL_DEADLINE_MS, LineReader, MAX_HOST_LINE_BYTES, PROTOCOL, encode, parseHostMessage } from './protocol.js';
 import type { ClientMessage, HostMessage, SessionEntry, SpawnRequest } from './protocol.js';
 
 export class HolderError extends Error {
-  /** The holder answered the request with an error, so it did nothing; false when the connection failed and the request may have run. */
+  /** The holder answered the request with an error, so it did nothing; false when the connection failed or the answer did not come in time, and the request may have run. */
   constructor(
     message: string,
     readonly refused = false,
@@ -32,6 +33,8 @@ export interface ConnectOptions {
   token: string;
   /** How long to wait for the connection and the welcome; 5 seconds by default. */
   timeoutMs?: number;
+  /** How long to wait for a request's answer; 5 seconds by default. A spawn or kill also gets the time the holder itself may wait on the program. */
+  requestTimeoutMs?: number;
 }
 
 /** A watched event: a session exited, or a client attached or detached. */
@@ -111,6 +114,7 @@ export class HolderClient {
   readonly #pending = new Map<number, { resolve: (message: HostMessage) => void; reject: (error: HolderError) => void }>();
   #onEvent: ((event: HolderEvent) => void) | null = null;
   #onClose: ((error: HolderError) => void) | null = null;
+  #requestTimeoutMs = 5_000;
   welcome!: Welcome;
 
   private constructor() {}
@@ -121,6 +125,7 @@ export class HolderClient {
 
     client.#socket = socket;
     client.welcome = welcome;
+    client.#requestTimeoutMs = options.requestTimeoutMs ?? client.#requestTimeoutMs;
 
     return client;
   }
@@ -131,7 +136,7 @@ export class HolderClient {
   }
 
   async spawn(request: SpawnRequest): Promise<{ session: string; pid: number }> {
-    const reply = await this.#request({ type: 'spawn', ...request }, 'spawned');
+    const reply = await this.#request({ type: 'spawn', ...request }, 'spawned', START_TIMEOUT_MS);
 
     return { session: reply.session, pid: reply.pid };
   }
@@ -142,7 +147,7 @@ export class HolderClient {
 
   /** Ends the session's process tree; resolves its exit code once it has exited. */
   async kill(session: string): Promise<number | null> {
-    return (await this.#request({ type: 'kill', session }, 'killed')).exitCode;
+    return (await this.#request({ type: 'kill', session }, 'killed', KILL_DEADLINE_MS)).exitCode;
   }
 
   /** The start of the session's output and its visible screen, as text. */
@@ -210,7 +215,11 @@ export class HolderClient {
     return this.welcome.protocol === PROTOCOL;
   }
 
-  #request<T extends HostMessage['type']>(request: Request, expected: T): Promise<Extract<HostMessage, { type: T }>> {
+  /**
+   * Sends a request and waits for its answer for the request deadline plus `programMs`. An answer that does not come in time rejects, not
+   * refused, since the holder may have acted on the request, and a late answer is dropped.
+   */
+  #request<T extends HostMessage['type']>(request: Request, expected: T, programMs = 0): Promise<Extract<HostMessage, { type: T }>> {
     if (this.#closed !== null) {
       return Promise.reject(this.#closed);
     }
@@ -220,11 +229,28 @@ export class HolderClient {
     }
 
     const id = this.#nextId++;
+    const ms = this.#requestTimeoutMs + programMs;
 
     return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.#pending.delete(id);
+        reject(new HolderError(`The terminal holder did not answer ${request.type} within ${ms / 1000} seconds; it may have acted on it.`));
+      }, ms);
+
       this.#pending.set(id, {
-        resolve: (message) => (message.type === expected ? resolve(message as Extract<HostMessage, { type: T }>) : reject(new HolderError(`The terminal holder answered ${message.type} to ${request.type}.`))),
-        reject,
+        resolve: (message) => {
+          clearTimeout(timer);
+
+          if (message.type === expected) {
+            resolve(message as Extract<HostMessage, { type: T }>);
+          } else {
+            reject(new HolderError(`The terminal holder answered ${message.type} to ${request.type}.`));
+          }
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
       });
       this.#socket.write(encode({ ...request, id } as ClientMessage));
     });

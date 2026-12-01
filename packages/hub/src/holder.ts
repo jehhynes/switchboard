@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { closeSync, openSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { answers } from '@switchboard/core';
-import { HolderClient, LOG_FILE, PROTOCOL, holderLockAddress, killTree, parseHolderRecord, recordPath } from '@switchboard/holder';
+import { HolderClient, HolderError, LOG_FILE, PROTOCOL, holderLockAddress, killTree, parseHolderRecord, recordPath } from '@switchboard/holder';
 import type { ConnectOptions, HolderRecord, SessionEntry, SpawnRequest } from '@switchboard/holder';
 import { currentHolderBuild, reserveHolderBuild } from './holderInstall.js';
 
@@ -239,6 +239,11 @@ export class HolderLink {
     try {
       return await Promise.race([old.shutdown().then(() => 'accepted' as const), new Promise<'silent'>((done) => (timer = setTimeout(() => done('silent'), SHUTDOWN_ANSWER_MS)))]);
     } catch (error) {
+      // An answer that timed out or a lost connection is no refusal.
+      if (error instanceof HolderError && !error.refused) {
+        return 'silent';
+      }
+
       return { message: (error as Error).message, starting: (error as { starting?: string[] }).starting ?? [] };
     } finally {
       clearTimeout(timer);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HolderAccess, HolderLookup } from '@switchboard/claude';
 import type { Session } from '@switchboard/core';
+import { HolderError } from '@switchboard/holder';
 import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
 import { CodexTerminals, NO_FIRST_TURN, controlSocket, noCodexTerminal } from '../src/codexTerminal.js';
 
@@ -168,6 +169,40 @@ describe('Codex terminals in the holder', () => {
     t.lookup(null);
     t.failKill(null);
     await t.terminals.end('s1');
+    expect(t.terminals.unended('s1')).toBe(false);
+  });
+
+  it('keeps a start whose spawn answer was lost as possibly running until an end kills its terminal, so a late one is ended', async () => {
+    const t = setup();
+    const holder: HolderAccess = {
+      spawn: async () => {
+        throw new HolderError('The terminal holder did not answer spawn within 20 seconds; it may have acted on it.');
+      },
+      list: async () => t.entries.map((one) => ({ ...one })),
+      kill: async (session) => {
+        t.calls.push(`kill ${session}`);
+        t.entries.splice(0, t.entries.length, entry(session, true));
+        return 0;
+      },
+      screen: async () => ({ head: '', text: '' }),
+    };
+
+    t.lookup({ holder });
+    await expect(t.terminals.ensure('s1')).rejects.toThrow('may have acted on it');
+    expect(t.logs).toEqual(['session s1: the terminal holder did not confirm its Codex terminal\'s start, so it may run: The terminal holder did not answer spawn within 20 seconds; it may have acted on it.']);
+
+    // An end before the terminal shows finds none, and still counts it as possibly running.
+    await t.terminals.end('s1');
+    expect(t.terminals.unended('s1')).toBe(true);
+    t.entries.push(entry('s1'));
+    await t.terminals.end('s1');
+    expect(t.calls.filter((call) => call.startsWith('kill'))).toEqual(['kill s1']);
+    expect(t.terminals.unended('s1')).toBe(false);
+
+    holder.spawn = async () => {
+      throw new HolderError('Session s1 is already held.', true);
+    };
+    await expect(t.terminals.ensure('s1')).rejects.toThrow('Session s1 is already held.');
     expect(t.terminals.unended('s1')).toBe(false);
   });
 

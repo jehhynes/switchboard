@@ -679,6 +679,23 @@ describe('CodeModeRunner.observe', () => {
     expect(await runner().observe([session()])).toEqual({ error: 'The terminal holder closed the connection.' });
   });
 
+  it('reports a holder that does not answer the list as a failed read, not an end (PRD R94)', async () => {
+    holder.list = () => new Promise(() => undefined);
+
+    expect(await runner().observe([session()])).toEqual({ error: 'The terminal holder did not answer within 0.02 seconds.' });
+    expect(await runner().isBackground({ sessionId: 'sb-1', shortId: null })).toBe(false);
+    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'sb-1', pending: 'The terminal holder did not answer.' }]);
+  });
+
+  it('keeps a session waiting on its start prompt when the holder does not answer its screen read', async () => {
+    holder.entries = [entry('sb-1')];
+    holder.screen = () => new Promise(() => undefined);
+    marker(NATIVE, { event: 'SessionStart', source: 'startup', launch: LAUNCH });
+
+    expect(await runner().observe([session({ state: 'waiting', stateDetail: START_PROMPT })])).toMatchObject({ sessions: [{ state: 'waiting', detail: START_PROMPT }] });
+    expect(holder.killed).toEqual([]);
+  });
+
   it('names held sessions with no terminal attached and no input or output for the idle limit (PRD R95)', async () => {
     clock = CODE_MODE_IDLE_MS + 1_000;
     holder.entries = [
