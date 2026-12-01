@@ -154,7 +154,7 @@ Three changes to the events:
 - **Effects stay three.** `triage`, `start-session`, `stop-session`. A start effect carries the session ID and launch; the hub asks the session's provider to start it. No effect names a provider or an execution mode.
 - **Commands are parsed, not cast.** Each operator command has a schema; the route builds the domain event from parsed input.
 
-One scheduler function decides starts: slots (R38), one turn per ticket (R17), snooze (R49), blockers (R90), a provider's usage limit (R111). The same function yields the wait reasons a queued row shows, as today ([queue.ts](../packages/core/src/queue.ts)); it holds the provider as an opaque ID.
+One scheduler function decides starts: slots (R38), one turn per ticket (R17), snooze (R49), blockers (R90), a provider's usage limit (R111). The same function yields the wait reasons a queued row shows, as today ([starts.ts](../packages/core/src/starts.ts)); it holds the provider as an opaque ID.
 
 Playbook kinds stay two domain types, task and triage, as a discriminated union so a field valid for one kind cannot be set on the other ([playbook.ts:12](../packages/core/src/playbook.ts#L12) allows it today).
 
