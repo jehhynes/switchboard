@@ -422,7 +422,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
       const killed: number[] = [];
       const { state, link: holder } = restarting(old, { now: () => (clock += 15_000), sleep: async () => {}, killTree: async (pid) => (killed.push(pid), null) });
 
-      // Refused while b starts, then no answer within the 5 seconds a shutdown has, while the holder still holds b.
+      // Refused while b starts, then no answer within the client's deadline, while the holder still holds b.
       old.shutdown = async () => {
         old.shutdowns += 1;
 
@@ -430,38 +430,14 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
           throw new HolderError('The terminal holder is starting a session.', true, ['b']);
         }
 
-        await new Promise(() => undefined);
+        throw new HolderError('The terminal holder did not answer shutdown within 5 seconds; it may have acted on it.');
       };
 
       expect(await holder.restart()).toEqual({ live: ['b'] });
       expect(old.shutdowns).toBe(2);
       expect(killed).toEqual([]);
       expect(state.launched).toEqual([]);
-    }, 15_000);
-
-    it('ends the process tree of a holder that does not answer the first shutdown, so a hung holder can be replaced', async () => {
-      let clock = 0;
-      const old = fakeHolder('aaaaaaaaaaaaaaaa', 4242, 0);
-      const killed: number[] = [];
-      const { current, state, link: holder } = restarting(old, {
-        now: () => (clock += 1_000),
-        sleep: async () => {},
-        killTree: async (pid) => {
-          killed.push(pid);
-          state.held = false;
-          return null;
-        },
-      });
-
-      old.shutdown = async () => {
-        old.shutdowns += 1;
-        await new Promise(() => undefined);
-      };
-
-      expect(await holder.restart()).toMatchObject({ holder: current });
-      expect(old.shutdowns).toBe(1);
-      expect(killed).toEqual([4242]);
-    }, 15_000);
+    });
 
     it('takes a shutdown the client timed out as unanswered, not as a refusal, and ends the hung holder', async () => {
       let clock = 0;

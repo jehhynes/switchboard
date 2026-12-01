@@ -37,8 +37,6 @@ export type HolderFound = { holder: HolderConnection } | { gone: true } | { erro
 /** A restart's outcome: the holder of the installed build, the live sessions that kept the old one running, or why it failed. */
 export type HolderRestart = { holder: HolderConnection } | { live: string[] } | { error: string };
 
-/** How long a holder asked to exit may take to answer `shutdown`. */
-const SHUTDOWN_ANSWER_MS = 5_000;
 /** How long a restart asks again a holder that refused to exit: the holder gives a start 15 seconds (mechanics M169), and a margin. */
 const STARTING_WAIT_MS = 20_000;
 
@@ -232,12 +230,12 @@ export class HolderLink {
     return null;
   }
 
-  /** Asks the holder to exit: `accepted`, `silent` when it did not answer in time, or its refusal. */
+  /** Asks the holder to exit: `accepted`, `silent` when it did not answer within the client's request deadline, or its refusal. */
   async #shutdown(old: HolderConnection): Promise<'accepted' | 'silent' | { message: string; starting: string[] }> {
-    let timer: NodeJS.Timeout | undefined;
-
     try {
-      return await Promise.race([old.shutdown().then(() => 'accepted' as const), new Promise<'silent'>((done) => (timer = setTimeout(() => done('silent'), SHUTDOWN_ANSWER_MS)))]);
+      await old.shutdown();
+
+      return 'accepted';
     } catch (error) {
       // An answer that timed out or a lost connection is no refusal.
       if (error instanceof HolderError && !error.refused) {
@@ -245,8 +243,6 @@ export class HolderLink {
       }
 
       return { message: (error as Error).message, starting: (error as { starting?: string[] }).starting ?? [] };
-    } finally {
-      clearTimeout(timer);
     }
   }
 

@@ -344,7 +344,7 @@ function lastLines(screen: string, count = 5): string {
     .join('\n');
 }
 
-/** The holder calls the runner makes; `HolderClient` provides them. */
+/** The holder calls the runner makes; `HolderClient` provides them, each failing at its request deadline, so an unanswered call is a failed read, never a hang. */
 export interface HolderAccess {
   spawn(request: SpawnRequest): Promise<{ session: string; pid: number }>;
   list(): Promise<SessionEntry[]>;
@@ -372,8 +372,6 @@ export interface CodeModeRunnerDeps {
    * it no ID change is followed.
    */
   roster?(): Promise<Array<{ sessionId: string; pid?: number }> | { error: string }>;
-  /** How long one holder request may take before it counts as failed; 5 seconds by default. */
-  readTimeoutMs?: number;
   /** The environment a session's is built from; the hub's by default. */
   environment?: NodeJS.ProcessEnv;
   platform?: NodeJS.Platform;
@@ -437,16 +435,9 @@ function topmost(running: Array<{ pid: number; created: string }>, rows: Process
   return top ?? [...running].sort((a, b) => (a.created === b.created ? 0 : notAfter(a.created, b.created) ? -1 : 1))[0];
 }
 
-/** Waits for a holder request at most `ms`, so an unanswered one counts as failed. */
-function bounded<T>(request: Promise<T>, ms: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-
-  return Promise.race([request, new Promise<never>((_resolve, reject) => (timer = setTimeout(() => reject(new Error(`The terminal holder did not answer within ${ms / 1000} seconds.`)), ms)))]).finally(() => clearTimeout(timer));
-}
-
 /** Kills a session, returning what to add to a failure's message when that fails too, since Claude may still run. */
-async function end(holder: HolderAccess, session: string, ms: number): Promise<string> {
-  return bounded(holder.kill(session), ms).then(
+async function end(holder: HolderAccess, session: string): Promise<string> {
+  return holder.kill(session).then(
     () => '',
     (error: Error) => ` Ending it failed too: ${error.message}`,
   );
@@ -487,10 +478,6 @@ export function heldIdleSince(entry: Pick<SessionEntry, 'startedAt' | 'lastInput
 /** Code Mode sessions, held in the terminal holder (architecture.md § Code Mode sessions). */
 export class CodeModeRunner implements SessionRunner {
   constructor(private readonly deps: CodeModeRunnerDeps) {}
-
-  private readMs(): number {
-    return this.deps.readTimeoutMs ?? 5_000;
-  }
 
   private newId(): string {
     return this.deps.newId?.() ?? randomUUID();
@@ -614,7 +601,7 @@ export class CodeModeRunner implements SessionRunner {
       }
 
       if (this.deps.now() - startedAt >= CODE_MODE_START_MS) {
-        const ended = await end(holder, sessionId, this.readMs());
+        const ended = await end(holder, sessionId);
 
         return { error: `The session did not start within ${CODE_MODE_START_MS / 1000} seconds${unread === null ? '.' : `: ${unread}`}${ended}` };
       }
@@ -636,14 +623,14 @@ export class CodeModeRunner implements SessionRunner {
     let entry: SessionEntry | undefined;
 
     try {
-      entry = (await bounded(holder.list(), this.readMs())).find((one) => one.session === sessionId);
+      entry = (await holder.list()).find((one) => one.session === sessionId);
 
       // A program still starting has no screen yet.
       if (entry?.starting === true) {
         return null;
       }
 
-      screen = entry === undefined ? { head: '', text: '' } : await bounded(holder.screen(sessionId), this.readMs());
+      screen = entry === undefined ? { head: '', text: '' } : await holder.screen(sessionId);
     } catch (error) {
       return { unread: (error as Error).message };
     }
@@ -651,14 +638,14 @@ export class CodeModeRunner implements SessionRunner {
     const evidence = codeMode ? codeModeEvidence(screen.head) : null;
 
     if (evidence !== null && 'off' in evidence) {
-      return { error: `${evidence.off}${await end(holder, sessionId, this.readMs())}` };
+      return { error: `${evidence.off}${await end(holder, sessionId)}` };
     }
 
     if (entry === undefined || entry.exitedAt !== null) {
       const lines = lastLines(screen.text);
 
       if (entry !== undefined && /execvp\(3\) failed[\s\S]*No such file or directory/.test(lines)) {
-        return { error: failureOf(this.deps.claudePath(), { code: entry.exitCode, stdout: '', stderr: lines, missing: true, timedOut: false }, this.readMs(), { cwd: entry.cwd }) };
+        return { error: failureOf(this.deps.claudePath(), { code: entry.exitCode, stdout: '', stderr: lines, missing: true, timedOut: false }, 0, { cwd: entry.cwd }) };
       }
 
       return { error: `Claude exited with code ${String(entry?.exitCode ?? null)} before the session started${lines === '' ? '.' : `: ${lines}`}` };
@@ -673,7 +660,7 @@ export class CodeModeRunner implements SessionRunner {
     if (marked) {
       // The banner is drawn before the first hook runs; one more look covers output still on its way.
       if (markedAt !== null && this.deps.now() - markedAt >= POLL_MS) {
-        return { error: `Claude started the session without Code Mode: its output has no "${CODE_MODE_ON}" line.${await end(holder, sessionId, this.readMs())}` };
+        return { error: `Claude started the session without Code Mode: its output has no "${CODE_MODE_ON}" line.${await end(holder, sessionId)}` };
       }
 
       return { marked: true };
@@ -701,7 +688,7 @@ export class CodeModeRunner implements SessionRunner {
     let entries: SessionEntry[];
 
     try {
-      entries = await bounded(found.holder.list(), this.readMs());
+      entries = await found.holder.list();
     } catch (error) {
       return { error: (error as Error).message };
     }
@@ -744,7 +731,7 @@ export class CodeModeRunner implements SessionRunner {
       }
 
       if (marker !== undefined && session.stateDetail === START_PROMPT && session.withoutCodeMode !== true) {
-        const screen = await bounded(found.holder.screen(session.id), this.readMs()).catch(() => null);
+        const screen = await found.holder.screen(session.id).catch(() => null);
         const evidence = screen === null ? null : codeModeEvidence(screen.head);
 
         // A failed read is no evidence either way; the next observation looks again.
@@ -754,7 +741,7 @@ export class CodeModeRunner implements SessionRunner {
         }
 
         if (evidence === null || 'off' in evidence) {
-          const ended = await end(found.holder, session.id, this.readMs());
+          const ended = await end(found.holder, session.id);
 
           observed.push({ sessionId: session.id, state: 'failed', detail: `${evidence === null ? `Claude started the session without Code Mode: its output has no "${CODE_MODE_ON}" line.` : evidence.off}${ended}`, ...tree });
           continue;
@@ -822,7 +809,7 @@ export class CodeModeRunner implements SessionRunner {
     }
 
     try {
-      const entry = (await bounded(found.holder.list(), this.readMs())).find((one) => one.session === sessionId && one.exitedAt === null);
+      const entry = (await found.holder.list()).find((one) => one.session === sessionId && one.exitedAt === null);
 
       return { clients: entry?.clients ?? 0, lastInputAt: entry?.lastInputAt ?? null, lastOutputAt: entry?.lastOutputAt ?? null };
     } catch (error) {
@@ -839,7 +826,7 @@ export class CodeModeRunner implements SessionRunner {
     }
 
     try {
-      return (await bounded(found.holder.list(), this.readMs())).some((entry) => entry.session === target.sessionId && entry.exitedAt === null);
+      return (await found.holder.list()).some((entry) => entry.session === target.sessionId && entry.exitedAt === null);
     } catch {
       return false;
     }
@@ -937,7 +924,7 @@ export class CodeModeRunner implements SessionRunner {
           return 'error' in found ? { sessionId: session.id, pending: found.error } : { sessionId: session.id, failed: 'Switchboard stopped while the session was starting.' };
         }
 
-        const held = await bounded(found.holder.list(), this.readMs()).then((entries) => entries.some((one) => one.session === session.id), () => null);
+        const held = await found.holder.list().then((entries) => entries.some((one) => one.session === session.id), () => null);
 
         if (held === null) {
           return { sessionId: session.id, pending: 'The terminal holder did not answer.' };

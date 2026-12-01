@@ -266,6 +266,9 @@ describe('codeModeEvidence', () => {
   });
 });
 
+/** How the holder client fails a request at its deadline (`HolderClient`), which the runner relies on instead of a wait of its own. */
+const UNANSWERED = 'The terminal holder did not answer list within 5 seconds; it may have acted on it.';
+
 /** A holder whose answers the test sets; it fails on a call it was not set up for. */
 class FakeHolder implements HolderAccess {
   spawned: SpawnRequest[] = [];
@@ -372,7 +375,6 @@ function runner(extra: Partial<CodeModeRunnerDeps> = {}): CodeModeRunner {
     },
     newId: () => 'new-id',
     roster: () => Promise.resolve(roster),
-    readTimeoutMs: 20,
     environment: { PATH: 'C:/bin' },
     platform: 'linux',
     makeArtifactsDir: (dir) => made.push(dir),
@@ -515,10 +517,10 @@ describe('CodeModeRunner.start', () => {
     expect(holder.killed).toEqual(['sb-1']);
   });
 
-  it('counts a holder request that never answers as failed, and ends the process at the deadline', async () => {
-    holder.screen = () => new Promise(() => undefined);
+  it('counts a holder request the client gave up on at its deadline as failed, and ends the process at the start deadline', async () => {
+    holder.screen = () => Promise.reject(new HolderError(UNANSWERED));
 
-    expect(await runner().start(ACTION)).toEqual({ error: 'The session did not start within 60 seconds: The terminal holder did not answer within 0.02 seconds.' });
+    expect(await runner().start(ACTION)).toEqual({ error: `The session did not start within 60 seconds: ${UNANSWERED}` });
     expect(holder.killed).toEqual(['sb-1']);
   });
 
@@ -685,16 +687,16 @@ describe('CodeModeRunner.observe', () => {
   });
 
   it('reports a holder that does not answer the list as a failed read, not an end (PRD R94)', async () => {
-    holder.list = () => new Promise(() => undefined);
+    holder.list = () => Promise.reject(new HolderError(UNANSWERED));
 
-    expect(await runner().observe([session()])).toEqual({ error: 'The terminal holder did not answer within 0.02 seconds.' });
+    expect(await runner().observe([session()])).toEqual({ error: UNANSWERED });
     expect(await runner().isBackground({ sessionId: 'sb-1', shortId: null })).toBe(false);
     expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'sb-1', pending: 'The terminal holder did not answer.' }]);
   });
 
   it('keeps a session waiting on its start prompt when the holder does not answer its screen read', async () => {
     holder.entries = [entry('sb-1')];
-    holder.screen = () => new Promise(() => undefined);
+    holder.screen = () => Promise.reject(new HolderError(UNANSWERED));
     marker(NATIVE, { event: 'SessionStart', source: 'startup', launch: LAUNCH });
 
     expect(await runner().observe([session({ state: 'waiting', stateDetail: START_PROMPT })])).toMatchObject({ sessions: [{ state: 'waiting', detail: START_PROMPT }] });

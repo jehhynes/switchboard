@@ -41,7 +41,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     it("counts a work item's waiting questions for its list row, as the chip does, and sends the pages their list again when the count changes (PRD R103)", () => {
       let counter: ConversationService | null = null;
       const item2 = (status = 'running') => ({ status, sessions: [{ id: 's2' }] });
-      const context = setupSend(new FakeHeld(), undefined, {
+      const context = setupSend(new FakeHeld(), {
         pageList: () => [{ key: 'progress', title: 'In progress', glyph: '', empty: null, rows: [{ workItemId: 2, questions: counter!.waitingQuestions(item2()) } as never] }],
       });
       const { service, store, open, body } = context;
@@ -360,7 +360,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     it('dismisses an open question, tells the session with the next answer message, and ends the wait', async () => {
       const settledFor: string[] = [];
-      const context = setupSend(new FakeHeld(), undefined, { questionsSettled: (id) => settledFor.push(id) });
+      const context = setupSend(new FakeHeld(), { questionsSettled: (id) => settledFor.push(id) });
       const { service, store, open, body, view } = context;
 
       store.setPagePref('questionsLedgerSince', '1');

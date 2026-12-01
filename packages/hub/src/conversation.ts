@@ -277,8 +277,6 @@ export interface ConversationServiceDeps {
   input: HeldInput;
   hooks(): boolean;
   now(): number;
-  /** How long a typed message waits for the holder's answer; `HOLDER_ANSWER_MS` by default. */
-  holderAnswerMs?: number;
   /** Waits between screen reads while a message is typed; a timer by default. */
   sleep?(ms: number): Promise<void>;
   newId(): string;
@@ -3043,9 +3041,6 @@ const UNSENT_KEPT = 100;
 
 /** A slash command as `send` types it unescaped: `/name`, then arguments on the same line. */
 const SLASH_COMMAND = /^\/[\w:.-]+(?: [^\n]*)?$/;
-
-/** How long a typed message waits for the holder to answer a screen read or a write. */
-export const HOLDER_ANSWER_MS = 5_000;
 
 /** Why the page cannot talk to or change an earlier session of its work item, which it shows read-only (architecture.md § Web page). */
 export const EARLIER_SESSION = 'This is an earlier session of the work item, shown read-only.';

@@ -9,7 +9,6 @@ import type { ConversationServiceDeps } from './conversation.js';
 import type { ConversationAdapter, ConversationChanged, SendGuard, ResolveGuard } from './conversationAdapter.js';
 
 const SCREEN_AFTER_MS = 5_000;
-const HOLDER_ANSWER_MS = 5_000;
 const RESTARTED = 'Switchboard restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
 const RESTARTED_UNTYPED = 'Switchboard restarted before typing the message. Send it again.';
 /** How often, and how many times, a turn end waits for Claude Code to write the turn's last lines. */
@@ -280,7 +279,8 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
 
       input = new SessionInput(id, {
         snapshot: async () => {
-          const screen = await answered(this.deps.screen(id, 0), this.deps.holderAnswerMs);
+          // The holder client's request deadline bounds the read and the write, so a typed message never waits on the holder for ever.
+          const screen = await this.deps.screen(id, 0);
 
           if (screen === null) {
             throw new Error('The terminal holder is not connected.');
@@ -288,7 +288,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
 
           return { ...screen, keyAt: screen.keyAt ?? null };
         },
-        write: (data) => answered(this.deps.input.write(id, data), this.deps.holderAnswerMs),
+        write: (data) => this.deps.input.write(id, data),
         transcriptPath: () => transcriptOf(this.#readers.get(id), this.deps.projectsDir, this.deps.store.session(id)),
         check: () => this.#check(id, this.deps.store.session(id)?.launchId ?? null),
         reserve: () => this.deps.input.reserve(id, this.deps.store.session(id)?.launchId ?? null),
@@ -324,13 +324,6 @@ async function eachAtMost<T>(items: readonly T[], limit: number, run: (item: T) 
   }));
 
   if (failures.length > 0) throw failures[0];
-}
-
-/** The holder's answer, or a failure once it has not answered in `HOLDER_ANSWER_MS`, so a typed message never waits on it for ever. */
-function answered<T>(request: Promise<T>, ms = HOLDER_ANSWER_MS): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-
-  return Promise.race([request, new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('The terminal holder did not answer.')), ms)))]).finally(() => clearTimeout(timer));
 }
 
 /** The complete lines written to a file after `offset`, and the offset after the last of them; a file that shrank is read from its start. */

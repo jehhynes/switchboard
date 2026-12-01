@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import type { AddressInfo, Server } from 'node:net';
 import { join } from 'node:path';
-import { recordPath } from '@switchboard/holder';
+import { HolderError, recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findHeld, heldFromHolder, labelParts } from '../src/held.js';
@@ -40,8 +40,9 @@ function cli(reply: Reply | ((path: string, body: unknown) => Reply), entries: S
     shutdown: async () => {
       state.shutdowns++;
 
+      // As the holder client fails a request at its deadline.
       if (state.shutdownHangs) {
-        return new Promise<void>(() => undefined);
+        throw new HolderError('The terminal holder did not answer shutdown within 5 seconds; it may have acted on it.');
       }
 
       if (state.shutdownRefused) {
@@ -308,21 +309,13 @@ describe('hub.js holder (architecture.md § Visibility of held sessions)', () =>
     expect(await stuck.run('stop', '--all', '--yes')).toBe(3);
     expect(stuck.state.err).toBe('The terminal holder (pid 34000) did not exit and could not be ended: Access is denied.\n');
 
-    // A holder that stops answering `shutdown` is ended after 5 seconds rather than hang the command.
+    // A holder that stops answering `shutdown` is ended once the client's deadline passes rather than hang the command.
     const silent = cli('The Switchboard hub is not running', [], undefined, OLDER);
 
     silent.state.shutdownHangs = true;
-    vi.useFakeTimers();
-
-    try {
-      const running = silent.run('stop', '--all', '--yes');
-
-      await vi.advanceTimersByTimeAsync(5_000);
-      expect(await running).toBe(0);
-      expect(silent.state.killedTrees).toEqual([34000]);
-    } finally {
-      vi.useRealTimers();
-    }
+    silent.state.exitsOnShutdown = false;
+    expect(await silent.run('stop', '--all', '--yes')).toBe(0);
+    expect(silent.state.killedTrees).toEqual([34000]);
 
     const none = cli('The Switchboard hub is not running', null);
 

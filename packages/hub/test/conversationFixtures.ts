@@ -135,7 +135,7 @@ export class FakeHeld {
 /** Waits for typing to settle: each screen read replays it in xterm, which waits on a real timer, so the wait has no budget of its own below the test's. */
 export const settled = (check: () => void) => vi.waitFor(check, { timeout: 15_000 });
 
-export function setupSend(held = new FakeHeld(), holderAnswerMs?: number, extra: Partial<ConversationServiceDeps> = {}) {
+export function setupSend(held = new FakeHeld(), extra: Partial<ConversationServiceDeps> = {}) {
   const store = Store.open(':memory:');
   const view = world();
   let keys = 0;
@@ -155,7 +155,6 @@ export function setupSend(held = new FakeHeld(), holderAnswerMs?: number, extra:
       screen: async (session) => held.screen(session),
       input: held,
       hooks: () => hooks,
-      ...(holderAnswerMs === undefined ? {} : { holderAnswerMs }),
       now: () => held.clock,
       sleep: async (ms) => {
         held.clock += ms;

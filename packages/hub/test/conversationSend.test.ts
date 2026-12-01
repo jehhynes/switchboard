@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, Store } from '@switchboard/core';
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
+import { HolderError } from '@switchboard/holder';
 import { ConversationService, refusal, sessionView, typedText } from '../src/conversation.js';
 import type { ConversationServiceDeps } from '../src/conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '../src/conversationAdapter.js';
@@ -28,7 +29,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   it("logs one provider's failing reads once and its recovery, whatever another provider's reads do", async () => {
     let failing = true;
     const adapter = { supports: () => false, poll: async () => { if (failing) throw new Error('The connection to Codex closed.'); }, readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
-    const { service, logs } = setupSend(new FakeHeld(), undefined, { adapters: () => [adapter] });
+    const { service, logs } = setupSend(new FakeHeld(), { adapters: () => [adapter] });
     const read = (): string[] => logs.filter((line) => line.startsWith('sessions: '));
 
     await service.poll();
@@ -138,7 +139,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
   it('Send_TypedMessageAndSlashCommand_TypedUntagged', async () => {
     const settings = { briefReplies: true, expandReplies: false, diffLayout: 'auto' as const, diffWrap: 'auto' as const, messageTimes: false };
-    const { service, held, open, body, store } = setupSend(new FakeHeld(), undefined, { viewSettings: () => settings });
+    const { service, held, open, body, store } = setupSend(new FakeHeld(), { viewSettings: () => settings });
     const mine = open(2);
 
     expect(mine.frames[0]).toMatchObject({ type: 'hello', settings: { briefReplies: true } });
@@ -299,25 +300,25 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(store.conversation('s2', null, 10).items).toHaveLength(1);
   });
 
-  it('fails a message whose screen read or write the holder does not answer, releasing its reservation', async () => {
+  it('fails a message whose screen read or write the holder client gave up on at its deadline, releasing its reservation', async () => {
     const held = new FakeHeld();
-    const { service, open, body, view, store, logs } = setupSend(held, 50);
+    const { service, open, body, view, store, logs } = setupSend(held);
     const { key } = open(2);
     const write = held.write.bind(held);
 
-    // The paste is never answered, and the input box does not hold it, so it counts as sent; its transcript line places it if it lands.
-    held.write = () => new Promise(() => undefined);
+    // The paste's answer did not come, and the input box does not hold it, so it counts as sent; its transcript line places it if it lands.
+    held.write = () => Promise.reject(new HolderError('The terminal holder did not answer write within 5 seconds; it may have acted on it.'));
     service.send(body(key));
     await settled(() => expect(store.message('m-1')?.delivery).toBe('sent'));
     expect(store.message('m-1')?.error).toBeNull();
     expect(held.released).toBe(1);
 
-    // A screen read that is never answered: nothing was typed.
+    // A screen read that was not answered: nothing was typed.
     held.write = write;
-    held.screen = () => new Promise(() => undefined);
+    held.screen = () => Promise.reject(new HolderError('The terminal holder did not answer snapshot within 5 seconds; it may have acted on it.'));
     service.send(body(key, { opId: 'op-2' }));
     await settled(() => expect(store.message('m-2')).toBeNull());
-    expect(logs).toContain('session s2: message m-2 not-sent: The terminal holder did not answer.');
+    expect(logs).toContain('session s2: message m-2 not-sent: The terminal holder did not answer snapshot within 5 seconds; it may have acted on it.');
   });
 
   it('keeps a queue that holds a message after its session leaves the live list, so a second message waits behind the first', async () => {
@@ -506,7 +507,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       cannotSend: () => null,
       close: () => undefined,
     } as unknown as ConversationAdapter;
-    const { store, make, scopes, view } = setupSend(new FakeHeld(), undefined, { adapters: () => [adapter] });
+    const { store, make, scopes, view } = setupSend(new FakeHeld(), { adapters: () => [adapter] });
     const typed = { sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null, pastedAt: NOW, launch: 'launch-1' };
 
     store.updateSession('s2', { codeMode: false });

@@ -9,16 +9,6 @@ const USAGE = 'Usage:\n  holder list\n  holder stop <Switchboard session ID, Cla
 /** How long `stop --all` waits for the holder to exit after `shutdown` before it ends its process tree. */
 const HOLDER_EXIT_MS = 10_000;
 const POLL_MS = 100;
-/** How long the CLI waits for the holder to answer `list` or `shutdown`, and `kill`, which ends a process tree, so a holder that stopped answering fails the command rather than hang it. */
-const HOLDER_ANSWER_MS = 5_000;
-const HOLDER_KILL_MS = 20_000;
-
-/** The holder's answer, or a failure once it has not answered in `ms`. */
-function answered<T>(request: Promise<T>, ms: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-
-  return Promise.race([request, new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('The terminal holder did not answer.')), ms)))]).finally(() => clearTimeout(timer));
-}
 
 /** The holder's `welcome`: who answers, and what it serves. */
 export interface HolderIdentity {
@@ -28,7 +18,10 @@ export interface HolderIdentity {
   features?: string[];
 }
 
-/** The holder calls the CLI makes while the hub is down; `list` and `kill` are the same in every protocol. */
+/**
+ * The holder calls the CLI makes while the hub is down; `list` and `kill` are the same in every protocol. Each fails at the holder client's
+ * request deadline, so a holder that stopped answering fails the command rather than hang it.
+ */
 export interface HolderControl {
   readonly welcome: HolderIdentity;
   list(): Promise<SessionEntry[]>;
@@ -176,7 +169,7 @@ export async function runHolder(argv: readonly string[], deps: HolderCliDeps): P
   }
 
   try {
-    const held = (await answered(holder.list(), HOLDER_ANSWER_MS)).map(heldFromHolder);
+    const held = (await holder.list()).map(heldFromHolder);
 
     if (command === 'list') {
       const installed = deps.installed();
@@ -197,7 +190,7 @@ export async function runHolder(argv: readonly string[], deps: HolderCliDeps): P
       return 3;
     }
 
-    await answered(holder.kill(found.session), HOLDER_KILL_MS);
+    await holder.kill(found.session);
     deps.out(`Stopped held session ${found.session}.\n`);
     return 0;
   } catch (error) {
@@ -231,7 +224,7 @@ async function stopAll(confirmed: boolean, deps: HolderCliDeps): Promise<number>
   }
 
   try {
-    const held = hub ? (reply.body as { sessions: HeldSession[] }).sessions : (await answered(holder.list(), HOLDER_ANSWER_MS)).map(heldFromHolder);
+    const held = hub ? (reply.body as { sessions: HeldSession[] }).sessions : (await holder.list()).map(heldFromHolder);
     const live = held.filter((one) => one.exitedAt === null);
 
     const told = hub ? (reply.body as { installed?: string | null }).installed : undefined;
@@ -245,7 +238,7 @@ async function stopAll(confirmed: boolean, deps: HolderCliDeps): Promise<number>
     }
 
     for (const one of live) {
-      const stopped = hub ? await deps.post('/holder/stop', { id: one.session }) : await answered(holder.kill(one.session), HOLDER_KILL_MS).then(() => null, (error: Error) => error.message);
+      const stopped = hub ? await deps.post('/holder/stop', { id: one.session }) : await holder.kill(one.session).then(() => null, (error: Error) => error.message);
 
       if (typeof stopped === 'string') {
         deps.err(`Held session ${one.session} did not stop: ${stopped}\n`);
@@ -258,7 +251,7 @@ async function stopAll(confirmed: boolean, deps: HolderCliDeps): Promise<number>
 
     // A session that did not stop makes the holder refuse to exit, and one that stopped answering never does; ending its process tree ends
     // its sessions too.
-    await answered(holder.shutdown(), HOLDER_ANSWER_MS).catch(() => undefined);
+    await holder.shutdown().catch(() => undefined);
     holder.close();
 
     const pid = holder.welcome.pid;
