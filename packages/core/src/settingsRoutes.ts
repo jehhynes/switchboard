@@ -1,10 +1,11 @@
 // The Settings editor's routes (PRD R54): reading, checking and saving settings.json from this computer's web page (architecture.md § Settings).
 import { PAGE_COMMAND_PATH } from './route.js';
-import type { ProviderField, ProviderSettings } from './provider.js';
+import type { Field } from './field.js';
+import type { ProviderSettings } from './provider.js';
 import type { Route } from './route.js';
 import type { Schema } from './schema.js';
 
-export type { ProviderField, ProviderSettings };
+export type { Field, ProviderSettings };
 
 /** A JSON value as settings.json holds it. */
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -18,18 +19,6 @@ export interface SettingsFile {
   error: string | null;
 }
 
-/** A source setting the editor draws, as plugin.ts's `SourceField` describes it. */
-export interface PluginField {
-  key: string;
-  label: string;
-  type: 'text' | 'integer' | 'boolean' | 'list';
-  help?: string;
-  default?: string | number | boolean | readonly string[];
-  hint?: string;
-  placeholder?: string;
-  advanced?: boolean;
-}
-
 /** What `page-settings-read` answers. */
 export interface EditorConfig {
   settings: SettingsFile;
@@ -41,7 +30,7 @@ export interface EditorConfig {
   templateVariables: readonly string[];
   sourceKinds: readonly string[];
   sourceLabels?: Readonly<Record<string, string>>;
-  sourceFields?: Readonly<Record<string, readonly PluginField[]>>;
+  sourceFields?: Readonly<Record<string, readonly Field[]>>;
   inUse: Readonly<Record<string, number>>;
   enabled: Readonly<Record<string, boolean>>;
   configDir: string;
@@ -81,25 +70,21 @@ export function clone<T extends Json | undefined>(value: T): T {
   return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
 }
 
-const PROVIDER_FIELD_TYPES = ['text', 'path', 'select', 'boolean'];
-const PROVIDER_FIELD_PLACES = ['card', 'programs', 'experiments'];
+/** The field types the editor draws: all but `map`. */
+const DRAWN_TYPES = ['text', 'integer', 'boolean', 'list', 'path', 'select'];
 
-/** A provider's settings as the hub sent them; a field the editor cannot draw is left out. */
+/** The declared fields as the hub sent them, leaving out one the editor cannot draw, such as a map. */
+function drawnFields(value: unknown): Field[] {
+  return Array.isArray(value) ? value.filter((field): field is Field => isObject(field) && typeof field['key'] === 'string' && typeof field['label'] === 'string' && DRAWN_TYPES.includes(String(field['type']))) : [];
+}
+
+/** A provider's settings as the hub sent them. */
 function providerSettings(value: unknown): ProviderSettings {
   const entry = isObject(value) ? value : {};
   const launch = isObject(entry['launch']) ? entry['launch'] : {};
-  const fields = Array.isArray(entry['fields']) ? entry['fields'] : [];
 
   return {
-    fields: fields.filter(
-      (field): field is ProviderField & JsonObject =>
-        isObject(field) &&
-        typeof field['key'] === 'string' &&
-        typeof field['label'] === 'string' &&
-        PROVIDER_FIELD_TYPES.includes(String(field['type'])) &&
-        PROVIDER_FIELD_PLACES.includes(String(field['place'])) &&
-        (typeof field['default'] === 'string' || typeof field['default'] === 'boolean'),
-    ),
+    fields: drawnFields(entry['fields']),
     permissionModes: strings(entry['permissionModes']),
     launch: { permissionMode: text(launch['permissionMode']) ?? '', model: text(launch['model']) ?? '' },
   };
@@ -118,8 +103,7 @@ export function parseConfig(body: Record<string, unknown>): EditorConfig {
     templateVariables: strings(body['templateVariables']),
     sourceKinds: strings(body['sourceKinds']),
     sourceLabels: record(body['sourceLabels'], (entry) => typeof entry === 'string' ? entry : ''),
-    // A field of a type the editor does not draw, such as a map, is left out.
-    sourceFields: record(body['sourceFields'], (entry) => Array.isArray(entry) ? entry.filter((field): field is PluginField => isObject(field) && typeof field['key'] === 'string' && typeof field['label'] === 'string' && ['text', 'integer', 'boolean', 'list'].includes(String(field['type']))) : []),
+    sourceFields: record(body['sourceFields'], drawnFields),
     inUse: record(body['inUse'], (entry) => (typeof entry === 'number' ? entry : 0)),
     enabled: record(body['enabled'], (entry) => entry === true),
     configDir: text(body['configDir']) ?? '',

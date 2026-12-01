@@ -733,7 +733,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         codexPermissionModes: [...(runtime.providers.get('codex')?.settings.permissionModes ?? [])],
         providers: runtime.providers.all().map(([id]) => id),
         providerLabels: Object.fromEntries(runtime.providers.all().map(([id, { label }]) => [id, label])),
-        providerSettings: Object.fromEntries(runtime.providers.all().map(([id, { settings }]) => [id, settings])),
+        // Each field's `place`, for a page opened before Settings placed provider fields itself; until Z0.
+        providerSettings: Object.fromEntries(runtime.providers.all().map(([id, { settings }]) => [id, { ...settings, fields: settings.fields.map((field) => ({ ...field, place: field.advanced !== true ? 'card' : field.type === 'path' ? 'programs' : 'experiments' })) }])),
         templateVariables: [...TEMPLATE_VARIABLES],
         sourceKinds: plugins.current.all().map((plugin) => plugin.kind),
         sourceLabels: Object.fromEntries(plugins.current.all().map((plugin) => [plugin.kind, plugin.label])),

@@ -6,8 +6,7 @@
         "label": "Model",
         "type": "text",
         "default": "",
-        "hint": "Claude's default",
-        "place": "card"
+        "hint": "Claude's default"
       },
       {
         "key": "permissionMode",
@@ -21,8 +20,7 @@
           "manual",
           "dontAsk",
           "plan"
-        ],
-        "place": "card"
+        ]
       },
       {
         "key": "claudePath",
@@ -30,7 +28,7 @@
         "type": "path",
         "help": "Its full path, when Switchboard’s PATH does not include it.",
         "default": "claude",
-        "place": "programs"
+        "advanced": true
       },
       {
         "key": "codeMode",
@@ -38,7 +36,7 @@
         "type": "boolean",
         "help": "New Claude sessions use Claude Code’s Code Mode, with your subscription sign-in rather than your Claude settings’ gateway. Sessions already started keep their mode.",
         "default": false,
-        "place": "experiments"
+        "advanced": true
       }
     ],
     "permissionModes": [
@@ -62,15 +60,14 @@
         "type": "path",
         "help": "Its full path, when Switchboard’s PATH does not include it, as for a Codex installed through nvm.",
         "default": "codex",
-        "place": "programs"
+        "advanced": true
       },
       {
         "key": "codex.model",
         "label": "Model",
         "type": "text",
         "default": "",
-        "hint": "Codex's default",
-        "place": "card"
+        "hint": "Codex's default"
       },
       {
         "key": "codex.permissionMode",
@@ -83,8 +80,7 @@
           "plan",
           "dontAsk",
           "bypassPermissions"
-        ],
-        "place": "card"
+        ]
       }
     ],
     "permissionModes": [

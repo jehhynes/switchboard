@@ -1,0 +1,22 @@
+/**
+ * A setting a source kind or provider declares: checked by its type, and drawn by Settings as a field, but for a `map` of strings by key, such
+ * as GitHub's `labels`, which only settings.json sets. Settings chooses the page and section a field goes on.
+ */
+export interface Field {
+  /** Its key under its owner's section, with `.` for a nested key, such as `project.owner` or `codex.permissionMode`. */
+  key: string;
+  label: string;
+  /** `path` is text that cannot be empty, such as an executable. */
+  type: 'text' | 'integer' | 'boolean' | 'list' | 'map' | 'path' | 'select';
+  help?: string;
+  /** The value when the key is unset: shown as `Default: <value>` in an empty field, a checkbox's state, or a list's lines. */
+  default?: string | number | boolean | readonly string[];
+  /** Shown in an empty field in place of the default, such as `e.g. owner/name`. */
+  hint?: string;
+  /** The older form of `default` and `hint` together: shown as written in an empty field, and `true` checks a checkbox. */
+  placeholder?: string;
+  /** A select's choices. */
+  options?: readonly string[];
+  /** Rarely changed: Settings draws it apart from the owner's everyday fields. */
+  advanced?: boolean;
+}

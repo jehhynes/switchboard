@@ -587,9 +587,15 @@ describe('createHubApp', () => {
     const declared = JSON.parse(readFileSync(join(import.meta.dirname, '../../web/test/fixtures/sourceFields.json'), 'utf8')) as Record<string, unknown>;
     expect(read.sourceFields).toEqual({ ...declared, forum: [{ key: 'userId', label: 'User ID', type: 'text' }] });
     expect(Object.keys(declared)).toEqual(['github', 'zoho']);
-    // So are Claude's and Codex's settings; a page opened before the page drew them reads the modes as it did.
-    const providers = JSON.parse(readFileSync(join(import.meta.dirname, '../../web/test/fixtures/providerSettings.json'), 'utf8')) as Record<string, { permissionModes: string[] }>;
-    expect(read.providerSettings).toEqual(providers);
+    // So are Claude's and Codex's settings; a page opened before the page drew them reads the modes as it did, and one opened before it
+    // placed their fields reads each field's place.
+    const providers = JSON.parse(readFileSync(join(import.meta.dirname, '../../web/test/fixtures/providerSettings.json'), 'utf8')) as Record<string, { fields: Array<Record<string, unknown>> }>;
+    const sent = read.providerSettings as Record<string, { fields: Array<Record<string, unknown>> }>;
+    expect(Object.fromEntries(Object.entries(sent).map(([id, settings]) => [id, { ...settings, fields: settings.fields.map(({ place: _, ...field }) => field) }]))).toEqual(providers);
+    expect(Object.fromEntries(Object.entries(sent).map(([id, { fields }]) => [id, Object.fromEntries(fields.map((field) => [field.key, field['place']]))]))).toEqual({
+      claude: { model: 'card', permissionMode: 'card', claudePath: 'programs', codeMode: 'experiments' },
+      codex: { codexPath: 'programs', 'codex.model': 'card', 'codex.permissionMode': 'card' },
+    });
     expect(read.permissionModes).toEqual(['acceptEdits', 'auto', 'bypassPermissions', 'manual', 'dontAsk', 'plan']);
     expect(read.codexPermissionModes).toEqual(['auto', 'plan', 'dontAsk', 'bypassPermissions']);
     expect((app.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'forum', kind: 'forum', label: 'Forum forum', icon: { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' }, enabled: false }]);

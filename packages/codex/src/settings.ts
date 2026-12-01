@@ -15,9 +15,9 @@ const SANDBOX_HELP = 'On Windows, commands in Codex’s sandbox cannot read your
 /** Codex's settings in settings.json's `sessions` object: its program path, and its session defaults under `sessions.codex`. */
 export const CODEX_SETTINGS: ProviderSettings = {
   fields: [
-    { key: 'codexPath', label: 'Codex path', type: 'path', help: 'Its full path, when Switchboard’s PATH does not include it, as for a Codex installed through nvm.', default: 'codex', place: 'programs' },
-    { key: 'codex.model', label: 'Model', type: 'text', default: '', hint: "Codex's default", place: 'card' },
-    { key: 'codex.permissionMode', label: 'Permission mode', type: 'select', help: SANDBOX_HELP, default: 'auto', options: CODEX_PERMISSION_MODES, place: 'card' },
+    { key: 'codexPath', label: 'Codex path', type: 'path', help: 'Its full path, when Switchboard’s PATH does not include it, as for a Codex installed through nvm.', default: 'codex', advanced: true },
+    { key: 'codex.model', label: 'Model', type: 'text', default: '', hint: "Codex's default" },
+    { key: 'codex.permissionMode', label: 'Permission mode', type: 'select', help: SANDBOX_HELP, default: 'auto', options: CODEX_PERMISSION_MODES },
   ],
   permissionModes: CODEX_PERMISSION_MODES,
   launch: { permissionMode: 'codex.permissionMode', model: 'codex.model' },

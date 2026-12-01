@@ -27,12 +27,14 @@ const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
 
 describe('the Settings model (settingsModel.ts)', () => {
   it('draws each provider the hub offers from its declared settings: its Sessions card, its Advanced fields, and a playbook’s mode and model', () => {
+    // Settings places the fields: an advanced path under Programs, another advanced field under Experiments, the rest on the provider's card.
     const acme = {
       fields: [
-        { key: 'acme.model', label: 'Model', type: 'text', default: '', hint: 'Acme’s default', place: 'card' },
-        { key: 'acme.mode', label: 'Permission mode', type: 'select', help: 'How Acme acts.', default: 'careful', options: ['careful', 'bold'], place: 'card' },
-        { key: 'acmePath', label: 'Acme path', type: 'path', default: 'acme', place: 'programs' },
-        { key: 'acme.fast', label: 'Fast Acme', type: 'boolean', default: true, place: 'experiments' },
+        { key: 'acme.model', label: 'Model', type: 'text', default: '', hint: 'Acme’s default' },
+        { key: 'acme.mode', label: 'Permission mode', type: 'select', help: 'How Acme acts.', default: 'careful', options: ['careful', 'bold'] },
+        { key: 'acmePath', label: 'Acme path', type: 'path', default: 'acme', advanced: true },
+        { key: 'acme.fast', label: 'Fast Acme', type: 'boolean', default: true, advanced: true },
+        { key: 'acme.retries', label: 'Retries', type: 'integer', default: 3 },
       ],
       permissionModes: ['careful', 'bold'],
       launch: { permissionMode: 'acme.mode', model: 'acme.model' },
@@ -48,6 +50,7 @@ describe('the Settings model (settingsModel.ts)', () => {
       fields: [
         { path: 'sessions.acme.model', label: 'Model', kind: 'text', help: '', hint: 'Acme’s default' },
         { path: 'sessions.acme.mode', label: 'Permission mode', kind: 'select', help: 'How Acme acts.', placeholder: 'careful', options: modes },
+        { path: 'sessions.acme.retries', label: 'Retries', kind: 'integer', help: '', placeholder: '3' },
       ],
     });
     const [experiments, programs] = pageSections(state, 'advanced');
@@ -69,13 +72,16 @@ describe('the Settings model (settingsModel.ts)', () => {
   it('uses a plugin’s declared label and typed fields, skipping malformed descriptions', () => {
     const state = new EditorState(parseConfig(config({ sources: { helpdesk: { kind: 'forum' } } }, {
       sourceLabels: { forum: 'Community' },
-      sourceFields: { forum: [null, { key: 'bad', label: 'Bad', type: 'object' }, { key: 'userId', label: 'User', type: 'text', help: 'Your ID' }, { key: 'limit', label: 'Limit', type: 'integer', placeholder: '20', advanced: true }, { key: 'enabled', label: 'Enabled', type: 'boolean', placeholder: 'true' }, { key: 'names', label: 'Names', type: 'list' }] },
+      sourceFields: { forum: [null, { key: 'bad', label: 'Bad', type: 'object' }, { key: 'userId', label: 'User', type: 'text', help: 'Your ID' }, { key: 'limit', label: 'Limit', type: 'integer', placeholder: '20', advanced: true }, { key: 'enabled', label: 'Enabled', type: 'boolean', placeholder: 'true' }, { key: 'names', label: 'Names', type: 'list' }, { key: 'bin', label: 'Program', type: 'path', default: 'forum' }, { key: 'mode', label: 'Mode', type: 'select', default: 'quiet', options: ['quiet', 'loud'] }] },
     })));
     expect(sourceTitle(state, 'helpdesk')).toBe('helpdesk (Community)');
     const sections = sourceFields(state, 'helpdesk');
     expect(sections.map(section => section.heading)).toEqual(['Connection', 'Work', 'Advanced']);
-    expect(sections[0]!.fields.map(field => [field.path, field.kind])).toEqual([['sources.helpdesk.userId', 'text'], ['sources.helpdesk.enabled', 'boolean'], ['sources.helpdesk.names', 'list']]);
+    expect(sections[0]!.fields.map(field => [field.path, field.kind])).toEqual([['sources.helpdesk.userId', 'text'], ['sources.helpdesk.enabled', 'boolean'], ['sources.helpdesk.names', 'list'], ['sources.helpdesk.bin', 'text'], ['sources.helpdesk.mode', 'select']]);
     expect(sections[0]!.fields[1]!.fallback).toBe(true);
+    // A plugin's path and select draw as a provider's do.
+    expect(sections[0]!.fields[3]).toMatchObject({ placeholder: 'forum' });
+    expect(sections[0]!.fields[4]).toMatchObject({ placeholder: 'quiet', options: [{ value: 'quiet', label: 'quiet' }, { value: 'loud', label: 'loud' }] });
     // Advanced holds the rarely changed kind, then the plugin's advanced fields.
     expect(sections[2]!.fields.map(field => field.path)).toEqual(['sources.helpdesk.kind', 'sources.helpdesk.limit']);
     expect(sections[2]!.fields[1]).toMatchObject({ path: 'sources.helpdesk.limit', kind: 'integer', placeholder: '20' });

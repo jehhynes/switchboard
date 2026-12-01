@@ -1,5 +1,6 @@
 import { ADHOC_SOURCE } from './flow.js';
-import type { ProviderDeclarations, ProviderField } from './provider.js';
+import type { Field } from './field.js';
+import type { ProviderDeclarations } from './provider.js';
 import { SCHEDULE_SOURCE } from './schedule.js';
 
 /** A permission mode a provider declares (`ProviderSettings.permissionModes`). */
@@ -576,7 +577,7 @@ function parseSessions(read: Reader, sessionsIn: Json, providers: ProviderDeclar
 }
 
 /** A provider's setting, checked by its declared type. */
-function providerSetting(read: Reader, section: Json, key: string, path: string, field: ProviderField): string | boolean {
+function providerSetting(read: Reader, section: Json, key: string, path: string, field: Field): string | boolean {
   const text = typeof field.default === 'string' ? field.default : '';
 
   switch (field.type) {

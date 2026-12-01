@@ -1,5 +1,5 @@
 import { isAbsolute } from 'node:path';
-import type { SourceField, SourceIdentity } from '@switchboard/core';
+import type { Field, SourceIdentity } from '@switchboard/core';
 
 export interface GithubConfig {
   ghPath: string;
@@ -30,7 +30,7 @@ const REPO = /^[\w.-]+\/[\w.-]+$/;
 export type ConfigResult = { config: GithubConfig } | { error: string; key: string };
 
 /** A GitHub source's settings, in the order the Settings editor shows them. */
-export const GITHUB_FIELDS: readonly SourceField[] = [
+export const GITHUB_FIELDS: readonly Field[] = [
   { key: 'repo', label: 'Repository', type: 'text', hint: 'e.g. owner/name' },
   { key: 'labels', label: 'Labels', type: 'map' },
   { key: 'logins', label: 'Logins', type: 'list', help: 'One per line. Your GitHub logins: comments and commits by them are yours, and with Require assignee on, an issue assigned to any of them is yours.' },

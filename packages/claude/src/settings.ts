@@ -6,16 +6,16 @@ export const PERMISSION_MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'ma
 /** Claude's settings in settings.json's `sessions` object, which keeps their keys from before Codex had its own. */
 export const CLAUDE_SETTINGS: ProviderSettings = {
   fields: [
-    { key: 'model', label: 'Model', type: 'text', default: '', hint: "Claude's default", place: 'card' },
-    { key: 'permissionMode', label: 'Permission mode', type: 'select', default: 'auto', options: PERMISSION_MODES, place: 'card' },
-    { key: 'claudePath', label: 'Claude Code path', type: 'path', help: 'Its full path, when Switchboard’s PATH does not include it.', default: 'claude', place: 'programs' },
+    { key: 'model', label: 'Model', type: 'text', default: '', hint: "Claude's default" },
+    { key: 'permissionMode', label: 'Permission mode', type: 'select', default: 'auto', options: PERMISSION_MODES },
+    { key: 'claudePath', label: 'Claude Code path', type: 'path', help: 'Its full path, when Switchboard’s PATH does not include it.', default: 'claude', advanced: true },
     {
       key: 'codeMode',
       label: 'Code Mode',
       type: 'boolean',
       help: 'New Claude sessions use Claude Code’s Code Mode, with your subscription sign-in rather than your Claude settings’ gateway. Sessions already started keep their mode.',
       default: false,
-      place: 'experiments',
+      advanced: true,
     },
   ],
   permissionModes: PERMISSION_MODES,

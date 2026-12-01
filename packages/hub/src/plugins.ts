@@ -40,7 +40,7 @@ function parsePlugin(value: unknown): Result<SourcePlugin> {
   }
 
   if (plugin.fields !== undefined && (!Array.isArray(plugin.fields) || !plugin.fields.every(isField))) {
-    return { error: 'its fields must each have a key, a label, a type of text, integer, boolean, list or map, and optional string help, hint and placeholder, a default of the field\'s type and boolean advanced.' };
+    return { error: 'its fields must each have a key, a label, a type of text, integer, boolean, list, map, path or select, and optional string help, hint and placeholder, a default of the field\'s type, boolean advanced, and for a select its options as strings.' };
   }
 
   return { value: plugin as SourcePlugin };
@@ -59,12 +59,14 @@ function isIcon(value: unknown): boolean {
     (icon['fillRule'] === undefined || icon['fillRule'] === 'nonzero' || icon['fillRule'] === 'evenodd');
 }
 
-const FIELD_TYPES = new Set(['text', 'integer', 'boolean', 'list', 'map']);
+const FIELD_TYPES = new Set(['text', 'integer', 'boolean', 'list', 'map', 'path', 'select']);
 
 /** Whether `value` can be a field's default: text for a text field, a whole number for an integer, and so on; a map has none. */
 function isDefault(type: unknown, value: unknown): boolean {
   switch (type) {
     case 'text':
+    case 'path':
+    case 'select':
       return typeof value === 'string';
     case 'integer':
       return Number.isInteger(value);
@@ -89,7 +91,8 @@ function isField(value: unknown): boolean {
     FIELD_TYPES.has(field['type'] as string) &&
     ['help', 'hint', 'placeholder'].every((key) => field[key] === undefined || typeof field[key] === 'string') &&
     (field['default'] === undefined || isDefault(field['type'], field['default'])) &&
-    (field['advanced'] === undefined || typeof field['advanced'] === 'boolean')
+    (field['advanced'] === undefined || typeof field['advanced'] === 'boolean') &&
+    (field['type'] !== 'select' || (Array.isArray(field['options']) && field['options'].every((option) => typeof option === 'string')))
   );
 }
 

@@ -41,10 +41,10 @@ export const STUB_PROVIDERS: ProviderDeclarations = [
       view: stubView,
       settings: {
         fields: [
-          { key: 'acmePath', label: 'Acme path', type: 'path', default: 'acme', place: 'programs' },
-          { key: 'acme.mode', label: 'Mode', type: 'select', default: 'careful', options: ['careful', 'bold'], place: 'card' },
-          { key: 'acme.fast', label: 'Fast', type: 'boolean', default: false, place: 'experiments' },
-          { key: 'acme.model', label: 'Model', type: 'text', default: '', place: 'card' },
+          { key: 'acmePath', label: 'Acme path', type: 'path', default: 'acme', advanced: true },
+          { key: 'acme.mode', label: 'Mode', type: 'select', default: 'careful', options: ['careful', 'bold'] },
+          { key: 'acme.fast', label: 'Fast', type: 'boolean', default: false, advanced: true },
+          { key: 'acme.model', label: 'Model', type: 'text', default: '' },
         ],
         permissionModes: ['careful', 'bold'],
         launch: { permissionMode: 'acme.mode', model: 'acme.model' },
@@ -58,7 +58,7 @@ export const STUB_PROVIDERS: ProviderDeclarations = [
       icon: '',
       ownsModel: (model) => model.startsWith('beta-'),
       view: stubView,
-      settings: { fields: [{ key: 'betaMode', label: 'Mode', type: 'select', default: 'careful', options: ['careful'], place: 'card' }], permissionModes: ['careful'], launch: { permissionMode: 'betaMode', model: 'betaModel' } },
+      settings: { fields: [{ key: 'betaMode', label: 'Mode', type: 'select', default: 'careful', options: ['careful'] }], permissionModes: ['careful'], launch: { permissionMode: 'betaMode', model: 'betaModel' } },
     },
   ],
 ];

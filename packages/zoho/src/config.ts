@@ -1,4 +1,4 @@
-import type { SourceField } from '@switchboard/core';
+import type { Field } from '@switchboard/core';
 
 export interface ZohoConfig {
   /** Prints a Desk access token on stdout, such as a runner script. Switchboard never reads the credentials. */
@@ -27,7 +27,7 @@ export interface ZohoConfig {
 export type ConfigResult = { config: ZohoConfig } | { error: string; key: string };
 
 /** A Zoho Desk source's settings, in the order the Settings editor shows them. */
-export const ZOHO_FIELDS: readonly SourceField[] = [
+export const ZOHO_FIELDS: readonly Field[] = [
   { key: 'orgId', label: 'Organization ID', type: 'text' },
   { key: 'agentId', label: 'Agent ID', type: 'text', help: 'Your Zoho agent ID.' },
   { key: 'tokenCommand', label: 'Token command', type: 'text', help: 'Prints a Desk access token. Runs in Git Bash.' },

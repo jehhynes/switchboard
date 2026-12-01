@@ -1,4 +1,5 @@
 import type { ClassifyInput, ClassifyResult } from './classifier.js';
+import type { Field } from './field.js';
 import type { Session } from './model.js';
 import type { Playbook } from './playbook.js';
 import type { Settings } from './settings.js';
@@ -38,29 +39,10 @@ export interface ProviderInstructions {
   rules: { view: string; ask: string };
 }
 
-/**
- * A provider's setting in settings.json's `sessions` object: checked by its type when the file loads, and drawn as a field on its Sessions card,
- * or on Advanced under Programs or Experiments (PRD R22, R54).
- */
-export interface ProviderField {
-  /** Its key under `sessions`, with `.` for a nested key, such as `model` or `codex.permissionMode`. */
-  key: string;
-  label: string;
-  /** `path` is text that cannot be empty, such as an executable. */
-  type: 'text' | 'path' | 'select' | 'boolean';
-  help?: string;
-  /** The value when the key is unset. */
-  default: string | boolean;
-  /** Shown in an empty field in place of the default, such as `Claude's default`. */
-  hint?: string;
-  /** A select's choices. */
-  options?: readonly string[];
-  place: 'card' | 'programs' | 'experiments';
-}
-
 /** What a provider adds to settings.json: its settings, and those of them a session of it starts with. */
 export interface ProviderSettings {
-  fields: readonly ProviderField[];
+  /** Its settings in settings.json's `sessions` object, keyed from there, checked by their type when the file loads (PRD R22, R54). */
+  fields: readonly Field[];
   /** The permission modes its sessions can run in, which a playbook run in it may name. */
   permissionModes: readonly string[];
   /** The keys of its fields that hold a new session's permission mode and model, which a task playbook's own override (PRD R22). */

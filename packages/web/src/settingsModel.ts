@@ -1,7 +1,7 @@
 // The web page's Settings (architecture.md § Web page, PRD R54): its state, fields and pages, ported from the retired dock's Settings window.
 import { playbookOptions, reportTools } from '@switchboard/core/reports';
 import { clone, parseConfig } from '@switchboard/core/settingsRoutes';
-import type { EditorConfig, Json, JsonObject, PluginField, ProviderField } from '@switchboard/core/settingsRoutes';
+import type { EditorConfig, Field as Declared, Json, JsonObject } from '@switchboard/core/settingsRoutes';
 
 export { clone, parseConfig };
 export type { EditorConfig, Json, JsonObject };
@@ -129,25 +129,14 @@ const providerName = (state: EditorState, provider: string): string => state.con
 /** The agent sessions run in when `sessions.provider` is unset: the hub's first provider. */
 const defaultProvider = (state: EditorState): string | undefined => state.config.providers[0];
 
-/** A provider's setting as the editor's field: a default shows in an empty field, or is a checkbox's state. */
-function providerField(entry: ProviderField): Field {
-  const field: Field = { path: `sessions.${entry.key}`, label: entry.label, kind: entry.type === 'path' ? 'text' : entry.type, help: entry.help ?? '' };
+type ProviderPlace = 'card' | 'programs' | 'experiments';
 
-  if (entry.type === 'boolean') {
-    return { ...field, fallback: entry.default === true };
-  }
+/** Where Settings puts a provider's field: on its Sessions card, or for a rarely changed one on Advanced, a path under Programs and the rest under Experiments. */
+const placeOf = (entry: Declared): ProviderPlace => (entry.advanced !== true ? 'card' : entry.type === 'path' ? 'programs' : 'experiments');
 
-  return {
-    ...field,
-    ...(typeof entry.default === 'string' && entry.default !== '' ? { placeholder: entry.default } : {}),
-    ...(entry.hint === undefined ? {} : { hint: entry.hint }),
-    ...(entry.options === undefined ? {} : { options: entry.options.map((option) => ({ value: option, label: option })) }),
-  };
-}
-
-/** The fields the providers place in `place`, in the hub's order of providers. */
-const providerFields = (state: EditorState, place: ProviderField['place'], provider?: string): Field[] =>
-  (provider === undefined ? state.config.providers : [provider]).flatMap((id) => (state.config.providerSettings[id]?.fields ?? []).filter((entry) => entry.place === place).map(providerField));
+/** The fields the providers declare for `place`, in the hub's order of providers. */
+const providerFields = (state: EditorState, place: ProviderPlace, provider?: string): Field[] =>
+  (provider === undefined ? state.config.providers : [provider]).flatMap((id) => (state.config.providerSettings[id]?.fields ?? []).filter((entry) => placeOf(entry) === place).map((entry) => declaredField(entry, `sessions.${entry.key}`)));
 
 /**
  * The Settings state: settings.json as read, one unsaved draft of the whole file with the version it started
@@ -977,16 +966,21 @@ export function sourceTitle(state: EditorState, name: string): string {
   return kind === name ? sourceLabel(name, state.config) : `${name} (${sourceLabel(kind, state.config)})`;
 }
 
-/** A declared source setting as the editor's field; an older plugin's `placeholder` is both its default and what an empty field shows. */
-function declaredField(entry: PluginField, path: string): Field {
-  const field: Field = { path, label: entry.label, kind: entry.type, help: typeof entry.help === 'string' ? entry.help : '' };
+/**
+ * A declared setting as the editor's field: a default shows in an empty field, or is a checkbox's state or a list's lines. An older plugin's
+ * `placeholder` is both its default and what an empty field shows.
+ */
+function declaredField(entry: Declared, path: string): Field {
+  // parseConfig leaves out a map, which the editor does not draw.
+  const kind = entry.type === 'path' ? 'text' : (entry.type as FieldKind);
+  const field: Field = { path, label: entry.label, kind, help: typeof entry.help === 'string' ? entry.help : '' };
   const given = entry.default;
 
   if (entry.type === 'boolean') {
     return { ...field, fallback: typeof given === 'boolean' ? given : entry.placeholder === 'true' };
   }
 
-  const shown = typeof given === 'string' || typeof given === 'number' ? String(given) : entry.placeholder;
+  const shown = (typeof given === 'string' && given !== '') || typeof given === 'number' ? String(given) : entry.placeholder;
   const hint = entry.hint ?? entry.placeholder;
 
   return {
@@ -994,6 +988,7 @@ function declaredField(entry: PluginField, path: string): Field {
     ...(Array.isArray(given) ? { listDefault: given.filter((line): line is string => typeof line === 'string') } : {}),
     ...(typeof shown === 'string' ? { placeholder: shown } : {}),
     ...(typeof hint === 'string' ? { hint } : {}),
+    ...(entry.type === 'select' && Array.isArray(entry.options) ? { options: entry.options.map((option) => ({ value: option, label: option })) } : {}),
   };
 }
 

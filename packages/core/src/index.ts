@@ -19,6 +19,7 @@ export * from './conversationQueries.js';
 export * from './template.js';
 export * from './source.js';
 export * from './codeHost.js';
+export * from './field.js';
 export * from './plugin.js';
 export * from './clip.js';
 export * from './snooze.js';
