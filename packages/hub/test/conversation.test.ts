@@ -92,6 +92,14 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
     expect(context.titles.at(-1)).toEqual({ workItemId: id, title: 'Build regression', origin: 'provider-manual' });
   });
 
+  it('sends the manual title when one read sees a /rename and then an automatic title (R122)', async () => {
+    const context = setup();
+    const id = context.host(context.view.file, 'renamed');
+    context.transcript('n-renamed', [JSON.stringify({ type: 'custom-title', customTitle: 'Build regression' }), JSON.stringify({ type: 'ai-title', aiTitle: 'Investigate build failure' })]);
+    await context.service.poll();
+    expect(context.titles).toEqual([{ workItemId: id, title: 'Build regression', origin: 'provider-manual' }]);
+  });
+
   it('reads the title of a transcript the conversation cannot read, and the sessions after it, logging the failure once', async () => {
     const context = setup();
     const first = context.host(context.view.file, 'big');

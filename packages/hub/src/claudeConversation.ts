@@ -229,14 +229,18 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
       if (reader.titleVersion === version) return;
       reader.titleVersion = version;
       const lines = titleLines(path, reader.titleOffset ?? 0, (offset) => (reader.titleOffset = offset));
-      let latest: { title: string; origin: 'provider-manual' | 'provider-auto' } | null = null;
+      // R122: the latest manual title, else the latest automatic one.
+      let manual: string | null = null;
+      let auto: string | null = null;
       for (const line of lines) {
         let entry: Record<string, unknown>;
         try { entry = JSON.parse(line) as Record<string, unknown>; } catch { continue; }
-        const origin = entry['type'] === 'custom-title' ? 'provider-manual' : entry['type'] === 'ai-title' ? 'provider-auto' : null;
         const title = entry['customTitle'] ?? entry['aiTitle'] ?? entry['title'];
-        if (origin !== null && typeof title === 'string' && title.trim() !== '' && title !== sessionName(session.kind, item, ticket)) latest = { title: title.trim(), origin };
+        if (typeof title !== 'string' || title.trim() === '' || title === sessionName(session.kind, item, ticket)) continue;
+        if (entry['type'] === 'custom-title') manual = title.trim();
+        else if (entry['type'] === 'ai-title') auto = title.trim();
       }
+      const latest = manual !== null ? { title: manual, origin: 'provider-manual' as const } : auto !== null ? { title: auto, origin: 'provider-auto' as const } : null;
       if (latest !== null && (latest.title !== reader.lastTitle || latest.origin !== reader.lastTitleOrigin)) {
         reader.lastTitle = latest.title;
         reader.lastTitleOrigin = latest.origin;
