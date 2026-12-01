@@ -322,7 +322,8 @@ try {
   browser.kill();
   await exited;
   server.close();
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  // A killed browser can hold its profile's files for a few seconds, longer while other checks' browsers load the machine.
+  rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }
 
 process.exitCode = failed === 0 ? 0 : 1;

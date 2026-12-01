@@ -18,7 +18,7 @@ describe('the runs a change affects', () => {
     expect(choice.files).toEqual(files.map((file) => ({ file, runs: [] })));
   });
 
-  it('runs nothing for the page workspaces’ tests, Markdown, test configs, the baseline record and the console check', () => {
+  it('runs nothing for the page workspaces’ tests, Markdown, test configs and the baseline record', () => {
     const files = [
       'packages/web/test/replyFade.test.ts',
       'packages/web/test/fixtures/sample.json',
@@ -28,10 +28,21 @@ describe('the runs a change affects', () => {
       'packages/web/vitest.config.ts',
       'packages/core/tsconfig.test.json',
       'packages/web/appearance.json',
-      'packages/web/check-console.mjs',
     ];
 
     expect(runsFor(files).runs).toEqual([]);
+  });
+
+  it('splits the shell run into one part for each scheme at each size, none twice', () => {
+    const shell = RUNS.find((run) => run.name === 'shell')!;
+    const pairs = shell.parts.map((part) => part.args.join(' '));
+
+    expect(new Set(pairs).size).toBe(pairs.length);
+    expect(pairs.sort()).toEqual(['dark', 'light'].flatMap((scheme) => ['desktop', 'ipad', 'iphone-landscape', 'iphone-portrait'].map((size) => '--schemes ' + scheme + ' --sizes ' + size)).sort());
+  });
+
+  it('runs only the console run for check-console.mjs', () => {
+    expect(runsFor(['packages/web/check-console.mjs']).runs).toEqual(['console']);
   });
 
   it('runs only the fade run for replyFade.ts or check-fade.mjs', () => {

@@ -61,23 +61,58 @@ export async function pinPage(send) {
 }
 
 /**
- * Waits, when pinned, until the page has been still for 300 ms, at most 3 s: no DOM change, no scroll position changed and its fonts loaded,
- * so a shot does not catch a late syntax highlight or a scroll still settling. `evaluate` runs an expression in the page.
+ * Waits, when pinned, until the page has been still for 300 ms: no DOM change, also inside the open shadow roots the diff viewer draws its
+ * code in, no CSS transition running, no scroll position changed and its fonts loaded, so a shot does not catch a scroll or a fade still
+ * settling. Stillness is waited for at most 3 s, but while a shown file view has drawn no code yet, or a diff or file view shows code without
+ * its workers' token colours, up to 15 s for its code and then stillness, since a loaded machine can take longer than 3 s to load the viewer
+ * and highlight. `evaluate` runs an expression in the page.
  */
 export async function settle(evaluate) {
   if (!pinned) return;
   await evaluate(`new Promise((done) => {
     let changes = 0;
     const observer = new MutationObserver(() => changes++);
-    observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+    const watched = new Set();
+    const roots = () => {
+      const out = [document];
+      for (let i = 0; i < out.length; i++) for (const node of out[i].querySelectorAll('*')) if (node.shadowRoot) out.push(node.shadowRoot);
+      return out;
+    };
+    const watch = (all) => { for (const root of all) if (!watched.has(root)) { watched.add(root); observer.observe(root, { subtree: true, childList: true, attributes: true, characterData: true }); } };
+    // The shown lines of text under a node, in the shadow roots inside it.
+    const lines = (node) => {
+      const found = [];
+      const inside = [node];
+      for (let i = 0; i < inside.length; i++) {
+        for (const one of inside[i].querySelectorAll('*')) if (one.shadowRoot) inside.push(one.shadowRoot);
+        if (i > 0) found.push(...[...inside[i].querySelectorAll('[data-code] [data-line]')].filter((line) => line.textContent.trim() !== '' && line.checkVisibility()));
+      }
+      return found;
+    };
+    // A shown file view that has drawn no code yet, its module or its first lines still on their way, or a shown diff or file view whose code
+    // lacks its token colours.
+    const plain = () => [...document.querySelectorAll('.diff-host')].some((host) => {
+      if (!host.checkVisibility() || host.getBoundingClientRect().height < 20) return false;
+      const shown = lines(host);
+      return (shown.length === 0 && host.classList.contains('file-view')) || shown.some((line) => line.querySelector('[style*="--diffs-token"]') === null);
+    });
     const state = () => changes + ':' + document.fonts.status + ':' + [...document.querySelectorAll('*')].filter((one) => one.scrollTop !== 0 || one.scrollLeft !== 0).map((one) => one.scrollTop + ',' + one.scrollLeft).join();
-    const end = performance.now() + 3000;
+    const start = performance.now();
     let last = state();
-    let still = performance.now();
+    let still = start;
+    let waited = false;
     const check = () => {
+      const all = roots();
+      watch(all);
       const now = state();
       if (now !== last) { last = now; still = performance.now(); }
-      if ((performance.now() - still >= 300 && document.fonts.status === 'loaded') || performance.now() > end) { observer.disconnect(); done(); } else setTimeout(check, 50);
+      // A CSS transition still running, such as the offline dimming, is no DOM change but still moves pixels.
+      const moving = document.getAnimations().some((one) => one instanceof CSSTransition && one.playState === 'running');
+      const waiting = plain();
+      waited ||= waiting;
+      if (moving) still = performance.now();
+      const settled = performance.now() - still >= 300 && document.fonts.status === 'loaded';
+      if ((!waiting && settled) || performance.now() - start > (waited ? 15000 : 3000)) { observer.disconnect(); done(); } else setTimeout(check, 50);
     };
     check();
   })`);

@@ -1,11 +1,19 @@
 // The runs appearance.mjs captures, and which of them a set of changed files affects (testing.md § Appearance baseline).
 
-/** Each check run and its arguments; its shots go to a folder of its name. */
+/**
+ * Each check run, its shots in a folder of its name, and its parts: the processes that capture it at once, each with its arguments and its
+ * own browser. The shell run, the longest by far, captures each scheme at each size in a part of its own.
+ */
 export const RUNS = [
-  { name: 'shell', script: 'check-shell.mjs', args: [] },
-  ...['ended', 'turn', 'waiting', 'filter'].map((one) => ({ name: 'history-' + one, script: 'check-shell.mjs', args: ['--views', 'history', '--history-case', one] })),
-  { name: 'offline', script: 'check-offline.mjs', args: [] },
-  { name: 'fade', script: 'check-fade.mjs', args: [] },
+  {
+    name: 'shell',
+    script: 'check-shell.mjs',
+    parts: ['dark', 'light'].flatMap((scheme) => ['iphone-portrait', 'iphone-landscape', 'ipad', 'desktop'].map((size) => ({ name: scheme + '-' + size, args: ['--schemes', scheme, '--sizes', size] }))),
+  },
+  ...['ended', 'turn', 'waiting', 'filter'].map((one) => ({ name: 'history-' + one, script: 'check-shell.mjs', parts: [{ name: 'all', args: ['--views', 'history', '--history-case', one] }] })),
+  { name: 'offline', script: 'check-offline.mjs', parts: [{ name: 'main', args: ['--skip', 'sizes'] }, { name: 'sizes', args: ['--only', 'sizes'] }] },
+  { name: 'fade', script: 'check-fade.mjs', parts: [{ name: 'all', args: [] }] },
+  { name: 'console', script: 'check-console.mjs', parts: [{ name: 'all', args: [] }] },
 ];
 
 const ALL = RUNS.map((run) => run.name);
@@ -14,7 +22,7 @@ const ALL = RUNS.map((run) => run.name);
 const PAGE_FOLDERS = ['packages/web/', 'packages/core/', 'packages/protocol/', 'packages/conversation/'];
 const PAGE_FILES = ['package.json', 'package-lock.json', 'tsconfig.base.json'];
 /** Files in those folders that neither the page nor the checks load. */
-const NOT_LOADED = [/\/test\//, /\.md$/, /\/vitest\.config\.ts$/, /\/tsconfig\.test\.json$/, /^packages\/web\/appearance\.json$/, /^packages\/web\/check-console\.mjs$/];
+const NOT_LOADED = [/\/test\//, /\.md$/, /\/vitest\.config\.ts$/, /\/tsconfig\.test\.json$/, /^packages\/web\/appearance\.json$/];
 /** Files only some runs exercise, as testing.md § Required checks maps them; every other page file affects every run. */
 const SOME_RUNS = {
   'packages/web/check-shell.mjs': ALL.filter((name) => name === 'shell' || name.startsWith('history-')),
@@ -25,6 +33,7 @@ const SOME_RUNS = {
   'packages/web/src/swEntry.ts': ['offline'],
   'packages/web/src/boot.js': ['offline'],
   'packages/web/check-offline.mjs': ['offline'],
+  'packages/web/check-console.mjs': ['console'],
 };
 
 /** The runs each changed file affects, by its path from the repository root, and the runs any of them affects, in RUNS' order. */

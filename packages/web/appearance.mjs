@@ -108,19 +108,19 @@ if (!(Number.isInteger(tolerance) && tolerance >= 0 && Number.isInteger(threshol
 const shotsIn = (dir) => (existsSync(dir) ? readdirSync(dir, { recursive: true }).map((one) => one.replaceAll('\\', '/')).filter((one) => one.endsWith('.png')).sort() : []);
 const inRun = (name) => chosen === null || chosen.includes(name.split('/')[0]);
 
-/** Runs one check with --shots into `dir`, its output into `<dir>.log`; answers its exit code. */
-const capture = (run, dir) =>
+/** Runs one part of a check with --shots into `dir`, its output into `<dir>.log`, or `<dir>.<part>.log` for a run of several parts; answers its exit code. */
+const capture = (run, part, dir) =>
   new Promise((done) => {
-    const log = createWriteStream(dir + '.log');
-    const child = spawn(process.execPath, [join(HERE, run.script), ...run.args, '--shots', dir], { cwd: HERE, stdio: ['ignore', 'pipe', 'pipe'] });
+    const log = createWriteStream(dir + (run.parts.length === 1 ? '' : '.' + part.name) + '.log');
+    const child = spawn(process.execPath, [join(HERE, run.script), ...part.args, '--shots', dir], { cwd: HERE, stdio: ['ignore', 'pipe', 'pipe'] });
 
     child.stdout.pipe(log);
     child.stderr.pipe(log);
     child.on('exit', (code) => log.end(() => done(code ?? 1)));
   });
 
-// Every run captures into current; a baseline replaces appearance/baseline only once every check passed. The runs capture at once: each
-// has its own browser, profile folder, fake hub on a port the system picks, shots folder and log.
+// Every run captures into current; a baseline replaces appearance/baseline only once every check passed. The runs and their parts capture at
+// once: each part has its own browser, profile folder, fake hub on a port the system picks and log, and a run's parts share its shots folder.
 const target = join(ROOT, 'current');
 const failed = [];
 
@@ -129,12 +129,20 @@ await Promise.all(
     const dir = join(target, run.name);
 
     rmSync(dir, { recursive: true, force: true });
-    rmSync(dir + '.log', { force: true });
+    for (const one of existsSync(target) ? readdirSync(target) : []) if (one.startsWith(run.name + '.') && one.endsWith('.log')) rmSync(join(target, one), { force: true });
     mkdirSync(dir, { recursive: true });
     const started = Date.now();
-    const code = await capture(run, dir);
+    const codes = await Promise.all(
+      run.parts.map(async (part) => {
+        const code = await capture(run, part, dir);
 
-    console.log((code === 0 ? 'ok   ' : 'FAIL ') + run.name + ': ' + shotsIn(dir).length + ' shots in ' + Math.round((Date.now() - started) / 1000) + ' s' + (code === 0 ? '' : ', exit ' + code + '; see ' + dir + '.log'));
+        if (run.parts.length > 1) console.log((code === 0 ? 'ok   ' : 'FAIL ') + run.name + ' ' + part.name + ': ' + Math.round((Date.now() - started) / 1000) + ' s' + (code === 0 ? '' : ', exit ' + code + '; see ' + dir + '.' + part.name + '.log'));
+        return code;
+      }),
+    );
+    const code = codes.find((one) => one !== 0) ?? 0;
+
+    console.log((code === 0 ? 'ok   ' : 'FAIL ') + run.name + ': ' + shotsIn(dir).length + ' shots in ' + Math.round((Date.now() - started) / 1000) + ' s' + (code === 0 ? '' : run.parts.length === 1 ? ', exit ' + code + '; see ' + dir + '.log' : ''));
     if (code !== 0) failed.push(run.name);
   }),
 );

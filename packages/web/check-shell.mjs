@@ -28,7 +28,8 @@
 // sticky position has no room to move. A conversation's page scrolled with no text field focused goes back to the top, and stays scrolled while the
 // composer has the focus. Chrome has no display-mode emulation, so the page's standalone rules are
 // applied to every width here, and safe-area insets come from the DevTools protocol.
-// Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install. --report prints the measurements.
+// Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install. --report prints the measurements;
+// --schemes and --sizes check only some schemes and sizes, so appearance.mjs can run them at once.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -48,12 +49,18 @@ const SETTINGS_PAGES = {
   settings: ['sessions'],
   'settings-triage': ['triage'],
   'settings-source': ['sources', 'source:github'],
+  'settings-source-zoho': ['sources', 'source:zoho'],
+  'settings-source-plugin': ['sources', 'source:dpaf'],
   'settings-playbook': ['playbooks', 'namespace:dev', 'playbook:dev:build'],
   'settings-schedule': ['schedules', 'schedule:weekly'],
+  'settings-new-playbook': ['playbooks', 'new-playbook'],
+  'settings-new-schedule': ['schedules', 'new-schedule'],
   'settings-display': ['display'],
   'settings-devices': ['devices'],
   'settings-advanced': ['advanced'],
 };
+/** Settings' lists a phone drills into from its navigation, by the entries pressed to reach them; a wider screen shows them as the navigation's groups. */
+const SETTINGS_LISTS = { 'settings-sources': ['sources'], 'settings-schedules': ['schedules'] };
 /** The modal sheets, each opened by OPEN's presses and checked by modalFailures: Delete's question, Snooze, an input dialog, the header's sheets. */
 // History's State reports sheet: opened from the pinned state at the latest, paged back two, and opened from a timeline entry.
 const REPORT_VIEWS = ['history-report', 'history-report-back', 'history-report-entry'];
@@ -77,13 +84,13 @@ const GROWING = ['snooze', 'comment', 'new-session'];
  * draw the phone's layout. iPad Air 11" on its side, 1180 by 820 pt less its 24 pt status bar, draws the drawer.
  */
 const SIZES = [
-  { device: 'iphone', orientation: 'portrait', width: 393, height: 793, screen: [393, 852], insets: { top: 0, bottom: 34, left: 0, right: 0 }, phone: true },
-  { device: 'iphone', orientation: 'landscape', width: 852, height: 393, screen: [852, 393], insets: { top: 0, bottom: 21, left: 59, right: 59 }, phone: true },
-  { device: 'ipad', orientation: 'landscape', width: 1180, height: 796, screen: [1180, 820], insets: { top: 0, bottom: 20, left: 0, right: 0 }, phone: false },
+  { key: 'iphone-portrait', device: 'iphone', orientation: 'portrait', width: 393, height: 793, screen: [393, 852], insets: { top: 0, bottom: 34, left: 0, right: 0 }, phone: true },
+  { key: 'iphone-landscape', device: 'iphone', orientation: 'landscape', width: 852, height: 393, screen: [852, 393], insets: { top: 0, bottom: 21, left: 59, right: 59 }, phone: true },
+  { key: 'ipad', device: 'ipad', orientation: 'landscape', width: 1180, height: 796, screen: [1180, 820], insets: { top: 0, bottom: 20, left: 0, right: 0 }, phone: false },
   // A desktop with a mouse, for the tabs view, whose close marks are the small ones, not touch targets, a question card's step dots, and Settings' pages.
-  { device: 'desktop', orientation: 'landscape', width: 1800, height: 1000, screen: [1800, 1000], insets: { top: 0, bottom: 0, left: 0, right: 0 }, phone: false, mouse: true, views: [...FILE_VIEWS, 'conversation', 'opening', 'history', 'history-closed', 'history-filters', 'changes', 'changes-options', 'changes-more', 'changes-explore', 'tabs', 'questions', 'questions-ended', 'settings-nav', ...Object.keys(SETTINGS_PAGES), 'settings-pair', 'settings-table', 'context-details', 'limited', 'mic-max-history', 'mic-max-changes', 'mic-max-artifact', ...NOTICE_VIEWS, ...MODAL_VIEWS, 'row-done'] },
+  { key: 'desktop', device: 'desktop', orientation: 'landscape', width: 1800, height: 1000, screen: [1800, 1000], insets: { top: 0, bottom: 0, left: 0, right: 0 }, phone: false, mouse: true, views: [...FILE_VIEWS, 'links', 'conversation', 'opening', 'history', 'history-closed', 'history-filters', 'changes', 'changes-options', 'changes-more', 'changes-explore', 'tabs', 'questions', 'questions-ended', 'settings-nav', ...Object.keys(SETTINGS_PAGES), 'settings-pair', 'settings-table', 'context-details', 'limited', 'mic-max-history', 'mic-max-changes', 'mic-max-artifact', ...NOTICE_VIEWS, ...MODAL_VIEWS, 'row-done'] },
   // A common 1920 px desktop, for the column's strip and its maximize button, in the tabs view also with the column narrowed a pixel at a time.
-  { device: 'desktop', label: '1920', orientation: 'landscape', width: 1920, height: 1080, screen: [1920, 1080], insets: { top: 0, bottom: 0, left: 0, right: 0 }, phone: false, mouse: true, views: ['tabs', 'mic-max-history', 'mic-max-changes', 'mic-max-artifact'] },
+  { key: 'desktop', device: 'desktop', label: '1920', orientation: 'landscape', width: 1920, height: 1080, screen: [1920, 1080], insets: { top: 0, bottom: 0, left: 0, right: 0 }, phone: false, mouse: true, views: ['tabs', 'mic-max-history', 'mic-max-changes', 'mic-max-artifact'] },
 ];
 /** Settings' views that show switches or checkboxes, so their touch targets are measured. */
 const SWITCHED = ['settings-source', 'settings-playbook', 'settings-table', 'settings-display', 'settings-devices', 'settings-advanced'];
@@ -92,13 +99,22 @@ const SWITCHED = ['settings-source', 'settings-playbook', 'settings-table', 'set
  * maximized column (`mic-max-`), so the composer shows under the tab.
  */
 const MIC_VIEWS = ['mic-history', 'mic-changes', 'mic-artifact', 'mic-console'];
-const VIEWS = ['list', ...FILE_VIEWS, ...NOTICE_VIEWS, 'narrow', 'narrow-260', 'narrow-300', 'narrow-330', 'narrow-420', 'conversation', 'attachments', 'empty', 'opening', 'history', 'history-closed', 'settings-nav', ...Object.keys(SETTINGS_PAGES), 'settings-pair', 'settings-table', 'drawer', 'sheet', 'pair', 'tabs', 'diffs', 'context', 'snooze', 'changes', 'changes-options', 'changes-more', 'changes-explore', 'history-filters', 'questions', 'questions-ended', 'actions-menu', 'more-menu', 'row-menu', 'tab-menu', 'context-details', 'limited', ...MIC_VIEWS, 'mic-max-history', 'mic-max-changes', 'mic-max-artifact', ...MODAL_VIEWS.filter((one) => !['sheet', 'pair', 'snooze'].includes(one)), 'row-done'];
+const VIEWS = ['list', ...FILE_VIEWS, 'links', ...NOTICE_VIEWS, 'narrow', 'narrow-260', 'narrow-300', 'narrow-330', 'narrow-420', 'conversation', 'attachments', 'empty', 'opening', 'history', 'history-closed', 'settings-nav', ...Object.keys(SETTINGS_PAGES), ...Object.keys(SETTINGS_LISTS), 'settings-pair', 'settings-table', 'drawer', 'sheet', 'pair', 'tabs', 'diffs', 'context', 'snooze', 'changes', 'changes-options', 'changes-more', 'changes-explore', 'history-filters', 'questions', 'questions-ended', 'actions-menu', 'more-menu', 'row-menu', 'tab-menu', 'context-details', 'limited', ...MIC_VIEWS, 'mic-max-history', 'mic-max-changes', 'mic-max-artifact', ...MODAL_VIEWS.filter((one) => !['sheet', 'pair', 'snooze'].includes(one)), 'row-done'];
 const report = process.argv.includes('--report');
 /** --views <a,b> checks only those views; --shots <dir> saves a screenshot of each view there. */
 const only = process.argv.includes('--views') ? process.argv[process.argv.indexOf('--views') + 1].split(',') : null;
 // The opening view's placeholder is checked against the conversation's column, so the conversation view runs with it.
 if (only?.includes('opening') && !only.includes('conversation')) only.push('conversation');
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
+/** --schemes <dark,light> and --sizes <keys> check only those schemes and sizes (SIZES' keys), so separate runs can share the work. */
+const schemes = process.argv.includes('--schemes') ? process.argv[process.argv.indexOf('--schemes') + 1].split(',') : ['dark', 'light'];
+const sizeKeys = process.argv.includes('--sizes') ? process.argv[process.argv.indexOf('--sizes') + 1].split(',') : SIZES.map((size) => size.key);
+const unknownArgs = [...schemes.filter((one) => !['dark', 'light'].includes(one)), ...sizeKeys.filter((one) => !SIZES.some((size) => size.key === one))];
+
+if (unknownArgs.length > 0) {
+  console.error('No scheme or size named ' + unknownArgs.join(', ') + '; the sizes are ' + [...new Set(SIZES.map((size) => size.key))].join(', ') + '.');
+  process.exit(2);
+}
 /** --history-case <ended|turn|waiting|filter> draws History's pinned state ended or as of the last turn, its row waiting on you, or a filter. */
 const historyCase = process.argv.includes('--history-case') ? process.argv[process.argv.indexOf('--history-case') + 1] : null;
 
@@ -157,6 +173,11 @@ const inPlace = ${JSON.stringify(IN_PLACE)}.includes(view);
 const modalActions = ['snooze', 'comment'].includes(view) ? { actions: [approve, control('Snooze…', 'snooze', 'clock', 'state'), comment, remove] } : inPlace ? { actions: [approve, control('Snooze…', 'snooze', 'clock', 'state'), control('Mark done', 'done', 'pass', 'state'), comment, remove] } : {};
 const crowdedMenu = view?.endsWith('-menu') ? { actions: [approve, control('Snooze…', 'snooze', 'clock', 'state'), control('Mark done', 'done', 'pass', 'state'), control('Add comment…', 'comment', 'comment', 'notes'), asking('Stop session', 'stop', 'debug-stop'), { ...remove, group: 'asking' }], pastes: ['report', 'comment'], opens: [{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'file', file: 'D:/w/report.md' }], url: 'https://github.com/o/r/issues/1' } : {};
 const snooze = { label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state', confirm: null, input: null };
+// The links view's work item has a GitHub issue, a pull request and a web page, each an embedded link tab.
+const linked = view === 'links' ? { url: 'https://github.com/acme/app/issues/1', links: [{ label: 'PR #2', url: 'https://github.com/acme/app/pull/2', kind: 'pr', badge: '2', glyph: '\u{ea64}', mentioned: false }, { label: 'Design notes', url: 'https://example.com/notes', kind: 'url', badge: 'Design notes', glyph: '\u{eb15}', mentioned: false }] } : {};
+// The links view turns embedded link tabs on, with a stand-in for the browser extension's messaging that answers it embeds them; the page is
+// not in the extension's window, so a tab shows its toolbar where the extension would draw the website.
+if (view === 'links') window.chrome = { runtime: { sendMessage: (id, message, answer) => setTimeout(() => answer({ ok: true }), 0) } };
 // The second row's line 2 holds more pills than fit beside its long playbook, so some drop out.
 const pr = (n) => ({ label: 'PR #' + n, url: 'https://github.com/o/r/pull/' + n, kind: 'pr', badge: String(n), glyph: '\u{ea64}', mentioned: false });
 const crowded = { ticket: 'gh 21509', ticketNumber: '21509', url: 'https://github.com/o/r/issues/21509', playbook: 'dev:address-pr-review', comment: { glyph: '\u{ea6b}', title: 'A comment' }, links: [pr(21512), pr(21513), pr(21514), pr(21515), { label: 'Design notes', url: 'https://example.com/notes', kind: 'url', badge: 'Design notes', glyph: '\u{eb15}', mentioned: false }], returned: 2 };
@@ -190,7 +211,7 @@ const blocked = { key: 'blocked', title: 'Blocked on you', glyph: '\u{eaa2}', em
 const unstarted = { key: 'unstarted', title: 'Unstarted', glyph: '\u{eb09}', empty: 'Nothing to start. New work items wait here until their session starts.', rows: [] };
 const snoozed = { key: 'snoozed', title: 'Snoozed', glyph: '\u{ec75}', empty: null, rows: [row(9, 'Snoozed until Monday')] };
 const done = { key: 'done', title: 'Done', glyph: '\u{eba4}', empty: null, rows: [row(10, 'Finished', { band: 'Today' })] };
-const groups = [...(everyGroup ? [ready, blocked] : []), { key: 'progress', title: 'In progress', glyph: '\u{ea70}', empty: null, rows: [row(1, view === 'snooze' ? 'Call Center dialer stops receiving incoming calls when its registration lapses after the carrier rotates its SIP proxy and the softphone keeps the stale binding' : 'Fix it', { history: { ticketId: 1, key: 'gh 1' }, ...(hcase === 'waiting' ? { mark: { kind: 'permission', glyph: '\u{eb53}', title: 'Approve a permission' } } : {}), actions: [approve, snooze, remove], details: [state('2/5 fixing tests · 4m', 'dim')], ...crowdedMenu, ...modalActions }), row(2, 'Another thing with questions waiting on the operator and a long title', { ...crowded, questions: 12 }), row(3, 'Hosted', { mark: { kind: 'limited', glyph: '\u{f700}', title: 'Usage limit' }, host: 'a-very-long-host-name.example.com', ticket: 'zoho 21510', ticketNumber: '21510', sourceKind: 'zoho', url: 'https://desk.zoho.com/t/21510', comment: { glyph: '\u{ea6b}', title: 'A comment' }, details: [state('reviewing the comments · 1m', null)] }), row(4, 'Short playbook', { ...short, questions: 1 }), ...(view?.startsWith('narrow') ? [] : [row(5, 'Many links', many)]), row(6, 'Ad hoc', adhoc), ...(view?.startsWith('narrow') ? [] : [row(7, 'Long key', { ticket: 'a-very-long-ad-hoc-repository-folder-name-for-testing 12345', ticketNumber: undefined, sourceKind: 'adhoc', comment: { glyph: '\u{ea6b}', title: 'A comment' }, playbook: 'dev:address-pr-review' })])].filter((one) => !(view?.startsWith('narrow') && one.workItemId === 1)) }, ...(everyGroup ? [unstarted, snoozed, done] : [])];
+const groups = [...(everyGroup ? [ready, blocked] : []), { key: 'progress', title: 'In progress', glyph: '\u{ea70}', empty: null, rows: [row(1, view === 'snooze' ? 'Call Center dialer stops receiving incoming calls when its registration lapses after the carrier rotates its SIP proxy and the softphone keeps the stale binding' : 'Fix it', { history: { ticketId: 1, key: 'gh 1' }, ...(hcase === 'waiting' ? { mark: { kind: 'permission', glyph: '\u{eb53}', title: 'Approve a permission' } } : {}), actions: [approve, snooze, remove], details: [state('2/5 fixing tests · 4m', 'dim')], ...linked, ...crowdedMenu, ...modalActions }), row(2, 'Another thing with questions waiting on the operator and a long title', { ...crowded, questions: 12 }), row(3, 'Hosted', { mark: { kind: 'limited', glyph: '\u{f700}', title: 'Usage limit' }, host: 'a-very-long-host-name.example.com', ticket: 'zoho 21510', ticketNumber: '21510', sourceKind: 'zoho', url: 'https://desk.zoho.com/t/21510', comment: { glyph: '\u{ea6b}', title: 'A comment' }, details: [state('reviewing the comments · 1m', null)] }), row(4, 'Short playbook', { ...short, questions: 1 }), ...(view?.startsWith('narrow') ? [] : [row(5, 'Many links', many)]), row(6, 'Ad hoc', adhoc), ...(view?.startsWith('narrow') ? [] : [row(7, 'Long key', { ticket: 'a-very-long-ad-hoc-repository-folder-name-for-testing 12345', ticketNumber: undefined, sourceKind: 'adhoc', comment: { glyph: '\u{ea6b}', title: 'A comment' }, playbook: 'dev:address-pr-review' })])].filter((one) => !(view?.startsWith('narrow') && one.workItemId === 1)) }, ...(everyGroup ? [unstarted, snoozed, done] : [])];
 // The list at its narrowest, 200 px, at 260 and 300 px, where line 2's pills show their icons alone, and at 330 and 420 px, where they show
 // their texts. Only its width is set: it keeps page.css's flex: 1 in the side column, which bounds its height so it scrolls.
 const narrow = view === 'narrow' ? 200 : view?.startsWith('narrow-') ? Number(view.slice(7)) : null;
@@ -248,7 +269,7 @@ class FakeSource {
     window.__source = this;
     // The one-time notice the hub sends after a holder restart that went well, shown as a toast.
     if (view === 'notice-toast') setTimeout(() => this.emit('notice', { notice: { id: 'holder-restarted:1', text: 'Background sessions restarted and 2 sessions resumed.', at: now } }), 120);
-    setTimeout(() => this.emit('hello', { key: 'pk', groups, header, scope, sessions: open && !loading ? [session] : [], items, more: false, state: view === 'history' || view?.startsWith('history-report') ? { id: 'st', sessionId: 's', shortId: 'a3f9', endedAt: hcase === 'ended' ? now - 60000 : null, at: now - 240000, headline: 'Fix built; two tests still failing', body: 'Rebuilt the dialer registration refresh so a lapsed SIP registration renews itself.\\n\\n- **Done:** \`RegistrationMonitor\` renews 30 s before expiry; 14 of 16 tests pass.\\n- **Next:** fix \`Reconnect_AfterLapse_RestoresInbound\` and \`Renew_DuringCall_KeepsCall\`.\\n- **Needs you:** nothing yet.', stale: hcase === 'ended' ? 'session' : hcase === 'turn' ? 'turn' : null, unread: hcase !== 'ended' && hcase !== 'turn' } : view === 'tabs' ? { id: 'st', sessionId: 's', at: now, headline: 'Built', body: 'Built.', stale: null, unread: true } : null, artifacts, unread: 0, }), 20);
+    setTimeout(() => this.emit('hello', { key: 'pk', groups, header, scope, sessions: open && !loading ? [session] : [], items, more: false, state: view === 'history' || view?.startsWith('history-report') ? { id: 'st', sessionId: 's', shortId: 'a3f9', endedAt: hcase === 'ended' ? now - 60000 : null, at: now - 240000, headline: 'Fix built; two tests still failing', body: 'Rebuilt the dialer registration refresh so a lapsed SIP registration renews itself.\\n\\n- **Done:** \`RegistrationMonitor\` renews 30 s before expiry; 14 of 16 tests pass.\\n- **Next:** fix \`Reconnect_AfterLapse_RestoresInbound\` and \`Renew_DuringCall_KeepsCall\`.\\n- **Needs you:** nothing yet.', stale: hcase === 'ended' ? 'session' : hcase === 'turn' ? 'turn' : null, unread: hcase !== 'ended' && hcase !== 'turn' } : view === 'tabs' ? { id: 'st', sessionId: 's', at: now, headline: 'Built', body: 'Built.', stale: null, unread: true } : null, artifacts, unread: 0, ...(view === 'links' ? { settings: { iframeBrowser: true } } : {}) }), 20);
     // The tabs view's artifacts change after the page first shows them, so each is unread until its tab shows it.
     if (view === 'tabs') setTimeout(() => artifacts.forEach((artifact) => this.emit('artifact', { artifact: { ...artifact, updatedAt: artifact.updatedAt + 60000 } })), 120);
     // check-resize pauses the stream (window.__paused), so a resize is shown without a redraw.
@@ -298,7 +319,7 @@ const historyView = { key: 'gh 1', title: longTitle, url: 'https://github.com/o/
   { key: 'ticket', workItemId: null, title: 'Ticket', status: '', tone: null, facts: ['Assignment, pool, snoozes and worktree'], prompt: null, entries: [he('d1', 1600, { category: 'ticket', icon: 'issues', text: 'Switchboard first saw the ticket, assigned to you' })] },
 ] };
 // Settings reads a file with checkboxes on General and in the playbooks' table.
-const settingsRead = { settings: { path: 'C:/Users/someone/.switchboard/settings.json', version: 'v1', value: { sessions: { codeMode: true }, web: { tailscale: true }, sources: { github: { repo: 'o/r', logins: ['me'], repoRoot: 'D:/git/r' } }, schedules: { weekly: { playbook: 'dev:build', repoRoot: 'D:/git/r', every: 'week', day: 'mon', at: '09:00' } }, playbooks: { 'dev:build': { description: 'Build it', template: 'Build.', reports: ['done', 'approval'] }, 'dev:plan': { description: 'Plan it', template: 'Plan.', autoStart: true } } }, error: null }, permissionModes: ['default', 'auto'], codexPermissionModes: ['default'], providers: ['claude', 'codex'], providerLabels: { claude: 'Claude', codex: 'Codex' }, templateVariables: [], sourceKinds: ['github'], sourceLabels: { github: 'GitHub' }, inUse: {}, enabled: { github: true }, configDir: 'C:/Users/someone/.switchboard' };
+const settingsRead = { settings: { path: 'C:/Users/someone/.switchboard/settings.json', version: 'v1', value: { sessions: { codeMode: true }, web: { tailscale: true }, sources: { github: { repo: 'o/r', logins: ['me'], repoRoot: 'D:/git/r' }, zoho: { orgId: '700000001', agentId: '400000002', tokenCommand: 'zoho-token', scopeField: 'Team', scopeValue: 'Dev', poolTeams: ['Support'], repoRoot: 'D:/git/r' }, dpaf: { forum: 'https://example.com/forum', categories: ['Bugs', 'Questions'], repoRoot: 'D:/git/r' } }, schedules: { weekly: { playbook: 'dev:build', repoRoot: 'D:/git/r', every: 'week', day: 'mon', at: '09:00' } }, playbooks: { 'dev:build': { description: 'Build it', template: 'Build.', reports: ['done', 'approval'] }, 'dev:plan': { description: 'Plan it', template: 'Plan.', autoStart: true } } }, error: null }, permissionModes: ['default', 'auto'], codexPermissionModes: ['default'], providers: ['claude', 'codex'], providerLabels: { claude: 'Claude', codex: 'Codex' }, templateVariables: [], sourceKinds: ['github', 'zoho', 'dpaf'], sourceLabels: { github: 'GitHub', zoho: 'Zoho Desk', dpaf: 'DPAF' }, sourceFields: { dpaf: [{ key: 'forum', label: 'Forum address', type: 'text', help: 'The forum its topics come from.', placeholder: 'https://example.com/forum' }, { key: 'categories', label: 'Categories', type: 'list', help: 'One per line. Only topics in these categories are read.' }, { key: 'includeClosed', label: 'Include closed topics', type: 'boolean', help: 'A closed topic stays yours.', placeholder: 'false' }, { key: 'pageSize', label: 'Page size', type: 'integer', help: 'Topics read per request.', placeholder: '50', advanced: true }] }, inUse: {}, enabled: { github: true, zoho: true, dpaf: true }, configDir: 'C:/Users/someone/.switchboard' };
 // Pair a device and Devices list more devices than the sheet shows at once, so its list scrolls, and a pairing address longer than a phone's line.
 const pairDevices = [{ id: 'a1', label: 'Windows · Edge', host: null, login: null, createdAt: now, usedAt: now, current: true }, { id: 'b2', label: 'iPhone · Safari', host: 'pc.tailnet.ts.net', login: 'someone@example.com', createdAt: now, usedAt: now, current: false }, ...['Android · Chrome', 'iPad · Safari', 'Mac · Safari', 'Windows · Chrome', 'Linux · Firefox', 'Android · Firefox'].map((label, i) => ({ id: 'c' + i, label, host: 'some-long-computer-name.tail1234ab.ts.net', login: 'someone@example.com', createdAt: now, usedAt: now - i * 86400000, current: false }))];
 const pairing = { url: 'https://some-long-computer-name.tail1234ab.ts.net/page?t=' + 'a'.repeat(64), code: 'ABCD-EFGH', host: 'some-long-computer-name.tail1234ab.ts.net', expiresAt: now + 5 * 60000 };
@@ -651,7 +672,8 @@ function settingsFailures(view, size, s) {
   if (s === null) return ['Settings showed no page'];
   if (s.title === null || s.title.size < 19.5 || s.title.weight < 600) out.push("the page's title is " + JSON.stringify(s.title) + ', not 20 px semibold');
   if (s.heading !== null && s.label !== null && !(s.heading.weight >= 600 && s.label.weight < 600 && s.heading.size > s.label.size && s.title.size > s.heading.size + 3)) out.push('a section heading ' + JSON.stringify(s.heading) + ' is not set apart from a label ' + JSON.stringify(s.label) + ' and the title ' + JSON.stringify(s.title));
-  if (view !== 'settings-table' && s.heading === null) out.push('the page shows no section heading');
+  // A namespace's playbooks table, and the New schedule form's one field, need no section heading.
+  if (view !== 'settings-table' && view !== 'settings-new-schedule' && s.heading === null) out.push('the page shows no section heading');
   if (s.wide) out.push('the page scrolls sideways');
   if (s.past.length > 0) out.push('passes the page\'s right edge: ' + s.past.join(', '));
   if (s.bar !== null) out.push('the bar shows ' + s.bar + ' px tall with nothing to say');
@@ -928,6 +950,9 @@ const OPEN = {
     ['file-explore-' + kind, [openTab('[data-side="files"], .tabs [data-tab="files"]'), '[data-action=tree-flyout], .tree-pinned .tree-search', '[data-action=tree-toggle][data-key="dir:docs"]', '[data-action=tree-disk][data-path="docs/' + name + '"]']],
   ])),
   'file-folder': [replyLink('docs/')],
+  // The issue's embedded link tab, from the strip or from More.
+  links: [openTab('[data-action="iframe-open"][data-url="https://github.com/acme/app/issues/1"], [data-id="link:https://github.com/acme/app/issues/1"]')],
+  ...Object.fromEntries(Object.entries(SETTINGS_LISTS).map(([view, keys]) => [view, ['[data-action=list-more]', '[data-action=list-settings]', ...keys.map((key) => '.settings-nav-entry[data-key="' + key + '"]')]])),
 };
 
 /** The context menu's failures: no details, a menu past the viewport or scrolled, or a row whose value wraps under its name. */
@@ -1620,13 +1645,17 @@ try {
   /** The conversation's column at each scheme and size, which the opening view's placeholder is checked against. */
   const columns = new Map();
 
-  for (const scheme of ['dark', 'light']) {
-    for (const size of SIZES) {
+  for (const scheme of schemes) {
+    for (const size of SIZES.filter((one) => sizeKeys.includes(one.key))) {
       for (const view of VIEWS) {
         // A phone shows the list or the conversation, never a drawer, in either orientation.
         if (view === 'drawer' && size.phone) continue;
         // The column maximizes only where it is a column.
         if (view.startsWith('mic-max-') && size.device !== 'desktop') continue;
+        // Embedded link tabs need the browser extension, which only a desktop's Chrome or Edge installs.
+        if (view === 'links' && size.mouse !== true) continue;
+        // A list of Settings' is a page of its own only on a phone.
+        if (SETTINGS_LISTS[view] !== undefined && !size.phone) continue;
         if (size.views !== undefined && !size.views.includes(view)) continue;
         if (only !== null && !only.includes(view)) continue;
         // A list wider than the screen is not a width this screen has.
@@ -1659,6 +1688,8 @@ try {
         await wait(200);
         // The diff viewer loads its modules and draws each file's header after the tab opens.
         if (view === 'diffs') await evaluate('new Promise((done) => { const end = Date.now() + 10000; const wait = () => (document.querySelector(".diff-chevron") || Date.now() > end ? setTimeout(done, 300) : setTimeout(wait, 100)); wait(); })');
+        // A shot's view is measured once it has settled (pin.mjs), as a loaded machine can still be fitting a strip or loading the diff viewer.
+        await settle(evaluate);
         const m = await evaluate(measure);
 
         // The main control's accessible name as the browser computes it, which a hidden label or an aria-label would change; not while a modal
@@ -1683,7 +1714,7 @@ try {
           }
         }
 
-        if (view.startsWith('settings') && view !== 'settings-nav' && missing.length === 0) found.push(...settingsFailures(view, size, await evaluate(SETTINGS)));
+        if (view.startsWith('settings') && view !== 'settings-nav' && SETTINGS_LISTS[view] === undefined && missing.length === 0) found.push(...settingsFailures(view, size, await evaluate(SETTINGS)));
 
         if (view.startsWith('mic-') && missing.length === 0) found.push(...micFailures(view, size, await evaluate(MIC)));
 
@@ -2067,6 +2098,9 @@ try {
           writeFileSync(join(shots, name.replaceAll(' ', '-') + '-top.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
           if (view.startsWith('questions')) await evaluate('(() => { const panel = document.getElementById("panel"); panel.scrollTop = panel.scrollHeight; })()');
         }
+        // The conversation's shot shows its end, where the touch targets' sweep leaves it; a mouse's size has no sweep, and its drags leave it
+        // wherever their fling stopped.
+        if (shots !== null && view === 'conversation') await evaluate('(() => { const panel = document.getElementById("panel"); panel.scrollTop = panel.scrollHeight; })()');
         if (shots !== null) {
           mkdirSync(shots, { recursive: true });
           await settle(evaluate);
@@ -2085,7 +2119,8 @@ try {
   browser.kill();
   await exited;
   server.close();
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  // A killed browser can hold its profile's files for a few seconds, longer while other checks' browsers load the machine.
+  rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }
 
 process.exitCode = failed === 0 ? 0 : 1;

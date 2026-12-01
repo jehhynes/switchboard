@@ -2,8 +2,9 @@
 // hub behind `tailscale serve` (502), one that hangs, a dropped stream for 1 s and for 10 s, the latter also on a desktop, where the list dims too, a half-open stream, a failed and a slow open, a
 // send whose answer is lost, a restart onto the same and another build, with Update ready clear of the conversation's last item, a failed page.js, a lost sign-in, the route, scroll and draft after a reload, and
 // opening a work item on a wide page, a narrower one and a phone with no column moving.
-// Each scenario prints ok or FAIL with why; --shots <dir> saves a screenshot of each; --assets <dist/index.js> runs against another build of the
-// page, as the one before a change. Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install.
+// The offline banner, Signed out and Update ready show at each size check-shell.mjs draws, in both schemes (sizes).
+// Each scenario prints ok or FAIL with why; --shots <dir> saves a screenshot of each; --only <a,b> and --skip <a,b> run only those scenarios or
+// all but those; --assets <dist/index.js> runs against another build of the page, as the one before a change. Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -16,6 +17,7 @@ const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.i
 const shots = arg('--shots');
 const prefix = arg('--prefix') ?? '';
 const only = arg('--only');
+const skip = arg('--skip');
 const { PAGE_ASSETS } = await import(pathToFileURL(resolve(arg('--assets') ?? './dist/index.js')).href);
 const browsers = [process.env.SWITCHBOARD_CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter((path) => path !== undefined && existsSync(path));
 
@@ -140,6 +142,14 @@ const base = 'http://127.0.0.1:' + server.address().port + '/page/';
 const dir = mkdtempSync(join(tmpdir(), 'sb-offline-check-'));
 const browser = spawn(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank'], { stdio: 'ignore' });
 const PHONE = { width: 393, height: 793, deviceScaleFactor: 2, mobile: true };
+/** check-shell.mjs's sizes: an iPhone upright and on its side, an iPad on its side and the 1800 and 1920 px desktops with a mouse. */
+const SIZES = {
+  'iphone-portrait': { width: 393, height: 793, deviceScaleFactor: 3, mobile: true },
+  'iphone-landscape': { width: 852, height: 393, deviceScaleFactor: 3, mobile: true },
+  ipad: { width: 1180, height: 796, deviceScaleFactor: 2, mobile: true },
+  desktop: { width: 1800, height: 1000, deviceScaleFactor: 2, mobile: false },
+  'desktop-1920': { width: 1920, height: 1080, deviceScaleFactor: 2, mobile: false },
+};
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const exited = new Promise((done) => browser.once('exit', done));
 let failed = 0;
@@ -393,6 +403,9 @@ try {
 
       try {
         await open(1);
+        // The Changes column reads its list once the work item opens; the hub goes down only after it answered, so the shot does not catch
+        // the read refused or answered by chance.
+        if (!(await until('document.body.innerText.includes("Switchboard sent no changes.")', 8_000))) found.push('the Changes column did not read its list');
         setMode({ down: 502 });
         await drop();
         if (!(await until('document.querySelector(".conn-banner")', 8_000))) found.push('no offline banner after 4 s');
@@ -453,6 +466,45 @@ try {
     'open-layout-narrow': openLayout({ width: 1100, height: 800, deviceScaleFactor: 1, mobile: false }, 'narrow'),
     'open-layout-narrow-fails': openLayout({ width: 1100, height: 800, deviceScaleFactor: 1, mobile: false }, 'narrow-fails', true),
     'open-layout-phone': openLayout(PHONE, 'phone'),
+    // The offline banner, Signed out and Update ready at each size, in both schemes, on work item 1.
+    sizes: async () => {
+      const found = [];
+
+      try {
+        for (const value of ['dark', 'light']) {
+          await scheme(value);
+          for (const [size, metrics] of Object.entries(SIZES)) {
+            await send('Emulation.setDeviceMetricsOverride', metrics);
+            await send('Emulation.setTouchEmulationEnabled', { enabled: metrics.mobile, maxTouchPoints: metrics.mobile ? 5 : 1 });
+            for (const [state, patch, shown] of [
+              ['offline', { down: 502 }, 'document.querySelector(".conn-banner")'],
+              ['signed-out', { signedOut: true }, 'document.querySelector(".conn-screen h2")?.textContent === "Signed out"'],
+              ['update-ready', { build: 'b2' }, 'document.querySelector(".conn-update")'],
+            ]) {
+              mode = fresh();
+              // A fresh document each time: navigating to the address shown, hash and all, would not load the page again.
+              await send('Page.navigate', { url: 'about:blank' });
+              for (const stream of streams) stream.destroy();
+              streams.clear();
+              if (!(await open(1))) found.push(value + ' ' + size + ': work item 1 did not open');
+              // Where the Changes column shows, the hub changes only after it answered, as in lost-wide.
+              if (!(await until('(() => { const column = document.querySelector("#detail"); return column === null || column.getClientRects().length === 0 || document.body.innerText.includes("Switchboard sent no changes."); })()', 8_000))) found.push(value + ' ' + size + ': the Changes column did not read its list');
+              setMode(patch);
+              await drop();
+              if (!(await until(shown, 12_000))) found.push(value + ' ' + size + ': no ' + state);
+              await shot(value + '-' + size + '-' + state);
+            }
+          }
+        }
+      } finally {
+        mode = fresh();
+        await scheme('dark');
+        await send('Emulation.setDeviceMetricsOverride', PHONE);
+        await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      }
+
+      return found;
+    },
     // The hub takes a message and its answer is lost: the retry has the same opId, so it is typed once.
     'send-lost': async () => {
       const found = [];
@@ -496,7 +548,9 @@ try {
       if (!(await clear())) found.push('Update ready covers the conversation\'s last item after a resize');
       await send('Emulation.setDeviceMetricsOverride', PHONE);
       await shot('update-ready');
-      // Update ready lies over every dialog, so Reload still takes a press while Settings is open.
+      // Update ready lies over every dialog, so Reload still takes a press while Settings is open. Settings opens once the page is live again,
+      // since its read fails while the stream reconnects, which a shot could catch either way.
+      if (!(await until('document.querySelector(".conn-dot.live")', 10_000))) found.push('the page did not reconnect to the new build');
       for (const [name, dialog, steps] of [['Settings', '.settings[role=dialog]', ['[data-action=list-more]', '[data-action=list-settings]']]]) {
         for (const step of steps) {
           await evaluate('document.querySelector(' + JSON.stringify(step) + ')?.click()');
@@ -607,7 +661,7 @@ try {
   };
 
   for (const [name, run] of Object.entries(scenarios)) {
-    if (only !== null && !only.split(',').includes(name)) continue;
+    if ((only !== null && !only.split(',').includes(name)) || (skip !== null && skip.split(',').includes(name))) continue;
     mode = fresh();
     hung.splice(0).forEach((one) => one.destroy());
     await send('Page.navigate', { url: 'about:blank' });
@@ -634,7 +688,8 @@ try {
   browser.kill();
   await exited;
   server.close();
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  // A killed browser can hold its profile's files for a few seconds, longer while other checks' browsers load the machine.
+  rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }
 
 process.exit(failed === 0 ? 0 : 1);
