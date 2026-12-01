@@ -13,6 +13,7 @@ import { timeAgo, timeAt } from '@switchboard/core/time';
 import type { NoticeAction, PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
 import { ConnectionDot } from './connectionView.js';
 import type { DotView } from './connectionView.js';
+import { device } from './deviceStorage.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
 
@@ -1284,20 +1285,13 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
   };
   /** The Run as this device chose last, Interactive, start now by default. */
   const lastRun = (): RunAs => {
-    try {
-      const kept = globalThis.localStorage?.getItem(RUN_AS_KEY);
+    const kept = device.read(RUN_AS_KEY);
 
-      return kept === 'queue' || kept === 'wait' ? kept : 'now';
-    } catch {
-      return 'now';
-    }
+    return kept === 'queue' || kept === 'wait' ? kept : 'now';
   };
   const keepRun = (run: RunAs): void => {
-    try {
-      globalThis.localStorage?.setItem(RUN_AS_KEY, run);
-    } catch {
-      // A browser that keeps nothing offers the default next time.
-    }
+    // A browser that keeps nothing offers the default next time.
+    device.write(RUN_AS_KEY, run);
   };
   // Each folder check asked of the hub while the operator types, so a newer one drops an older answer.
   let folderCheck = 0;
