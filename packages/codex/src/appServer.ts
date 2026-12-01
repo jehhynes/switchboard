@@ -45,8 +45,11 @@ export class AppServer {
 
   get generation(): number { return this.#generation; }
 
-  async request(method: string, params: Json = {}): Promise<Json> {
+  /** `check` runs once the connection is ready, just before the write; a reason it returns refuses the request unsent. */
+  async request(method: string, params: Json = {}, check?: () => string | null): Promise<Json> {
     const connection = await this.#find();
+    const why = check?.() ?? null;
+    if (why !== null) throw new AppServerError(why, false, true);
     return this.#request(connection, method, params);
   }
 

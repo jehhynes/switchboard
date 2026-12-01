@@ -54,7 +54,7 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(sessionView(p.store.session('s1')!,true,false)).toMatchObject({conversation:'full',reason:null,state:'ended'});
     const result=p.service.send(p.body);expect(result.status).toBe(200);
     const id=(result.body as {message:{id:string}}).message.id;
-    await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',id,'hello',[]));
+    await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',id,'hello',[],undefined,expect.any(Function)));
     expect(resume).toHaveBeenCalledWith('s1');
     expect(p.store.message(id)?.delivery).toBe('sent');
 
@@ -143,7 +143,7 @@ describe('Codex conversation adapter and shared service',()=>{
     const p=setup(); await p.service.poll();
     const result=p.service.send(p.body);expect(result.status).toBe(200);
     const message=(result.body as {message:{id:string}}).message;
-    await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',message.id,'hello',[]));
+    await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',message.id,'hello',[],undefined,expect.any(Function)));
     const event=structuredClone(recorded.user);const raw=(event['params'] as Json)['item'] as Json;raw['clientId']=message.id;raw['content']=[{type:'text',text:'hello'}];
     p.emit(event);p.emit(event);
     expect(p.store.message(message.id)).toMatchObject({delivery:'sent',provisional:false,transcriptUuid:'native-message'});
@@ -171,7 +171,22 @@ describe('Codex conversation adapter and shared service',()=>{
     expect(p.service.send(p.body).status).toBe(409);
     expect(p.service.commands(p.body)).toEqual({status:200,body:{commands:[{name:'compact',description:'Compact the conversation'}]}});
     expect(p.service.send({...p.body,opId:'compact',text:'/compact',command:true}).status).toBe(200);
-    await vi.waitFor(()=>expect(p.server.request).toHaveBeenCalledWith('thread/compact/start',{threadId:'thread-1'}));
+    await vi.waitFor(()=>expect(p.server.request).toHaveBeenCalledWith('thread/compact/start',{threadId:'thread-1'},expect.any(Function)));
+  });
+
+  it.each([['a message','hello'],['/compact','/compact']])('rechecks the session at dispatch, after the wait for the Codex connection, and gives %s back when it was stopped meanwhile',async(_name,text)=>{
+    const p=setup();await p.service.poll();
+    // The real client runs the check once connected, before the write, and refuses unsent when it fails (packages/codex appServer test).
+    let connected=():void=>{};const wait=new Promise<void>(resolve=>{connected=resolve;});const written:string[]=[];
+    const dispatch=async(method:string,check?:()=>string|null):Promise<Json>=>{await wait;const why=check?.()??null;if(why!==null)throw new AppServerError(why,false,true);written.push(method);return {};};
+    p.runner.send.mockImplementation(async(...args:unknown[])=>{await dispatch('turn/start',args[5] as (()=>string|null)|undefined);});
+    p.runner.configure.mockImplementation(async(...args:unknown[])=>{await dispatch('thread/resume',args[1] as (()=>string|null)|undefined);});
+    p.server.request.mockImplementation((async(method:string,_params:Json,check?:()=>string|null)=>dispatch(method,check)) as never);
+    const result=p.service.send({...p.body,text,command:text.startsWith('/')});expect(result.status).toBe(200);
+    const id=(result.body as {message:{id:string}}).message.id;
+    p.store.updateSession('s1',{state:'ended',endedAt:1_000});connected();
+    await vi.waitFor(()=>expect(p.store.message(id)).toBeNull());
+    expect(written).toEqual([]);
   });
 
   it('replays native question cards and answers only a pending request in the current window and connection',async()=>{

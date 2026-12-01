@@ -232,11 +232,11 @@ export class AppServerRunner implements SessionRunner {
    * Joins the thread and gives it the current instructions when they changed, as before `/compact` and when an ended session resumes (Open in
    * terminal or a message to it). The thread's history keeps the instructions it was given, also when the daemon loads it again from disk.
    */
-  async configure(session: Session): Promise<void> {
+  async configure(session: Session, check?: () => string | null): Promise<void> {
     if (session.nativeSessionId === null) throw new Error('The Codex session has no thread ID.');
     const instructions = this.deps.currentInstructions?.(session);
-    this.#answered(session.nativeSessionId, await this.deps.server.request('thread/resume', { threadId: session.nativeSessionId, excludeTurns: true, ...this.#resumeOptions(session) }));
-    await this.#configure(session, instructions);
+    this.#answered(session.nativeSessionId, await this.deps.server.request('thread/resume', { threadId: session.nativeSessionId, excludeTurns: true, ...this.#resumeOptions(session) }, check));
+    await this.#configure(session, instructions, check);
     if (session.nativeSessionId !== null) this.#joined.set(session.nativeSessionId, this.deps.server.generation);
   }
 
@@ -264,7 +264,7 @@ export class AppServerRunner implements SessionRunner {
     };
   }
 
-  async #configure(session: Session, instructions: string | undefined): Promise<void> {
+  async #configure(session: Session, instructions: string | undefined, check?: () => string | null): Promise<void> {
     const id = session.nativeSessionId;
     if (id === null || instructions === undefined) return;
     const work = (this.#configuring.get(id) ?? Promise.resolve()).catch(() => {}).then(async () => {
@@ -273,7 +273,7 @@ export class AppServerRunner implements SessionRunner {
       const delivered = this.#instructions.get(id) ?? { hash: stored?.instructionsHash, compactionId: stored?.instructionsCompactionId ?? null };
       if (delivered.hash === createHash('sha256').update(instructions).digest('hex') && delivered.compactionId === compactionId) return;
       // resume ignores changed developerInstructions on an already loaded thread (mechanics M92).
-      await this.deps.server.request('thread/inject_items', { threadId: id, items: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: instructions }] }] });
+      await this.deps.server.request('thread/inject_items', { threadId: id, items: [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: instructions }] }] }, check);
       this.#rememberInstructions(session.id, id, instructions, compactionId);
     }).finally(() => { if (this.#configuring.get(id) === work) this.#configuring.delete(id); });
     this.#configuring.set(id, work);
@@ -362,14 +362,15 @@ export class AppServerRunner implements SessionRunner {
     return turns;
   }
 
-  async send(threadId: string, clientId: string, text: string, attachments: Json[] = [], cwd?: string): Promise<void> {
+  async send(threadId: string, clientId: string, text: string, attachments: Json[] = [], cwd?: string, check?: () => string | null): Promise<void> {
     const session = this.deps.sessionByNative?.(threadId) ?? this.deps.sessions().find(s => s.nativeSessionId === threadId);
-    await this.deps.server.request('turn/start', { threadId, clientUserMessageId: clientId, input: [...codexInput(text, cwd ?? session?.cwd ?? process.cwd()), ...attachments] });
+    await this.deps.server.request('turn/start', { threadId, clientUserMessageId: clientId, input: [...codexInput(text, cwd ?? session?.cwd ?? process.cwd()), ...attachments] }, check);
   }
 
   async observe(sessions: Session[]): Promise<Awaited<ReturnType<SessionRunner['observe']>>> {
     try {
       const observed = [];
+      const unobserved: string[] = [];
       for (const session of sessions) {
         if (session.nativeSessionId === null || session.releasing) continue;
         if ((session.state === 'ended' || session.released) && this.deps.canRevive?.(session) !== true) continue;
@@ -378,7 +379,10 @@ export class AppServerRunner implements SessionRunner {
           ? object((await this.deps.server.request('thread/read', { threadId: session.nativeSessionId }))['thread'])
           : await this.follow(session);
         if ((session.state === 'ended' || session.released) && object(thread['status'])['type'] !== 'active') continue;
-        let state = threadState(object(thread['status']));
+        const read = threadState(object(thread['status']));
+        // An unknown status is not observed: the session neither ends nor changes state.
+        if (read === null) { unobserved.push(session.id); continue; }
+        let state = read;
         // A status notification can say idle after a failed turn; the turn's explicit failure takes precedence.
         let last = this.#states.get(session.id);
         if (state.state === 'idle' && (last === undefined || this.#stateGeneration.get(session.id) !== this.deps.server.generation)) {
@@ -404,7 +408,7 @@ export class AppServerRunner implements SessionRunner {
           throw error;
         }
       }
-      return { sessions: observed };
+      return { sessions: observed, ...(unobserved.length > 0 ? { unobserved } : {}) };
     } catch (error) { return { error: String(error) }; }
   }
 
@@ -462,12 +466,15 @@ export function turnLimit(error: Json, resetsAt: number | null): LimitReading | 
 
 export function items(turn: Json): Json[] { return Array.isArray(turn['items']) ? turn['items'].map(object) : []; }
 
-export function threadState(status: Json): { state: LiveState; detail: string | null } {
+/** A thread's state from its status; null for a status type Codex did not document, which says nothing about the thread. */
+export function threadState(status: Json): { state: LiveState; detail: string | null } | null {
   if (status['type'] === 'systemError') return { state: 'failed', detail: 'Codex reported a system error.' };
+  if (status['type'] === 'idle' || status['type'] === 'notLoaded') return { state: 'idle', detail: null };
+  if (status['type'] !== 'active') return null;
   const flags = Array.isArray(status['activeFlags']) ? status['activeFlags'] : [];
   if (flags.includes('waitingOnApproval')) return { state: 'waiting', detail: PERMISSION_PROMPT };
   if (flags.includes('waitingOnUserInput')) return { state: 'waiting', detail: null };
-  return { state: status['type'] === 'active' ? 'running' : 'idle', detail: null };
+  return { state: 'running', detail: null };
 }
 
 export function permissionOptions(mode: string): Json {

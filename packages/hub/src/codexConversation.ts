@@ -261,14 +261,15 @@ export class CodexConversationAdapter implements ConversationAdapter {
   }
 
   send(session: Session, message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void {
+    // Checked again at dispatch, after any wait for the connection, in which the session can stop or relaunch.
+    const check = (): string | null => guard.check?.() ?? (this.deps.store.session(session.id)?.releasing ? 'This session is being released. Open it again before sending.' : null);
     void (async () => {
-      const why = guard.check?.();
-      if (why != null) { done({ delivery: 'not-sent', error: why }); return; }
-      if (this.deps.store.session(session.id)?.releasing) { done({ delivery: 'not-sent', error: 'This session is being released. Open it again before sending.' }); return; }
+      const why = check();
+      if (why !== null) { done({ delivery: 'not-sent', error: why }); return; }
       try {
         if (guard.command === true && text.trim() === '/compact') {
-          await this.deps.runner.configure(session);
-          await this.deps.server.request('thread/compact/start', { threadId: session.nativeSessionId });
+          await this.deps.runner.configure(session, check);
+          await this.deps.server.request('thread/compact/start', { threadId: session.nativeSessionId }, check);
           this.deps.store.updateMessage(message.id, { provisional: false });
           done({ delivery: 'sent' }); return;
         }
@@ -281,7 +282,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
           text = `$${text.slice(1)}`;
         }
         this.deps.store.updateMessage(message.id, { pastedAt: this.deps.now() });
-        await this.deps.runner.send(session.nativeSessionId!, message.id, text, attachments);
+        await this.deps.runner.send(session.nativeSessionId!, message.id, text, attachments, undefined, check);
         done({ delivery: 'sent' });
       } catch (error) {
         if (error instanceof AppServerError && (error.refused || error.notSent)) { done({ delivery: 'not-sent', error: error.message }); return; }

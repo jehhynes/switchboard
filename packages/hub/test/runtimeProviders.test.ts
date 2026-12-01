@@ -600,6 +600,37 @@ describe('Codex app-server resume (PRD R107)', () => {
   });
 });
 
+describe('Codex sessions a roster read could not observe', () => {
+  it('neither ends a session the read names unobserved nor changes the state it took on during the read', async () => {
+    let unknown = false;
+    let during = (): void => undefined;
+    const codexAppServer: SessionRunner = {
+      start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),
+      observe: async (sessions) => {
+        if (!unknown) return { sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })) };
+        during();
+        return { sessions: [], unobserved: sessions.map((session) => session.id) };
+      },
+      markers: () => new Map(),
+      isBackground: async () => true,
+      stop: async () => null,
+      reconcile: async () => [],
+      installHooks: async () => null,
+    };
+    const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
+    h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    await h.runtime.settled();
+    await h.runtime.readRoster();
+    expect(h.store.session('s1')).toMatchObject({ execution: 'app-server', state: 'idle' });
+
+    unknown = true;
+    during = () => h.store.updateSession('s1', { state: 'running', stateDetail: null });
+    await h.runtime.readRoster();
+    expect(h.store.session('s1')).toMatchObject({ state: 'running', endedAt: null });
+    h.runtime.stop(); h.store.close();
+  });
+});
+
 describe("Codex terminals in the holder (architecture.md § Codex runner)", () => {
   async function codexSession(stop: SessionRunner['stop'] = async () => null) {
     const codexAppServer: SessionRunner = {

@@ -1206,7 +1206,7 @@ export class Runtime {
       Object.assign(idleSince, roster.idleSince ?? {});
       observed.push(...roster.sessions);
       forks.push(...(roster.forks ?? []));
-      checked.push(...own.map((session) => session.id));
+      checked.push(...own.filter((session) => !(roster.unobserved ?? []).includes(session.id)).map((session) => session.id));
     }
 
     const stale = new Set(sessions.filter((session) => marks(this.deps.store.session(session.id)) !== asked.get(session.id)).map((session) => session.id));

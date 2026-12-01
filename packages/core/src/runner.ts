@@ -48,9 +48,9 @@ export interface SessionRunner {
   start(action: StartAction): Promise<StartResult>;
   /**
    * Liveness and state of the given started sessions; a session left out has ended. `forks` holds live forks that may replace a session
-   * (PRD R78). A failed read changes nothing.
+   * (PRD R78). `unobserved` names sessions the read found but could not tell the state of; they stay as they are. A failed read changes nothing.
    */
-  observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; forks?: ObservedFork[]; gone?: true; idle?: string[]; idleSince?: Record<string, number> } | { error: string }>;
+  observe(sessions: Session[]): Promise<{ sessions: ObservedSession[]; forks?: ObservedFork[]; gone?: true; idle?: string[]; idleSince?: Record<string, number>; unobserved?: string[] } | { error: string }>;
   /** How a native session relates to the session's current copy; a provider without forks leaves it out (PRD R78). */
   relation?(nativeSessionId: string, session: Session): CopyRelation;
   /** The session of which the native session is a newer fork, among the given sessions, or null. */

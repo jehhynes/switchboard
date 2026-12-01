@@ -71,6 +71,23 @@ describe('Codex app-server connection', () => {
     p.server.close(); await expect(p.server.request('closed')).rejects.toThrow('has closed');
   });
 
+  it('checks a request at dispatch, after the wait for the connection, and refuses it unsent when the check fails then', async () => {
+    const p = peer(() => ({ ok: true }));
+    let connected = (): void => {};
+    const real = p.connect.getMockImplementation()!;
+    p.connect.mockImplementationOnce(async (receive, closed) => { await new Promise<void>(resolve => { connected = resolve; }); return real(receive, closed); });
+    let reason: string | null = null;
+    const waiting = p.server.request('turn/start', { threadId: 'thread-1' }, () => reason);
+    await vi.waitFor(() => expect(p.connect).toHaveBeenCalledTimes(1), { interval: 1 });
+    reason = 'The session ended.';
+    connected();
+    await expect(waiting).rejects.toMatchObject({ message: 'The session ended.', refused: false, notSent: true });
+    expect(p.sent.some(m => m['method'] === 'turn/start')).toBe(false);
+    reason = null;
+    expect(await p.server.request('turn/start', { threadId: 'thread-1' }, () => reason)).toEqual({ ok: true });
+    expect(p.sent.filter(m => m['method'] === 'turn/start')).toHaveLength(1);
+  });
+
   it('ignores responses from a retired connection and unknown IDs', async () => {
     const p = peer(); await p.server.request('one');
     p.emit({ id: 999, result: {} }); p.emit({ id: 'foreign', result: {} });
@@ -192,6 +209,22 @@ describe('Codex app-server runner', () => {
     expect(threadState({type:'active',activeFlags:['waitingOnApproval']})).toEqual({state:'waiting',detail:PERMISSION_PROMPT});
     expect(threadState({type:'active',activeFlags:['waitingOnUserInput']})).toEqual({state:'waiting',detail:null});
     expect(threadState({type:'active'})).toEqual({state:'running',detail:null});
+    expect(threadState({type:'idle'})).toEqual({state:'idle',detail:null});
+    expect(threadState({type:'notLoaded'})).toEqual({state:'idle',detail:null});
+    expect(threadState({type:'paused'})).toBeNull();
+    expect(threadState({})).toBeNull();
+  });
+
+  it('treats an unknown thread status as not observed: no state change, and the read names the session unobserved', async () => {
+    const p = setup(method => method === 'thread/start' ? { thread: { id: 'thread-1' } } : method === 'thread/turns/list' ? { data: [] } : { thread: { id: 'thread-1', status: { type: 'paused' } } });
+    await p.runner.start(p.action); p.session.state = 'running'; p.session.stateDetail = null;
+    p.emit({ method: 'turn/started', params: { threadId: 'thread-1' } });
+    expect(p.state).toHaveBeenLastCalledWith('s1', 'running', null);
+    p.emit({ method: 'thread/status/changed', params: { threadId: 'thread-1', status: { type: 'paused' } } });
+    expect(p.state).toHaveBeenCalledTimes(1);
+    expect(await p.runner.observe([p.session])).toEqual({ sessions: [], unobserved: ['s1'] });
+    expect(p.state).toHaveBeenCalledTimes(1);
+    expect(p.sent.some(m => m['method'] === 'thread/turns/list')).toBe(false);
   });
 
   it('keeps an unconfirmed initial send pending without ever submitting it twice', async () => {
