@@ -5,8 +5,6 @@ import { describe, expect, it } from 'vitest';
 
 // Unit tests import each package's source by its `source` condition (docs/testing.md); these check what the build gives everything else.
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
-/** The snapshot worker's entry runs only in a worker thread; packages/hub/test/snapshotBuilder.int.test.ts runs it. */
-const WORKER_ONLY = new Set(['@switchboard/hub/snapshotWorker']);
 
 type Target = string | Record<string, string>;
 
@@ -44,7 +42,7 @@ describe("the packages' export maps after a build", () => {
       exports.filter(([, target]) => typeof target !== 'string').map(([subpath]) => name + subpath.slice(1)),
     );
     const script = `for (const name of process.argv.slice(1)) {
-      if (!${JSON.stringify([...WORKER_ONLY])}.includes(name)) await import(name);
+      await import(name);
       console.log(name + ' ' + import.meta.resolve(name));
     }`;
     const loaded = execFileSync(process.execPath, ['--input-type=module', '-e', script, ...specifiers], { cwd: ROOT, encoding: 'utf8', windowsHide: true })

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// npm run verify: build every workspace, then typecheck each and run every
-// unit test (all but *.int.test.ts) in one vitest run, at the same time, without
-// coverage. A clean checkout whose tree already passed runs nothing; one with a
-// passed ancestor checks only the workspaces changed since it and their
+// npm run verify: build every workspace and, at the same time, run every unit
+// test (all but *.int.test.ts) in one vitest run without coverage; typecheck each
+// workspace once the build is done. A clean checkout whose tree already passed
+// runs nothing; one with a passed ancestor checks only the workspaces changed since it and their
 // dependents, unless a file outside every workspace changed. `--force` checks
 // everything. `--full`, which GitHub Actions runs, builds, typechecks and runs
 // every workspace's tests, integration tests included, with coverage thresholds.
@@ -13,7 +13,7 @@
 // started it and searched the staged files itself, then on an import of an
 // implementation package or a count of implementation names that
 // tools/names-inventory.json does not record (tools/names.mjs). See docs/testing.md.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
@@ -65,10 +65,20 @@ function stop(step, failed) {
   }
 }
 
-function npm(script, ...args) {
-  const result = spawnSync('npm', ['run', script, ...args], { stdio: 'inherit', shell: process.platform === 'win32', env: cleanGitEnv() });
+function npm(script) {
+  const result = spawnSync('npm', ['run', script], { stdio: 'inherit', shell: process.platform === 'win32', env: cleanGitEnv() });
 
   stop(`npm run ${script}`, result.status !== 0);
+}
+
+/** `npm run build` of the workspaces `names`, its output shown as it comes; resolves to its exit code. */
+function npmBuild(names) {
+  return new Promise((resolve) => {
+    const child = spawn('npm', ['run', 'build', '--', ...names], { stdio: 'inherit', shell: process.platform === 'win32', env: cleanGitEnv() });
+
+    child.on('error', () => resolve(1));
+    child.on('close', (code) => resolve(code));
+  });
 }
 
 /** The checks for what changed since the newest passed ancestor, or null to check everything. */
@@ -100,23 +110,29 @@ if (full) {
 
 const workspaces = loadWorkspaces(root);
 const plan = tree !== null && !force ? changedPlan() : null;
-let jobs;
+let build;
+let typecheck;
+let tests;
 
 if (plan === null) {
-  npm('build');
-  jobs = [...workspaceJobs('typecheck', workspaces, root), unitTests()];
+  build = workspaces.filter((w) => w.scripts.build).map((w) => w.name);
+  typecheck = workspaceJobs('typecheck', workspaces, root);
+  tests = [unitTests()];
 } else {
-  const build = workspaces.filter((w) => plan.toBuild.has(w.name) && w.scripts.build).map((w) => w.name);
   const testing = workspaces.filter((w) => plan.affected.has(w.name) && w.scripts.test).map((w) => w.name);
 
-  if (build.length > 0) npm('build', '--', ...build);
-  jobs = workspaceJobs('typecheck', workspaces.filter((w) => plan.checked.has(w.name)), root);
-  if (testing.length > 0) jobs.push(unitTests({ projects: testing }));
+  build = workspaces.filter((w) => plan.toBuild.has(w.name) && w.scripts.build).map((w) => w.name);
+  typecheck = workspaceJobs('typecheck', workspaces.filter((w) => plan.checked.has(w.name)), root);
+  tests = testing.length > 0 ? [unitTests({ projects: testing })] : [];
 }
 
-const failed = await runAll(jobs, { cwd: root, env: cleanGitEnv() });
+// Unit tests read workspace source, not dist (docs/testing.md), so they start with the build; typechecks read the
+// built declarations, so they wait for it.
+const testRun = runAll(tests, { cwd: root, env: cleanGitEnv() });
+const built = build.length === 0 || (await npmBuild(build)) === 0;
+const failed = [...(built ? await runAll(typecheck, { cwd: root, env: cleanGitEnv() }) : ['npm run build']), ...(await testRun)];
 
-stop(failed.length > 0 ? failed.join(', ') : 'typecheck and unit tests', failed.length > 0);
+stop(failed.length > 0 ? failed.join(', ') : 'build, typecheck and unit tests', failed.length > 0);
 
 // Recorded only when the checkout had the same tree when the run ended.
 if (tree !== null && cleanTree(root, key) === tree) recordPass(verified, tree);

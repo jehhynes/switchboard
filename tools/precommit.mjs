@@ -8,12 +8,15 @@
 // (tools/check-lock.mjs). A staged file outside every workspace runs `npm run
 // verify`. Markdown and text files need no checks. Integration tests and
 // coverage run in GitHub Actions, not here. Every staged file, these included,
-// fails on a name tools/blocked-names.txt lists.
+// fails on a name tools/blocked-names.txt lists. A staged workspace file first
+// checks the inventory of implementation names (tools/names.mjs), as the full
+// verify does.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
+import { checkNames, INVENTORY } from './names.mjs';
 import { runAll, unitTests, workspaceJobs } from './run-tests.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
 
@@ -64,6 +67,13 @@ if (full || outside.length > 0) {
   // SWITCHBOARD_VERIFY=full runs it even for a tree that already passed.
   run(['run', 'verify', ...(full ? ['--', '--force'] : [])]);
   process.exit(0);
+}
+
+// The full verify above checks the inventory of implementation names itself.
+const names = checkNames(root);
+if (names.length > 0) {
+  console.error(`pre-commit: the inventory of implementation names, ${INVENTORY}, does not match (docs/testing.md):\n${names.join('\n')}`);
+  process.exit(1);
 }
 
 // A dependent whose tests mostly do not use a dependency: a change to that
