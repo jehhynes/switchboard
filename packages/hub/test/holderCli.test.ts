@@ -24,7 +24,7 @@ function hubSession(session: string, fields: Partial<HeldSession> = {}): HeldSes
 
 type Reply = Awaited<ReturnType<HolderCliDeps['post']>>;
 
-const CURRENT = { protocol: 1, build: 'aaaaaaaaaaaaaaaa', pid: 34000, features: ['snapshot', 'write', 'view'] };
+const CURRENT = { protocol: 1, build: 'aaaaaaaaaaaaaaaa', pid: 34000, features: ['snapshot', 'write', 'view', 'checked-write'] };
 const OLDER = { protocol: 1, build: '61663226176fa458', pid: 34000, features: ['snapshot'] };
 
 /** A hub that answers with `reply` (per path when a function), or none when it is a string, and a holder that lists `entries`, or none when null. */

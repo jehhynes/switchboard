@@ -563,7 +563,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     ...claudePaths(claudeRoot, homedir(), Boolean(process.env['CLAUDE_CONFIG_DIR'])),
     codexHome: runtime.codexHome,
     screen: (session, scrollback) => runtime.heldScreen(session, scrollback),
-    input: { reserve: (sessionId, launch) => runtime.reserveInput(sessionId, launch), write: (session, data) => runtime.writeHeld(session, data), cannotType: () => runtime.heldCannotType() },
+    input: { reserve: (sessionId, launch) => runtime.reserveInput(sessionId, launch), write: (session, data, ifRev) => runtime.writeHeld(session, data, false, ifRev), cannotType: () => runtime.heldCannotType() },
     hooks: () => config.settings.sessions.installHooks,
     claudeUsage: claudeUsageOnce(() => readUsage(config.settings.sessions.claudePath, deps.claudeSettings, deps.exec)),
     now: deps.now,

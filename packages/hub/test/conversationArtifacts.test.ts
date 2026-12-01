@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, START_PROMPT, Store } from '@switchboard/core';
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
+import { HolderClient } from '@switchboard/holder';
+import { Host } from '@switchboard/holder/host';
 import { ConversationService, refusal, sessionView, typedText } from '../src/conversation.js';
 import { Activity } from '../src/activity.js';
 import type { ConversationServiceDeps } from '../src/conversation.js';
@@ -973,6 +975,57 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(held.writes).toHaveLength(2);
   });
 
+  it('presses a prompt key through the holder only while its screen is the one checked, so output after the check refuses it', async () => {
+    const { store, service, openPage, held } = setup();
+    const page = openPage();
+    const prompt = readFileSync(join(import.meta.dirname, '..', '..', 'conversation', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
+    const typed: string[] = [];
+    let emit: (data: string) => void = () => undefined;
+    const host = new Host({
+      token: 'a'.repeat(64),
+      build: 'build-1',
+      spawnPty: () => ({
+        pid: 1000,
+        onData: (listener) => ((emit = listener), { dispose: () => undefined }),
+        onExit: () => ({ dispose: () => undefined }),
+        write: (data) => void typed.push(data),
+        resize: () => undefined,
+      }),
+      killTree: async () => null,
+    });
+    const client = await HolderClient.connect({ port: await host.listen(), token: 'a'.repeat(64) });
+    const press = (opId: string, id: string) => service.promptKey({ window: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key: '1' });
+    let afterRead: () => void = () => undefined;
+
+    try {
+      await client.spawn({ session: 's3', label: 's3', file: 'claude', args: [], cwd: 'D:/work', env: {}, cols: 110, rows: prompt.length });
+      emit(prompt.join('\r\n'));
+      held.screen = async (session) => {
+        const read = await client.snapshot(session, 0);
+
+        afterRead();
+        return read;
+      };
+      held.write = (session, data, ifRev?: number) => client.write(session, data, false, ifRev);
+      service.select({ window: page.key, opId: 'o', workItemId: 3 });
+      store.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
+
+      const shown = ((await service.prompt({ window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' })).body as { prompt: { id: string } }).prompt;
+
+      // The program redraws after the hub read the screen and before it types: the key is not written.
+      afterRead = () => emit('\u001b[2K');
+      expect((await press('k1', shown.id)).body).toEqual({ error: 'The key was not sent: The terminal changed since its screen was read.' });
+      expect(typed).toEqual([]);
+
+      afterRead = () => undefined;
+      expect(await press('k2', shown.id)).toEqual({ status: 200, body: { done: true } });
+      expect(typed).toEqual(['1']);
+    } finally {
+      client.close();
+      await host.close();
+    }
+  });
+
   it("shows the page a start prompt, such as folder trust, and answers an unnumbered option with the arrows and Enter (R41)", async () => {
     const { store, service, openPage, held } = setup();
     const page = openPage();
@@ -994,13 +1047,17 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const moved = trust.map((line) => line.replace(' ❯ No, exit', '   No, exit').replace('   Yes, I trust', ' ❯ Yes, I trust'));
     const write = held.write.bind(held);
     let onArrow: () => void = () => (held.shown = moved);
+    const checked: Array<number | undefined> = [];
 
-    held.write = async (one, data) => {
+    held.write = async (one, data, ifRev?: number) => {
+      checked.push(ifRev);
       if (data === '\u001b[B') onArrow();
       return write(one, data);
     };
     expect(await press('2', 'k2', shown.id)).toEqual({ status: 200, body: { done: true } });
     expect(held.writes).toEqual(['\u001b[B', '\r']);
+    // The arrow goes to the screen the press checked, and Enter to the one that showed the cursor on the option.
+    expect(checked).toEqual([0, 1]);
 
     // Another prompt, or a key typed in a terminal, after the arrows gets no Enter.
     held.shown = trust;
@@ -1014,6 +1071,23 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect((await press('2', 'k4', shown.id)).body).toEqual({ error: 'A key was typed in the terminal while the page answered. Answer there, or try again here.' });
     expect(held.writes).toEqual(['\u001b[B', '\r', '\u001b[B', '\u001b[B']);
     expect(held.reservations.length).toBe(held.released);
+
+    // With more than one arrow, each goes only to the prompt checked again before it: a prompt that changed after the first gets no second.
+    const three = trust.flatMap((line) => (line.startsWith('   Yes, I trust') ? [line, '   Ask me again later'] : [line]));
+    const other = ['─'.repeat(20), ' New MCP server found in this project: acme', ' ❯ Use this server', '   Continue without it', '   Decide later', ' Enter to confirm · Esc to cancel'];
+
+    held.keyAt = null;
+    held.shown = three;
+
+    const third = ((await ask()).body as { prompt: { id: string; options: Array<{ key: string }> } }).prompt;
+
+    expect(third.options.map((option) => option.key)).toEqual(['1', '2', '3']);
+    held.writes.length = 0;
+    checked.length = 0;
+    onArrow = () => (held.shown = other);
+    expect((await press('3', 'k5', third.id)).body).toEqual({ error: 'The terminal shows something else now. Answer there, or try again here.' });
+    expect(held.writes).toEqual(['\u001b[B']);
+    expect(checked).toEqual([held.rev - 1]);
   });
 
   it("starts New conversation…'s session in the work item the page shows, with the draft's first message, once per opId (architecture.md § Web page)", () => {

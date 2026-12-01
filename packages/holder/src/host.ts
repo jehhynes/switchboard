@@ -414,7 +414,7 @@ export class Host {
         this.#snapshot(connection, message.id, message.session, message.scrollback);
         return;
       case 'write':
-        this.#write(connection, message.id, message.session, message.data, message.key === true);
+        this.#write(connection, message.id, message.session, message.data, message.key === true, message.ifRev);
         return;
       case 'size':
         this.#size(connection, message.id, message.session, message.cols, message.rows);
@@ -868,9 +868,10 @@ export class Host {
 
   /**
    * Input from a client that is not attached, such as the hub typing a message: no resize and no `clients` count. It counts as input for
-   * `lastInputAt` and the revision, and as a key typed in a terminal (`keyAt`) only with `key`, as the web page's console sends its keys.
+   * `lastInputAt` and the revision, and as a key typed in a terminal (`keyAt`) only with `key`, as the web page's console sends its keys. With
+   * `ifRev` it is refused once the revision has passed it, so input checked against a screen reaches only that screen.
    */
-  #write(connection: Connection, id: number, session: string, data: string, key: boolean): void {
+  #write(connection: Connection, id: number, session: string, data: string, key: boolean, ifRev: number | undefined): void {
     const held = this.#sessions.get(session);
 
     if (held === undefined) {
@@ -880,6 +881,11 @@ export class Host {
 
     if (held.exitedAt !== null || held.closedAt !== null) {
       this.#send(connection, { type: 'error', re: id, message: `Session ${session} has ended.` });
+      return;
+    }
+
+    if (ifRev !== undefined && held.rev !== ifRev) {
+      this.#send(connection, { type: 'error', re: id, message: 'The terminal changed since its screen was read.' });
       return;
     }
 

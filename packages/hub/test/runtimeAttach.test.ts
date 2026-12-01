@@ -862,8 +862,8 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         list: async () => context.entries,
         kill: async () => 0,
         screen: async () => ({ head: '', text: '' }),
-        write: async (session, data, key) => {
-          calls.push(`write ${session} ${data} ${String(key)}`);
+        write: async (session, data, key, ifRev) => {
+          calls.push(`write ${session} ${data} ${String(key)}${ifRev === undefined ? '' : ` if ${ifRev}`}`);
           return { rev: 1 };
         },
         size: async (session, cols, rows) => {
@@ -891,6 +891,12 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       await viewing.runtime.sizeHeld('s1', 100, 30);
       await viewing.runtime.writeHeld('s1', 'k', true);
       expect(calls).toEqual(['hello holder-token', 'view s1', 'size s1 100x30', 'write s1 k true']);
+
+      // A checked write goes unchecked to a holder from before checked-write, which would drop the check, and checked to one that serves it.
+      await viewing.runtime.writeHeld('s1', 'p', false, 5);
+      Object.assign(connection.welcome, { features: ['snapshot', 'write', 'view', 'checked-write'] });
+      await viewing.runtime.writeHeld('s1', 'q', false, 6);
+      expect(calls.slice(-2)).toEqual(['write s1 p undefined', 'write s1 q false if 6']);
 
       // A write the client never sent delivered nothing; one whose connection closed after it was sent may have.
       connection.write = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, undefined, true));
@@ -1095,7 +1101,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
             throw new Error('no holder');
           }
 
-          Object.assign(connection.holder.welcome, { build: INSTALLED, features: ['snapshot', 'write', 'view'] });
+          Object.assign(connection.holder.welcome, { build: INSTALLED, features: ['snapshot', 'write', 'view', 'checked-write'] });
           expect(context.runtime.holderState()).toEqual({ build: INSTALLED, installed: INSTALLED, older: false, restart: null });
           expect(context.runtime.restartHolder()).toBe('The terminal holder already runs the installed build.');
           context.runtime.stop();

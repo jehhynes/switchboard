@@ -216,7 +216,8 @@ export type ReadHeldScreen = (session: string, scrollback: number) => Promise<{ 
 /** Typing into held sessions (architecture.md § Typing a message): the runtime's input reservation and the holder's `write`. */
 export interface HeldInput {
   reserve(sessionId: string, launch: string | null): Promise<{ release(): void } | { refused: string }>;
-  write(session: string, data: string): Promise<{ rev: number }>;
+  /** With `ifRev`, a snapshot's revision, the holder types only while the screen is still the one read. */
+  write(session: string, data: string, ifRev?: number): Promise<{ rev: number }>;
   /** Why the holder cannot take `write`, as one from an older build cannot; null when it can. */
   cannotType(): string | null;
 }
@@ -1419,7 +1420,7 @@ export class ConversationService {
    * The prompt the page's session waits on in its terminal (architecture.md § Web page): the session, if it is the page's current Code Mode
    * session waiting on a question, a permission prompt or a start prompt, and the prompt its screen shows with the screen's rows, or why not.
    */
-  async #promptOf(window: string, scopeGen: number, sessionId: string): Promise<{ refused: { status: number; body: { error: string } } } | { session: Session; prompt: ScreenPrompt | null; rows: string[]; keyAt: number | null }> {
+  async #promptOf(window: string, scopeGen: number, sessionId: string): Promise<{ refused: { status: number; body: { error: string } } } | { session: Session; prompt: ScreenPrompt | null; rows: string[]; rev: number; keyAt: number | null }> {
     const refused = refusal(this.#page(window), scopeGen, sessionId);
 
     if (refused !== null) {
@@ -1446,7 +1447,7 @@ export class ConversationService {
 
     const rows = await screenRows(snapshot);
 
-    return { session, prompt: readPrompt(rows), rows, keyAt: snapshot.keyAt ?? null };
+    return { session, prompt: readPrompt(rows), rows, rev: snapshot.rev, keyAt: snapshot.keyAt ?? null };
   }
 
   /**
@@ -1474,8 +1475,9 @@ export class ConversationService {
    * `prompt-key {window, scopeGen, opId, sessionId, launch, prompt, key}` presses one key on the prompt the page showed: an option's digit,
    * `escape` or `next` (→ on a question form); an unnumbered option of a start prompt is reached with the arrows, then Enter once the screen
    * shows the cursor on it. It takes the session's input reservation, reads the screen again, and refuses with 409 when the screen no longer
-   * shows that prompt (`prompt` is its id), the key is not one of its own, or a key was typed in a terminal in the last 1.5 s; a repeated
-   * `opId` answers the first result.
+   * shows that prompt (`prompt` is its id), the key is not one of its own, or a key was typed in a terminal in the last 1.5 s. Each key
+   * and the Enter are written only while the screen is the one checked for them, so output or a key typed in between refuses them too; a
+   * repeated `opId` answers the first result.
    */
   async promptKey(body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
     const { window, scopeGen, opId, sessionId, launch, prompt, key } = body;
@@ -1544,18 +1546,25 @@ export class ConversationService {
       const input = promptInput(found.rows, key);
       const movedAt = this.deps.now();
 
-      for (const data of input.keys) {
-        await this.deps.input.write(sessionId, data);
+      // Each key goes to a screen checked for it: the first to the one just read, each later arrow to a fresh read of the same prompt.
+      for (const [index, data] of input.keys.entries()) {
+        const screen = index === 0 ? { rev: found.rev } : await this.#samePromptAgain(window, scopeGen, sessionId, found.prompt, movedAt);
+
+        if ('refused' in screen) {
+          return { status: 409, body: { error: screen.refused } };
+        }
+
+        await this.deps.input.write(sessionId, data, screen.rev);
       }
 
       if (input.confirm) {
-        const why = await this.#cursorOn(window, scopeGen, sessionId, found.prompt, key, movedAt);
+        const on = await this.#cursorOn(window, scopeGen, sessionId, found.prompt, key, movedAt);
 
-        if (why !== null) {
-          return { status: 409, body: { error: why } };
+        if ('refused' in on) {
+          return { status: 409, body: { error: on.refused } };
         }
 
-        await this.deps.input.write(sessionId, '\r');
+        await this.deps.input.write(sessionId, '\r', on.rev);
       }
 
       this.deps.log(`session ${sessionId}: the page answered its prompt with ${key}`);
@@ -1567,11 +1576,26 @@ export class ConversationService {
     }
   }
 
+  /** The revision of a screen that still shows the prompt, wherever its cursor is, with no key typed in a terminal since `movedAt`; or why not. */
+  async #samePromptAgain(window: string, scopeGen: number, sessionId: string, shown: ScreenPrompt, movedAt: number): Promise<{ rev: number } | { refused: string }> {
+    const found = await this.#promptOf(window, scopeGen, sessionId);
+
+    if ('refused' in found) {
+      return { refused: found.refused.body.error };
+    }
+
+    if (found.keyAt !== null && found.keyAt >= movedAt) {
+      return { refused: 'A key was typed in the terminal while the page answered. Answer there, or try again here.' };
+    }
+
+    return found.prompt === null || !samePrompt(found.prompt, shown) ? { refused: 'The terminal shows something else now. Answer there, or try again here.' } : { rev: found.rev };
+  }
+
   /**
    * Waits up to a second for the screen to show the cursor on the start prompt's option `key`, so Enter confirms only that option of that
-   * prompt; why not, when the prompt changed or a key was typed in a terminal since the arrows were sent.
+   * prompt: the revision of the screen that shows it, or why not, when the prompt changed or a key was typed in a terminal since the arrows were sent.
    */
-  async #cursorOn(window: string, scopeGen: number, sessionId: string, shown: ScreenPrompt, key: PromptKey, movedAt: number): Promise<string | null> {
+  async #cursorOn(window: string, scopeGen: number, sessionId: string, shown: ScreenPrompt, key: PromptKey, movedAt: number): Promise<{ rev: number } | { refused: string }> {
     for (let read = 0; read < 20; read++) {
       if (read > 0) {
         await (this.deps.sleep?.(50) ?? new Promise((resolve) => setTimeout(resolve, 50)));
@@ -1580,23 +1604,23 @@ export class ConversationService {
       const found = await this.#promptOf(window, scopeGen, sessionId);
 
       if ('refused' in found) {
-        return found.refused.body.error;
+        return { refused: found.refused.body.error };
       }
 
       if (found.keyAt !== null && found.keyAt >= movedAt) {
-        return 'A key was typed in the terminal while the page answered. Answer there, or try again here.';
+        return { refused: 'A key was typed in the terminal while the page answered. Answer there, or try again here.' };
       }
 
       if (found.prompt === null || !samePrompt(found.prompt, shown)) {
-        return 'The terminal shows something else now. Answer there, or try again here.';
+        return { refused: 'The terminal shows something else now. Answer there, or try again here.' };
       }
 
       if (found.prompt.options.find((option) => option.selected)?.key === key) {
-        return null;
+        return { rev: found.rev };
       }
     }
 
-    return 'The cursor did not reach the option. Answer in the terminal.';
+    return { refused: 'The cursor did not reach the option. Answer in the terminal.' };
   }
 
   /** `row-paste {window, scopeGen, opId, workItemId, label}`: the drafted text Copy offers on the page's selected work item, as `{text}`; it only reads. */

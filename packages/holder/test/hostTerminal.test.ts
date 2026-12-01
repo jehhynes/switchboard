@@ -300,6 +300,50 @@ describe('write', () => {
     expect(state.ptys[0]!.writes).toEqual([]);
     client.close();
   });
+
+  it('writes with ifRev only while the screen is at the snapshot it names, so output or a key since refuses it', async () => {
+    const state = await started();
+    const client = await HolderClient.connect({ port: state.port, token: TOKEN });
+
+    await client.spawn(spawnRequest('s1', { cols: 20, rows: 3 }));
+    state.ptys[0]!.emit('Trust this folder?');
+
+    const read = await client.snapshot('s1', 0);
+
+    expect(await client.write('s1', '1', false, read.rev)).toEqual({ rev: read.rev + 1 });
+
+    // Output since the read refuses the write, which the program never gets.
+    const again = await client.snapshot('s1', 0);
+
+    state.ptys[0]!.emit('redrawn');
+    await until(async () => expect((await client.snapshot('s1', 0)).rev).toBe(again.rev + 1));
+    await expect(client.write('s1', '2', false, again.rev)).rejects.toMatchObject({ message: 'The terminal changed since its screen was read.', refused: true });
+
+    // So does a key typed in an attached terminal since.
+    const before = await client.snapshot('s1', 0);
+    const raw = await Raw.ready(state.port);
+
+    raw.send({ type: 'attach', session: 's1', cols: 20, rows: 3 });
+    await raw.until((m) => m.type === 'replayed');
+    raw.send({ type: 'input', data: 'x' });
+    await until(() => expect(state.ptys[0]!.writes).toContain('x'));
+    await expect(client.write('s1', '3', false, before.rev)).rejects.toThrow('The terminal changed since its screen was read.');
+    expect(state.ptys[0]!.writes).toEqual(['1', 'x']);
+    raw.socket.destroy();
+    client.close();
+  });
+
+  it('is refused by the client with ifRev, without a request, to a holder that does not name checked-write, which would write anyway', async () => {
+    const state = await started();
+    const client = await HolderClient.connect({ port: state.port, token: TOKEN });
+
+    await client.spawn(spawnRequest('s1'));
+    client.welcome = { ...client.welcome, features: ['snapshot', 'write', 'view'] };
+    await expect(client.write('s1', 'x', false, 0)).rejects.toMatchObject({ message: 'The terminal holder cannot check the screen before it types; it is from an older build.', notSent: true });
+    expect(await client.write('s1', 'y')).toEqual({ rev: 1 });
+    expect(state.ptys[0]!.writes).toEqual(['y']);
+    client.close();
+  });
 });
 
 describe('view', () => {

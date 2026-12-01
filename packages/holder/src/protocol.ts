@@ -19,8 +19,11 @@ export const EXIT_RETENTION_MS = 10 * 60_000;
 export const SCROLLBACK_LINES = 10_000;
 /** The start of a session's output kept for start checks after it has scrolled away, in characters. */
 export const HEAD_CHARS = 64 * 1024;
-/** Requests added within this protocol, announced in `welcome.features`; a client sends one only to a holder that names it. */
-export const FEATURES = ['snapshot', 'write', 'view'] as const;
+/**
+ * Requests and fields added within this protocol, announced in `welcome.features`; a client sends one only to a holder that names it.
+ * `checked-write` is `write`'s `ifRev`, which a holder from before it would drop and write anyway.
+ */
+export const FEATURES = ['snapshot', 'write', 'view', 'checked-write'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 /**
@@ -82,8 +85,11 @@ export type ClientMessage =
   | { type: 'kill'; id: number; session: string }
   | { type: 'screen'; id: number; session: string }
   | { type: 'snapshot'; id: number; session: string; scrollback: number }
-  /** `key`: the input is a key typed in a terminal, such as the web page's console, so it sets `keyAt` as an attached client's does. */
-  | { type: 'write'; id: number; session: string; data: string; key?: boolean }
+  /**
+   * `key`: the input is a key typed in a terminal, such as the web page's console, so it sets `keyAt` as an attached client's does. `ifRev`:
+   * write only while the session's revision is still this one, as a `snapshot` gave it, so the input goes to the screen the client read.
+   */
+  | { type: 'write'; id: number; session: string; data: string; key?: boolean; ifRev?: number }
   /** Resizes the session's pseudo-terminal without attaching, for a client that types through `write`. */
   | { type: 'size'; id: number; session: string; cols: number; rows: number }
   | { type: 'watch'; id: number }
@@ -280,8 +286,8 @@ export function parseClientMessage(line: string): ClientMessage | { error: strin
         ? { type: 'snapshot', id: m.id, session: m.session, scrollback: m.scrollback as number }
         : invalid;
     case 'write':
-      return isId(m.id) && isName(m.session) && isText(m.data) && m.data !== '' && (m.key === undefined || typeof m.key === 'boolean')
-        ? { type: 'write', id: m.id, session: m.session, data: m.data, ...(m.key === true ? { key: true } : {}) }
+      return isId(m.id) && isName(m.session) && isText(m.data) && m.data !== '' && (m.key === undefined || typeof m.key === 'boolean') && (m.ifRev === undefined || isId(m.ifRev))
+        ? { type: 'write', id: m.id, session: m.session, data: m.data, ...(m.key === true ? { key: true } : {}), ...(m.ifRev === undefined ? {} : { ifRev: m.ifRev as number }) }
         : invalid;
     case 'size':
       return isId(m.id) && isName(m.session) && isSize(m.cols) && isSize(m.rows) ? { type: 'size', id: m.id, session: m.session, cols: m.cols, rows: m.rows } : invalid;

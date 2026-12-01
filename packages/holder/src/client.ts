@@ -177,15 +177,20 @@ export class HolderClient {
   }
 
   /**
-   * Types into the session without attaching, so its size and `clients` stay as they are; resolves the revision after the input. Refused here,
-   * without a request, by a holder that does not name `write` in its features.
+   * Types into the session without attaching, so its size and `clients` stay as they are; resolves the revision after the input. With `ifRev`,
+   * a snapshot's revision, the holder refuses the input once the screen has changed since. Refused here, without a request, by a holder that
+   * does not name `write`, or for `ifRev` `checked-write`, in its features.
    */
-  async write(session: string, data: string, key = false): Promise<{ rev: number }> {
+  async write(session: string, data: string, key = false, ifRev?: number): Promise<{ rev: number }> {
     if (!this.welcome.features.includes('write')) {
       throw new HolderError('The terminal holder cannot type into sessions; it is from an older build.', false, undefined, true);
     }
 
-    return { rev: (await this.#request({ type: 'write', session, data, ...(key ? { key: true } : {}) }, 'written')).rev };
+    if (ifRev !== undefined && !this.welcome.features.includes('checked-write')) {
+      throw new HolderError('The terminal holder cannot check the screen before it types; it is from an older build.', false, undefined, true);
+    }
+
+    return { rev: (await this.#request({ type: 'write', session, data, ...(key ? { key: true } : {}), ...(ifRev === undefined ? {} : { ifRev }) }, 'written')).rev };
   }
 
   /**

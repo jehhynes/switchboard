@@ -1883,9 +1883,10 @@ export class Runtime {
 
   /**
    * Types into a held session through the connection the roster reads keep (architecture.md § Typing a message); `key` marks a key typed in the
-   * web page's console, which counts as a key typed in a terminal.
+   * web page's console, which counts as a key typed in a terminal. With `ifRev`, a snapshot's revision, the holder refuses the input once the
+   * screen has changed since; a holder from before `checked-write` types it unchecked, as every write was before.
    */
-  async writeHeld(session: string, data: string, key = false): Promise<{ rev: number }> {
+  async writeHeld(session: string, data: string, key = false, ifRev?: number): Promise<{ rev: number }> {
     const holder = this.holder.connected();
 
     if (holder === null) {
@@ -1897,7 +1898,9 @@ export class Runtime {
     }
 
     try {
-      return await (key ? holder.write(session, data, true) : holder.write(session, data));
+      const checked = ifRev !== undefined && (holder.welcome.features ?? []).includes('checked-write') ? ifRev : undefined;
+
+      return await (checked !== undefined ? holder.write(session, data, key, checked) : key ? holder.write(session, data, true) : holder.write(session, data));
     } catch (error) {
       // A refusal or a request never sent did nothing; a connection lost after the request may have delivered the input.
       throw error instanceof HolderError && (error.refused || error.notSent) ? new NotWritten(error.message) : error;
