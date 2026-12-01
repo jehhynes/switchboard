@@ -65,6 +65,13 @@ describe('PageTree.tree', gitTimeout, () => {
     expect((await tree.tree('other')).status).toBe(403);
     expect(await tree.tree('p')).toMatchObject({ status: 409 });
   });
+
+  it('refuses a conversation that changed while the shown folders were read', async () => {
+    const made = repo();
+    const { tree, move } = page(made.root, { folders: async () => (await Promise.resolve(), move({ scopeGen: 2 }), ['.wip']) });
+
+    expect(await tree.tree('p')).toMatchObject({ status: 409, body: { error: "The window's conversation changed." } });
+  });
 });
 
 /** A repository whose git ignores .wip, out, dist, node_modules and *.log, with something in each. */

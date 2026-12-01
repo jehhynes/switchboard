@@ -132,9 +132,10 @@ export class PageTree {
 
   async #top(key: string, scope: WindowScope): Promise<ChangesReply> {
     const git = this.deps.git ?? nodeGit;
-    const [listed, status] = await Promise.all([
+    const [listed, status, folders] = await Promise.all([
       git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], scope.cwd!),
       git(['status', '--porcelain=v1', '-z', '--ignored=matching', '--untracked-files=normal'], scope.cwd!),
+      this.#folders(scope),
     ]);
 
     if (!same(this.deps, key, scope)) {
@@ -148,7 +149,6 @@ export class PageTree {
     }
 
     const all = [...new Set(listed.stdout.toString('utf8').split('\0').filter((path) => path !== '' && !hiddenPath(path)))].sort();
-    const folders = await this.#folders(scope);
     const ignored = ignoredOf(status.stdout).filter((path) => !hiddenPath(path) && shownIgnored(folders, path)).sort();
     const body = { scopeGen: scope.scopeGen, paths: all.slice(0, MAX_TREE_PATHS), ignored: ignored.slice(0, MAX_TREE_PATHS), more: all.length > MAX_TREE_PATHS || ignored.length > MAX_TREE_PATHS };
 

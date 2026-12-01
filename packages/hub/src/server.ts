@@ -214,10 +214,20 @@ function json(response: ServerResponse, status: number, body: unknown): void {
   response.end(JSON.stringify(body));
 }
 
+/** Whether an `Accept-Encoding` header takes gzip: it names gzip (or x-gzip) without `q=0`. */
+function takesGzip(header: string | undefined): boolean {
+  return (header ?? '').split(',').some((item) => {
+    const [coding, ...params] = item.split(';').map((part) => part.replace(/\s/g, '').toLowerCase());
+    const q = params.find((param) => param.startsWith('q='));
+
+    return (coding === 'gzip' || coding === 'x-gzip') && (q === undefined || Number(q.slice(2)) > 0);
+  });
+}
+
 /** A JSON answer gzipped when the client takes gzip and it is large enough to gain, with its `ETag`, and 304 for a matching `If-None-Match`. */
 function jsonCompressed(request: IncomingMessage, response: ServerResponse, reply: Reply & { etag?: string }): void {
   const text = JSON.stringify(reply.body);
-  const gzip = text.length >= GZIP_MIN_BYTES && /\bgzip\b/.test(String(request.headers['accept-encoding'] ?? ''));
+  const gzip = text.length >= GZIP_MIN_BYTES && takesGzip(request.headers['accept-encoding']);
   // A strong ETag names one set of bytes, so the gzipped answer has its own.
   const etag = reply.etag === undefined ? {} : { ETag: `"${reply.etag}${gzip ? '-gzip' : ''}"` };
 
@@ -508,7 +518,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
       }
 
       // A file that never changes under its name, as the diff viewer's under its build, is kept by the browser and goes gzipped when taken.
-      const gzip = asset.gzip !== undefined && /\bgzip\b/.test(String(request.headers['accept-encoding'] ?? ''));
+      const gzip = asset.gzip !== undefined && takesGzip(request.headers['accept-encoding']);
       // The page learns the build of the hub that served it, so it can tell when a restarted hub serves another page; its ETag lets the browser
       // ask whether it changed.
       const body = name === 'index.html' ? String(asset.body).replaceAll('{{build}}', options.build ?? '') : asset.body;

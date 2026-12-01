@@ -1698,6 +1698,16 @@ describe('the web page routes', () => {
     expect((await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'Accept-Encoding': 'gzip', 'If-None-Match': '"e1"' })).status).toBe(200);
     const unchanged = await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'Accept-Encoding': 'gzip', 'If-None-Match': '"e1-gzip"' });
 
+    // A client that refuses gzip with q=0 gets plain bytes under the plain ETag.
+    for (const refused of ['gzip;q=0', 'br, gzip; q=0.0', 'GZIP;Q=0']) {
+      const plain = await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'Accept-Encoding': refused });
+
+      expect(plain.headers['content-encoding']).toBeUndefined();
+      expect(plain.headers['etag']).toBe('"e1"');
+      expect(JSON.parse(plain.body)).toEqual({ rows: 'x'.repeat(2000), q: null });
+    }
+
+    expect((await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'Accept-Encoding': 'br;q=1, gzip;q=0.5' })).headers['content-encoding']).toBe('gzip');
     expect(unchanged.status).toBe(304);
     expect(unchanged.headers['vary']).toBe('Accept-Encoding');
     expect((await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'If-None-Match': '"e1"' })).status).toBe(304);
@@ -1722,6 +1732,7 @@ describe('the web page routes', () => {
     expect(viewer.headers['cache-control']).toBe('private, max-age=31536000, immutable');
     expect(viewer.headers['content-encoding']).toBe('gzip');
     expect((await send(server.port, 'GET', '/page/diff/b1/diff.js', { Cookie: cookie })).body).toBe('plain');
+    expect((await send(server.port, 'GET', '/page/diff/b1/diff.js', { Cookie: cookie, 'Accept-Encoding': 'gzip;q=0' })).body).toBe('plain');
     expect((await send(server.port, 'GET', '/page/diff/b1/diff.js', {})).status).toBe(401);
 
     stream.destroy();
