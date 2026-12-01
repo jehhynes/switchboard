@@ -2688,7 +2688,11 @@ export class Runtime {
         return after === null ? refuse(`No session ${sessionId}.`, 404) : refuse(`Session ${name} changed while it resumed; try again.`);
       }
 
-      this.deps.log(`session ${sessionId} resumed in the terminal holder`);
+      if (resumed.unconfirmed === undefined) {
+        this.deps.log(`session ${sessionId} resumed in the terminal holder`);
+      } else {
+        this.deps.log(`session ${sessionId} resumed, but the terminal holder did not confirm it, so the next roster read decides whether it runs: ${resumed.unconfirmed}`, 'warn');
+      }
       this.guarded.delete(sessionId);
       this.send({ type: 'held-resumed', sessionId, launchId: resumed.launchId });
 

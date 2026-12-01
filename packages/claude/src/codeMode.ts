@@ -529,7 +529,8 @@ export class CodeModeRunner implements SessionRunner {
    * Resumes an ended session in the holder with a new launch; the session keeps the mode, model and permission mode it started with. A session
    * started with no prompt that ended before its first message has no transcript, which `claude --resume` refuses, so with `fresh`, its contract
    * and name, it starts again under its session ID with no prompt (mechanics M87). A registered session's `contract` goes first in the appended
-   * prompt, and one that ran without Code Mode (`withoutCodeMode`) resumes without it (PRD R81).
+   * prompt, and one that ran without Code Mode (`withoutCodeMode`) resumes without it (PRD R81). A spawn whose answer was lost resumes
+   * `unconfirmed`, since the process may run; the next roster read finds it or ends the session.
    */
   async resumeHeld(
     session: Pick<Session, 'id' | 'nativeSessionId' | 'cwd' | 'workItemId' | 'withoutCodeMode'>,
@@ -539,7 +540,7 @@ export class CodeModeRunner implements SessionRunner {
     launch?: string,
     fresh?: { contract: string; name: string },
     contract?: string,
-  ): Promise<{ launchId: string } | { error: string }> {
+  ): Promise<{ launchId: string; unconfirmed?: string } | { error: string }> {
     if (session.nativeSessionId === null) {
       return { error: 'The session never started, so it cannot be resumed.' };
     }
@@ -553,7 +554,11 @@ export class CodeModeRunner implements SessionRunner {
       : codeModeResumeArgs(session.nativeSessionId, permissionMode, model, artifacts, { codeMode, ...(contract === undefined ? {} : { contract }) });
     const spawned = await this.spawn(this.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, launchId, artifacts, codeMode);
 
-    return 'error' in spawned ? spawned : { launchId };
+    if ('error' in spawned) {
+      return spawned.mayRun === true ? { launchId, unconfirmed: spawned.error } : { error: spawned.error };
+    }
+
+    return { launchId };
   }
 
   private owner(session: string, workItemId: number, nativeSessionId: string): TerminalOwner {

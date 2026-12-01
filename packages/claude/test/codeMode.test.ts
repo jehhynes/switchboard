@@ -867,6 +867,17 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     expect(holder.spawned[0]).toMatchObject({ session: 'sb-1', label: 'label', owner: { session: 'sb-1', workItemId: 1, key: null, nativeSessionId: NATIVE, role: 'agent' }, args: codeModeResumeArgs(NATIVE, 'auto', 'haiku', join('D:/work', '.wip', 'artifacts', 'w1')), env: { SWITCHBOARD_LAUNCH: 'new-id', CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') } });
     expect(made).toEqual([join('D:/work', '.wip', 'artifacts', 'w1')]);
     expect(await runner().resumeHeld(session({ nativeSessionId: null }), 'auto', null, 'label')).toEqual({ error: 'The session never started, so it cannot be resumed.' });
+  });
+
+  it('resumes unconfirmed when the spawn answer was lost, since the process may run, and fails a refused or unsent spawn', async () => {
+    holder.spawn = () => Promise.reject(new HolderError('The terminal holder did not answer spawn within 20 seconds; it may have acted on it.'));
+    expect(await runner().resumeHeld(session(), 'auto', null, 'label', 'l1')).toEqual({ launchId: 'l1', unconfirmed: 'The terminal holder did not answer spawn within 20 seconds; it may have acted on it.' });
+
+    holder.spawn = () => Promise.reject(new HolderError('Session sb-1 is already held.', true));
+    expect(await runner().resumeHeld(session(), 'auto', null, 'label', 'l2')).toEqual({ error: 'Session sb-1 is already held.' });
+
+    holder.spawn = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, undefined, true));
+    expect(await runner().resumeHeld(session(), 'auto', null, 'label', 'l3')).toEqual({ error: 'The terminal holder closed the connection.' });
 
 
   });

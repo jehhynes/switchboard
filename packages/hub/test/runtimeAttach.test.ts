@@ -645,6 +645,17 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       context.runtime.stop();
     });
 
+    it('resumes a session whose spawn answer was lost, and logs that the next roster read decides whether it runs', async () => {
+      const codeMode = resumer({ resumeHeld: async () => ({ launchId: 'launch-2', unconfirmed: 'The terminal holder did not answer spawn within 20 seconds; it may have acted on it.' }) });
+      const context = await attaching(codeMode);
+
+      endIt(context);
+      expect(await context.runtime.attach('s1')).toEqual(HOLDER);
+      expect(context.store.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2' });
+      expect(context.logs).toContain('session s1 resumed, but the terminal holder did not confirm it, so the next roster read decides whether it runs: The terminal holder did not answer spawn within 20 seconds; it may have acted on it.');
+      context.runtime.stop();
+    });
+
     it('resumes once for attaches made together', async () => {
       const gate = deferred();
       const codeMode = resumer();
