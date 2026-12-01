@@ -68,6 +68,9 @@ import type { NeedsItem } from './alerts.js';
 import { IframeBrowser, canInstallExtension, frameCover, frameUrl, frameLinks, IFRAME_EXTENSION_ID, IFRAME_RENEW_MS } from './iframeBrowser.js';
 import type { FrameCover } from './iframeBrowser.js';
 import type { BrowserIdentity } from './iframeBrowser.js';
+import { Store } from './store.js';
+import { selection as selectionSlice } from './selection.js';
+import type { Answered, Target } from './selection.js';
 
 
 /** The stream's event types the page reads. */
@@ -410,7 +413,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const row = rowByKey(poolKey);
 
     // Not `browserTab`, which a host's wait for a tab's site rules can turn off for a moment.
-    if (row === null || row.workItemId !== null || frameLinks(row).length === 0 || state.iframeBrowser !== true || !iframe.hosted || opening !== null || (state.scope?.workItemId ?? null) !== poolOver) {
+    if (row === null || row.workItemId !== null || frameLinks(row).length === 0 || state.iframeBrowser !== true || !iframe.hosted || selection.placeholder() !== null || (state.scope?.workItemId ?? null) !== poolOver) {
       poolKey = null;
       return null;
     }
@@ -802,7 +805,23 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   let dragView: DragView | null = null;
   // The route the page starts on (route.ts): the address's, or the one this device kept for an installed app started again with no hash.
   const firstRoute = startRoute(location.hash, readStored(ROUTE_KEY));
-  let wanted: number | null = null;
+  // The page's state (store.ts): the selection slice is the first; the page's other state moves into slices feature by feature.
+  const store = new Store();
+  /** What the hub shows the page: its scope's work item and the earlier session shown, null for the current one. */
+  const shownTarget = (): Target | null => (state.scope?.workItemId == null ? null : { workItemId: state.scope.workItemId, sessionId: state.scope.earlier === true ? state.scope.sessionId : null });
+  // Opening a work item (selection.ts): one select at a time, the latest choice wins whatever order the answers and scope events come in.
+  const selection = selectionSlice(store, {
+    key: () => state.key,
+    shown: shownTarget,
+    send: async (target) => {
+      const answer = await post('select', { workItemId: target.workItemId, ...(target.sessionId === null ? {} : { sessionId: target.sessionId }) }, false, { timeout: NAVIGATION_MS });
+
+      return { status: answer.status, error: String(answer.body['error'] ?? FAILURE_TEXT.bad) };
+    },
+    answered: (target, outcome, error) => answeredSelect(target.workItemId, outcome, error),
+  });
+  /** The work item the page asks to show; null before any choice. */
+  const wanted = (): number | null => selection.wanted();
   /** The route whose tab to show once its work item has come (`applyRoute`), then null. */
   let routing: Route | null = null;
   /** The scroll places this tab kept, by `<work item> <tab>` (route.ts). */
@@ -1073,8 +1092,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   let menuOpen: { kind: 'files'; start: number; items: Array<{ path: string; dir: boolean }> } | { kind: 'commands'; items: Array<{ name: string; description: string }> } | null = null;
   let active = 0;
 
-  /** How many times the operator chose a work item or a session, so an answer that arrives later leaves a newer choice alone. */
-  let selections = 0;
   /** Whether the page shows New conversation…'s draft for the work item it shows. */
   const draftShown = (): boolean => view.newDraft !== null && view.newDraft.workItemId === (state.scope?.workItemId ?? null);
   const drafts = (): Record<string, string> => {
@@ -1282,8 +1299,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const slash = commandQuery(before);
     const ask = box.ask();
     const shown = state.scope?.scopeGen;
-    const picked = selections;
-    const current = (): boolean => box.current(ask) && shown === state.scope?.scopeGen && picked === selections;
+    // A later choice of a work item or session leaves the answer for the earlier one.
+    const picked = selection.choice();
+    const current = (): boolean => box.current(ask) && shown === state.scope?.scopeGen && selection.latest(picked);
 
     if (mention !== null && state.key !== null) {
       const response = await readFetch(`/v1/conversation/files?window=${encodeURIComponent(state.key)}&q=${encodeURIComponent(mention.query)}`, { credentials: 'same-origin' }).catch(() => null);
@@ -2330,7 +2348,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // Under a drawer opened by its button or a key, a backdrop takes the press outside it, so the press closes the drawer and does nothing else.
   const backdrop = root.querySelector<HTMLElement>('.drawer-backdrop')!;
   /** Whether the list's pin changes it: only while a work item's conversation shows; with none open it is a column either way. */
-  const pinWorks = (): boolean => !(view.list || wanted === null);
+  const pinWorks = (): boolean => !(view.list || wanted() === null);
   /** Whether the list is a drawer: outside the phone's layout, unpinned, while a work item's conversation is open. */
   const drawerMode = (): boolean => root.classList.contains('drawers') && pinWorks();
   let revealTimer: ReturnType<typeof setTimeout> | null = null;
@@ -2531,7 +2549,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     // On a narrow screen the list and the conversation are each a full-width view (page.css); the list shows until a work item is opened.
-    const listing = view.list || wanted === null;
+    const listing = view.list || wanted() === null;
 
     // Leaving the conversation for the list in the phone's layout (Back, a swipe right or the browser's back, all through back(), or a refused
     // open) leaves the work item, so dictation stops, after this draw, since stopping draws again.
@@ -3109,7 +3127,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const disk = tab === 'files' ? changes.diskFile : null;
     const t = tab === 'artifacts' ? `artifact:${openArtifact() ?? ''}` : tab === 'console' || tab === 'history' || tab === 'files' ? tab : tab === 'browser' ? 'link' : tab === 'diff' ? 'changes' : shownFile !== null ? 'file' : null;
 
-    return { w: wanted, t, f: tab === 'diff' ? changes.focusPath : null, p: disk?.path ?? shownFile?.target ?? null, l: disk?.line ?? shownFile?.line ?? null, u: tab === 'browser' ? iframe.selected || null : null, h: null };
+    return { w: wanted(), t, f: tab === 'diff' ? changes.focusPath : null, p: disk?.path ?? shownFile?.target ?? null, l: disk?.line ?? shownFile?.line ?? null, u: tab === 'browser' ? iframe.selected || null : null, h: null };
   };
   /** Puts the route in the address and keeps it on this device, once the work item asked for shows (route.ts). */
   let keptRoute: string | null = null;
@@ -3121,7 +3139,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     // The phone's list is `#list` in the address, so a reload shows the list; the device keeps the work item it showed, for an installed app.
-    if (isPhone() && (view.list || wanted === null)) {
+    if (isPhone() && (view.list || wanted() === null)) {
       if (parseRoute(location.hash).w !== null) {
         history.replaceState(history.state, '', LIST_HASH);
       }
@@ -3131,7 +3149,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     // No work item: none to come back to.
-    const waiting = routing !== null || (wanted !== null && (openingShown() !== null || state.scope?.workItemId !== wanted));
+    const waiting = routing !== null || (wanted() !== null && (openingShown() !== null || state.scope?.workItemId !== wanted()));
     const hash = waiting ? null : routeHash(routeOf());
 
     if (hash === null || hash === keptRoute) {
@@ -3140,7 +3158,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     keptRoute = hash;
 
-    if ((wanted !== null || /[#&]h=/.test(location.hash)) && location.hash !== hash) {
+    if ((wanted() !== null || /[#&]h=/.test(location.hash)) && location.hash !== hash) {
       history.replaceState(history.state, '', hash);
     }
 
@@ -3309,7 +3327,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const w = state.scope?.workItemId;
 
     // Between a select and its work item's `hello`, the tabs drawn are still the work item's before, or already cleared for the next one.
-    if (w == null || restoringTabs || openingShown() !== null || openedItem !== w || wanted !== w || poolKey !== null) {
+    if (w == null || restoringTabs || openingShown() !== null || openedItem !== w || wanted() !== w || poolKey !== null) {
       return;
     }
 
@@ -3750,8 +3768,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   );
 
   // ---- Selecting ----
-  /** The earlier session the page shows, or null for the current one. */
-  const shownSession = (): string | null => (state.scope?.earlier === true ? state.scope.sessionId : null);
   /**
    * What the Changes and file tabs follow: the work item shown, so a reconnect's new page key or scope generation keeps them, and so does a new
    * session of the same work item, as an approval, a retry or a reopen starts; null with none.
@@ -3760,15 +3776,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     return state.scope === null || state.key === null ? null : String(state.scope.workItemId ?? '');
   }
 
-  /** The newest `select` or `selectSession`, and the comment it waits to send first. */
-  let selecting = 0;
+  /** The comment the newest `select` or `selectSession` waits to send first. */
   let flushing: Promise<unknown> | null = null;
   /**
    * Sends each comment still waiting to its conversation before the page moves on, while the hub still takes it from this page. True when no later
    * choice came meanwhile, which wins over this one.
    */
   const leaveComments = (): boolean | Promise<boolean> => {
-    const mine = ++selecting;
+    const mine = selection.next();
 
     cardWanted = null;
 
@@ -3796,7 +3811,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     // Nothing waiting: the choice goes on at once, in the same task.
-    return flushing === null || flushing.then(() => mine === selecting);
+    return flushing === null || flushing.then(() => selection.latest(mine));
   };
   /**
    * Opens a work item; `sameHead` for a conversation the shown work item's dropdown made, which opens under its head. `sessionId` names an earlier
@@ -3811,7 +3826,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     if (hostSelection !== null && hostSelection.item !== workItemId) hostSelection = null;
-    const listing = view.list || wanted === null;
+    const listing = view.list || wanted() === null;
     // The phone's list stays in the conversation's place.
     const stay = behind && listing && isPhone();
 
@@ -3827,27 +3842,18 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     // Choosing a work item hides the drawer, unless the control acts in place.
     if (!behind) closeDrawer();
-    wanted = workItemId;
-    wantedSession = sessionId;
-    showError(null);
     // Another work item shows its own head and a placeholder at once, not the one shown before (opening.tsx).
     // A conversation of the shown work item's dropdown opens under the same head, as before.
     // Behind a phone's list or a drawer it opens as under the shown head, so a refusal shows in the toast rather than in the conversation the
     // list hides.
-    opening = !sameHead && !behind && (state.scope === null || !state.scope.conversations.some((entry) => entry.workItemId === workItemId)) ? { workItemId, title: rowTitle(workItemId), error: null } : null;
-    hostPending = opening === null ? workItemId : null;
-
-    // Asked again after its open failed.
-    if (acked === workItemId && (state.scope?.workItemId !== workItemId || shownSession() !== sessionId)) {
-      acked = null;
-    }
+    selection.choose({ workItemId, sessionId }, !sameHead && !behind && (state.scope === null || !state.scope.conversations.some((entry) => entry.workItemId === workItemId)));
+    showError(null);
 
     view.list = stay;
     view.picker = false;
     view.actions = false;
     view.sheet = null;
     leaveDraft();
-    selections++;
     closeMenu();
     view.artifact = null;
     // On a phone, a conversation opened from the list is a history entry of its own, which the browser's back, as Android's back button, leaves.
@@ -3865,16 +3871,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       view.tab = foldedTab();
     }
 
-    // Nothing to ask while the page shows what the hub last took, or what it shows with nothing taken since; an answer whose scope has not
-    // come yet is corrected by asking again.
-    if (state.scope?.workItemId === workItemId && shownSession() === sessionId && !selectInFlight && (acked === null || (acked === workItemId && ackedSession === sessionId))) {
-      acked = workItemId;
-      ackedSession = sessionId;
-      draw();
-      return;
-    }
-
-    reconcile();
+    selection.settle();
     // A narrow screen leaves the list at once; the conversation follows with the select's scope.
     draw();
   };
@@ -3892,31 +3889,25 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     closeMenus();
     poolKey = null;
     leaveDraft();
-    selections++;
     closeMenu();
     view.picker = false;
     showError(null);
-    wanted = workItemId;
-    wantedSession = sessionId;
-    hostPending = workItemId;
-    reconcile();
+    selection.chooseSession({ workItemId, sessionId });
+    selection.ask();
     draw();
   };
-  /** The work item being opened, until its `hello` brings it, or why it could not be opened. */
-  let opening: Opening | null = null;
-  /**
-   * The page's latest choice that opens under the shown head (a conversation of its host group, the shown one again or one of its sessions), until
-   * a scope comes while no select is outstanding (its own, or one the hub showed itself), or a refusal; null with none.
-   */
-  let hostPending: number | null = null;
   /** The opening to draw: one whose work item is not the one the page shows yet. */
   // Until the work item's own hello clears it: a `scope` event alone brings none of its conversation.
-  const openingShown = (): Opening | null => (opening === null ? null : { ...opening, title: rowTitle(opening.workItemId) });
+  const openingShown = (): Opening | null => {
+    const opening = selection.placeholder();
+
+    return opening === null ? null : { ...opening, title: rowTitle(opening.workItemId) };
+  };
   /**
-   * The work item the list draws selected: the one opening, else the page's latest choice under the shown head while it is pending (`hostPending`),
+   * The work item the list draws selected: the one opening, else the page's latest choice under the shown head while it is pending (`selection.pending`),
    * else the one shown, also when the hub itself shows another, as New session does.
    */
-  const listSelected = (): number | string | null => (poolRow() !== null ? poolKey : (opening?.workItemId ?? hostPending ?? state.scope?.workItemId ?? null));
+  const listSelected = (): number | string | null => (poolRow() !== null ? poolKey : (selection.pending() ?? state.scope?.workItemId ?? null));
   /** Room at the panes' ends for the Update ready card (--sb-update-space): how far it reaches above the conversation pane's bottom, plus a gap. */
   function fitUpdateSpace(): void {
     const card = connectionHost.querySelector<HTMLElement>('.conn-update');
@@ -3940,87 +3931,44 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const rowTitle = (workItemId: number): string => state.groups.flatMap((group) => group.rows).find((row) => row.workItemId === workItemId)?.title ?? 'Work item';
   /** Try again: the open is asked once more. */
   const retryOpening = (): void => {
-    if (opening?.error == null) {
-      return;
+    if (selection.retry()) {
+      draw();
     }
-
-    opening = { ...opening, error: null };
-    acked = null;
-    reconcile();
-    draw();
   };
   /** Back to the list from an open that failed: the work item the hub still shows is the page's again, and a phone shows the list. */
   const leaveOpening = (): void => {
-    opening = null;
-    hostPending = null;
-    wanted = state.scope?.workItemId ?? null;
-    wantedSession = shownSession();
-    acked = wanted;
-    ackedSession = wantedSession;
-    // The list's keyboard place follows back to the work item shown, as after a refused select of the shown one's dropdown.
-    listFocus = wanted === null ? null : `item:${wanted}`;
-    pendingRowControl = null;
-    history.replaceState(history.state, '', wanted === null ? '#' : `#w=${wanted}`);
+    const shown = selection.leave();
 
-    if (isPhone() || wanted === null) {
+    // The list's keyboard place follows back to the work item shown, as after a refused select of the shown one's dropdown.
+    listFocus = shown === null ? null : `item:${shown}`;
+    pendingRowControl = null;
+    history.replaceState(history.state, '', shown === null ? '#' : `#w=${shown}`);
+
+    if (isPhone() || shown === null) {
       back();
     } else {
       draw();
     }
   };
-  // One select at a time; the latest work item asked for wins, whatever order the answers and scope events come in.
-  let selectInFlight = false;
-  let acked: number | null = null;
-  /** The earlier session of `wanted` the page asks to show, null for its current one, and the one the hub last took with `acked`. */
-  let wantedSession: string | null = null;
-  let ackedSession: string | null = null;
-  const reconcile = (): void => {
-    if (wanted === null || selectInFlight || state.key === null || (acked === wanted && ackedSession === wantedSession)) {
-      return;
+  /** After a select's answer has changed the selection: a refusal says why, under the work item's placeholder or in the toast. */
+  const answeredSelect = (asked: number, outcome: Answered, error: string): void => {
+    if (outcome !== 'taken' && hostSelection?.item === asked) hostSelection = null;
+    if (outcome !== 'taken' && pendingRowControl?.key === `item:${asked}`) pendingRowControl = null;
+
+    if (outcome === 'failed') {
+      draw();
+    } else if (outcome === 'refused') {
+      // Another conversation or session of the shown work item's dropdown: the shown one stays, with why above its box.
+      const shown = wanted();
+
+      listFocus = shown === null ? null : `item:${shown}`;
+      pendingRowControl = null;
+      if (view.rowMenu === `item:${asked}`) closeMenus();
+      // A phone's list keeps its own address.
+      history.replaceState(history.state, '', isPhone() && view.list ? LIST_HASH : shown === null ? '#' : `#w=${shown}`);
+      showError(error);
+      draw();
     }
-
-    const asked = wanted;
-    const askedSession = wantedSession;
-    const key = state.key;
-
-    selectInFlight = true;
-    void post('select', { workItemId: asked, ...(askedSession === null ? {} : { sessionId: askedSession }) }, false, { timeout: NAVIGATION_MS }).then((answer) => {
-      // An answer for a stream that has gone leaves the new stream's select alone.
-      if (key !== state.key) {
-        return;
-      }
-
-      selectInFlight = false;
-      if (answer.status !== 200 && hostSelection?.item === asked) hostSelection = null;
-      if (answer.status !== 200 && pendingRowControl?.key === `item:${asked}`) pendingRowControl = null;
-
-      if (answer.status === 200) {
-        acked = asked;
-        ackedSession = askedSession;
-      } else if (wanted === asked && wantedSession === askedSession && opening?.workItemId === asked) {
-        // The refusal replaces the view, for the work item asked for, until Try again or Back to the list; it is not asked again meanwhile.
-        acked = asked;
-        ackedSession = askedSession;
-        opening = { workItemId: asked, title: rowTitle(asked), error: String(answer.body['error'] ?? FAILURE_TEXT.bad) };
-        draw();
-      } else if (wanted === asked && wantedSession === askedSession) {
-        // Another conversation or session of the shown work item's dropdown: the shown one stays, with why above its box.
-        wanted = state.scope?.workItemId ?? null;
-        wantedSession = shownSession();
-        acked = wanted;
-        ackedSession = wantedSession;
-        hostPending = null;
-        listFocus = wanted === null ? null : `item:${wanted}`;
-        pendingRowControl = null;
-        if (view.rowMenu === `item:${asked}`) closeMenus();
-        // A phone's list keeps its own address.
-        history.replaceState(history.state, '', isPhone() && view.list ? LIST_HASH : wanted === null ? '#' : `#w=${wanted}`);
-        showError(String(answer.body['error'] ?? FAILURE_TEXT.bad));
-        draw();
-      }
-
-      reconcile();
-    });
   };
 
   /** Back to the list on a phone, from the Back button or a swipe right (swipeBack.ts), with the focus on the selected row. */
@@ -4055,7 +4003,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         return;
       }
 
-      const listing = view.list || wanted === null;
+      const listing = view.list || wanted() === null;
 
       // A row opened before Back's own step back landed gets its entry again.
       if (left) {
@@ -4064,7 +4012,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         if (listing) {
           history.replaceState(history.state, '', LIST_HASH);
         } else {
-          history.pushState({ [CONVERSATION_ENTRY]: true }, '', `#w=${wanted}`);
+          history.pushState({ [CONVERSATION_ENTRY]: true }, '', `#w=${wanted()}`);
           draw();
         }
 
@@ -4098,9 +4046,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     routing = route;
 
     if (cause === 'start') {
-      wanted = route.w;
-      opening = { workItemId: route.w, title: '', error: null };
-    } else if (route.w === wanted && state.scope?.workItemId === route.w && openedItem === route.w && openingShown() === null) {
+      selection.start(route.w);
+    } else if (route.w === wanted() && state.scope?.workItemId === route.w && openedItem === route.w && openingShown() === null) {
       routeTab();
       draw();
     } else {
@@ -4390,16 +4337,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const forRow = (key: string, run: () => void, opens = false): void => {
     const row = rowByKey(key);
     if (row === null) return;
-    if (row.workItemId === null || (row.workItemId === state.scope?.workItemId && (wanted === null || wanted === row.workItemId))) {
+    if (row.workItemId === null || (row.workItemId === state.scope?.workItemId && (wanted() === null || wanted() === row.workItemId))) {
       // The shown work item behind a phone's list comes forward for a control that shows it, which runs once select has drawn it, after any
       // card comment it sends first, unless another choice came meanwhile.
       if (opens && row.workItemId !== null && isPhone() && view.list) {
         const id = row.workItemId;
         // select() takes the next token at once; a later select takes another.
-        const token = selecting + 1;
+        const token = selection.choice() + 1;
 
         void select(id).then(() => {
-          if (selecting === token && wanted === id && state.scope?.workItemId === id) run();
+          if (selection.latest(token) && wanted() === id && state.scope?.workItemId === id) run();
         });
         return;
       }
@@ -5549,7 +5496,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     // The operator's choices of a work item or session so far; one made while it is sent stands.
-    const chosenBefore = selections;
+    const chosenBefore = selection.choice();
 
     draft.sending = true;
     input.readOnly = true;
@@ -5576,9 +5523,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       // The hub shows the new session, the work item's current one, so the page asks for no earlier one again, unless the operator chose
       // another session or work item while it was sent.
-      if (wanted === draft.workItemId && selections === chosenBefore) {
-        wantedSession = null;
-        ackedSession = null;
+      if (wanted() === draft.workItemId && selection.latest(chosenBefore)) {
+        selection.followCurrent();
       }
     } else if (view.newDraft === draft) {
       showError(String(answer.body['error'] ?? 'The session was not started.'));
@@ -5971,7 +5917,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   let hostSelection: { item: number; url: string | null } | null = null;
   const applyHostSelection = (): void => {
     const request = hostSelection;
-    if (request === null || !iframe.ready || state.scope?.workItemId !== request.item || wanted !== request.item) return;
+    if (request === null || !iframe.ready || state.scope?.workItemId !== request.item || wanted() !== request.item) return;
     hostSelection = null;
     iframe.follow(selectedRow(state));
     if (request.url !== null) openBrowserLink(request.url);
@@ -5998,7 +5944,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       const { workItemId, url } = event.data;
       if (!Number.isSafeInteger(workItemId) || workItemId <= 0 || !(url === null || typeof url === 'string' && frameUrl(url))) return;
       hostSelection = { item: workItemId, url };
-      if (state.scope?.workItemId !== workItemId || wanted !== workItemId) void select(workItemId);
+      if (state.scope?.workItemId !== workItemId || wanted() !== workItemId) void select(workItemId);
       applyHostSelection();
     }
   }, { signal: listening.signal });
@@ -6201,7 +6147,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       const keyBefore = state.key;
       // A new stream's hello, before the page has selected its work item again on it, keeps what the page shows, so a reconnect within the grace
       // period changes nothing the operator sees.
-      const keep = type === 'hello' && typeof data['key'] === 'string' && data['key'] !== keyBefore && data['scope'] == null && wanted !== null && state.scope?.workItemId === wanted;
+      const keep = type === 'hello' && typeof data['key'] === 'string' && data['key'] !== keyBefore && data['scope'] == null && wanted() !== null && state.scope?.workItemId === wanted();
       const before = state;
 
       state = applyEvent(state, data, localPage());
@@ -6209,7 +6155,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       if (type === 'state' && state.state?.unread === true) reported.delete(state.state.id);
       // A pending choice ends with a scope that comes while no select is outstanding, its own or one the hub showed itself; a late scope of an
       // earlier choice, a reconnect's hello with none, or any other event leaves it.
-      if (hostPending !== null && state.scope != null && state.scope !== before.scope && !selectInFlight && acked === wanted && ackedSession === wantedSession) hostPending = null;
+      if (state.scope != null && state.scope !== before.scope) selection.scoped();
       if (type === 'hello' && iframeAtLoad === null) iframeAtLoad = state.iframeBrowser === true;
       if (type === 'hello' || type === 'settings') {
         if (iframeAtLoad !== (state.iframeBrowser === true)) iframe.requireReload();
@@ -6218,10 +6164,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
       if (state.key !== keyBefore) pendingRowControl = null;
       const pending = pendingRowControl;
-      if (pending !== null && state.scope?.workItemId === wanted && pending.key === `item:${wanted}`) {
+      if (pending !== null && state.scope?.workItemId === wanted() && pending.key === `item:${wanted()}`) {
         pendingRowControl = null;
         queueMicrotask(() => {
-          if (state.scope?.workItemId === wanted && pending.key === `item:${wanted}`) pending.run();
+          if (state.scope?.workItemId === wanted() && pending.key === `item:${wanted()}`) pending.run();
         });
       }
 
@@ -6235,7 +6181,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
 
       // The Changes tab kept through a reconnect reads its list again once the new stream shows the work item, as a new stream reads anew.
-      if (type === 'hello' && rebound && wanted !== null && state.scope?.workItemId === wanted && !keep) {
+      if (type === 'hello' && rebound && wanted() !== null && state.scope?.workItemId === wanted() && !keep) {
         rebound = false;
 
         if (changes.view.tab || changes.filesOpen) {
@@ -6248,8 +6194,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
 
       // The work item being opened has come: its conversation replaces the placeholder.
-      if (type === 'hello' && opening !== null && opening.error === null && state.scope?.workItemId === opening.workItemId) {
-        opening = null;
+      if (type === 'hello') {
+        selection.hello(state.scope?.workItemId ?? null);
       }
 
       if (type === 'hello') {
@@ -6270,11 +6216,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
         if (state.key !== keyBefore) {
           rebound = true;
-          acked = null;
-          selectInFlight = false;
+          selection.rebind();
         }
 
-        reconcile();
+        selection.ask();
       }
 
       // An open History reads again soon after the list changed, as the History tab does after a stream state.
