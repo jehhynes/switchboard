@@ -1672,13 +1672,27 @@ export class ConversationService {
       return refused;
     }
 
-    try {
-      const text = (await this.deps.rowPaste?.(workItemId as number, label)) ?? null;
+    let read: { text: string | null } | { error: string };
 
-      return text === null ? { status: 409, body: { error: `The work item has no draft named ${label}.` } } : { status: 200, body: { text } };
+    try {
+      read = { text: (await this.deps.rowPaste?.(workItemId as number, label)) ?? null };
     } catch (error) {
-      return { status: 409, body: { error: `${label} could not be read: ${(error as Error).message}` } };
+      read = { error: `${label} could not be read: ${(error as Error).message}` };
     }
+
+    // The page can select another work item or close while the draft is read.
+    const now = this.deps.windows.isPage(window) ? this.deps.windows.scope(window) : null;
+    const moved = refusal({ known: this.deps.windows.isPage(window), scope: now }, scopeGen, null);
+
+    if (moved !== null) {
+      return moved;
+    }
+
+    if ('error' in read) {
+      return { status: 409, body: { error: read.error } };
+    }
+
+    return read.text === null ? { status: 409, body: { error: `The work item has no draft named ${label}.` } } : { status: 200, body: { text: read.text } };
   }
 
   /**

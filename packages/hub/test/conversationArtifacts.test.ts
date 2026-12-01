@@ -341,7 +341,14 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
         actions.push([workItemId, label, snooze]);
         return label === 'Approve' ? 'This work item can no longer do that.' : null;
       },
-      rowPaste: async (_workItemId, label) => (label === 'Reply' ? 'Dear Ana' : null),
+      rowPaste: async (_workItemId, label) => {
+        await Promise.resolve();
+        duringPaste();
+        if (label === 'Broken') {
+          throw new Error('gone');
+        }
+        return label === 'Reply' ? 'Dear Ana' : null;
+      },
       uploads: join(dir, 'uploads'),
       rowCommand: async (workItemId, label) => {
         commands.push([workItemId, label]);
@@ -383,6 +390,8 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const resumed: string[] = [];
     let resumeRefusal: string | null = null;
     const refuseResume = (why: string | null) => void (resumeRefusal = why);
+    let duringPaste = () => {};
+    const whilePasting = (run: () => void) => void (duringPaste = run);
 
     stored(store, view);
     scopes.update(view.view);
@@ -396,7 +405,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       return { key, frames };
     };
 
-    return { store, view, scopes, service, openPage, focus, actions, opens, commands, pools, moves, resumed, refuseResume, held, sourceCalls, setHeader, events, refusePoll, restarts, created, remembered, roots };
+    return { store, view, scopes, service, openPage, focus, actions, opens, commands, pools, moves, resumed, refuseResume, held, sourceCalls, setHeader, events, refusePoll, restarts, created, remembered, roots, whilePasting };
   }
 
   it("runs the list header's Restart and resume for a page key only, answering the hub's refusal (architecture.md § Restarting the holder)", () => {
@@ -725,6 +734,26 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(await service.rowPaste({ window: page.key, scopeGen: 1, opId: 'c', workItemId: 3, label: 'Reply' })).toEqual({ status: 200, body: { text: 'Dear Ana' } });
     expect((await service.rowPaste({ window: page.key, scopeGen: 1, opId: 'c', workItemId: 3, label: 'Other' })).status).toBe(409);
     expect((await service.rowPaste({ window: page.key, scopeGen: 1, opId: 'c', workItemId: 2, label: 'Reply' })).status).toBe(403);
+  });
+
+  it("refuses Copy's drafted text when the page's selection moves or the page closes while the draft is read", async () => {
+    const { scopes, service, openPage, whilePasting } = setup();
+    const page = openPage();
+
+    service.select({ window: page.key, opId: 'o', workItemId: 3 });
+    whilePasting(() => service.select({ window: page.key, opId: 'o2', workItemId: 2 }));
+    expect(await service.rowPaste({ window: page.key, scopeGen: 1, opId: 'c', workItemId: 3, label: 'Reply' })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
+
+    service.select({ window: page.key, opId: 'o3', workItemId: 3 });
+    whilePasting(() => {});
+    expect(await service.rowPaste({ window: page.key, scopeGen: 3, opId: 'c', workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: 'Broken could not be read: gone' } });
+    // A read that fails after the page moved answers that the page moved.
+    whilePasting(() => service.select({ window: page.key, opId: 'o4', workItemId: 2 }));
+    expect(await service.rowPaste({ window: page.key, scopeGen: 3, opId: 'c', workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
+
+    service.select({ window: page.key, opId: 'o5', workItemId: 3 });
+    whilePasting(() => scopes.close(page.key));
+    expect((await service.rowPaste({ window: page.key, scopeGen: 5, opId: 'c', workItemId: 3, label: 'Reply' })).status).toBe(403);
   });
 
   it("writes a file the page attaches only for its selected conversation's session that can take a message, at its scope generation", () => {
