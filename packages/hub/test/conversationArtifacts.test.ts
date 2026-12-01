@@ -318,20 +318,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
         restarts.push(detail);
         return pollRefusal;
       },
-      runSchedule: (name) => {
-        events.push({ type: 'run-schedule', name });
-        return name === 'refused' ? { refused: 'nightly already has an open work item.' } : { workItemId: 70 + events.length };
-      },
-      newStandalone: (folder, provider, model, prompt) => {
-        created.push({ kind: 'session', folder, provider, model, prompt });
-        return prompt === 'refuse' ? { refused: 'Code Mode sessions need hooks.' } : { workItemId: 50 + created.length };
-      },
-      newTask: (folder, provider, model, prompt, start) => {
-        created.push({ kind: 'task', folder, provider, model, prompt, start });
-        return { workItemId: 50 + created.length };
-      },
-      folderRoots: () => roots,
-      rememberFolder: (folder) => remembered.push(folder),
       rowAction: (workItemId, label, snooze) => {
         actions.push([workItemId, label, snooze]);
         return label === 'Approve' ? 'This work item can no longer do that.' : null;
@@ -368,10 +354,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       log: () => {},
     });
     const actions: Array<[number, string, { until: number | null; comment: string | null; text?: string | null; choice?: string | null }]> = [];
-    const events: Array<Record<string, unknown>> = [];
-    const created: Array<Record<string, unknown>> = [];
-    const remembered: string[] = [];
-    const roots = { recent: [] as string[], repoRoots: [] as string[], worktrees: [] as string[] };
     let pollRefusal: string | null = null;
     const refusePoll = (why: string | null) => void (pollRefusal = why);
     const restarts: Array<string | undefined> = [];
@@ -399,7 +381,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       return { key, frames };
     };
 
-    return { store, view, scopes, service, openPage, focus, actions, opens, commands, pools, moves, resumed, refuseResume, held, setHeader, events, refusePoll, restarts, created, remembered, roots, whilePasting };
+    return { store, view, scopes, service, openPage, focus, actions, opens, commands, pools, moves, resumed, refuseResume, held, setHeader, refusePoll, restarts, whilePasting };
   }
 
   it("runs the list header's Restart and resume for a page key only, answering the hub's refusal (architecture.md § Restarting the holder)", () => {
@@ -413,97 +395,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.pageHolderRestart({ window }).status).toBe(403);
     expect(service.pageHolderRestart({}).status).toBe(400);
     expect(restarts).toEqual(['Restarting stops the held session.', undefined]);
-  });
-
-  it("runs More Actions' Run a schedule now for a page key, in schedules the header offers only", () => {
-    const { service, openPage, events, scopes, view } = setup();
-    const page = openPage();
-    const window = 'forged';
-
-    expect(service.pageAdhoc({ window: page.key, opId: 'a7', schedule: 'nightly' })).toEqual({ status: 200, body: { done: true, workItemId: 71 } });
-    expect(events.at(-1)).toEqual({ type: 'run-schedule', name: 'nightly' });
-    // A retry runs nothing more.
-    expect(service.pageAdhoc({ window: page.key, opId: 'a7', schedule: 'nightly' })).toEqual({ status: 200, body: { done: true, workItemId: 71 } });
-    expect(service.pageAdhoc({ window: page.key, opId: 'a8', schedule: 'weekly' })).toEqual({ status: 400, body: { error: 'No schedule is named weekly.' } });
-    // A prompt is the New session form's, no longer page-adhoc's.
-    expect(service.pageAdhoc({ window: page.key, opId: 'a9', prompt: 'Look around', repoRoot: 'D:/w1', start: true, provider: 'codex' }).status).toBe(400);
-    expect(service.pageAdhoc({ window, opId: 'a10', schedule: 'nightly' }).status).toBe(403);
-    expect(events).toHaveLength(1);
-  });
-
-  it('makes the New session form\'s conversation or task in a folder the hub checks, once per opId, and remembers the folder (PRD R122)', () => {
-    const { service, openPage, created, remembered, scopes, view } = setup();
-    const page = openPage();
-    const window = 'forged';
-    const folder = join(dir, 'work');
-
-    mkdirSync(folder, { recursive: true });
-
-    // Empty: a conversation now; the page selects it.
-    expect(service.newSession({ window: page.key, opId: 's1', folder, provider: 'codex', model: ' gpt-6.2-sol ' })).toEqual({ status: 200, body: { workItemId: 51, folder: realpathSync.native(folder), run: 'now' } });
-    expect(created.at(-1)).toEqual({ kind: 'session', folder: realpathSync.native(folder), provider: 'codex', model: 'gpt-6.2-sol', prompt: null });
-    expect(remembered).toEqual([realpathSync.native(folder)]);
-    expect(service.newSession({ window: page.key, opId: 's1', folder, provider: 'claude' }).status).toBe(200);
-    expect(created).toHaveLength(1);
-    // A first message as the conversation's first turn, or a task queued or waiting.
-    expect(service.newSession({ window: page.key, opId: 's2', folder, provider: 'claude', prompt: '  Find the bug  ', run: 'now' })).toMatchObject({ status: 200, body: { run: 'now' } });
-    expect(created.at(-1)).toMatchObject({ kind: 'session', prompt: 'Find the bug' });
-    expect(service.newSession({ window: page.key, opId: 's3', folder, provider: 'claude', prompt: 'Sweep', run: 'queue' })).toMatchObject({ status: 200, body: { run: 'queue' } });
-    expect(created.at(-1)).toMatchObject({ kind: 'task', prompt: 'Sweep', start: true, model: null });
-    expect(service.newSession({ window: page.key, opId: 's4', folder, provider: 'claude', prompt: 'Later', run: 'wait', model: 'opus' })).toMatchObject({ status: 200, body: { run: 'wait' } });
-    expect(created.at(-1)).toMatchObject({ kind: 'task', prompt: 'Later', start: false, model: 'opus' });
-    // A task needs a message; bad fields, a key that is not a page's, a missing or relative folder and the flow's refusal create nothing.
-    expect(service.newSession({ window: page.key, opId: 's5', folder, provider: 'claude', prompt: ' ', run: 'wait' })).toEqual({ status: 400, body: { error: 'A task needs a first message.' } });
-    for (const bad of [{ provider: 'gpt' }, { run: 'later' }, { model: ' ' }, { prompt: 7 }, { opId: '' }]) {
-      expect(service.newSession({ window: page.key, opId: 's6', folder, provider: 'claude', ...bad }).status).toBe(400);
-    }
-    expect(service.newSession({ window, opId: 's7', folder, provider: 'claude' }).status).toBe(403);
-    expect(service.newSession({ opId: 's7', folder, provider: 'claude' }).status).toBe(403);
-    expect(service.newSession({ window: page.key, opId: 's8', folder: join(dir, 'gone'), provider: 'claude' })).toEqual({ status: 400, body: { error: `${join(dir, 'gone')} is not a folder a session can run in.` } });
-    expect(service.newSession({ window: page.key, opId: 's9', folder: 'work', provider: 'claude' }).status).toBe(400);
-    expect(service.newSession({ window: page.key, opId: 's10', folder, provider: 'claude', prompt: 'refuse' })).toEqual({ status: 409, body: { error: 'Code Mode sessions need hooks.' } });
-    expect(created).toHaveLength(5);
-  });
-
-  it('keeps a paired device to folders in the recent folders, repo roots and worktrees, and lists folders without dot folders, build output or links out (PRD R122)', async () => {
-    const { service, openPage, created, roots } = setup();
-    const page = openPage();
-    const root = join(dir, 'repo');
-    const outside = join(dir, 'outside');
-
-    for (const one of [join(root, 'src'), join(root, 'Docs'), join(root, '.git'), join(root, 'node_modules'), join(root, 'inner'), outside]) {
-      mkdirSync(one, { recursive: true });
-    }
-
-    writeFileSync(join(root, 'README.md'), '');
-    symlinkSync(outside, join(root, 'away'), 'junction');
-    symlinkSync(join(root, 'inner'), join(root, 'near'), 'junction');
-    roots.repoRoots = [root, join(dir, 'missing')];
-
-    // This computer's page may use any folder; a paired device's only those under the roots, and no link out of them.
-    expect(service.newSession({ window: page.key, opId: 'r1', folder: outside, provider: 'claude' }).status).toBe(200);
-    expect(service.newSession({ window: page.key, opId: 'r2', folder: outside, provider: 'claude', remote: true })).toMatchObject({ status: 400, body: { error: expect.stringContaining('is not in a recent folder, a repo root or a worktree') } });
-    expect(service.newSession({ window: page.key, opId: 'r3', folder: join(root, 'away'), provider: 'claude', remote: true }).status).toBe(400);
-    expect(service.newSession({ window: page.key, opId: 'r4', folder: join(root, 'src'), provider: 'claude', remote: true }).status).toBe(200);
-    expect(created).toHaveLength(2);
-
-    // The starting places: folders that exist, and the home folder and drives on this computer's page only.
-    const local = (await service.pageFolders({ window: page.key })).body as { repoRoots: string[]; computer: string[] };
-    expect(local.repoRoots).toEqual([root]);
-    expect(local.computer[0]).toBe(homedir());
-    expect(((await service.pageFolders({ window: page.key, remote: true })).body as { computer: string[] }).computer).toEqual([]);
-
-    // A listing: subfolders by name, links in only where they stay inside on a paired device, and no parent above a root there.
-    const listed = (await service.pageFolders({ window: page.key, path: root })).body as { path: string; parent: string | null; folders: { name: string }[] };
-    expect(listed.folders.map((one) => one.name)).toEqual(['away', 'Docs', 'inner', 'near', 'src']);
-    expect(listed.parent).toBe(realpathSync.native(dir));
-    const remote = (await service.pageFolders({ window: page.key, path: root, remote: true })).body as { parent: string | null; folders: { name: string }[] };
-    expect(remote.folders.map((one) => one.name)).toEqual(['Docs', 'inner', 'near', 'src']);
-    expect(remote.parent).toBeNull();
-    expect(((await service.pageFolders({ window: page.key, path: join(root, 'src'), remote: true })).body as { parent: string }).parent).toBe(realpathSync.native(root));
-    expect(await service.pageFolders({ window: page.key, path: outside, remote: true })).toMatchObject({ status: 400 });
-    expect(await service.pageFolders({ window: page.key, path: join(root, 'README.md') })).toMatchObject({ status: 400, body: { error: expect.stringContaining('is not a folder') } });
-    expect((await service.pageFolders({ window: 'nobody' })).status).toBe(403);
   });
 
   it("sends the list's header with the list, and again when only the header changes", () => {

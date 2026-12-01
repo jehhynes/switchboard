@@ -24,10 +24,9 @@ import { closeSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { openFileSync } from './files/openFile.js';
 import { realInsideSync, realPathSync, under } from './files/realPath.js';
-import { allowedFolder, folderPlaces, listFolder, rootList } from './folders.js';
-import type { FolderRoots } from './folders.js';
 import { writeUpload } from './uploads.js';
 import { CATEGORIES, historyView } from './history.js';
+import { chooseProvider } from './newSession.js';
 import type { PageActionExtra, PageFile, PageHeader, PageListGroup } from './page.js';
 import { GONE_ITEM, NOT_IN_SESSION, outOfScope, PAGE_GONE } from './windows.js';
 import type { ConversationRef, WindowScope, WindowScopes } from './windows.js';
@@ -46,9 +45,6 @@ export interface ArtifactServed {
   fd?: number;
   size?: number;
 }
-
-/** How the New session form runs its first message (PRD R122): a conversation now, a task when a slot is free, or a task that waits for Start. */
-export type NewSessionRun = 'now' | 'queue' | 'wait';
 
 /** Conversation API version (architecture.md § Conversation API). */
 export const CONVERSATION_PROTOCOL = 1;
@@ -320,18 +316,8 @@ export interface ConversationServiceDeps {
   pageHeader?(): PageHeader;
   /** Restarts a terminal holder from an older build and resumes its sessions: why not, or null once it started. */
   restartHolder?(detail?: string): string | null;
-  /** Runs a schedule now (PRD R82) with the `run-schedule` event: the run's work item, or why not. */
-  runSchedule?(name: string): { workItemId: number } | { refused: string };
-  /** Makes a standalone conversation (PRD R122), empty or with `prompt` as its first message, and starts it: its work item, or why not. */
-  newStandalone?(folder: string, provider: Provider, model: string | null, prompt: string | null): { workItemId: number } | { refused: string };
-  /** Makes an ad-hoc task (PRD R6), queued when `start` is true, else waiting for Start: its work item, or why not. */
-  newTask?(folder: string, provider: Provider, model: string | null, prompt: string, start: boolean): { workItemId: number } | { refused: string };
-  /** The recent folders, repo roots and worktrees the New session form offers (PRD R122). */
-  folderRoots?(): FolderRoots;
   /** The registered providers, in display order, which a new session may name (PRD R22). */
   providers(): ReadonlyArray<{ id: string; label: string }>;
-  /** Puts a folder new work was created in first among the recent folders. */
-  rememberFolder?(folder: string): void;
   /** A page's focus changed, which picks the page that raises needs-you alerts; `notify`, when sent, whether it may show notifications. */
   pageFocused?(key: string, focused: boolean, notify?: boolean): void;
   /**
@@ -622,11 +608,9 @@ export class ConversationService {
     return this.deps.providers().some((one) => one.id === provider);
   }
 
-  /** The refusal of a provider that is not registered, which names the registered ones, as "Choose Claude or Codex.". */
+  /** The refusal of a provider that is not registered, which names the registered ones. */
   #chooseProvider(): string {
-    const labels = this.deps.providers().map((one) => one.label);
-
-    return labels.length === 0 ? 'No provider is registered.' : `Choose ${labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}`}.`;
+    return chooseProvider(this.deps.providers().map((one) => one.label));
   }
 
   #adapter(session: Session): ConversationAdapter | undefined { return this.#adapters.find(adapter => adapter.supports(session)); }
@@ -2060,169 +2044,6 @@ export class ConversationService {
     const why = this.deps.restartHolder === undefined ? 'Switchboard cannot restart background sessions from this page.' : this.deps.restartHolder(detail);
 
     return why === null ? { status: 200, body: { started: true } } : { status: 409, body: { error: why } };
-  }
-
-
-  /** Each `page-adhoc` that created, by page key and `opId`, so a retried one creates once; the last 100. A refusal is not kept, so a retry after it runs again. */
-  readonly #pageAdhocs = new Map<string, { status: number; body: unknown }>();
-
-  readonly #standalone = new Map<string, { status: number; body: { workItemId: number; folder: string; run: NewSessionRun } }>();
-
-  /**
-   * `page-new-session {window, opId, folder, provider, model?, prompt?, run?}` (PRD R122): the New session form. Without a first message, or
-   * with `run` `now`, a standalone conversation that starts at once; with `queue` or `wait`, an ad-hoc task (PRD R6) started when a slot is
-   * free or waiting for Start. The folder passes the hub's folder check (`allowedFolder`), which keeps a
-   * paired device's page (`remote`, which the server sets) to the recent folders, repo roots and worktrees. Answers `{workItemId, folder, run}`,
-   * puts the folder first among the recent folders, and selects the work item on the page; a repeated `opId` answers the first success.
-   */
-  newSession(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, opId, folder, provider, model, prompt, run } = body;
-    const mode: NewSessionRun | null = run === undefined || run === null ? 'now' : run === 'now' || run === 'queue' || run === 'wait' ? run : null;
-
-    if (
-      typeof opId !== 'string' ||
-      opId === '' ||
-      opId.length > 200 ||
-      typeof folder !== 'string' ||
-      typeof provider !== 'string' ||
-      !(model === null || model === undefined || (typeof model === 'string' && model.trim() !== '' && model.length <= 200)) ||
-      !(prompt === null || prompt === undefined || (typeof prompt === 'string' && prompt.length <= MAX_MESSAGE_CHARS)) ||
-      mode === null
-    ) {
-      return { status: 400, body: { error: 'Expected {opId, folder, provider, model?, prompt?, run?}.' } };
-    }
-
-    if (!this.#registered(provider)) {
-      return { status: 400, body: { error: this.#chooseProvider() } };
-    }
-
-    if (typeof window !== 'string' || !this.deps.windows.isPage(window)) {
-      return this.#outside(window);
-    }
-
-    const message = typeof prompt === 'string' ? prompt.trim() : '';
-
-    if (mode !== 'now' && message === '') {
-      return { status: 400, body: { error: 'A task needs a first message.' } };
-    }
-
-    const key = `${window} ${opId}`;
-    const earlier = this.#standalone.get(key);
-
-    if (earlier !== undefined) {
-      return earlier;
-    }
-
-    const allowed = allowedFolder(folder, body['remote'] === true ? rootList(this.#folderRoots()) : null);
-
-    if ('error' in allowed) {
-      return { status: 400, body: { error: allowed.error } };
-    }
-
-    const chosen = typeof model === 'string' ? model.trim() : null;
-    const made =
-      mode === 'now'
-        ? (this.deps.newStandalone?.(allowed.folder, provider, chosen, message === '' ? null : message) ?? { refused: 'The session was not made.' })
-        : (this.deps.newTask?.(allowed.folder, provider, chosen, message, mode === 'queue') ?? { refused: 'The task was not made.' });
-
-    if ('refused' in made) {
-      return { status: 409, body: { error: made.refused } };
-    }
-
-    const answer = { status: 200, body: { workItemId: made.workItemId, folder: allowed.folder, run: mode } };
-
-    this.#standalone.set(key, answer);
-
-    for (const old of [...this.#standalone.keys()].slice(0, -100)) {
-      this.#standalone.delete(old);
-    }
-
-    this.deps.rememberFolder?.(allowed.folder);
-
-    this.deps.windows.select(window, made.workItemId);
-    this.scopesChanged([window]);
-
-    this.conversationsChanged();
-    return answer;
-  }
-
-  /** The New session form's folders, or none without the hub's. */
-  #folderRoots(): FolderRoots {
-    return this.deps.folderRoots?.() ?? { recent: [], repoRoots: [], worktrees: [] };
-  }
-
-  /**
-   * `page-folders {window, path?}` (PRD R122): the New session form's folders. Without `path`, its starting places (`folderPlaces`), the home
-   * folder and drives only on this computer's page; with one, its subfolders (`listFolder`), or 400 with why the folder cannot be used. A paired
-   * device's page (`remote`, which the server sets) reaches only folders in the recent folders, repo roots and worktrees.
-   */
-  async pageFolders(body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
-    const { window, path } = body;
-
-    if (typeof window !== 'string' || !(path === undefined || path === null || typeof path === 'string')) {
-      return { status: 400, body: { error: 'Expected {window, path?}.' } };
-    }
-
-    if (!this.deps.windows.isPage(window)) {
-      return this.#outside(window);
-    }
-
-    const remote = body['remote'] === true;
-    const roots = this.#folderRoots();
-
-    if (typeof path !== 'string' || path.trim() === '') {
-      return { status: 200, body: await folderPlaces(roots, !remote) };
-    }
-
-    const listed = await listFolder(path, remote ? rootList(roots) : null);
-
-    return 'error' in listed ? { status: 400, body: listed } : { status: 200, body: listed };
-  }
-
-  /**
-   * `page-adhoc {window, opId, schedule}` (architecture.md § Web page): the New session form's Run a schedule now (PRD R82),
-   * answering `{done, workItemId}` and selecting the run on the page. Only a schedule the list header offers is run (400 otherwise); 403
-   * for a key that is not a page's, 409 with the flow's refusal. A repeated `opId` answers the first success; one after a refusal runs again.
-   */
-  pageAdhoc(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, opId, schedule } = body;
-
-    if (typeof window !== 'string' || typeof opId !== 'string' || opId === '' || opId.length > 200 || typeof schedule !== 'string') {
-      return { status: 400, body: { error: 'Expected {window, opId, schedule}.' } };
-    }
-
-    if (!this.deps.windows.isPage(window)) {
-      return this.#outside(window);
-    }
-
-    const done = this.#pageAdhocs.get(`${window} ${opId}`);
-
-    if (done !== undefined) {
-      return done;
-    }
-
-    if (!(this.deps.pageHeader?.().schedules ?? []).some((one) => one.name === schedule)) {
-      return { status: 400, body: { error: `No schedule is named ${schedule}.` } };
-    }
-
-    const made = this.deps.runSchedule?.(schedule) ?? { refused: 'This Switchboard cannot start new sessions from the page.' };
-
-    if ('refused' in made) {
-      return { status: 409, body: { error: made.refused } };
-    }
-
-    const answer = { status: 200, body: { done: true, workItemId: made.workItemId } };
-
-    this.deps.windows.select(window, made.workItemId);
-    this.scopesChanged([window]);
-
-    this.#pageAdhocs.set(`${window} ${opId}`, answer);
-
-    for (const old of [...this.#pageAdhocs.keys()].slice(0, -100)) {
-      this.#pageAdhocs.delete(old);
-    }
-
-    return answer;
   }
 
   #pageHello(key: string): Record<string, unknown> {

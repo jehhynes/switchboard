@@ -10,7 +10,7 @@ import { windowOf, windowsDir } from '../src/dock.js';
 import { loadConfig } from '../src/config.js';
 import { postToHub } from '../src/client.js';
 import { listenHub } from '../src/server.js';
-import type { RouteHandler } from '../src/server.js';
+import type { RouteContext, RouteHandler } from '../src/server.js';
 import { SOURCE_SET } from '@switchboard/protocol/listHeaderRoutes';
 import type { Snapshot } from '../src/snapshot.js';
 import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../src/report.js';
@@ -19,7 +19,11 @@ import type { HubApp } from '../src/serve.js';
 import type { RuntimeDeps } from '../src/runtime.js';
 
 /** The hub's answer to a declared route's body, as its router passes the body on once the caller's access and page key check out. */
-export const routeOf = (app: { routes?: readonly RouteHandler[] | undefined }, path: string) => app.routes!.find((one) => one.route.path === path)!.answer;
+/** By default the caller is this computer's page that holds the body's `window`. */
+export const routeOf =
+  (app: { routes?: readonly RouteHandler[] | undefined }, path: string) =>
+  (body: unknown, context: RouteContext = { key: String((body as { window?: unknown } | null)?.window ?? ''), remote: false }) =>
+    app.routes!.find((one) => one.route.path === path)!.answer(body, context);
 /** A page's source icon, which turns a source on or off as the list header posts it. */
 export const toggleSource = (app: HubApp, body: Record<string, unknown>) => routeOf(app, SOURCE_SET.path)(body);
 

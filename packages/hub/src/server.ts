@@ -30,21 +30,27 @@ export interface Reply {
   body: unknown;
 }
 
+/** What the router learned of a declared route's caller, never from its body: the page key it owns and whether it came through a remote host. */
+export interface RouteContext {
+  key: string;
+  remote: boolean;
+}
+
 /** A declared route with the hub's handler for its parsed input (architecture.md § Web page). */
 export interface RouteHandler {
   route: Route<unknown, unknown>;
   /** Parses a body the router let through as the route's input, refusing a malformed one with 400 and the schema's reason, and answers it. */
-  answer(body: unknown): Promise<Reply>;
+  answer(body: unknown, context: RouteContext): Promise<Reply>;
 }
 
 /** Joins a declaration to the hub's handler, which runs only on input the declaration parsed. */
-export function handleRoute<I, O>(route: Route<I, O>, handle: (input: I) => Promise<Reply>): RouteHandler {
+export function handleRoute<I, O>(route: Route<I, O>, handle: (input: I, context: RouteContext) => Promise<Reply>): RouteHandler {
   return {
     route,
-    answer: async (body) => {
+    answer: async (body, context) => {
       const input = route.input.parse(body);
 
-      return 'error' in input ? { status: 400, body: { error: input.error } } : handle(input.value);
+      return 'error' in input ? { status: 400, body: { error: input.error } } : handle(input.value, context);
     },
   };
 }
@@ -147,7 +153,7 @@ const GZIP_MIN_BYTES = 1024;
  * `held-list`, `held-stop` and `held-open` share the holder routes after the page's origin and key checks.
  * The hub itself answers `page-pair`, `page-devices` and `page-device-revoke` (architecture.md § Remote access).
  */
-export const PAGE_COMMANDS = new Set(['held-list', 'held-stop', 'held-open', 'page-new-session', 'viewed', 'send', 'card-draft', 'card-dismiss', 'history', 'seen', 'select', 'states', 'commands', 'context-details', 'answer', 'page-focus', 'row-action', 'row-paste', 'row-open', 'row-command', 'row-move', 'pool-action', 'resume', 'prompt', 'prompt-key', 'providers', 'page-conversation', 'console-input', 'page-tabs', 'page-history', 'page-holder-restart', 'page-adhoc', 'page-folders', 'page-pair', 'page-devices', 'page-device-revoke', 'page-trace']);
+export const PAGE_COMMANDS = new Set(['held-list', 'held-stop', 'held-open', 'viewed', 'send', 'card-draft', 'card-dismiss', 'history', 'seen', 'select', 'states', 'commands', 'context-details', 'answer', 'page-focus', 'row-action', 'row-paste', 'row-open', 'row-command', 'row-move', 'pool-action', 'resume', 'prompt', 'prompt-key', 'page-conversation', 'console-input', 'page-tabs', 'page-history', 'page-holder-restart', 'page-pair', 'page-devices', 'page-device-revoke', 'page-trace']);
 
 /**
  * The page commands a device that reaches the page through a remote host may not post (architecture.md § Remote access): pairing and the device
@@ -156,12 +162,6 @@ export const PAGE_COMMANDS = new Set(['held-list', 'held-stop', 'held-open', 'pa
  * route says so in its access instead, as Settings' do.
  */
 export const LOCAL_PAGE_COMMANDS = new Set(['held-open', 'page-pair', 'page-devices', 'page-device-revoke', 'row-open', 'row-command', 'page-holder-restart']);
-
-/**
- * The page commands told whether they came through a remote host (`remote` in the body, which the server sets over any the page sent), since
- * a paired device's page reaches fewer folders (PRD R122).
- */
-const REMOTE_AWARE_COMMANDS = new Set(['page-new-session', 'page-folders']);
 
 /** The page routes only the hub token reaches, which the page's own routes never answer. */
 const HUB_PAGE_ROUTES = new Set(['/page/link', '/page/revoke', '/page/pair', '/page/devices']);
@@ -967,7 +967,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
             } else if (!owns(key)) {
               json(response, 403, { error: OTHER_SIGN_IN });
             } else {
-              declared.answer(body).then(
+              declared.answer(body, { key, remote }).then(
                 (reply) => json(response, reply.status, reply.body),
                 (error: unknown) => failed(response, error),
               );
@@ -1022,7 +1022,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
           return;
         }
 
-        handler!(REMOTE_AWARE_COMMANDS.has(command) && body !== null && typeof body === 'object' ? { ...(body as Record<string, unknown>), remote } : body).then(
+        handler!(body).then(
           (reply) => json(response, reply.status, reply.body),
           (error: unknown) => failed(response, error),
         );

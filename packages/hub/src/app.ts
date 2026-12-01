@@ -59,6 +59,8 @@ import type { PageBrowser } from './server.js';
 import { browserExtensionZip } from './browserExtension.js';
 import { CONFIG, NOTICE, SETTINGS, VIEWED } from '@switchboard/protocol/events';
 import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
+import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
+import { newSessionRoutes } from './newSession.js';
 
 const RELOAD_DEBOUNCE_MS = 300;
 
@@ -532,15 +534,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
       return refused === null && made !== undefined && made.id !== before ? { sessionId: made.id } : { refused: refused ?? 'The session was not started.' };
     },
-    newStandalone: (folder, provider, model, prompt) => madeAdhoc({ type: 'new-session', repoRoot: folder, provider, model, ...(prompt === null ? {} : { prompt }) }, 'The session was not made.'),
-    newTask: (folder, provider, model, prompt, start) => madeAdhoc({ type: 'adhoc', prompt, repoRoot: folder, start, provider, model }, 'The task was not made.'),
     providers: () => runtime.providers.all().map(([id, { label }]) => ({ id, label })),
-    folderRoots: () => ({
-      recent: store.pageState.recentFolders(),
-      repoRoots: views().snapshot.repoRoots,
-      worktrees: views().snapshot.workItems.flatMap((item) => (item.status !== 'done' && item.worktree != null ? [item.worktree.path] : [])),
-    }),
-    rememberFolder: (folder) => store.pageState.rememberFolders([folder], sameFolder),
     pageList: () => {
       const built = views();
 
@@ -552,19 +546,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       return pageHeader(built.dock, notices.header(allNotices(built)));
     },
     restartHolder: (detail) => restartHolder(detail),
-    // The page's Run a schedule now sends the `run-schedule` event; the run is its ticket's newest work item.
-    runSchedule: (name) => {
-      const { refused } = runtime.send({ type: 'run-schedule', name });
-
-      if (refused !== null) {
-        return { refused };
-      }
-
-      const ticket = store.work.findTicket(SCHEDULE_SOURCE, name);
-      const newest = ticket === null ? undefined : store.work.workItemsForTicket(ticket.id).reduce<{ id: number } | undefined>((latest, item) => (latest === undefined || item.id > latest.id ? item : latest), undefined);
-
-      return newest === undefined ? { refused: 'The run was not made.' } : { workItemId: newest.id };
-    },
     // The page's row actions run the hub's own controls, rechecked against the row as it is now (architecture.md § Web page).
     rowAction: (workItemId, label, extra) => {
       const row = dockRowOf(views().dock, workItemId);
@@ -731,7 +712,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
   /** A list header command's answer: done, or 409 with the hub's refusal. */
   const done = (why: string | null): Reply => (why === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: why } });
-  // The routes the web page posts as page commands: the Settings editor's (PRD R54, architecture.md § Settings) and the list header's.
+  // The routes the web page posts as page commands: the Settings editor's (PRD R54, architecture.md § Settings), the list header's and the New
+  // session form's.
   const routes = [
     handleRoute(SETTINGS_READ, async () => ({
       status: 200,
@@ -804,6 +786,57 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       });
 
       return { status: 200, body: { rows, more: found.more } };
+    }),
+    // The providers a new session can start in, those whose CLI the hub finds, and their models (PRD R122): the configured model, then the
+    // form's choices. `installed` is for a page from before `providers`.
+    handleRoute(PROVIDER_LIST, async () => {
+      const { settings, playbooks } = config;
+      const registered = runtime.providers.all();
+      const found = await Promise.all(registered.map(([, kind]) => kind.available(settings)));
+      const installed = registered.filter((_, index) => found[index]);
+      const models = await Promise.all(installed.map(([, kind]) => kind.models(settings, playbooks.values())));
+
+      return {
+        status: 200,
+        body: {
+          defaultProvider: settings.sessions.provider,
+          providers: installed.map(([id, { label, icon }]) => ({ id, label, icon })),
+          installed: installed.map(([id]) => id),
+          models: Object.fromEntries(installed.map(([id], index) => [id, models[index]!.configured])),
+          modelChoices: Object.fromEntries(installed.map(([id], index) => [id, models[index]!.choices])),
+          ...(installed.length === 0 ? { error: noneInstalled(registered.map(([, { label }]) => label)) } : {}),
+        },
+      };
+    }),
+    ...newSessionRoutes({
+      providers: () => runtime.providers.all().map(([id, { label }]) => ({ id, label })),
+      folderRoots: () => ({
+        recent: store.pageState.recentFolders(),
+        repoRoots: views().snapshot.repoRoots,
+        worktrees: views().snapshot.workItems.flatMap((item) => (item.status !== 'done' && item.worktree != null ? [item.worktree.path] : [])),
+      }),
+      rememberFolder: (folder) => store.pageState.rememberFolders([folder], sameFolder),
+      newStandalone: (folder, provider, model, prompt) => madeAdhoc({ type: 'new-session', repoRoot: folder, provider, model, ...(prompt === null ? {} : { prompt }) }, 'The session was not made.'),
+      newTask: (folder, provider, model, prompt, start) => madeAdhoc({ type: 'adhoc', prompt, repoRoot: folder, start, provider, model }, 'The task was not made.'),
+      schedules: () => views().dock.schedules.map((one) => one.name),
+      // Run a schedule now sends the `run-schedule` event; the run is its ticket's newest work item.
+      runSchedule: (name) => {
+        const { refused } = runtime.send({ type: 'run-schedule', name });
+
+        if (refused !== null) {
+          return { refused };
+        }
+
+        const ticket = store.work.findTicket(SCHEDULE_SOURCE, name);
+        const newest = ticket === null ? undefined : store.work.workItemsForTicket(ticket.id).reduce<{ id: number } | undefined>((latest, item) => (latest === undefined || item.id > latest.id ? item : latest), undefined);
+
+        return newest === undefined ? { refused: 'The run was not made.' } : { workItemId: newest.id };
+      },
+      show: (key, workItemId) => {
+        scopes.select(key, workItemId);
+        conversation.scopesChanged([key]);
+      },
+      conversationsChanged: () => conversation.conversationsChanged(),
     }),
   ];
 
@@ -944,33 +977,10 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       '/v1/conversation/send': async (body) => (isRecord(body) ? conversation.send(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text, command?}.' } }),
       '/v1/conversation/card-draft': async (body) => (isRecord(body) ? conversation.cardCommand('card-draft', body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, card, draft}.' } }),
       '/v1/conversation/card-dismiss': async (body) => (isRecord(body) ? conversation.cardCommand('card-dismiss', body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, card, slug}.' } }),
-      // The providers a new session can start in, those whose CLI the hub finds, and their models (PRD R122): the configured model, then the
-      // form's choices. `installed` is for a page from before `providers`.
-      '/v1/conversation/providers': async () => {
-        const { settings, playbooks } = config;
-        const registered = runtime.providers.all();
-        const found = await Promise.all(registered.map(([, kind]) => kind.available(settings)));
-        const installed = registered.filter((_, index) => found[index]);
-        const models = await Promise.all(installed.map(([, kind]) => kind.models(settings, playbooks.values())));
-
-        return {
-          status: 200,
-          body: {
-            defaultProvider: settings.sessions.provider,
-            providers: installed.map(([id, { label, icon }]) => ({ id, label, icon })),
-            installed: installed.map(([id]) => id),
-            models: Object.fromEntries(installed.map(([id], index) => [id, models[index]!.configured])),
-            modelChoices: Object.fromEntries(installed.map(([id], index) => [id, models[index]!.choices])),
-            ...(installed.length === 0 ? { error: noneInstalled(registered.map(([, { label }]) => label)) } : {}),
-          },
-        };
-      },
         '/v1/conversation/answer': async (body) => isRecord(body) ? conversation.answer(body) : { status: 400, body: { error: 'Expected a request answer.' } },
       '/v1/conversation/history': async (body) => (isRecord(body) ? conversation.history(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, before, limit?}.' } }),
       '/v1/conversation/seen': async (body) => (isRecord(body) ? conversation.seen(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, ids}.' } }),
       '/v1/conversation/select': async (body) => (isRecord(body) ? conversation.select(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, workItemId}.' } }),
-      '/v1/conversation/page-new-session': async (body) => (isRecord(body) ? conversation.newSession(body) : { status: 400, body: { error: 'Expected {window, opId, folder, provider, model?, prompt?, run?}.' } }),
-      '/v1/conversation/page-folders': async (body) => (isRecord(body) ? conversation.pageFolders(body) : { status: 400, body: { error: 'Expected {window, path?}.' } }),
       '/v1/conversation/states': async (body) => (isRecord(body) ? conversation.states(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, before, limit?}.' } }),
       '/v1/conversation/context-details': async (body) => (isRecord(body) ? conversation.contextDetails(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } }),
       '/v1/conversation/commands': async (body) => (isRecord(body) ? conversation.commands(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } }),
@@ -992,7 +1002,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         return { status: 200, body: {} };
       },
       '/v1/conversation/page-holder-restart': async (body) => (isRecord(body) ? conversation.pageHolderRestart(body) : { status: 400, body: { error: 'Expected {window}.' } }),
-      '/v1/conversation/page-adhoc': async (body) => (isRecord(body) ? conversation.pageAdhoc(body) : { status: 400, body: { error: 'Expected {window, opId, schedule}.' } }),
       // A changed file ticked viewed, or its tick cleared, for every device (architecture.md § Web page).
       '/v1/conversation/viewed': async (body) => (isRecord(body) ? pageChanges.viewedCommand(body) : { status: 400, body: { error: VIEWED_REFUSED } }),
       // The page's tabs for its work item, kept for every device (architecture.md § Web page).

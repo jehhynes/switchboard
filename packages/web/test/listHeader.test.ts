@@ -1165,4 +1165,34 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(root.querySelector('#list-sheet .sheet')).toBeNull();
     page.close();
   });
+
+  it("shows an answer of the New session form's routes the page cannot read as a failure, never as providers, folders or a work item", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { page, source } = start();
+
+    answers['/providers'] = { status: 200, body: { ...PROVIDERS_ANSWER, providers: [{ id: 'claude', label: 'Claude' }] } };
+    answers['/page-folders'] = { status: 200, body: { ...PLACES, recent: 'D:/git/switchboard' } };
+    await openForm(source);
+
+    expect(root.querySelector('.provider-option')).toBeNull();
+    expect(root.querySelector('#list-sheet .sheet-error')?.textContent).toBe('That did not work. Try again.');
+    // With no places, the folder is the header's first repo root, not the unread answer's.
+    expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/w1');
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/providers answered in another form: providers: \[0\] icon: /));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/page-folders answered in another form: recent: /));
+    root.querySelector('#list-sheet .sheet')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    // A made work item the page cannot read keeps the form open with the failure and opens nothing.
+    answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
+    answers['/page-folders'] = { status: 200, body: PLACES };
+    answers['/page-new-session'] = { status: 200, body: { workItemId: 'eleven', folder: 'D:/git/switchboard', run: 'now' } };
+    await openForm(source);
+    click('[data-action="list-sheet-go"]');
+    await flush();
+    await flush();
+    expect(sent('page-new-session')).toHaveLength(1);
+    expect(root.querySelector('#list-sheet .sheet-error')?.textContent).toBe('That did not work. Try again.');
+    expect(sent('select')).toHaveLength(0);
+    page.close();
+  });
 });

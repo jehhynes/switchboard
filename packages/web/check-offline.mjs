@@ -39,6 +39,8 @@ const items = (id) => Array.from({ length: 30 }, (_, i) => [
   { type: 'reply', id: 'r' + id + '-' + i, sessionId: 's' + id, at: now - 99_000 + i * 2_000, ord: i * 2 + 1, provisional: false, kind: 'reply', answers: null, opening: 'Reply ' + i + ' about ' + titles[id - 1] + '.', rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: null },
 ]).flat();
 // The hub's answer to Settings' read of a settings.json that is not valid JSON (readConfigFile in packages/hub/src/config.ts).
+// The hub's providers answer with neither CLI found.
+const providersAnswer = { defaultProvider: 'claude', providers: [], installed: [], models: {}, modelChoices: {}, error: 'Neither Claude nor Codex is installed.' };
 const settingsRead = { settings: { path: 'C:/Users/someone/.switchboard/settings.json', version: 'v1', value: null, error: 'settings.json is not valid JSON: Unexpected end of JSON input' }, permissionModes: ['default', 'auto'], codexPermissionModes: ['default'], providers: ['claude', 'codex'], templateVariables: [], sourceKinds: ['github'], sourceLabels: { github: 'GitHub' }, inUse: {}, enabled: {}, configDir: 'C:/Users/someone/.switchboard' };
 const fresh = () => ({ down: null, delay: 0, selectFail: false, dropSendOnce: false, failJs: false, silent: false, build: 'b1', signedOut: false });
 let mode = fresh();
@@ -126,8 +128,8 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    // The list header's commands answer as the hub's do once done.
-    const answer = name === 'page-settings-read' ? settingsRead : ['page-source', 'page-poll', 'page-notice-dismiss'].includes(name) ? { done: true } : name === 'page-search' ? { rows: [], more: false } : {};
+    // The list header's and the New session form's commands answer as the hub's do.
+    const answer = name === 'page-settings-read' ? settingsRead : ['page-source', 'page-poll', 'page-notice-dismiss'].includes(name) ? { done: true } : name === 'page-search' ? { rows: [], more: false } : name === 'providers' ? providersAnswer : name === 'page-folders' ? { recent: [], repoRoots: [], worktrees: [], computer: [] } : {};
 
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(answer));
     return;

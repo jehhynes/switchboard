@@ -30,7 +30,9 @@ import { toast } from './toast.js';
 import { composerOptionId, renderComposer, renderComposerMenu, renderDraftNote, renderEndedNote, renderShared } from './composer.js';
 import { drawShell } from './shell.js';
 import { composerInput } from './composerInput.js';
-import { listHeader, NO_PROVIDER, providerDescriptors } from './listHeader.js';
+import { listHeader, NO_PROVIDER } from './listHeader.js';
+import { call } from './call.js';
+import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { traceTouches } from './touchTrace.js';
 import { modalLayers } from './layers.js';
 import { Dictation, speechRecognition } from './dictation.js';
@@ -5411,20 +5413,20 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** Asks which providers are installed for New conversation…'s draft, keeping its provider when installed, else the hub's default. */
   const askProviders = async (draft: NewDraft): Promise<void> => {
-    const answer = await post('providers', {});
+    const answer = await call((name, body, options) => post(name, body, false, options), PROVIDER_LIST, {});
 
     if (view.newDraft !== draft) {
       return;
     }
 
-    const installed = answer.status === 200 ? providerDescriptors(answer.body['providers']) : [];
-    const preferred = String(answer.body['defaultProvider'] ?? '');
+    const installed = 'value' in answer ? answer.value.providers : [];
+    const preferred = 'value' in answer ? answer.value.defaultProvider : '';
     const has = (id: string) => installed.some((one) => one.id === id);
 
     draft.installed = installed;
 
     if (installed.length === 0) {
-      showError(String(answer.body['error'] ?? (answer.status === 200 ? NO_PROVIDER : 'Switchboard did not answer.')));
+      showError(String(('value' in answer ? answer.value.error : answer.failed.body['error']) ?? ('value' in answer ? NO_PROVIDER : 'Switchboard did not answer.')));
     } else if (!has(draft.provider)) {
       draft.provider = has(preferred) ? preferred : installed[0]!.id;
       keepNewDraft(draft.workItemId, draft);

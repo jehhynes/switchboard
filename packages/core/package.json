@@ -92,6 +92,11 @@
       "source": "./src/settingsRoutes.ts",
       "types": "./dist/settingsRoutes.d.ts",
       "default": "./dist/settingsRoutes.js"
+    },
+    "./newSessionRoutes": {
+      "source": "./src/newSessionRoutes.ts",
+      "types": "./dist/newSessionRoutes.d.ts",
+      "default": "./dist/newSessionRoutes.js"
     }
   },
   "scripts": {

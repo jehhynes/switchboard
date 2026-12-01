@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, Store } from '@switchboard/core';
 import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
+import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import type { Route } from '@switchboard/core';
 import { PAGE_CSP } from '../src/page.js';
 import { artifactFile, cookieValue, deviceLabel, knownDevice, pairHtml, SIGNED_OUT_HTML, PAIR_CODE_TRIES, PAIR_MS, PAIR_SCRIPT, pageOrigin, dockRowOf, findFiles, pageHeader, loopbackHost, PageAccess, pageCookie, PUBLIC_PAGE_FILES, PAGE_LINK_MS, PAGE_SESSION_MS, PAGE_SESSIONS_KEPT, pageActionEvent, pageActions, pageCommandOf, pageGroups, pageList, pageOpens, pageReportOf, poolRowOf, rowOpenUrl, tabUrl } from '../src/page.js';
@@ -803,6 +804,8 @@ describe('the web page routes', () => {
     const uploadLogs: string[] = [];
     remoteAccess = { hosts: [], logins: [] };
     const posted: unknown[] = [];
+    // What the router told each declared route's handler of its caller.
+    const contexts: unknown[] = [];
     const uploaded: unknown[] = [];
     const closed: string[] = [];
     const consoles: string[] = [];
@@ -925,7 +928,7 @@ describe('the web page routes', () => {
           return { status: 200, body: { started: true } };
         },
         ...Object.fromEntries(
-          ['row-open', 'row-command', 'page-new-session', 'page-folders'].map((command) => [
+          ['row-open', 'row-command'].map((command) => [
             `/v1/conversation/${command}`,
             async (body: unknown) => {
               posted.push(body);
@@ -937,9 +940,10 @@ describe('the web page routes', () => {
         '/holder/list': async (body) => { posted.push(body); return { status: 200, body: { held: [] } }; },
         '/holder/stop': async (body) => { posted.push(body); return { status: 200, body: { stopped: 's' } }; },
       },
-      routes: [SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH].map((route: Route<unknown, unknown>) =>
-        handleRoute(route, async (input) => {
+      routes: [SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN].map((route: Route<unknown, unknown>) =>
+        handleRoute(route, async (input, context) => {
           posted.push(input);
+          contexts.push(context);
           return { status: 200, body: { command: route.path.slice('/v1/conversation/'.length) } };
         }),
       ),
@@ -948,7 +952,7 @@ describe('the web page routes', () => {
     const link = await send(server.port, 'POST', '/page/link', { Authorization: `Bearer ${server.token}` });
     const url = new URL(JSON.parse(link.body).url as string);
 
-    return { posted, uploaded, uploadLogs, closed, consoles, url, folder, installed, browserPosts, iframe, access: page.access, open: () => page.opened() };
+    return { posted, contexts, uploaded, uploadLogs, closed, consoles, url, folder, installed, browserPosts, iframe, access: page.access, open: () => page.opened() };
   }
 
   it('serves a read-only hub log tail only to a signed-in page with a valid line count', async () => {
@@ -1397,14 +1401,6 @@ describe('the web page routes', () => {
       expect((await post(command, { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' })).status).toBe(200);
     }
 
-    // The New session form's commands learn whether they came through a remote host, whatever the page sent (PRD R122).
-    for (const command of ['page-new-session', 'page-folders']) {
-      posted.length = 0;
-      expect((await post(command, { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { remote: false })).status).toBe(200);
-      expect((await post(command, { Cookie: localCookie, Origin: here }, { remote: true })).status).toBe(200);
-      expect(posted).toEqual([{ window: 'page-1', remote: true }, { window: 'page-1', remote: false }]);
-    }
-
     // This computer's page still opens links and VS Code, restarts the holder and uses Settings.
     for (const command of ['held-open', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']) {
       expect((await post(command, { Cookie: localCookie, Origin: here }, { settings: {}, value: {}, version: null })).status).toBe(200);
@@ -1417,6 +1413,10 @@ describe('the web page routes', () => {
     }
     // The list header's commands are declared routes, no longer in the list.
     for (const command of ['page-source', 'page-poll', 'page-notice-dismiss', 'page-search']) {
+      expect(PAGE_COMMANDS.has(command)).toBe(false);
+    }
+    // So are the New session form's.
+    for (const command of ['providers', 'page-folders', 'page-new-session', 'page-adhoc']) {
       expect(PAGE_COMMANDS.has(command)).toBe(false);
     }
 
@@ -2165,6 +2165,91 @@ describe('the web page routes', () => {
     expect(posted).toEqual([]);
     expect((await fromPhone('page-2')).status).toBe(200);
     expect(posted).toEqual([{ name: 'gh', enabled: true }]);
+
+    adaPage.destroy();
+    phonePage.destroy();
+    await until(() => (server.clients() === 0 ? true : null));
+  });
+
+  it("answers the New session form's routes for the page that owns the page key, telling each whether it came through a remote host whatever the body says, and refuses before the handler runs", async () => {
+    const { posted, contexts } = await serve();
+    const here = `http://127.0.0.1:${server.port}`;
+    const signIn = async (headers: Record<string, string> = {}, path = '/page/link') => {
+      const link = new URL(JSON.parse((await send(server.port, 'POST', path, { Authorization: `Bearer ${server.token}` })).body).url);
+
+      return String((await send(server.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
+    };
+    const openPage = (headers: Record<string, string>) => {
+      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, ...headers } }, (response) => response.resume());
+
+      stream.on('error', () => {});
+      stream.end();
+      return stream;
+    };
+    const ada = await signIn();
+    const adaPage = openPage({ Cookie: ada });
+
+    await until(() => (server.clients() === 1 ? true : null));
+
+    const post = (path: string, headers: Record<string, string>, body: unknown) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
+    const allowed: Array<[string, Record<string, unknown>, unknown]> = [
+      [PROVIDER_LIST.path, {}, {}],
+      [FOLDERS.path, {}, { path: null }],
+      [FOLDERS.path, { path: 'D:/git' }, { path: 'D:/git' }],
+      [NEW_SESSION.path, { opId: 'n1', folder: 'D:/git', provider: 'claude', remote: true }, { opId: 'n1', folder: 'D:/git', provider: 'claude', model: null, run: 'now' }],
+      [NEW_SESSION.path, { opId: 'n2', folder: 'D:/git', provider: 'codex', model: 'gpt-6.2-sol', prompt: 'Find the bug', run: 'wait' }, { opId: 'n2', folder: 'D:/git', provider: 'codex', model: 'gpt-6.2-sol', prompt: 'Find the bug', run: 'wait' }],
+      [SCHEDULE_RUN.path, { opId: 'a1', schedule: 'nightly' }, { opId: 'a1', schedule: 'nightly' }],
+    ];
+
+    // Each handler gets its parsed input, and the page key and place from the router, never from the body.
+    for (const [path, body, input] of allowed) {
+      const answer = await post(path, { Cookie: ada }, { window: 'page-1', ...body });
+
+      expect([path, answer.status, JSON.parse(answer.body)]).toEqual([path, 200, { command: path.slice('/v1/conversation/'.length) }]);
+      expect(posted.splice(0)).toEqual([input]);
+      expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }]);
+    }
+
+    const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const malformed = 'Expected {opId, folder, provider, model?, prompt?, run?}.';
+    const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
+      [NEW_SESSION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', opId: 'n3', folder: 'D:/git', provider: 'claude' }, 403, { error: 'The page posts only from its own origin.' }],
+      [PROVIDER_LIST.path, { Cookie: 'sb_page=forged' }, { window: 'page-1' }, 401, { error: 'unauthorized' }],
+      [FOLDERS.path, { Cookie: ada }, { window: 'page-9' }, 403, { error: gone }],
+      [SCHEDULE_RUN.path, { Cookie: ada }, { opId: 'a2', schedule: 'nightly' }, 403, { error: gone }],
+      [FOLDERS.path, { Cookie: ada }, { window: 'page-1', path: 7 }, 400, { error: 'Expected {window, path?}.' }],
+      [NEW_SESSION.path, { Cookie: ada }, { window: 'page-1', opId: '', folder: 'D:/git', provider: 'claude' }, 400, { error: malformed }],
+      [NEW_SESSION.path, { Cookie: ada }, { window: 'page-1', opId: 'n4', folder: 'D:/git', provider: 'claude', run: 'later' }, 400, { error: malformed }],
+      [NEW_SESSION.path, { Cookie: ada }, { window: 'page-1', opId: 'n5', folder: 'D:/git', provider: 'claude', model: ' ' }, 400, { error: malformed }],
+      [NEW_SESSION.path, { Cookie: ada }, { window: 'page-1', opId: 'n6', provider: 'claude' }, 400, { error: malformed }],
+      [SCHEDULE_RUN.path, { Cookie: ada }, { window: 'page-1', opId: 'a3' }, 400, { error: 'Expected {window, opId, schedule}.' }],
+    ];
+
+    for (const [path, headers, body, status, error] of refusals) {
+      const refused = await post(path, headers, body);
+
+      expect([path, refused.status, JSON.parse(refused.body)]).toEqual([path, status, error]);
+    }
+
+    expect(posted).toEqual([]);
+    // The hub token reaches none of them.
+    expect((await send(server.port, 'POST', PROVIDER_LIST.path, { Authorization: `Bearer ${server.token}`, 'Content-Type': 'application/json' }, { window: 'page-1' })).status).toBe(404);
+
+    // A paired device's page may use them with its own page key, never with this computer's, and its handlers learn it is remote.
+    remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['ada@example.com'] };
+    const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'Tailscale-User-Login': 'ada@example.com' };
+    const phone = await signIn(ts, '/page/pair');
+    const phonePage = openPage({ ...ts, Cookie: phone });
+
+    await until(() => (server.clients() === 2 ? true : null));
+
+    const fromPhone = (window: string) => send(server.port, 'POST', FOLDERS.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { window, remote: false });
+    const theirs = await fromPhone('page-1');
+
+    expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }]);
+    expect(posted).toEqual([]);
+    expect((await fromPhone('page-2')).status).toBe(200);
+    expect(contexts).toEqual([{ key: 'page-2', remote: true }]);
 
     adaPage.destroy();
     phonePage.destroy();

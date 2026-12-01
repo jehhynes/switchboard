@@ -18,6 +18,7 @@ import { tempHome, until } from './helpers.js';
 import type { HubApp } from '../src/serve.js';
 import type { RuntimeDeps } from '../src/runtime.js';
 import { routeOf, temp, closers, noCli, writeSettings, start, needingIn } from './appFixtures.js';
+import { NEW_SESSION } from '@switchboard/core/newSessionRoutes';
 import { NOTICE_DISMISS } from '@switchboard/protocol/listHeaderRoutes';
 
 /** The needs-you alerts the hub shows as system notifications; no test shows a real one. */
@@ -116,7 +117,7 @@ describe('createHubApp', () => {
 
     const page = app.page!.opened();
 
-    expect(await app.post['/v1/conversation/page-new-session']!({ window: page, folder: temp.home, opId: 'd1', provider: 'claude' })).toEqual({ status: 409, body: { error: 'Claude sessions need Install hooks turned on in Settings › Advanced.' } });
+    expect(await routeOf(app, NEW_SESSION.path)({ window: page, folder: temp.home, opId: 'd1', provider: 'claude' })).toEqual({ status: 409, body: { error: 'Claude sessions need Install hooks turned on in Settings › Advanced.' } });
     expect(app.runtime.snapshot().workItems).toHaveLength(1);
   });
   it('App_RetiredVoiceEnabled_NoMicMarkVoiceNoticeOrVoiceRoutes', async () => {

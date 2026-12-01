@@ -336,7 +336,7 @@ describe('the page in use', () => {
     };
     const draftPosts = () => posts.filter((post) => post.url.endsWith('/page-conversation'));
 
-    answers['/providers'] = { status: 200, body: { defaultProvider: 'codex', providers: PROVIDERS, installed: ['claude', 'codex'] } };
+    answers['/providers'] = { status: 200, body: { defaultProvider: 'codex', providers: PROVIDERS, installed: ['claude', 'codex'], models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] } } };
     answers['/page-conversation'] = { status: 200, body: { workItemId: 1, sessionId: 's2' } };
     hello(source, { sessions: [session({ provider: 'claude' })] });
     typed('The work item draft');
@@ -411,7 +411,7 @@ describe('the page in use', () => {
   it("presets New conversation…'s provider to the session shown, an earlier one included, not to the work item's current one", async () => {
     const { page, source } = start();
 
-    answers['/providers'] = { status: 200, body: { defaultProvider: 'claude', providers: PROVIDERS, installed: ['claude', 'codex'] } };
+    answers['/providers'] = { status: 200, body: { defaultProvider: 'claude', providers: PROVIDERS, installed: ['claude', 'codex'], models: { claude: '', codex: '' }, modelChoices: { claude: [], codex: [] } } };
     hello(source, { sessions: [session({ provider: 'codex' })] });
     click('[data-action="picker"]');
     click('[data-action="new-conversation"]');

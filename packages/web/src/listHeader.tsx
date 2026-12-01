@@ -12,6 +12,8 @@ import { fullTime } from '@switchboard/conversation/messageMeta';
 import { timeAgo, timeAt } from '@switchboard/core/time';
 import type { NoticeAction, PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
 import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
+import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
+import type { FolderPlaces } from '@switchboard/core/newSessionRoutes';
 import { call } from './call.js';
 import { ConnectionDot } from './connectionView.js';
 import type { DotView } from './connectionView.js';
@@ -205,13 +207,6 @@ function Gutter({ checked }: { checked: boolean }) {
 /** What a form says when the hub finds no provider's CLI and gives no reason. */
 export const NO_PROVIDER = 'No provider is installed.';
 
-/** The hub's `providers` descriptors, without any that is malformed. */
-export function providerDescriptors(value: unknown): ProviderDescriptor[] {
-  return Array.isArray(value)
-    ? value.filter((one): one is ProviderDescriptor => typeof one?.id === 'string' && one.id !== '' && typeof one?.label === 'string' && typeof one?.icon === 'string')
-    : [];
-}
-
 /** How the New session form runs a first message (PRD R122): an interactive session now, a task when there is room, or a task that waits for Start. */
 export type RunAs = 'now' | 'queue' | 'wait';
 
@@ -227,14 +222,6 @@ export const RUN_AS_KEY = 'switchboard.newSession.run';
 
 /** The Model list's value for Other…, which shows a text box. */
 export const OTHER_MODEL = ':other';
-
-/** The hub's `page-folders` starting places: recent folders, repo roots, worktrees, and on this computer's page its home folder and drives. */
-export interface FolderPlaces {
-  recent: string[];
-  repoRoots: string[];
-  worktrees: string[];
-  computer: string[];
-}
 
 /** The folder browser over the form: a folder's subfolders, or the starting places while `path` is null. */
 export interface FolderBrowser {
@@ -1323,12 +1310,12 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
         return;
       }
 
-      void deps.post('page-folders', { path }).then((answer) => {
+      void call(deps.post, FOLDERS, { path }).then((answer) => {
         if (run !== folderCheck || view.sheet !== sheet) {
           return;
         }
 
-        sheet.folderError = answer.status === 200 ? null : String(answer.body['error'] ?? 'Switchboard did not check the folder.');
+        sheet.folderError = 'failed' in answer ? String(answer.failed.body['error'] ?? 'Switchboard did not check the folder.') : null;
         redraw();
       });
     }, FOLDER_CHECK_MS);
@@ -1348,7 +1335,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
 
     redraw();
 
-    const answer = await deps.post('page-folders', { path });
+    const answer = await call(deps.post, FOLDERS, { path });
 
     if (sheet.browser !== browser) {
       return;
@@ -1356,13 +1343,19 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
 
     browser.busy = false;
 
-    if (answer.status === 200) {
-      browser.path = String(answer.body['path'] ?? path);
-      browser.parent = typeof answer.body['parent'] === 'string' ? answer.body['parent'] : null;
-      browser.folders = Array.isArray(answer.body['folders']) ? (answer.body['folders'] as FolderBrowser['folders']) : [];
-      browser.more = answer.body['more'] === true;
+    if ('failed' in answer) {
+      browser.error = String(answer.failed.body['error'] ?? 'Switchboard did not list the folder.');
+    } else if ('folders' in answer.value) {
+      browser.path = answer.value.path;
+      browser.parent = answer.value.parent;
+      browser.folders = answer.value.folders;
+      browser.more = answer.value.more;
     } else {
-      browser.error = String(answer.body['error'] ?? 'Switchboard did not list the folder.');
+      // A blank path answers the starting places, which list no folder.
+      browser.path = path;
+      browser.parent = null;
+      browser.folders = [];
+      browser.more = false;
     }
 
     redraw();
@@ -1398,16 +1391,14 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
     redraw();
     sheetHost.querySelector<HTMLElement>('.sheet-prompt')?.focus();
 
-    const [providers, places] = await Promise.all([deps.post('providers', {}), deps.post('page-folders', {})]);
+    const [providers, places] = await Promise.all([call(deps.post, PROVIDER_LIST, {}), call(deps.post, FOLDERS, { path: null })]);
 
     if (view.sheet !== sheet) {
       return;
     }
 
-    const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : []);
-
-    if (places.status === 200) {
-      sheet.places = { recent: strings(places.body['recent']), repoRoots: strings(places.body['repoRoots']), worktrees: strings(places.body['worktrees']), computer: strings(places.body['computer']) };
+    if ('value' in places && !('folders' in places.value)) {
+      sheet.places = places.value;
     }
 
     // A folder typed while the hub answered stays.
@@ -1415,24 +1406,15 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
       sheet.folder = sheet.places?.recent[0] ?? sheet.places?.repoRoots[0] ?? shown?.repoRoots[0] ?? '';
     }
 
-    const installed = providers.status === 200 ? providerDescriptors(providers.body['providers']) : [];
-    const named = String(providers.body['defaultProvider'] ?? '');
-    const models = providers.body['models'];
-    const choices = providers.body['modelChoices'];
+    const list = 'value' in providers ? providers.value : null;
+    const installed = list?.providers ?? [];
+    const named = list?.defaultProvider ?? '';
 
     sheet.installed = installed;
-    sheet.error = installed.length === 0 ? String(providers.body['error'] ?? NO_PROVIDER) : null;
+    sheet.error = installed.length === 0 ? String(list?.error ?? ('failed' in providers ? providers.failed.body['error'] : undefined) ?? NO_PROVIDER) : null;
     sheet.provider = installed.some((one) => one.id === named) ? named : (installed[0]?.id ?? '');
-    sheet.models = models !== null && typeof models === 'object' ? Object.fromEntries(Object.entries(models).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) : {};
-    sheet.choices =
-      choices !== null && typeof choices === 'object'
-        ? Object.fromEntries(
-            Object.entries(choices as Record<string, unknown>).map(([provider, list]) => [
-              provider,
-              Array.isArray(list) ? list.filter((one): one is { id: string; label: string } => typeof one?.id === 'string' && one.id !== '' && typeof one?.label === 'string') : [],
-            ]),
-          )
-        : {};
+    sheet.models = list?.models ?? {};
+    sheet.choices = list?.modelChoices ?? {};
     redraw();
   };
   /** Asks the hub for a new pairing link, or the devices again, into the open Pair a device sheet; a refusal shows in it. */
@@ -1564,13 +1546,13 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
     const run: RunAs = message === '' ? 'now' : sheet.run;
     const model = sheet.model === '' ? null : sheet.model === OTHER_MODEL ? sheet.otherModel.trim() : sheet.model;
     const answer = scheduled
-      ? await deps.post('page-adhoc', { opId: sheet.opId, schedule: sheet.schedule })
-      : await deps.post('page-new-session', { opId: sheet.opId, folder: sheet.folder.trim(), provider: sheet.provider, model, ...(message === '' ? {} : { prompt: message }), run });
+      ? await call(deps.post, SCHEDULE_RUN, { opId: sheet.opId, schedule: sheet.schedule })
+      : await call(deps.post, NEW_SESSION, { opId: sheet.opId, folder: sheet.folder.trim(), provider: sheet.provider, model, ...(message === '' ? {} : { prompt: message }), run });
 
     sheet.busy = false;
 
-    if (answer.status !== 200) {
-      sheet.error = String(answer.body['error'] ?? 'Switchboard did not answer.');
+    if ('failed' in answer) {
+      sheet.error = String(answer.failed.body['error'] ?? 'Switchboard did not answer.');
       redraw();
       return;
     }
@@ -1586,9 +1568,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
     redraw();
 
     // Every outcome's work item opens, a task that waits or queues included.
-    if (typeof answer.body['workItemId'] === 'number') {
-      deps.select(answer.body['workItemId']);
-    }
+    deps.select(answer.value.workItemId);
   };
   /** A field of the New session form changed: kept, so a redraw shows it as typed; a typed folder is checked by the hub. */
   const fieldChanged = (event: Event): void => {

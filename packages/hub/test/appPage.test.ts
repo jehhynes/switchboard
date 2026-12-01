@@ -16,6 +16,7 @@ import { tempHome, until } from './helpers.js';
 import type { HubApp } from '../src/serve.js';
 import type { RuntimeDeps } from '../src/runtime.js';
 import { routeOf, temp, closers, noCli, fakeCodex, writeSettings, start } from './appFixtures.js';
+import { FOLDERS, NEW_SESSION } from '@switchboard/core/newSessionRoutes';
 import { DONE_SEARCH } from '@switchboard/protocol/listHeaderRoutes';
 
 /** The needs-you alerts the hub shows as system notifications; no test shows a real one. */
@@ -52,7 +53,7 @@ describe('createHubApp', () => {
     expect(await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'x'.repeat(10_001), since: 0 })).toEqual({ status: 400, body: { error: 'Expected {window, text, since}, the search text and the epoch milliseconds to search from.' } });
     expect(await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing', since: Date.now() - 30 * 86_400_000 })).toEqual({ status: 200, body: { rows: [], more: false } });
     // The page's New session form makes a task that waits for Start.
-    expect(await app.post['/v1/conversation/page-new-session']!({ window: page, opId: 'p1', folder: temp.home, provider: 'claude', prompt: 'From the page', run: 'wait' })).toMatchObject({ status: 200, body: { run: 'wait' } });
+    expect(await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'p1', folder: temp.home, provider: 'claude', prompt: 'From the page', run: 'wait' })).toMatchObject({ status: 200, body: { run: 'wait' } });
     await app.activity.settled();
     expect((app.runtime.snapshot() as { workItems: { ticket: { title: string } }[] }).workItems.map((one) => one.ticket.title)).toContain('From the page');
   });
@@ -64,19 +65,24 @@ describe('createHubApp', () => {
     const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
     closers.push(() => app.close());
     const page = app.page!.opened();
-    const first = await app.post['/v1/conversation/page-new-session']!({ window: page, opId: 'one', folder: temp.home, provider: 'codex', model: 'gpt-6.2-sol' });
+    const frames: string[] = [];
+    const scopes = () => frames.filter((frame) => frame.includes('event: scope\n')).map((frame) => (JSON.parse(frame.slice(frame.indexOf('data: ') + 6)) as { scope: { workItemId: number } | null }).scope?.workItemId);
+
+    app.conversation!(page, (frame) => frames.push(frame));
+    const first = await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'one', folder: temp.home, provider: 'codex', model: 'gpt-6.2-sol' });
     expect(first).toMatchObject({ status: 200, body: { workItemId: 1, run: 'now' } });
-    expect(await app.post['/v1/conversation/page-new-session']!({ window: page, opId: 'one', folder: temp.home, provider: 'claude' })).toEqual(first);
-    expect((await app.post['/v1/conversation/page-new-session']!({ window: page, opId: 'two', folder: temp.home, provider: 'codex', model: null, prompt: 'Find the bug' })).status).toBe(200);
-    expect((await app.post['/v1/conversation/page-new-session']!({ window: page, opId: 'three', folder: other, provider: 'codex', prompt: 'Sweep the logs', run: 'queue', model: 'gpt-6.2-sol' })).status).toBe(200);
-    expect((await app.post['/v1/conversation/page-new-session']!({ window: page, opId: 'bad', folder: join(temp.home, 'gone'), provider: 'codex' })).status).toBe(400);
-    expect((await app.post['/v1/conversation/page-new-session']!({ opId: 'four', folder: temp.home, provider: 'codex' })).status).toBe(403);
+    // The page that asked shows the new work item.
+    expect(scopes()).toEqual([1]);
+    expect(await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'one', folder: temp.home, provider: 'claude' })).toEqual(first);
+    expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'two', folder: temp.home, provider: 'codex', model: null, prompt: 'Find the bug' })).status).toBe(200);
+    expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'three', folder: other, provider: 'codex', prompt: 'Sweep the logs', run: 'queue', model: 'gpt-6.2-sol' })).status).toBe(200);
+    expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'bad', folder: join(temp.home, 'gone'), provider: 'codex' })).status).toBe(400);
     // A provider the hub has not registered is refused by name, never started as Claude.
-    expect(await app.post['/v1/conversation/page-new-session']!({ window: page, opId: 'unknown', folder: temp.home, provider: 'gemini', prompt: 'Find the bug' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
+    expect(await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'unknown', folder: temp.home, provider: 'gemini', prompt: 'Find the bug' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
     for (const path of ['/dock/new-session', '/dock/folders']) {
       expect(app.post[path]).toBeUndefined();
     }
-    const places = (await app.post['/v1/conversation/page-folders']!({ window: page })).body as { recent: string[] };
+    const places = (await routeOf(app, FOLDERS.path)({ window: page })).body as { recent: string[] };
     expect(places.recent).toEqual([realpathSync.native(other), realpathSync.native(temp.home)]);
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
     expect(writer.workItem(1)).toMatchObject({ interactive: true, model: 'gpt-6.2-sol' });
@@ -91,7 +97,7 @@ describe('createHubApp', () => {
     closers.push(() => app.close());
     const page = app.page!.opened();
 
-    expect((await app.post['/v1/conversation/page-new-session']!({ window: page, opId: 'one', folder: temp.home, provider: 'codex', prompt: 'Find the bug' })).status).toBe(200);
+    expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'one', folder: temp.home, provider: 'codex', prompt: 'Find the bug' })).status).toBe(200);
     await app.activity.settled();
 
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
