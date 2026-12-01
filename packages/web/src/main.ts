@@ -464,14 +464,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   let tabChosen = false;
   /** The open work item's tabs as the hub keeps them for every device (`page-tabs`), or null before any was chosen. */
   let savedTabs: { workItemId: number; tab: string | null; closed: Array<{ path: string; updatedAt: number }> } | null = null;
-  /** Which artifact versions this device has shown (`ArtifactsSeen`), read again when another of its pages keeps a change. */
+  /** Whether local storage refused the page's last write of them. */
+  let artifactsSeenUnkept = false;
+  /**
+   * Which artifact versions this device has shown (`ArtifactsSeen`), read again when another of its pages keeps a change; null when none are
+   * kept and local storage refused the last write, as without local storage, so the page keeps them for itself.
+   */
   const readArtifactsSeen = (): ReturnType<typeof parseArtifactsSeen> | null => {
-    try {
-      return parseArtifactsSeen(localStorage.getItem(ARTIFACTS_SEEN));
-    } catch {
-      // Without local storage the page keeps them for itself.
-      return null;
-    }
+    const kept = device.read(ARTIFACTS_SEEN);
+
+    return kept === null && artifactsSeenUnkept ? null : parseArtifactsSeen(kept);
   };
   let artifactsSeen = readArtifactsSeen() ?? {};
   /**
@@ -491,11 +493,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     artifactsSeen = next ?? kept;
 
     if (next !== null) {
-      try {
-        localStorage.setItem(ARTIFACTS_SEEN, JSON.stringify(next));
-      } catch {
-        // Kept for this page only.
-      }
+      artifactsSeenUnkept = !device.writeJson(ARTIFACTS_SEEN, next);
     }
   };
   /** The artifacts whose tabs are closed for the open work item. */

@@ -279,6 +279,44 @@ describe('the page in use', () => {
     again.page.close();
   });
 
+  it('keeps the artifacts it showed as seen when storage refuses every call', () => {
+    window.innerWidth = 1920;
+    // A browser that blocks site data throws on every call.
+    for (const call of ['getItem', 'setItem', 'removeItem'] as const) {
+      vi.spyOn(Storage.prototype, call).mockImplementation(() => {
+        throw new DOMException('Access is denied.', 'SecurityError');
+      });
+    }
+
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const { page, source } = start();
+
+    hello(source);
+
+    for (const name of ['a', 'b']) {
+      source.emit('artifact', { artifact: { path: `chat/${name}.md`, owner: 'chat', kind: 'note', title: `Note ${name}`, ext: 'md', type: 'markdown', updatedAt: 10_000 } });
+    }
+
+    vi.spyOn(root.querySelector('#detail .tabs')!, 'getBoundingClientRect').mockReturnValue({ width: 1 } as DOMRect);
+    click('#detail [data-side="console"]');
+
+    const dotted = () => [...root.querySelectorAll<HTMLElement>('#detail .tab-menu .menu-row[data-path]')].filter((row) => row.querySelector('.title > .unread-dot') !== null).map((row) => row.dataset['path']);
+
+    click('#detail [data-action="tab-menu"]');
+    expect(dotted()).toEqual(['chat/a.md', 'chat/b.md']);
+    click('#detail .tab-menu [data-path="chat/a.md"]');
+    click('#detail [data-action="tab-menu"]');
+    expect(dotted()).toEqual(['chat/b.md']);
+    // Shown earlier in the page's life, chat/a.md stays shown.
+    click('#detail .tab-menu [data-path="chat/b.md"]');
+    click('#detail [data-action="tab-menu"]');
+    expect(dotted()).toEqual([]);
+    page.close();
+  });
+
   it('HistoryTab_HeaderMenu_OpensItAfterChangesBeforeConsoleAndAnArtifactTabReplacesIt', () => {
     window.innerWidth = 1920;
     history.replaceState(null, '', '#w=1');
