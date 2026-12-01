@@ -13,6 +13,11 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** A project item's project: null for a project the token cannot see, else its number and owner's login. */
+export function isProject(project: unknown): project is ProjectRef | null {
+  return project === null || (isRecord(project) && typeof project.number === 'number' && isRecord(project.owner) && typeof project.owner.login === 'string');
+}
+
 /**
  * The issue's item on the board `onBoard` matches, or undefined when the issue is not on it. Throws when an item lacks its project's number or owner, or the
  * board's item lacks its status, which decide scope (PRD R88). Another project's status is not checked: where its field is not single-select,
@@ -26,9 +31,7 @@ export function boardItem(projectItems: unknown, onBoard: (project: ProjectRef |
   }
 
   for (const item of nodes) {
-    const project = isRecord(item) ? item.project : undefined;
-
-    if (!isRecord(item) || !(project === null || (isRecord(project) && typeof project.number === 'number' && isRecord(project.owner) && typeof project.owner.login === 'string'))) {
+    if (!isRecord(item) || !isProject(item.project)) {
       throw new Error('GitHub returned a project item without its project.');
     }
   }

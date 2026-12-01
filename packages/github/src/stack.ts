@@ -1,4 +1,6 @@
+import { isRecord } from './board.js';
 import type { Gh } from './gh.js';
+import { nodesOf, ReadError } from './read.js';
 
 /**
  * Reads a branch's pull request and the native GitHub stack it belongs to, for the Changes tab's stacked bases (PRD R128, mechanics M163).
@@ -73,8 +75,20 @@ interface RawPull {
   stack?: { number?: unknown; baseRefName?: unknown; entries?: { pageInfo?: { hasNextPage?: unknown }; nodes?: { position?: unknown; pullRequest?: RawPull | null }[] } } | null;
 }
 
+/** The pull request, or null when it lacks a field the query reads; its head branch and head repository are null once deleted. */
 function pullOf(raw: RawPull | null | undefined): StackPull | null {
-  if (raw == null || typeof raw.number !== 'number' || typeof raw.headRefName !== 'string' || typeof raw.baseRefName !== 'string' || typeof raw.headRefOid !== 'string') {
+  if (
+    raw == null ||
+    typeof raw.number !== 'number' ||
+    !['OPEN', 'MERGED', 'CLOSED'].includes(raw.state as string) ||
+    typeof raw.url !== 'string' ||
+    typeof raw.isInMergeQueue !== 'boolean' ||
+    typeof raw.headRefName !== 'string' ||
+    typeof raw.baseRefName !== 'string' ||
+    typeof raw.headRefOid !== 'string' ||
+    !(raw.headRef === null || isRecord(raw.headRef)) ||
+    !(raw.headRepository === null || (isRecord(raw.headRepository) && typeof raw.headRepository.nameWithOwner === 'string'))
+  ) {
     return null;
   }
 
@@ -83,7 +97,7 @@ function pullOf(raw: RawPull | null | undefined): StackPull | null {
   return {
     number: raw.number,
     state,
-    url: typeof raw.url === 'string' ? raw.url : '',
+    url: raw.url,
     head: raw.headRefName,
     headSha: raw.headRefOid,
     base: raw.baseRefName,
@@ -92,21 +106,56 @@ function pullOf(raw: RawPull | null | undefined): StackPull | null {
   };
 }
 
+/** The pull request's stack, null when it is in none; throws when the stack lacks a field the query reads or holds a malformed member. */
 function stackOf(raw: RawPull['stack']): PullStack | null {
-  if (raw == null || typeof raw.number !== 'number' || typeof raw.baseRefName !== 'string') {
+  if (raw === null) {
     return null;
   }
 
-  const members = (raw.entries?.nodes ?? [])
-    .map((node) => {
-      const pull = pullOf(node.pullRequest);
+  if (!isRecord(raw) || typeof raw.number !== 'number' || typeof raw.baseRefName !== 'string' || !isRecord(raw.entries) || !isRecord(raw.entries.pageInfo) || typeof raw.entries.pageInfo.hasNextPage !== 'boolean') {
+    throw new ReadError('GitHub returned a stack without its number, trunk or page state.');
+  }
 
-      return pull === null || typeof node.position !== 'number' ? null : { ...pull, position: node.position };
+  const members = nodesOf(raw.entries, `the members of stack ${raw.number}`)
+    .flatMap((node) => {
+      // A member without a pull request is left out.
+      if (isRecord(node) && node.pullRequest === null) {
+        return [];
+      }
+
+      const pull = isRecord(node) ? pullOf(node.pullRequest as RawPull) : null;
+
+      if (pull === null || !isRecord(node) || typeof node.position !== 'number') {
+        throw new ReadError(`GitHub returned a member of stack ${raw.number} without its position, number, state, link or branches.`);
+      }
+
+      return [{ ...pull, position: node.position }];
     })
-    .filter((one): one is StackPull & { position: number } => one !== null)
     .sort((a, b) => a.position - b.position);
 
-  return { number: raw.number, trunk: raw.baseRefName, members, complete: raw.entries?.pageInfo?.hasNextPage !== true };
+  return { number: raw.number, trunk: raw.baseRefName, members, complete: !raw.entries.pageInfo.hasNextPage };
+}
+
+/** The pull requests of a list the query reads; throws naming `list` when it lacks its list or holds a malformed pull request. */
+function pullsOf(connection: unknown, list: string): RawPull[] {
+  const nodes = nodesOf(connection, list);
+
+  if (!nodes.every((node) => pullOf(node as RawPull) !== null)) {
+    throw new ReadError(`GitHub returned ${list} with a pull request without its number, state, link or branches.`);
+  }
+
+  return nodes as RawPull[];
+}
+
+/** The pull request a read found, or throws when it lacks its number or branches. */
+function foundPull(raw: RawPull): StackPull {
+  const pull = pullOf(raw);
+
+  if (pull === null) {
+    throw new ReadError('GitHub returned a pull request without its number, state, link or branches.');
+  }
+
+  return pull;
 }
 
 /** Why gh failed, and whether to stop reading GitHub for this read: signing in or the rate limit. */
@@ -147,24 +196,34 @@ export async function readPullStack(gh: Gh, target: { owner: string; name: strin
   }
 
   const ours = (raw: RawPull) => typeof raw.headRepository?.nameWithOwner === 'string' && raw.headRepository.nameWithOwner.toLowerCase() === target.headRepo.toLowerCase();
-  const listed = data.repository['open'] as { totalCount?: unknown; nodes?: RawPull[] } | undefined;
-  const open = (listed?.nodes ?? []).filter(ours);
-  const done = ((data.repository['done'] as { nodes?: RawPull[] } | undefined)?.nodes ?? []).filter(ours);
 
-  // Open pull requests past the first page could be this branch's too.
-  if (open.length > 1 || (typeof listed?.totalCount === 'number' && listed.totalCount > (listed.nodes ?? []).length)) {
-    return { state: 'absent', several: true };
+  try {
+    const listed = data.repository['open'];
+    const all = pullsOf(listed, `the open pull requests of branch ${target.head}`);
+    const open = all.filter(ours);
+    const done = pullsOf(data.repository['done'], `the merged and closed pull requests of branch ${target.head}`).filter(ours);
+
+    if (!isRecord(listed) || typeof listed.totalCount !== 'number') {
+      throw new ReadError(`GitHub returned the open pull requests of branch ${target.head} without their count.`);
+    }
+
+    // Open pull requests past the first page could be this branch's too.
+    if (open.length > 1 || listed.totalCount > all.length) {
+      return { state: 'absent', several: true };
+    }
+
+    if (open.length === 1) {
+      return { state: 'found', pr: foundPull(open[0]!), stack: stackOf(open[0]!.stack) };
+    }
+
+    return done[0] === undefined ? { state: 'absent' } : { state: 'absent', closed: foundPull(done[0]) };
+  } catch (error) {
+    if (error instanceof ReadError) {
+      return unavailable(error.message);
+    }
+
+    throw error;
   }
-
-  if (open.length === 1) {
-    const pr = pullOf(open[0]);
-
-    return pr === null ? unavailable('GitHub returned a pull request without its branches.') : { state: 'found', pr, stack: stackOf(open[0]!.stack) };
-  }
-
-  const closed = pullOf(done[0]);
-
-  return closed === null ? { state: 'absent' } : { state: 'absent', closed };
 }
 
 /** Pull request `number` of `owner/name`, as a work item's verified link names it, with its stack; absent unless it is open. */
@@ -181,12 +240,21 @@ export async function readPullNumberStack(gh: Gh, target: { owner: string; name:
     return unavailable(data);
   }
 
-  const raw = data.repository?.['pullRequest'] as RawPull | null | undefined;
-  const pr = pullOf(raw);
+  const raw = data.repository?.['pullRequest'];
 
-  if (pr === null) {
-    return { state: 'absent' };
+  if (raw === null || raw === undefined) {
+    return data.repository === null || raw === null ? { state: 'absent' } : unavailable(`GitHub returned repository ${target.owner}/${target.name} without its pull request.`);
   }
 
-  return pr.state === 'open' || pr.state === 'queued' ? { state: 'found', pr, stack: stackOf(raw!.stack) } : { state: 'absent', closed: pr };
+  try {
+    const pr = foundPull(raw as RawPull);
+
+    return pr.state === 'open' || pr.state === 'queued' ? { state: 'found', pr, stack: stackOf((raw as RawPull).stack) } : { state: 'absent', closed: pr };
+  } catch (error) {
+    if (error instanceof ReadError) {
+      return unavailable(error.message);
+    }
+
+    throw error;
+  }
 }

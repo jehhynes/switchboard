@@ -35,6 +35,9 @@ function fakeGh(...answers: GhResult[]) {
   });
 }
 
+/** The lists a search issue holds when it has none, as the search query asks for each. */
+const LISTS = { assignees: { nodes: [] }, blockedBy: { nodes: [] }, timelineItems: { nodes: [] } };
+
 const SINGLE_SELECT: GhResult = { json: { data: { repositoryOwner: { projectV2: { field: { __typename: 'ProjectV2SingleSelectField' } } } } } };
 
 const ticket = (sourceKey: string): Ticket => ({ id: 1, source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: '', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '', adhocKey: null, blockers: [] });
@@ -72,12 +75,13 @@ describe('GithubSource.poll', () => {
 
   it("sets the sort time to the later of the operator's latest assignment and the last Status change", async () => {
     const node = (number: number, statusAt: string | undefined, assignees: [string, string][]) => ({
+      ...LISTS,
       number,
       title: 'T',
       url: 'u',
       repository: { nameWithOwner: 'acme/widgets' },
       projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: '⚒️ Dev', ...(statusAt === undefined ? {} : { updatedAt: statusAt }) } }] },
-      timelineItems: { nodes: assignees.map(([login, createdAt]) => ({ createdAt, assignee: { login } })) },
+      timelineItems: { nodes: assignees.map(([login, createdAt]) => ({ __typename: 'AssignedEvent', createdAt, assignee: { login } })) },
     });
     const json = {
       data: {
@@ -101,6 +105,7 @@ describe('GithubSource.poll', () => {
   it("enters scope when the operator's current assignment began, ignoring status changes, unassigned spells and a second login's assignment (GC assignedSince)", async () => {
     type Event = [type: 'AssignedEvent' | 'UnassignedEvent', login: string, createdAt: string];
     const node = (number: number, assignees: string[], events: Event[]) => ({
+      ...LISTS,
       number,
       title: 'T',
       url: 'u',
@@ -135,6 +140,7 @@ describe('GithubSource.poll', () => {
 
   it('without requireAssignee, searches the whole board and lists only issues in an assigned status, with no scope entry', async () => {
     const node = (number: number, project: number, status: string, assignee: string | null) => ({
+      ...LISTS,
       number,
       title: `Issue ${number}`,
       url: `u${number}`,
@@ -170,12 +176,13 @@ describe('GithubSource.poll', () => {
   it('with waitForBlockers, lists the open issues blocking each issue, by number in the configured repository and by full name in another (PRD R90)', async () => {
     const blocker = (number: number, state: string, repo: string) => ({ number, title: `Blocker ${number}`, url: `https://github.com/${repo}/issues/${number}`, state, repository: { nameWithOwner: repo } });
     const node = (number: number, blockedBy: unknown) => ({
+      ...LISTS,
       number,
       title: 'T',
       url: 'u',
       repository: { nameWithOwner: 'acme/widgets' },
       projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: '⚒️ Dev' } }] },
-      ...(blockedBy === undefined ? {} : { blockedBy }),
+      blockedBy,
     });
     const json = {
       data: {
@@ -185,7 +192,7 @@ describe('GithubSource.poll', () => {
             // GitHub lists closed blockers too; an unreadable one is null.
             node(1, { nodes: [blocker(12, 'OPEN', 'Acme/Widgets'), blocker(13, 'CLOSED', 'acme/widgets'), null, blocker(7, 'OPEN', 'acme/docs')] }),
             node(2, { nodes: [blocker(14, 'CLOSED', 'acme/widgets')] }),
-            node(3, undefined),
+            node(3, { nodes: [] }),
           ],
         },
       },
@@ -218,7 +225,7 @@ describe('GithubSource.poll', () => {
         data: {
           search: {
             pageInfo: { hasNextPage: next !== null, endCursor: next },
-            nodes: [{ number, title: 'T', url: 'u', repository: { nameWithOwner: 'acme/widgets' }, projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: '⚒️ Dev' } }] } }, {}],
+            nodes: [{ ...LISTS, number, title: 'T', url: 'u', repository: { nameWithOwner: 'acme/widgets' }, projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: '⚒️ Dev' } }] } }, {}],
           },
         },
       },
@@ -261,6 +268,7 @@ describe('GithubSource.poll', () => {
   describe('an assigned ticket the search leaves out or lists outside scope (PRD R88)', () => {
     const search = (...nodes: unknown[]): GhResult => ({ json: { data: { search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } });
     const node = (number: number, status: string | null) => ({
+      ...LISTS,
       number,
       title: `Issue ${number}`,
       url: `https://github.com/acme/widgets/issues/${number}`,
@@ -365,7 +373,7 @@ describe('GithubSource.poll', () => {
 
   it('fails the poll when a search page lacks its page state or an issue lacks the fields that decide scope (PRD R88)', async () => {
     const item = (project: number, fieldValueByName: unknown) => ({ project: { number: project, owner: { login: 'acme' } }, fieldValueByName });
-    const node = (patch: object = {}) => ({ number: 1, title: 'T', url: 'u', repository: { nameWithOwner: 'acme/widgets' }, projectItems: { nodes: [item(3, { name: '⚒️ Dev' })] }, ...patch });
+    const node = (patch: object = {}) => ({ ...LISTS, number: 1, title: 'T', url: 'u', repository: { nameWithOwner: 'acme/widgets' }, projectItems: { nodes: [item(3, { name: '⚒️ Dev' })] }, ...patch });
     const page = (nodes: unknown[], pageInfo: unknown = { hasNextPage: false, endCursor: null }): GhResult => ({ json: { data: { search: { pageInfo, nodes } } } });
     const poll = (answer: GhResult) => new GithubSource(config(), fakeGh(SINGLE_SELECT, answer)).poll();
     const { number: _number, ...noNumber } = node();
@@ -391,6 +399,37 @@ describe('GithubSource.poll', () => {
     expect(await poll(page([{}, node({ projectItems: { nodes: [{ project: null, fieldValueByName: null }, item(4, {}), item(5, null), item(3, { name: '⚒️ Dev' })] } })]))).toEqual({
       tickets: [expect.objectContaining({ sourceKey: '1', assigned: true })],
     });
+  });
+
+  it('fails the poll with a cause naming the issue and field when a search issue lacks its title, link or a list, or holds a malformed entry (PRD R88)', async () => {
+    const node = (patch: object = {}) => ({ ...LISTS, number: 1, title: 'T', url: 'u', repository: { nameWithOwner: 'acme/app' }, projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: '⚒️ Dev' } }] }, ...patch });
+    const without = (key: string) => Object.fromEntries(Object.entries(node()).filter(([name]) => name !== key));
+    const page = (...nodes: unknown[]): GhResult => ({ json: { data: { search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } } } });
+    const poll = (answer: GhResult, patch: Partial<GithubConfig> = {}) => new GithubSource(config(patch), fakeGh(SINGLE_SELECT, answer)).poll();
+    const event = (patch: object) => ({ __typename: 'AssignedEvent', createdAt: '2026-10-01T00:00:00Z', assignee: { login: 'ada' }, ...patch });
+    const blocker = { number: 2, title: 'Blocker 2', url: 'https://github.com/acme/tools/issues/2', state: 'OPEN', repository: { nameWithOwner: 'acme/tools' } };
+
+    for (const [bad, error] of [
+      [node({ title: null }), 'GitHub returned acme/app#1 in the search without its title or link.'],
+      [node({ url: 7 }), 'GitHub returned acme/app#1 in the search without its title or link.'],
+      [without('assignees'), 'GitHub returned the assignees of acme/app#1 without their list.'],
+      [node({ assignees: { nodes: [{}] } }), 'GitHub returned an assignee of acme/app#1 without its login.'],
+      [without('blockedBy'), 'GitHub returned the blockers of acme/app#1 without their list.'],
+      [node({ blockedBy: { nodes: [{ ...blocker, repository: null }] } }), 'GitHub returned a blocker of acme/app#1 without its number, title, link, state or repository.'],
+      [without('timelineItems'), 'GitHub returned the assignment events of acme/app#1 without their list.'],
+      [node({ timelineItems: { nodes: [event({ createdAt: 5 })] } }), 'GitHub returned an assignment event of acme/app#1 without its type, time or assignee.'],
+      [node({ timelineItems: { nodes: [event({ assignee: 'ada' })] } }), 'GitHub returned an assignment event of acme/app#1 without its type, time or assignee.'],
+      [node({ timelineItems: { nodes: [{}] } }), 'GitHub returned an assignment event of acme/app#1 without its type, time or assignee.'],
+      [node({ timelineItems: { nodes: [{ __typename: 'AssignedEvent', assignee: { login: 'ada' } }] } }), 'GitHub returned an assignment event of acme/app#1 without its type, time or assignee.'],
+    ] as const) {
+      expect(await poll(page(bad))).toEqual({ error });
+    }
+
+    // An issue outside scope is read too, so a malformed one fails the poll.
+    expect(await poll(page(node({ title: null, projectItems: { nodes: [] } })), { requireAssignee: false })).toEqual({ error: 'GitHub returned acme/app#1 in the search without its title or link.' });
+    // Empty lists, an unreadable blocker, and an assignee that is neither a user nor a bot are valid.
+    const valid = node({ blockedBy: { nodes: [null, blocker] }, timelineItems: { nodes: [event({ assignee: null }), event({ assignee: {} })] } });
+    expect(await poll(page(valid), { waitForBlockers: true })).toEqual({ tickets: [expect.objectContaining({ sourceKey: 'acme/app#1', blockers: [{ url: blocker.url, ref: 'acme/tools#2', title: 'Blocker 2' }] })] });
   });
 
   it('fails on a gh error or a malformed response', async () => {
@@ -497,14 +536,13 @@ describe('GithubSource.context', () => {
     ]);
   });
 
-  it('gives an issue with no pull request no pr anchor, and leaves a comment without a URL untagged', async () => {
+  it('gives an issue with no pull request no pr anchor, and fails a comment without its link', async () => {
     const json = fixture('context-without-pr') as { data: { repository: { issue: { comments: { nodes: { url?: string }[] } } } } };
-    delete json.data.repository.issue.comments.nodes[0]!.url;
     const result = (await new GithubSource(config(), fakeGh({ json })).context(ticket('18111'))) as { context: string; anchors: Anchor[] };
 
-    expect(result.anchors.map((anchor) => [anchor.id, anchor.page])).toEqual([['ticket', 'ticket'], ['c1', 'ticket'], ['c2', 'ticket'], ['c3', 'ticket'], ['c4', 'ticket']]);
-    expect(result.context).toContain('### user-f, 2026-08-10 15:59\n');
-    expect(result.context).toContain('### user-g, 2026-09-07 09:18 [c1]\n');
+    expect(result.anchors.map((anchor) => [anchor.id, anchor.page])).toEqual([['ticket', 'ticket'], ['c1', 'ticket'], ['c2', 'ticket'], ['c3', 'ticket'], ['c4', 'ticket'], ['c5', 'ticket']]);
+    delete json.data.repository.issue.comments.nodes[0]!.url;
+    expect(await new GithubSource(config(), fakeGh({ json })).context(ticket('18111'))).toEqual({ error: 'GitHub returned a comment on #18111 without its body, time, link or author.' });
   });
 
   it('leaves out the pull request section when no pull request closes the issue', async () => {
@@ -564,6 +602,7 @@ describe('GithubSource.context', () => {
     const pr = (reviews: object[], comments: object[], threads: object[], commits: object[] = []) => ({
       number: 8, title: 'P', url: 'https://github.com/acme/widgets/pull/8', state: 'OPEN', isDraft: false, updatedAt: at(0), body: '', author: { login: 'work-login' },
       reviewRequests: { nodes: [] }, comments: { nodes: comments }, commits: { nodes: commits }, reviews: { nodes: reviews }, reviewThreads: { nodes: [{ isResolved: false, comments: { nodes: threads } }] },
+      submittedReviews: { totalCount: 0, nodes: [] }, allComments: { totalCount: 0, nodes: [] },
     });
     const activityAt = async (comments: object[], closing: object | null = null) => {
       const issue = {
@@ -688,6 +727,54 @@ describe('GithubSource.context', () => {
     // The recorded read is complete.
     expect(await context(read(() => undefined))).toHaveProperty('context');
   });
+
+  it('fails a context read with a cause naming the comment, event or pull request field that is malformed', async () => {
+    type Json = Record<string, any>;
+    const read = (patch: (issue: Json, pr: Json) => void): GhResult => {
+      const json = fixture('context-with-pr') as { data: { repository: { issue: Json } } };
+      const issue = json.data.repository.issue;
+      patch(issue, issue.closedByPullRequestsReferences.nodes[0]);
+      return { json };
+    };
+    const context = (answer: GhResult) => new GithubSource(config(), fakeGh(answer)).context(ticket('19504'));
+    const pr = 'pull request #19515';
+
+    for (const [patch, error] of [
+      [(issue: Json) => (issue.comments.nodes[0].author = { name: 'Ada' }), 'GitHub returned a comment on #19504 without its body, time, link or author.'],
+      [(issue: Json) => (issue.comments.nodes[0].createdAt = null), 'GitHub returned a comment on #19504 without its body, time, link or author.'],
+      [(issue: Json) => issue.timelineItems.nodes.push({ createdAt: '2026-10-01T00:00:00Z' }), 'GitHub returned a timeline event of #19504 without its type, time, actor, assignee, status or project.'],
+      [(issue: Json) => (issue.timelineItems.nodes[0].project = { number: 3 }), 'GitHub returned a timeline event of #19504 without its type, time, actor, assignee, status or project.'],
+      [(issue: Json) => delete issue.timelineItems.nodes[0].project, 'GitHub returned a timeline event of #19504 without its type, time, actor, assignee, status or project.'],
+      [(issue: Json) => delete issue.timelineItems.nodes.find((one: Json) => one.__typename === 'AssignedEvent').actor, 'GitHub returned a timeline event of #19504 without its type, time, actor, assignee, status or project.'],
+      [(_: Json, one: Json) => (one.number = '19515'), 'GitHub returned a pull request closing #19504 without its number.'],
+      [(_: Json, one: Json) => delete one.isDraft, `GitHub returned ${pr} without its title, link, state, draft flag, update time, body or author.`],
+      [(_: Json, one: Json) => (one.reviewRequests = {}), `GitHub returned the review requests of ${pr} without their list.`],
+      [(_: Json, one: Json) => (one.reviewRequests.nodes = [{ requestedReviewer: { login: 5 } }]), `GitHub returned a review request of ${pr} without its reviewer.`],
+      [(_: Json, one: Json) => (one.comments.nodes[0].body = null), `GitHub returned a comment on ${pr} without its body, time, link or author.`],
+      [(_: Json, one: Json) => (one.commits.nodes = [{ commit: { committedDate: '2026-10-01T00:00:00Z', author: null, statusCheckRollup: { state: null } } }]), `GitHub returned a commit of ${pr} without its time, author or checks.`],
+      [(_: Json, one: Json) => delete one.commits.nodes[0].commit.committedDate, `GitHub returned a commit of ${pr} without its time, author or checks.`],
+      [(_: Json, one: Json) => delete one.commits.nodes[0].commit.author, `GitHub returned a commit of ${pr} without its time, author or checks.`],
+      [(_: Json, one: Json) => (one.commits.nodes[0].commit.author = { user: { name: 'Ada' } }), `GitHub returned a commit of ${pr} without its time, author or checks.`],
+      [(_: Json, one: Json) => delete one.reviews.nodes[0].state, `GitHub returned a review of ${pr} without its state, time or author.`],
+      [(_: Json, one: Json) => delete one.submittedReviews.totalCount, `GitHub returned the submitted reviews of ${pr} without their count.`],
+      [(_: Json, one: Json) => (one.submittedReviews.nodes[0].author = { login: null }), `GitHub returned a submitted review of ${pr} without its time or author.`],
+      [(_: Json, one: Json) => (one.allComments.nodes = undefined), `GitHub returned all comments of ${pr} without their list.`],
+      [(_: Json, one: Json) => (one.reviewThreads.nodes[0].isResolved = 'yes'), `GitHub returned a review thread of ${pr} without its resolved flag.`],
+      [(_: Json, one: Json) => (one.reviewThreads.nodes[0].comments.nodes[0].url = 5), `GitHub returned a comment on ${pr} without its body, time, link or author.`],
+    ] as const) {
+      expect(await context(read(patch))).toEqual({ error });
+    }
+
+    // A deleted author, a commit without checks, a bot or a cleared review request, a pending review and an actor-less event are valid.
+    const valid = read((issue, one) => {
+      issue.comments.nodes[0].author = null;
+      issue.timelineItems.nodes[0].actor = null;
+      one.commits.nodes = [{ commit: { committedDate: '2026-10-01T00:00:00Z', author: null, statusCheckRollup: null } }];
+      one.reviewRequests.nodes = [{ requestedReviewer: null }, { requestedReviewer: {} }];
+      one.reviews.nodes[0].submittedAt = null;
+    });
+    expect(await context(valid)).toHaveProperty('context');
+  });
 });
 
 describe('GithubSource.keyOfBranch', () => {
@@ -754,6 +841,19 @@ describe('GithubSource.ticketAt', () => {
   });
 });
 
+describe('GithubSource.ticketAt with a malformed read', () => {
+  it('fails a read whose project items lack their list or a project, and answers null for a project the token cannot see', async () => {
+    const answer = (nodes: unknown[]): GhResult => ({ json: { data: { repository: { issue: { number: 115, title: 'T', url: 'https://github.com/acme/app/issues/115', state: 'OPEN', projectItems: { pageInfo: { hasNextPage: false }, nodes } } } } } });
+    const source = new GithubSource(config(), fakeGh(answer([{ project: { number: 3 } }]), answer([null]), answer([{ project: null }]), answer(undefined as unknown as unknown[])));
+    const error = { error: 'GitHub returned a project item of acme/app#115 without its project.' };
+
+    expect(await source.ticketAt('https://github.com/acme/app/issues/115')).toEqual(error);
+    expect(await source.ticketAt('https://github.com/acme/app/issues/115')).toEqual(error);
+    expect(await source.ticketAt('https://github.com/acme/app/issues/115')).toBeNull();
+    expect(await source.ticketAt('https://github.com/acme/app/issues/115')).toEqual({ error: 'GitHub returned the project items of acme/app#115 without their list.' });
+  });
+});
+
 describe('GithubSource on the whole board (PRD R44)', () => {
   it('searches the board without a repository and keys each issue by its repository, from a recorded board', async () => {
     const gh = fakeGh(SINGLE_SELECT, { json: fixture('board') });
@@ -770,7 +870,7 @@ describe('GithubSource on the whole board (PRD R44)', () => {
   });
 
   it('keeps an issue in another repository with the same number apart from the home one, across pages', async () => {
-    const node = (repo: string, number: number) => ({ number, title: `Issue ${number}`, url: `https://github.com/${repo}/issues/${number}`, repository: { nameWithOwner: repo }, projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: '⚒️ Dev' } }] } });
+    const node = (repo: string, number: number) => ({ ...LISTS, number, title: `Issue ${number}`, url: `https://github.com/${repo}/issues/${number}`, repository: { nameWithOwner: repo }, projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: { name: '⚒️ Dev' } }] } });
     const page = (nodes: unknown[], next: string | null): GhResult => ({ json: { data: { search: { pageInfo: { hasNextPage: next !== null, endCursor: next }, nodes } } } });
     const result = await new GithubSource(config(), fakeGh(SINGLE_SELECT, page([node('acme/widgets', 63)], 'c1'), page([node('Acme/Widgets-Dashboard', 63)], null))).poll();
 
@@ -879,6 +979,19 @@ describe('GithubSource.checkLink', () => {
     }
   });
 
+  it('fails a check whose pull request lacks its branch or closing issues, or holds a malformed closing issue', async () => {
+    const check = (patch: (pr: Record<string, any>) => void) => {
+      const answer = pullRequest();
+      patch((answer as { json: { data: { repository: { pullRequest: Record<string, unknown> } } } }).json.data.repository.pullRequest);
+      return new GithubSource(config(), fakeGh(answer)).checkLink(ticket('20356'), PR);
+    };
+
+    expect(await check((pr) => delete pr.headRefName)).toEqual({ error: 'GitHub returned pull request #20401 without its branch.' });
+    expect(await check((pr) => delete pr.closingIssuesReferences.pageInfo)).toEqual({ error: 'GitHub returned the closing issues of pull request #20401 without their page state.' });
+    expect(await check((pr) => delete pr.closingIssuesReferences.nodes)).toEqual({ error: 'GitHub returned the closing issues of pull request #20401 without their list.' });
+    expect(await check((pr) => (pr.closingIssuesReferences.nodes = [{ number: 20356 }]))).toEqual({ error: 'GitHub returned a closing issue of pull request #20401 without its number or repository.' });
+  });
+
   it('returns an error when gh fails or the response is malformed', async () => {
     expect(await new GithubSource(config(), fakeGh({ error: 'boom' })).checkLink(ticket('20356'), PR)).toEqual({ error: 'boom' });
     expect(await new GithubSource(config(), fakeGh({ json: { data: { repository: { pullRequest: null } } } })).checkLink(ticket('20356'), PR)).toEqual({ error: 'GitHub returned an unexpected response.' });
@@ -910,6 +1023,21 @@ describe('pull requests (PRD R92)', () => {
     });
     expect(gh).toHaveBeenCalledTimes(1);
     expect(gh.mock.calls[0]![0]).toContain('p2: repository(owner: "other", name: "repo") { pullRequest(number: 3)');
+  });
+
+  it('fails a read that leaves out a pull request or holds a malformed one, and reads a missing repository or pull request as not found', async () => {
+    const urls = ['https://github.com/acme/app/pull/1', 'https://github.com/acme/tools/pull/2'];
+    const node = (patch: object = {}) => ({ pullRequest: { state: 'OPEN', isDraft: false, reviewDecision: null, commits: { nodes: [] }, ...patch } });
+    const read = (data: object) => new GithubSource(config(), fakeGh({ json: { data } })).pullRequests(urls);
+    const malformed = { error: 'GitHub returned pull request https://github.com/acme/app/pull/1 without its state, draft flag, review decision or checks.' };
+
+    expect(await read({ p0: node() })).toEqual({ error: 'GitHub returned the pull request reads without https://github.com/acme/tools/pull/2.' });
+    expect(await read({ p0: node({ isDraft: 'no' }), p1: null })).toEqual(malformed);
+    expect(await read({ p0: node({ reviewDecision: 1 }), p1: null })).toEqual(malformed);
+    expect(await read({ p0: node({ commits: { nodes: [{ commit: { statusCheckRollup: {} } }] } }), p1: null })).toEqual(malformed);
+    expect(await read({ p0: node({ commits: {} }), p1: null })).toEqual({ error: 'GitHub returned the commits of pull request https://github.com/acme/app/pull/1 without their list.' });
+    expect(await read({ p0: node(), p1: { pullRequest: null } })).toEqual({ statuses: { [urls[0]!]: { state: 'open', review: null, checks: null } } });
+    expect(await read({ p0: null, p1: { pullRequest: null } })).toEqual({ statuses: {} });
   });
 
   it('reports a failed or malformed read and asks for nothing without a pull request', async () => {

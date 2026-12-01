@@ -27,6 +27,15 @@
           },
           "repository": {
             "nameWithOwner": "acme/widgets"
+          },
+          "assignees": {
+            "nodes": []
+          },
+          "blockedBy": {
+            "nodes": []
+          },
+          "timelineItems": {
+            "nodes": []
           }
         },
         {
@@ -50,6 +59,15 @@
           },
           "repository": {
             "nameWithOwner": "acme/widgets"
+          },
+          "assignees": {
+            "nodes": []
+          },
+          "blockedBy": {
+            "nodes": []
+          },
+          "timelineItems": {
+            "nodes": []
           }
         },
         {
@@ -73,6 +91,15 @@
           },
           "repository": {
             "nameWithOwner": "acme/widgets"
+          },
+          "assignees": {
+            "nodes": []
+          },
+          "blockedBy": {
+            "nodes": []
+          },
+          "timelineItems": {
+            "nodes": []
           }
         },
         {
@@ -96,6 +123,15 @@
           },
           "repository": {
             "nameWithOwner": "acme/widgets"
+          },
+          "assignees": {
+            "nodes": []
+          },
+          "blockedBy": {
+            "nodes": []
+          },
+          "timelineItems": {
+            "nodes": []
           }
         },
         {
@@ -119,6 +155,15 @@
           },
           "repository": {
             "nameWithOwner": "acme/widgets"
+          },
+          "assignees": {
+            "nodes": []
+          },
+          "blockedBy": {
+            "nodes": []
+          },
+          "timelineItems": {
+            "nodes": []
           }
         },
         {
@@ -142,6 +187,15 @@
           },
           "repository": {
             "nameWithOwner": "acme/widgets"
+          },
+          "assignees": {
+            "nodes": []
+          },
+          "blockedBy": {
+            "nodes": []
+          },
+          "timelineItems": {
+            "nodes": []
           }
         },
         {
@@ -165,6 +219,15 @@
           },
           "repository": {
             "nameWithOwner": "acme/widgets"
+          },
+          "assignees": {
+            "nodes": []
+          },
+          "blockedBy": {
+            "nodes": []
+          },
+          "timelineItems": {
+            "nodes": []
           }
         },
         {
@@ -188,6 +251,15 @@
           },
           "repository": {
             "nameWithOwner": "acme/widgets"
+          },
+          "assignees": {
+            "nodes": []
+          },
+          "blockedBy": {
+            "nodes": []
+          },
+          "timelineItems": {
+            "nodes": []
           }
         },
         {
@@ -211,6 +283,15 @@
           },
           "repository": {
             "nameWithOwner": "acme/widgets"
+          },
+          "assignees": {
+            "nodes": []
+          },
+          "blockedBy": {
+            "nodes": []
+          },
+          "timelineItems": {
+            "nodes": []
           }
         },
         {
@@ -234,6 +315,15 @@
           },
           "repository": {
             "nameWithOwner": "acme/widgets"
+          },
+          "assignees": {
+            "nodes": []
+          },
+          "blockedBy": {
+            "nodes": []
+          },
+          "timelineItems": {
+            "nodes": []
           }
         },
         {
@@ -257,6 +347,15 @@
           },
           "repository": {
             "nameWithOwner": "acme/widgets"
+          },
+          "assignees": {
+            "nodes": []
+          },
+          "blockedBy": {
+            "nodes": []
+          },
+          "timelineItems": {
+            "nodes": []
           }
         }
       ]

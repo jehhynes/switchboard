@@ -481,7 +481,7 @@ describe('PageStack from GitHub', gitTimeout, () => {
 
   it('labels a merged or closed current pull request and falls to the reflog, labelled as such', async () => {
     const repo = github();
-    const closed: GhResult = { json: { data: { repository: { open: { totalCount: 0, nodes: [] }, done: { nodes: [{ ...member(repo, 2, 's2', 's1'), state: 'MERGED', url: 'u', headRef: null, headRepository: { nameWithOwner: 'o/r' } }] } } } } };
+    const closed: GhResult = { json: { data: { repository: { open: { totalCount: 0, nodes: [] }, done: { nodes: [{ ...member(repo, 2, 's2', 's1'), state: 'MERGED', url: 'u', isInMergeQueue: false, headRef: null, headRepository: { nameWithOwner: 'o/r' } }] } } } } };
     const result = await view(page(repo.root, { gh: () => async () => closed }).stack);
 
     expect(result.pr).toEqual({ number: 2, state: 'merged', url: 'u' });

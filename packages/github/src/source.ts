@@ -7,7 +7,8 @@ import { CONTEXT_QUERY, FIELD_QUERY, ISSUE_QUERY, ISSUES_QUERY, PULL_REQUEST_QUE
 import type { Roles, RolesResult } from './roles.js';
 import { NO_ISSUE, readAssigned, readAssignment } from './assignment.js';
 import { keyOf, ownerName, parseKey, refOf } from './keys.js';
-import { boardItem, isRecord } from './board.js';
+import { boardItem, isProject, isRecord } from './board.js';
+import { absentOr, checkNodes, isActor, nodesOf, ReadError } from './read.js';
 import type { ProjectItem, ProjectRef } from './board.js';
 import type { IssueId } from './keys.js';
 
@@ -65,9 +66,9 @@ interface IssueNode {
   url: string;
   repository: { nameWithOwner: string };
   projectItems: ProjectItems;
-  assignees?: { nodes: { login: string }[] };
-  blockedBy?: { nodes: ({ number: number; title: string; url: string; state: string; repository: { nameWithOwner: string } } | null)[] };
-  timelineItems?: { nodes: { __typename?: string; createdAt?: string; assignee?: { login?: string } | null }[] };
+  assignees: { nodes: { login: string }[] };
+  blockedBy: { nodes: ({ number: number; title: string; url: string; state: string; repository: { nameWithOwner: string } } | null)[] };
+  timelineItems: { nodes: { __typename?: string; createdAt?: string; assignee?: { login?: string } | null }[] };
 }
 
 interface SearchPage {
@@ -77,7 +78,7 @@ interface SearchPage {
 interface Comment {
   body: string;
   createdAt: string;
-  url?: string;
+  url: string;
   author: Actor | null;
 }
 
@@ -105,7 +106,7 @@ interface PullRequest {
   author: Actor | null;
   reviewRequests: { nodes: { requestedReviewer: { login?: string; slug?: string } | null }[] };
   comments: { nodes: Comment[] };
-  commits: { nodes: { commit: { committedDate?: string; author?: { user: Actor | null } | null; statusCheckRollup: { state: string } | null } }[] };
+  commits: { nodes: { commit: { committedDate: string; author: { user: Actor | null } | null; statusCheckRollup: { state: string } | null } }[] };
   reviews: { nodes: { state: string; submittedAt: string | null; author: Actor | null }[] };
   submittedReviews: { totalCount: number; nodes: { submittedAt: string | null; author: Actor | null }[] };
   allComments: { totalCount: number; nodes: { createdAt: string; author: Actor | null }[] };
@@ -145,6 +146,122 @@ export function pullRequestStatus(node: PullRequestNode): PullRequestStatus {
   };
 }
 
+/** The status read of the pull request at `url`, null when GitHub has no such repository or pull request; throws for a malformed one. */
+function pullRequestNodeOf(answer: unknown, url: string): PullRequestNode | null {
+  if (answer === undefined) {
+    throw new ReadError(`GitHub returned the pull request reads without ${url}.`);
+  }
+
+  const node = isRecord(answer) ? answer.pullRequest : answer;
+
+  if (node === null) {
+    return null;
+  }
+
+  if (!isRecord(node) || typeof node.state !== 'string' || typeof node.isDraft !== 'boolean' || !(node.reviewDecision === null || typeof node.reviewDecision === 'string')) {
+    throw new ReadError(`GitHub returned pull request ${url} without its state, draft flag, review decision or checks.`);
+  }
+
+  checkNodes(node.commits, `the commits of pull request ${url}`, `pull request ${url}`, 'state, draft flag, review decision or checks', (one) => isRecord(one.commit) && isChecks(one.commit.statusCheckRollup));
+
+  return node as unknown as PullRequestNode;
+}
+
+function isChecks(rollup: unknown): boolean {
+  return rollup === null || (isRecord(rollup) && typeof rollup.state === 'string');
+}
+
+/** A comment's body, time and link, and its author, null for a deleted account. */
+function isComment(comment: Record<string, unknown>): boolean {
+  return typeof comment.body === 'string' && typeof comment.createdAt === 'string' && typeof comment.url === 'string' && isActor(comment.author);
+}
+
+/** Throws naming the field when a search issue lacks its title, link or one of the lists the poll reads, or holds a malformed entry. */
+function checkSearchIssue(node: Record<string, unknown>, ref: string): void {
+  if (typeof node.title !== 'string' || typeof node.url !== 'string') {
+    throw new ReadError(`GitHub returned ${ref} in the search without its title or link.`);
+  }
+
+  checkNodes(node.assignees, `the assignees of ${ref}`, `an assignee of ${ref}`, 'login', (assignee) => typeof assignee.login === 'string');
+
+  // GitHub answers null for a blocker the token cannot see.
+  for (const blocker of nodesOf(node.blockedBy, `the blockers of ${ref}`)) {
+    if (blocker !== null && !(isRecord(blocker) && typeof blocker.number === 'number' && typeof blocker.title === 'string' && typeof blocker.url === 'string' && typeof blocker.state === 'string' && isRecord(blocker.repository) && typeof blocker.repository.nameWithOwner === 'string')) {
+      throw new ReadError(`GitHub returned a blocker of ${ref} without its number, title, link, state or repository.`);
+    }
+  }
+
+  checkNodes(node.timelineItems, `the assignment events of ${ref}`, `an assignment event of ${ref}`, 'type, time or assignee', isAssignment);
+}
+
+/** An assignment event's type, time and assignee: null for a deleted account, or one without a login when it is neither a user nor a bot. */
+function isAssignment(event: Record<string, unknown>): boolean {
+  const { assignee } = event;
+
+  return ASSIGNMENT_EVENTS.includes(event.__typename as string) && typeof event.createdAt === 'string' && (assignee === null || (isRecord(assignee) && absentOr(assignee.login, 'string')));
+}
+
+const ASSIGNMENT_EVENTS = ['AssignedEvent', 'UnassignedEvent'];
+
+/** Throws naming the field when a comment, timeline event or closing pull request of a context read is malformed. */
+function checkContextIssue(issue: ContextIssue, ref: string): void {
+  checkNodes(issue.comments, `the comments on ${ref}`, `a comment on ${ref}`, 'body, time, link or author', isComment);
+  checkNodes(issue.timelineItems, `the timeline of ${ref}`, `a timeline event of ${ref}`, 'type, time, actor, assignee, status or project', (event) => {
+    const status = (value: unknown) => value === null || typeof value === 'string';
+
+    if (event.__typename === 'ProjectV2ItemStatusChangedEvent') {
+      return typeof event.createdAt === 'string' && isActor(event.actor) && status(event.previousStatus) && status(event.status) && isProject(event.project);
+    }
+
+    return isAssignment(event) && isActor(event.actor);
+  });
+
+  for (const pr of nodesOf(issue.closedByPullRequestsReferences, `the pull requests closing ${ref}`)) {
+    checkClosingPullRequest(pr, ref);
+  }
+}
+
+function checkClosingPullRequest(pr: unknown, ref: string): void {
+  if (!isRecord(pr) || typeof pr.number !== 'number') {
+    throw new ReadError(`GitHub returned a pull request closing ${ref} without its number.`);
+  }
+
+  const of = `pull request #${pr.number}`;
+
+  if (typeof pr.title !== 'string' || typeof pr.url !== 'string' || typeof pr.state !== 'string' || typeof pr.isDraft !== 'boolean' || typeof pr.updatedAt !== 'string' || typeof pr.body !== 'string' || !isActor(pr.author)) {
+    throw new ReadError(`GitHub returned ${of} without its title, link, state, draft flag, update time, body or author.`);
+  }
+
+  checkNodes(pr.reviewRequests, `the review requests of ${of}`, `a review request of ${of}`, 'reviewer', ({ requestedReviewer: reviewer }) => reviewer === null || (isRecord(reviewer) && absentOr(reviewer.login, 'string') && absentOr(reviewer.slug, 'string')));
+  checkNodes(pr.comments, `the comments on ${of}`, `a comment on ${of}`, 'body, time, link or author', isComment);
+  checkNodes(pr.commits, `the commits of ${of}`, `a commit of ${of}`, 'time, author or checks', ({ commit }) => {
+    const author = isRecord(commit) ? commit.author : undefined;
+
+    return isRecord(commit) && typeof commit.committedDate === 'string' && (author === null || (isRecord(author) && isActor(author.user))) && isChecks(commit.statusCheckRollup);
+  });
+  checkNodes(pr.reviews, `the reviews of ${of}`, `a review of ${of}`, 'state, time or author', (review) => typeof review.state === 'string' && (review.submittedAt === null || typeof review.submittedAt === 'string') && isActor(review.author));
+
+  for (const [list, name, entry, valid] of [
+    ['submittedReviews', 'the submitted reviews', 'a submitted review', (review: Record<string, unknown>) => (review.submittedAt === null || typeof review.submittedAt === 'string') && isActor(review.author)],
+    ['allComments', 'all comments', 'an entry of all comments', (comment: Record<string, unknown>) => typeof comment.createdAt === 'string' && isActor(comment.author)],
+  ] as const) {
+    const connection = pr[list];
+
+    // The counts tell the operator's activity line whether older entries were not read.
+    if (isRecord(connection) && typeof connection.totalCount !== 'number') {
+      throw new ReadError(`GitHub returned ${name} of ${of} without their count.`);
+    }
+
+    checkNodes(connection, `${name} of ${of}`, `${entry} of ${of}`, 'time or author', valid);
+  }
+
+  checkNodes(pr.reviewThreads, `the review threads of ${of}`, `a review thread of ${of}`, 'resolved flag', (thread) => typeof thread.isResolved === 'boolean');
+
+  for (const thread of nodesOf(pr.reviewThreads, `the review threads of ${of}`)) {
+    checkNodes((thread as Record<string, unknown>).comments, `the comments of a review thread of ${of}`, `a comment on ${of}`, 'body, time, link or author', isComment);
+  }
+}
+
 export class GithubSource implements Source {
   constructor(
     private readonly config: GithubConfig,
@@ -162,16 +279,16 @@ export class GithubSource implements Source {
   async poll(current: readonly Ticket[] = []): Promise<PollResult> {
     try {
       return await this.readIssues(current);
-    } catch {
-      return { error: UNEXPECTED };
+    } catch (error) {
+      return { error: error instanceof ReadError ? error.message : UNEXPECTED };
     }
   }
 
   async context(ticket: Ticket): Promise<ContextResult> {
     try {
       return await this.readContext(ticket);
-    } catch {
-      return { error: UNEXPECTED };
+    } catch (error) {
+      return { error: error instanceof ReadError ? error.message : UNEXPECTED };
     }
   }
 
@@ -198,22 +315,22 @@ export class GithubSource implements Source {
           return result;
         }
 
-        const data = (result.json as { data?: Record<string, { pullRequest: PullRequestNode | null } | null> }).data;
+        const data = (result.json as { data?: unknown } | null)?.data;
 
-        if (data === undefined) {
+        if (!isRecord(data)) {
           return { error: UNEXPECTED };
         }
 
         batch.forEach((one, index) => {
-          const node = data[`p${index}`]?.pullRequest;
+          const node = pullRequestNodeOf(data[`p${index}`], one.url);
 
-          if (node != null) {
+          if (node !== null) {
             statuses[one.url] = pullRequestStatus(node);
           }
         });
       }
-    } catch {
-      return { error: UNEXPECTED };
+    } catch (error) {
+      return { error: error instanceof ReadError ? error.message : UNEXPECTED };
     }
 
     return { statuses };
@@ -264,8 +381,8 @@ export class GithubSource implements Source {
 
     try {
       return await this.checkPullRequest(ticket, this.idOf(ticket), { repo: pr.repo.toLowerCase(), number: pr.number });
-    } catch {
-      return { error: UNEXPECTED };
+    } catch (error) {
+      return { error: error instanceof ReadError ? error.message : UNEXPECTED };
     }
   }
 
@@ -290,12 +407,20 @@ export class GithubSource implements Source {
     type Found = { number?: unknown; title?: unknown; url?: unknown; state?: unknown; projectItems?: { pageInfo?: { hasNextPage?: unknown }; nodes?: { project: ProjectRef | null }[] } };
     const found = (result.json as { data?: { repository?: { issue?: Found | null } } } | null)?.data?.repository?.issue;
 
-    if (typeof found?.number !== 'number' || typeof found.title !== 'string' || typeof found.url !== 'string' || typeof found.state !== 'string' || !Array.isArray(found.projectItems?.nodes)) {
+    if (typeof found?.number !== 'number' || typeof found.title !== 'string' || typeof found.url !== 'string' || typeof found.state !== 'string') {
       return { error: UNEXPECTED };
+    }
+
+    if (!Array.isArray(found.projectItems?.nodes)) {
+      return { error: `GitHub returned the project items of ${ref} without their list.` };
     }
 
     if (found.projectItems.pageInfo?.hasNextPage !== false) {
       return { error: 'GitHub returned incomplete project membership.' };
+    }
+
+    if (!found.projectItems.nodes.every((item: unknown) => isRecord(item) && isProject(item.project))) {
+      return { error: `GitHub returned a project item of ${ref} without its project.` };
     }
 
     if (!found.projectItems.nodes.some((item) => this.onProject(item.project))) {
@@ -315,6 +440,17 @@ export class GithubSource implements Source {
     type Closing = { pageInfo: { hasNextPage: boolean }; nodes: { number: number; repository: { nameWithOwner: string } }[] };
     const pr = (result.json as { data: { repository: { pullRequest: { headRefName: string; closingIssuesReferences: Closing } } } }).data.repository.pullRequest;
     const closing = pr.closingIssuesReferences;
+
+    if (typeof pr.headRefName !== 'string') {
+      throw new ReadError(`GitHub returned pull request #${number} without its branch.`);
+    }
+
+    if (!isRecord(closing) || !isRecord(closing.pageInfo) || typeof closing.pageInfo.hasNextPage !== 'boolean') {
+      throw new ReadError(`GitHub returned the closing issues of pull request #${number} without their page state.`);
+    }
+
+    checkNodes(closing, `the closing issues of pull request #${number}`, `a closing issue of pull request #${number}`, 'number or repository', (issue) => typeof issue.number === 'number' && isRecord(issue.repository) && typeof issue.repository.nameWithOwner === 'string');
+
     const closes = closing.nodes.some((issue) => issue.number === id.number && issue.repository.nameWithOwner.toLowerCase() === id.repo);
 
     if (closes || (repo === id.repo && this.keyOfBranch(pr.headRefName, id.repo) === ticket.sourceKey)) {
@@ -464,6 +600,9 @@ export class GithubSource implements Source {
 
         const issue = node as unknown as IssueNode;
         const item = boardItem(issue.projectItems, (project) => this.onProject(project));
+
+        checkSearchIssue(node, refOf(home, node.repository.nameWithOwner.toLowerCase(), node.number));
+
         const field = item?.fieldValueByName;
         // An issue on more projects than the query reads has no item for the board, and is not assigned.
         const assigned = item !== undefined && inAssignedStatus(this.config, field?.name);
@@ -525,6 +664,8 @@ export class GithubSource implements Source {
     }
 
     const issue = repository.issue;
+
+    checkContextIssue(issue, ticket.ref);
 
     const pr = pullRequestOf(issue.closedByPullRequestsReferences.nodes);
     const roles = this.config.rolesFile === null ? { roles: new Map() } : await this.readRoles(this.config.rolesFile);
@@ -713,21 +854,21 @@ function ownActivityLine(pr: PullRequest, logins: readonly string[]): string {
 }
 
 /**
- * The pages and comments triage can choose as the focus (PRD R79): the issue, the pull request in the context, and each comment with a URL,
+ * The pages and comments triage can choose as the focus (PRD R79): the issue, the pull request in the context, and each comment,
  * numbered `c1`, `c2`… by creation time across the issue, pull request and review threads, so the lowest is the earliest.
  */
 function anchorsOf(issue: ContextIssue, pr: PullRequest | null): { anchors: Anchor[]; ids: CommentIds } {
   const comments = [
     ...issue.comments.nodes.map((comment) => ({ comment, page: 'ticket' as const })),
     ...(pr === null ? [] : [...pr.comments.nodes, ...pr.reviewThreads.nodes.flatMap((thread) => thread.comments.nodes)].map((comment) => ({ comment, page: 'pr' as const }))),
-  ].filter((entry) => entry.comment.url !== undefined);
+  ];
   // A stable sort keeps the section order for comments made in the same second.
   const ordered = comments.sort((a, b) => a.comment.createdAt.localeCompare(b.comment.createdAt));
   const ids: CommentIds = new Map(ordered.map((entry, index) => [entry.comment, `c${index + 1}`]));
   const anchors: Anchor[] = [
     { id: 'ticket', url: issue.url, page: 'ticket' },
     ...(pr === null ? [] : [{ id: 'pr', url: pr.url, page: 'pr' as const }]),
-    ...ordered.map((entry) => ({ id: ids.get(entry.comment)!, url: entry.comment.url!, page: entry.page })),
+    ...ordered.map((entry) => ({ id: ids.get(entry.comment)!, url: entry.comment.url, page: entry.page })),
   ];
 
   return { anchors, ids };

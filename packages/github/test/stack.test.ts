@@ -81,6 +81,43 @@ describe('readPullStack', () => {
     expect(await readPullStack(async () => ({ error: 'Stopped before GitHub answered.' }), target('s2'))).toMatchObject({ state: 'unavailable', stop: false });
   });
 
+  it('answers unavailable when a list, the open count or a stack member is missing or malformed, naming it', async () => {
+    type Repository = { open: Record<string, any>; done: Record<string, any> };
+    const read = (patch: (repository: Repository) => void) => {
+      const answer = recorded('open-stack') as { json: { data: { repository: Repository } } };
+      patch(answer.json.data.repository);
+      return readPullStack(async () => answer, target('s2'));
+    };
+    const unavailable = (reason: string) => ({ state: 'unavailable', reason, stop: false });
+
+    expect(await read((repository) => delete repository.open.nodes)).toEqual(unavailable('GitHub returned the open pull requests of branch s2 without their list.'));
+    expect(await read((repository) => delete (repository as Partial<Repository>).done)).toEqual(unavailable('GitHub returned the merged and closed pull requests of branch s2 without their list.'));
+    const listed = unavailable('GitHub returned the open pull requests of branch s2 with a pull request without its number, state, link or branches.');
+    expect(await read((repository) => repository.open.nodes.push(null))).toEqual(listed);
+    // A pull request without its head repository would read as another repository's, and one without its state as open.
+    expect(await read((repository) => delete repository.open.nodes[0].headRepository)).toEqual(listed);
+    expect(await read((repository) => delete repository.open.nodes[0].state)).toEqual(listed);
+    expect(await read((repository) => delete repository.open.nodes[0].isInMergeQueue)).toEqual(listed);
+    const stack = unavailable('GitHub returned a stack without its number, trunk or page state.');
+    expect(await read((repository) => delete repository.open.nodes[0].stack)).toEqual(stack);
+    expect(await read((repository) => delete repository.open.nodes[0].stack.baseRefName)).toEqual(stack);
+    expect(await read((repository) => delete repository.open.nodes[0].stack.entries.pageInfo)).toEqual(stack);
+    expect(await read((repository) => delete repository.open.totalCount)).toEqual(unavailable('GitHub returned the open pull requests of branch s2 without their count.'));
+    expect(await read((repository) => delete repository.open.nodes[0].stack.entries.nodes)).toEqual(unavailable('GitHub returned the members of stack 4 without their list.'));
+    expect(await read((repository) => delete repository.open.nodes[0].stack.entries.nodes[0].position)).toEqual(unavailable('GitHub returned a member of stack 4 without its position, number, state, link or branches.'));
+    expect(await read((repository) => delete repository.open.nodes[0].stack.entries.nodes[2].pullRequest.headRefOid)).toEqual(unavailable('GitHub returned a member of stack 4 without its position, number, state, link or branches.'));
+    // A member without a pull request is left out.
+    const hidden = await read((repository) => (repository.open.nodes[0].stack.entries.nodes[2].pullRequest = null));
+    expect(hidden.state === 'found' && hidden.stack?.members.map((one) => one.number)).toEqual([1, 2]);
+  });
+
+  it('answers unavailable for a closed pull request without its branches, instead of none', async () => {
+    const answer = recorded('closed-only') as { json: { data: { repository: { done: { nodes: Record<string, unknown>[] } } } } };
+    delete answer.json.data.repository.done.nodes[0]!.headRefName;
+
+    expect(await readPullStack(async () => answer, target('s3'))).toEqual({ state: 'unavailable', reason: 'GitHub returned the merged and closed pull requests of branch s3 with a pull request without its number, state, link or branches.', stop: false });
+  });
+
   it('passes the signal to gh', async () => {
     const signal = new AbortController().signal;
     const gh = vi.fn<Gh>(async () => recorded('no-pr'));
@@ -104,6 +141,19 @@ describe('readPullNumberStack', () => {
 
     expect(gh).toHaveBeenCalledWith(PULL_NUMBER_STACK_QUERY, { owner: 'owner', name: 'repo', number: 2 }, undefined);
     expect(read).toMatchObject({ state: 'found', pr: { number: 2 }, stack: { number: 4 } });
+  });
+
+  it('answers unavailable for a linked pull request without its branches or with a malformed stack, or a repository without the pull request', async () => {
+    const linked = (patch: (pr: Record<string, any>) => void): GhResult => {
+      const answer = byNumber('open-stack') as { json: { data: { repository: { pullRequest: Record<string, unknown> } } } };
+      patch(answer.json.data.repository.pullRequest);
+      return answer;
+    };
+    const read = (answer: GhResult) => readPullNumberStack(async () => answer, { owner: 'owner', name: 'repo', number: 2 });
+
+    expect(await read(linked((pr) => delete pr.headRefName))).toEqual({ state: 'unavailable', reason: 'GitHub returned a pull request without its number, state, link or branches.', stop: false });
+    expect(await read(linked((pr) => (pr.stack.entries.nodes[0].position = null)))).toEqual({ state: 'unavailable', reason: 'GitHub returned a member of stack 4 without its position, number, state, link or branches.', stop: false });
+    expect(await read({ json: { data: { repository: {} } } })).toEqual({ state: 'unavailable', reason: 'GitHub returned repository owner/repo without its pull request.', stop: false });
   });
 
   it('answers absent with a closed linked pull request, and absent for none', async () => {

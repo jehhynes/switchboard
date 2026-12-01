@@ -3,7 +3,8 @@ import type { GithubConfig } from './config.js';
 import { inAssignedStatus } from './config.js';
 import type { Gh } from './gh.js';
 import { keyOf, ownerName, refOf } from './keys.js';
-import { boardItem } from './board.js';
+import { boardItem, isRecord } from './board.js';
+import { checkNodes, ReadError } from './read.js';
 import type { ProjectItem } from './board.js';
 import type { IssueId } from './keys.js';
 
@@ -49,9 +50,19 @@ async function readIssue(config: GithubConfig, gh: Gh, { repo, number }: IssueId
   if ('error' in result) return result;
   const issue = (result.json as { data: { repository: { issue: AssignmentIssue | null } } }).data.repository.issue;
   if (issue === null) return { issue, names: [], assigned: false, onBoard: false };
+  const ref = refOf(config.repo, repo, number);
+  for (const [list, name] of [['assignees', 'the assignees'], ['projectItems', 'the project items'], ['timelineItems', 'the assignment events']] as const) {
+    if (!isRecord(issue[list]) || !isRecord(issue[list].pageInfo)) throw new ReadError(`GitHub returned ${name} of ${ref} without their page state.`);
+  }
   if (typeof issue.id !== 'string' || issue.number !== number || typeof issue.title !== 'string' || typeof issue.url !== 'string' || !['OPEN', 'CLOSED'].includes(issue.state) || typeof issue.updatedAt !== 'string' || issue.assignees.pageInfo.hasNextPage !== false) {
     return { error: 'GitHub returned incomplete assignment data.' };
   }
+  checkNodes(issue.assignees, `the assignees of ${ref}`, `an assignee of ${ref}`, 'login', (assignee) => typeof assignee.login === 'string');
+  checkNodes(issue.timelineItems, `the assignment events of ${ref}`, `an assignment event of ${ref}`, 'type, ID or assignee', (event) => {
+    const assignee = event.assignee;
+    // An assignee that is neither a user nor a bot has no login.
+    return ['AssignedEvent', 'UnassignedEvent'].includes(event.__typename as string) && typeof event.id === 'string' && (assignee === null || (isRecord(assignee) && (assignee.login === undefined || typeof assignee.login === 'string')));
+  });
   const names = issue.assignees.nodes.map(({ login }) => login.toLowerCase()).sort();
   if (issue.projectItems.pageInfo.hasNextPage !== false) return { error: 'GitHub returned incomplete project membership.' };
   const item = boardItem(issue.projectItems, (project) => {
@@ -74,8 +85,8 @@ export async function readAssigned(config: GithubConfig, gh: Gh, id: IssueId): P
       return lines.length > 0 && lines.every((line) => NO_ISSUE.test(line)) ? { assigned: false } : read;
     }
     return { assigned: read.assigned };
-  } catch {
-    return { error: 'GitHub returned unexpected assignment data.' };
+  } catch (error) {
+    return { error: error instanceof ReadError ? error.message : 'GitHub returned unexpected assignment data.' };
   }
 }
 
@@ -106,8 +117,8 @@ export async function readAssignment(config: GithubConfig, gh: Gh, id: IssueId, 
       const ticket = { sourceKey: keyOf(config.repo, repo, number), ref, repo, title: issue.title, url: issue.url, open: issue.state === 'OPEN' || config.includeClosed };
       if (held.size === 0) return { ticket, assignmentKey: null, assigned };
 
+      const info: Record<string, unknown> = issue.timelineItems.pageInfo;
       for (const event of [...issue.timelineItems.nodes].reverse()) {
-        if (!['AssignedEvent', 'UnassignedEvent'].includes(event.__typename) || typeof event.id !== 'string') return { error: 'GitHub returned incomplete assignment events.' };
         const login = event.assignee?.login?.toLowerCase();
         if (login === undefined || !own.has(login)) continue;
         if (event.__typename === 'UnassignedEvent') held.add(login);
@@ -116,12 +127,11 @@ export async function readAssignment(config: GithubConfig, gh: Gh, id: IssueId, 
           if (held.size === 0) return { ticket, assignmentKey: `${issue.id}:${event.id}`, assigned };
         }
       }
-      const info = issue.timelineItems.pageInfo;
-      if (info.hasPreviousPage !== true || !info.startCursor || info.startCursor === before) break;
+      if (info.hasPreviousPage !== true || typeof info.startCursor !== 'string' || !info.startCursor || info.startCursor === before) break;
       before = info.startCursor;
     }
     return { error: `Could not establish the operator assignment for ${ref}; assignment history is incomplete.` };
-  } catch {
-    return { error: 'GitHub returned unexpected assignment data.' };
+  } catch (error) {
+    return { error: error instanceof ReadError ? error.message : 'GitHub returned unexpected assignment data.' };
   }
 }

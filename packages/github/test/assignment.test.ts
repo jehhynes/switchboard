@@ -9,6 +9,7 @@ const parsed = parseGithubConfig({ repo: 'acme/widgets', logins: ['work-login', 
 if ('error' in parsed) throw new Error(parsed.error);
 const config = parsed.config;
 const event = (id: string, login = 'work-login', type = 'AssignedEvent') => ({ id, __typename: type, assignee: { login } });
+const malformed = (...nodes: unknown[]) => nodes as ReturnType<typeof event>[];
 function issue(events = [event('a1')], logins = ['work-login']) {
   return { id: 'I1', number: 7, title: 'Issue 7', url: 'https://github.com/acme/widgets/issues/7', state: 'OPEN', updatedAt: '2026-10-19T12:00:00Z',
     assignees: { nodes: logins.map((login) => ({ login })), pageInfo: { hasNextPage: false } },
@@ -95,6 +96,29 @@ describe('operator assignment identity', () => {
 
   it.each([null, {}, { ...issue(), assignees: { ...issue().assignees, pageInfo: { hasNextPage: true } } }, { ...issue(), projectItems: { ...issue().projectItems, pageInfo: { hasNextPage: true } } }, issue([{ ...event('a1'), __typename: 'Unknown' }]), issue([])])('refuses malformed or incomplete data %#', async (data) => {
     expect(await readAssignment(config, vi.fn<Gh>().mockResolvedValue(response(data)), WIDGETS_7)).toHaveProperty('error');
+  });
+
+  it('fails a read whose assignee or assignment event is malformed, naming it, and reads an assignee that is neither a user nor a bot as no login', async () => {
+    const read = (data: unknown) => readAssignment(config, vi.fn<Gh>().mockResolvedValue(response(data)), WIDGETS_7);
+    const events = (pageInfo: unknown, nodes: unknown[]) => ({ ...issue(), timelineItems: { pageInfo, nodes } });
+
+    expect(await read({ ...issue(), assignees: { nodes: [{}], pageInfo: { hasNextPage: false } } })).toEqual({ error: 'GitHub returned an assignee of #7 without its login.' });
+    expect(await read(issue(malformed({ ...event('a1'), assignee: 'work-login' })))).toEqual({ error: 'GitHub returned an assignment event of #7 without its type, ID or assignee.' });
+    expect(await read(events(null, [event('a1')]))).toEqual({ error: 'GitHub returned the assignment events of #7 without their page state.' });
+    expect(await read({ ...issue(), assignees: { nodes: [{ login: 'work-login' }] } })).toEqual({ error: 'GitHub returned the assignees of #7 without their page state.' });
+    expect(await read(events({ hasPreviousPage: false, startCursor: null }, undefined as unknown as unknown[]))).toEqual({ error: 'GitHub returned the assignment events of #7 without their list.' });
+    expect(await read(issue(malformed(event('a1'), { ...event('b1'), assignee: {} }, { ...event('b2'), assignee: null })))).toMatchObject({ assignmentKey: 'I1:a1' });
+  });
+
+  it('fails a confirming read whose assignee is malformed, naming it', async () => {
+    const gh = vi.fn<Gh>().mockResolvedValueOnce({ json: { data: { repositoryOwner: { projectV2: { field: { __typename: 'ProjectV2SingleSelectField' } } } } } }).mockResolvedValueOnce({ json: { data: { search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } } }).mockResolvedValueOnce(response({ ...issue(), assignees: { nodes: [{ login: 7 }], pageInfo: { hasNextPage: false } } }));
+    const stored = { id: 1, source: 'github', sourceKey: '7', ref: '#7', repo: 'acme/widgets', sourceId: null, title: 'Issue 7', url: 'https://github.com/acme/widgets/issues/7', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '', adhocKey: null, blockers: [] };
+
+    expect(await new GithubSource(config, gh).poll([stored])).toEqual({ error: 'Could not confirm that #7 left the assigned state: GitHub returned an assignee of #7 without its login.' });
+
+    // The confirming read does not walk the events, but a malformed one still fails it.
+    gh.mockResolvedValueOnce({ json: { data: { repositoryOwner: { projectV2: { field: { __typename: 'ProjectV2SingleSelectField' } } } } } }).mockResolvedValueOnce({ json: { data: { search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } } }).mockResolvedValueOnce(response(issue(malformed({ ...event('a1'), id: 7 }))));
+    expect(await new GithubSource(config, gh).poll([stored])).toEqual({ error: 'Could not confirm that #7 left the assigned state: GitHub returned an assignment event of #7 without its type, ID or assignee.' });
   });
 
   it('returns read failures without an assignment decision', async () => {
