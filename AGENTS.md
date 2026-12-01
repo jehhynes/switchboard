@@ -67,6 +67,15 @@ Read the document that covers the decision:
 - Assert failures and refusals as well as success. Each assertion must detect a possible implementation defect.
 - For documentation, check accuracy and links.
 
+### How a test checks behavior
+
+- Derive expected results from requirements, observed data or the test's own input, never by repeating the implementation's logic, copying its chosen values or reading back a test double's result.
+- Assert outcomes, and assert calls between internal components only when their count or order is the requirement.
+- Assert a fixed production value only when its exact value is a requirement of a user, an external system, stored data, security or the operator's policy, and test a configurable value with a value the test supplies.
+- Test code that interprets external data, and model behavior, against observed real inputs.
+- Test through the production code paths, with no test-only alternative path, no setup that replaces the case under test and no assertion that can be skipped.
+- Replace a dependency with a mock or a stub where one can express the case, and with a fake only where it cannot, such as a stateful protocol peer, and never put the behavior under test into the test double.
+
 Run commands from the repository root:
 
 | Command | Purpose |
