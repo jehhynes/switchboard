@@ -947,23 +947,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // a reload, and cleared on send or when the box is emptied.
   const dictatedDrafts = {
     read: (): number[] => {
-      try {
-        const kept: unknown = JSON.parse(localStorage.getItem(DICTATED) ?? '[]');
+      const kept = device.readJson(DICTATED);
 
-        return Array.isArray(kept) ? kept.filter((one): one is number => typeof one === 'number') : [];
-      } catch {
-        return [];
-      }
+      return Array.isArray(kept) ? kept.filter((one): one is number => typeof one === 'number') : [];
     },
     has: (workItemId: number): boolean => dictatedDrafts.read().includes(workItemId),
     set: (workItemId: number, on: boolean): void => {
       const kept = dictatedDrafts.read().filter((one) => one !== workItemId);
 
-      try {
-        localStorage.setItem(DICTATED, JSON.stringify(on ? [...kept, workItemId].slice(-50) : kept));
-      } catch {
-        // Storage full or refused: the message goes as typed.
-      }
+      // Storage full or refused: the message goes as typed.
+      device.writeJson(DICTATED, on ? [...kept, workItemId].slice(-50) : kept);
     },
   };
   const dictation = new Dictation(speechRecognition(window), {
@@ -1024,13 +1017,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    * from the same work item replaces it.
    */
   const sendOps = (): Record<string, { key: string; opId: string }> => {
-    try {
-      const kept = JSON.parse(localStorage.getItem(SEND_OPS) ?? '{}') as unknown;
+    const kept = device.readJson(SEND_OPS);
 
-      return kept !== null && typeof kept === 'object' && !Array.isArray(kept) ? (kept as Record<string, { key: string; opId: string }>) : {};
-    } catch {
-      return {};
-    }
+    return kept !== null && typeof kept === 'object' && !Array.isArray(kept) ? (kept as Record<string, { key: string; opId: string }>) : {};
   };
   /** Keeps `op` as the work item's unsettled send, or with null settles `settled`, only while it is still the one kept, as another page of this device may have kept a newer one. */
   const keepSendOp = (workItemId: number | null, op: { key: string; opId: string } | null, settled?: string): void => {
@@ -1046,11 +1035,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     delete kept[String(workItemId)];
 
-    try {
-      localStorage.setItem(SEND_OPS, JSON.stringify(op === null ? kept : Object.fromEntries([...Object.entries(kept), [String(workItemId), op]].slice(-20))));
-    } catch {
-      // Kept for this page only through the retries.
-    }
+    // Refused: kept for this page only through the retries.
+    device.writeJson(SEND_OPS, op === null ? kept : Object.fromEntries([...Object.entries(kept), [String(workItemId), op]].slice(-20)));
   };
   /** Why a message was not sent: the hub's reason, or the plain words for no answer. */
   const notSent = (answer: Answer): string => (transient(answer.failure) ? `Your message was not sent. ${String(answer.body['error'])}` : String(answer.body['error'] ?? 'Your message was not sent. Try again.'));
@@ -1069,23 +1055,17 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** Whether the page shows New conversation…'s draft for the work item it shows. */
   const draftShown = (): boolean => view.newDraft !== null && view.newDraft.workItemId === (state.scope?.workItemId ?? null);
   const drafts = (): Record<string, string> => {
-    try {
-      return JSON.parse(localStorage.getItem(DRAFTS) ?? '{}') as Record<string, string>;
-    } catch {
-      return {};
-    }
+    const kept = device.readJson(DRAFTS);
+
+    return kept !== null && typeof kept === 'object' && !Array.isArray(kept) ? (kept as Record<string, string>) : {};
   };
   /** New conversation…'s drafts kept, by work item; any malformed one is left out. */
   const newDrafts = (): Record<string, { provider: string; text: string; opId: string }> => {
-    try {
-      const kept = JSON.parse(localStorage.getItem(NEW_DRAFTS) ?? '{}') as unknown;
+    const kept = device.readJson(NEW_DRAFTS);
 
-      return kept === null || typeof kept !== 'object' || Array.isArray(kept)
-        ? {}
-        : Object.fromEntries(Object.entries(kept as Record<string, Record<string, unknown>>).filter(([, one]) => one !== null && typeof one === 'object' && typeof one['provider'] === 'string' && typeof one['text'] === 'string' && typeof one['opId'] === 'string')) as Record<string, { provider: string; text: string; opId: string }>;
-    } catch {
-      return {};
-    }
+    return kept === null || typeof kept !== 'object' || Array.isArray(kept)
+      ? {}
+      : Object.fromEntries(Object.entries(kept as Record<string, Record<string, unknown>>).filter(([, one]) => one !== null && typeof one === 'object' && typeof one['provider'] === 'string' && typeof one['text'] === 'string' && typeof one['opId'] === 'string')) as Record<string, { provider: string; text: string; opId: string }>;
   };
   /** Keeps New conversation…'s draft of a work item, its text the box's, or with null drops it. */
   const keepNewDraft = (workItemId: number, draft: NewDraft | null): void => {
@@ -1097,11 +1077,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       all[workItemId] = { provider: draft.provider, text: input.value, opId: draft.opId };
     }
 
-    try {
-      localStorage.setItem(NEW_DRAFTS, JSON.stringify(all));
-    } catch {
-      // Kept for this page only.
-    }
+    // Refused: kept for this page only.
+    device.writeJson(NEW_DRAFTS, all);
   };
   const keepDraft = (): void => {
     // New conversation…'s text is not the work item's draft, which waits for its session; it is kept apart.
@@ -1122,7 +1099,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       all[draftOf] = input.value;
     }
 
-    localStorage.setItem(DRAFTS, JSON.stringify(all));
+    device.writeJson(DRAFTS, all);
   };
 
   // ---- Attached files (architecture.md § Web page) ----
@@ -1402,7 +1379,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       if (from !== null) {
         delete all[from];
-        localStorage.setItem(DRAFTS, JSON.stringify(all));
+        device.writeJson(DRAFTS, all);
         // Files attached while it was sent stay for the next message.
         attachedFiles.sent(from, files);
       }
@@ -1468,7 +1445,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       dictatedDrafts.set(workItemId, true);
     }
 
-    localStorage.setItem(DRAFTS, JSON.stringify(all));
+    device.writeJson(DRAFTS, all);
     errors.set(workItemId, error);
   };
 

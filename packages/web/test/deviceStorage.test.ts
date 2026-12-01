@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { device, deviceStorage, STORED_CHARS } from '../src/deviceStorage.js';
 
@@ -98,5 +101,14 @@ describe('deviceStorage', () => {
     expect(device.writeJson('acme.record', 1n)).toBe(false);
     expect(device.writeJson('acme.record', undefined)).toBe(false);
     expect(localStorage.getItem('acme.record')).toBeNull();
+  });
+
+  it('DeviceStorage_PageSource_IsTheOnlyModuleThatNamesStorage', () => {
+    const src = join(dirname(fileURLToPath(import.meta.url)), '../src');
+    const naming = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.tsx?$/.test(file) && /\b(localStorage|sessionStorage)\b/.test(readFileSync(join(src, file), 'utf8')))
+      .map((file) => file.replaceAll('\\', '/'));
+
+    expect(naming).toEqual(['deviceStorage.ts']);
   });
 });

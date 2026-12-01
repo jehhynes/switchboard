@@ -51,6 +51,37 @@ describe('the page against late answers', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
   };
 
+  it('sends and empties the box when storage refuses every call', async () => {
+    // A browser that blocks site data throws on every call; the page starts, keeps nothing and still sends.
+    for (const call of ['getItem', 'setItem', 'removeItem'] as const) {
+      vi.spyOn(Storage.prototype, call).mockImplementation(() => {
+        throw new DOMException('Access is denied.', 'SecurityError');
+      });
+    }
+
+    onTestFinished(() => void vi.restoreAllMocks());
+
+    const { page, source } = start(/send/);
+    const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
+
+    helloFor(source, 1, 3);
+    type('first words');
+    await flush();
+    expect(posts.filter((one) => one.url.includes('/send')).map((one) => one.body['text'])).toEqual(['first words']);
+    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm1' } } });
+    await flush();
+    expect(input.value).toBe('');
+
+    // A refused send gives the text back to the box.
+    type('second words');
+    await flush();
+    pending.shift()!.resolve({ status: 409, body: { error: 'The session ended.' } });
+    await flush();
+    expect(input.value).toBe('second words');
+    expect(root.textContent).toContain('The session ended.');
+    page.close();
+  });
+
   it('keeps a message refused before its send answered, and puts one refused after the page moved on back in its own draft', async () => {
     const { page, source } = start(/send/);
 
