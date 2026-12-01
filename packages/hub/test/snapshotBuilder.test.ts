@@ -100,4 +100,48 @@ describe('SnapshotBuilder', () => {
     await until(() => built.length === 2);
     await builder.close();
   });
+
+  it('never replaces a build made on demand with an older worker build that answers after it', async () => {
+    const store = storeWithItem(':memory:');
+    const script = join(dir, 'slow.cjs');
+    const built: Built[] = [];
+    let reads = 0;
+
+    const go = join(dir, 'go');
+
+    // A worker that answers each request once the test writes `go`, with a snapshot that says it came from the worker.
+    writeFileSync(
+      script,
+      "const { existsSync } = require('node:fs');\nconst { parentPort } = require('node:worker_threads');\n" +
+        `parentPort.on('message', ({ id }) => { const answer = () => existsSync(${JSON.stringify(go)}) ? parentPort.postMessage({ id, snapshot: JSON.stringify({ from: 'worker' }), dock: '{}' }) : setTimeout(answer, 10); answer(); });`,
+    );
+
+    const builder = new SnapshotBuilder({
+      inputs: () => (reads++, inputs()),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given), dock: dockView(buildSnapshot(store, given), given.now, 'C:/w') }),
+      onBuilt: (one) => built.push(one),
+      worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
+      now: Date.now,
+      log: () => undefined,
+    });
+
+    builder.schedule();
+    await until(() => reads === 1);
+
+    const now = builder.buildNow();
+
+    writeFileSync(go, '');
+    await until(() => built.length === 1);
+    await new Promise((done) => setTimeout(done, 50));
+    expect(builder.latest()).toBe(now);
+    // The windows get the newer build in place of the older one.
+    expect(built).toEqual([now]);
+
+    // A change after the build on demand is built and published as before.
+    builder.schedule();
+    await until(() => built.length === 2);
+    expect(built[1]!.snapshot).toEqual({ from: 'worker' });
+    expect(builder.latest()).toBe(built[1]);
+    await builder.close();
+  });
 });

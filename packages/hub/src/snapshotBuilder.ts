@@ -27,7 +27,8 @@ export interface SnapshotBuilderOptions {
 /**
  * Builds the snapshot in a worker thread, one build at a time, so the main thread stays free for conversation events and the store's reads never
  * block it (architecture.md § Hub lifecycle). A change during a build asks for one more build after it. A worker that fails is replaced by
- * builds on the main thread, logged once.
+ * builds on the main thread, logged once. A build on demand can finish while a worker build that began before it still runs: each build takes a
+ * generation and publishes only if no later generation has, so an older build never replaces a newer one.
  */
 export class SnapshotBuilder {
   #worker: Worker | null = null;
@@ -37,6 +38,10 @@ export class SnapshotBuilder {
   /** A change came since the latest build began, published or built on demand. */
   #stale = false;
   #nextId = 1;
+  /** Advances on every change and every build on demand. */
+  #generation = 0;
+  /** The generation of the latest published build. */
+  #published = 0;
   #latest: Built | null = null;
   #closed = false;
   #failed = false;
@@ -67,11 +72,13 @@ export class SnapshotBuilder {
   /** Builds now on the main thread and publishes it, for callers that need a current view before the next build lands. */
   buildNow(): Built {
     const started = this.options.now();
+    const generation = ++this.#generation;
     const built = { ...this.options.inThread(this.options.inputs()), ms: 0 };
 
     built.ms = this.options.now() - started;
     this.#stale = false;
     this.#latest = built;
+    this.#published = generation;
 
     return built;
   }
@@ -82,6 +89,7 @@ export class SnapshotBuilder {
       return;
     }
 
+    this.#generation++;
     this.#dirty = true;
     this.#stale = true;
 
@@ -106,6 +114,7 @@ export class SnapshotBuilder {
       this.#stale = false;
 
       const started = this.options.now();
+      const generation = this.#generation;
       let built: Omit<Built, 'ms'>;
 
       try {
@@ -119,8 +128,13 @@ export class SnapshotBuilder {
         break;
       }
 
-      this.#latest = { ...built, ms: this.options.now() - started };
-      this.options.onBuilt(this.#latest);
+      // A build on demand published meanwhile is newer than this one; the windows get it instead, as they get no build on demand otherwise.
+      if (generation >= this.#published) {
+        this.#latest = { ...built, ms: this.options.now() - started };
+        this.#published = generation;
+      }
+
+      this.options.onBuilt(this.#latest!);
     }
 
     this.#building = false;
