@@ -8,6 +8,7 @@ import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
 import { hostKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, Store, switchboardHome, ticketRoot } from '@switchboard/core';
 import { CODEX_PERMISSION_MODES, PERMISSION_MODES, PROVIDERS, resumesHeld, settingsWarnings, TEMPLATE_VARIABLES } from '@switchboard/core';
 import type { FlowEvent, SourceSettings, ViewSettings } from '@switchboard/core';
+import { Activity } from './activity.js';
 import { findBash } from './bash.js';
 import { cardsOf } from './cards.js';
 import { DoneSearch } from './dockSearch.js';
@@ -207,6 +208,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   mkdirSync(configDir, { recursive: true });
 
   const store = Store.open(join(home, 'switchboard.db'));
+  // The hub's running operations, which the restart onto a new build waits for (architecture.md § Hub lifecycle).
+  const activity = new Activity();
 
   markHubLog(home);
   const plugins = new PluginRegistry(options.home);
@@ -1106,7 +1109,13 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     snoozeUrl: (url, until) => browser.snooze(url, until),
     unsnoozeUrl: (url) => browser.unsnooze(url),
     busy: () => runtime.hasActiveSessions(),
-    quiet: () => runtime.restartBlocker() ?? (conversation.sending() ? 'a message is being sent' : null),
+    pause: () => {
+      const paused = activity.pause();
+      // The families not yet run under `activity`; H1a's later commits remove this.
+      const left = runtime.restartBlocker() ?? (conversation.sending() ? 'a message is being sent' : null);
+
+      return { busy: left === null ? paused.busy : [...paused.busy, left], resume: paused.resume };
+    },
     close: () => {
       clearTimeout(pending);
       pageConsole.close();

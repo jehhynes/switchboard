@@ -19,7 +19,21 @@ import { openStream, tempHome, until } from './helpers.js';
 import { home, running, serve, served, recordOnDisk } from './serveFixtures.js';
 
 describe('serveHub restart onto a new build', () => {
-  const app = (quiet: () => string | null): HubApp => ({ post: {}, snapshot: () => ({}), snoozedUrls: () => [], cards: () => [], snoozeUrl: () => null, unsnoozeUrl: () => null, busy: () => false, quiet, close: () => {} });
+  const app = (quiet: () => string | null): HubApp => ({
+    post: {},
+    snapshot: () => ({}),
+    snoozedUrls: () => [],
+    cards: () => [],
+    snoozeUrl: () => null,
+    unsnoozeUrl: () => null,
+    busy: () => false,
+    pause: () => {
+      const busy = quiet();
+
+      return { busy: busy === null ? [] : [busy], resume: () => {} };
+    },
+    close: () => {},
+  });
 
   it('lets a successor wait for the lock of the hub it takes over from, and take its record once that hub stops', async () => {
     const first = served(await serve());

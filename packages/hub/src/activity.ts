@@ -1,0 +1,55 @@
+/** The refusal of an operation asked for while the hub is paused for a restart; HTTP clients retry it (architecture.md § Hub lifecycle). */
+export const PAUSED = 'Switchboard is restarting onto a new build; try again in a few seconds.';
+
+/** What `Activity.run` rejects with while paused; a `POST` that fails with it is answered 503, as one the restart holds is. */
+export class Paused extends Error {
+  constructor() {
+    super(PAUSED);
+  }
+}
+
+/**
+ * The hub's running operations, each with why it runs, so the quiet restart (PRD R116) can stop admitting new ones and name what still runs
+ * (architecture.md § Hub lifecycle).
+ */
+export class Activity {
+  readonly #running = new Map<object, string>();
+  #pauses = 0;
+
+  /** Runs `work` as an operation named by `reason`; rejects with `Paused`, without running it, while paused. */
+  run<T>(reason: string, work: () => Promise<T>): Promise<T> {
+    if (this.#pauses > 0) {
+      return Promise.reject(new Paused());
+    }
+
+    const key = {};
+    let running: Promise<T>;
+
+    this.#running.set(key, reason);
+
+    try {
+      running = work();
+    } catch (error) {
+      running = Promise.reject(error);
+    }
+
+    return running.finally(() => this.#running.delete(key));
+  }
+
+  /** Stops admitting operations until `resume`, and names those still running, each reason once, oldest first. */
+  pause(): { busy: readonly string[]; resume(): void } {
+    let resumed = false;
+
+    this.#pauses++;
+
+    return {
+      busy: [...new Set(this.#running.values())],
+      resume: () => {
+        if (!resumed) {
+          resumed = true;
+          this.#pauses--;
+        }
+      },
+    };
+  }
+}

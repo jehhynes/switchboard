@@ -1,6 +1,7 @@
 import { request } from 'node:http';
 import { Store } from '@switchboard/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Paused } from '../src/activity.js';
 import { call } from '../src/http.js';
 import { PageAccess } from '../src/page.js';
 import { listenHub } from '../src/server.js';
@@ -171,5 +172,20 @@ describe('listenHub restart support', () => {
     expect((await fetch(`http://127.0.0.1:${server.port}/fast`, { method: 'POST', headers: { Authorization: `Bearer ${server.token}`, 'Content-Type': 'application/json' }, body: '{}' })).headers.get('retry-after')).toBe('2');
     expect(server.inFlight()).toBe(0);
     expect((await call(server.port, 'GET', '/hub', null, 2000))?.status).toBe(200);
+  });
+
+  it('answers a POST whose operation the paused hub refused as it answers a held one, and any other failure 500', async () => {
+    server = await listenHub({ identity, onShutdown: () => {}, post: { '/paused': () => Promise.reject(new Paused()), '/broken': () => Promise.reject(new Error('disk full')) } });
+
+    const paused = await fetch(`http://127.0.0.1:${server.port}/paused`, { method: 'POST', headers: { Authorization: `Bearer ${server.token}`, 'Content-Type': 'application/json' }, body: '{}' });
+
+    expect(paused.status).toBe(503);
+    expect(paused.headers.get('retry-after')).toBe('2');
+    expect(await paused.json()).toEqual({ error: 'Switchboard is restarting onto a new build; try again in a few seconds.' });
+
+    const broken = await call(server.port, 'POST', '/broken', server.token, 5000, {});
+
+    expect(broken?.status).toBe(500);
+    expect(JSON.parse(broken!.body)).toEqual({ error: 'Error: disk full' });
   });
 });

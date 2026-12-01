@@ -28,8 +28,8 @@ export interface RestartDeps {
   build: string;
   /** The installed bundle's build, or null when none is installed. */
   installed(): string | null;
-  /** Why the hub cannot restart now, or null when it is quiet. */
-  quiet(): string | null;
+  /** Stops the hub admitting operations until `resume`, and names what still runs; the hub is quiet when `busy` is empty. */
+  pause(): { busy: readonly string[]; resume(): void };
   /** Starts the hub that takes over; resolves once it is ready, or with why it did not start. */
   successor(): Promise<Successor | { error: string }>;
   /**
@@ -71,7 +71,7 @@ export class HubRestart {
     this.#asked = true;
     this.deps.log('hub: restart asked by hub.js restart', 'debug');
 
-    const waiting = this.#running ? null : this.deps.quiet();
+    const waiting = this.#running ? null : this.#busy();
 
     void this.check();
 
@@ -81,6 +81,15 @@ export class HubRestart {
   /** Whether a restart is due: another build is installed, or one was asked for. */
   #due(installed: string | null): boolean {
     return installed !== null && (this.#asked || (installed !== this.deps.build && installed !== this.#failed));
+  }
+
+  /** What the hub is busy with, from a pause it ends at once, or null when it is quiet. */
+  #busy(): string | null {
+    const paused = this.deps.pause();
+
+    paused.resume();
+
+    return paused.busy.length === 0 ? null : paused.busy.join('; ');
   }
 
   async check(): Promise<void> {
@@ -95,7 +104,7 @@ export class HubRestart {
       return;
     }
 
-    const blocker = this.deps.quiet();
+    const blocker = this.#busy();
 
     if (blocker !== null) {
       if (blocker !== this.#waiting) {
@@ -109,6 +118,7 @@ export class HubRestart {
     this.#running = true;
 
     let handedTo: Successor;
+    let paused: { resume(): void };
 
     try {
       this.deps.log(`hub: restarting from build ${this.deps.build} onto build ${installed} (${this.#asked ? 'asked by hub.js restart' : 'it is installed'})`);
@@ -123,18 +133,21 @@ export class HubRestart {
         return;
       }
 
-      // The successor took a while to load; anything that started meanwhile puts the restart off.
-      const late = this.deps.quiet();
+      // The successor took a while to load; anything that started meanwhile puts the restart off. Otherwise the hub stays paused, so an
+      // operation asked for from here on is refused as the hold refuses a request.
+      const late = this.deps.pause();
 
-      if (late !== null) {
+      if (late.busy.length > 0) {
+        late.resume();
         successor.cancel();
-        this.deps.log(`hub: restart onto build ${installed} waits: ${late}`);
-        this.#waiting = late;
+        this.#waiting = late.busy.join('; ');
+        this.deps.log(`hub: restart onto build ${installed} waits: ${this.#waiting}`);
         return;
       }
 
       this.#handedOver = true;
       handedTo = successor;
+      paused = late;
     } finally {
       this.#running = false;
     }
@@ -143,6 +156,7 @@ export class HubRestart {
 
     // Nothing was handed over: this hub keeps running its own build.
     if (refused !== undefined) {
+      paused.resume();
       this.deps.log(`hub: restart failed: ${refused.error}; this hub keeps running`, 'warn');
       this.#handedOver = false;
       this.#failed = installed;

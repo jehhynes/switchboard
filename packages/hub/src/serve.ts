@@ -1,5 +1,6 @@
 import { logLine } from '@switchboard/core';
 import type { LogLevel } from '@switchboard/core';
+import { PAUSED } from './activity.js';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
@@ -43,8 +44,11 @@ export interface HubApp {
   attachPageUrl?(url: () => Promise<string>): void;
   /** While true, the hub does not exit for lack of clients (PRD R43). */
   busy(): boolean;
-  /** Why the hub cannot restart onto a new build now, or null when it is quiet (architecture.md § Hub lifecycle). */
-  quiet?(): string | null;
+  /**
+   * Stops the app admitting operations until `resume`, and names those still running, for the restart onto a new build (architecture.md § Hub
+   * lifecycle).
+   */
+  pause?(): { busy: readonly string[]; resume(): void };
   /**
    * What the app carries to its successor's app as the hub hands over, written to `hub-handover.json`;
    * it changes nothing (architecture.md § Hub lifecycle).
@@ -302,7 +306,14 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
       : new HubRestart({
           build,
           installed: installedBuild(restartOptions.bundle),
-          quiet: () => (stopping !== undefined ? 'the hub is stopping' : server.inFlight() > 0 ? 'a request is being answered' : (app?.quiet?.() ?? null)),
+          pause: () => {
+            const paused = app?.pause?.() ?? { busy: [], resume: () => {} };
+
+            return {
+              busy: [...(stopping !== undefined ? ['the hub is stopping'] : []), ...(server.inFlight() > 0 ? ['a request is being answered'] : []), ...paused.busy],
+              resume: paused.resume,
+            };
+          },
           successor: () => restartOptions.successor(),
           handOver: async (started) => {
             try {
@@ -313,7 +324,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
             }
 
             app?.handedOver?.();
-            server.hold('Switchboard is restarting onto a new build; try again in a few seconds.');
+            server.hold(PAUSED);
             await stop('restarting onto the installed build', false);
 
             const successor = await waitForHub(home, restartOptions.takeoverWaitMs ?? TAKEOVER_WAIT_MS, (found) => found.token !== record.token);

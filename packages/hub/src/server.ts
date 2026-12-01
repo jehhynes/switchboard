@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core';
 import type { Card, HubIdentity } from '@switchboard/core';
+import { Paused } from './activity.js';
 import { handleSnooze, handleUnsnooze } from './browserSnooze.js';
 import type { SnoozeByUrl, UnsnoozeByUrl } from './browserSnooze.js';
 import { ARTIFACT_CSP, CONSOLE_QUEUE_BYTES, cookieValue, deviceId, deviceLabel, PAGE_COOKIE, PAGE_CSP, pageCookie, pageOrigin, PAIR_CSP, pairHtml, PUBLIC_PAGE_FILES, SIGNED_OUT_HTML } from './page.js';
@@ -214,6 +215,21 @@ function json(response: ServerResponse, status: number, body: unknown): void {
   response.end(JSON.stringify(body));
 }
 
+/** The 503 a client retries, for a `POST` while the hub hands over or stops. */
+function refuseHeld(response: ServerResponse, reason: string): void {
+  response.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': String(RETRY_AFTER_S) });
+  response.end(JSON.stringify({ error: reason }));
+}
+
+/** A `POST` handler's failure: 503, as a held request's, for an operation refused while the hub is paused for a restart; 500 otherwise. */
+function failed(response: ServerResponse, error: unknown): void {
+  if (error instanceof Paused) {
+    refuseHeld(response, error.message);
+  } else {
+    json(response, 500, { error: String(error) });
+  }
+}
+
 /** Whether an `Accept-Encoding` header takes gzip: it names gzip (or x-gzip) without `q=0`. */
 function takesGzip(header: string | undefined): boolean {
   return (header ?? '').split(',').some((item) => {
@@ -265,8 +281,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
 
     if (held !== null) {
       request.resume();
-      response.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': String(RETRY_AFTER_S) });
-      response.end(JSON.stringify({ error: held }));
+      refuseHeld(response, held);
       return true;
     }
 
@@ -941,7 +956,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
 
         handler!(REMOTE_AWARE_COMMANDS.has(command) && body !== null && typeof body === 'object' ? { ...(body as Record<string, unknown>), remote } : body).then(
           (reply) => json(response, reply.status, reply.body),
-          (error: unknown) => json(response, 500, { error: String(error) }),
+          (error: unknown) => failed(response, error),
         );
       },
       (error: Error) => json(response, 400, { error: error.message }),
@@ -1038,7 +1053,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
         (body) =>
           handler(body, { pageUrl: () => pageReady.then(() => `http://127.0.0.1:${pagePort ?? ownPort}/page/`) }).then(
             (reply) => json(response, reply.status, reply.body),
-            (error: unknown) => json(response, 500, { error: String(error) }),
+            (error: unknown) => failed(response, error),
           ),
         (error: Error) => json(response, 400, { error: error.message }),
       );
