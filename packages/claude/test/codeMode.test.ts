@@ -4,6 +4,7 @@ import { delimiter, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PERMISSION_PROMPT, START_PROMPT } from '@switchboard/core';
 import type { Session, StartAction } from '@switchboard/core';
+import { HolderError } from '@switchboard/holder';
 import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
 import {
   CODE_MODE_IDLE_MS,
@@ -534,6 +535,25 @@ describe('CodeModeRunner.start', () => {
     lookup = { holder };
     holder.failSpawn = 'claude could not be started: File not found';
     expect(await runner().start(ACTION)).toEqual({ error: 'claude could not be started: File not found' });
+  });
+
+  it('fails a start the holder refused, but keeps one whose spawn answer was lost unconfirmed, since the process may run', async () => {
+    holder.spawn = () => Promise.reject(new HolderError('A session sb-1 is already held.', true));
+    expect(await runner().start(ACTION)).toEqual({ error: 'A session sb-1 is already held.' });
+
+    holder.spawn = (request) => {
+      holder.entries.push(entry(request.session));
+      return Promise.reject(new HolderError('The connection to the terminal holder closed.'));
+    };
+    expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal holder did not confirm the start: The connection to the terminal holder closed.' });
+  });
+
+  it('keeps a start unconfirmed when its check throws after the spawn', async () => {
+    holder.screens.set('sb-1', { head: '', text: '' });
+    const failing = runner({ sleep: () => Promise.reject(new Error('The timer was cancelled.')) });
+
+    expect(await failing.start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal holder did not confirm the start: The timer was cancelled.' });
+    expect(holder.spawned).toHaveLength(1);
   });
 
   it('names a missing bare executable from the Linux terminal exit', async () => {

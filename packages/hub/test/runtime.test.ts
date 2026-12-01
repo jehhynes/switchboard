@@ -22,7 +22,7 @@ import type { RuntimeDeps } from '../src/runtime.js';
 import { controlsOf, doneSince } from '../src/rows.js';
 import { dockView } from '../src/dock.js';
 import { questionIndex, QUESTIONS_SINCE } from '../src/questions.js';
-import { T0, home, playbook, PLAYBOOKS, config, fail, issue, deferred, setup, appServerRunner, FakeCodex } from './runtimeFixtures.js';
+import { T0, home, playbook, PLAYBOOKS, config, fail, issue, deferred, setup, appServerRunner, fakeRunner, FakeCodex } from './runtimeFixtures.js';
 
 describe('handled assignment reports', () => {
   const url = 'https://github.com/acme/widgets/issues/7';
@@ -376,6 +376,145 @@ describe('Runtime', () => {
     await runtime.settled();
 
     expect(store.workItem(1)).toMatchObject({ status: 'failed', error: 'Workspace not trusted. Run `claude` in D:\\git\\widgets once and accept the trust prompt, then retry.' });
+  });
+
+  it('fails a start whose runner throws, so the session does not stay starting and block a restart', async () => {
+    const codeMode = fakeRunner({ start: () => Promise.reject(new Error('The holder record is unreadable.')) });
+    const { store, source, runtime } = setup(config(), () => T0, { codeMode });
+    source.result = { tickets: [issue('8')] };
+
+    await runtime.pollSource('github');
+    await runtime.settled();
+
+    expect(store.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: 'The session could not start: The holder record is unreadable.' });
+    expect(store.workItem(1)).toMatchObject({ status: 'failed', error: 'The session could not start: The holder record is unreadable.' });
+    expect(runtime.restartBlocker()).toBeNull();
+  });
+
+  it('keeps a start the runner reports unconfirmed starting, and settles it at the next check with the runner', async () => {
+    const reconciled: string[][] = [];
+    const codeMode = fakeRunner({
+      start: async (action) => ({ shortId: 'short', nativeSessionId: action.nativeSessionId!, launchId: action.launchId!, pending: 'The terminal holder did not confirm the start: The connection closed.' }),
+      reconcile: async (sessions) => {
+        reconciled.push(sessions.map((session) => session.id));
+        return sessions.map((session) => ({ sessionId: session.id, failed: 'Switchboard stopped while the session was starting.' }));
+      },
+    });
+    const { store, source, runtime } = setup(config(), () => T0, { codeMode });
+    source.result = { tickets: [issue('8')] };
+
+    await runtime.pollSource('github');
+    await runtime.settled();
+
+    expect(store.session('s1')?.state).toBe('starting');
+    expect(store.workItem(1)).toMatchObject({ status: 'running', error: 'The terminal holder did not confirm the start: The connection closed.' });
+    expect(runtime.restartBlocker()).toBe('a session is starting');
+
+    await runtime.readRoster();
+    await runtime.settled();
+
+    expect(reconciled).toEqual([['s1']]);
+    expect(store.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed' });
+  });
+
+  it('fails a triage whose context read throws, so it does not stay running and block a restart', async () => {
+    const { store, cli, source, runtime } = setup();
+    source.result = { tickets: [issue('7')] };
+    source.context = () => Promise.reject(new Error('socket hang up'));
+
+    await runtime.pollSource('github');
+    await runtime.settled();
+
+    expect(store.triage(1)).toMatchObject({ error: 'Reading #7 failed: socket hang up', context: null });
+    expect(store.triage(1)?.endedAt).not.toBeNull();
+    expect(store.workItem(1)).toMatchObject({ status: 'failed', error: 'Reading #7 failed: socket hang up' });
+    expect(cli.calls.filter((call) => call[1] === '-p')).toEqual([]);
+    expect(runtime.restartBlocker()).toBeNull();
+  });
+
+  it('fails a triage whose classifier throws', async () => {
+    const fake: { exec?: Exec } = {};
+    const { store, cli, source, runtime } = setup(config(), () => T0, undefined, new FakeCodex(), {}, {
+      exec: (file, args, options) => (args[0] === '-p' ? Promise.reject(new Error('spawn EPERM')) : fake.exec!(file, args, options)),
+    });
+    fake.exec = cli.exec;
+    source.result = { tickets: [issue('7')] };
+
+    await runtime.pollSource('github');
+    await runtime.settled();
+
+    expect(store.workItem(1)).toMatchObject({ status: 'failed', error: 'Triage failed: spawn EPERM' });
+    expect(runtime.restartBlocker()).toBeNull();
+  });
+
+  it('fails a triage whose context read outlasts the triage timeout', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const cfg = config();
+      cfg.settings = { ...cfg.settings, triage: { ...cfg.settings.triage, timeoutSeconds: 5 } };
+      const { store, cli, source, runtime } = setup(cfg);
+      source.result = { tickets: [issue('7')] };
+      source.context = () => new Promise(() => {});
+
+      await runtime.pollSource('github');
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(store.workItem(1)?.status).toBe('triaging');
+
+      await vi.advanceTimersByTimeAsync(1);
+      await runtime.settled();
+
+      expect(store.workItem(1)).toMatchObject({ status: 'failed', error: 'The github source did not return #7 within 5 seconds.' });
+      expect(cli.calls.filter((call) => call[1] === '-p')).toEqual([]);
+      expect(runtime.restartBlocker()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves a triage the hub stopped during its context read to run again, not failed', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { store, source, runtime } = setup();
+      source.result = { tickets: [issue('7')] };
+      source.context = () => new Promise(() => {});
+
+      await runtime.pollSource('github');
+      runtime.stop();
+      await vi.advanceTimersByTimeAsync(180_000);
+      await runtime.settled();
+
+      expect(store.workItem(1)?.status).toBe('triaging');
+      expect(store.triage(1)).toMatchObject({ endedAt: null, error: null });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives the classifier only the triage time the context read left, and fails a triage the read used up', async () => {
+    let now = T0;
+    const timeouts: number[] = [];
+    const cfg = config();
+    cfg.settings = { ...cfg.settings, triage: { ...cfg.settings.triage, concurrency: 1, timeoutSeconds: 180 } };
+    const fake: { exec?: Exec } = {};
+    const { store, cli, source, runtime } = setup(cfg, () => now, undefined, new FakeCodex(), {}, {
+      exec: (file, args, options) => {
+        if (args[0] === '-p') timeouts.push(options.timeoutMs ?? 0);
+        return fake.exec!(file, args, options);
+      },
+    });
+    fake.exec = cli.exec;
+    source.result = { tickets: [issue('7'), issue('8')] };
+    source.context = async (ticket) => {
+      now += ticket.sourceKey === '7' ? 60_000 : 180_000;
+      return { context: `Issue ${ticket.sourceKey} text` };
+    };
+
+    await runtime.pollSource('github');
+    await runtime.settled();
+
+    expect(timeouts).toEqual([120_000]);
+    expect(store.triage(1)).toMatchObject({ playbook: 'dev:develop', error: null });
+    expect(store.workItem(2)).toMatchObject({ status: 'failed', error: 'Triage did not finish within 180 seconds: reading #8 took all of it.' });
   });
 
   it('observes markers and the roster, keeps a held session after its turn, and ends sessions that leave the roster', async () => {

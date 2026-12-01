@@ -3,7 +3,7 @@ import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, re
 import { isAbsolute, join } from 'node:path';
 import { ARTIFACTS_ENV, artifactsDir, PERMISSION_MODES, START_PROMPT } from '@switchboard/core';
 import type { LiveState, StopReason, MarkerReading, ObservedFork, ObservedSession, PermissionMode, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult } from '@switchboard/core';
-import { killTree, processTable } from '@switchboard/holder';
+import { HolderError, killTree, processTable } from '@switchboard/holder';
 import type { ProcessRow, SessionEntry, SpawnRequest } from '@switchboard/holder';
 import { executableDirOnPath } from '@switchboard/core';
 import { markerState } from './hooks.js';
@@ -508,12 +508,14 @@ export class CodeModeRunner implements SessionRunner {
     const codeMode = action.withoutCodeMode !== true;
     const args = codeModeStartArgs(action, nativeSessionId, codeMode);
     const spawned = await this.spawn(action.sessionId, `${action.name} ${nativeSessionId}`, args, action.cwd, launchId, artifactsDir(action.cwd, action.workItemId), codeMode);
+    // The process may run, so the start stays unconfirmed until the hub's next check with the holder (reconcile).
+    const unconfirmed = (why: string): StartResult => ({ shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, pending: `The terminal holder did not confirm the start: ${why}` });
 
     if ('error' in spawned) {
-      return spawned;
+      return spawned.mayRun === true ? unconfirmed(spawned.error) : { error: spawned.error };
     }
 
-    return this.check(spawned.holder, action.sessionId, nativeSessionId, launchId, this.deps.now(), codeMode);
+    return this.check(spawned.holder, action.sessionId, nativeSessionId, launchId, this.deps.now(), codeMode).catch((error: unknown) => unconfirmed((error as Error).message));
   }
 
   newLaunchId(): string {
@@ -551,7 +553,8 @@ export class CodeModeRunner implements SessionRunner {
     return 'error' in spawned ? spawned : { launchId };
   }
 
-  private async spawn(session: string, label: string, args: string[], cwd: string, launchId: string, artifacts: string, codeMode = true): Promise<{ holder: HolderAccess } | { error: string }> {
+  /** `mayRun`: the spawn failed without the holder refusing it, as when its answer was lost, so the process may run. */
+  private async spawn(session: string, label: string, args: string[], cwd: string, launchId: string, artifacts: string, codeMode = true): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true }> {
     const found = await this.deps.holder(true);
 
     if (!('holder' in found)) {
@@ -570,7 +573,7 @@ export class CodeModeRunner implements SessionRunner {
     try {
       await found.holder.spawn({ session, label, file, args, cwd, env: codeModeEnvironment(this.deps.environment ?? process.env, launchId, claudePath, artifacts, codeMode), cols: COLS, rows: ROWS });
     } catch (error) {
-      return { error: (error as Error).message };
+      return { error: (error as Error).message, ...(error instanceof HolderError && !error.refused ? { mayRun: true as const } : {}) };
     }
 
     return found;

@@ -44,7 +44,10 @@ export type Reconciled =
 
 /** Starts, observes and stops the sessions of one agent provider (architecture.md § Components). */
 export interface SessionRunner {
-  /** Starts a session and resolves once it runs. */
+  /**
+   * Starts a session and resolves once it runs. A start that may have run without confirmation, such as one whose request's answer was lost,
+   * resolves `pending` and never an error, so it is not retried while it may run; the hub fails a start that throws.
+   */
   start(action: StartAction): Promise<StartResult>;
   /**
    * Liveness and state of the given started sessions; a session left out has ended. `forks` holds live forks that may replace a session

@@ -8,7 +8,7 @@ import { basename, dirname, join } from 'node:path';
 import { classify, ClaudeRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, conversationRules, HOOKS_REQUIRED, markerPass, pruneMarkers, readRoster, readTranscriptLaunch, readTranscriptLimit } from '@switchboard/claude';
 import { classifyCodex, CodexRunner, AppServer, AppServerRunner } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
-import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, PolledTicket, Provider, PullRequestStatus, WorkItemStatus, Session, SessionRunner, Source, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
+import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, PolledTicket, Provider, PullRequestStatus, WorkItemStatus, Session, SessionRunner, Source, StartResult, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
 import { CONTINUE_TEXT, givesUp, waitsOnLimit } from '@switchboard/core';
 import { activeSession, ADHOC_SOURCE, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, PROVIDERS, recordRefusal, homeRepo, repoOf, resumesHeld, sessionName, ticketRoot, sessionContract, switchboardHome, triageModel } from '@switchboard/core';
 import { noKind } from './config.js';
@@ -2780,7 +2780,20 @@ export class Runtime {
           return;
         }
 
-        const context = await source.context(action.ticket);
+        // The triage timeout covers the context read as well as the classifier.
+        const limitMs = action.timeoutSeconds * 1000;
+        const startedAt = this.deps.now();
+        const context = await withDeadline(
+          () => source.context(action.ticket),
+          limitMs,
+          { error: `The ${action.ticket.source} source did not return ${action.ticket.ref} within ${action.timeoutSeconds} seconds.` },
+          (error) => ({ error: `Reading ${action.ticket.ref} failed: ${messageOf(error)}` }),
+        );
+
+        // A triage the hub's stop interrupted is not a failure: it runs again when the hub starts.
+        if (this.stopped) {
+          return;
+        }
 
         if ('error' in context) {
           this.send({ type: 'triage-failed', triageId: action.triageId, error: context.error, context: null });
@@ -2799,6 +2812,7 @@ export class Runtime {
           this.triageModelWarned.add(`${provider} ${action.model}`);
           this.deps.log(`triage: the model ${action.model} is not a ${PROVIDER_NAMES[provider]} model, so triage uses ${PROVIDER_NAMES[provider]}'s default. Change Settings › Triage › Model.`, 'warn');
         }
+        const leftMs = limitMs - (this.deps.now() - startedAt);
         const input = {
           systemPrompt: action.systemPrompt,
           choices: action.choices,
@@ -2806,17 +2820,20 @@ export class Runtime {
           focusIds: (context.anchors ?? []).map((anchor) => anchor.id),
           context: text,
           model,
-          timeoutSeconds: action.timeoutSeconds,
+          timeoutSeconds: Math.ceil(leftMs / 1000),
           cwd: this.home,
         };
-        const result = provider === 'codex'
-          ? await classifyCodex({
-              ...input,
-              codexPath: this.config.settings.sessions.codexPath,
-              env: this.deps.codex?.env ?? {},
-              configPath: join(this.deps.codex?.home ?? join(this.deps.home, '.codex'), 'config.toml'),
-            }, this.deps.exec)
-          : await classify({ ...input, claudePath: this.config.settings.sessions.claudePath, settingsPath: this.deps.claudeSettings }, this.deps.exec);
+        const classified = leftMs <= 0
+          ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds: reading ${action.ticket.ref} took all of it.` })
+          : provider === 'codex'
+            ? classifyCodex({
+                ...input,
+                codexPath: this.config.settings.sessions.codexPath,
+                env: this.deps.codex?.env ?? {},
+                configPath: join(this.deps.codex?.home ?? join(this.deps.home, '.codex'), 'config.toml'),
+              }, this.deps.exec)
+            : classify({ ...input, claudePath: this.config.settings.sessions.claudePath, settingsPath: this.deps.claudeSettings }, this.deps.exec);
+        const result = await classified.catch((error: unknown) => ({ error: `Triage failed: ${messageOf(error)}` }));
 
 
         this.send(
@@ -2846,7 +2863,15 @@ export class Runtime {
         }
 
         const runner = this.runners[runnerKey(action)];
-        const result = await runner.start(action);
+        // A start that may have run resolves `pending` (SessionRunner.start), so a throw fails the start.
+        let result: StartResult;
+
+        try {
+          result = await runner.start(action);
+        } catch (error) {
+          result = { error: `The session could not start: ${messageOf(error)}` };
+        }
+
         if (!('error' in result) && result.pending !== undefined && this.deps.store.session(action.sessionId) !== null) {
           this.unreconciled.add(action.sessionId);
           this.deps.store.updateWorkItem(action.workItemId, { error: result.pending });
@@ -2954,6 +2979,27 @@ export class Runtime {
 /** Claude's project directory name for a working directory, ignoring case. */
 function projectOf(cwd: string): string {
   return cwd.replace(/[^A-Za-z0-9]/g, '-').toLowerCase();
+}
+
+/** What `work` resolves, `failed` of what it throws, or `late` once `ms` pass first; the work itself goes on, and its late result is dropped. */
+function withDeadline<T, L>(work: () => Promise<T>, ms: number, late: L, failed: (error: unknown) => L): Promise<T | L> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(late), ms).unref();
+    const settle = (value: T | L) => {
+      clearTimeout(timer);
+      resolve(value);
+    };
+
+    try {
+      work().then(settle, (error: unknown) => settle(failed(error)));
+    } catch (error) {
+      settle(failed(error));
+    }
+  });
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /**
