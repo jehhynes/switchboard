@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
-import { IframeRules, iframePage, iframeRule, iframePageRule, iframeTab, iframeEnabled, iframeWorkerRule, IFRAME_LEASE_MS } from '../src/iframe.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HUB_CHECK_MS, IframeRules, iframePage, iframeRule, iframePageRule, iframeTab, iframeEnabled, iframeWorkerRule, IFRAME_LEASE_MS } from '../src/iframe.js';
 import type { IframeLease, IframeRule, IframeSender } from '../src/iframe.js';
 
 const sender: IframeSender = { origin: 'https://pc.tail.ts.net', url: 'https://pc.tail.ts.net/page/', frameId: 1, tab: { id: 7 } };
@@ -14,13 +14,23 @@ function rig(remote: string | null = 'https://pc.tail.ts.net') {
     leases: {} as Record<string, IframeLease>,
     rules: [] as IframeRule[],
     checks: [] as string[],
+    // While set, each hub check waits until the test answers it from `answers`.
+    hang: false,
+    answers: [] as Array<(enabled: boolean) => void>,
+    // While set, each tab lookup waits until the test releases it from `lookups`.
+    holdTab: false,
+    lookups: [] as Array<() => void>,
   };
   const rules = new IframeRules({
     origin: remote,
     now: () => state.now,
-    tab: async () => state.url,
+    tab: async () => {
+      if (state.holdTab) await new Promise<void>((release) => state.lookups.push(release));
+      return state.url;
+    },
     enabled: async (origin) => {
       state.checks.push(origin);
+      if (state.hang) return new Promise<boolean>((answer) => state.answers.push(answer));
       if (state.fail) throw new Error('offline');
       return state.enabled;
     },
@@ -205,6 +215,186 @@ describe('iframe header exceptions', () => {
     r.state.fail = true;
     expect(await r.enable()).toHaveProperty('error');
     expect(r.state.rules).toEqual([]);
+  });
+});
+
+describe('iframe hub checks', () => {
+  afterEach(() => vi.useRealTimers());
+  it('closes and expires exceptions while a hub check is unanswered, and refuses an enable whose check misses its deadline', async () => {
+    vi.useFakeTimers();
+    const r = rig();
+    await r.enable({ ...sender, tab: { id: 8 } });
+    expect(r.state.rules).toHaveLength(2);
+    r.state.hang = true;
+    const enabling = r.enable();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(r.state.answers).toHaveLength(1);
+    r.state.hang = false;
+    // Closing a tab and expiring a lease do not wait for the unanswered check.
+    await r.rules.remove(8);
+    expect(r.state.rules).toEqual([]);
+    await r.enable({ ...sender, tab: { id: 8 } });
+    r.state.now += IFRAME_LEASE_MS;
+    await r.rules.sweep();
+    expect(r.state.rules).toEqual([]);
+    expect(r.state.leases).toEqual({});
+    await vi.advanceTimersByTimeAsync(HUB_CHECK_MS);
+    expect(await enabling).toHaveProperty('error');
+    expect(r.state.rules).toEqual([]);
+    expect(r.state.leases).toEqual({});
+  });
+  it('expires one lease while another lease waits on its check, then removes the unanswered one at the deadline', async () => {
+    vi.useFakeTimers();
+    const r = rig();
+    await r.enable();
+    await r.enable({ ...sender, tab: { id: 8 } });
+    r.state.leases['8']!.until = r.state.now;
+    r.state.hang = true;
+    const sweeping = r.rules.sweep();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(r.state.checks.at(-1)).toBe('https://pc.tail.ts.net');
+    expect(Object.keys(r.state.leases)).toEqual(['7']);
+    expect(r.state.rules.map((rule) => rule.id)).toEqual([1, 2]);
+    await vi.advanceTimersByTimeAsync(HUB_CHECK_MS);
+    await sweeping;
+    expect(r.state.rules).toEqual([]);
+    expect(r.state.leases).toEqual({});
+  });
+  it('keeps a lease renewed after a sweep began its check, when that check later refuses', async () => {
+    const r = rig();
+    await r.enable();
+    r.state.hang = true;
+    const sweeping = r.rules.sweep();
+    await vi.waitFor(() => expect(r.state.answers).toHaveLength(1));
+    // The clock does not move, so the renewed lease looks the same as the one the sweep checked.
+    const renewing = r.enable();
+    await vi.waitFor(() => expect(r.state.answers).toHaveLength(2));
+    r.state.answers[1]!(true);
+    expect(await renewing).toEqual({ ok: true });
+    r.state.answers[0]!(false);
+    await sweeping;
+    expect(r.state.leases['7']?.until).toBe(1000 + IFRAME_LEASE_MS);
+    expect(r.state.rules).toHaveLength(2);
+  });
+  it('keeps a lease an enable renewed when the enable began while the sweep was reading its leases', async () => {
+    const r = rig();
+    await r.enable();
+    r.state.holdTab = true;
+    const sweeping = r.rules.sweep();
+    await vi.waitFor(() => expect(r.state.lookups).toHaveLength(1));
+    const renewing = r.enable();
+    await vi.waitFor(() => expect(r.state.lookups).toHaveLength(2));
+    r.state.holdTab = false;
+    r.state.hang = true;
+    r.state.lookups[1]!();
+    await vi.waitFor(() => expect(r.state.answers).toHaveLength(1));
+    r.state.answers[0]!(true);
+    r.state.lookups[0]!();
+    await vi.waitFor(() => expect(r.state.answers).toHaveLength(2));
+    expect(await renewing).toEqual({ ok: true });
+    r.state.answers[1]!(false);
+    await sweeping;
+    expect(r.state.rules).toHaveLength(2);
+    expect(Object.keys(r.state.leases)).toEqual(['7']);
+  });
+  it('removes a lease its sweep check refused although an enable that installed nothing came during the check', async () => {
+    const r = rig();
+    await r.enable();
+    r.state.hang = true;
+    const sweeping = r.rules.sweep();
+    await vi.waitFor(() => expect(r.state.answers).toHaveLength(1));
+    const invalid = r.rules.external({ type: 'iframe-enable', urls: ['javascript:alert(1)'] }, sender);
+    await vi.waitFor(() => expect(r.state.answers).toHaveLength(2));
+    r.state.answers[1]!(true);
+    expect(await invalid).toEqual({ error: 'Invalid website tabs.' });
+    r.state.answers[0]!(false);
+    await sweeping;
+    expect(r.state.rules).toEqual([]);
+    expect(r.state.leases).toEqual({});
+  });
+  it('refuses an enable when the host tab becomes the ordinary page during its check', async () => {
+    const r = rig();
+    r.state.hang = true;
+    const enabling = r.enable();
+    await vi.waitFor(() => expect(r.state.answers).toHaveLength(1));
+    r.state.url = 'https://pc.tail.ts.net/page/';
+    r.state.answers[0]!(true);
+    expect(await enabling).toEqual({ error: 'The Switchboard tab navigated away.' });
+    expect(r.state.rules).toEqual([]);
+    expect(r.state.leases).toEqual({});
+  });
+  it('removes an existing exception when its renewal check fails or misses its deadline', async () => {
+    vi.useFakeTimers();
+    const r = rig();
+    await r.enable();
+    r.state.fail = true;
+    expect(await r.enable()).toEqual({ error: 'Switchboard did not answer. Check that the hub is running, then retry.' });
+    expect(r.state.rules).toEqual([]);
+    expect(r.state.leases).toEqual({});
+    r.state.fail = false;
+    await r.enable();
+    expect(r.state.rules).toHaveLength(2);
+    r.state.hang = true;
+    const renewing = r.enable();
+    await vi.advanceTimersByTimeAsync(HUB_CHECK_MS);
+    expect(await renewing).toHaveProperty('error');
+    expect(r.state.rules).toEqual([]);
+    expect(r.state.leases).toEqual({});
+  });
+  it('lets a later enable win over an earlier disable still reading its tab', async () => {
+    const r = rig();
+    r.state.holdTab = true;
+    const disabling = r.rules.external({ type: 'iframe-disable' }, sender);
+    await vi.waitFor(() => expect(r.state.lookups).toHaveLength(1));
+    r.state.holdTab = false;
+    expect(await r.enable()).toEqual({ ok: true });
+    r.state.lookups[0]!();
+    expect(await disabling).toEqual({ ok: true });
+    expect(r.state.rules).toHaveLength(2);
+    expect(Object.keys(r.state.leases)).toEqual(['7']);
+  });
+  it('removes an exception that an enable installs after a disable arrived during its install', async () => {
+    const r = rig();
+    r.state.hang = true;
+    const enabling = r.enable();
+    await vi.waitFor(() => expect(r.state.answers).toHaveLength(1));
+    r.state.holdTab = true;
+    r.state.answers[0]!(true);
+    await vi.waitFor(() => expect(r.state.lookups).toHaveLength(1));
+    const disabling = r.rules.external({ type: 'iframe-disable' }, sender);
+    await vi.waitFor(() => expect(r.state.lookups).toHaveLength(2));
+    r.state.holdTab = false;
+    r.state.lookups[0]!();
+    r.state.lookups[1]!();
+    expect(await enabling).toEqual({ ok: true });
+    expect(await disabling).toEqual({ ok: true });
+    expect(r.state.rules).toEqual([]);
+    expect(r.state.leases).toEqual({});
+  });
+  it('keeps an exception a later enable installed when an earlier launch check refuses', async () => {
+    const r = rig();
+    r.state.hang = true;
+    const launching = r.rules.external({ type: 'iframe-launch' }, sender);
+    await vi.waitFor(() => expect(r.state.answers).toHaveLength(1));
+    const enabling = r.enable();
+    await vi.waitFor(() => expect(r.state.answers).toHaveLength(2));
+    r.state.answers[1]!(true);
+    expect(await enabling).toEqual({ ok: true });
+    r.state.answers[0]!(false);
+    expect(await launching).toHaveProperty('error');
+    expect(r.state.rules).toHaveLength(2);
+    expect(Object.keys(r.state.leases)).toEqual(['7']);
+  });
+  it('does not install an enable whose check answers after a later disable', async () => {
+    const r = rig();
+    r.state.hang = true;
+    const enabling = r.enable();
+    await vi.waitFor(() => expect(r.state.answers).toHaveLength(1));
+    expect(await r.rules.external({ type: 'iframe-disable' }, sender)).toEqual({ ok: true });
+    r.state.answers[0]!(true);
+    expect(await enabling).toHaveProperty('error');
+    expect(r.state.rules).toEqual([]);
+    expect(r.state.leases).toEqual({});
   });
 });
 

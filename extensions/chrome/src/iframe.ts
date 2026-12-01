@@ -110,6 +110,8 @@ export interface IframeRulesDeps {
   update(removeRuleIds: number[], addRules: IframeRule[]): Promise<void>;
 }
 export const IFRAME_LEASE_MS = 90_000;
+/** The deadline for each hub check of the setting and sign-in. */
+export const HUB_CHECK_MS = 5_000;
 
 export function iframeRule(tabId: number, host: string, id: number): IframeRule {
   const hostname = new URL(`http://${host}`).hostname;
@@ -178,67 +180,103 @@ export function iframePage(url: string | undefined, remote: string | null): stri
   }
 }
 
-/** All rule and lease changes are serialized, including navigation and sign-out cleanup. */
+/**
+ * All rule and lease changes are serialized, including navigation and sign-out cleanup. Hub checks run outside that queue with a deadline, so
+ * closing, navigation and expiry never wait on the hub; the queue rechecks the tab and the lease after the wait.
+ */
 export class IframeRules {
   #queue: Promise<unknown> = Promise.resolve();
+  /** Per tab, the latest enable; a disable or closure clears it, and an enable installs only while it is still the latest. */
+  #enabling = new Map<number, object>();
+  /**
+   * Per tab, the identity of the lease the last enable installed. A removal that decided on an older view, after a hub check or a tab lookup,
+   * removes the lease only while it is still that one.
+   */
+  #installed = new Map<number, object>();
   constructor(private readonly deps: IframeRulesDeps) {}
   #run<T>(run: () => Promise<T>): Promise<T> {
     const next = this.#queue.then(run);
     this.#queue = next.catch(() => undefined);
     return next;
   }
+  /** Rejects when the hub does not answer within HUB_CHECK_MS. */
+  async #enabled(origin: string): Promise<boolean> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        this.deps.enabled(origin),
+        new Promise<never>((_, fail) => { timer = setTimeout(() => fail(new Error('The hub did not answer.')), HUB_CHECK_MS); }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   external(message: unknown, sender: IframeSender): Promise<{ ok?: true; error?: string }> {
-    return this.#run(async () => {
-      const type = (message as { type?: unknown } | null)?.type;
-      const id = sender.tab?.id;
-      const origin = iframePage(sender.url, this.deps.origin);
-      if ((type !== 'iframe-enable' && type !== 'iframe-disable' && type !== 'iframe-launch' && type !== 'iframe-check') || !Number.isInteger(id) || id! < 0 || origin === null || origin !== sender.origin) {
-        return { error: 'Only the Switchboard page can enable the iframe experiment.' };
-      }
+    const type = (message as { type?: unknown } | null)?.type;
+    const id = sender.tab?.id;
+    const origin = iframePage(sender.url, this.deps.origin);
+    if ((type !== 'iframe-enable' && type !== 'iframe-disable' && type !== 'iframe-launch' && type !== 'iframe-check') || !Number.isInteger(id) || id! < 0 || origin === null || origin !== sender.origin) {
+      return Promise.resolve({ error: 'Only the Switchboard page can enable the iframe experiment.' });
+    }
+    const enable = {};
+    if (type === 'iframe-enable') this.#enabling.set(id!, enable);
+    if (type === 'iframe-disable') this.#enabling.delete(id!);
+    const lease = this.#installed.get(id!);
+    const replaced = (): boolean => this.#installed.get(id!) !== lease;
+    return (async () => {
       const tab = iframeTab(await this.deps.tab(id!), this.deps.origin);
       if (tab?.origin !== origin || (tab.hosted ? !(typeof sender.frameId === 'number' && sender.frameId > 0) : sender.frameId !== 0))
         return { error: 'Not in the Switchboard tab.' };
       if (type === 'iframe-disable') {
-        await this.#remove(id!);
+        // A newer enable sets #enabling again and decides; an enable already past its guard is removed here after it installs.
+        await this.#run(async () => { if (!this.#enabling.has(id!)) await this.#remove(id!); });
         return { ok: true as const };
       }
-      if (!(await this.deps.enabled(origin))) {
-        await this.#remove(id!);
-        return { error: 'The iframe experiment is off or this browser is signed out of Switchboard.' };
-      }
-      // The page may navigate while its sign-in is checked.
-      if (iframeTab(await this.deps.tab(id!), this.deps.origin)?.origin !== origin) {
-        await this.#remove(id!);
-        return { error: 'The Switchboard tab navigated away.' };
-      }
-      const leases = await this.deps.leases();
-      if (type === 'iframe-launch' || type === 'iframe-check') return { ok: true as const };
-      if (!tab.hosted) { await this.#remove(id!); return { ok: true as const }; }
-      const urls = (message as { urls?: unknown }).urls;
-      if (!Array.isArray(urls) || !urls.every((url) => frameUrl(url, origin))) return { error: 'Invalid website tabs.' };
-      const hosts = [...new Set((urls as string[]).map((url) => new URL(url).host))];
-      // Browser tab IDs can approach the signed 32-bit limit; allocate independent rule IDs.
-      const previous: number[] = leases[String(id)]?.rules ?? [];
-      const used = new Set((await this.deps.rules()).map((rule) => rule.id).filter((ruleId) => !previous.includes(ruleId)));
-      const ids: number[] = [];
-      const workers = hosts.filter((host) => IFRAME_WORKER_HOSTS.includes(host));
-      for (let i = 0, next = 1; i <= hosts.length + workers.length; i++) { while (used.has(next)) next++; ids.push(next); used.add(next++); }
-      await this.deps.update(previous, [
-        ...hosts.map((host, i) => iframeRule(id!, host, ids[i]!)),
-        ...workers.map((host, i) => iframeWorkerRule(host, ids[hosts.length + i]!)),
-        iframePageRule(id!, origin, ids[hosts.length + workers.length]!),
-      ]);
-      leases[String(id)] = { origin, until: this.deps.now() + IFRAME_LEASE_MS, rules: ids };
-      try {
-        await this.deps.save(leases);
-      } catch (error) {
-        await this.deps.update(ids, []);
-        throw error;
-      }
-      return { ok: true as const };
-    }).catch(() => ({ error: 'Could not install iframe rules. Use Chrome/Edge 145 or later and reload the experimental extension.' }));
+      const enabled = await this.#enabled(origin).catch(() => undefined);
+      return this.#run(async () => {
+        if (type === 'iframe-enable' && this.#enabling.get(id!) !== enable) return { error: 'A later request replaced this one.' };
+        const stale = replaced();
+        const refuse = async (error: string) => {
+          if (!stale) await this.#remove(id!);
+          return { error };
+        };
+        if (enabled === undefined) return refuse('Switchboard did not answer. Check that the hub is running, then retry.');
+        if (!enabled) return refuse('The iframe experiment is off or this browser is signed out of Switchboard.');
+        // The page may navigate while its sign-in is checked.
+        const current = iframeTab(await this.deps.tab(id!), this.deps.origin);
+        if (current?.origin !== origin || current.hosted !== tab.hosted) return refuse('The Switchboard tab navigated away.');
+        const leases = await this.deps.leases();
+        if (type === 'iframe-launch' || type === 'iframe-check') return { ok: true as const };
+        if (!tab.hosted) { await this.#remove(id!); return { ok: true as const }; }
+        const urls = (message as { urls?: unknown }).urls;
+        if (!Array.isArray(urls) || !urls.every((url) => frameUrl(url, origin))) return { error: 'Invalid website tabs.' };
+        const hosts = [...new Set((urls as string[]).map((url) => new URL(url).host))];
+        // Browser tab IDs can approach the signed 32-bit limit; allocate independent rule IDs.
+        const previous: number[] = leases[String(id)]?.rules ?? [];
+        const used = new Set((await this.deps.rules()).map((rule) => rule.id).filter((ruleId) => !previous.includes(ruleId)));
+        const ids: number[] = [];
+        const workers = hosts.filter((host) => IFRAME_WORKER_HOSTS.includes(host));
+        for (let i = 0, next = 1; i <= hosts.length + workers.length; i++) { while (used.has(next)) next++; ids.push(next); used.add(next++); }
+        await this.deps.update(previous, [
+          ...hosts.map((host, i) => iframeRule(id!, host, ids[i]!)),
+          ...workers.map((host, i) => iframeWorkerRule(host, ids[hosts.length + i]!)),
+          iframePageRule(id!, origin, ids[hosts.length + workers.length]!),
+        ]);
+        leases[String(id)] = { origin, until: this.deps.now() + IFRAME_LEASE_MS, rules: ids };
+        try {
+          await this.deps.save(leases);
+        } catch (error) {
+          await this.deps.update(ids, []);
+          throw error;
+        }
+        this.#installed.set(id!, enable);
+        return { ok: true as const };
+      });
+    })().catch(() => ({ error: 'Could not install iframe rules. Use Chrome/Edge 145 or later and reload the experimental extension.' }));
   }
+  /** For a closed tab: its pending enable installs nothing. */
   remove(id: number): Promise<void> {
+    this.#enabling.delete(id);
     return this.#run(() => this.#remove(id));
   }
   navigated(id: number): Promise<void> {
@@ -252,10 +290,14 @@ export class IframeRules {
     await this.deps.update(leases[String(id)]?.rules ?? [], []);
     delete leases[String(id)];
     await this.deps.save(leases);
+    this.#installed.delete(id);
   }
-  /** Rechecks sign-in and setting, and removes rules whose page stopped renewing its lease. */
-  sweep(): Promise<void> {
-    return this.#run(async () => {
+  /**
+   * Removes expired, closed, navigated and incomplete leases and orphaned rules at once, then rechecks sign-in and setting for the rest outside
+   * the queue and removes each lease whose check fails, unless an enable replaced it during the check.
+   */
+  async sweep(): Promise<void> {
+    const checked = await this.#run(async () => {
       const leases = await this.deps.leases();
       const keepIds = new Set<number>();
       const rules = await this.deps.rules();
@@ -267,16 +309,21 @@ export class IframeRules {
           keep =
             Number.isSafeInteger(id) && id >= 0 && lease.rules !== undefined && lease.rules.length > 0 && lease.rules.every((ruleId) => rules.some((rule) => rule.id === ruleId)) &&
             lease.until > this.deps.now() &&
-            tab?.hosted === true && tab.origin === lease.origin &&
-            (await this.deps.enabled(lease.origin));
+            tab?.hosted === true && tab.origin === lease.origin;
         } catch {
           /* A failed check removes the exception. */
         }
         if (keep) for (const ruleId of lease.rules!) keepIds.add(ruleId);
-        else delete leases[key];
+        else { delete leases[key]; this.#installed.delete(id); }
       }
       await this.deps.update(rules.filter((rule) => !keepIds.has(rule.id)).map((rule) => rule.id), []);
       await this.deps.save(leases);
+      return Object.entries(leases).map(([key, lease]) => ({ id: Number(key), origin: lease.origin, installed: this.#installed.get(Number(key)) }));
+    });
+    const refused = (await Promise.all(checked.map(async (one) => (await this.#enabled(one.origin).catch(() => false)) ? [] : [one]))).flat();
+    if (refused.length === 0) return;
+    await this.#run(async () => {
+      for (const { id, installed } of refused) if (this.#installed.get(id) === installed) await this.#remove(id);
     });
   }
 }
