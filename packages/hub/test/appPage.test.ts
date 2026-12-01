@@ -17,6 +17,7 @@ import type { HubApp } from '../src/serve.js';
 import type { RuntimeDeps } from '../src/runtime.js';
 import { routeOf, temp, closers, noCli, fakeCodex, writeSettings, start } from './appFixtures.js';
 import { FOLDERS, NEW_SESSION } from '@switchboard/core/newSessionRoutes';
+import { SELECT } from '@switchboard/core/selectionRoutes';
 import { DONE_SEARCH } from '@switchboard/protocol/listHeaderRoutes';
 
 /** The needs-you alerts the hub shows as system notifications; no test shows a real one. */
@@ -105,7 +106,7 @@ describe('createHubApp', () => {
 
     writer.updateSession(first.id, { state: 'idle' });
 
-    const scopeGen = (await app.post['/v1/conversation/select']!({ window: page, opId: 's', workItemId: 1 })).body as { scopeGen: number };
+    const scopeGen = (await routeOf(app, SELECT.path)({ window: page, opId: 's', workItemId: 1 })).body as { scopeGen: number };
     expect(await app.post['/v1/conversation/page-conversation']!({ window: page, scopeGen: scopeGen.scopeGen, opId: 'u', text: 'Start over', provider: 'gemini' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
     const made = await app.post['/v1/conversation/page-conversation']!({ window: page, scopeGen: scopeGen.scopeGen, opId: 'n', text: 'Start over', provider: 'codex' });
 
@@ -143,7 +144,7 @@ describe('createHubApp', () => {
     expect(await app.post['/v1/conversation/pool-action']!({ window: page, opId: 'o4', ticketId: 99, label: 'Start' })).toEqual({ status: 409, body: { error: 'The ticket is no longer in the pool.' } });
 
     // Open in VS Code runs on the page's selected work item; an ad-hoc work item with no session has no window to open.
-    expect(await app.post['/v1/conversation/select']!({ window: page, opId: 'o5', workItemId: 1 })).toMatchObject({ status: 200 });
+    expect(await routeOf(app, SELECT.path)({ window: page, opId: 'o5', workItemId: 1 })).toMatchObject({ status: 200 });
     expect(await app.post['/v1/conversation/row-command']!({ window: page, scopeGen: 1, opId: 'o6', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.' } });
     expect(opened).toHaveLength(1);
   });
@@ -189,7 +190,7 @@ describe('createHubApp', () => {
     await app.activity.settled();
 
     const page = app.page!.opened();
-    const selected = await app.post['/v1/conversation/select']!({ window: page, opId: 's1', workItemId: 1 });
+    const selected = await routeOf(app, SELECT.path)({ window: page, opId: 's1', workItemId: 1 });
     const scopeGen = (selected.body as { scopeGen: number }).scopeGen;
 
     expect(await app.post['/v1/conversation/row-command']!({ window: page, scopeGen, opId: 'c1', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 200, body: { done: true } });
@@ -297,7 +298,7 @@ describe('createHubApp', () => {
     const page = app.page!.opened();
     let tries = 0;
     const run = async (workItemId: number) => {
-      const selected = await app.post['/v1/conversation/select']!({ window: page, opId: `s${++tries}`, workItemId });
+      const selected = await routeOf(app, SELECT.path)({ window: page, opId: `s${++tries}`, workItemId });
 
       return app.post['/v1/conversation/row-command']!({ window: page, scopeGen: (selected.body as { scopeGen: number }).scopeGen, opId: `c${tries}`, workItemId, label: 'Open in VS Code' });
     };

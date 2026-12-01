@@ -453,6 +453,42 @@ describe("the page's History tab in use", () => {
     page.close();
   });
 
+  it('keeps the History it shows and says the read failed when the hub answers in a form the page does not read', async () => {
+    vi.useFakeTimers();
+    answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
+    const { page, source } = start();
+
+    hello(source);
+    openTab();
+    await flush();
+    expect(root.querySelector('.history-view h1')?.textContent).toBe('Inbox <badge>');
+    // An entry whose body is not text, which the filter could not search.
+    const first = view().sections[0]!;
+
+    answers['/page-history'] = { status: 200, body: { view: view({ title: 'Broken', sections: [{ ...first, entries: [{ ...first.entries[0]!, body: 42 as unknown as string }] }] }), categories: CATEGORIES } };
+    source.emit('list', { groups: groups(rows) });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(histories()).toEqual([77, 77]);
+    expect(root.querySelector('.hist-error')?.textContent).toBe('That did not work. Try again.');
+    expect(root.querySelector('.history-view h1')?.textContent).toBe('Inbox <badge>');
+    page.close();
+  });
+
+  it('shows a work item that the hub answered opening in a form the page does not read as not opened, and opens it on Try again', async () => {
+    answers['/select'] = { status: 200, body: { scopeGen: 'two' } };
+    const { page, source } = start();
+
+    hello(source);
+    root.querySelector<HTMLElement>('#list [data-action="select"][data-work-item="2"]')!.click();
+    await vi.waitFor(() => expect(root.querySelector('.opening-failed')?.textContent).toContain('That did not work. Try again.'));
+    answers['/select'] = { status: 200, body: { scopeGen: 2 } };
+    root.querySelector<HTMLElement>('.opening-failed [data-action="open-retry"]')!.click();
+    hello(source, 2);
+    await vi.waitFor(() => expect(root.querySelector('.opening-failed')).toBeNull());
+    expect(posts.filter((one) => one.url.endsWith('/select')).map((one) => one.body['workItemId'])).toEqual([1, 2, 2]);
+    page.close();
+  });
+
   it('reads History again soon after a new pinned state, not after the same state changes', async () => {
     vi.useFakeTimers();
     const older = Array.from({ length: 4 }, (_, index) => entry(`r${index}`, T0 + index * MINUTE, { category: 'state', icon: 'pulse', text: `State ${index}`, stateId: `r${index}`, body: `Body ${index}` }));

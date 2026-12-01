@@ -61,6 +61,8 @@ import { CONFIG, NOTICE, SETTINGS, VIEWED } from '@switchboard/protocol/events';
 import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { newSessionRoutes } from './newSession.js';
+import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
+import { HISTORY, PAGE_HISTORY, PAGE_TABS, STATES } from '@switchboard/protocol/viewRoutes';
 
 const RELOAD_DEBOUNCE_MS = 300;
 
@@ -716,8 +718,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
   /** A list header command's answer: done, or 409 with the hub's refusal. */
   const done = (why: string | null): Reply => (why === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: why } });
-  // The routes the web page posts as page commands: the Settings editor's (PRD R54, architecture.md § Settings), the list header's and the New
-  // session form's.
+  // The routes the web page posts as page commands: the Settings editor's (PRD R54, architecture.md § Settings), the list header's, the New
+  // session form's and the shown work item's.
   const routes = [
     handleRoute(SETTINGS_READ, async () => ({
       status: 200,
@@ -844,6 +846,15 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       },
       conversationsChanged: () => conversation.conversationsChanged(),
     }),
+    // Opening a work item, the replies and states its page saw, the page's focus, the conversation's earlier items and states, a ticket's
+    // History and the tabs kept for every device (architecture.md § Web page), each for the page that owns the key.
+    handleRoute(SELECT, async (input, { key }) => conversation.select(key, input)),
+    handleRoute(SEEN, async (input, { key }) => conversation.seen(key, input)),
+    handleRoute(PAGE_FOCUS, async (input, { key }) => conversation.pageFocus(key, input)),
+    handleRoute(HISTORY, async (input, { key }) => conversation.history(key, input)),
+    handleRoute(STATES, async (input, { key }) => conversation.states(key, input)),
+    handleRoute(PAGE_HISTORY, async (input, { key }) => conversation.pageHistory(key, input)),
+    handleRoute(PAGE_TABS, async (input, { key }) => conversation.pageTabs(key, input)),
   ];
 
   // A voice process an earlier build left running could still hold the microphone; the hub no longer runs one.
@@ -984,10 +995,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       '/v1/conversation/card-draft': async (body) => (isRecord(body) ? conversation.cardCommand('card-draft', body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, card, draft}.' } }),
       '/v1/conversation/card-dismiss': async (body) => (isRecord(body) ? conversation.cardCommand('card-dismiss', body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, card, slug}.' } }),
         '/v1/conversation/answer': async (body) => isRecord(body) ? conversation.answer(body) : { status: 400, body: { error: 'Expected a request answer.' } },
-      '/v1/conversation/history': async (body) => (isRecord(body) ? conversation.history(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, before, limit?}.' } }),
-      '/v1/conversation/seen': async (body) => (isRecord(body) ? conversation.seen(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, ids}.' } }),
-      '/v1/conversation/select': async (body) => (isRecord(body) ? conversation.select(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, workItemId}.' } }),
-      '/v1/conversation/states': async (body) => (isRecord(body) ? conversation.states(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, before, limit?}.' } }),
       '/v1/conversation/context-details': async (body) => (isRecord(body) ? conversation.contextDetails(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } }),
       '/v1/conversation/commands': async (body) => (isRecord(body) ? conversation.commands(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } }),
       '/v1/conversation/row-action': async (body) => (isRecord(body) ? conversation.rowAction(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, workItemId, label}.' } }),
@@ -1001,7 +1008,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       '/v1/conversation/row-command': async (body) => (isRecord(body) ? conversation.rowCommand(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, workItemId, label}.' } }),
       '/v1/conversation/row-open': async (body) => (isRecord(body) ? conversation.rowOpen(body) : { status: 400, body: { error: 'Expected {window, opId, workItemId, url}.' } }),
       '/v1/conversation/row-paste': async (body) => (isRecord(body) ? conversation.rowPaste(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, workItemId, label}.' } }),
-      '/v1/conversation/page-history': async (body) => (isRecord(body) ? conversation.pageHistory(body) : { status: 400, body: { error: 'Expected {window, ticketId}.' } }),
       // Temporary (mechanics.md M176, M177): a tap or a page shift traced on a touch screen, into the hub's log.
       '/v1/conversation/page-trace': async (body) => {
         deps.log(`page trace: ${JSON.stringify(body).slice(0, 16000)}`);
@@ -1010,9 +1016,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       '/v1/conversation/page-holder-restart': async (body) => (isRecord(body) ? conversation.pageHolderRestart(body) : { status: 400, body: { error: 'Expected {window}.' } }),
       // A changed file ticked viewed, or its tick cleared, for every device (architecture.md § Web page).
       '/v1/conversation/viewed': async (body) => (isRecord(body) ? pageChanges.viewedCommand(body) : { status: 400, body: { error: VIEWED_REFUSED } }),
-      // The page's tabs for its work item, kept for every device (architecture.md § Web page).
-      '/v1/conversation/page-tabs': async (body) => (isRecord(body) ? conversation.pageTabs(body) : { status: 400, body: { error: 'Expected {window, workItemId, tab?, close?, reopen?, openOn?}.' } }),
-      '/v1/conversation/page-focus': async (body) => (isRecord(body) ? conversation.pageFocus(body) : { status: 400, body: { error: 'Expected {window, focused}.' } }),
       // Collapse details, from this computer's page's view options menu.
     },
     windowClosed: (key) => {

@@ -19,6 +19,7 @@ import type { HubApp } from '../src/serve.js';
 import type { RuntimeDeps } from '../src/runtime.js';
 import { routeOf, temp, closers, noCli, writeSettings, start, needingIn } from './appFixtures.js';
 import { NEW_SESSION } from '@switchboard/core/newSessionRoutes';
+import { PAGE_FOCUS, SELECT } from '@switchboard/core/selectionRoutes';
 import { NOTICE_DISMISS } from '@switchboard/protocol/listHeaderRoutes';
 
 /** The needs-you alerts the hub shows as system notifications; no test shows a real one. */
@@ -56,8 +57,8 @@ describe('createHubApp', () => {
     expect(pageNeeds()).toEqual([]);
 
     // Once it may, it says it instead, with the sound.
-    expect(await app.post['/v1/conversation/page-focus']!({ window: installed, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
-    expect(await app.post['/v1/conversation/page-focus']!({ window: installed, focused: false, notify: 'yes' })).toEqual({ status: 400, body: { error: 'Expected {window, focused, notify?}.' } });
+    expect(await routeOf(app, PAGE_FOCUS.path)({ window: installed, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
+    expect(await routeOf(app, PAGE_FOCUS.path)({ window: installed, focused: false, notify: 'yes' })).toEqual({ status: 400, body: { error: 'Expected {window, focused, notify?}.' } });
 
     const second = await needing('Rename the field');
 
@@ -80,7 +81,7 @@ describe('createHubApp', () => {
     const dockPage = dockApp.page!.opened(true);
 
     dockApp.conversation!(dockPage, (frame) => dockFrames.push(frame));
-    expect(await dockApp.post['/v1/conversation/page-focus']!({ window: dockPage, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
+    expect(await routeOf(dockApp, PAGE_FOCUS.path)({ window: dockPage, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
 
     const shown = await needingIn(dockApp)('Rename the field');
 
@@ -97,7 +98,7 @@ describe('createHubApp', () => {
     const installed = app.page!.opened(true);
 
     app.conversation!(installed, (frame) => frames.push(frame));
-    expect(await app.post['/v1/conversation/page-focus']!({ window: installed, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
+    expect(await routeOf(app, PAGE_FOCUS.path)({ window: installed, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
     // The server's page URL, once attached, is the one a click opens.
     app.attachPageUrl!(async () => 'http://127.0.0.1:5555/page/');
 
@@ -131,7 +132,7 @@ describe('createHubApp', () => {
     const frames: string[] = [];
 
     app.conversation!(key, (frame) => frames.push(frame));
-    expect(await app.post['/v1/conversation/select']!({ window: key, opId: 's', workItemId: 1 })).toMatchObject({ status: 200 });
+    expect(await routeOf(app, SELECT.path)({ window: key, opId: 's', workItemId: 1 })).toMatchObject({ status: 200 });
     // The hub runs no voice: no row has a mic mark, the header has no voice notice, and the voice's commands are gone.
     expect((app.page!.list() as Array<{ rows: Array<Record<string, unknown>> }>).flatMap((group) => group.rows).map((row) => 'voice' in row)).toEqual([false]);
     expect(frames.join('\n')).not.toMatch(/Voice:|voiceDevice/);

@@ -95,6 +95,9 @@ export interface PageTabs {
 
 const tabs = objectOf<PageTabs>({ tab: nullOr(stringSchema), closed: arrayOf(objectOf<PageTabs['closed'][number]>({ path: stringSchema, updatedAt: numberSchema })) });
 
+// The conversation's reads answer with them too (viewRoutes.ts).
+export { item as itemSchema, state as stateSchema, tabs as pageTabsSchema };
+
 /** The hub's whole state for the stream's window: on each new stream, and again when its scope changes. */
 export interface Hello {
   protocol?: number;

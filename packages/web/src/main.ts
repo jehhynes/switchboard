@@ -32,7 +32,11 @@ import { drawShell } from './shell.js';
 import { composerInput } from './composerInput.js';
 import { listHeader, NO_PROVIDER } from './listHeader.js';
 import { call } from './call.js';
+import type { Called } from './call.js';
+import type { Route as Declared } from '@switchboard/core/route';
 import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
+import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
+import { HISTORY, PAGE_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { traceTouches } from './touchTrace.js';
 import { modalLayers } from './layers.js';
 import { Dictation, speechRecognition } from './dictation.js';
@@ -526,14 +530,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     if (shown === 'history' || shown === 'browser') {
       openOn = shown;
       savedTabs = { workItemId, tab: null, closed: savedTabs?.workItemId === workItemId ? savedTabs.closed : [] };
-      void post('page-tabs', { workItemId, tab: null, openOn: shown });
+      void callRoute(PAGE_TABS, { workItemId, tab: null, openOn: shown });
       return;
     }
 
     const tab = shown === 'artifacts' ? `artifact:${openArtifact() ?? ''}` : shown;
 
     savedTabs = { workItemId, tab, closed: savedTabs?.workItemId === workItemId ? savedTabs.closed : [] };
-    void post('page-tabs', { workItemId, tab });
+    void callRoute(PAGE_TABS, { workItemId, tab });
   };
   /** Closes or opens again an artifact's tab for the open work item, in the hub, for every device. */
   const setClosed = (path: string, closed: boolean): void => {
@@ -553,9 +557,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     unechoed.set(path, pending);
     // One artifact at a time, so two devices closing different tabs do not overwrite each other.
-    void post('page-tabs', closed ? { workItemId, close: change } : { workItemId, reopen: path }, false, { opId: pending.opId }).then((answer) => {
+    void callRoute(PAGE_TABS, change !== null ? { workItemId, close: change, opId: pending.opId } : { workItemId, reopen: path, opId: pending.opId }).then((answer) => {
       // A refused change has no echo to wait for.
-      if (answer.status !== 200 && unechoed.get(path) === pending) {
+      if ('failed' in answer && unechoed.get(path) === pending) {
         unechoed.delete(path);
       }
     });
@@ -977,9 +981,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     key: () => state.key,
     shown: shownTarget,
     send: async (target) => {
-      const answer = await post('select', { workItemId: target.workItemId, ...(target.sessionId === null ? {} : { sessionId: target.sessionId }) }, false, { timeout: NAVIGATION_MS });
+      const answer = await callRoute(SELECT, { workItemId: target.workItemId, ...(target.sessionId === null ? {} : { sessionId: target.sessionId }) });
 
-      return { status: answer.status, error: String(answer.body['error'] ?? FAILURE_TEXT.bad) };
+      // A 200 answer the declaration does not read is no answer (status 0), so it is not taken.
+      return 'value' in answer ? { status: 200, error: '' } : { status: answer.failed.status === 200 ? 0 : answer.failed.status, error: String(answer.failed.body['error'] ?? FAILURE_TEXT.bad) };
     },
     answered: (target, outcome, error) => answeredSelect(target.workItemId, outcome, error),
   });
@@ -1108,6 +1113,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // The pin shows only where it changes the list: with no work item open the list is a column either way.
     pinned: () => (pinWorks() ? listPinned : undefined),
   });
+  /** Calls a declared route (call.ts) with the page key. */
+  const callRoute = <I extends Record<string, unknown>, O>(route: Declared<I, O>, input: I): Promise<Called<O>> => call((name, body, options) => post(name, body, false, options), route, input);
   /** A command for the conversation the page shows, refused by the hub when the page has moved on since. */
   const command = (name: string, body: Record<string, unknown> = {}, options: { timeout?: number; retryFor?: number; opId?: string } = {}): Promise<Answer> => post(name, () => ({ scopeGen: state.scope?.scopeGen ?? -1, ...body }), false, options);
 
@@ -3618,8 +3625,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         visibleSince.delete(id);
       }
 
-      void command('seen', { sessionId: state.session.id, ids: due }).then((answer) => {
-        if (answer.status !== 200) {
+      void callRoute(SEEN, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: state.session.id, ids: due }).then((answer) => {
+        if ('failed' in answer) {
           for (const id of due) {
             reported.delete(id);
           }
@@ -3636,7 +3643,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     if (state.key !== null && (force || focused !== focusSent)) {
       focusSent = focused;
-      void post('page-focus', { focused, notify: notificationsAllowed() });
+      void callRoute(PAGE_FOCUS, { focused, notify: notificationsAllowed() });
     }
 
     checkSeen();
@@ -3674,18 +3681,18 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     const read = ++historyRead;
-    const answer = await post('page-history', { ticketId: asked.ticketId });
+    const answer = await callRoute(PAGE_HISTORY, { ticketId: asked.ticketId });
 
     if (shownHistory !== asked || read !== historyRead) {
       return;
     }
 
-    if (answer.status === 200 && typeof answer.body['view'] === 'object' && answer.body['view'] !== null) {
-      asked.view = answer.body['view'] as HistoryView;
-      asked.categories = (answer.body['categories'] as HistoryCategory[] | undefined) ?? [];
+    if ('value' in answer) {
+      asked.view = answer.value.view;
+      asked.categories = answer.value.categories;
       asked.error = null;
     } else {
-      asked.error = String(answer.body['error'] ?? (answer.status === 200 ? 'Switchboard sent no History.' : `Switchboard did not answer (status ${answer.status}).`));
+      asked.error = String(answer.failed.body['error'] ?? `Switchboard did not answer (status ${answer.failed.status}).`);
     }
 
     draw();
@@ -5873,13 +5880,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     const shown = `${state.key} ${state.scope?.scopeGen} ${state.session.id}`;
-    const answer = await command('history', { sessionId: state.session.id, before: oldest?.id ?? null });
+    const answer = await callRoute(HISTORY, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: state.session.id, before: oldest?.id ?? null });
 
     // A page that moved on meanwhile never takes another conversation's history.
-    if (answer.status === 200 && shown === `${state.key} ${state.scope?.scopeGen} ${state.session?.id}`) {
+    if ('value' in answer && shown === `${state.key} ${state.scope?.scopeGen} ${state.session?.id}`) {
       const before = state.items.length;
 
-      state = withEarlier(state, answer.body['items'] as ItemView[], answer.body['more'] === true);
+      state = withEarlier(state, answer.value.items, answer.value.more);
       draw();
       return state.items.length > before;
     }

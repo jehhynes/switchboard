@@ -13,6 +13,8 @@ import { promptInput, readPrompt, samePrompt, screenRows, stepsText, TYPING_PAUS
 import type { QuestionsView } from '@switchboard/protocol';
 import { ARTIFACT, CONVERSATIONS, HELLO, LIST, MESSAGE, NEEDS, QUESTIONS, REPLY, SCOPE, SESSION, STATE, TABS, UNREAD } from '@switchboard/protocol/events';
 import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
+import type { Earlier, TabsChange } from '@switchboard/protocol/viewRoutes';
+import type { Focus, Seen, Select } from '@switchboard/core/selectionRoutes';
 import type { StreamEvent } from '@switchboard/core/event';
 import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationChange, InputOutcome, InputSteps, PromptKey, ScreenPrompt, SlashCommand } from '@switchboard/conversation';
 import { SESSION_ENDED, SESSION_RELAUNCHED } from './runtime.js';
@@ -354,8 +356,6 @@ export interface ConversationServiceDeps {
 /** How long the hub gathers a session's changes before it sends its windows the questions again. */
 export const QUESTIONS_SETTLE_MS = 40;
 
-/** The most IDs one `seen` command marks. */
-export const SEEN_MAX_IDS = 200;
 /** A sent message slower than this, from its queueing to its outcome, gets a warning in the hub log. */
 export const SLOW_SEND_MS = 3_000;
 
@@ -1100,42 +1100,28 @@ export class ConversationService {
    * sender's with its `opId`. 403 for
    * a key that is not a page's or another work item.
    */
-  pageTabs(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, workItemId, tab, close, reopen, openOn, opId } = body;
-    const tabOk = tab === undefined || tab === null || (typeof tab === 'string' && /^(console|artifact:.{1,500})$/s.test(tab));
-    const openOnOk = openOn === undefined || openOn === 'history' || openOn === 'status' || openOn === 'browser';
-    const closeOk =
-      close === undefined ||
-      (typeof close === 'object' && close !== null && typeof (close as { path?: unknown }).path === 'string' && (close as { path: string }).path.length > 0 && (close as { path: string }).path.length <= 500 && Number.isFinite((close as { updatedAt?: unknown }).updatedAt));
-    const reopenOk = reopen === undefined || (typeof reopen === 'string' && reopen.length > 0 && reopen.length <= 500);
-
-    if (typeof window !== 'string' || !Number.isInteger(workItemId) || !tabOk || !closeOk || !reopenOk || !openOnOk) {
-      return { status: 400, body: { error: 'Expected {window, workItemId, tab?, close?, reopen?, openOn?}.' } };
-    }
-
-    if (!this.deps.windows.isPage(window) || this.deps.windows.scope(window)?.workItemId !== workItemId) {
+  pageTabs(window: string, { workItemId: id, tab, close: closing, reopen, openOn, opId }: TabsChange): { status: number; body: unknown } {
+    if (!this.deps.windows.isPage(window) || this.deps.windows.scope(window)?.workItemId !== id) {
       return this.#outside(window);
     }
 
-    const id = workItemId as number;
     const kept = this.deps.store.pageState.pageTabs(id) ?? { tab: null, closed: [] };
-    const closing = close as { path: string; updatedAt: number } | undefined;
-    const touched = closing?.path ?? (reopen as string | undefined);
+    const touched = closing?.path ?? reopen;
     // At most 500 closed tabs are kept, the latest.
     const closed = [...kept.closed.filter((one) => one.path !== touched), ...(closing === undefined ? [] : [{ path: closing.path, updatedAt: closing.updatedAt }])].slice(-500);
-    const tabs = { tab: tab === undefined ? kept.tab : (tab as string | null), closed };
+    const tabs = { tab: tab === undefined ? kept.tab : tab, closed };
 
     this.deps.store.pageState.setPageTabs(id, tabs);
 
     if (openOn !== undefined) {
-      this.deps.store.pageState.setPagePref('openOn', openOn === 'status' ? 'history' : (openOn as string));
+      this.deps.store.pageState.setPagePref('openOn', openOn === 'status' ? 'history' : openOn);
     }
 
     for (const key of this.pages()) {
       // The sender too, with its request's opId, so it knows which `tabs` first carries its change: the stream's order makes the last `tabs`
       // the hub's latest, whichever device's request came first.
       if (this.deps.windows.scope(key)?.workItemId === id) {
-        this.#send(key, TABS, { workItemId: id, tabs, ...(key === window && typeof opId === 'string' ? { opId } : {}) });
+        this.#send(key, TABS, { workItemId: id, tabs, ...(key === window && opId !== undefined ? { opId } : {}) });
       }
     }
 
@@ -1660,13 +1646,7 @@ export class ConversationService {
    * `page-focus {window, focused, notify?}`: a page's focus and visibility, and whether the browser lets it show notifications, for
    * needs-you alerts (architecture.md § Web page); 403 for a key that is not a page's.
    */
-  pageFocus(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, focused, notify } = body;
-
-    if (typeof window !== 'string' || typeof focused !== 'boolean' || !(notify === undefined || typeof notify === 'boolean')) {
-      return { status: 400, body: { error: 'Expected {window, focused, notify?}.' } };
-    }
-
+  pageFocus(window: string, { focused, notify }: Focus): { status: number; body: unknown } {
     if (!this.deps.windows.isPage(window)) {
       return this.#outside(window);
     }
@@ -2008,18 +1988,12 @@ export class ConversationService {
    * (`historyView`), with the filter chips' categories: `{view, categories}`. 403 for a key that is not a page's, 409 for a ticket the store
    * does not know.
    */
-  pageHistory(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, ticketId } = body;
-
-    if (typeof window !== 'string' || !Number.isInteger(ticketId)) {
-      return { status: 400, body: { error: 'Expected {window, ticketId}.' } };
-    }
-
+  pageHistory(window: string, { ticketId }: { ticketId: number }): { status: number; body: unknown } {
     if (!this.deps.windows.isPage(window)) {
       return this.#outside(window);
     }
 
-    const history = this.deps.store.ticketHistory(ticketId as number);
+    const history = this.deps.store.ticketHistory(ticketId);
 
     return history === null ? { status: 409, body: { error: `Unknown ticket ${String(ticketId)}.` } } : { status: 200, body: { view: historyView(history, this.deps.now(), { view: (session) => this.deps.providerView(session), label: (id) => this.deps.providers().find((one) => one.id === id)?.label ?? id }, this.deps.reports), categories: CATEGORIES } };
   }
@@ -2583,28 +2557,14 @@ export class ConversationService {
    * state of that session, marking none, and 409 for a stale `scopeGen`. The windows showing the session get each marked reply and state again
    * and the new unread count. Marking again changes nothing, so a repeated `opId` is safe.
    */
-  seen(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, scopeGen, opId, sessionId, ids } = body;
-
-    if (
-      typeof window !== 'string' ||
-      typeof scopeGen !== 'number' ||
-      typeof opId !== 'string' ||
-      typeof sessionId !== 'string' ||
-      !Array.isArray(ids) ||
-      ids.length > SEEN_MAX_IDS ||
-      !ids.every((id) => typeof id === 'string')
-    ) {
-      return { status: 400, body: { error: `Expected {window, scopeGen, opId, sessionId, ids}, with at most ${SEEN_MAX_IDS} IDs.` } };
-    }
-
+  seen(window: string, { scopeGen, sessionId, ids }: Seen): { status: number; body: unknown } {
     const refused = refusal(this.#page(window), scopeGen, sessionId, true);
 
     if (refused !== null) {
       return refused;
     }
 
-    const marked = this.deps.store.conversations.markSeen(sessionId, ids as string[], this.deps.now());
+    const marked = this.deps.store.conversations.markSeen(sessionId, ids, this.deps.now());
 
     if (marked === null) {
       return { status: 403, body: { error: NOT_IN_SESSION } };
@@ -2628,14 +2588,8 @@ export class ConversationService {
    * `hello`. `sessionId` names one of the work item's sessions, an earlier one to show read-only (architecture.md § Web page). 403 for an
    * unknown key or work item, or a session that is not the work item's. Not refused for a stale `scopeGen`, since it names its whole target.
    */
-  select(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, opId, workItemId, sessionId } = body;
-
-    if (typeof window !== 'string' || typeof opId !== 'string' || !Number.isInteger(workItemId) || !(sessionId === undefined || sessionId === null || typeof sessionId === 'string')) {
-      return { status: 400, body: { error: 'Expected {window, scopeGen, opId, workItemId, sessionId?}.' } };
-    }
-
-    if (!this.deps.windows.select(window, workItemId as number, (sessionId as string | null | undefined) ?? null)) {
+  select(window: string, { workItemId, sessionId }: Select): { status: number; body: unknown } {
+    if (!this.deps.windows.select(window, workItemId, sessionId ?? null)) {
       return { status: 403, body: { error: this.deps.windows.isPage(window) ? GONE_ITEM : PAGE_GONE } };
     }
 
@@ -2707,13 +2661,7 @@ export class ConversationService {
    * Older items of the window's current session: refused with 403 for a key no window holds or a session that is not the window's current one,
    * and with 409 when the window's work item changed since `scopeGen`.
    */
-  history(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, scopeGen, sessionId, before, limit } = body;
-
-    if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof sessionId !== 'string' || !(before === null || typeof before === 'string') || !(limit === undefined || (Number.isInteger(limit) && (limit as number) > 0))) {
-      return { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, before, limit?}.' } };
-    }
-
+  history(window: string, { scopeGen, sessionId, before, limit }: Earlier): { status: number; body: unknown } {
     const scope = this.deps.windows.scope(window);
     const refused = refusal({ known: this.deps.windows.isPage(window), scope }, scopeGen, sessionId, true);
 
@@ -2721,7 +2669,7 @@ export class ConversationService {
       return refused;
     }
 
-    const page = this.deps.store.conversations.conversation(sessionId, before, Math.min((limit as number | undefined) ?? PAGE_ITEMS, PAGE_ITEMS), false);
+    const page = this.deps.store.conversations.conversation(sessionId, before, Math.min(limit ?? PAGE_ITEMS, PAGE_ITEMS), false);
 
     return { status: 200, body: { items: page.items.filter((item) => !item.withdrawn).map(itemView), more: page.more } };
   }
@@ -2730,20 +2678,14 @@ export class ConversationService {
    * `states` (architecture.md § States): the states of the window's current session, newest first, before the state `before` names, or
    * from the latest with null. Refused as `history` is: 403 outside the scope, 409 for a stale `scopeGen`.
    */
-  states(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, scopeGen, sessionId, before, limit } = body;
-
-    if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof sessionId !== 'string' || !(before === null || typeof before === 'string') || !(limit === undefined || (Number.isInteger(limit) && (limit as number) > 0))) {
-      return { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, before, limit?}.' } };
-    }
-
+  states(window: string, { scopeGen, sessionId, before, limit }: Earlier): { status: number; body: unknown } {
     const refused = refusal(this.#page(window), scopeGen, sessionId, true);
 
     if (refused !== null) {
       return refused;
     }
 
-    const page = this.deps.store.conversations.states(sessionId, before, Math.min((limit as number | undefined) ?? PAGE_STATES, PAGE_STATES));
+    const page = this.deps.store.conversations.states(sessionId, before, Math.min(limit ?? PAGE_STATES, PAGE_STATES));
     const session = this.deps.store.sessions.session(sessionId);
 
     const shown = session === null ? null : this.deps.providerView(session);

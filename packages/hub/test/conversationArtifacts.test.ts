@@ -70,7 +70,7 @@ describe('ConversationService artifacts', () => {
       const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
       service.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
-      service.select({ window: key, opId: 'o', workItemId });
+      service.select(key, { workItemId });
 
       return { key, frames };
     };
@@ -433,11 +433,11 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(scopes.select(phone.key, workItemId)).toBe(true);
     expect(service.hello(page.key)['tabs']).toBeNull();
 
-    expect(service.pageTabs({ window: page.key, workItemId, tab: 'artifact:chat/plan.md' })).toEqual({ status: 200, body: { tabs: { tab: 'artifact:chat/plan.md', closed: [] } } });
-    expect(service.pageTabs({ window: page.key, workItemId, close: { path: 'chat/old.md', updatedAt: 5, extra: 1 } })).toEqual({ status: 200, body: { tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] } } });
+    expect(service.pageTabs(page.key, { workItemId, tab: 'artifact:chat/plan.md' })).toEqual({ status: 200, body: { tabs: { tab: 'artifact:chat/plan.md', closed: [] } } });
+    expect(service.pageTabs(page.key, { workItemId, close: { path: 'chat/old.md', updatedAt: 5 } })).toEqual({ status: 200, body: { tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] } } });
     // One artifact at a time: a second device closing another keeps the first, and reopening drops only its own.
-    expect(service.pageTabs({ window: phone.key, workItemId, close: { path: 'chat/b.md', updatedAt: 6 } }).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }, { path: 'chat/b.md', updatedAt: 6 }] } });
-    expect(service.pageTabs({ window: phone.key, workItemId, reopen: 'chat/b.md' }).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] } });
+    expect(service.pageTabs(phone.key, { workItemId, close: { path: 'chat/b.md', updatedAt: 6 } }).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }, { path: 'chat/b.md', updatedAt: 6 }] } });
+    expect(service.pageTabs(phone.key, { workItemId, reopen: 'chat/b.md' }).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] } });
     expect(store.pageTabs(workItemId)).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
     expect(service.hello(phone.key)['tabs']).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
     // Every page showing the work item hears each change, the sender too, in the order the hub took them; a page elsewhere does not.
@@ -446,30 +446,24 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(page.frames.filter((frame) => frame.type === 'tabs').at(-1)).toMatchObject({ workItemId, tabs: { closed: [{ path: 'chat/old.md', updatedAt: 5 }] } });
     expect(elsewhere.frames.filter((frame) => frame.type === 'tabs')).toEqual([]);
     // The sender's `tabs` carries its request's opId, so it knows the event that first holds its change; the other pages' carry none.
-    service.pageTabs({ window: page.key, workItemId, reopen: 'chat/old.md', opId: 'op-1' });
+    service.pageTabs(page.key, { workItemId, reopen: 'chat/old.md', opId: 'op-1' });
     expect(page.frames.filter((frame) => frame.type === 'tabs').at(-1)).toMatchObject({ workItemId, opId: 'op-1', tabs: { closed: [] } });
     expect(phone.frames.filter((frame) => frame.type === 'tabs').at(-1)).not.toHaveProperty('opId');
 
-    expect(service.pageTabs({ window: elsewhere.key, workItemId, tab: 'console' }).status).toBe(403);
-    expect(service.pageTabs({ window: 'forged', workItemId, tab: 'console' }).status).toBe(403);
+    expect(service.pageTabs(elsewhere.key, { workItemId, tab: 'console' }).status).toBe(403);
+    expect(service.pageTabs('forged', { workItemId, tab: 'console' }).status).toBe(403);
     // Status or Browser is kept for every work item, and comes in each page's hello.
-    expect(service.pageTabs({ window: page.key, workItemId, openOn: 'browser' }).status).toBe(200);
+    expect(service.pageTabs(page.key, { workItemId, openOn: 'browser' }).status).toBe(200);
     expect(store.pagePref('openOn')).toBe('browser');
     expect(service.hello(phone.key)['openOn']).toBe('browser');
-    expect(service.pageTabs({ window: page.key, workItemId, openOn: 'history' }).status).toBe(200);
+    expect(service.pageTabs(page.key, { workItemId, openOn: 'history' }).status).toBe(200);
     expect(store.pagePref('openOn')).toBe('history');
     // Status, from before History took its place, is kept as History, and one kept before reads as History.
-    service.pageTabs({ window: page.key, workItemId, openOn: 'browser' });
-    expect(service.pageTabs({ window: page.key, workItemId, openOn: 'status' }).status).toBe(200);
+    service.pageTabs(page.key, { workItemId, openOn: 'browser' });
+    expect(service.pageTabs(page.key, { workItemId, openOn: 'status' }).status).toBe(200);
     expect(store.pagePref('openOn')).toBe('history');
     store.setPagePref('openOn', 'status');
     expect(service.hello(phone.key)['openOn']).toBe('history');
-    expect(service.pageTabs({ window: page.key, workItemId, tab: 'status' }).status).toBe(400);
-    expect(service.pageTabs({ window: page.key, workItemId, openOn: 'console' }).status).toBe(400);
-    expect(service.pageTabs({ window: page.key, workItemId, tab: 'conversation' }).status).toBe(400);
-    expect(service.pageTabs({ window: page.key, workItemId, close: { path: 3 } }).status).toBe(400);
-    expect(service.pageTabs({ window: page.key, workItemId, reopen: '' }).status).toBe(400);
-    expect(service.pageTabs({ window: page.key, workItemId: 'x', tab: 'console' }).status).toBe(400);
     expect(store.pageTabs(workItemId)!.tab).toBe('artifact:chat/plan.md');
   });
 
@@ -478,13 +472,12 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const page = openPage();
     const window = 'forged';
     const ticketId = view.view.workItems[0]!.ticket.id;
-    const answer = service.pageHistory({ window: page.key, ticketId });
+    const answer = service.pageHistory(page.key, { ticketId });
 
     expect(answer.status).toBe(200);
     expect(answer.body).toMatchObject({ view: { key: expect.any(String), title: store.ticket(ticketId)!.title, sections: expect.any(Array) }, categories: expect.arrayContaining([{ key: 'you', label: 'You', icon: 'account' }]) });
-    expect(service.pageHistory({ window: page.key, ticketId: 999 })).toEqual({ status: 409, body: { error: 'Unknown ticket 999.' } });
-    expect(service.pageHistory({ window: page.key, ticketId: 'one' }).status).toBe(400);
-    expect(service.pageHistory({ window, ticketId }).status).toBe(403);
+    expect(service.pageHistory(page.key, { ticketId: 999 })).toEqual({ status: 409, body: { error: 'Unknown ticket 999.' } });
+    expect(service.pageHistory(window, { ticketId }).status).toBe(403);
   });
 
   it("sends the page that raises alerts, and no other page or window, the work items that started needing the operator with their needs-you message (PRD R65)", () => {
@@ -519,15 +512,15 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.send({ window: page.key, scopeGen: 0, opId: 'o', sessionId: 's2', launch: null, text: 'hi' }).status).toBe(403);
 
     // Any work item, where a window may select only its own conversations.
-    expect(service.select({ window: page.key, opId: 'o1', workItemId: 3 })).toEqual({ status: 200, body: { scopeGen: 1 } });
+    expect(service.select(page.key, { workItemId: 3 })).toEqual({ status: 200, body: { scopeGen: 1 } });
     expect(scopes.scope(page.key)).toMatchObject({ kind: 'page', workItemId: 3, sessionId: 's3', cwd: 'D:/w3', conversations: [{ workItemId: 3, primary: true }] });
     expect(page.frames.map((frame) => frame.type)).toEqual(['hello', 'scope', 'hello']);
     expect(page.frames[2]).toMatchObject({ scope: { kind: 'page', workItemId: 3 }, key: page.key });
 
     // From then on the scope rule holds: another work item's session is refused.
-    expect(service.history({ window: page.key, scopeGen: 1, opId: 'o2', sessionId: 's2', before: null }).status).toBe(403);
-    expect(service.history({ window: page.key, scopeGen: 1, opId: 'o2', sessionId: 's3', before: null }).status).toBe(200);
-    expect(service.select({ window: page.key, opId: 'o3', workItemId: 99 }).status).toBe(403);
+    expect(service.history(page.key, { scopeGen: 1, sessionId: 's2', before: null }).status).toBe(403);
+    expect(service.history(page.key, { scopeGen: 1, sessionId: 's3', before: null }).status).toBe(200);
+    expect(service.select(page.key, { workItemId: 99 }).status).toBe(403);
     expect(view.view.workItems).toHaveLength(3);
   });
 
@@ -545,7 +538,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     // The hosted conversation is listed in the group the list view puts it in, under its host's name, as its host is.
     expect(service.pageList().flatMap((group) => group.rows).find((row) => row.workItemId === hosted.id)).toMatchObject({ title: 'Side chat', host: expect.any(String) });
     expect(service.pageList().map((group) => group.key)).not.toContain('conversations');
-    service.select({ window: page.key, opId: 'o', workItemId: hosted.id });
+    service.select(page.key, { workItemId: hosted.id });
     expect(scopes.scope(page.key)?.conversations).toEqual([{ workItemId: 2, primary: true }, { workItemId: hosted.id, primary: false }]);
     // Done while selected, it stays in its host's group.
     const done = snapshot([...view.view.workItems.filter((one) => one.id !== hosted.id), item(hosted.id, { ticketId: ticket.id, status: 'done', ticket: { ...view.current.ticket, id: ticket.id, title: 'Side chat', hostWindow: view.file } })]);
@@ -554,7 +547,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     view.view = done;
     scopes.update(done);
     expect(scopes.scope(page.key)?.conversations).toEqual([{ workItemId: 2, primary: true }, { workItemId: hosted.id, primary: false }]);
-    expect(service.select({ window: page.key, opId: 'o', workItemId: 2 }).status).toBe(200);
+    expect(service.select(page.key, { workItemId: 2 }).status).toBe(200);
     expect(scopes.scope(page.key)).toMatchObject({ workItemId: 2, scopeGen: 2 });
   });
 
@@ -563,14 +556,13 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const page = openPage();
     const window = 'forged';
 
-    expect(service.pageFocus({ window: page.key, focused: true })).toEqual({ status: 200, body: { focused: true } });
-    expect(service.pageFocus({ window, focused: true }).status).toBe(403);
-    expect(service.pageFocus({ window: page.key }).status).toBe(400);
+    expect(service.pageFocus(page.key, { focused: true })).toEqual({ status: 200, body: { focused: true } });
+    expect(service.pageFocus(window, { focused: true }).status).toBe(403);
     expect(focus).toEqual([[page.key, true]]);
 
     scopes.close(page.key);
     expect(scopes.isPage(page.key)).toBe(false);
-    expect(service.select({ window: page.key, opId: 'o', workItemId: 2 }).status).toBe(403);
+    expect(service.select(page.key, { workItemId: 2 }).status).toBe(403);
   });
 
   it("runs a row action only on the page's selected work item, for a page key and its scope generation, once per opId", async () => {
@@ -579,7 +571,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const window = 'forged';
 
     expect(service.rowAction({ window: page.key, scopeGen: 0, opId: 'a', workItemId: 3, label: 'Start' }).status).toBe(403);
-    service.select({ window: page.key, opId: 'o', workItemId: 3 });
+    service.select(page.key, { workItemId: 3 });
 
     expect(service.rowAction({ window: page.key, scopeGen: 1, opId: 'a', workItemId: 2, label: 'Start' }).status).toBe(403);
     expect(service.rowAction({ window, scopeGen: 1, opId: 'a', workItemId: 2, label: 'Start' }).status).toBe(403);
@@ -610,18 +602,18 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const { scopes, service, openPage, whilePasting } = setup();
     const page = openPage();
 
-    service.select({ window: page.key, opId: 'o', workItemId: 3 });
-    whilePasting(() => service.select({ window: page.key, opId: 'o2', workItemId: 2 }));
+    service.select(page.key, { workItemId: 3 });
+    whilePasting(() => service.select(page.key, { workItemId: 2 }));
     expect(await service.rowPaste({ window: page.key, scopeGen: 1, opId: 'c', workItemId: 3, label: 'Reply' })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
 
-    service.select({ window: page.key, opId: 'o3', workItemId: 3 });
+    service.select(page.key, { workItemId: 3 });
     whilePasting(() => {});
     expect(await service.rowPaste({ window: page.key, scopeGen: 3, opId: 'c', workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: 'Broken could not be read: gone' } });
     // A read that fails after the page moved answers that the page moved.
-    whilePasting(() => service.select({ window: page.key, opId: 'o4', workItemId: 2 }));
+    whilePasting(() => service.select(page.key, { workItemId: 2 }));
     expect(await service.rowPaste({ window: page.key, scopeGen: 3, opId: 'c', workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
 
-    service.select({ window: page.key, opId: 'o5', workItemId: 3 });
+    service.select(page.key, { workItemId: 3 });
     whilePasting(() => scopes.close(page.key));
     expect((await service.rowPaste({ window: page.key, scopeGen: 5, opId: 'c', workItemId: 3, label: 'Reply' })).status).toBe(403);
   });
@@ -633,7 +625,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
 
     expect(service.pageUpload(page.key, 0, 'a.png', png).status).toBe(403);
-    service.select({ window: page.key, opId: 'o', workItemId: 3 });
+    service.select(page.key, { workItemId: 3 });
     expect(service.pageUpload(window, 1, 'a.png', png).status).toBe(403);
     expect(service.pageUpload(page.key, 0, 'a.png', png)).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
 
@@ -655,7 +647,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const window = 'forged';
 
     expect((await service.rowCommand({ window: page.key, scopeGen: 0, opId: 'a', workItemId: 3, label: 'Open report' })).status).toBe(403);
-    service.select({ window: page.key, opId: 'o', workItemId: 3 });
+    service.select(page.key, { workItemId: 3 });
     expect((await service.rowCommand({ window: page.key, scopeGen: 1, opId: 'a', workItemId: 2, label: 'Open report' })).status).toBe(403);
     expect((await service.rowCommand({ window, scopeGen: 1, opId: 'a', workItemId: 2, label: 'Open report' })).status).toBe(403);
     expect((await service.rowCommand({ window: page.key, scopeGen: 0, opId: 'a', workItemId: 3, label: 'Open report' })).status).toBe(409);
@@ -727,7 +719,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const page = openPage();
     const window = 'forged';
 
-    service.select({ window: page.key, opId: 'o', workItemId: 3 });
+    service.select(page.key, { workItemId: 3 });
     expect((await service.resume({ window: page.key, scopeGen: 1, opId: 'r', sessionId: 's3' })).body).toEqual({ error: 'The session has not ended.' });
     store.updateSession('s3', { state: 'ended' });
     expect((await service.resume({ window: page.key, scopeGen: 1, opId: 'r', sessionId: 's2' })).status).toBe(403);
@@ -762,7 +754,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     message('m4a', 's4', 'Dropped draft', true);
     message('m4b', 's4', 'Please fix the badge count. Then run the tests.');
     message('m4c', 's4', 'And the dock too');
-    service.select({ window: page.key, opId: 'o', workItemId: 3 });
+    service.select(page.key, { workItemId: 3 });
     expect(scopes.scope(page.key)).toMatchObject({ workItemId: 3, sessionId: 's5' });
     expect(scopes.scope(page.key)!.earlier).toBeUndefined();
     expect(entry()).toMatchObject({ workItemId: 3, sessionId: 's5' });
@@ -797,7 +789,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(named()).toBe(before + 2);
 
     // The page opens the ended setup session read-only.
-    expect(service.select({ window: page.key, opId: 'o', workItemId: 3, sessionId: 's3' }).status).toBe(200);
+    expect(service.select(page.key, { workItemId: 3, sessionId: 's3' }).status).toBe(200);
     const shown = scopes.scope(page.key)!;
     const hello = service.hello(page.key) as { scope: { earlier?: boolean; sessionId: string }; sessions: Array<{ id: string; conversation: string; reason: string | null }> };
 
@@ -806,7 +798,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(hello.scope).toMatchObject({ sessionId: 's3', earlier: true });
     expect(hello.sessions).toMatchObject([{ id: 's3', conversation: 'read-only', reason: 'This is an earlier session of the work item, shown read-only.' }]);
     // An earlier session that still runs, as an older held one can, is read-only too: nothing types into it, resumes it or pins it.
-    expect(service.select({ window: page.key, opId: 'o', workItemId: 3, sessionId: 's4' }).status).toBe(200);
+    expect(service.select(page.key, { workItemId: 3, sessionId: 's4' }).status).toBe(200);
     const gen = scopes.scope(page.key)!.scopeGen;
 
     expect((service.hello(page.key) as { sessions: Array<{ conversation: string }> }).sessions[0]!.conversation).toBe('read-only');
@@ -814,8 +806,8 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect((await service.resume({ window: page.key, scopeGen: gen, opId: 'r', sessionId: 's4' })).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
     expect(service.pageUpload(page.key, gen, 'a.txt', Buffer.from('a')).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
     // Reading it is allowed.
-    expect(service.history({ window: page.key, scopeGen: gen, sessionId: 's4', before: null }).status).toBe(200);
-    expect(service.states({ window: page.key, scopeGen: gen, sessionId: 's4', before: null }).status).toBe(200);
+    expect(service.history(page.key, { scopeGen: gen, sessionId: 's4', before: null }).status).toBe(200);
+    expect(service.states(page.key, { scopeGen: gen, sessionId: 's4', before: null }).status).toBe(200);
 
     // A newer session keeps the page on the one it chose; the dropdown lists the session that was current.
     later('s6', 'task', NOW);
@@ -824,14 +816,13 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(entry().sessions!.map((one) => one.sessionId)).toEqual(['s5', 's4', 's3']);
 
     // The current session again, by naming it or none; another work item's session, or a session from another window, is refused.
-    expect(service.select({ window: page.key, opId: 'o', workItemId: 3, sessionId: 's6' }).status).toBe(200);
+    expect(service.select(page.key, { workItemId: 3, sessionId: 's6' }).status).toBe(200);
     expect(scopes.scope(page.key)).toMatchObject({ sessionId: 's6' });
     expect(scopes.scope(page.key)!.earlier).toBeUndefined();
-    expect(service.select({ window: page.key, opId: 'o', workItemId: 3, sessionId: 's2' }).status).toBe(403);
-    expect(service.select({ window: page.key, opId: 'o', workItemId: 3, sessionId: 5 }).status).toBe(400);
-    expect(service.select({ window, opId: 'o', workItemId: 2, sessionId: 's2' }).status).toBe(403);
-    expect(service.select({ window: page.key, opId: 'o', workItemId: 3, sessionId: 's5' }).status).toBe(200);
-    expect(service.select({ window: page.key, opId: 'o', workItemId: 3 }).status).toBe(200);
+    expect(service.select(page.key, { workItemId: 3, sessionId: 's2' }).status).toBe(403);
+    expect(service.select(window, { workItemId: 2, sessionId: 's2' }).status).toBe(403);
+    expect(service.select(page.key, { workItemId: 3, sessionId: 's5' }).status).toBe(200);
+    expect(service.select(page.key, { workItemId: 3 }).status).toBe(200);
     expect(scopes.scope(page.key)).toMatchObject({ sessionId: 's6' });
   });
 
@@ -842,7 +833,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const ask = (body: Record<string, unknown> = {}) => service.prompt({ window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3', ...body });
     const press = (key: string, opId: string, id: string) => service.promptKey({ window: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
 
-    service.select({ window: page.key, opId: 'o', workItemId: 3 });
+    service.select(page.key, { workItemId: 3 });
     held.shown = prompt;
     expect((await ask()).body).toEqual({ error: 'The session is not waiting on a prompt.' });
     store.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
@@ -907,7 +898,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
         return read;
       };
       held.write = (session, data, ifRev?: number) => client.write(session, data, false, ifRev);
-      service.select({ window: page.key, opId: 'o', workItemId: 3 });
+      service.select(page.key, { workItemId: 3 });
       store.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
 
       const shown = ((await service.prompt({ window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' })).body as { prompt: { id: string } }).prompt;
@@ -933,7 +924,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const ask = () => service.prompt({ window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' });
     const press = (key: string, opId: string, id: string) => service.promptKey({ window: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
 
-    service.select({ window: page.key, opId: 'o', workItemId: 3 });
+    service.select(page.key, { workItemId: 3 });
     held.shown = trust;
     store.updateSession('s3', { state: 'waiting', stateDetail: START_PROMPT });
 
@@ -1021,7 +1012,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const page = scopes.openPage();
 
     expect(service.pageConversation({ window: page, scopeGen: 0, opId: 'n', text: 'Hi' }).status).toBe(403);
-    service.select({ window: page, opId: 'o', workItemId: 3 });
+    service.select(page, { workItemId: 3 });
     expect(service.pageConversation({ window: page, scopeGen: 0, opId: 'n', text: 'Hi' }).status).toBe(409);
     expect(service.pageConversation({ window: page, scopeGen: 1, opId: 'n', text: 'Hi', provider: 'gpt' }).status).toBe(400);
     expect(service.pageConversation({ window: page, scopeGen: 1, opId: 'n' }).status).toBe(400);
@@ -1045,11 +1036,11 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     // So does one from the page reconnected under a new key and scope generation, while it shows the same work item.
     const again = scopes.openPage();
 
-    service.select({ window: again, opId: 'o2', workItemId: 3 });
+    service.select(again, { workItemId: 3 });
     expect(service.pageConversation({ window: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
     expect(made).toHaveLength(1);
     // A page showing another work item gets no answer of it, and a stale scope generation is refused as any other.
-    service.select({ window: again, opId: 'o3', workItemId: 2 });
+    service.select(again, { workItemId: 2 });
     expect(service.pageConversation({ window: again, scopeGen: 0, opId: 'n', text: 'Why did it fail?' }).status).toBe(409);
     expect(made).toHaveLength(1);
   });
@@ -1058,7 +1049,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const { store, scopes, service, openPage, view } = setup();
     const page = openPage();
 
-    service.select({ window: page.key, opId: 'o', workItemId: 3 });
+    service.select(page.key, { workItemId: 3 });
     store.deleteWorkItem(3);
     expect(scopes.update(view.view)).toContain(page.key);
     expect(scopes.scope(page.key)).toBeNull();
@@ -1078,7 +1069,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     expect(service.artifactFile(page.key, 'chat/plan.md')).toBeNull();
     expect(await service.files(page.key, '')).toBeNull();
-    service.select({ window: page.key, opId: 'o', workItemId: 3 });
+    service.select(page.key, { workItemId: 3 });
     expect(service.artifactFile(page.key, 'chat/plan.md')).toMatchObject({ mime: 'text/markdown; charset=utf-8' });
     expect(service.artifactFile(page.key, 'chat/other.md')).toBeNull();
     expect(service.artifactFile(page.key, '../w2/chat/other.md')).toBeNull();

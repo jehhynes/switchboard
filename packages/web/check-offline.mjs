@@ -127,8 +127,8 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    // The list header's and the New session form's commands answer as the hub's do.
-    const answer = name === 'page-settings-read' ? settingsRead : ['page-source', 'page-poll', 'page-notice-dismiss'].includes(name) ? { done: true } : name === 'page-search' ? { rows: [], more: false } : name === 'providers' ? providersAnswer : name === 'page-folders' ? { recent: [], repoRoots: [], worktrees: [], computer: [] } : {};
+    // The list header's and the New session form's commands answer as the hub's do, and so does a read of earlier items.
+    const answer = name === 'history' ? { items: [], more: false } : name === 'page-settings-read' ? settingsRead : ['page-source', 'page-poll', 'page-notice-dismiss'].includes(name) ? { done: true } : name === 'page-search' ? { rows: [], more: false } : name === 'providers' ? providersAnswer : name === 'page-folders' ? { recent: [], repoRoots: [], worktrees: [], computer: [] } : {};
 
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(answer));
     return;

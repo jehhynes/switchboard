@@ -187,6 +187,18 @@ describe('the page in use', () => {
       expect(posts.filter((post) => post.url.includes('/history'))).toHaveLength(2);
       expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('Switchboard could not find the reply that asked these questions.');
       expect(scrolled).toEqual(['reply:r1']);
+
+      // So does a read answered in a form the page does not read, here one that says whether there is more in words: the reply it holds is not taken.
+      hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1 })])], questions, items: [reply('r2', 3, { opening: 'Checking.', kind: 'aside' })], more: true });
+      root.querySelector('.toast.warning')?.remove();
+      answers['/history'] = { status: 200, body: { items: [reply('r1', 2, { opening: asked })], more: 'no' } };
+      click('[data-work-item="1"] .questions');
+      await flush();
+      await flush();
+      await flush();
+      expect(posts.filter((post) => post.url.includes('/history'))).toHaveLength(3);
+      expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('Switchboard could not find the reply that asked these questions.');
+      expect(scrolled).toEqual(['reply:r1']);
     } finally {
       delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
       page.close();
