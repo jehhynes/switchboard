@@ -5,6 +5,7 @@ import { parseReport } from '../src/app.js';
 import { historyView } from '../src/history.js';
 import { reportBody } from '../src/report.js';
 import { T0, issue, setup } from './runtimeFixtures.js';
+import { HISTORY_PROVIDERS } from './views.js';
 
 /** A report no built-in code knows: its descriptor alone parses it, offers it, checks it, applies it and words it in History. */
 const ACME: ReportTool = {
@@ -66,7 +67,7 @@ describe('a report tool added by registration alone (target-architecture.md § 5
     expect(await runtime.report({ sessionId: 's1', kind: 'acme', note: 'Ready' })).toEqual({ refused: null });
     expect(store.linksFor(1)).toMatchObject([{ label: 'Ready', target: 'https://example.com/note' }]);
 
-    const entries = historyView(store.ticketHistory(1)!, T0, tools).sections.flatMap((section) => section.entries);
+    const entries = historyView(store.ticketHistory(1)!, T0, HISTORY_PROVIDERS, tools).sections.flatMap((section) => section.entries);
 
     // Both reports came at T0, so History may list them in either order.
     expect(entries.filter((entry) => entry.category === 'report').map((entry) => [entry.text, entry.refused, entry.lines]).sort()).toEqual([

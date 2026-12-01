@@ -2,9 +2,16 @@ import { sessionViewOf } from '@switchboard/core';
 import type { Session as StoredSession } from '@switchboard/core';
 import { BUILT_IN_PROVIDERS } from '../src/runtime.js';
 import type { PoolView, Snapshot, WorkItemView } from '../src/runtime.js';
+import type { HistoryProviders } from '../src/history.js';
 import { PROVIDER_LABELS, PROVIDERS } from './helpers.js';
 
 // Fixtures for the row and list views, which build from a panel snapshot.
+
+/** History's providers: the built-in ones' views and labels. */
+export const HISTORY_PROVIDERS: HistoryProviders = {
+  view: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+  label: (id) => BUILT_IN_PROVIDERS.find(([one]) => one === id)?.[1].label ?? id,
+};
 
 export const NOW = Date.UTC(2026, 9, 3, 12);
 

@@ -8,6 +8,7 @@ import { controlsOf, limitTexts, mainControl, mainTitle, startPromptText, termin
 import { BUILT_IN_PROVIDERS } from '../src/runtime.js';
 import { buildSnapshot } from '../src/snapshot.js';
 import { inputs, T0 } from './snapshotFixtures.js';
+import { HISTORY_PROVIDERS } from './views.js';
 
 // Every kind of session each consumer of a session's provider facts draws: rows, the list view, the console, the conversation view and History.
 // Recorded before those consumers asked the provider, so each reads the same after.
@@ -100,8 +101,8 @@ function views(patch: Partial<Session>, status: WorkItemStatus): unknown {
     console: shown.noConsole,
     conversation: { hooks: sessionView(session, shown, true, true), withoutHooks: sessionView(session, shown, true, false), state: stateView(state, session, shown) },
     history: {
-      open: sessionOpen(session),
-      entries: historyView({ ...history, events: [started, ...history.events] }, T0).sections.flatMap((section) => section.entries.map(({ text, shortId, links }) => ({ text, shortId, links }))),
+      open: sessionOpen(session, HISTORY_PROVIDERS.view(session)),
+      entries: historyView({ ...history, events: [started, ...history.events] }, T0, HISTORY_PROVIDERS).sections.flatMap((section) => section.entries.map(({ text, shortId, links }) => ({ text, shortId, links }))),
     },
   };
 }

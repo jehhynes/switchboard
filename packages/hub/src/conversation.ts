@@ -2021,7 +2021,7 @@ export class ConversationService {
 
     const history = this.deps.store.ticketHistory(ticketId as number);
 
-    return history === null ? { status: 409, body: { error: `Unknown ticket ${String(ticketId)}.` } } : { status: 200, body: { view: historyView(history, this.deps.now(), this.deps.reports), categories: CATEGORIES } };
+    return history === null ? { status: 409, body: { error: `Unknown ticket ${String(ticketId)}.` } } : { status: 200, body: { view: historyView(history, this.deps.now(), { view: (session) => this.deps.providerView(session), label: (id) => this.deps.providers().find((one) => one.id === id)?.label ?? id }, this.deps.reports), categories: CATEGORIES } };
   }
 
 

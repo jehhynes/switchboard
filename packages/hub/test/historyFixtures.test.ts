@@ -10,6 +10,7 @@ const { DEFAULT_SETTINGS, Store, handle, parsePlaybook, reportTools } = await im
 const { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch } = await import('@switchboard/claude');
 const { BUILT_IN_PROVIDERS } = await import('../src/runtime.js');
 const { historyView } = await import('../src/history.js');
+const { HISTORY_PROVIDERS } = await import('./views.js');
 
 afterAll(() => {
   if (zone === undefined) {
@@ -63,7 +64,7 @@ class Run {
 
     for (let id = 1; this.store.ticketHistory(id) !== null; id++) {
       // The log began when the store was created, at the real time.
-      views.push({ ...historyView(JSON.parse(JSON.stringify(this.store.ticketHistory(id))) as TicketHistory, this.now), recordedSince: null });
+      views.push({ ...historyView(JSON.parse(JSON.stringify(this.store.ticketHistory(id))) as TicketHistory, this.now, HISTORY_PROVIDERS), recordedSince: null });
     }
 
     return views;

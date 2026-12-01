@@ -1,9 +1,9 @@
 // The History view's model (PRD R59), which the web page's History tab draws. Imports only types and browser-safe modules, so a browser
 // bundle can import it through `@switchboard/hub/history`. Events with a typed fact are worded by the fact's formatter (target-architecture.md
 // § 4.3); the switches below word the others, from their type, detail and changes.
-import type { ConversationState, HistoryCategory, HistoryChange, HistoryEvent, HistoryFact, HistoryLine, Session, TicketHistory, WorkItemStatus } from '@switchboard/core';
+import type { ConversationState, HistoryCategory, HistoryChange, HistoryEvent, HistoryFact, HistoryLine, Session, SessionView, TicketHistory, WorkItemStatus } from '@switchboard/core';
 import { factLine } from '@switchboard/core/facts';
-import { adhocLabel, DONE_WORDS, MARK_ICONS, PERMISSION_PROMPT, resumesHeld, START_PROMPT } from '@switchboard/core/group';
+import { adhocLabel, DONE_WORDS, MARK_ICONS, PERMISSION_PROMPT, START_PROMPT } from '@switchboard/core/group';
 import { reportLine, reportTools } from '@switchboard/core/reports';
 import type { Registry } from '@switchboard/core/registry';
 import type { ReportTool } from '@switchboard/core/reports';
@@ -174,14 +174,20 @@ function oneLine(text: string): string {
 
 const str = (value: unknown): string => (value === null || value === undefined ? '' : String(value));
 
+/** How History shows a session: as its provider views it, and its provider's name. */
+export interface HistoryProviders {
+  view(session: Session): SessionView;
+  label(provider: string): string;
+}
+
 /**
- * What a click on a session opens: the session in Claude, unless it runs in its background process, lives in the operator's window it was
- * registered from (PRD R81), or has no native ID yet; then null. A held session opens in its attach terminal in every state, by its
- * Switchboard session ID (PRD R95), and so does an ended one that was never held, which resumes in the holder (PRD R81, R93).
+ * What a click on a session opens: the session in its provider, unless it runs in its background process, lives in the operator's window it was
+ * registered from (PRD R81), or has no native ID yet; then null. A session the hub attaches to opens in its attach terminal in every state, by
+ * its Switchboard session ID (PRD R81, R93, R95).
  */
-export function sessionOpen(session: Session): EntryLink['open'] | null {
-  if (session.codeMode === true || resumesHeld(session)) {
-    return { type: 'open', sessionId: session.id, cwd: session.cwd, provider: 'claude', codeMode: true, session: session.id, workItemId: session.workItemId };
+export function sessionOpen(session: Session, shown: SessionView): EntryLink['open'] | null {
+  if (shown.terminal === 'attach') {
+    return { type: 'open', sessionId: session.id, cwd: session.cwd, provider: session.provider, ...shown.terminalFields, session: session.id, workItemId: session.workItemId };
   }
 
   if (session.state !== 'starting' && session.state !== 'ended' && session.shortId !== null && (!session.released || session.releasing || session.external === true)) {
@@ -211,6 +217,7 @@ class Builder {
   constructor(
     readonly history: TicketHistory,
     readonly reports: Registry<ReportTool>,
+    readonly providers: HistoryProviders,
   ) {
     for (const item of history.workItems) {
       for (const session of item.sessions) {
@@ -229,13 +236,21 @@ class Builder {
     }
   }
 
-  /** A Codex session's short ID is its whole thread ID, so the page shows its last 8 characters. */
+  /** The short ID the session had at the event being worded, as its provider shows it. */
   shortId(sessionId: string | null): string | null {
     const session = sessionId === null ? undefined : this.sessions.get(sessionId);
     const later = sessionId === null ? undefined : this.forks.get(sessionId)?.find((fork) => fork.eventId > this.eventId);
     const id = later?.before ?? session?.shortId ?? null;
 
-    return id !== null && session?.provider === 'codex' ? id.slice(-8) : id;
+    return id === null || session === undefined ? id : this.providers.view({ ...session, shortId: id }).displayId;
+  }
+
+  /** ` in <mode>` for a session that runs in a mode, such as Code Mode; empty otherwise. */
+  sessionMode(sessionId: string | null): string {
+    const session = sessionId === null ? undefined : this.sessions.get(sessionId);
+    const mode = session === undefined ? null : this.providers.view(session).mode;
+
+    return mode === null ? '' : ` in ${mode}`;
   }
 
   /** `session abc12345`, or `the session` before it has a short ID. */
@@ -246,16 +261,17 @@ class Builder {
 
   sessionLink(sessionId: string | null): EntryLink[] {
     const session = sessionId === null ? undefined : this.sessions.get(sessionId);
-    const open = session === undefined ? null : sessionOpen(session);
+    const shown = session === undefined ? null : this.providers.view(session);
+    const open = session === undefined || shown === null ? null : sessionOpen(session, shown);
 
-    const name = session?.provider === 'codex' ? 'Codex' : 'Claude';
-
-    if (open === null) {
+    if (session === undefined || shown === null || open === null) {
       return [];
     }
 
-    return session !== undefined && (session.codeMode === true || resumesHeld(session))
-      ? [{ label: 'Open in terminal', icon: 'terminal', title: `Attach to ${session.codeMode === true && session.withoutCodeMode !== true && session.registered !== true ? 'Code Mode ' : ''}${this.sessionName(sessionId)} in a terminal`, open }]
+    const name = this.providers.label(session.provider);
+
+    return shown.terminal === 'attach'
+      ? [{ label: 'Open in terminal', icon: 'terminal', title: `Attach to ${shown.mode !== null && session.registered !== true ? `${shown.mode} ` : ''}${this.sessionName(sessionId)} in a terminal`, open }]
       : [{ label: `Open in ${name}`, icon: 'comment-discussion', title: `Open ${this.sessionName(sessionId)} in ${name}`, open }];
   }
 
@@ -625,7 +641,7 @@ class Builder {
       }
       case 'session-started':
         skip.add('state').add('nativeSessionId').add('shortId');
-        return { category: 'session', icon: 'terminal', text: `${capital(session)} started${event.sessionId !== null && this.sessions.get(event.sessionId)?.codeMode === true && this.sessions.get(event.sessionId)?.withoutCodeMode !== true ? ' in Code Mode' : ''}` };
+        return { category: 'session', icon: 'terminal', text: `${capital(session)} started${this.sessionMode(event.sessionId)}` };
       case 'session-start-failed':
         skip.add('state').add('outcome').add('outcomeDetail').add('released');
         return { category: 'session', icon: 'error', text: 'The session failed to start', detail: str(detail['message']), tone: 'error' };
@@ -851,8 +867,8 @@ function sessionTime(sessions: readonly Session[], now: number): number {
 }
 
 /** The page model of a ticket's History (PRD R59): a header, then a section per work item, newest first, and one for the ticket. */
-export function historyView(history: TicketHistory, now: number, reports: Registry<ReportTool> = reportTools()): HistoryView {
-  const builder = new Builder(history, reports);
+export function historyView(history: TicketHistory, now: number, providers: HistoryProviders, reports: Registry<ReportTool> = reportTools()): HistoryView {
+  const builder = new Builder(history, reports, providers);
   const { ticket } = history;
   const items = new Set(history.workItems.map((item) => item.id));
   const byItem = new Map<number | null, Entry[]>();
