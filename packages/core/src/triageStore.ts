@@ -1,6 +1,6 @@
 import type { HandledAssignmentQueries } from './handledAssignments.js';
 import type { FactLog } from './historyLine.js';
-import type { Ticket, WorkItem } from './model.js';
+import type { Ticket, Triage, WorkItem } from './model.js';
 import type { Playbook } from './playbook.js';
 import type { SessionQueries } from './sessions.js';
 import { homeRepo } from './repo.js';
@@ -77,19 +77,42 @@ function handled(store: TriageStore, item: WorkItem): HandledWork | null {
   return handledWork(item.id, items, registrations);
 }
 
+/** A triage's ticket, which is never deleted while the triage exists. */
+function triageTicket(store: TriageStore, triage: Pick<Triage, 'id' | 'ticketId'>): Ticket {
+  const ticket = store.work.ticket(triage.ticketId);
+
+  if (ticket === null) {
+    throw new Error(`Ticket ${triage.ticketId} of triage ${triage.id} is missing.`);
+  }
+
+  return ticket;
+}
+
 function attempt(store: TriageStore, triageId: number): Attempt {
   const triage = store.work.triage(triageId);
 
-  return triage === null ? null : { id: triage.id, ticketId: triage.ticketId, workItemId: triage.workItemId, endedAt: triage.endedAt, inPool: triage.workItemId !== null || store.work.ticket(triage.ticketId)!.pool };
+  return triage === null ? null : { id: triage.id, ticketId: triage.ticketId, workItemId: triage.workItemId, endedAt: triage.endedAt, inPool: triage.workItemId !== null || triageTicket(store, triage).pool };
 }
 
 function triagedItem(store: TriageStore, attempt: Attempt): TriagedItem | null {
-  const item = attempt?.workItemId == null ? null : store.work.workItem(attempt.workItemId)!;
+  if (attempt?.workItemId == null) {
+    return null;
+  }
 
-  return item === null ? null : { id: item.id, status: item.status, unassignedAt: item.unassignedAt, hadSession: store.sessions.sessionsFor(item.id).length > 0 };
+  // Deleting a work item deletes its triages, so a triage's work item exists.
+  const item = store.work.workItem(attempt.workItemId);
+
+  if (item === null) {
+    throw new Error(`Work item ${attempt.workItemId} of triage ${attempt.id} is missing.`);
+  }
+
+  return { id: item.id, status: item.status, unassignedAt: item.unassignedAt, hadSession: store.sessions.sessionsFor(item.id).length > 0 };
 }
 
-/** Loads the attempt the event names and its work item, runs the transition, and writes what it returns. */
+/**
+ * Loads the attempt the event names and its work item, runs the transition, and writes what it returns in order: the fact, the triage, its
+ * links, the work item's playbook, then `status`, so the status write reads the stored result. A dropped attempt writes nothing.
+ */
 export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'playbooks' | 'sources'>, event: TriageEvent, now: number, status: StatusWrite): void {
   const records = { attempt: attempt(store, event.triageId) };
   // An ended or deleted attempt is dropped, so its work item is not read.
@@ -97,7 +120,7 @@ export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'p
 
   switch (event.type) {
     case 'triage-succeeded': {
-      const ticket = records.attempt === null ? null : store.work.ticket(records.attempt.ticketId)!;
+      const ticket = records.attempt === null ? null : triageTicket(store, records.attempt);
       const playbook = config.playbooks.get(event.playbook) ?? null;
 
       return write(store, triageSucceeded({ ...records, item, playbook, repo: ticket?.repo ?? '', home: ticket === null ? '' : homeRepo(config.sources[ticket.source]) }, event, now), status);

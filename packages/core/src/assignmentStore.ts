@@ -18,8 +18,9 @@ export interface AssignmentStore extends FactLog<AssignmentFact> {
 }
 
 /**
- * Loads the poll's records, runs it, and writes its changes in order, with each arrival and departure it names. `done` makes a departing work
- * item done as unassigned, which the flow owns because it ends the work item's held sessions too.
+ * Loads the poll's records, runs it, and writes its changes in order: the released handled assignments, the fact, then each ticket write with
+ * the arrival or departure it names, each reading what the writes before it stored, so a ticket the source lists twice ends as its last entry
+ * says. `done` makes a departing work item done as unassigned, which the flow owns because it ends the work item's held sessions too.
  */
 export function applyPoll(store: AssignmentStore, event: PollEvent, now: number, done: (workItemId: number) => void): void {
   const { changes, fact } = poll({ tickets: pollTickets(store, event) }, event, now);
@@ -47,7 +48,12 @@ export function applyPoll(store: AssignmentStore, event: PollEvent, now: number,
       continue;
     }
 
-    const id = write.id ?? inserted.get(write.sourceKey)!;
+    // A write with no ID follows the insert of the same key earlier in this poll, as for a ticket the source lists twice.
+    const id = write.id ?? inserted.get(write.sourceKey);
+
+    if (id === undefined) {
+      throw new Error(`The poll updates ticket ${write.sourceKey} of ${event.source}, which is neither stored nor inserted earlier in the poll.`);
+    }
 
     store.work.updateTicket(id, write.patch);
 
@@ -79,7 +85,12 @@ function pollTickets(store: AssignmentStore, event: PollEvent): KnownTicket[] {
 
 /** Gives a ticket that entered the assigned state a work item, or continues its open one (PRD R7). */
 export function applyArrival(store: AssignmentStore, ticketId: number, now: number): void {
-  const ticket = store.work.ticket(ticketId)!;
+  const ticket = store.work.ticket(ticketId);
+
+  if (ticket === null) {
+    throw new Error(`Ticket ${ticketId}, which entered the assigned state, is missing.`);
+  }
+
   const open = store.work.workItemsForTicket(ticketId).filter((item) => item.status !== 'done');
   const changes = arrival({ ticket, open }, now);
 

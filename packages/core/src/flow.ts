@@ -585,7 +585,7 @@ class Flow {
   apply(event: FlowEvent): void {
     switch (event.type) {
       case 'poll':
-        return applyPoll(this.store, event, this.now, (workItemId) => this.done(this.store.work.workItem(workItemId)!, 'unassigned', null));
+        return applyPoll(this.store, event, this.now, (workItemId) => this.done(this.storedItem(workItemId), 'unassigned', null));
       case 'handled':
         return this.registerHandled(event);
       case 'poll-failed':
@@ -1053,7 +1053,7 @@ class Flow {
 
   /** A work item's status once its triage ended or could not start. */
   private readonly triaged = (workItemId: number, next: TriagedStatus): void => {
-    const item = this.store.work.workItem(workItemId)!;
+    const item = this.storedItem(workItemId);
 
     if (next.status === 'queued') {
       this.queue(item);
@@ -1063,6 +1063,17 @@ class Flow {
       this.setStatus(item.id, { status: 'unstarted', error: next.error });
     }
   };
+
+  /** A work item an applier just read or wrote, which therefore exists. */
+  private storedItem(workItemId: number): WorkItem {
+    const item = this.store.work.workItem(workItemId);
+
+    if (item === null) {
+      throw new Error(`Work item ${workItemId} named by a poll or triage is missing.`);
+    }
+
+    return item;
+  }
 
   // Sessions
 
