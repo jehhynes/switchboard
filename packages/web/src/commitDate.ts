@@ -2,6 +2,7 @@
 // rewrites (PRD R118). Chosen on the Changes tab's `⋯` menu and kept in local storage, as Wrap is, so it holds where Settings cannot be changed.
 import type { CommitInfo } from '@switchboard/protocol';
 import { fullTime } from '@switchboard/conversation/messageMeta';
+import { device } from './deviceStorage.js';
 
 export const COMMIT_DATE_KEY = 'switchboard.commitDate';
 
@@ -14,20 +15,11 @@ export function showsCommitted(): boolean {
     return unkept;
   }
 
-  try {
-    return localStorage.getItem(COMMIT_DATE_KEY) === 'committed';
-  } catch {
-    return false;
-  }
+  return device.read(COMMIT_DATE_KEY) === 'committed';
 }
 
 export function keepCommitted(committed: boolean): void {
-  try {
-    localStorage.setItem(COMMIT_DATE_KEY, committed ? 'committed' : 'authored');
-    unkept = null;
-  } catch {
-    unkept = committed;
-  }
+  unkept = device.write(COMMIT_DATE_KEY, committed ? 'committed' : 'authored') ? null : committed;
 }
 
 /** The date a commit shows, in milliseconds. */
