@@ -77,7 +77,7 @@ function stored(patch: Partial<Session>, status: WorkItemStatus): { store: Store
   return { store, session: store.sessions.session('s1')! };
 }
 
-function views(patch: Partial<Session>, status: WorkItemStatus): unknown {
+function views(patch: Partial<Session>, status: WorkItemStatus) {
   const { store, session } = stored(patch, status);
   const shown = sessionViewOf(BUILT_IN_PROVIDERS, session);
   const held = [{ session: 's1', label: 'gh 7', workItemId: 1, key: 'gh 7', nativeSessionId: session.nativeSessionId, cwd: 'D:/git/app', state: session.state, idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: false }];
@@ -112,5 +112,21 @@ describe('session views', () => {
     const recorded = Object.fromEntries(Object.entries(VARIANTS).map(([name, { status, session }]) => [name, views(session, status)]));
 
     await expect(`${JSON.stringify(recorded, null, 2)}\n`).toMatchFileSnapshot('./fixtures/session-views.json');
+  });
+
+  it("offer nothing the hub cannot do for a session of a provider that is not registered, and never a built-in provider's", () => {
+    for (const patch of [{ state: 'ended', endedAt: T0, released: true }, { state: 'idle', released: true }, { state: 'waiting', codeMode: true }, { execution: 'app-server', state: 'ended', endedAt: T0 }] as Partial<Session>[]) {
+      const shown = views({ provider: 'acme', ...patch }, patch.state === 'ended' ? 'blocked' : 'running');
+
+      expect(shown.rows.terminal).toBeNull();
+      expect(shown.rows.controls.map((control) => control.label)).not.toContain('Open in terminal');
+      expect(shown.dock.open).toBeNull();
+      expect(shown.dock.held).toEqual([expect.objectContaining({ terminal: null })]);
+      expect(shown.history.open).toBeNull();
+      expect(shown.history.entries.flatMap((entry) => entry.links)).toEqual([]);
+      expect(shown.console).toBe('Switchboard has no provider acme, so this session has no console here.');
+      expect(shown.conversation.hooks).toMatchObject({ provider: 'acme', conversation: 'none', reason: 'Switchboard has no provider acme, so this session takes no messages here.' });
+      expect(JSON.stringify(shown)).not.toMatch(/claude|codex|Code Mode/i);
+    }
   });
 });

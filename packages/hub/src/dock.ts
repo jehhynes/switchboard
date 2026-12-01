@@ -686,8 +686,8 @@ export function openOf(item: WorkItemView, windows: string): DockOpen | null {
   // A session with its own terminal opens it in every state.
   if (latest?.view.terminal === 'native' && latest.nativeSessionId !== null) return { type: 'session', sessionId: latest.id, cwd: latest.cwd, provider: latest.provider };
 
-  // A session whose end has not finished may still run.
-  if (latest?.nativeSessionId != null && (active === null || (active.released && !active.releasing))) {
+  // A session whose end has not finished may still run; only a provider that resumes its sessions in its CLI opens one.
+  if (latest?.nativeSessionId != null && latest.view.resumeArgs !== null && (active === null || (active.released && !active.releasing))) {
     return { type: 'session', sessionId: latest.nativeSessionId, cwd: latest.cwd, provider: latest.provider };
   }
 

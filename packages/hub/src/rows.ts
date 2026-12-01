@@ -239,8 +239,8 @@ export function terminalCommand(item: WorkItemView): Record<string, unknown> | n
   }
 
   // A session whose release stop has not finished may still run, and a registered one runs in the operator's window, which the terminal cannot
-  // find (PRD R81).
-  if (latest?.nativeSessionId == null || (session !== null && (session.state === 'starting' || !session.released || session.releasing || session.external === true))) {
+  // find (PRD R81). Only a provider that resumes its sessions in its CLI opens one there.
+  if (latest?.nativeSessionId == null || latest.view.resumeArgs === null || (session !== null && (session.state === 'starting' || !session.released || session.releasing || session.external === true))) {
     return null;
   }
 

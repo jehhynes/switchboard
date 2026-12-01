@@ -194,7 +194,8 @@ export function sessionOpen(session: Session, shown: SessionView): EntryLink['op
     return null;
   }
 
-  return session.nativeSessionId === null ? null : { type: 'open', sessionId: session.nativeSessionId, cwd: session.cwd, provider: session.provider, session: session.id, workItemId: session.workItemId };
+  // Only a provider that resumes its sessions in its CLI opens one there.
+  return session.nativeSessionId === null || shown.resumeArgs === null ? null : { type: 'open', sessionId: session.nativeSessionId, cwd: session.cwd, provider: session.provider, session: session.id, workItemId: session.workItemId };
 }
 
 /** A link to open a reported URL or file. */
