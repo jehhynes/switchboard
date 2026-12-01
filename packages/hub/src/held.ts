@@ -6,9 +6,9 @@ export interface HeldSession {
   session: string;
   label: string;
   workItemId: number | null;
-  /** The work item's key, `<source> <source key>`, from the store, else from the label. */
+  /** The work item's key, `<source> <source key>`, from the store, else from the holder's owner data or label. */
   key: string | null;
-  /** The Claude session ID: the store's current one, else the label's. */
+  /** The Claude session ID: the store's current one, else the holder's owner data's or label's. */
   nativeSessionId: string | null;
   cwd: string;
   /** The session's state for an active session of the store, else the holder's own: `live` or `exited`. */
@@ -72,13 +72,32 @@ export function labelParts(label: string): { key: string | null; nativeSessionId
   return { key: key === '' ? null : key, nativeSessionId: label.slice(space + 1) || null };
 }
 
+/**
+ * The work item key and agent session ID the holder lists for a session: its owner data, else, for a session spawned by an older hub or listed
+ * by an older holder, its label's (`labelParts`).
+ */
+export function ownerParts(entry: Pick<SessionEntry, 'label' | 'owner'>): { key: string | null; nativeSessionId: string | null } {
+  const owner: unknown = entry.owner;
+
+  if (typeof owner === 'object' && owner !== null) {
+    const { key, nativeSessionId } = owner as Record<string, unknown>;
+    const textOrNull = (value: unknown): value is string | null => value === null || (typeof value === 'string' && value !== '');
+
+    if (textOrNull(key) && textOrNull(nativeSessionId)) {
+      return { key, nativeSessionId };
+    }
+  }
+
+  return labelParts(entry.label);
+}
+
 /** The holder's own view of a session, without the store, as `hub.js holder list` shows it while the hub is down. */
 export function heldFromHolder(entry: SessionEntry): HeldSession {
   return {
     session: entry.session,
     label: entry.label,
     workItemId: null,
-    ...labelParts(entry.label),
+    ...ownerParts(entry),
     cwd: entry.cwd,
     state: entry.exitedAt === null ? 'live' : 'exited',
     idleSince: Math.max(entry.startedAt, entry.lastInputAt ?? 0, entry.lastOutputAt ?? 0),

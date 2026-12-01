@@ -23,10 +23,28 @@ export const HEAD_CHARS = 64 * 1024;
 export const FEATURES = ['snapshot', 'write', 'view'] as const;
 export type Feature = (typeof FEATURES)[number];
 
+/**
+ * Whom a session's program serves, as the client that spawned it says; the holder keeps it and lists it without reading it. `role` is the
+ * program's part in that session, such as its agent or a console of it. A session spawned by a client from before it has none.
+ */
+export interface TerminalOwner {
+  /** The Switchboard session. */
+  session: string;
+  workItemId: number;
+  /** The work item's key, `<source> <source key>`, so a list read without the store can name it. */
+  key: string | null;
+  /** The agent's own session or thread ID, when known at the spawn. */
+  nativeSessionId: string | null;
+  role: string;
+}
+
 /** One session in a `list` reply. Times are milliseconds since the epoch. */
 export interface SessionEntry {
   session: string;
+  /** Display text; `owner` holds what the session belongs to. */
   label: string;
+  /** Absent for a session spawned without one, and from a holder from before it. */
+  owner?: TerminalOwner;
   pid: number;
   cwd: string;
   startedAt: number;
@@ -44,6 +62,8 @@ export interface SessionEntry {
 export interface SpawnRequest {
   session: string;
   label: string;
+  /** A holder from before it ignores it. */
+  owner?: TerminalOwner;
   file: string;
   args: string[];
   cwd: string;
@@ -196,6 +216,25 @@ const isName = (value: unknown): value is string => isText(value) && value !== '
 const isPath = (value: unknown): value is string => isText(value) && value !== '' && value.length <= 4096;
 const isLabel = (value: unknown): value is string => isText(value) && value.length <= 1000;
 
+/** The owner a `spawn` gives: undefined for none, null for one that is invalid. Fields it does not know are left out. */
+function parseOwner(value: unknown): TerminalOwner | undefined | null {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return null;
+  }
+
+  const o = value as Fields;
+  const orNull = (field: unknown) => field === null || isName(field);
+
+  // A key is as long as its source allows, so it has the label's limit.
+  return isName(o.session) && isId(o.workItemId) && (o.key === null || isLabel(o.key)) && orNull(o.nativeSessionId) && isName(o.role)
+    ? { session: o.session, workItemId: o.workItemId, key: o.key as string | null, nativeSessionId: o.nativeSessionId as string | null, role: o.role }
+    : null;
+}
+
 function isEnvironment(value: unknown): value is Record<string, string> {
   return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every(isText);
 }
@@ -220,10 +259,13 @@ export function parseClientMessage(line: string): ClientMessage | { error: strin
   switch (m.type) {
     case 'hello':
       return isText(m.token) ? { type: 'hello', token: m.token } : invalid;
-    case 'spawn':
-      return isId(m.id) && isName(m.session) && isLabel(m.label) && isPath(m.file) && Array.isArray(m.args) && m.args.every(isText) && isPath(m.cwd) && isEnvironment(m.env) && isSize(m.cols) && isSize(m.rows)
-        ? { type: 'spawn', id: m.id, session: m.session, label: m.label, file: m.file, args: m.args as string[], cwd: m.cwd, env: m.env, cols: m.cols, rows: m.rows }
+    case 'spawn': {
+      const owner = parseOwner(m.owner);
+
+      return isId(m.id) && isName(m.session) && isLabel(m.label) && owner !== null && isPath(m.file) && Array.isArray(m.args) && m.args.every(isText) && isPath(m.cwd) && isEnvironment(m.env) && isSize(m.cols) && isSize(m.rows)
+        ? { type: 'spawn', id: m.id, session: m.session, label: m.label, ...(owner === undefined ? {} : { owner }), file: m.file, args: m.args as string[], cwd: m.cwd, env: m.env, cols: m.cols, rows: m.rows }
         : invalid;
+    }
     case 'list':
     case 'watch':
     case 'shutdown':

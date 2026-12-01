@@ -141,6 +141,22 @@ describe('sessions', () => {
     client.close();
   });
 
+  it("lists a session's owner as its spawn gave it, a long key included, and none for a spawn without one, as an older hub's", async () => {
+    const state = await started();
+    const client = await HolderClient.connect({ port: state.port, token: TOKEN });
+    const owner = { session: 's1', workItemId: 7, key: `acme ${'k'.repeat(500)}`, nativeSessionId: 'n1', role: 'agent' };
+
+    await client.spawn({ ...spawnRequest('s1'), owner });
+    await client.spawn(spawnRequest('s2'));
+    state.ptys[0]!.exit(0);
+
+    const list = await client.list();
+
+    expect(list.map((entry) => [entry.session, entry.owner])).toEqual([['s1', owner], ['s2', undefined]]);
+    expect(list[1]).not.toHaveProperty('owner');
+    client.close();
+  });
+
   it('refuses to spawn a session it holds alive, and replaces one that exited', async () => {
     const state = await started();
     const client = await HolderClient.connect({ port: state.port, token: TOKEN });

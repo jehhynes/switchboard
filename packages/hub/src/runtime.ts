@@ -300,6 +300,7 @@ export class Runtime {
 
         return `${item === null || ticket === null ? 'switchboard' : sessionName(session.kind, item, ticket)} ${session.nativeSessionId ?? ''}`;
       },
+      workItemKey: (id) => this.workItemKey(id),
       codexPath,
       codexHome: codex.home,
       env: codex.env,
@@ -323,6 +324,7 @@ export class Runtime {
           home: this.home,
           hooks,
           holder: (start) => this.holder.find(start),
+          workItemKey: (id) => this.workItemKey(id),
           transcriptExists: (cwd, nativeSessionId) => findTranscript(join(dirname(deps.claudeSettings), 'projects'), cwd, nativeSessionId) !== null,
           now: deps.now,
           sleep: deps.sleep,
@@ -2223,6 +2225,14 @@ export class Runtime {
     });
 
     return [...joined.filter((one) => one.orphan), ...joined.filter((one) => !one.orphan)];
+  }
+
+  /** A work item's key, `<source> <source key>`, as the holder lists it with a session it holds; null for a work item or ticket that is gone. */
+  private workItemKey(workItemId: number): string | null {
+    const item = this.deps.store.workItem(workItemId);
+    const ticket = item === null ? null : this.deps.store.ticket(item.ticketId);
+
+    return ticket === null ? null : `${ticket.source} ${ticket.sourceKey}`;
   }
 
   /** `POST /holder/list`: the held sessions, read again first. */

@@ -8,7 +8,7 @@ import { CodexRunner } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store, UNCONFIRMED_DONE } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
+import type { SessionEntry, TerminalOwner } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
 import type { ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, PullRequestStatus, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
@@ -1124,6 +1124,33 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         expect(codeMode.stops).toEqual(['o1']);
         expect(context.logs).toContain(`stopped orphaned held session o1: ${label('gh 7', 'n')}`);
         expect(context.store.session('s1')).toMatchObject({ state: 'running' });
+        context.runtime.stop();
+      });
+
+      it.each([
+        ['a new holder', { label: 'display text', owner: { session: 'o1', workItemId: 7, key: 'gh 7', nativeSessionId: 'aaaabbbb-0000', role: 'agent' } }],
+        ['an older holder, which lists no owner', { label: label('gh 7', 'aaaabbbb-0000') }],
+        ['owner data with a field of the wrong type', { label: label('gh 7', 'aaaabbbb-0000'), owner: { session: 'o1', workItemId: 7, key: 7, nativeSessionId: 'other', role: 'agent' } as unknown as TerminalOwner }],
+      ])('lists and stops an orphan from %s by its key and agent session ID', async (_name, fields) => {
+        const codeMode = resumer();
+        const context = await attaching(codeMode);
+
+        context.entries.push({ ...held('o1'), ...fields });
+
+        expect((await context.runtime.listHeld()).filter((one) => one.orphan).map((one) => [one.session, one.key, one.nativeSessionId, one.workItemId])).toEqual([['o1', 'gh 7', 'aaaabbbb-0000', null]]);
+        expect(await context.runtime.stopHeld('aaaabbbb')).toEqual({ stopped: 'o1' });
+        expect(codeMode.stops).toEqual(['o1']);
+        expect(context.store.session('s1')).toMatchObject({ state: 'running' });
+        context.runtime.stop();
+      });
+
+      it('takes the key and agent session ID from owner data over the label', async () => {
+        const context = await attaching(resumer());
+
+        context.entries.push({ ...held('o1'), label: ' aaaabbbb-0000', owner: { session: 'o1', workItemId: 7, key: 'gh 7', nativeSessionId: 'ccccdddd-0000', role: 'agent' } });
+
+        expect((await context.runtime.listHeld()).find((one) => one.session === 'o1')).toMatchObject({ key: 'gh 7', nativeSessionId: 'ccccdddd-0000', orphan: true });
+        expect(await context.runtime.stopHeld('aaaabbbb')).toEqual({ refused: 'No held session aaaabbbb.', status: 404 });
         context.runtime.stop();
       });
 

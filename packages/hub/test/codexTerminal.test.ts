@@ -51,6 +51,7 @@ function setup() {
     },
     session: (id) => sessions.get(id) ?? null,
     label: (session) => `switchboard · ad-hoc · adhoc 1 ${session.nativeSessionId}`,
+    workItemKey: (id) => (id === 1 ? 'adhoc 1' : null),
     codexPath: () => '/Codex/bin/codex',
     codexHome: 'D:\\cxh',
     env: { EXTRA: '1' },
@@ -99,6 +100,7 @@ describe('Codex terminals in the holder', () => {
     expect(spawn).toMatchObject({
       session: 's1',
       label: 'switchboard · ad-hoc · adhoc 1 thread-1',
+      owner: { session: 's1', workItemId: 1, key: 'adhoc 1', nativeSessionId: 'thread-1', role: 'console' },
       file: '/Codex/bin/codex.exe',
       args: ['resume', '--no-alt-screen', '--remote', 'unix://D:/cxh/app-server-control/app-server-control.sock', 'thread-1'],
       cwd: 'D:/git/widgets',

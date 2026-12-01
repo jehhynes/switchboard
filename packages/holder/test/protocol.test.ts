@@ -56,12 +56,23 @@ describe('parseClientMessage', () => {
     });
   });
 
+  it("reads a spawn's owner, leaving out the fields it does not know", () => {
+    const owner = { session: 's', workItemId: 7, key: 'gh 7', nativeSessionId: null, role: 'agent' };
+
+    expect(parseClientMessage(JSON.stringify({ type: 'spawn', id: 1, session: 's', label: 'l', owner: { ...owner, terminal: 't' }, file: 'f', args: [], cwd: 'c', env: {}, cols: 80, rows: 24 }))).toEqual({
+      type: 'spawn', id: 1, session: 's', label: 'l', owner, file: 'f', args: [], cwd: 'c', env: {}, cols: 80, rows: 24,
+    });
+  });
+
   it.each([
     ['not JSON', '{', 'The message is not JSON.'],
     ['an array', '[]', 'The message is not an object.'],
     ['an unknown type', '{"type":"dance"}', 'Unknown message type "dance".'],
     ['a spawn with a number in env', JSON.stringify({ type: 'spawn', id: 1, session: 's', label: 'l', file: 'f', args: [], cwd: 'c', env: { A: 1 }, cols: 80, rows: 24 }), 'Invalid spawn message.'],
     ['a spawn with zero columns', JSON.stringify({ type: 'spawn', id: 1, session: 's', label: 'l', file: 'f', args: [], cwd: 'c', env: {}, cols: 0, rows: 24 }), 'Invalid spawn message.'],
+    ['a spawn whose owner is not an object', JSON.stringify({ type: 'spawn', id: 1, session: 's', label: 'l', owner: 'Ada', file: 'f', args: [], cwd: 'c', env: {}, cols: 80, rows: 24 }), 'Invalid spawn message.'],
+    ['a spawn whose owner has no role', JSON.stringify({ type: 'spawn', id: 1, session: 's', label: 'l', owner: { session: 's', workItemId: 7, key: null, nativeSessionId: null }, file: 'f', args: [], cwd: 'c', env: {}, cols: 80, rows: 24 }), 'Invalid spawn message.'],
+    ['a spawn whose owner has a text work item', JSON.stringify({ type: 'spawn', id: 1, session: 's', label: 'l', owner: { session: 's', workItemId: '7', key: null, nativeSessionId: null, role: 'agent' }, file: 'f', args: [], cwd: 'c', env: {}, cols: 80, rows: 24 }), 'Invalid spawn message.'],
     ['a kill without a session', '{"type":"kill","id":2}', 'Invalid kill message.'],
     ['a list without an id', '{"type":"list"}', 'Invalid list message.'],
     ['input that is not text', '{"type":"input","data":5}', 'Invalid input message.'],

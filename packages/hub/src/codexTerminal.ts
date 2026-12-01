@@ -18,6 +18,8 @@ export interface CodexTerminalsDeps {
   session(id: string): Session | null;
   /** The label the holder lists the terminal under: the session's name and its thread, as a Code Mode session's name and Claude ID. */
   label(session: Session): string;
+  /** The work item's key, `<source> <source key>`, which the holder lists with the terminal (`TerminalOwner`). */
+  workItemKey(workItemId: number): string | null;
   /** Read at each start, so a change to `sessions.codexPath` applies to the next terminal. */
   codexPath(): string;
   codexHome: string;
@@ -130,6 +132,7 @@ export class CodexTerminals {
     const spawned = found.holder.spawn({
       session: sessionId,
       label: this.deps.label(session!),
+      owner: { session: sessionId, workItemId: session!.workItemId, key: this.deps.workItemKey(session!.workItemId), nativeSessionId: session!.nativeSessionId, role: 'console' },
       file: claudeFile(codexPath, this.deps.platform),
       args: ['resume', '--no-alt-screen', '--remote', controlSocket(this.deps.codexHome), session!.nativeSessionId!],
       cwd: session!.cwd,

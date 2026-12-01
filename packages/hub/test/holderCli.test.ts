@@ -176,6 +176,22 @@ describe('hub.js holder (architecture.md § Visibility of held sessions)', () =>
     }
   });
 
+  it("lists and stops through the holder while the hub is down by a session's owner data, and by its label when it has none", async () => {
+    const OTHER = 'aaaabbbb-0000-4000-8000-000000000000';
+    const owned = entry('s1', { label: 'display text', owner: { session: 's1', workItemId: 7, key: 'gh 7', nativeSessionId: OTHER, role: 'agent' } });
+    const { state, run } = cli('The Switchboard hub is not running', [owned, entry('s2')]);
+
+    expect(await run('list')).toBe(0);
+    expect(state.out.split('\n').slice(2, 4).map((line) => line.split(/ {2,}/).slice(0, 3))).toEqual([['gh 7', 's1', OTHER], ['adhoc 1', 's2', CLAUDE]]);
+
+    for (const [id, session] of [[OTHER.slice(0, 8), 's1'], [CLAUDE.slice(0, 8), 's2']] as const) {
+      const stopping = cli('The Switchboard hub is not running', [owned, entry('s2')]);
+
+      expect(await stopping.run('stop', id)).toBe(0);
+      expect(stopping.state).toMatchObject({ out: `Stopped held session ${session}.\n`, kills: [session] });
+    }
+  });
+
   it('refuses through the holder an unknown ID, an ambiguous prefix, an exited session and a failed kill, and exits 2 when nothing answers', async () => {
     const entries = [entry('s1'), entry('s2', { label: `x ${CLAUDE.slice(0, 8)}-other` }), entry('s3', { label: 'x done', exitedAt: NOW })];
     const cases: Array<[string, string]> = [

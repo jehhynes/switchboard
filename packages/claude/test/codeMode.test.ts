@@ -405,11 +405,12 @@ describe('CodeModeRunner.start', () => {
       }
     };
 
-    expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH });
+    expect(await runner({ workItemKey: (id) => (id === 1 ? 'gh 1' : null) }).start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH });
     expect(holder.spawned).toEqual([
       {
         session: 'sb-1',
         label: `Switchboard · #1 ${NATIVE}`,
+        owner: { session: 'sb-1', workItemId: 1, key: 'gh 1', nativeSessionId: NATIVE, role: 'agent' },
         file: 'claude',
         args: codeModeStartArgs(ACTION, NATIVE),
         cwd: 'D:/work',
@@ -859,7 +860,7 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
 
   it('resumes an ended session in the holder with a new launch and no prompt', async () => {
     expect(await runner().resumeHeld(session(), 'auto', 'haiku', 'label')).toEqual({ launchId: 'new-id' });
-    expect(holder.spawned[0]).toMatchObject({ session: 'sb-1', label: 'label', args: codeModeResumeArgs(NATIVE, 'auto', 'haiku', join('D:/work', '.wip', 'artifacts', 'w1')), env: { SWITCHBOARD_LAUNCH: 'new-id', CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') } });
+    expect(holder.spawned[0]).toMatchObject({ session: 'sb-1', label: 'label', owner: { session: 'sb-1', workItemId: 1, key: null, nativeSessionId: NATIVE, role: 'agent' }, args: codeModeResumeArgs(NATIVE, 'auto', 'haiku', join('D:/work', '.wip', 'artifacts', 'w1')), env: { SWITCHBOARD_LAUNCH: 'new-id', CLAUDE_ARTIFACTS_DIR: join('D:/work', '.wip', 'artifacts', 'w1') } });
     expect(made).toEqual([join('D:/work', '.wip', 'artifacts', 'w1')]);
     expect(await runner().resumeHeld(session({ nativeSessionId: null }), 'auto', null, 'label')).toEqual({ error: 'The session never started, so it cannot be resumed.' });
 

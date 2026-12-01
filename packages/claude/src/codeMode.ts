@@ -4,7 +4,7 @@ import { isAbsolute, join } from 'node:path';
 import { ARTIFACTS_ENV, artifactsDir, PERMISSION_MODES, START_PROMPT } from '@switchboard/core';
 import type { LiveState, StopReason, MarkerReading, ObservedFork, ObservedSession, PermissionMode, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult } from '@switchboard/core';
 import { HolderError, killTree, processTable } from '@switchboard/holder';
-import type { ProcessRow, SessionEntry, SpawnRequest } from '@switchboard/holder';
+import type { ProcessRow, SessionEntry, SpawnRequest, TerminalOwner } from '@switchboard/holder';
 import { executableDirOnPath } from '@switchboard/core';
 import { markerState } from './hooks.js';
 import type { Marker } from './hooks.js';
@@ -387,6 +387,8 @@ export interface CodeModeRunnerDeps {
   transcriptExists?(cwd: string, nativeSessionId: string): boolean;
   /** Makes a work item's artifact folder before its session starts; `makeArtifactsDir` by default. */
   makeArtifactsDir?(dir: string): void;
+  /** The work item's key, `<source> <source key>`, which the holder lists with the session (`TerminalOwner`); none when left out. */
+  workItemKey?(workItemId: number): string | null;
 }
 
 /** The members of a tree the table lists with the same pid and creation time, so a reused pid does not match. */
@@ -507,7 +509,8 @@ export class CodeModeRunner implements SessionRunner {
     const launchId = action.launchId ?? this.newId();
     const codeMode = action.withoutCodeMode !== true;
     const args = codeModeStartArgs(action, nativeSessionId, codeMode);
-    const spawned = await this.spawn(action.sessionId, `${action.name} ${nativeSessionId}`, args, action.cwd, launchId, artifactsDir(action.cwd, action.workItemId), codeMode);
+    const owner = this.owner(action.sessionId, action.workItemId, nativeSessionId);
+    const spawned = await this.spawn(owner, `${action.name} ${nativeSessionId}`, args, action.cwd, launchId, artifactsDir(action.cwd, action.workItemId), codeMode);
     // The process may run, so the start stays unconfirmed until the hub's next check with the holder (reconcile).
     const unconfirmed = (why: string): StartResult => ({ shortId: nativeSessionId.slice(0, 8), nativeSessionId, launchId, pending: `The terminal holder did not confirm the start: ${why}` });
 
@@ -548,13 +551,17 @@ export class CodeModeRunner implements SessionRunner {
     const args = again
       ? codeModeStartArgs({ permissionMode, name: fresh.name, model, contract: fresh.contract, prompt: '', cwd: session.cwd, workItemId: session.workItemId }, session.nativeSessionId, codeMode)
       : codeModeResumeArgs(session.nativeSessionId, permissionMode, model, artifacts, { codeMode, ...(contract === undefined ? {} : { contract }) });
-    const spawned = await this.spawn(session.id, label, args, session.cwd, launchId, artifacts, codeMode);
+    const spawned = await this.spawn(this.owner(session.id, session.workItemId, session.nativeSessionId), label, args, session.cwd, launchId, artifacts, codeMode);
 
     return 'error' in spawned ? spawned : { launchId };
   }
 
+  private owner(session: string, workItemId: number, nativeSessionId: string): TerminalOwner {
+    return { session, workItemId, key: this.deps.workItemKey?.(workItemId) ?? null, nativeSessionId, role: 'agent' };
+  }
+
   /** `mayRun`: the spawn failed without the holder refusing it, as when its answer was lost, so the process may run. */
-  private async spawn(session: string, label: string, args: string[], cwd: string, launchId: string, artifacts: string, codeMode = true): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true }> {
+  private async spawn(owner: TerminalOwner, label: string, args: string[], cwd: string, launchId: string, artifacts: string, codeMode = true): Promise<{ holder: HolderAccess } | { error: string; mayRun?: true }> {
     const found = await this.deps.holder(true);
 
     if (!('holder' in found)) {
@@ -571,7 +578,7 @@ export class CodeModeRunner implements SessionRunner {
     (this.deps.makeArtifactsDir ?? makeArtifactsDir)(artifacts);
 
     try {
-      await found.holder.spawn({ session, label, file, args, cwd, env: codeModeEnvironment(this.deps.environment ?? process.env, launchId, claudePath, artifacts, codeMode), cols: COLS, rows: ROWS });
+      await found.holder.spawn({ session: owner.session, label, owner, file, args, cwd, env: codeModeEnvironment(this.deps.environment ?? process.env, launchId, claudePath, artifacts, codeMode), cols: COLS, rows: ROWS });
     } catch (error) {
       return { error: (error as Error).message, ...(error instanceof HolderError && !error.refused ? { mayRun: true as const } : {}) };
     }

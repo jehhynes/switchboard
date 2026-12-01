@@ -18,7 +18,7 @@ import {
   encode,
   parseClientMessage,
 } from './protocol.js';
-import type { ClientMessage, HostMessage, SessionEntry, SpawnRequest } from './protocol.js';
+import type { ClientMessage, HostMessage, SessionEntry, SpawnRequest, TerminalOwner } from './protocol.js';
 
 /** A listener registration that `dispose` removes, as node-pty returns. */
 export interface Disposable {
@@ -74,6 +74,7 @@ export interface HostOptions {
 interface Held {
   session: string;
   label: string;
+  owner: TerminalOwner | undefined;
   pid: number;
   cwd: string;
   startedAt: number;
@@ -249,6 +250,7 @@ export class Host {
     return held.map((one) => ({
       session: one.session,
       label: one.label,
+      ...(one.owner === undefined ? {} : { owner: one.owner }),
       pid: one.pid,
       cwd: one.cwd,
       startedAt: one.startedAt,
@@ -485,6 +487,7 @@ export class Host {
     const held: Held = {
       session: request.session,
       label: request.label,
+      owner: request.owner,
       pid: pty.pid,
       cwd: request.cwd,
       startedAt: this.#now(),
