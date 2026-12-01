@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { ClaudeRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
-import { CodexRunner } from '@switchboard/codex';
+import { AppServer, AppServerRunner, CodexRunner } from '@switchboard/codex';
+import type { Json } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store, UNCONFIRMED_DONE } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
@@ -628,6 +629,54 @@ describe('Codex sessions a roster read could not observe', () => {
     await h.runtime.readRoster();
     expect(h.store.session('s1')).toMatchObject({ state: 'running', endedAt: null });
     h.runtime.stop(); h.store.close();
+  });
+});
+
+describe('Codex sessions with a release pending (architecture.md § Codex runner)', () => {
+  it('keeps a session the roster read finds mid-release when the release is cancelled, and ends it when a release completes', async () => {
+    let status = 'idle';
+    let gate: Promise<void> | null = null;
+    let store: Store | null = null;
+    const answer = async (method: string): Promise<unknown> => {
+      if (method === 'thread/start') return { thread: { id: 's1-thread' } };
+      if (method === 'thread/turns/list') return { data: [] };
+      if (method === 'thread/read' && gate !== null) await gate;
+      return { thread: { id: 's1-thread', status: { type: status } } };
+    };
+    const server = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => ({
+      close: () => {},
+      send(message) {
+        if (message['id'] === undefined || message['method'] === undefined) return;
+        const method = String(message['method']);
+        void (method === 'initialize' ? Promise.resolve({}) : answer(method)).then((result) => receive({ id: message['id'], result: result as Json }));
+      },
+    }) });
+    const codexAppServer = new AppServerRunner({ server, session: (id) => store!.session(id), sessions: () => store!.startedSessions(), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: () => {}, now: () => T0 });
+    const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
+    store = h.store;
+    vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
+    h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    await h.activity.settled();
+    h.runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
+    expect(h.store.session('s1')).toMatchObject({ execution: 'app-server', nativeSessionId: 's1-thread', state: 'idle' });
+
+    // The release waits on its thread read while the roster read runs; the thread then started a turn, so the release is cancelled.
+    const held = deferred();
+    gate = held.promise;
+    status = 'active';
+    h.runtime.send({ type: 'held-idle', sessionId: 's1' });
+    await vi.waitFor(() => expect(h.store.session('s1')).toMatchObject({ releasing: true }), { interval: 1 });
+    await h.runtime.readRoster();
+    expect(h.store.session('s1')).toMatchObject({ state: 'idle', endedAt: null });
+    gate = null; held.resolve();
+    await h.activity.settled();
+    expect(h.store.session('s1')).toMatchObject({ state: 'idle', releasing: false, released: false, endedAt: null });
+
+    status = 'idle';
+    h.runtime.send({ type: 'held-idle', sessionId: 's1' });
+    await h.activity.settled();
+    expect(h.store.session('s1')).toMatchObject({ state: 'ended', releasing: false, released: true });
+    h.runtime.stop(); h.store.close(); server.close();
   });
 });
 

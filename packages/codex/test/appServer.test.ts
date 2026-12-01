@@ -274,6 +274,13 @@ describe('Codex app-server runner', () => {
     expect(p.sent.some(m => m['method'] === 'thread/resume')).toBe(false);
   });
 
+  it('names a session with a release pending unobserved without reading its thread, so the roster read leaves it to the release', async () => {
+    const p = setup(() => ({ thread: { status: { type: 'idle' } } }));
+    const releasing = { ...p.session, nativeSessionId: 'thread-1', state: 'idle' as const, releasing: true };
+    expect(await p.runner.observe([releasing])).toEqual({ sessions: [], unobserved: ['s1'] });
+    expect(p.sent.some(m => object(m['params'])['threadId'] === 'thread-1')).toBe(false);
+  });
+
   it('rechecks the last turn after reconnect instead of keeping a failure from the previous connection', async () => {
     const p=setup(method=>method==='thread/start'?{thread:{id:'thread-1'}}:method==='thread/turns/list'?{data:[{id:'new',status:'completed'}]}:{thread:{status:{type:'idle'}}});
     await p.runner.start(p.action);p.session.state='running';

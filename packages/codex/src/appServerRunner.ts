@@ -372,7 +372,9 @@ export class AppServerRunner implements SessionRunner {
       const observed = [];
       const unobserved: string[] = [];
       for (const session of sessions) {
-        if (session.nativeSessionId === null || session.releasing) continue;
+        if (session.nativeSessionId === null) continue;
+        // A pending release decides whether the session ends; it can still be cancelled by a new turn.
+        if (session.releasing) { unobserved.push(session.id); continue; }
         if (session.state === 'ended' && this.deps.canRevive?.(session) !== true) continue;
         try {
         const thread = session.state === 'ended' || session.released
