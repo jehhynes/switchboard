@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
-import { answers, hubBundlePath, hubLogPath, lockAddress, logLine, switchboardHome } from '@switchboard/core';
+import { answers, hubBundlePath, hubLogPath, lockAddress, logLine, reportTools, reportUsage, switchboardHome, usageLine } from '@switchboard/core';
 import type { LogLevel } from '@switchboard/core';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -15,16 +15,8 @@ const REPORT_TIMEOUT_MS = 10_000;
 /** Longer than the hub's Claude roster read, 15 seconds, which a registration waits for. */
 const REGISTER_TIMEOUT_MS = 30_000;
 
-const REPORT_USAGE = `Usage:
-  report stage <sessionId> <headline>
-  report worktree <sessionId> <path>
-  report done <sessionId>
-  report approval <sessionId> --prompt <prompt> [--summary <text>] [--report <path>]
-  report link <sessionId> --label <text> --target <http(s) url>
-  report handled <sessionId> <ticket url> [--release <assignment key>]
-  report paste <sessionId> --label <text> --file <absolute path>
-  report question <sessionId> --text <question>
-`;
+/** The report tools the `report` command parses (PRD R23). */
+const REPORT_TOOLS = reportTools();
 
 /**
  * Posts a session command to the running hub, and when the hub answers 503 because it is handing over to a new build, which it does before
@@ -82,10 +74,10 @@ function flag(argv: readonly string[], name: string): string | null {
  * does not name it, so only a skill the operator invokes runs it. Exit codes as for a report.
  */
 async function ticket(home: string, argv: readonly string[]): Promise<number> {
-  const body = ticketBody(argv);
+  const body = ticketBody(argv, REPORT_TOOLS);
 
   if (body === null) {
-    process.stderr.write('Usage: report ticket <sessionId> <ticket url> [--playbook <name>]\n');
+    process.stderr.write(`Usage: ${usageLine('ticket', REPORT_TOOLS.get('ticket')!)}\n`);
     return 1;
   }
 
@@ -111,9 +103,9 @@ async function ticket(home: string, argv: readonly string[]): Promise<number> {
 /** Exit codes: 0 recorded, 1 usage, 2 no hub, 3 refused (architecture.md § Session reports). */
 async function report(home: string, argv: readonly string[]): Promise<number> {
   if (argv[0] === 'handled') {
-    const body = handledBody(argv);
+    const body = handledBody(argv, REPORT_TOOLS);
     if (body === null) {
-      process.stderr.write('Usage: report handled <sessionId> <ticket url> [--release <assignment key>]\n');
+      process.stderr.write(`Usage: ${usageLine('handled', REPORT_TOOLS.get('handled')!)}\n`);
       return 1;
     }
     const nativeSessionId = process.env['CLAUDE_CODE_SESSION_ID'];
@@ -127,10 +119,10 @@ async function report(home: string, argv: readonly string[]): Promise<number> {
     return ticket(home, argv);
   }
 
-  const body = reportBody(argv, gitBashRoot(process.env));
+  const body = reportBody(argv, gitBashRoot(process.env), REPORT_TOOLS);
 
   if (body === null) {
-    process.stderr.write(REPORT_USAGE);
+    process.stderr.write(reportUsage(REPORT_TOOLS));
     return 1;
   }
 

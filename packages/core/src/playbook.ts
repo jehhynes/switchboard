@@ -1,10 +1,10 @@
+import { playbookOptions, reportTools } from './reports.js';
 import { CODEX_PERMISSION_MODES, isCodexPermissionMode, PERMISSION_MODES, PROVIDERS } from './settings.js';
 import type { PermissionMode, Provider } from './settings.js';
 import { SCHEDULE_SOURCE } from './schedule.js';
 
 /** The reports a task playbook can offer its session; stage and link are always offered (PRD R23). */
-export const PLAYBOOK_REPORTS = ['done', 'approval', 'worktree', 'playbook', 'paste'] as const;
-export type PlaybookReport = (typeof PLAYBOOK_REPORTS)[number];
+export const PLAYBOOK_REPORTS: readonly string[] = playbookOptions(reportTools()).map((option) => option.kind);
 
 /** The page a task playbook's work is done on, which its focus must be on (PRD R79). */
 export const FOCUS_PAGES = ['ticket', 'pr'] as const;
@@ -25,7 +25,7 @@ export interface Playbook {
   /** `worktree`: the ticket's worktree when one exists, else the repo root. `repoRoot`: always the source's repo root. */
   workdir: 'worktree' | 'repoRoot';
   /** Empty by default: the session's turn then ends finished, in Ready for review. */
-  reports: PlaybookReport[];
+  reports: string[];
   /** Approve sends the session's work, such as posting a reply or pushing a branch; the list marks the approval row `send`, else `review` (PRD R27). */
   approvalSends: boolean;
   /** A triage playbook's classifier rates immediacy and severity (PRD R50); without it, triage stores neither. */
@@ -150,7 +150,7 @@ export function parsePlaybook(name: string, value: unknown, defaultProvider: Pro
     return { error: 'workdir must be worktree or repoRoot.' };
   }
 
-  const unknownReports = reports.filter((entry) => !(PLAYBOOK_REPORTS as readonly string[]).includes(entry));
+  const unknownReports = reports.filter((entry) => !PLAYBOOK_REPORTS.includes(entry));
 
   if (unknownReports.length > 0) {
     return { error: `reports can list ${PLAYBOOK_REPORTS.join(', ')}, not ${unknownReports.join(', ')}.` };

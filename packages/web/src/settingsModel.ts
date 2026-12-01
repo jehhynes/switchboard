@@ -1,4 +1,5 @@
 // The web page's Settings (architecture.md § Web page, PRD R54): its state, fields and pages, ported from the retired dock's Settings window.
+import { playbookOptions, reportTools } from '@switchboard/core/reports';
 import { clone, parseConfig } from '@switchboard/core/settingsRoutes';
 import type { EditorConfig, Json, JsonObject } from '@switchboard/core/settingsRoutes';
 
@@ -396,17 +397,11 @@ export const emptyNewPlaybook = (): NewPlaybook => ({ namespace: '', name: '', p
 
 export const newPlaybookName = (draft: NewPlaybook): string => `${draft.namespace.trim()}:${draft.name.trim()}`;
 
-/** The reports a task playbook can list, in the order the page writes them. */
-export const REPORT_KINDS = ['done', 'approval', 'worktree', 'playbook', 'paste'];
+/** The reports a task session can send, as checkbox labels and tooltips, in the order the page writes them. */
+export const REPORT_FIELDS: ReadonlyArray<{ kind: string; label: string; help: string }> = playbookOptions(reportTools());
 
-/** The reports a task session can send, as checkbox labels and tooltips. */
-export const REPORT_FIELDS: ReadonlyArray<{ kind: string; label: string; help: string }> = [
-  { kind: 'done', label: 'Done', help: 'The session closes the work item. When off, the work item moves to Ready for review when its turn ends.' },
-  { kind: 'approval', label: 'Approval', help: 'The session can leave a prompt for you to approve, such as one that posts its draft.' },
-  { kind: 'worktree', label: 'Worktree', help: 'The session can link a worktree it creates. Branch names link worktrees without it.' },
-  { kind: 'playbook', label: 'Playbook', help: 'The session can change its work item\'s playbook to another in the same namespace, and then runs that playbook\'s skill.' },
-  { kind: 'paste', label: 'Paste', help: 'The session can name drafted texts, such as a customer reply, that Copy puts on the clipboard on its approval row.' },
-];
+/** The reports a task playbook can list. */
+export const REPORT_KINDS = REPORT_FIELDS.map((report) => report.kind);
 
 export const AUTO_START_HELP = 'Start the session after triage, unless nothing is newer than the ticket’s earlier work item. When off, the work item waits in Unstarted for you to start it.';
 export const REQUIRES_WORKTREE_HELP = 'Run the source’s setup prompt first when the ticket has no worktree.';

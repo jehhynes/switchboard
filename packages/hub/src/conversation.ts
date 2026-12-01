@@ -1,7 +1,7 @@
 import type { LogLevel } from '@switchboard/core';
 import { plainError, RepeatedLog, seconds } from '@switchboard/core';
 import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switchboard/core';
-import type { ConversationMessage, ConversationReply, ConversationState, Provider, Session, Store } from '@switchboard/core';
+import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, Store } from '@switchboard/core';
 import { artifactsDir, backgroundCounts, PERMISSION_PROMPT, resumesHeld, START_PROMPT, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts, ViewSettings } from '@switchboard/core';
 import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, MAX_MESSAGE_CHARS, NotWritten, answerMessage, cardSteps, currentStep, messageTags, pasteText, questionKey, resolveAnswers, SLUG } from '@switchboard/conversation';
@@ -280,6 +280,8 @@ export interface ConversationServiceDeps {
   /** Waits between screen reads while a message is typed; a timer by default. */
   sleep?(ms: number): Promise<void>;
   newId(): string;
+  /** The report tools, whose History lines a ticket's History shows; the built-ins without it. */
+  reports?: Registry<ReportTool>;
   /**
    * Asks Claude Code once for the plan usage windows (architecture.md § Context meter); without it no Claude plan usage is read, as in tests.
    */
@@ -2033,7 +2035,7 @@ export class ConversationService {
 
     const history = this.deps.store.ticketHistory(ticketId as number);
 
-    return history === null ? { status: 409, body: { error: `Unknown ticket ${String(ticketId)}.` } } : { status: 200, body: { view: historyView(history, this.deps.now()), categories: CATEGORIES } };
+    return history === null ? { status: 409, body: { error: `Unknown ticket ${String(ticketId)}.` } } : { status: 200, body: { view: historyView(history, this.deps.now(), this.deps.reports), categories: CATEGORIES } };
   }
 
   /**

@@ -8,12 +8,14 @@ import { backoff, givesUp, limitFor, MAX_ATTEMPTS, providerLimitUntil, SETUP_AT_
 import { latestDue, SCHEDULE_SOURCE, scheduleText } from './schedule.js';
 import { homeRepo, isRootPattern, repoOf, repoRoots, samePath, ticketRoot } from './repo.js';
 import type { PermissionMode, Provider, ScheduleSettings, Settings } from './settings.js';
-import { REPORT_KINDS } from './model.js';
-import type { Immediacy, LimitReading, ReportKind, Session, SessionKind, SessionState, Severity, Ticket, Triage, WorkItem, WorkItemStatus } from './model.js';
+import type { Immediacy, LimitReading, Session, SessionKind, SessionState, Severity, Ticket, Triage, WorkItem, WorkItemStatus } from './model.js';
 import { focusUrl } from './focus.js';
 import { UNSNOOZED } from './notes.js';
 import type { NoteEvent } from './notes.js';
 import { applyNote } from './notesStore.js';
+import type { Registry } from './registry.js';
+import type { ReportTool } from './reports.js';
+import { applyReport } from './reportsStore.js';
 import type { Anchor, SourceLink } from './source.js';
 import type { Actor, EventRecord, Store } from './store.js';
 import type { NewWorkItem } from './work.js';
@@ -80,15 +82,15 @@ export function nothingNew(handled: HandledWork | null, activityAt: number | nul
   return handled !== null && activityAt !== undefined && (activityAt === null || activityAt <= handled.at);
 }
 
+/** A report tool's input with its kind, as the hub parsed and checked it (reports.ts). */
+export type ReportInput = { kind: string } & Record<string, unknown>;
+
+/** A report the flow applies itself; the other report tools' transitions are their descriptors' (reports.ts). */
 export type Report =
-  | { kind: 'stage'; stage: string }
-  | { kind: 'worktree'; path: string; branch: string | null }
   /** `assigned`: a fresh read still lists the task's ticket as assigned, so the work item waits for `done-checked` (PRD R10). */
   | { kind: 'done'; assigned?: boolean }
   | { kind: 'approval'; prompt: string; summary: string | null; report: string | null }
-  | { kind: 'link'; label: string; target: string }
   | { kind: 'playbook'; playbook: string }
-  | { kind: 'paste'; label: string; file: string }
   /** A follow-up for a new ad-hoc work item (PRD R68); a null repo or title takes the default. */
   | { kind: 'task'; prompt: string; repo: string | null; title: string | null }
   /** A Codex session's question, which it waits on once its turn ends (PRD R70). */
@@ -172,7 +174,8 @@ export type FlowEvent =
    * or the hub resumed this ended Codex app-server thread under a new launch (PRD R107).
    */
   | { type: 'held-resumed'; sessionId: string; launchId: string }
-  | { type: 'report'; sessionId: string; report: Report }
+  /** A report tool's input, by its kind (reports.ts). */
+  | { type: 'report'; sessionId: string; report: ReportInput }
   /** The hub's recheck of a done report whose first read still listed the ticket as assigned (PRD R10). */
   /** 	oken is the session's outcomeDetail when the hub scheduled the read, so a check of a superseded report changes nothing. */
   | { type: 'done-checked'; sessionId: string; token: string; assigned: boolean }
@@ -272,6 +275,8 @@ export interface FlowContext {
   playbooks: ReadonlyMap<string, Playbook>;
   /** The report command prefix, `<sessions.nodePath> "<home>/hub.js" report`. */
   report: string;
+  /** The report tools, which decide the reports a session offers and apply those with a transition. */
+  reports: Registry<ReportTool>;
   newSessionId(): string;
   /** A random UUID, for a Code Mode session's Claude session ID and launch (PRD R93). */
   newUuid(): string;
@@ -291,19 +296,27 @@ class Refusal extends Error {}
  * The reports a session's prompt offers (PRD R23). A playbook's task session gets stage, link and the playbook's own; a setup or approved
  * session finishes with done, and an ad-hoc prompt has no playbook to narrow them.
  */
-function sessionReports(kind: SessionKind, approved: boolean, playbook: Playbook | null, provider: Provider): ReportKind[] {
-  // A background Codex run cannot wait on the operator mid-turn, so it reports its question (mechanics M31).
-  const asks = (entry: ReportKind) => entry === 'question' && provider === 'codex';
+function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, approved: boolean, playbook: Playbook | null, provider: Provider): string[] {
+  const offered = (report: string, offer: ReportTool['offer']): boolean => {
+    switch (offer) {
+      case 'always':
+        return true;
+      // A background Codex run cannot wait on the operator mid-turn, so it reports its question (mechanics M31).
+      case 'provider':
+        return provider === 'codex';
+      case 'skill':
+        return false;
+      case 'playbook':
+        // An ad-hoc work item has no playbook to change.
+        return kind !== 'task' || approved ? SETUP_REPORTS.has(report) : playbook === null ? report !== 'playbook' : playbook.reports.includes(report);
+    }
+  };
 
-  if (kind !== 'task' || approved) {
-    return REPORT_KINDS.filter((entry) => ['stage', 'worktree', 'done', 'link', 'task'].includes(entry) || asks(entry));
-  }
-
-  // An ad-hoc work item has no playbook to change.
-  return playbook === null
-    ? REPORT_KINDS.filter((entry) => entry !== 'playbook' && (entry !== 'question' || asks(entry)))
-    : REPORT_KINDS.filter((entry) => entry === 'stage' || entry === 'link' || entry === 'task' || asks(entry) || (playbook.reports as readonly string[]).includes(entry));
+  return tools.all().filter(([report, entry]) => offered(report, entry.offer)).map(([report]) => report);
 }
+
+/** The reports a playbook could list that a setup or approved session gets (PRD R23). */
+const SETUP_REPORTS: ReadonlySet<string> = new Set(['worktree', 'done']);
 
 /** Why a task session's turn or process ended without the done or approval report its prompt offered. */
 function endedMessage(session: Session, turn: boolean): string {
@@ -458,7 +471,7 @@ function detailOf(store: Store, event: FlowEvent): Record<string, unknown> | nul
     case 'limit-skipped':
       return { reason: event.reason };
     case 'report': {
-      const { prompt: _prompt, ...report } = event.report as Report & { prompt?: string };
+      const { prompt: _prompt, ...report } = event.report;
       return report;
     }
     case 'done-checked':
@@ -907,7 +920,7 @@ class Flow {
       released: true,
       releasing: false,
       question: null,
-      reports: sessionReports('task', false, null, 'claude'),
+      reports: sessionReports(this.context.reports, 'task', false, null, 'claude'),
       retiredIds: [],
       external: true,
       codeMode: false,
@@ -964,7 +977,7 @@ class Flow {
       this.store.work.updateWorkItem(item.id, { playbook: playbook.name });
 
       if (session.external) {
-        this.store.updateSession(session.id, { reports: sessionReports('task', false, playbook, session.provider) });
+        this.store.updateSession(session.id, { reports: sessionReports(this.context.reports, 'task', false, playbook, session.provider) });
       }
     }
   }
@@ -1898,15 +1911,15 @@ class Flow {
     this.store.updateSession(sessionId, { state: 'idle', stateAt: this.now, stateDetail: null, endedAt: null, released: false, releasing: false, launchId, lastTree: null });
   }
 
-  private report(sessionId: string, report: Report): void {
+  private report(sessionId: string, reported: ReportInput): void {
     const session = this.session(sessionId);
 
     if (session.state === 'ended' && session.outcome === 'failed' && session.nativeSessionId === null && session.shortId === null) {
       throw new Refusal('The session failed to start; retry the work item before reporting.');
     }
 
-    if (!session.reports.includes(report.kind)) {
-      throw new Refusal(`This session's report contract does not offer the ${report.kind} report.`);
+    if (!session.reports.includes(reported.kind)) {
+      throw new Refusal(`This session's report contract does not offer the ${reported.kind} report.`);
     }
 
     // A report after Open in Claude or Codex comes from the session the operator resumed, so its question no longer waits (PRD R70).
@@ -1914,20 +1927,24 @@ class Flow {
       this.store.updateSession(sessionId, { outcome: null, outcomeDetail: null });
     }
 
+    const tool = this.context.reports.get(reported.kind);
+
+    if (tool?.apply !== undefined) {
+      const { kind: _kind, ...input } = reported;
+      const refused = applyReport(this.store, tool, session, input, this.now);
+
+      if (refused !== null) {
+        throw new Refusal(refused);
+      }
+
+      return;
+    }
+
+    // Stays until done, approval, playbook, task and question move to their descriptors' transitions.
     const item = this.latest(session);
+    const report = reported as Report;
 
     switch (report.kind) {
-      case 'stage':
-        // The alias of a `[state]` headline (architecture.md § States), stored seen, with no body.
-        if (item !== null && report.stage.trim() !== '') {
-          this.store.setState({ id: `stage-${session.id}-${this.now}`, sessionId: session.id, workItemId: item.id, replyId: null, at: this.now, headline: report.stage.trim(), body: null });
-        }
-        return;
-      case 'worktree': {
-        const ticketId = this.store.work.workItem(session.workItemId)!.ticketId;
-        this.store.work.linkWorktree({ ticketId, path: report.path, branch: report.branch, linkedBy: 'report' });
-        return;
-      }
       case 'done':
         this.store.updateSession(sessionId, { outcome: 'done', outcomeDetail: null });
 
@@ -1953,20 +1970,9 @@ class Flow {
         }
 
         return;
-      case 'link':
-        // Links belong to the ticket, so a returned ticket keeps them (PRD R52).
-        this.store.work.addLink({ ticketId: this.store.work.workItem(session.workItemId)!.ticketId, label: report.label, target: report.target, reportedAt: this.now, mentioned: false });
-        return;
       case 'playbook':
         if (item !== null && session.kind === 'task') {
           this.store.work.updateWorkItem(item.id, { playbook: this.handoffPlaybook(item, report.playbook) });
-        }
-
-        return;
-      case 'paste':
-        // Pastes belong to the work item whose draft they are; Copy shows on its approval row (PRD R60).
-        if (item !== null) {
-          this.store.work.setPaste({ workItemId: item.id, label: report.label, file: report.file, reportedAt: this.now });
         }
 
         return;
@@ -2542,7 +2548,7 @@ class Flow {
     const provider = fresh?.provider ?? (playbook === null ? (item.provider ?? sessions.provider) : (playbook.provider ?? sessions.provider));
     // A playbook's permission mode and model were checked against its own provider, so a new conversation in another takes the sessions' own.
     const launchPlaybook = fresh !== null && provider !== (playbook?.provider ?? sessions.provider) ? null : playbook;
-    const reports = sessionReports(kind, approved && fresh === null, playbook, provider).filter((report) => !hosted || (report !== 'done' && report !== 'approval'));
+    const reports = sessionReports(this.context.reports, kind, approved && fresh === null, playbook, provider).filter((report) => !hosted || (report !== 'done' && report !== 'approval'));
     // Every Claude session is held in the terminal holder, in Code Mode as sessions.codeMode says at its start; resumes keep the mode (PRD R93).
     // The Claude session ID and launch are stored before the start, so a hub restarted during it finds the process in the holder.
     const held =
@@ -2597,7 +2603,7 @@ class Flow {
       cwd,
       ...(ticket.repoRoot === '' && cwd === repoRoot && isRootPattern(source?.repoRoot ?? '') ? { clone: repoOf(this.context.settings, ticket) } : {}),
       prompt: full,
-      contract: sessionContract(id, this.context.report, reports, provider),
+      contract: sessionContract(id, this.context.report, reports, provider, this.context.reports),
       name: this.interactive(item) ? '' : sessionName(kind, item, ticket),
       ...launchOptions(this.context.settings, launchPlaybook, kind, provider),
       ...(playbook === null && item.model != null ? { model: item.model } : {}),

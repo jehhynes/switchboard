@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { posix, resolve } from 'node:path';
+import { resolve } from 'node:path';
+import { argValue, isPastePath as pastePath, reportTools } from '@switchboard/core';
+import type { ArgType, Registry, ReportTool } from '@switchboard/core';
 
 /** The Windows root that Git Bash puts in front of an argument starting with `/` (mechanics M20), or null outside Git Bash. */
 export function gitBashRoot(env: NodeJS.ProcessEnv, run: (file: string, args: string[]) => string = runSync): string | null {
@@ -25,16 +27,9 @@ function unconverted(value: string, root: string | null): string {
   return root !== null && value.toLowerCase().startsWith(`${root.toLowerCase()}/`) ? value.slice(root.length) : value;
 }
 
-/**
- * A paste's file: a path that names one file wherever it is read (PRD R60). On Windows that is a drive or UNC path, because
- * `\x` and `C:x` depend on the reader's current drive or directory; elsewhere it is a POSIX absolute path.
- */
+/** A paste's file: a path that names one file wherever it is read on this platform (PRD R60). */
 export function isPastePath(path: unknown, platform: NodeJS.Platform = process.platform): path is string {
-  if (typeof path !== 'string') {
-    return false;
-  }
-
-  return platform === 'win32' ? /^([a-z]:[\\/]|[\\/]{2}[^\\/])/i.test(path) : posix.isAbsolute(path);
+  return pastePath(path, platform);
 }
 
 /** Turns a Git Bash drive path such as `/d/case/reply.md`, which Git Bash leaves unconverted under `MSYS_NO_PATHCONV`, into `D:/case/reply.md`. */
@@ -70,85 +65,82 @@ export function registerTitle(argv: readonly string[]): string | null {
 }
 
 /** The body of `report ticket <sessionId> <url> [--playbook <name>]` (PRD R83), or null for bad usage. */
-export function ticketBody(argv: readonly string[]): { sessionId: string; url: string; playbook: string | null } | null {
-  const [kind, sessionId, url] = argv;
-  const playbook = valueOf(argv, 'playbook');
+export function ticketBody(argv: readonly string[], tools: Registry<ReportTool> = reportTools()): { sessionId: string; url: string; playbook: string | null } | null {
+  return argv[0] === 'ticket' ? (cliBody(tools.get('ticket')!, argv, null) as { sessionId: string; url: string; playbook: string | null } | null) : null;
+}
 
-  // A --playbook flag without a value, or with an empty one, is bad usage, not a request for no playbook.
-  if (kind !== 'ticket' || sessionId === undefined || sessionId.startsWith('--') || url === undefined || !/^https?:\/\//i.test(url) || ((playbook === null || playbook === '') && hasFlag(argv, 'playbook'))) {
+/** The body of `report handled <sessionId> <url> [--release <assignment key>]` (PRD R85), or null for bad usage. */
+export function handledBody(argv: readonly string[], tools: Registry<ReportTool> = reportTools()): { sessionId: string; url: string; releaseKey: string | null } | null {
+  return argv[0] === 'handled' ? (cliBody(tools.get('handled')!, argv, null) as { sessionId: string; url: string; releaseKey: string | null } | null) : null;
+}
+
+/** A body from `report <kind> <sessionId> …` for a report the hub takes at `/report`, or null for bad usage. `root` is the Git Bash root the CLI ran under. */
+export function reportBody(argv: readonly string[], root: string | null = null, tools: Registry<ReportTool> = reportTools()): Record<string, unknown> | null {
+  const kind = argv[0];
+  const entry = kind === undefined ? undefined : tools.get(kind);
+
+  if (entry === undefined || entry.offer === 'skill') {
     return null;
   }
 
-  return { sessionId, url, playbook };
+  const body = cliBody(entry, argv, root);
+
+  return body === null ? null : { ...body, kind };
 }
 
-/** A report body from `report <kind> <sessionId> …`, or null for bad usage. `root` is the Git Bash root the CLI ran under. */
-export function handledBody(argv: readonly string[]): { sessionId: string; url: string; releaseKey: string | null } | null {
-  const [kind, sessionId, url] = argv;
-  const releaseKey = valueOf(argv, 'release');
-  if (kind !== 'handled' || !sessionId || sessionId.startsWith('--') || !url || !/^https?:\/\//i.test(url) || (hasFlag(argv, 'release') && !releaseKey)) return null;
-  return { sessionId, url, releaseKey };
-}
-
-/** Parses ordinary report commands. */
-export function reportBody(argv: readonly string[], root: string | null = null): Record<string, unknown> | null {
-  const [kind, sessionId, text] = argv;
-
-  if (sessionId === undefined || sessionId.startsWith('--')) {
-    return null;
-  }
-
-  switch (kind) {
-    case 'stage':
-      return text === undefined ? null : { sessionId, kind, stage: argv.slice(2).join(' ') };
-    case 'worktree':
-      return text === undefined ? null : { sessionId, kind, path: resolve(text) };
-    case 'done':
-      return { sessionId, kind };
-    case 'approval': {
-      const given = valueOf(argv, 'prompt');
-      const prompt = given === null ? null : unconverted(given, root);
-
-      const report = valueOf(argv, 'report');
-
-      // A --report flag without a value is bad usage, not an approval without a draft.
-      return prompt === null || prompt === '' || ((report === null || report === '') && hasFlag(argv, 'report')) ? null : { sessionId, kind, prompt, summary: valueOf(argv, 'summary'), report: report === null ? null : resolve(report) };
-    }
-    case 'playbook':
-      return text === undefined ? null : { sessionId, kind, playbook: text };
-    case 'task': {
-      const given = valueOf(argv, 'prompt');
-      const repo = valueOf(argv, 'repo');
-      const title = valueOf(argv, 'title');
-
-      // A --repo or --title flag without a value is bad usage, not a request for the default.
-      if (given === null || given.trim() === '' || ((repo === null || repo === '') && hasFlag(argv, 'repo')) || (title === null && hasFlag(argv, 'title'))) {
-        return null;
-      }
-
-      return { sessionId, kind, prompt: unconverted(given, root), repo: repo === null ? null : resolve(repo), title };
-    }
-    case 'link': {
-      const label = valueOf(argv, 'label');
-      const target = valueOf(argv, 'target');
-
-      return label === null || label === '' || target === null || !/^https?:\/\//i.test(target) ? null : { sessionId, kind, label, target };
-    }
-    case 'question': {
-      const question = valueOf(argv, 'text');
-
-      return question === null || question.trim() === '' ? null : { sessionId, kind, text: question };
-    }
-    case 'paste': {
-      const label = valueOf(argv, 'label');
-      const given = valueOf(argv, 'file');
-      const file = given === null ? null : windowsDrivePath(given, root);
-
-      // The extension reads the file later from another directory, so a relative path is refused rather than resolved.
-      return label === null || label.trim() === '' || file === null || !isPastePath(file) ? null : { sessionId, kind, label, file };
-    }
+/** The value the CLI sends for an argument: a path resolved, a slash command or drive path Git Bash rewrote restored. */
+function cliValue(type: ArgType, raw: string, root: string | null): string {
+  switch (type) {
+    case 'path':
+    case 'absolute':
+      return resolve(raw);
+    case 'prompt':
+      return unconverted(raw, root);
+    // The extension reads the file later from another directory, so a relative path is refused rather than resolved.
+    case 'file':
+      return windowsDrivePath(raw, root);
     default:
-      return null;
+      return raw;
   }
 }
 
+/**
+ * The session ID and the arguments of `report <kind> <sessionId> …`, as the report's arguments declare them, or null for bad usage: a missing
+ * argument, a flag given without a value, or a value the hub would refuse.
+ */
+function cliBody(entry: ReportTool, argv: readonly string[], root: string | null): Record<string, unknown> | null {
+  const sessionId = argv[1];
+
+  if (!sessionId || sessionId.startsWith('--')) {
+    return null;
+  }
+
+  const body: Record<string, unknown> = { sessionId };
+  let position = 2;
+
+  for (const arg of entry.args) {
+    let raw: string | null;
+
+    if (arg.flag === undefined) {
+      raw = argv[position] === undefined ? null : arg.rest === true ? argv.slice(position).join(' ') : argv[position]!;
+      position += 1;
+    } else {
+      raw = valueOf(argv, arg.flag);
+
+      if (arg.optional === true && (!hasFlag(argv, arg.flag) || (raw === null && arg.bare === true))) {
+        body[arg.key] = null;
+        continue;
+      }
+    }
+
+    const value = raw === null || (raw === '' && arg.type !== 'string') || (arg.cliNotBlank === true && raw.trim() === '') ? undefined : argValue(arg.type, cliValue(arg.type, raw, root), process.platform);
+
+    if (value === undefined) {
+      return null;
+    }
+
+    body[arg.key] = value;
+  }
+
+  return body;
+}

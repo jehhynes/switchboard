@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname } from 'node:path';
@@ -9,6 +9,15 @@ import { home, useTestHome, start, startWith } from './hubProcess.js';
 useTestHome();
 
 describe('hub entry point', () => {
+  it('prints the report usage text it printed before the report registry, and the ticket and handled commands their own line', async () => {
+    const usage = JSON.parse(readFileSync(new URL('../../../packages/core/test/fixtures/reportUsage.json', import.meta.url), 'utf8')) as { all: string; handled: string; ticket: string };
+
+    expect(await start('report', 'blocked', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.all });
+    expect(await start('report', 'stage', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.all });
+    expect(await start('report', 'handled', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.handled });
+    expect(await start('report', 'ticket', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.ticket });
+  });
+
   it('sends handled registration and release through the CLI and prints the returned key', async () => {
     expect((await start('report', 'handled', 's1').exited).code).toBe(1);
     expect((await start('report', 'handled', 's1', 'https://github.com/o/r/issues/7').exited).code).toBe(2);

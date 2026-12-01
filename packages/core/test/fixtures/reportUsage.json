@@ -1,0 +1,5 @@
+{
+ "all": "Usage:\n  report stage <sessionId> <headline>\n  report worktree <sessionId> <path>\n  report done <sessionId>\n  report approval <sessionId> --prompt <prompt> [--summary <text>] [--report <path>]\n  report link <sessionId> --label <text> --target <http(s) url>\n  report handled <sessionId> <ticket url> [--release <assignment key>]\n  report paste <sessionId> --label <text> --file <absolute path>\n  report question <sessionId> --text <question>\n",
+ "handled": "Usage: report handled <sessionId> <ticket url> [--release <assignment key>]\n",
+ "ticket": "Usage: report ticket <sessionId> <ticket url> [--playbook <name>]\n"
+}

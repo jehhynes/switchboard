@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { reportTools } from '../src/reports.js';
 import { TRIAGE_VARIABLES, render, renderTaskPrompt, sessionContract, sessionPrompt, templateError, triagePrompt } from '../src/template.js';
 
 describe('render', () => {
@@ -11,6 +12,8 @@ describe('render', () => {
   });
 });
 
+const TOOLS = reportTools();
+
 describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
   it('fills the session ID in the template and in the report contract, which is not part of the prompt', () => {
     const task = renderTaskPrompt('Work on {{ticket.sourceKey}} as {{session.id}}.\n\n', { 'ticket.sourceKey': '7' });
@@ -18,7 +21,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
     expect(task).toEqual({ text: 'Work on 7 as {{session.id}}.\n\n' });
     expect(sessionPrompt((task as { text: string }).text, 's-1')).toBe('Work on 7 as s-1.');
 
-    expect(sessionContract('s-1', 'node "C:/h/hub.js" report', ['link', 'approval', 'done', 'worktree', 'stage'], 'claude')).toBe(
+    expect(sessionContract('s-1', 'node "C:/h/hub.js" report', ['link', 'approval', 'done', 'worktree', 'stage'], 'claude', TOOLS)).toBe(
       [
         `Report to Switchboard with these commands:`,
         `- node "C:/h/hub.js" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.`,
@@ -38,7 +41,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
   });
 
   it('lists only the offered reports, and tells a session with neither done nor approval to end its turn', () => {
-    expect(sessionContract('s-2', 'R', ['stage', 'link'], 'claude')).toBe(
+    expect(sessionContract('s-2', 'R', ['stage', 'link'], 'claude', TOOLS)).toBe(
       [
         'Report to Switchboard with these commands:',
         '- R stage s-2 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.',
@@ -52,7 +55,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
       ].join('\n'),
     );
 
-    const approval = sessionContract('s-3', 'R', ['stage', 'approval', 'link'], 'claude');
+    const approval = sessionContract('s-3', 'R', ['stage', 'approval', 'link'], 'claude', TOOLS);
 
     expect(approval).toContain('- R approval s-3 --prompt');
     expect(approval).not.toContain(' done ');
@@ -61,16 +64,16 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
   });
 
   it('offers a Codex session the question report in place of AskUserQuestion, because its background run cannot wait on the operator (mechanics M31)', () => {
-    const codex = sessionContract('s-5', 'R', ['stage', 'done', 'question'], 'codex');
+    const codex = sessionContract('s-5', 'R', ['stage', 'done', 'question'], 'codex', TOOLS);
 
     expect(codex).toContain("- R question s-5 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.");
     expect(codex.endsWith('Ask the operator only with the question report. Do not write a file for a question.')).toBe(true);
     expect(codex).not.toContain('AskUserQuestion');
-    expect(sessionContract('s-5', 'R', ['stage', 'done'], 'claude')).not.toContain('question s-5');
+    expect(sessionContract('s-5', 'R', ['stage', 'done'], 'claude', TOOLS)).not.toContain('question s-5');
   });
 
   it('does not list the task report a session may send, so only the operator starts one (PRD R68)', () => {
-    const contract = sessionContract('s-4', 'R', ['stage', 'link', 'task'], 'claude');
+    const contract = sessionContract('s-4', 'R', ['stage', 'link', 'task'], 'claude', TOOLS);
 
     expect(contract.split('\n').filter((line) => line.startsWith('- R '))).toEqual([
       '- R stage s-4 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.',

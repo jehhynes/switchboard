@@ -13,10 +13,6 @@ export type SessionState = 'starting' | 'running' | 'waiting' | 'idle' | 'failed
 /** `opened`: stopped for Open in Claude or Codex; the question still waits until the operator resumes the session (PRD R70). */
 export type SessionOutcome = 'done' | 'failed' | 'stopped' | 'opened';
 
-/** The reports a session can send (PRD R23). */
-export const REPORT_KINDS = ['stage', 'worktree', 'done', 'approval', 'link', 'playbook', 'paste', 'task', 'question'] as const;
-export type ReportKind = (typeof REPORT_KINDS)[number];
-
 /** Triage's importance rating (PRD R50). Earlier values rank first. */
 export const IMMEDIACIES = ['URGENT', 'BLOCKING', 'NON-BLOCKING'] as const;
 export const SEVERITIES = ['HIGH', 'MED', 'LOW'] as const;
@@ -217,8 +213,8 @@ export interface Session {
   releasing: boolean;
   /** The question a Codex session reported and waits on once its turn ends (PRD R70). */
   question: SessionQuestionReport | null;
-  /** The reports its prompt offers; the hub refuses the rest (PRD R23). */
-  reports: ReportKind[];
+  /** The report tools its prompt offers, by kind; the hub refuses the rest (PRD R23). */
+  reports: string[];
   /** Native IDs of the copies a fork replaced; they no longer change the session (PRD R78). */
   retiredIds: string[];
   /** Registered from a window Switchboard did not open, until it ends, so no item window opens it as a copy (PRD R81). */

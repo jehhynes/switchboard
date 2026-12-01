@@ -1,5 +1,6 @@
-import { REPORT_KINDS } from './model.js';
-import type { ReportKind } from './model.js';
+import { contractLines } from './reports.js';
+import type { ReportTool } from './reports.js';
+import type { Registry } from './registry.js';
 import type { Provider } from './settings.js';
 import type { FocusPage } from './playbook.js';
 
@@ -83,29 +84,12 @@ export function triagePrompt(template: string, choices: readonly PlaybookChoice[
   return PLAYBOOKS.test(template) ? render(template, { playbooks: list }) : { text: `${template.trimEnd()}\n\nChoose one playbook:\n${list}` };
 }
 
-/** Each report's lines in the contract, in contract order. The task report is accepted but not listed, so only the operator starts one (PRD R68). */
-const REPORT_LINES: Record<Exclude<ReportKind, 'task'>, string> = {
-  question: `- {{report}} question {{session.id}} --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.`,
-  stage: `- {{report}} stage {{session.id}} <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.
-  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.`,
-  worktree: '- {{report}} worktree {{session.id}} <path>, when you create a worktree.',
-  done: '- {{report}} done {{session.id}}, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.',
-  approval: `- {{report}} approval {{session.id}} --prompt <prompt> --summary <text> --report <absolute path>, when the work is ready but posting or publishing it needs the operator's approval, then end your turn.
-  - The prompt runs in a new session with no memory of this one, so it names what it acts on, such as /review-pr pr:123 publish.
-  - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.
-  - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.`,
-  link: '- {{report}} link {{session.id}} --label <text> --target <url>, for each GitHub issue or pull request that tracks or delivers this work, such as one you create, but not a related, base or parent one.',
-  playbook: '- {{report}} playbook {{session.id}} <name>, when you hand the work to the skill of another playbook, such as dev:review-pr.',
-  paste: `- {{report}} paste {{session.id}} --label <text> --file <absolute path>, for each drafted text the operator pastes into the ticket by hand, such as --label "Customer reply".
-  - The file holds only the text to paste. A later paste with the same label replaces the earlier one.`,
-};
-
 /**
  * The report contract, which the session gets as appended system prompt and again after each compaction, because a skill does not
  * know its session ID or the report commands. It lists only the reports the session may send (PRD R23).
  */
-export function sessionContract(sessionId: string, report: string, reports: readonly ReportKind[], provider: Provider): string {
-  const lines = REPORT_KINDS.filter((kind): kind is Exclude<ReportKind, 'task'> => kind !== 'task' && reports.includes(kind)).map((kind) => REPORT_LINES[kind]);
+export function sessionContract(sessionId: string, report: string, reports: readonly string[], provider: Provider, tools: Registry<ReportTool>): string {
+  const lines = contractLines(tools, reports);
   const finish = reports.includes('done') || reports.includes('approval') ? '' : '\n\nWhen the work is finished, end your turn; the operator reviews it.';
   // A background Codex run cannot wait on the operator mid-turn, so it reports its question and ends its turn (mechanics M31).
   const ask = provider === 'codex'
@@ -113,8 +97,7 @@ export function sessionContract(sessionId: string, report: string, reports: read
     : "When you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question.";
 
   return `Report to Switchboard with these commands:
-${lines.join('\n')}
-- {{report}} handled {{session.id}} <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.${finish}
+${lines.join('\n')}${finish}
 
 ${ask}`
     .replaceAll('{{report}}', report)

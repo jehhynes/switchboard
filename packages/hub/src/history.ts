@@ -2,6 +2,9 @@
 // bundle can import it through `@switchboard/hub/history`.
 import type { ConversationState, HistoryChange, HistoryEvent, Session, TicketHistory, WorkItemStatus } from '@switchboard/core';
 import { adhocLabel, DONE_WORDS, MARK_ICONS, PERMISSION_PROMPT, resumesHeld, START_PROMPT } from '@switchboard/core/group';
+import { reportTools } from '@switchboard/core/reports';
+import type { Registry } from '@switchboard/core/registry';
+import type { ReportTool } from '@switchboard/core/reports';
 import { timeAt } from '@switchboard/core/time';
 import { shownKey, ticketKey } from './rows.js';
 
@@ -203,7 +206,10 @@ class Builder {
   /** Each stage entry's session, by entry key, to find the state its report stored. */
   readonly stageSessions = new Map<string, string | null>();
 
-  constructor(readonly history: TicketHistory) {
+  constructor(
+    readonly history: TicketHistory,
+    readonly reports: Registry<ReportTool>,
+  ) {
     for (const item of history.workItems) {
       for (const session of item.sessions) {
         this.sessions.set(session.id, session);
@@ -703,62 +709,32 @@ class Builder {
     }
   }
 
+  /** A report's entry: its tool's History line, or `Reported <kind>` for a report without one. */
   report(detail: Record<string, unknown>, skip: Set<string>): Partial<Entry> {
-    const base = { category: 'report' as const };
+    const line = this.reports.get(str(detail['kind']))?.history?.(detail, this.history.ticket.id);
 
-    switch (detail['kind']) {
-      case 'stage':
-        skip.add('stage');
-        return { category: 'state', icon: 'pulse', text: str(detail['stage']).trim(), stage: true };
-      case 'worktree':
-        skip.add('*');
-        return {
-          ...base,
-          icon: 'repo',
-          text: `Reported the worktree ${str(detail['path'])}`,
-          links: [{ label: 'Open', icon: 'folder-opened', title: str(detail['path']), open: { type: 'openFolder', path: str(detail['path']) } }],
-        };
-      case 'done':
-        skip.add('outcome');
-        return detail['assigned'] === true
-          ? { ...base, icon: 'warning', text: 'Reported done, but the ticket is still assigned to you', tone: 'warning' }
-          : { ...base, icon: 'pass-filled', text: 'Reported done', tone: 'success' };
-      case 'approval':
-        skip.add('approvalSummary').add('approvalPrompt').add('approvalReport');
-        return {
-          ...base,
-          icon: 'verified',
-          text: `Asked for approval${detail['summary'] ? `: ${oneLine(str(detail['summary']))}` : ''}`,
-          links: detail['report'] ? [targetLink('Draft', str(detail['report']))] : [],
-          tone: 'accent',
-        };
-      case 'link':
-        skip.add('*');
-        return { ...base, icon: 'link', text: `Linked ${str(detail['label'])}`, links: [targetLink(str(detail['label']), str(detail['target']))] };
-      case 'playbook':
-        skip.add('playbook');
-        return { ...base, icon: 'arrow-right', text: `Handed the work to ${str(detail['playbook'])}` };
-      case 'paste':
-        skip.add('*');
-        return { ...base, icon: 'clippy', text: `Drafted ${str(detail['label'])}`, links: [targetLink('Open', str(detail['file']))] };
-      case 'question': {
-        const options = Array.isArray(detail['options']) ? detail['options'].map(str) : [];
-
-        return { ...base, icon: 'question', text: `Asked: ${str(detail['text'])}`, detail: options.length === 0 ? null : options.join(' · ') };
-      }
-      case 'task':
-        return {
-          ...base,
-          icon: 'tasklist',
-          text: detail['childTicketId'] === this.history.ticket.id ? 'A session queued this follow-up' : `Queued a follow-up${detail['childTitle'] ? `: ${str(detail['childTitle'])}` : ''}`,
-          detail: detail['childRef'] && detail['childTicketId'] !== this.history.ticket.id ? `Ad-hoc ${str(detail['childRef'])}` : null,
-        };
-      // A ticket report the hub refused before the move (PRD R83).
-      case 'ticket':
-        return { ...base, icon: 'issues', text: `Asked to move this work to ${str(detail['url'])}${detail['playbook'] ? ` as ${str(detail['playbook'])}` : ''}` };
-      default:
-        return { ...base, icon: 'comment', text: `Reported ${str(detail['kind'])}` };
+    if (line === undefined) {
+      return { category: 'report', icon: 'comment', text: `Reported ${str(detail['kind'])}` };
     }
+
+    for (const field of line.says ?? []) {
+      skip.add(field);
+    }
+
+    const links = [
+      ...(line.folder === undefined ? [] : [{ label: 'Open', icon: 'folder-opened', title: line.folder, open: { type: 'openFolder', path: line.folder } }]),
+      ...(line.links ?? []).map((link) => targetLink(link.label, link.target)),
+    ];
+
+    return {
+      category: line.state === true ? 'state' : 'report',
+      icon: line.icon,
+      text: line.text,
+      ...(line.state === true ? { stage: true } : {}),
+      ...(line.tone === undefined ? {} : { tone: line.tone }),
+      ...(line.detail === undefined ? {} : { detail: line.detail }),
+      ...(links.length === 0 ? {} : { links }),
+    };
   }
 
   reconstructed(event: HistoryEvent, detail: Record<string, unknown>): Partial<Entry> {
@@ -866,8 +842,8 @@ function sessionTime(sessions: readonly Session[], now: number): number {
 }
 
 /** The page model of a ticket's History (PRD R59): a header, then a section per work item, newest first, and one for the ticket. */
-export function historyView(history: TicketHistory, now: number): HistoryView {
-  const builder = new Builder(history);
+export function historyView(history: TicketHistory, now: number, reports: Registry<ReportTool> = reportTools()): HistoryView {
+  const builder = new Builder(history, reports);
   const { ticket } = history;
   const items = new Set(history.workItems.map((item) => item.id));
   const byItem = new Map<number | null, Entry[]>();

@@ -2,6 +2,7 @@ import { handle } from '../src/flow.js';
 import type { FlowAction, FlowEvent, FlowResult } from '../src/flow.js';
 import type { PolledTicket } from '../src/source.js';
 import { parsePlaybook } from '../src/playbook.js';
+import { reportTools } from '../src/reports.js';
 import type { Playbook } from '../src/playbook.js';
 import { DEFAULT_SETTINGS } from '../src/settings.js';
 import type { Settings, SourceIdentity } from '../src/settings.js';
@@ -68,6 +69,8 @@ export class Harness {
   now = T0;
   settings: Settings;
   playbooks: Map<string, Playbook>;
+  /** The report tools; a test registers its own beside the built-ins. */
+  readonly reports = reportTools();
   #sessions = 0;
   #uuids = 0;
   /** Sessions whose conversation holds an unanswered question card, as the hub reads it (PRD R103). */
@@ -80,7 +83,7 @@ export class Harness {
 
   send(event: FlowEvent): FlowResult {
     return this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, newSessionId: () => `s${++this.#sessions}`, newUuid: () => `uuid-${++this.#uuids}`, questionCard: (id) => this.questionCards.has(id) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, newUuid: () => `uuid-${++this.#uuids}`, questionCard: (id) => this.questionCards.has(id) }),
     );
   }
 

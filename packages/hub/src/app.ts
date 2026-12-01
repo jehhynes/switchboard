@@ -2,19 +2,19 @@ import type { LogLevel } from '@switchboard/core';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, watch, writeFileSync } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
-import { dirname, join, posix, win32 } from 'node:path';
+import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
 import { hostKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, Store, switchboardHome, ticketRoot } from '@switchboard/core';
 import { CODEX_PERMISSION_MODES, PERMISSION_MODES, PROVIDERS, resumesHeld, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
-import type { FlowEvent, SourceSettings, ViewSettings } from '@switchboard/core';
+import { reportInput, reportTools } from '@switchboard/core';
+import type { FlowEvent, Registry, ReportTool, SourceSettings, ViewSettings } from '@switchboard/core';
 import { linksIn } from '@switchboard/core/linkKinds';
 import { Activity } from './activity.js';
 import { findBash } from './bash.js';
 import { cardsOf } from './cards.js';
 import { DoneSearch } from './dockSearch.js';
 import { dockView, windowsDir, writeWorkspaceFile } from './dock.js';
-import { isPastePath } from './report.js';
 import { checkSettings, filePluginPaths, loadConfig, noKind, pluginPaths, readConfigFile, saveSettings } from './config.js';
 import { PluginRegistry } from './plugins.js';
 import type { Config } from './config.js';
@@ -65,18 +65,6 @@ const RELOAD_DEBOUNCE_MS = 300;
 /** Operator events a page's row controls may post (PRD R27). */
 const OPERATOR_EVENTS = new Set(['adhoc', 'run-schedule', 'start', 'approve', 'mark-done', 'reopen', 'retry', 'stop', 'delete', 'pick', 'retriage-pool', 'snooze', 'restore', 'comment', 'move', 'reset-position']);
 
-const REPORT_KINDS = new Set(['stage', 'worktree', 'done', 'approval', 'link', 'playbook', 'paste', 'task', 'question']);
-
-/** A link target: an http(s) URL (PRD R52). */
-export function isLinkTarget(target: unknown): target is string {
-  return typeof target === 'string' && /^https?:\/\/\S+$/i.test(target);
-}
-
-/** An approval's draft: an absolute path, which the page opens as Open report (PRD R23). */
-function isReportPath(path: unknown): path is string {
-  return typeof path === 'string' && (win32.isAbsolute(path) || posix.isAbsolute(path));
-}
-
 const BASH = findBash(process.platform, process.env);
 
 /** Builds a source with the plugin its kind names, from the plugins in force. */
@@ -92,61 +80,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** A report body names a session, one of the report kinds, and that kind's text. */
-export function parseReport(body: unknown): ReportBody | null {
-  if (!isRecord(body) || typeof body['sessionId'] !== 'string' || !REPORT_KINDS.has(String(body['kind']))) {
+/** A report body names a session, a report the hub takes at `/report`, and that report's arguments (PRD R23). */
+export function parseReport(body: unknown, tools: Registry<ReportTool> = reportTools()): ReportBody | null {
+  const entry = isRecord(body) ? tools.get(String(body['kind'])) : undefined;
+
+  if (!isRecord(body) || typeof body['sessionId'] !== 'string' || entry === undefined || entry.offer === 'skill') {
     return null;
   }
 
-  if (body['kind'] === 'link') {
-    const label = body['label'];
+  const input = reportInput(entry, body, process.platform);
 
-    return typeof label === 'string' && label.trim() !== '' && isLinkTarget(body['target'])
-      ? { sessionId: body['sessionId'], kind: 'link', label: label.trim(), target: body['target'] }
-      : null;
-  }
+  return input === null ? null : { ...input, sessionId: body['sessionId'], kind: String(body['kind']) };
+}
 
-  if (body['kind'] === 'done') {
-    return { sessionId: body['sessionId'], kind: 'done' };
-  }
-
-  if (body['kind'] === 'paste') {
-    const label = body['label'];
-
-    return typeof label === 'string' && label.trim() !== '' && isPastePath(body['file'])
-      ? { sessionId: body['sessionId'], kind: 'paste', label: label.trim(), file: body['file'] }
-      : null;
-  }
-
-  if (body['kind'] === 'question') {
-    const text = body['text'];
-
-    return typeof text === 'string' && text.trim() !== '' ? { sessionId: body['sessionId'], kind: 'question', text: text.trim() } : null;
-  }
-
-  const optional = (field: string, valid: (value: unknown) => boolean) => body[field] === undefined || body[field] === null || valid(body[field]);
-
-  // A task's repo is checked against the repo roots by the core; here it must be an absolute path (PRD R68).
-  if (body['kind'] === 'task') {
-    const prompt = body['prompt'];
-
-    return typeof prompt === 'string' && prompt !== '' && optional('repo', isReportPath) && optional('title', (value) => typeof value === 'string')
-      ? { sessionId: body['sessionId'], kind: 'task', prompt, repo: (body['repo'] as string | undefined) ?? null, title: (body['title'] as string | undefined) ?? null }
-      : null;
-  }
-
-  const text = { stage: 'stage', worktree: 'path', approval: 'prompt', playbook: 'playbook' }[body['kind'] as Exclude<ReportBody['kind'], 'link' | 'done' | 'paste' | 'task' | 'question'>];
-  const value = body[text];
-
-  if (body['kind'] === 'approval' && !(optional('summary', (value) => typeof value === 'string') && optional('report', isReportPath))) {
+/** A body for a report a skill runs through its own route, such as `/ticket` (PRD R83), with the caller's Claude session ID when it names one. */
+function skillReport(tools: Registry<ReportTool>, kind: string, body: unknown): (Record<string, unknown> & { sessionId: string; nativeSessionId: string | null }) | null {
+  if (!isRecord(body) || typeof body['sessionId'] !== 'string' || !optionalString(body['nativeSessionId'])) {
     return null;
   }
 
-  if (typeof value !== 'string' || value === '') {
-    return null;
-  }
+  const input = reportInput(tools.get(kind)!, body, process.platform);
 
-  return { ...body, [text]: value, ...(body['kind'] === 'approval' ? { summary: body['summary'] ?? null, report: body['report'] ?? null } : {}) } as ReportBody;
+  return input === null ? null : { ...input, sessionId: body['sessionId'], nativeSessionId: body['nativeSessionId'] || null };
 }
 
 /** An operator event from a page's row control. The core validates its target and refuses what does not apply; a snooze names its wake time or null. */
@@ -233,6 +188,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     now: Date.now,
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
     newSessionId: () => randomUUID().slice(0, 8),
+    reports: reportTools(),
     claudeSettings: claudeSettingsPath(homedir(), process.env),
     // Codex reads CODEX_HOME when the operator set it, else ~/.codex.
     codex: { home: process.env['CODEX_HOME'] || join(homedir(), '.codex'), env: {} },
@@ -552,6 +508,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   });
   const conversation: ConversationService = new ConversationService({
     activity,
+    reports: deps.reports,
     adapters: changed => [new CodexConversationAdapter({ server: runtime.codexServer, runner: runtime.codexAppServer, store, now: deps.now, newId: randomUUID, log: deps.log, requestsChanged: () => conversation.sessionsChanged(), providerTitle: (workItemId, title, origin) => runtime.send({ type: 'conversation-title', workItemId, text: title, origin }) }, changed)],
     store,
     windows: scopes,
@@ -870,7 +827,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     activity,
     post: {
       '/report': async (body) => {
-        const report = parseReport(body);
+        const report = parseReport(body, deps.reports);
 
         if (report === null) {
           const error = 'Expected {sessionId, kind, stage|path|reason|prompt|label and target}.';
@@ -959,22 +916,22 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       },
       // The ticket report (PRD R83), which no report contract or usage text lists.
       '/ticket': async (body) => {
-        const { sessionId, url, playbook, nativeSessionId } = isRecord(body) ? body : {};
+        const report = skillReport(deps.reports, 'ticket', body);
 
-        if (typeof sessionId !== 'string' || typeof url !== 'string' || !/^https?:\/\//i.test(url) || !optionalString(playbook) || playbook === '' || !optionalString(nativeSessionId)) {
+        if (report === null) {
           return { status: 400, body: { error: 'Expected {sessionId, url, playbook?}.' } };
         }
 
-        const result = await activity.run(REPORTING, () => runtime.ticket(sessionId, url, playbook ?? null, nativeSessionId || null));
+        const result = await activity.run(REPORTING, () => runtime.ticket(report.sessionId, report['url'] as string, report['playbook'] as string | null, report.nativeSessionId));
 
         return 'refused' in result ? { status: 409, body: { error: result.refused } } : { status: 200, body: result };
       },
       '/handled': async (body) => {
-        const { sessionId, url, releaseKey, nativeSessionId } = isRecord(body) ? body : {};
-        if (typeof sessionId !== 'string' || typeof url !== 'string' || !/^https?:\/\//i.test(url) || !optionalString(releaseKey) || releaseKey === '' || !optionalString(nativeSessionId)) {
+        const report = skillReport(deps.reports, 'handled', body);
+        if (report === null) {
           return { status: 400, body: { error: 'Expected {sessionId, url, releaseKey?}.' } };
         }
-        const result = await activity.run(REPORTING, () => runtime.handled(sessionId, url, releaseKey ?? null, nativeSessionId || null));
+        const result = await activity.run(REPORTING, () => runtime.handled(report.sessionId, report['url'] as string, report['releaseKey'] as string | null, report.nativeSessionId));
         return 'refused' in result ? { status: 409, body: { error: result.refused } } : { status: 200, body: result };
       },
       '/v1/conversation/send': async (body) => (isRecord(body) ? conversation.send(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text, command?}.' } }),

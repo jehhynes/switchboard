@@ -28,6 +28,7 @@ export * from './limit.js';
 export * from './changes.js';
 export * from './log.js';
 export * from './registry.js';
+export * from './reports.js';
 export * from './schema.js';
 export * from './route.js';
 export * from './settingsRoutes.js';

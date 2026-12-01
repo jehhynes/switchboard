@@ -9,7 +9,8 @@ import { classify, ClaudeRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunn
 import { classifyCodex, CodexRunner, AppServer, AppServerRunner } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
 import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, PolledTicket, Provider, PullRequestStatus, WorkItemStatus, Session, SessionRunner, Source, StartResult, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
-import { CONTINUE_TEXT, givesUp, waitsOnLimit } from '@switchboard/core';
+import { CONTINUE_TEXT, givesUp, keptFields, waitsOnLimit } from '@switchboard/core';
+import type { Registry, ReportReaders, ReportTool } from '@switchboard/core';
 import { activeSession, ADHOC_SOURCE, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, PROVIDERS, recordRefusal, homeRepo, repoOf, resumesHeld, sessionName, ticketRoot, sessionContract, switchboardHome, triageModel } from '@switchboard/core';
 import { ignorePaused } from './activity.js';
 import type { Activity } from './activity.js';
@@ -119,6 +120,8 @@ export interface RuntimeDeps {
   now(): number;
   sleep(ms: number): Promise<void>;
   newSessionId(): string;
+  /** The report tools: the reports the hub takes, their checks and transitions (PRD R23). */
+  reports: Registry<ReportTool>;
   /** Claude's settings.json, where the hooks are installed: the operator's profile's even when the Switchboard home is overridden. */
   claudeSettings: string;
   /** Codex's home (`CODEX_HOME` or `~/.codex`) and the variables Codex runs need; defaults for tests that run no Codex session. */
@@ -148,16 +151,8 @@ export function processAlive(pid: number): boolean {
   }
 }
 
-export type ReportBody =
-  | { sessionId: string; kind: 'stage'; stage: string }
-  | { sessionId: string; kind: 'worktree'; path: string }
-  | { sessionId: string; kind: 'done' }
-  | { sessionId: string; kind: 'approval'; prompt: string; summary: string | null; report: string | null }
-  | { sessionId: string; kind: 'link'; label: string; target: string }
-  | { sessionId: string; kind: 'playbook'; playbook: string }
-  | { sessionId: string; kind: 'paste'; label: string; file: string }
-  | { sessionId: string; kind: 'task'; prompt: string; repo: string | null; title: string | null }
-  | { sessionId: string; kind: 'question'; text: string };
+/** A report the hub takes at `/report`: its session, its kind and the arguments its tool declares. */
+export type ReportBody = { sessionId: string; kind: string } & Record<string, unknown>;
 
 /** Runs the core: turns timers, source reads, CLI results and requests into events, and runs the actions they decide. */
 export class Runtime {
@@ -555,7 +550,7 @@ export class Runtime {
     }
 
     const result = this.deps.store.transaction(() =>
-      handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, newSessionId: this.deps.newSessionId, newUuid: randomUUID, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) }),
+      handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, newUuid: randomUUID, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) }),
     );
 
     for (const action of result.actions) {
@@ -1480,7 +1475,7 @@ export class Runtime {
    * Only the report's kind and its short text fields are kept: never a prompt.
    */
   refuseReport(sessionId: string, fields: Record<string, unknown>, message: string): void {
-    const kept = Object.fromEntries(['kind', 'stage', 'path', 'label', 'target', 'file', 'title', 'url', 'playbook'].filter((key) => typeof fields[key] === 'string').map((key) => [key, fields[key]]));
+    const kept = Object.fromEntries(keptFields(this.deps.reports).filter((key) => typeof fields[key] === 'string').map((key) => [key, fields[key]]));
     const event = { type: 'report', sessionId, report: kept } as unknown as FlowEvent;
 
     this.deps.store.transaction(() => recordRefusal(this.deps.store, event, this.deps.now(), message));
@@ -1531,12 +1526,12 @@ export class Runtime {
     if (source === 'resume') {
       this.deps.log(`session ${session.id}: resumed; the session hook supplied Switchboard's conversation rules`, 'debug');
 
-      return session.execution === 'app-server' ? `${sessionContract(session.id, this.reportCommand, session.reports, session.provider)}\n\n${rules()}` : rules();
+      return session.execution === 'app-server' ? `${sessionContract(session.id, this.reportCommand, session.reports, session.provider, this.deps.reports)}\n\n${rules()}` : rules();
     }
 
     this.deps.log(`session ${session.id}: context compacted; the session hook supplied the report instructions again`, 'debug');
 
-    const contract = sessionContract(session.id, this.reportCommand, session.reports, session.provider);
+    const contract = sessionContract(session.id, this.reportCommand, session.reports, session.provider, this.deps.reports);
 
     return session.codeMode === true || session.execution === 'app-server' ? `${contract}\n\n${rules()}` : contract;
   }
@@ -1552,7 +1547,7 @@ export class Runtime {
 
       return `${ticket.source} ${ticket.sourceKey}`;
     };
-    const answer = (session: Session, already: boolean) => ({ key: keyOf(session), contract: sessionContract(session.id, this.reportCommand, session.reports, session.provider), already });
+    const answer = (session: Session, already: boolean) => ({ key: keyOf(session), contract: sessionContract(session.id, this.reportCommand, session.reports, session.provider, this.deps.reports), already });
     const known = this.deps.store.sessionByNativeId(nativeSessionId);
 
     if (known !== null) {
@@ -1671,7 +1666,7 @@ export class Runtime {
 
     const session = this.deps.store.session(sessionId)!;
 
-    return { key: `${found.source} ${ticket.sourceKey}`, contract: sessionContract(session.id, this.reportCommand, session.reports, session.provider) };
+    return { key: `${found.source} ${ticket.sourceKey}`, contract: sessionContract(session.id, this.reportCommand, session.reports, session.provider, this.deps.reports) };
   }
 
   private async assignmentRead(source: Source, url: string, anyBoard = false) {
@@ -1723,6 +1718,11 @@ export class Runtime {
     };
   }
 
+  /** The reads the report tools' checks use. */
+  private get reportReaders(): ReportReaders {
+    return { worktree: (path) => reportedWorktree(path, this.deps.git), linkRefusal: (sessionId, target) => this.linkRefusal(sessionId, target), stillAssigned: (sessionId) => this.stillAssigned(sessionId) };
+  }
+
   /**
    * A report from the `report` command, from the Claude copy `nativeSessionId` names when the command knows it. A worktree must be one
    * `git worktree list` shows in that path.
@@ -1756,46 +1756,15 @@ export class Runtime {
       }
     }
 
-    if (body.kind === 'worktree') {
-      const worktree = await reportedWorktree(body.path, this.deps.git);
+    const { sessionId, kind, ...given } = body;
+    const check = this.deps.reports.get(kind)?.check;
+    const checked = check === undefined ? { input: given } : await check(given, sessionId, this.reportReaders);
 
-      if (worktree === null) {
-        const refused = `${body.path} is not a git worktree.`;
+    if ('refused' in checked) {
+      this.refuseReport(sessionId, { kind, ...given }, checked.refused);
 
-        this.refuseReport(body.sessionId, { kind: 'worktree', path: body.path }, refused);
-
-        return { refused };
-      }
-
-      return { refused: retired() ?? this.send({ type: 'report', sessionId: body.sessionId, report: { kind: 'worktree', path: worktree.path, branch: worktree.branch } }).refused };
+      return { refused: checked.refused };
     }
-
-    if (body.kind === 'link') {
-      const refused = await this.linkRefusal(body.sessionId, body.target);
-
-      if (refused !== null) {
-        this.refuseReport(body.sessionId, { kind: 'link', label: body.label, target: body.target }, refused);
-
-        return { refused };
-      }
-    }
-
-    const report =
-      body.kind === 'stage'
-        ? { kind: body.kind, stage: body.stage }
-        : body.kind === 'done'
-          ? { kind: body.kind, assigned: await this.stillAssigned(body.sessionId) }
-          : body.kind === 'approval'
-            ? { kind: body.kind, prompt: body.prompt, summary: body.summary, report: body.report }
-            : body.kind === 'playbook'
-              ? { kind: body.kind, playbook: body.playbook }
-              : body.kind === 'paste'
-                ? { kind: body.kind, label: body.label, file: body.file }
-                : body.kind === 'task'
-                  ? { kind: body.kind, prompt: body.prompt, repo: body.repo, title: body.title }
-                  : body.kind === 'question'
-                    ? { kind: body.kind, text: body.text }
-                    : { kind: body.kind, label: body.label, target: body.target };
 
     const late = retired();
 
@@ -1803,9 +1772,9 @@ export class Runtime {
       return { refused: late };
     }
 
-    const refused = this.send({ type: 'report', sessionId: body.sessionId, report }).refused;
+    const refused = this.send({ type: 'report', sessionId, report: { kind, ...checked.input } }).refused;
 
-    if (body.kind === 'done') {
+    if (kind === 'done') {
       this.recheckDoneReports();
     }
 
@@ -2661,7 +2630,7 @@ export class Runtime {
         return refuse(`Session ${name} changed while it resumed; try again.`);
       }
 
-      const contract = sessionContract(session.id, this.reportCommand, session.reports, session.provider);
+      const contract = sessionContract(session.id, this.reportCommand, session.reports, session.provider, this.deps.reports);
       const resumed = this.runners.codeMode.resumeHeld === undefined
         ? { error: 'The Code Mode runner cannot resume sessions.' }
         : await this.runners.codeMode.resumeHeld(

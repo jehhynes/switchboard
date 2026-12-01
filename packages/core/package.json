@@ -63,6 +63,11 @@
       "types": "./dist/registry.d.ts",
       "default": "./dist/registry.js"
     },
+    "./reports": {
+      "source": "./src/reports.ts",
+      "types": "./dist/reports.d.ts",
+      "default": "./dist/reports.js"
+    },
     "./schema": {
       "source": "./src/schema.ts",
       "types": "./dist/schema.d.ts",
