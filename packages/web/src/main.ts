@@ -5590,8 +5590,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
 
   // ---- Prompts in the terminal (architecture.md § Web page) ----
-  /** Whether the session shown waits on a permission prompt or a question in its terminal, which the page reads from its screen. */
-  const promptWanted = (): boolean => state.session !== null && state.session.state === 'waiting' && (state.session.waitingFor === 'question' || state.session.waitingFor === 'permission') && state.session.provider !== 'codex' && document.visibilityState !== 'hidden';
+  /** Whether the session shown waits on a permission prompt, a question or a start prompt in its terminal, which the page reads from its screen. */
+  const promptWanted = (): boolean => state.session !== null && state.session.state === 'waiting' && state.session.waitingFor !== null && state.session.provider !== 'codex' && document.visibilityState !== 'hidden';
   let promptAsking = false;
   const readPrompt = async (): Promise<void> => {
     if (!promptWanted() || promptAsking || state.session === null) {

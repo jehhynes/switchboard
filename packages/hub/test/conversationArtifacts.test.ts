@@ -2,7 +2,7 @@ import { appendFileSync, closeSync, mkdirSync, mkdtempSync, readFileSync, realpa
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, Store } from '@switchboard/core';
+import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, START_PROMPT, Store } from '@switchboard/core';
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
 import { ConversationService, refusal, sessionView, typedText } from '../src/conversation.js';
@@ -968,6 +968,49 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     held.refuse = 'The session is ending.';
     expect((await press('1', 'k8', shown.id)).body).toEqual({ error: 'The session is ending.' });
     expect(held.writes).toHaveLength(2);
+  });
+
+  it("shows the page a start prompt, such as folder trust, and answers an unnumbered option with the arrows and Enter (R41)", async () => {
+    const { store, service, openPage, held } = setup();
+    const page = openPage();
+    const trust = readFileSync(join(import.meta.dirname, '..', '..', 'conversation', 'test', 'fixtures', 'prompts', 'trust.txt'), 'utf8').split('\n');
+    const ask = () => service.prompt({ window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' });
+    const press = (key: string, opId: string, id: string) => service.promptKey({ window: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
+
+    service.select({ window: page.key, opId: 'o', workItemId: 3 });
+    held.shown = trust;
+    store.updateSession('s3', { state: 'waiting', stateDetail: START_PROMPT });
+
+    const shown = ((await ask()).body as { prompt: { id: string; options: Array<{ key: string; label: string }> } }).prompt;
+
+    expect(shown.options.map((option) => [option.key, option.label])).toEqual([['1', 'No, exit'], ['2', 'Yes, I trust this folder']]);
+    expect((await press('3', 'k1', shown.id)).body).toEqual({ error: 'The prompt has no such choice.' });
+    expect(held.writes).toEqual([]);
+
+    // Enter follows only once the screen shows the cursor on the option.
+    const moved = trust.map((line) => line.replace(' ❯ No, exit', '   No, exit').replace('   Yes, I trust', ' ❯ Yes, I trust'));
+    const write = held.write.bind(held);
+    let onArrow: () => void = () => (held.shown = moved);
+
+    held.write = async (one, data) => {
+      if (data === '\u001b[B') onArrow();
+      return write(one, data);
+    };
+    expect(await press('2', 'k2', shown.id)).toEqual({ status: 200, body: { done: true } });
+    expect(held.writes).toEqual(['\u001b[B', '\r']);
+
+    // Another prompt, or a key typed in a terminal, after the arrows gets no Enter.
+    held.shown = trust;
+    onArrow = () => (held.shown = ['─'.repeat(20), ' New MCP server found in this project: acme', ' ❯ Use this server', '   Continue without it', ' Enter to confirm · Esc to cancel']);
+    expect((await press('2', 'k3', shown.id)).body).toEqual({ error: 'The terminal shows something else now. Answer there, or try again here.' });
+    held.shown = trust;
+    onArrow = () => {
+      held.shown = moved;
+      held.keyAt = NOW;
+    };
+    expect((await press('2', 'k4', shown.id)).body).toEqual({ error: 'A key was typed in the terminal while the page answered. Answer there, or try again here.' });
+    expect(held.writes).toEqual(['\u001b[B', '\r', '\u001b[B', '\u001b[B']);
+    expect(held.reservations.length).toBe(held.released);
   });
 
   it("starts New conversation…'s session in the work item the page shows, with the draft's first message, once per opId (architecture.md § Web page)", () => {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { promptKeyData, readPrompt, screenRows } from '../src/prompt.js';
+import { promptInput, promptKeyData, readPrompt, samePrompt, screenRows } from '../src/prompt.js';
 
 // Screens recorded from Claude Code 2.1.330 in the classic renderer, paths scrubbed (mechanics M102).
 const screen = (name: string): string[] => readFileSync(join(import.meta.dirname, 'fixtures', 'prompts', `${name}.txt`), 'utf8').split('\n');
@@ -51,6 +51,18 @@ describe('readPrompt', () => {
     expect(readPrompt(['Some text', '  1. a list item in a reply', '  2. another'])).toBeNull();
   });
 
+  it("reads a start prompt's unnumbered options, numbered by position, with the cursor's (mechanics M70)", () => {
+    const prompt = readPrompt(screen('trust'))!;
+
+    expect(prompt.lines[0]).toBe(' Accessing workspace:');
+    expect(prompt.lines.at(-1)).toBe(' Enter to confirm · Esc to cancel');
+    expect(prompt.options).toEqual([{ key: '1', label: 'No, exit', selected: true }, { key: '2', label: 'Yes, I trust this folder', selected: false }]);
+    expect(prompt.next).toBe(false);
+    // The input box's cursor, or a menu that does not say Enter confirms it, is no start prompt.
+    expect(readPrompt(['─'.repeat(20), '❯ hello', '─'.repeat(20)])).toBeNull();
+    expect(readPrompt([' ❯ No, exit', '   Yes, I trust this folder'])).toBeNull();
+  });
+
   it('gives the same prompt the same id, and another screen another', () => {
     expect(readPrompt(screen('permission'))!.id).toBe(readPrompt([...screen('permission'), '', ''])!.id);
     expect(readPrompt(screen('permission').map((line) => line.replace('echo spike', 'echo other')))!.id).not.toBe(readPrompt(screen('permission'))!.id);
@@ -58,6 +70,28 @@ describe('readPrompt', () => {
 
   it('writes a digit, Escape or the right arrow', () => {
     expect([promptKeyData('2'), promptKeyData('escape'), promptKeyData('next')]).toEqual(['2', '\u001b', '\u001b[C']);
+  });
+
+  it("presses a numbered option's digit, and moves to an unnumbered option with the arrows, for Enter once the cursor is there", () => {
+    expect(promptInput(screen('permission'), '3')).toEqual({ keys: ['3'], confirm: false });
+    expect(promptInput(screen('trust'), '2')).toEqual({ keys: ['\u001b[B'], confirm: true });
+    expect(promptInput(screen('trust'), '1')).toEqual({ keys: [], confirm: true });
+    expect(promptInput(screen('trust'), 'escape')).toEqual({ keys: ['\u001b'], confirm: false });
+
+    const below = screen('trust').map((line) => line.replace(' ❯ No, exit', '   No, exit').replace('   Yes, I trust', ' ❯ Yes, I trust'));
+
+    expect(promptInput(below, '1')).toEqual({ keys: ['\u001b[A'], confirm: true });
+    // The cursor moved: the same prompt, with another id.
+    expect(samePrompt(readPrompt(below)!, readPrompt(screen('trust'))!)).toBe(true);
+    expect(readPrompt(below)!.id).not.toBe(readPrompt(screen('trust'))!.id);
+    expect(samePrompt(readPrompt(screen('permission'))!, readPrompt(screen('trust'))!)).toBe(false);
+  });
+
+  it('reads a start prompt by its cursor, not by a numbered list in its text', () => {
+    const listed = screen('trust').map((line) => (line === " Claude Code'll be able to read, edit, and execute files here." ? ' 1. Read files\n 2. Run commands' : line)).join('\n').split('\n');
+
+    expect(readPrompt(listed)!.options.map((option) => option.label)).toEqual(['No, exit', 'Yes, I trust this folder']);
+    expect(promptInput(listed, '2')).toEqual({ keys: ['\u001b[B'], confirm: true });
   });
 
   it("reads a snapshot's visible rows as plain text", async () => {

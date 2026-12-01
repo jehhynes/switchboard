@@ -9,7 +9,7 @@ import type { UsageWindow } from '@switchboard/conversation';
 import type { CardDraft, CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
 import type { MessageAnswer } from '@switchboard/core';
 import { carriedCards, dismissedAt, questionIndex, questionsSince } from './questions.js';
-import { promptKeyData, readPrompt, screenRows, stepsText, TYPING_PAUSE_MS } from '@switchboard/conversation';
+import { promptInput, readPrompt, samePrompt, screenRows, stepsText, TYPING_PAUSE_MS } from '@switchboard/conversation';
 import type { QuestionsView } from '@switchboard/protocol';
 import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationChange, InputOutcome, InputSteps, PromptKey, ScreenPrompt, SlashCommand } from '@switchboard/conversation';
 import { SESSION_ENDED, SESSION_RELAUNCHED } from './runtime.js';
@@ -1386,9 +1386,9 @@ export class ConversationService {
 
   /**
    * The prompt the page's session waits on in its terminal (architecture.md § Web page): the session, if it is the page's current Code Mode
-   * session waiting on a question or a permission prompt, and the prompt its screen shows, or why not.
+   * session waiting on a question, a permission prompt or a start prompt, and the prompt its screen shows with the screen's rows, or why not.
    */
-  async #promptOf(window: string, scopeGen: number, sessionId: string): Promise<{ refused: { status: number; body: { error: string } } } | { session: Session; prompt: ScreenPrompt | null; keyAt: number | null }> {
+  async #promptOf(window: string, scopeGen: number, sessionId: string): Promise<{ refused: { status: number; body: { error: string } } } | { session: Session; prompt: ScreenPrompt | null; rows: string[]; keyAt: number | null }> {
     const refused = refusal(this.#page(window), scopeGen, sessionId);
 
     if (refused !== null) {
@@ -1403,7 +1403,7 @@ export class ConversationService {
 
     const view = sessionView(session, true, this.deps.hooks());
 
-    if (view.state !== 'waiting' || (view.waitingFor !== 'question' && view.waitingFor !== 'permission')) {
+    if (view.state !== 'waiting' || view.waitingFor === null) {
       return { refused: { status: 409, body: { error: 'The session is not waiting on a prompt.' } } };
     }
 
@@ -1413,12 +1413,14 @@ export class ConversationService {
       return { refused: { status: 409, body: { error: 'The terminal holder did not show the screen. Answer in the terminal.' } } };
     }
 
-    return { session, prompt: readPrompt(await screenRows(snapshot)), keyAt: snapshot.keyAt ?? null };
+    const rows = await screenRows(snapshot);
+
+    return { session, prompt: readPrompt(rows), rows, keyAt: snapshot.keyAt ?? null };
   }
 
   /**
-   * `prompt {window, scopeGen, opId, sessionId}`: `{prompt}`, the permission prompt or question form the page's current Code Mode session waits on
-   * as its screen shows it, or null when the screen shows none; refused as `history` is, and with 409 for a session not waiting on one.
+   * `prompt {window, scopeGen, opId, sessionId}`: `{prompt}`, the permission prompt, question form or start prompt the page's current Code Mode
+   * session waits on as its screen shows it, or null when the screen shows none; refused as `history` is, and with 409 for a session not waiting on one.
    */
   async prompt(body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
     const { window, scopeGen, sessionId } = body;
@@ -1439,9 +1441,10 @@ export class ConversationService {
 
   /**
    * `prompt-key {window, scopeGen, opId, sessionId, launch, prompt, key}` presses one key on the prompt the page showed: an option's digit,
-   * `escape` or `next` (→ on a question form). It takes the session's input reservation, reads the screen again, and refuses with 409 when
-   * the screen no longer shows that prompt (`prompt` is its id), the key is not one of its own, or a key was typed in a terminal in the last
-   * 1.5 s; a repeated `opId` answers the first result.
+   * `escape` or `next` (→ on a question form); an unnumbered option of a start prompt is reached with the arrows, then Enter once the screen
+   * shows the cursor on it. It takes the session's input reservation, reads the screen again, and refuses with 409 when the screen no longer
+   * shows that prompt (`prompt` is its id), the key is not one of its own, or a key was typed in a terminal in the last 1.5 s; a repeated
+   * `opId` answers the first result.
    */
   async promptKey(body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
     const { window, scopeGen, opId, sessionId, launch, prompt, key } = body;
@@ -1507,7 +1510,23 @@ export class ConversationService {
         return { status: 409, body: { error: 'A key was just typed in the terminal. Try again in a moment.' } };
       }
 
-      await this.deps.input.write(sessionId, promptKeyData(key));
+      const input = promptInput(found.rows, key);
+      const movedAt = this.deps.now();
+
+      for (const data of input.keys) {
+        await this.deps.input.write(sessionId, data);
+      }
+
+      if (input.confirm) {
+        const why = await this.#cursorOn(window, scopeGen, sessionId, found.prompt, key, movedAt);
+
+        if (why !== null) {
+          return { status: 409, body: { error: why } };
+        }
+
+        await this.deps.input.write(sessionId, '\r');
+      }
+
       this.deps.log(`session ${sessionId}: the page answered its prompt with ${key}`);
       return { status: 200, body: { done: true } };
     } catch (error) {
@@ -1515,6 +1534,38 @@ export class ConversationService {
     } finally {
       reservation.release();
     }
+  }
+
+  /**
+   * Waits up to a second for the screen to show the cursor on the start prompt's option `key`, so Enter confirms only that option of that
+   * prompt; why not, when the prompt changed or a key was typed in a terminal since the arrows were sent.
+   */
+  async #cursorOn(window: string, scopeGen: number, sessionId: string, shown: ScreenPrompt, key: PromptKey, movedAt: number): Promise<string | null> {
+    for (let read = 0; read < 20; read++) {
+      if (read > 0) {
+        await (this.deps.sleep?.(50) ?? new Promise((resolve) => setTimeout(resolve, 50)));
+      }
+
+      const found = await this.#promptOf(window, scopeGen, sessionId);
+
+      if ('refused' in found) {
+        return found.refused.body.error;
+      }
+
+      if (found.keyAt !== null && found.keyAt >= movedAt) {
+        return 'A key was typed in the terminal while the page answered. Answer there, or try again here.';
+      }
+
+      if (found.prompt === null || !samePrompt(found.prompt, shown)) {
+        return 'The terminal shows something else now. Answer there, or try again here.';
+      }
+
+      if (found.prompt.options.find((option) => option.selected)?.key === key) {
+        return null;
+      }
+    }
+
+    return 'The cursor did not reach the option. Answer in the terminal.';
   }
 
   /** `row-paste {window, scopeGen, opId, workItemId, label}`: the drafted text Copy offers on the page's selected work item, as `{text}`; it only reads. */

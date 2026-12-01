@@ -309,6 +309,24 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it("shows a start prompt, such as folder trust, from the screen with a button per option (R41)", async () => {
+    const { page, source } = start();
+    const prompt = { id: 'p2', lines: [' Accessing workspace:', ' ❯ No, exit', '   Yes, I trust this folder', ' Enter to confirm · Esc to cancel'], options: [{ key: '1', label: 'No, exit', selected: true }, { key: '2', label: 'Yes, I trust this folder', selected: false }], next: false };
+
+    answers['/prompt-key'] = { status: 200, body: { done: true } };
+    answers['/prompt'] = { status: 200, body: { prompt } };
+    hello(source, { sessions: [session({ state: 'waiting', waitingFor: 'start-prompt' })] });
+    await flush();
+    await flush();
+    expect([...root.querySelectorAll('.prompt-card [data-action="prompt-key"]')].map((button) => button.textContent)).toEqual(['1 No, exit', '2 Yes, I trust this folder', 'Cancel (Esc)']);
+    expect(root.querySelector('.working-detail')!.textContent).toBe('Claude asks in its terminal; answer it below.');
+
+    click('.prompt-card [data-prompt-key="2"]');
+    await flush();
+    expect(posts.find((post) => post.url.endsWith('/prompt-key'))?.body).toMatchObject({ sessionId: 's', launch: 'L', prompt: 'p2', key: '2' });
+    page.close();
+  });
+
   it("opens New conversation… as an empty draft in the shown work item, starting nothing until its first message is sent", async () => {
     const { page, source } = start();
     const input = root.querySelector<HTMLTextAreaElement>('#composer textarea')!;
