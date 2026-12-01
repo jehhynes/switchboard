@@ -162,7 +162,7 @@ export function leftOfMessage(draft: string, pasted: string): boolean {
 /**
  * Whether the transcript's lines hold `text` as a message written at or after `since`: a user entry, or an `enqueue` queue operation, which
  * Claude Code writes for a message typed while it works, before it takes it. A paste of several lines is recorded inside `pasted_content` tags. Claude Code saves a message as it takes it, before it redraws, so
- * this confirms a message even while the screen lags.
+ * this confirms a message even while the screen lags. The caller bounds `lines`: the transcript's tail, or what it added since the paste.
  */
 export function sentInTranscript(lines: string[], text: string, since: number): boolean {
   const want = text.trim();
@@ -194,9 +194,10 @@ export function sentInTranscript(lines: string[], text: string, since: number): 
       continue;
     }
 
-    // Older than the paste, or undated: nothing newer matched.
+    // Older than the paste, or undated. Lines dated earlier can follow the message's line, such as a tool result dated when its tool started
+    // (mechanics M178), so the scan goes on through every line it was given.
     if (!(typeof entry.timestamp === 'string' && Date.parse(entry.timestamp) >= since)) {
-      return false;
+      continue;
     }
 
     // A slash command is recorded in tags, which read back as `/name args`; image paths pasted on lines of their own as images, only in a

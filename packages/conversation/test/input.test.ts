@@ -126,6 +126,19 @@ describe('sentInTranscript', () => {
     expect(sentInTranscript([user('<pasted_content id="914d">\nLine one\nLine two\n\nHow many?\n</pasted_content id="914d">', T0)], 'Line one\nLine two\n\nHow many?', T0)).toBe(true);
   });
 
+  it('finds the message past later lines dated before the paste or undated, and still nothing older', () => {
+    // A message queued while a tool runs, then the tool's result, dated when the tool started (mechanics M178).
+    const queued = JSON.stringify({ type: 'queue-operation', operation: 'enqueue', timestamp: new Date(T0 + 5).toISOString(), content: 'queued one' });
+    const result = JSON.stringify({ type: 'user', timestamp: new Date(T0 - 180_000).toISOString(), message: { role: 'user', content: [{ type: 'tool_result', content: 'done' }] } });
+    const undated = JSON.stringify({ type: 'user', message: { role: 'user', content: 'no time' } });
+    const lines = [user('hello', T0 - 10), queued, result, undated];
+
+    expect(sentInTranscript(lines, 'queued one', T0)).toBe(true);
+    expect(sentInTranscript([user('later', T0 + 20), user('<command-name>/model</command-name>', T0 - 75_000)], 'later', T0)).toBe(true);
+    expect(sentInTranscript(lines, 'hello', T0)).toBe(false);
+    expect(sentInTranscript(lines, 'no time', T0)).toBe(false);
+  });
+
   it('finds a slash command by the tags Claude Code records it in, with and without arguments (mechanics M88)', () => {
     expect(sentInTranscript([user('<command-message>hello7</command-message>\n<command-name>/hello7</command-name>', T0)], '/hello7', T0)).toBe(true);
     expect(sentInTranscript([user('<command-name>/compact</command-name>\n<command-message>compact</command-message>\n<command-args>keep the plan</command-args>', T0)], '/compact keep the plan', T0)).toBe(true);
@@ -283,6 +296,34 @@ describe('SessionInput', () => {
 
     expect(outcomes).toEqual([{ delivery: 'sent' }]);
     expect(steps).toMatchObject({ enterAt: T0 + 60, confirmedAt: T0 + 60 });
+    expect(logs).toEqual([]);
+  });
+
+  it('counts a message sent from its line when Claude Code writes an older-dated line after it and the screen still shows the box', async () => {
+    const session = new FakeSession();
+    let lagging: string | null = null;
+    const { deps, logs } = session.deps({
+      write: async (data: string) => {
+        const box = session.box;
+        const answer = session.write(data);
+
+        // The screen lags: the box still shows the message Claude Code took and saved.
+        if (data === '\r') {
+          lagging = box;
+        }
+
+        return answer;
+      },
+      snapshot: async () => ({ data: drawn(lagging ?? session.box), cols: 40, rows: 8, rev: session.rev, keyAt: session.keyAt }),
+    });
+    const outcomes: InputOutcome[] = [];
+
+    // The result of a tool that started before the paste, written after the message's line (mechanics M178).
+    session.after = [JSON.stringify({ type: 'user', timestamp: new Date(T0 - 180_000).toISOString(), message: { role: 'user', content: [{ type: 'tool_result', content: 'done' }] } })];
+    await new SessionInput('s1', deps).send('Look into it', (outcome) => outcomes.push(outcome));
+
+    expect(outcomes).toEqual([{ delivery: 'sent' }]);
+    expect(session.writes).toEqual(['\u001b[200~Look into it\u001b[201~', '\r']);
     expect(logs).toEqual([]);
   });
 
