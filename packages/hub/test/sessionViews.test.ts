@@ -1,14 +1,28 @@
-import { PERMISSION_PROMPT, sessionViewOf, START_PROMPT, Store } from '@switchboard/core';
-import type { HistoryEvent, Session, WorkItemStatus } from '@switchboard/core';
-import { describe, expect, it } from 'vitest';
-import { sessionView, stateView } from '../src/conversation.js';
-import { dockView, openOf } from '../src/dock.js';
-import { historyView, sessionOpen } from '../src/history.js';
-import { controlsOf, limitTexts, mainControl, mainTitle, startPromptText, terminalCommand } from '../src/rows.js';
-import { BUILT_IN_PROVIDERS } from '../src/runtime.js';
-import { buildSnapshot } from '../src/snapshot.js';
-import { inputs, T0 } from './snapshotFixtures.js';
-import { HISTORY_PROVIDERS } from './views.js';
+import type { HistoryEvent, Session, Store as StoreType, WorkItemStatus } from '@switchboard/core';
+import { afterAll, describe, expect, it } from 'vitest';
+
+// The recorded times and their words are in the zone the fixture was recorded in, whatever the machine's. The zone is set before the modules
+// load, because their time formatters take it when they are created.
+const zone = process.env['TZ'];
+process.env['TZ'] = 'America/New_York';
+
+const { PERMISSION_PROMPT, sessionViewOf, START_PROMPT, Store } = await import('@switchboard/core');
+const { sessionView, stateView } = await import('../src/conversation.js');
+const { dockView, openOf } = await import('../src/dock.js');
+const { historyView, sessionOpen } = await import('../src/history.js');
+const { controlsOf, limitTexts, mainControl, mainTitle, startPromptText, terminalCommand } = await import('../src/rows.js');
+const { BUILT_IN_PROVIDERS } = await import('../src/runtime.js');
+const { buildSnapshot } = await import('../src/snapshot.js');
+const { inputs, T0 } = await import('./snapshotFixtures.js');
+const { HISTORY_PROVIDERS } = await import('./views.js');
+
+afterAll(() => {
+  if (zone === undefined) {
+    delete process.env['TZ'];
+  } else {
+    process.env['TZ'] = zone;
+  }
+});
 
 // Every kind of session each consumer of a session's provider facts draws: rows, the list view, the console, the conversation view and History.
 // Recorded before those consumers asked the provider, so each reads the same after.
@@ -45,7 +59,7 @@ const VARIANTS: Record<string, { status: WorkItemStatus; session: Partial<Sessio
   'codex exec ended': { status: 'blocked', session: { provider: 'codex', nativeSessionId: THREAD, shortId: THREAD, released: true, state: 'ended', endedAt: T0 } },
 };
 
-function stored(patch: Partial<Session>, status: WorkItemStatus): { store: Store; session: Session } {
+function stored(patch: Partial<Session>, status: WorkItemStatus): { store: StoreType; session: Session } {
   const store = Store.open(':memory:');
   const ticket = store.insertTicket({ source: 'github', sourceKey: '7', ref: '#7', repo: '', sourceId: null, title: 'Inbox badge', url: 'https://example.com/acme/app/issues/7', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: 'D:/git/app' } as never);
   const item = store.insertWorkItem({ ticketId: ticket.id, playbook: 'dev:fix', status, createdAt: T0 } as never);
