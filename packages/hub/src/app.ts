@@ -1038,7 +1038,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     },
     conversation: (key, write) => conversation.open(key, write),
     page: {
-      access: new PageAccess(store, deps.now),
+      access: new PageAccess(store.access, deps.now),
       remote: () => remote,
       hubLog: (lines, name) => readLog(home, name, lines),
       asset: (name) => pageAsset(name, home),

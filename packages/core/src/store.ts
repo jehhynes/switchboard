@@ -4,6 +4,8 @@ import { ownPrompt } from './group.js';
 import { pathKey } from './repo.js';
 import { CONVERSATION_RETENTION, TURN_SLACK_MS, TURN_STATES } from './conversation.js';
 import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, TranscriptCheckpoint } from './conversation.js';
+import { AccessQueries } from './access.js';
+import type { PageDevice, PageSession } from './access.js';
 
 export const MIGRATIONS = [
   `CREATE TABLE tickets (
@@ -650,20 +652,6 @@ export interface ExternalArtifact {
   at: number;
 }
 
-/** The device a web page sign-in belongs to: its name, and the remote host and login a paired device came through, null on this computer. */
-export interface PageDevice {
-  label: string;
-  host: string | null;
-  login: string | null;
-}
-
-/** A remembered web page sign-in (architecture.md § Web page): its cookie's SHA-256, when it was made and last used, and its device. */
-export interface PageSession extends PageDevice {
-  hash: string;
-  createdAt: number;
-  usedAt: number;
-}
-
 /**
  * An item's place in a session's conversation (`inTranscript`): 0 once its transcript line was read, then `ord`. A withdrawn item, which no
  * view shows, counts as read, so it is pruned in turn and never holds the items after it.
@@ -871,6 +859,8 @@ const LOGGED_TEXT = 2000;
 /** All database access. The hub is the only process that opens the database. */
 export class Store {
   readonly #db: DatabaseSync;
+  /** The web page's sign-ins and their devices. */
+  readonly access: AccessQueries;
   /** The event whose writes are logged; its ID is null until it is stored. */
   #event: (EventRecord & { id: number | null }) | null = null;
   /** Each session's conversation revision, which every write to its messages, replies, dismissals or carried questions advances. */
@@ -885,6 +875,7 @@ export class Store {
 
   private constructor(db: DatabaseSync) {
     this.#db = db;
+    this.access = new AccessQueries(db);
   }
 
   /** Opens or creates the database and applies pending migrations. Use `:memory:` in tests. */
@@ -1931,12 +1922,6 @@ export class Store {
     return (this.#db.prepare(sql).all(...params) as unknown as Array<Omit<ConversationState, 'turnEnded'> & { seq: number; turnEnded: number }>).map(({ seq: _seq, turnEnded, ...state }) => ({ ...state, turnEnded: turnEnded === 1 }));
   }
 
-  /** A remembered web page sign-in by its cookie's hash (architecture.md § Web page), or null. */
-  pageSession(hash: string): PageSession | null {
-    return (this.#db.prepare('SELECT hash, createdAt, usedAt, label, host, login FROM pageSessions WHERE hash = ?').get(hash) as PageSession | undefined) ?? null;
-  }
-
-  /** Every remembered sign-in, the one used last first. */
   /**
    * A work item's viewed ticks on the web page in one scope (architecture.md § Web page): each ticked file's path and the content hash it was
    * ticked at. The empty scope is the changes to disk.
@@ -2048,32 +2033,29 @@ export class Store {
     this.#db.prepare('INSERT INTO pagePrefs (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value').run(name, value);
   }
 
+  // The sign-in methods below pass through to `access`, for the tests written against the store; production code calls `access`.
+  pageSession(hash: string): PageSession | null {
+    return this.access.pageSession(hash);
+  }
+
   pageSessions(): PageSession[] {
-    return this.#db.prepare('SELECT hash, createdAt, usedAt, label, host, login FROM pageSessions ORDER BY usedAt DESC, createdAt DESC').all() as unknown as PageSession[];
+    return this.access.pageSessions();
   }
 
-  /** Stores a sign-in with its device, or for one already stored only the time it was last used. */
-  savePageSession(hash: string, at: number, device: PageDevice = { label: '', host: null, login: null }): void {
-    this.#db
-      .prepare('INSERT INTO pageSessions (hash, createdAt, usedAt, label, host, login) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (hash) DO UPDATE SET usedAt = excluded.usedAt')
-      .run(hash, at, at, device.label, device.host, device.login);
+  savePageSession(hash: string, at: number, device?: PageDevice): void {
+    this.access.savePageSession(hash, at, device);
   }
 
-  /** Renames a sign-in's device from `from` to `to`; false when it has another name by then, or no sign-in has the hash. */
   renamePageSession(hash: string, from: string, to: string): boolean {
-    return Number(this.#db.prepare('UPDATE pageSessions SET label = ? WHERE hash = ? AND label = ?').run(to, hash, from).changes) === 1;
+    return this.access.renamePageSession(hash, from, to);
   }
 
-  /** Forgets one sign-in, or every one without a hash; answers how many. */
   deletePageSessions(hash?: string): number {
-    const result = hash === undefined ? this.#db.prepare('DELETE FROM pageSessions').run() : this.#db.prepare('DELETE FROM pageSessions WHERE hash = ?').run(hash);
-
-    return Number(result.changes);
+    return this.access.deletePageSessions(hash);
   }
 
-  /** Forgets the sign-ins last used before `usedBefore`, and all but the `keep` used last. */
   trimPageSessions(usedBefore: number, keep: number): void {
-    this.#db.prepare('DELETE FROM pageSessions WHERE usedAt < ? OR hash NOT IN (SELECT hash FROM pageSessions ORDER BY usedAt DESC, createdAt DESC LIMIT ?)').run(usedBefore, keep);
+    this.access.trimPageSessions(usedBefore, keep);
   }
 
   #replyRows(sql: string, ...params: Array<SQLInputValue | Record<string, SQLInputValue>>): ConversationReply[] {

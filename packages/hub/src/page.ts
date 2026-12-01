@@ -3,7 +3,7 @@ import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { hostKey, isFolderHost } from '@switchboard/core';
-import type { PageDevice, Store } from '@switchboard/core';
+import type { AccessQueries, PageDevice } from '@switchboard/core';
 import type { IncomingHttpHeaders } from 'node:http';
 import { ARTIFACT_SEGMENT, artifactType } from '@switchboard/conversation';
 import { PAGE_SCRIPT_HASHES } from '@switchboard/web';
@@ -36,8 +36,8 @@ export const PAIR_CODE_TRIES = 10;
 /** The letters a pairing code is made of: no 0, 1, I or O, which read alike. */
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-/** Where the page's sign-ins are kept: the hub's store, by each cookie's SHA-256. */
-export type PageSessions = Pick<Store, 'pageSession' | 'pageSessions' | 'savePageSession' | 'renamePageSession' | 'deletePageSessions' | 'trimPageSessions'>;
+/** Where the page's sign-ins are kept: the store's access queries, by each cookie's SHA-256. */
+export type PageSessions = Pick<AccessQueries, 'pageSession' | 'pageSessions' | 'savePageSession' | 'renamePageSession' | 'deletePageSessions' | 'trimPageSessions'>;
 
 /**
  * The Set-Cookie value that signs a browser in with a cookie value (architecture.md § Web page); `Secure` for a device that reaches the page
