@@ -123,8 +123,8 @@ export function withCurrent(options: readonly FieldOption[], current: Json | und
   return typeof current === 'string' && current !== '' && !options.some((option) => option.value === current) ? [...options, { value: current, label: `${current} (missing)` }] : [...options];
 }
 
-/** A provider's name on the page. */
-export const providerName = (provider: string): string => (provider === 'claude' ? 'Claude' : provider === 'codex' ? 'Codex' : provider);
+/** A provider's name as the hub gives it, else its ID. */
+const providerName = (state: EditorState, provider: string): string => state.config.providerLabels?.[provider] || provider;
 
 /**
  * The Settings state: settings.json as read, one unsaved draft of the whole file with the version it started
@@ -748,7 +748,7 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
       label: 'Agent',
       kind: 'select',
       help: 'The agent this playbook’s sessions run in.',
-      options: withCurrent([{ value: '', label: `From Sessions: ${providerName(defaultProvider)}` }, ...state.config.providers.map((entry) => ({ value: entry, label: providerName(entry) }))], playbook.provider ?? undefined),
+      options: withCurrent([{ value: '', label: `From Sessions: ${providerName(state, defaultProvider)}` }, ...state.config.providers.map((entry) => ({ value: entry, label: providerName(state, entry) }))], playbook.provider ?? undefined),
     });
     fields.push({
       path: 'permissionMode',
@@ -793,7 +793,7 @@ function sessionChoices(state: EditorState): { modes: FieldOption[]; codexModes:
   return {
     modes: state.config.permissionModes.map((mode) => ({ value: mode, label: mode })),
     codexModes: state.config.codexPermissionModes.map((mode) => ({ value: mode, label: mode })),
-    providers: state.config.providers.map((provider) => ({ value: provider, label: providerName(provider) })),
+    providers: state.config.providers.map((provider) => ({ value: provider, label: providerName(state, provider) })),
   };
 }
 

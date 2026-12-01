@@ -3,7 +3,7 @@ import { html } from './html.js';
 import { LINK_ANSWER_MS, loadMermaid, startPage } from '../src/main.js';
 import { drawAtOnce } from './frame.js';
 import { showToast } from '../src/toast.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, PROVIDERS } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -54,7 +54,7 @@ describe('the page in use', () => {
     return panel.textContent;
   };
   const hello = (source: FakeSource, patch: Record<string, unknown> = {}) =>
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side', host: 'w' })])], scope: { ...scope, conversations: [...scope.conversations, { ...scope.conversations[0]!, workItemId: 2, title: 'Side', primary: false }] }, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side', host: 'w' })])], scope: { ...scope, conversations: [...scope.conversations, { ...scope.conversations[0]!, workItemId: 2, title: 'Side', primary: false }] }, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, header: { notices: [], sources: [], repoRoots: [], schedules: [], providers: PROVIDERS }, ...patch });
 
   it('raises a needs-you alert the hub sends as a silent notification per work item whose click shows it, with the chime only when asked', async () => {
     const notices: FakeNotice[] = [];
@@ -336,9 +336,9 @@ describe('the page in use', () => {
     };
     const draftPosts = () => posts.filter((post) => post.url.endsWith('/page-conversation'));
 
-    answers['/providers'] = { status: 200, body: { defaultProvider: 'codex', installed: ['claude', 'codex'] } };
+    answers['/providers'] = { status: 200, body: { defaultProvider: 'codex', providers: PROVIDERS, installed: ['claude', 'codex'] } };
     answers['/page-conversation'] = { status: 200, body: { workItemId: 1, sessionId: 's2' } };
-    hello(source);
+    hello(source, { sessions: [session({ provider: 'claude' })] });
     typed('The work item draft');
     click('[data-action="picker"]');
     expect([...root.querySelectorAll('.conversation-menu .menu-row')].map((row) => row.textContent)).toEqual(['Fix it', 'Side', 'New session in this work item…']);
@@ -411,7 +411,7 @@ describe('the page in use', () => {
   it("presets New conversation…'s provider to the session shown, an earlier one included, not to the work item's current one", async () => {
     const { page, source } = start();
 
-    answers['/providers'] = { status: 200, body: { defaultProvider: 'claude', installed: ['claude', 'codex'] } };
+    answers['/providers'] = { status: 200, body: { defaultProvider: 'claude', providers: PROVIDERS, installed: ['claude', 'codex'] } };
     hello(source, { sessions: [session({ provider: 'codex' })] });
     click('[data-action="picker"]');
     click('[data-action="new-conversation"]');

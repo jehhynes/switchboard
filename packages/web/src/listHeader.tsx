@@ -7,7 +7,7 @@ import { HubLog } from './hubLog.js';
 import { GrowingText } from './grow.js';
 import { AppShortcut } from './appShortcut.js';
 import { trusted } from './trusted.js';
-import type { SourceIcon } from '@switchboard/core';
+import type { ProviderDescriptor, SourceIcon } from '@switchboard/core';
 import { fullTime } from '@switchboard/conversation/messageMeta';
 import { timeAgo, timeAt } from '@switchboard/core/time';
 import type { NoticeAction, PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
@@ -200,11 +200,15 @@ function Gutter({ checked }: { checked: boolean }) {
   return <span class="menu-gutter" aria-hidden="true">{checked ? <span class="codicon codicon-check"></span> : null}</span>;
 }
 
-/** The providers a new session can start in, as the provider box lists them. */
-export const PROVIDERS = [
-  { provider: 'claude', name: 'Claude' },
-  { provider: 'codex', name: 'Codex' },
-];
+/** What a form says when the hub finds no provider's CLI and gives no reason. */
+export const NO_PROVIDER = 'No provider is installed.';
+
+/** The hub's `providers` descriptors, without any that is malformed. */
+export function providerDescriptors(value: unknown): ProviderDescriptor[] {
+  return Array.isArray(value)
+    ? value.filter((one): one is ProviderDescriptor => typeof one?.id === 'string' && one.id !== '' && typeof one?.label === 'string' && typeof one?.icon === 'string')
+    : [];
+}
 
 /** How the New session form runs a first message (PRD R122): an interactive session now, a task when there is room, or a task that waits for Start. */
 export type RunAs = 'now' | 'queue' | 'wait';
@@ -252,7 +256,8 @@ export interface NewSessionSheet {
   places: FolderPlaces | null;
   browser: FolderBrowser | null;
   provider: string;
-  installed: string[] | null;
+  /** The providers whose CLI the hub finds, in its order; null while they load. */
+  installed: ProviderDescriptor[] | null;
   /** Each provider's configured model, which Default names. */
   models: Record<string, string>;
   choices: Record<string, Array<{ id: string; label: string }>>;
@@ -833,9 +838,11 @@ export function renderHeaderSheet(sheet: HeaderSheet | null, header: PageHeader 
   return <NewSession sheet={sheet} header={header} cancel={cancel} error={error} local={local} />;
 }
 
-/** The provider's name as the form shows it. */
-function providerName(provider: string): string {
-  return PROVIDERS.find((one) => one.provider === provider)?.name ?? provider;
+/** The Model list's Default: the configured model, else the provider's own default, named once the hub listed the providers. */
+function defaultLabel(sheet: NewSessionSheet, configured: string): string {
+  const name = sheet.installed?.find((one) => one.id === sheet.provider)?.label;
+
+  return configured !== '' ? `Default (${configured})` : name === undefined ? 'Default' : `Default (${name}'s default)`;
 }
 
 /** The folder list's groups, each folder once, filtered by the typed text unless it is a folder of the list. */
@@ -1009,10 +1016,10 @@ function NewSession({ sheet, header, cancel, error, local }: { sheet: NewSession
             <div class="sheet-field">
               <span class="sheet-label">Provider</span>
               <div class="provider-switch" role="group" aria-label="Provider">
-                {PROVIDERS.filter((one) => installed.includes(one.provider)).map((one) => (
-                  <button type="button" class="provider-option" data-action="list-provider" data-provider={one.provider} aria-pressed={one.provider === sheet.provider}>
-                    {trusted(providerMark(one.provider, 'provider-option-mark'))}
-                    <span>{one.name}</span>
+                {installed.map((one) => (
+                  <button type="button" class="provider-option" data-action="list-provider" data-provider={one.id} aria-pressed={one.id === sheet.provider}>
+                    {trusted(providerMark(one.id, one, 'provider-option-mark'))}
+                    <span>{one.label}</span>
                   </button>
                 ))}
               </div>
@@ -1022,7 +1029,7 @@ function NewSession({ sheet, header, cancel, error, local }: { sheet: NewSession
             <span class="sheet-label">Model</span>
             <select class="sheet-select" data-field="model">
               <Options
-                items={[{ value: '', label: `Default (${configured === '' ? `${providerName(sheet.provider)}'s default` : configured})` }, ...choices.map((one) => ({ value: one.id, label: one.label })), { value: OTHER_MODEL, label: 'Other…' }]}
+                items={[{ value: '', label: defaultLabel(sheet, configured) }, ...choices.map((one) => ({ value: one.id, label: one.label })), { value: OTHER_MODEL, label: 'Other…' }]}
                 chosen={sheet.model}
               />
             </select>
@@ -1371,7 +1378,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
       folderOpen: false,
       places: null,
       browser: null,
-      provider: 'claude',
+      provider: '',
       installed: null,
       models: {},
       choices: {},
@@ -1406,14 +1413,14 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
       sheet.folder = sheet.places?.recent[0] ?? sheet.places?.repoRoots[0] ?? shown?.repoRoots[0] ?? '';
     }
 
-    const installed: string[] = providers.status === 200 ? strings(providers.body['installed']).filter((one) => one === 'claude' || one === 'codex') : [];
+    const installed = providers.status === 200 ? providerDescriptors(providers.body['providers']) : [];
     const named = String(providers.body['defaultProvider'] ?? '');
     const models = providers.body['models'];
     const choices = providers.body['modelChoices'];
 
     sheet.installed = installed;
-    sheet.error = installed.length === 0 ? String(providers.body['error'] ?? 'Neither Claude nor Codex is installed.') : null;
-    sheet.provider = installed.includes(named) ? named : (installed[0] ?? 'claude');
+    sheet.error = installed.length === 0 ? String(providers.body['error'] ?? NO_PROVIDER) : null;
+    sheet.provider = installed.some((one) => one.id === named) ? named : (installed[0]?.id ?? '');
     sheet.models = models !== null && typeof models === 'object' ? Object.fromEntries(Object.entries(models).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) : {};
     sheet.choices =
       choices !== null && typeof choices === 'object'
@@ -1660,7 +1667,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
       case 'list-provider': {
         const provider = button.dataset['provider'] ?? '';
 
-        if (provider !== sheet.provider && (sheet.installed ?? []).includes(provider)) {
+        if (provider !== sheet.provider && (sheet.installed ?? []).some((one) => one.id === provider)) {
           sheet.provider = provider;
           // Each provider has its own models, so the choice goes back to Default.
           sheet.model = '';

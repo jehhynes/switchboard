@@ -8,6 +8,7 @@ const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
   permissionModes: ['default', 'auto', 'plan', 'bypassPermissions'],
   codexPermissionModes: ['default', 'bypassPermissions'],
   providers: ['claude', 'codex'],
+  providerLabels: { claude: 'Claude', codex: 'Codex' },
   templateVariables: ['ticket.title'],
   sourceKinds: ['github', 'zoho', 'forum'],
   inUse: {},

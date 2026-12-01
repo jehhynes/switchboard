@@ -4,7 +4,6 @@ import type { VNode } from 'preact';
 import type { PageState } from './model.js';
 import type { NewDraft } from './render.js';
 import { providerMark } from '@switchboard/conversation/providerIcons';
-import { PROVIDERS } from './listHeader.js';
 import { trusted } from './trusted.js';
 
 /** The page's hosts: the list and the drawer's sash, the sashes, the hidden list's sliver and the open drawer's backdrop, the conversation's header, pane, note and composer, the side column, the list header's sheet and the page's sheet. */
@@ -177,10 +176,10 @@ export function renderDraftNote(draft: NewDraft): VNode {
       <span class="session-note-text">{draft.sending ? 'Starting the session…' : 'New session. It starts when you send the first message.'}</span>
       {installed.length > 1 ? (
         <div class="provider-switch" role="group" aria-label="Provider">
-          {PROVIDERS.filter((one) => installed.includes(one.provider)).map((one) => (
-            <button type="button" class="provider-option" data-action="draft-provider" data-provider={one.provider} aria-pressed={one.provider === draft.provider} disabled={draft.sending}>
-              {trusted(providerMark(one.provider, 'provider-option-mark'))}
-              <span>{one.name}</span>
+          {installed.map((one) => (
+            <button type="button" class="provider-option" data-action="draft-provider" data-provider={one.id} aria-pressed={one.id === draft.provider} disabled={draft.sending}>
+              {trusted(providerMark(one.id, one, 'provider-option-mark'))}
+              <span>{one.label}</span>
             </button>
           ))}
         </div>

@@ -28,7 +28,7 @@ import { renderSheet } from './sheet.js';
 import { toast } from './toast.js';
 import { composerOptionId, renderComposer, renderComposerMenu, renderDraftNote, renderEndedNote, renderFrame, renderShared } from './composer.js';
 import { composerInput } from './composerInput.js';
-import { listHeader } from './listHeader.js';
+import { listHeader, NO_PROVIDER, providerDescriptors } from './listHeader.js';
 import { traceTouches } from './touchTrace.js';
 import { modalLayers } from './layers.js';
 import { Dictation, speechRecognition } from './dictation.js';
@@ -5377,9 +5377,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     keepDraft();
 
-    // The session shown, current or earlier, names the provider; a Claude session's view names none.
-    const shown = state.session !== null ? (state.session.provider ?? 'claude') : selectedEntry(state)?.provider;
-    const draft: NewDraft = { workItemId, provider: shown === 'codex' ? 'codex' : 'claude', installed: null, opId: newOp(), sending: false };
+    // The session shown, current or earlier, names the provider; with none, the hub's default once the installed providers are known.
+    const draft: NewDraft = { workItemId, provider: state.session?.provider ?? selectedEntry(state)?.provider ?? '', installed: null, opId: newOp(), sending: false };
 
     view.newDraft = draft;
     view.tab = 'conversation';
@@ -5400,15 +5399,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    const installed: string[] = answer.status === 200 ? ((answer.body['installed'] as string[] | undefined) ?? []).filter((one) => one === 'claude' || one === 'codex') : [];
+    const installed = answer.status === 200 ? providerDescriptors(answer.body['providers']) : [];
     const preferred = String(answer.body['defaultProvider'] ?? '');
+    const has = (id: string) => installed.some((one) => one.id === id);
 
     draft.installed = installed;
 
     if (installed.length === 0) {
-      showError(answer.status === 200 ? 'Neither Claude nor Codex is installed.' : String(answer.body['error'] ?? 'Switchboard did not answer.'));
-    } else if (!installed.includes(draft.provider)) {
-      draft.provider = installed.includes(preferred) ? preferred : installed[0]!;
+      showError(String(answer.body['error'] ?? (answer.status === 200 ? NO_PROVIDER : 'Switchboard did not answer.')));
+    } else if (!has(draft.provider)) {
+      draft.provider = has(preferred) ? preferred : installed[0]!.id;
       keepNewDraft(draft.workItemId, draft);
     }
 

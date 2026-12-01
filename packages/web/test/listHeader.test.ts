@@ -6,6 +6,7 @@ import { html } from './html.js';
 import type { SearchView } from '../src/listHeader.js';
 import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
 import { drawAtOnce } from './frame.js';
+import { PROVIDERS } from './pageFixtures.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -32,7 +33,7 @@ const listRow = (workItemId: number, patch: Partial<PageRow> = {}): PageRow => (
 const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup> = {}): PageGroup => ({ key, title: key, glyph: '\u{ea70}', empty: null, rows, ...patch });
 const github: SourceGroup = { kind: 'github', enabled: true, title: 'gh: on\nClick to stop polling gh', sources: [{ name: 'gh', enabled: true }] };
 const zoho: SourceGroup = { kind: 'zoho', label: 'Zoho Desk', enabled: true, title: 'desk: on\nhelp: off\nClick to choose', sources: [{ name: 'desk', enabled: true }, { name: 'help', enabled: false }] };
-const header = (patch: Partial<PageHeader> = {}): PageHeader => ({ notices: [], sources: [github, zoho], repoRoots: ['D:/w1'], schedules: [], ...patch });
+const header = (patch: Partial<PageHeader> = {}): PageHeader => ({ notices: [], sources: [github, zoho], repoRoots: ['D:/w1'], schedules: [], providers: PROVIDERS, ...patch });
 const notice = (id: string, patch: Partial<PageNotice> = {}): PageNotice => ({ id, class: 'action', text: `Notice ${id}`, at: 10_000 - 8 * 60_000, dismissible: false, ...patch });
 const orphans = notice('orphans:1', { text: '1 background session without a work item.', dismissible: true, action: { kind: 'held', label: 'Review' } });
 const closed = (): SearchView => ({ open: false, query: '', filter: '', range: 0, older: [], more: false, pending: false, error: null });
@@ -884,6 +885,7 @@ describe('the list header (architecture.md § Web page)', () => {
   const PLACES = { recent: ['D:/git/switchboard'], repoRoots: ['D:/git/widgets', 'D:/git/support'], worktrees: ['D:/git/widgets.worktrees/i19139'], computer: ['C:/Users/me', 'C:/', 'D:/'] };
   const PROVIDERS_ANSWER = {
     defaultProvider: 'claude',
+    providers: PROVIDERS,
     installed: ['claude', 'codex'],
     models: { claude: 'sonnet', codex: '' },
     modelChoices: { claude: [{ id: 'opus', label: 'opus' }, { id: 'sonnet', label: 'sonnet' }], codex: [{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' }] },
@@ -974,7 +976,7 @@ describe('the list header (architecture.md § Web page)', () => {
   it('shows Run as once there is a message, sends a task for either task choice and remembers the choice on this device, keeping a refusal in the form', async () => {
     const { page, source } = start();
 
-    answers['/providers'] = { status: 200, body: { ...PROVIDERS_ANSWER, installed: ['codex'], defaultProvider: 'claude' } };
+    answers['/providers'] = { status: 200, body: { ...PROVIDERS_ANSWER, providers: [PROVIDERS[1]], installed: ['codex'], defaultProvider: 'claude' } };
     answers['/page-folders'] = { status: 200, body: PLACES };
     answers['/page-new-session'] = { status: 409, body: { error: 'Code Mode sessions need hooks.' } };
     await openForm(source);

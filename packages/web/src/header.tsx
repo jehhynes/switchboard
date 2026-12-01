@@ -149,12 +149,19 @@ function Actions({ row, view, workItem }: { row: PageRow | null; view: View; wor
 type Entry = NonNullable<PageState['scope']>['conversations'][number];
 type SessionRow = NonNullable<Entry['sessions']>[number];
 
+/** A session's provider's mark from the hub's provider descriptors; '' with no provider, or before the hub sent the descriptors. */
+const markOf = (provider: string | undefined, state: PageState): string => {
+  const providers = state.header?.providers;
+
+  return providers === undefined ? '' : providerMark(provider, providers.find((one) => one.id === provider));
+};
+
 /**
  * A session's provider as its mark, the one the New session form shows, in the column after the state codicon on the dropdown's button and every
  * row, so the titles start at one edge; an empty mark of the same width when the provider is unknown.
  */
-function ProviderMark({ provider }: { provider: string | undefined }) {
-  return provider === undefined || provider === '' ? <span class="provider" aria-hidden="true"></span> : trusted(providerMark(provider));
+function ProviderMark({ mark }: { mark: string }) {
+  return mark === '' ? <span class="provider" aria-hidden="true"></span> : trusted(mark);
 }
 
 /**
@@ -168,7 +175,7 @@ function SessionRowButton({ entry, one, state, now }: { entry: Entry; one: Sessi
   return (
     <li role="none" key={one.sessionId}>
       <button type="button" class="menu-row conversation-row session-row" role="menuitemradio" aria-checked={shown} data-action="select-session" data-work-item={String(entry.workItemId)} data-session={one.sessionId} title={`${one.title}, started ${ago(one.startedAt, now)}`}>
-        <SessionLabel icon={icon} provider={one.provider} title={one.title} />
+        <SessionLabel icon={icon} mark={markOf(one.provider, state)} title={one.title} />
         <span class="menu-note">{ago(one.startedAt, now)}</span>
       </button>
     </li>
@@ -176,11 +183,11 @@ function SessionRowButton({ entry, one, state, now }: { entry: Entry; one: Sessi
 }
 
 /** A session's state codicon, provider's mark and name, alike on every row of the dropdown and on its button. */
-function SessionLabel({ icon, provider, title }: { icon: { icon: string; text: string; tone?: string }; provider: string | undefined; title: string }) {
+function SessionLabel({ icon, mark, title }: { icon: { icon: string; text: string; tone?: string }; mark: string; title: string }) {
   return (
     <>
       <Codicon {...icon} />
-      <ProviderMark provider={provider} />
+      <ProviderMark mark={mark} />
       <span class="title">{title}</span>
     </>
   );
@@ -199,11 +206,11 @@ const conversationProvider = (entry: Entry, state: PageState): string | undefine
  * The dropdown's button: the state codicon, the work item's title over the session's name, muted and left out when it is the title, the
  * provider's mark, and the unread dot while another conversation has unread items.
  */
-function PickerLabel({ icon, provider, title, session, unread = false }: { icon: VNode; provider?: string | undefined; title: string; session?: string | undefined; unread?: boolean }) {
+function PickerLabel({ icon, mark = '', title, session, unread = false }: { icon: VNode; mark?: string; title: string; session?: string | undefined; unread?: boolean }) {
   return (
     <>
       {icon}
-      <ProviderMark provider={provider} />
+      <ProviderMark mark={mark} />
       <span class="picker-text">
         <span class="title">{title}</span>
         {session === undefined || session === title ? null : <span class="picker-session">{session}</span>}
@@ -221,7 +228,7 @@ function PickerLabel({ icon, provider, title, session, unread = false }: { icon:
 function ConversationLabel({ entry, state, unread = false }: { entry: Entry; state: PageState; unread?: boolean }) {
   return (
     <>
-      <SessionLabel icon={conversationIcon(entry, state)} provider={conversationProvider(entry, state)} title={entry.sessionTitle ?? entry.title} />
+      <SessionLabel icon={conversationIcon(entry, state)} mark={markOf(conversationProvider(entry, state), state)} title={entry.sessionTitle ?? entry.title} />
       {unread ? <UnreadDot label="Unread replies or state" /> : null}
     </>
   );
@@ -277,11 +284,11 @@ export function renderHeader(state: PageState, view: View, now = Date.now()): VN
           {drafting ? (
             <PickerLabel icon={<span class="codicon codicon-add state-icon tone-muted" aria-hidden="true"></span>} title={title} session="New session" />
           ) : earlier !== null ? (
-            <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} provider={state.session?.provider ?? earlier.provider} title={title} session={earlier.title} />
+            <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} mark={markOf(state.session?.provider ?? earlier.provider, state)} title={title} session={earlier.title} />
           ) : selected === null ? (
             <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} title={title} />
           ) : (
-            <PickerLabel icon={<Codicon {...conversationIcon(selected, state)} />} provider={conversationProvider(selected, state)} title={title} session={selected.sessionTitle} unread={othersUnread} />
+            <PickerLabel icon={<Codicon {...conversationIcon(selected, state)} />} mark={markOf(conversationProvider(selected, state), state)} title={title} session={selected.sessionTitle} unread={othersUnread} />
           )}
           <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
         </button>

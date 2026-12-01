@@ -7,6 +7,7 @@ import { questionSegments, stripQuestionMarkup } from '@switchboard/conversation
 import type { CardDraft as SharedDraft } from '@switchboard/conversation/questions';
 import type { ArtifactView, MessageView, NativeRequest, PageAction, PageGroup, PageRow, ReplyView, ScreenPrompt, StateView } from '@switchboard/protocol';
 import type { SnoozeChoice } from '@switchboard/core/snooze';
+import type { ProviderDescriptor } from '@switchboard/core';
 import type { DotView } from './connectionView.js';
 import { UNMEASURED } from './tabs.js';
 import type { TabFit } from './tabs.js';
@@ -193,7 +194,7 @@ export interface View {
 export interface NewDraft {
   workItemId: number;
   provider: string;
-  installed: string[] | null;
+  installed: ProviderDescriptor[] | null;
   opId: string;
   sending: boolean;
 }
