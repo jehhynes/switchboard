@@ -174,7 +174,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
         // An ended registered session resumes in the terminal holder, so its row opens it as an ended held session (PRD R81, R95).
         sessions: store.sessionsFor(item.id).map(({ lastTree: _lastTree, ...session }) => (resumesHeld(session) ? { ...session, codeMode: true } : session)),
         ...leftoversOf(store.sessionsFor(item.id).at(-1)),
-        worktree: store.worktreeFor(item.ticketId),
+        worktree: store.work.worktreeFor(item.ticketId),
         links: store.linksFor(item.ticketId),
         pastes: store.pastesFor(item.id),
         comments: store.commentsFor(item.id),

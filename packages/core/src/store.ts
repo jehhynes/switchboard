@@ -1,7 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import type { Comment, Link, Paste, Session, Ticket, Triage, WorkItem, WorkItemStatus, Worktree } from './model.js';
 import { ownPrompt } from './group.js';
-import { pathKey } from './repo.js';
 import { CONVERSATION_RETENTION, TURN_SLACK_MS, TURN_STATES } from './conversation.js';
 import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, TranscriptCheckpoint } from './conversation.js';
 import { AccessQueries } from './access.js';
@@ -9,7 +8,7 @@ import type { PageDevice, PageSession } from './access.js';
 import { PageStateQueries } from './pageState.js';
 import type { PageTabs } from './pageState.js';
 import { WorkQueries } from './work.js';
-import type { LoggedColumns, NewTicket, NewWorkItem } from './work.js';
+import type { LoggedColumns, NewTicket, NewWorkItem, NewWorktree } from './work.js';
 
 // Kept for the tests that import it from the store until nothing does.
 export { RECENT_FOLDER_COUNT } from './pageState.js';
@@ -738,7 +737,6 @@ function toParams(values: Row): Record<string, SQLInputValue> {
   return result;
 }
 
-export type NewWorktree = Omit<Worktree, 'id'>;
 
 /** A triage without its context, which History does not show. */
 export type HistoryTriage = Omit<Triage, 'context'>;
@@ -1188,35 +1186,6 @@ export class Store {
       JOIN changes c ON c.eventId = e.id WHERE c.ticketId = ? AND e.type = 'handled'
       AND json_extract(e.detail, '$.reportedBySessionId') = ? AND json_extract(e.detail, '$.release') = 0
       AND e.refused IS NULL ORDER BY e.id DESC LIMIT 1`, ticketId, sessionId)?.key ?? null;
-  }
-
-  worktreeFor(ticketId: number): Worktree | null {
-    return this.#one('SELECT * FROM worktrees WHERE ticketId = ?', ticketId);
-  }
-
-  /** The newest work item whose ticket's linked worktree is at `path`, with its ticket's title. */
-  workItemAtWorktree(path: string, platform: NodeJS.Platform = process.platform): { id: number; title: string } | null {
-    // On Windows git names a worktree C:/..., which a stored path may spell with backslashes or another case (`pathKey`); elsewhere paths
-    // differ by case and a backslash is a file name character, so only a trailing separator is ignored.
-    const key = platform === 'win32' ? pathKey : (one: string) => one.replace(/\/+$/, '');
-    const wanted = key(path);
-    const rows = this.#all(
-      'SELECT wt.path AS path, w.id AS id, t.title AS title FROM worktrees wt JOIN workItems w ON w.ticketId = wt.ticketId JOIN tickets t ON t.id = wt.ticketId ORDER BY w.id DESC',
-    ) as Array<{ path: string; id: number; title: string }>;
-    const found = rows.find((row) => key(row.path) === wanted);
-
-    return found === undefined ? null : { id: found.id, title: found.title };
-  }
-
-  /** Links the ticket's worktree, replacing an earlier link. */
-  linkWorktree(worktree: NewWorktree): void {
-    this.#upsert(
-      'worktrees',
-      'INSERT INTO worktrees (ticketId, path, branch, linkedBy) VALUES (:ticketId, :path, :branch, :linkedBy) ' +
-        'ON CONFLICT (ticketId) DO UPDATE SET path = excluded.path, branch = excluded.branch, linkedBy = excluded.linkedBy',
-      worktree as unknown as Row,
-      ['ticketId'],
-    );
   }
 
   /** Adds a link to the ticket; a link to the same target replaces its label, and stays unmentioned once a session reported it. */
@@ -1899,6 +1868,19 @@ export class Store {
     return this.work.runningTriages();
   }
 
+  // The worktree methods below pass through to `work`, kept for the tests written against the store until nothing calls them.
+  worktreeFor(ticketId: number): Worktree | null {
+    return this.work.worktreeFor(ticketId);
+  }
+
+  workItemAtWorktree(path: string, platform?: NodeJS.Platform): { id: number; title: string } | null {
+    return this.work.workItemAtWorktree(path, platform);
+  }
+
+  linkWorktree(worktree: NewWorktree): void {
+    this.work.linkWorktree(worktree);
+  }
+
   #replyRows(sql: string, ...params: Array<SQLInputValue | Record<string, SQLInputValue>>): ConversationReply[] {
     return (this.#db.prepare(sql).all(...(params as SQLInputValue[])) as unknown as Array<Omit<ConversationReply, 'withdrawn'> & { seq: number; withdrawn: number | boolean; apiMessageId?: unknown; blocks?: unknown }>).map(({ seq: _seq, apiMessageId: _api, blocks: _blocks, ...reply }) => ({
       ...reply,
@@ -2018,7 +2000,7 @@ export class Store {
       ticket,
       workItems,
       poolTriages: triages.filter((triage) => triage.workItemId === null),
-      worktree: this.worktreeFor(ticketId),
+      worktree: this.work.worktreeFor(ticketId),
       links: this.linksFor(ticketId),
       events,
       recordedSince: this.recordedSince(),

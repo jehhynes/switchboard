@@ -993,8 +993,8 @@ class Flow {
   private worktreeFound(source: string, sourceKey: string, path: string, branch: string): void {
     const ticket = this.store.work.findTicket(source, sourceKey);
 
-    if (ticket !== null && this.store.worktreeFor(ticket.id) === null) {
-      this.store.linkWorktree({ ticketId: ticket.id, path, branch, linkedBy: 'convention' });
+    if (ticket !== null && this.store.work.worktreeFor(ticket.id) === null) {
+      this.store.work.linkWorktree({ ticketId: ticket.id, path, branch, linkedBy: 'convention' });
     }
   }
 
@@ -1160,7 +1160,7 @@ class Flow {
     const existing = this.store.work.findTicket(event.source, event.sourceKey);
 
     if (existing !== null) {
-      const bare = existing.handledAssignmentKey == null && this.store.work.workItemsForTicket(existing.id).length === 0 && this.store.worktreeFor(existing.id) === null && this.store.linksFor(existing.id).length === 0 && this.store.work.poolTriages(existing.id).length === 0;
+      const bare = existing.handledAssignmentKey == null && this.store.work.workItemsForTicket(existing.id).length === 0 && this.store.work.worktreeFor(existing.id) === null && this.store.linksFor(existing.id).length === 0 && this.store.work.poolTriages(existing.id).length === 0;
 
       if (!bare) {
         throw new Refusal(`Switchboard already has ${event.source} ${event.sourceKey}.`);
@@ -1840,9 +1840,9 @@ class Flow {
       }
 
       // A usage limit is a wait, not a failure, so it blocks the work item until the operator retries after the reset (PRD R111).
-      if (item.unassignedAt === null && this.store.worktreeFor(item.ticketId) === null && session.rateLimit != null) {
+      if (item.unassignedAt === null && this.store.work.worktreeFor(item.ticketId) === null && session.rateLimit != null) {
         this.block(item, MESSAGES.setupAtLimit);
-      } else if (item.unassignedAt === null && this.store.worktreeFor(item.ticketId) === null) {
+      } else if (item.unassignedAt === null && this.store.work.worktreeFor(item.ticketId) === null) {
         this.fail(item, MESSAGES.setupWithoutWorktree);
       } else {
         this.finishSetup(item, session);
@@ -1872,7 +1872,7 @@ class Flow {
   private setupState(item: WorkItem, session: Session, state: LiveState, resumed: boolean): void {
     if (resumed && ((item.status === 'failed' && (item.error === MESSAGES.setupWithoutWorktree || item.error === MESSAGES.setupAtLimit)) || item.status === 'blocked')) {
       this.setStatus(item.id, { status: 'setup', error: null });
-    } else if (TURN_ENDED.includes(state) && persistent(session) && item.status === 'setup' && (item.unassignedAt !== null || this.store.worktreeFor(item.ticketId) !== null)) {
+    } else if (TURN_ENDED.includes(state) && persistent(session) && item.status === 'setup' && (item.unassignedAt !== null || this.store.work.worktreeFor(item.ticketId) !== null)) {
       this.finishSetup(item, session);
     }
   }
@@ -2137,7 +2137,7 @@ class Flow {
         return;
       case 'worktree': {
         const ticketId = this.store.work.workItem(session.workItemId)!.ticketId;
-        this.store.linkWorktree({ ticketId, path: report.path, branch: report.branch, linkedBy: 'report' });
+        this.store.work.linkWorktree({ ticketId, path: report.path, branch: report.branch, linkedBy: 'report' });
         return;
       }
       case 'done':
@@ -2764,7 +2764,7 @@ class Flow {
       return;
     }
 
-    const worktree = this.store.worktreeFor(ticket.id);
+    const worktree = this.store.work.worktreeFor(ticket.id);
     const resolved = ticketRoot(this.context.settings, ticket, this.store.work.reposBySource());
     const repoRoot = 'root' in resolved ? resolved.root : '';
     const approved = item.approvalPrompt !== null;

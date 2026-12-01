@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StoredRow } from '../src/columns.js';
 import { MIGRATIONS } from '../src/store.js';
-import { decodeDoneSearchEntry, decodeTicket, decodeTriage, decodeWorkItem, WorkQueries } from '../src/work.js';
+import { decodeDoneSearchEntry, decodeTicket, decodeTriage, decodeWorkItem, decodeWorktree, WorkQueries } from '../src/work.js';
 import type { ChangeLog, LoggedColumns, NewTicket, NewWorkItem } from '../src/work.js';
 
 const TICKET_ROW = {
@@ -162,6 +162,14 @@ describe('work row decoders', () => {
     expect(() => decodeTriage({ ...TRIAGE_ROW, immediacy: 2 })).toThrow("A triages row's immediacy is not text.");
   });
 
+  it('read a linked worktree, and refuse one whose column has the wrong type, naming the column', () => {
+    const row = { id: 2, ticketId: 1, path: 'D:/acme/app-7', branch: null, linkedBy: 'convention' };
+
+    expect(decodeWorktree(row)).toEqual(row);
+    expect(() => decodeWorktree({ ...row, path: null })).toThrow("A worktrees row's path is not text.");
+    expect(() => decodeWorktree({ ...row, branch: 5 })).toThrow("A worktrees row's branch is not text.");
+  });
+
   it('read a done search entry with its ticket and link targets', () => {
     expect(decodeDoneSearchEntry(DONE_SEARCH_ROW)).toEqual({
       id: 3,
@@ -294,6 +302,27 @@ describe('WorkQueries', () => {
     work.deleteTriage(pool.id);
     expect(work.triage(pool.id)).toBeNull();
     expect(log.writes).toEqual([expect.objectContaining({ table: 'triages', op: 'delete', before: expect.objectContaining({ id: pool.id, startedAt: 5 }), after: null })]);
+  });
+
+  it('links the worktree of a ticket in a database given only its connection, logging the first link as an insert and a relink as an update', () => {
+    const log = recordingLog();
+    const work = new WorkQueries(db, log);
+    const ticket = work.insertTicket(NEW_TICKET);
+    const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
+
+    log.writes.length = 0;
+    work.linkWorktree({ ticketId: ticket.id, path: 'D:/acme/app-7', branch: 'fix-7', linkedBy: 'convention' });
+    work.linkWorktree({ ticketId: ticket.id, path: 'D:/acme/app-7b', branch: null, linkedBy: 'report' });
+
+    expect(work.worktreeFor(ticket.id)).toEqual({ id: expect.any(Number), ticketId: ticket.id, path: 'D:/acme/app-7b', branch: null, linkedBy: 'report' });
+    expect(work.worktreeFor(99)).toBeNull();
+    expect(log.writes.map((one) => [one.table, one.op, one.before?.['path'] ?? null, one.after?.['path']])).toEqual([
+      ['worktrees', 'insert', null, 'D:/acme/app-7'],
+      ['worktrees', 'update', 'D:/acme/app-7', 'D:/acme/app-7b'],
+    ]);
+    expect(work.workItemAtWorktree('d:\\acme\\app-7b\\', 'win32')).toEqual({ id: item.id, title: 'Fix the app' });
+    expect(work.workItemAtWorktree('D:/acme/app-7b/', 'linux')).toEqual({ id: item.id, title: 'Fix the app' });
+    expect(work.workItemAtWorktree('d:/acme/app-7b', 'linux')).toBeNull();
   });
 
   it('logs each ticket write with its stored row and the columns that read it, and an update only while logging', () => {

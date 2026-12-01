@@ -1,6 +1,7 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
-import type { DoneReason, Immediacy, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus } from './model.js';
+import type { DoneReason, Immediacy, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from './model.js';
 import type { Provider } from './settings.js';
+import { pathKey } from './repo.js';
 import { flag, json, number, optional, optionalNumber, optionalText, readRow, text, textAs, writeRow } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
 
@@ -18,6 +19,7 @@ export interface ChangeLog {
 export type NewTicket = Omit<Ticket, 'id' | 'adhocKey' | 'repo'> & { adhocKey?: string | null; repo?: string };
 export type NewWorkItem = Omit<WorkItem, 'id'>;
 export type NewTriage = Omit<Triage, 'id'>;
+export type NewWorktree = Omit<Worktree, 'id'>;
 
 /** A done work item as the list's search reads it (PRD R63). */
 export interface DoneSearchEntry {
@@ -121,6 +123,19 @@ export function decodeTriage(row: StoredRow): Triage {
   return readRow('triages', TRIAGE, row);
 }
 
+const WORKTREE: Columns<Worktree> = {
+  id: number,
+  ticketId: number,
+  path: text,
+  branch: optionalText,
+  linkedBy: textAs<Worktree['linkedBy']>(),
+};
+
+/** Reads a `worktrees` row; throws naming the column when the row does not hold a linked worktree. */
+export function decodeWorktree(row: StoredRow): Worktree {
+  return readRow('worktrees', WORKTREE, row);
+}
+
 function isTextList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((one) => typeof one === 'string');
 }
@@ -162,7 +177,7 @@ function decodeRepo(row: StoredRow): string {
 }
 
 /**
- * Tickets, work items and what belongs to them (architecture.md § Store): their rows in the `tickets`, `sourceHomes`, `workItems` and `triages` tables, each read through
+ * Tickets, work items and what belongs to them (architecture.md § Store): their rows in the `tickets`, `sourceHomes`, `workItems`, `triages` and `worktrees` tables, each read through
  * its decode function. Writes of logged rows go to the activity log.
  */
 export class WorkQueries {
@@ -199,6 +214,10 @@ export class WorkQueries {
   readonly #poolTriages: StatementSync;
   readonly #runningTriages: StatementSync;
   readonly #deleteTriage: StatementSync;
+  readonly #worktreeFor: StatementSync;
+  readonly #linkWorktree: StatementSync;
+  readonly #findWorktree: StatementSync;
+  readonly #worktreePaths: StatementSync;
 
   constructor(db: DatabaseSync, log: ChangeLog) {
     this.#db = db;
@@ -248,6 +267,15 @@ export class WorkQueries {
     this.#poolTriages = db.prepare('SELECT * FROM triages WHERE ticketId = ? AND workItemId IS NULL ORDER BY id');
     this.#runningTriages = db.prepare('SELECT * FROM triages WHERE endedAt IS NULL ORDER BY id');
     this.#deleteTriage = db.prepare('DELETE FROM triages WHERE id = ?');
+    this.#worktreeFor = db.prepare('SELECT * FROM worktrees WHERE ticketId = ?');
+    this.#linkWorktree = db.prepare(
+      'INSERT INTO worktrees (ticketId, path, branch, linkedBy) VALUES (:ticketId, :path, :branch, :linkedBy) ' +
+        'ON CONFLICT (ticketId) DO UPDATE SET path = excluded.path, branch = excluded.branch, linkedBy = excluded.linkedBy',
+    );
+    this.#findWorktree = db.prepare('SELECT * FROM worktrees WHERE ticketId = :ticketId');
+    this.#worktreePaths = db.prepare(
+      'SELECT wt.path AS path, w.id AS id, t.title AS title FROM worktrees wt JOIN workItems w ON w.ticketId = wt.ticketId JOIN tickets t ON t.id = wt.ticketId ORDER BY w.id DESC',
+    );
   }
 
   #statement(sql: string): StatementSync {
@@ -291,6 +319,16 @@ export class WorkQueries {
     if (before !== null) {
       this.#log.write(table, columns, 'update', before, { ...before, ...params });
     }
+  }
+
+  /** Runs an upsert of a row found by the `find` statement's `key` fields, and logs it as an insert or an update. */
+  #upsert<T>(table: string, columns: Columns<T>, upsert: StatementSync, find: StatementSync, values: Partial<T>, key: Array<keyof T & string>): void {
+    const params = writeRow(table, columns, values);
+    const where = Object.fromEntries(key.map((column) => [column, params[column]!]));
+    const before = (find.get(where) as StoredRow | undefined) ?? null;
+
+    upsert.run(params);
+    this.#log.write(table, columns, before === null ? 'insert' : 'update', before, (find.get(where) as StoredRow | undefined) ?? null);
   }
 
   insertTicket(ticket: NewTicket): Ticket {
@@ -474,6 +512,28 @@ export class WorkQueries {
     if (before !== null) {
       this.#log.write('triages', TRIAGE, 'delete', before, null);
     }
+  }
+
+  worktreeFor(ticketId: number): Worktree | null {
+    const row = this.#worktreeFor.get(ticketId);
+
+    return row === undefined ? null : decodeWorktree(row);
+  }
+
+  /** The newest work item whose ticket's linked worktree is at `path`, with its ticket's title. */
+  workItemAtWorktree(path: string, platform: NodeJS.Platform = process.platform): { id: number; title: string } | null {
+    // On Windows git names a worktree C:/..., which a stored path may spell with backslashes or another case (`pathKey`); elsewhere paths
+    // differ by case and a backslash is a file name character, so only a trailing separator is ignored.
+    const key = platform === 'win32' ? pathKey : (one: string) => one.replace(/\/+$/, '');
+    const wanted = key(path);
+    const found = this.#worktreePaths.all().find((row) => key(text.read(row['path'], 'worktrees', 'path')) === wanted);
+
+    return found === undefined ? null : { id: number.read(found['id'], 'workItems', 'id'), title: text.read(found['title'], 'tickets', 'title') };
+  }
+
+  /** Links the ticket's worktree, replacing an earlier link. */
+  linkWorktree(worktree: NewWorktree): void {
+    this.#upsert('worktrees', WORKTREE, this.#linkWorktree, this.#findWorktree, worktree, ['ticketId']);
   }
 
   #oneTicket(statement: StatementSync, ...params: SQLInputValue[]): Ticket | null {
