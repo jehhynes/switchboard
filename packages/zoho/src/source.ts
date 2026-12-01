@@ -94,6 +94,12 @@ function json(result: DeskResult): unknown {
 
 class DeskError extends Error {}
 
+const UNEXPECTED = 'Zoho Desk returned an unexpected response.';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 export class ZohoSource implements Source {
   private teams: { teamOf: Map<string, string[]>; names: Map<string, string>; until: number } | null = null;
   /** Each ticket's scope entry, by ticket ID, with the modifiedTime it was read at. */
@@ -108,7 +114,8 @@ export class ZohoSource implements Source {
 
   /**
    * Reads the Open tickets in scope, filtered by the search (mechanics M46): yours are assigned, unclaimed ones are the pool (PRD R46, R47).
-   * A current ticket this search omits is read on its own and kept while it is still Open and in scope. A failed team read fails the poll.
+   * A current ticket this search omits is read on its own and kept while it is still Open and in scope. A failed team read, and a search or
+   * read without the fields that decide scope, fails the poll (PRD R88).
    */
   async poll(current: readonly Ticket[] = []): Promise<PollResult> {
     try {
@@ -152,7 +159,7 @@ export class ZohoSource implements Source {
 
       return { tickets };
     } catch (error) {
-      return { error: error instanceof DeskError ? error.message : 'Zoho Desk returned an unexpected response.' };
+      return { error: error instanceof DeskError ? error.message : UNEXPECTED };
     }
   }
 
@@ -162,14 +169,21 @@ export class ZohoSource implements Source {
     const rows: SearchTicket[] = [];
 
     for (let page = 0; page < this.config.maxPages; page++) {
-      const body = json(await this.get(`/tickets/search?status=Open&customField1=${filter}&sortBy=createdTime&limit=${PAGE}&from=${page * PAGE}`)) as { data?: SearchTicket[] } | null;
-      const data = body?.data ?? [];
+      const result = await this.get(`/tickets/search?status=Open&customField1=${filter}&sortBy=createdTime&limit=${PAGE}&from=${page * PAGE}`);
 
-      if (!Array.isArray(data)) {
-        throw new DeskError('Zoho Desk returned an unexpected response.');
+      // Desk answers a search without matches with no content (204).
+      if ('empty' in result) {
+        return rows;
       }
 
-      rows.push(...data);
+      const body = json(result);
+      const data = isRecord(body) ? body.data : undefined;
+
+      if (!Array.isArray(data)) {
+        throw new DeskError(UNEXPECTED);
+      }
+
+      rows.push(...data.map((row) => this.scoped(row)));
 
       if (data.length < PAGE) {
         return rows;
@@ -187,9 +201,35 @@ export class ZohoSource implements Source {
       return null;
     }
 
-    const ticket = json(result) as SearchTicket | null;
+    const body = json(result);
 
-    return ticket !== null && !ticket.isTrashed && !ticket.isDeleted && ticket.status === 'Open' && this.inScope(ticket) ? ticket : null;
+    if (body === null) {
+      throw new DeskError(UNEXPECTED);
+    }
+
+    if (isRecord(body) && (body.isTrashed === true || body.isDeleted === true)) {
+      return null;
+    }
+
+    const ticket = this.scoped(body);
+
+    if (typeof ticket.status !== 'string') {
+      throw new DeskError(`Zoho Desk returned ticket ${id} without its status.`);
+    }
+
+    return ticket.status === 'Open' && this.inScope(ticket) ? ticket : null;
+  }
+
+  /** The ticket when it has the fields that decide scope (PRD R88): its ID, its assignee and its scope field, the last two null when unset. */
+  private scoped(value: unknown): SearchTicket {
+    const field = this.config.scopeField;
+    const scope = isRecord(value) && isRecord(value.cf) ? value.cf[field] : undefined;
+
+    if (!isRecord(value) || !['string', 'number'].includes(typeof value.id) || !(value.assigneeId === null || ['string', 'number'].includes(typeof value.assigneeId)) || !(scope === null || typeof scope === 'string')) {
+      throw new DeskError(`Zoho Desk returned a ticket without its ID, assignee or ${field}.`);
+    }
+
+    return value as unknown as SearchTicket;
   }
 
   private inScope(ticket: SearchTicket): boolean {
@@ -296,7 +336,7 @@ export class ZohoSource implements Source {
 
       return { context: lines.join('\n'), links: githubLinks(bodies) };
     } catch (error) {
-      return { error: error instanceof DeskError ? error.message : 'Zoho Desk returned an unexpected response.' };
+      return { error: error instanceof DeskError ? error.message : UNEXPECTED };
     }
   }
 

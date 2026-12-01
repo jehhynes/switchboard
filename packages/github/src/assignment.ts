@@ -3,6 +3,8 @@ import type { GithubConfig } from './config.js';
 import { inAssignedStatus } from './config.js';
 import type { Gh } from './gh.js';
 import { keyOf, ownerName, refOf } from './keys.js';
+import { boardItem } from './board.js';
+import type { ProjectItem } from './board.js';
 import type { IssueId } from './keys.js';
 
 export const ASSIGNMENT_QUERY = `query($owner:String!, $name:String!, $number:Int!, $status:String!, $before:String){
@@ -24,7 +26,7 @@ export const ASSIGNMENT_QUERY = `query($owner:String!, $name:String!, $number:In
 interface AssignmentIssue {
   id: string; number: number; title: string; url: string; state: string; updatedAt: string;
   assignees: { nodes: { login: string }[]; pageInfo: { hasNextPage: boolean } };
-  projectItems: { pageInfo: { hasNextPage: boolean }; nodes: { project: { number: number; owner: { login: string } }; fieldValueByName: { name: string } | null }[] };
+  projectItems: { pageInfo: { hasNextPage: boolean }; nodes: ProjectItem[] };
   timelineItems: {
     pageInfo: { hasPreviousPage: boolean; startCursor: string | null };
     nodes: { __typename: string; id: string; assignee: { login?: string } | null }[];
@@ -52,7 +54,11 @@ async function readIssue(config: GithubConfig, gh: Gh, { repo, number }: IssueId
   }
   const names = issue.assignees.nodes.map(({ login }) => login.toLowerCase()).sort();
   if (issue.projectItems.pageInfo.hasNextPage !== false) return { error: 'GitHub returned incomplete project membership.' };
-  const item = issue.projectItems.nodes.find(({ project }) => project.number === config.project.number && project.owner.login.toLowerCase() === config.project.owner.toLowerCase());
+  const item = boardItem(issue.projectItems, (project) => {
+    // A project the token cannot see could be the board, so it fails the read.
+    if (project === null) throw new Error('GitHub returned a project the token cannot see.');
+    return project.number === config.project.number && project.owner.login.toLowerCase() === config.project.owner.toLowerCase();
+  });
   const status = item?.fieldValueByName?.name;
   const assigned = (issue.state === 'OPEN' || config.includeClosed) && item !== undefined && inAssignedStatus(config, status) && (!config.requireAssignee || names.some((login) => own.has(login)));
   return { issue, names, assigned, onBoard: item !== undefined };

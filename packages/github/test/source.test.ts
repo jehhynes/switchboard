@@ -329,6 +329,24 @@ describe('GithubSource.poll', () => {
       expect(await new GithubSource(config(), fakeGh(SINGLE_SELECT, search(), issue(1, '⚒️ Dev'), { error: 'GitHub is not reachable.' })).poll([stored(1), stored(2)])).toEqual({ error: 'Could not confirm that #2 left the assigned state: GitHub is not reachable.' });
     });
 
+    it('fails the poll when a read lacks the board status or a project, so the issue does not leave', async () => {
+      const withItems = (nodes: unknown[]): GhResult => {
+        const read = issue(1, '⚒️ Dev') as { json: { data: { repository: { issue: { projectItems: { nodes: unknown[] } } } } } };
+        read.json.data.repository.issue.projectItems.nodes = nodes;
+        return read;
+      };
+      const board = { project: { number: 3, owner: { login: 'acme' } } };
+      const poll = (read: GhResult) => new GithubSource(config(), fakeGh(SINGLE_SELECT, search(), read)).poll([stored(1)]);
+      const failed = { error: 'Could not confirm that #1 left the assigned state: GitHub returned unexpected assignment data.' };
+
+      expect(await poll(withItems([board]))).toEqual(failed);
+      expect(await poll(withItems([{ ...board, fieldValueByName: {} }]))).toEqual(failed);
+      expect(await poll(withItems([{ fieldValueByName: { name: '⚒️ Dev' } }]))).toEqual(failed);
+      // Another project's field that is not single-select reads as no status there, and the board's status still decides.
+      expect(await poll(withItems([{ project: { number: 4, owner: { login: 'acme' } }, fieldValueByName: {} }, { ...board, fieldValueByName: { name: '⚒️ Dev' } }]))).toEqual({ tickets: [kept(1)] });
+      expect(await poll(withItems([{ ...board, fieldValueByName: null }]))).toEqual({ tickets: [] });
+    });
+
     it('keeps the stored blockers of an issue missing from the search while waitForBlockers is on, and clears them while it is off (PRD R90)', async () => {
       const blocker = { url: 'https://github.com/acme/widgets/issues/12', ref: '#12', title: 'Blocker 12' };
       const poll = (waitForBlockers: boolean) => new GithubSource(config({ waitForBlockers }), fakeGh(SINGLE_SELECT, search(), issue(1, '⚒️ Dev'))).poll([stored(1, { blockers: [blocker] })]);
@@ -342,6 +360,36 @@ describe('GithubSource.poll', () => {
     it('without requireAssignee, keeps an issue in a configured status whoever is assigned', async () => {
       const gh = fakeGh(SINGLE_SELECT, search(), issue(1, '⚒️ Dev', ['someone']));
       expect(await new GithubSource(config({ requireAssignee: false }), gh).poll([stored(1)])).toEqual({ tickets: [kept(1)] });
+    });
+  });
+
+  it('fails the poll when a search page lacks its page state or an issue lacks the fields that decide scope (PRD R88)', async () => {
+    const item = (project: number, fieldValueByName: unknown) => ({ project: { number: project, owner: { login: 'acme' } }, fieldValueByName });
+    const node = (patch: object = {}) => ({ number: 1, title: 'T', url: 'u', repository: { nameWithOwner: 'acme/widgets' }, projectItems: { nodes: [item(3, { name: '⚒️ Dev' })] }, ...patch });
+    const page = (nodes: unknown[], pageInfo: unknown = { hasNextPage: false, endCursor: null }): GhResult => ({ json: { data: { search: { pageInfo, nodes } } } });
+    const poll = (answer: GhResult) => new GithubSource(config(), fakeGh(SINGLE_SELECT, answer)).poll();
+    const { number: _number, ...noNumber } = node();
+    const { repository: _repository, ...noRepository } = node();
+
+    for (const bad of [
+      page([], {}),
+      page([], { hasNextPage: true, endCursor: null }),
+      page([noNumber]),
+      page([noRepository]),
+      page([node({ projectItems: {} })]),
+      page([node({ projectItems: { nodes: [{ fieldValueByName: { name: '⚒️ Dev' } }] } })]),
+      page([node({ projectItems: { nodes: [{ project: { number: 3, owner: {} }, fieldValueByName: { name: '⚒️ Dev' } }] } })]),
+      page([node({ projectItems: { nodes: [{ project: { number: 3, owner: null }, fieldValueByName: { name: '⚒️ Dev' } }] } })]),
+      // The board's item without its status, or with a status that has no name.
+      page([node({ projectItems: { nodes: [{ project: { number: 3, owner: { login: 'acme' } } }] } })]),
+      page([node({ projectItems: { nodes: [item(3, {})] } })]),
+    ]) {
+      expect(await poll(bad)).toEqual({ error: 'GitHub returned an unexpected response.' });
+    }
+
+    // A non-issue result, a hidden project, and another project's field that is not single-select, or absent, are valid.
+    expect(await poll(page([{}, node({ projectItems: { nodes: [{ project: null, fieldValueByName: null }, item(4, {}), item(5, null), item(3, { name: '⚒️ Dev' })] } })]))).toEqual({
+      tickets: [expect.objectContaining({ sourceKey: '1', assigned: true })],
     });
   });
 
@@ -618,6 +666,27 @@ describe('GithubSource.context', () => {
     expect(await new GithubSource(config(), fakeGh({ json: { data: { repository: { issue: null } } } })).context(ticket('7'))).toEqual({ error: 'Issue 7 was not found in acme/widgets.' });
     expect(await new GithubSource(config(), fakeGh({ error: 'boom' })).context(ticket('7'))).toEqual({ error: 'boom' });
     expect(await new GithubSource(config(), fakeGh({ json: { data: { repository: { issue: { number: 7 } } } } })).context(ticket('7'))).toEqual({ error: 'GitHub returned an unexpected response.' });
+  });
+
+  it('fails a context read without the repository, the board status or the assignees, instead of calling the issue missing or its status unknown (PRD R88)', async () => {
+    const read = (patch: (issue: Record<string, unknown>) => void): GhResult => {
+      const json = fixture('context-without-pr') as { data: { repository: { issue: Record<string, unknown> } } };
+      patch(json.data.repository.issue);
+      return { json };
+    };
+    const context = (answer: GhResult) => new GithubSource(config(), fakeGh(answer)).context(ticket('18111'));
+    const unexpected = { error: 'GitHub returned an unexpected response.' };
+
+    expect(await context({ json: { data: {} } })).toEqual(unexpected);
+    expect(await context({ json: {} })).toEqual(unexpected);
+    expect(await context(read((issue) => (issue.projectItems = { nodes: [{ project: { number: 3, owner: { login: 'acme' } } }] })))).toEqual(unexpected);
+    expect(await context(read((issue) => (issue.projectItems = { nodes: [{ project: { number: 3, owner: { login: 'acme' } }, fieldValueByName: {} }] })))).toEqual(unexpected);
+    expect(await context(read((issue) => (issue.projectItems = { nodes: [{ project: { number: 3, owner: {} }, fieldValueByName: { name: '🎁 Assigned' } }] })))).toEqual(unexpected);
+    expect(await context(read((issue) => (issue.assignees = {})))).toEqual(unexpected);
+    expect(await context(read((issue) => (issue.assignees = { nodes: [{}] })))).toEqual(unexpected);
+    expect(await context(read((issue) => delete issue.title))).toEqual(unexpected);
+    // The recorded read is complete.
+    expect(await context(read(() => undefined))).toHaveProperty('context');
   });
 });
 

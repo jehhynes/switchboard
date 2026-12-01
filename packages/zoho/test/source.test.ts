@@ -105,7 +105,7 @@ describe('ZohoSource.poll', () => {
   });
 
   it('pages until a short page and fails past maxPages', async () => {
-    const full = { json: { data: Array.from({ length: 100 }, (_, n) => ({ id: String(n), ticketNumber: String(n), subject: 's', webUrl: 'u', assigneeId: null, cf: {} })) } };
+    const full = { json: { data: Array.from({ length: 100 }, (_, n) => ({ id: String(n), ticketNumber: String(n), subject: 's', webUrl: 'u', assigneeId: null, cf: { cf_queue: null } })) } };
     const get = desk({ [SEARCH]: full, [SEARCH_2]: { empty: true } });
 
     expect(await new ZohoSource(CONFIG, get).poll()).toEqual({ tickets: [] });
@@ -270,6 +270,44 @@ describe('ZohoSource.poll', () => {
     detail['/tickets/1'] = { json: row('1', 'Closed') };
     expect(await keys(['1'])).toEqual([]);
     expect(details()).toEqual(['/tickets/1', '/tickets/2', '/tickets/3', '/tickets/4', '/tickets/5', '/tickets/1', '/tickets/1']);
+  });
+
+  it('fails the poll when the search answers without its list or with a row that lacks its ID, assignee or scope field, so no ticket leaves (PRD R88)', async () => {
+    const row = { id: '1', ticketNumber: '91', subject: 's', webUrl: 'u', assigneeId: SELF, cf: { cf_queue: 'Support' } };
+    const poll = (answer: DeskResult) => new ZohoSource(CONFIG, desk({ [SEARCH]: answer })).poll();
+    const { cf: _cf, ...noCf } = row;
+    const { assigneeId: _assignee, ...noAssignee } = row;
+    const { id: _id, ...noId } = row;
+
+    expect(await poll({ json: {} })).toEqual({ error: 'Zoho Desk returned an unexpected response.' });
+    expect(await poll({ json: null })).toEqual({ error: 'Zoho Desk returned an unexpected response.' });
+
+    for (const bad of [noCf, { ...row, cf: {} }, { ...row, cf: { cf_queue: 7 } }, noAssignee, noId, null]) {
+      expect(await poll({ json: { data: [bad] } })).toEqual({ error: 'Zoho Desk returned a ticket without its ID, assignee or cf_queue.' });
+    }
+
+    // No content and an empty list are valid empty answers.
+    expect(await poll({ empty: true })).toEqual({ tickets: [] });
+    expect(await poll({ json: { data: [] } })).toEqual({ tickets: [] });
+  });
+
+  it('fails the poll when a confirming read answers empty or without the status, assignee or scope field, so the ticket does not leave (PRD R88)', async () => {
+    const row = { id: '1', ticketNumber: '91', subject: 's', webUrl: 'u', status: 'Open', assigneeId: SELF, cf: { cf_queue: 'Support' } };
+    const poll = (answer: DeskResult) => new ZohoSource(CONFIG, desk({ [SEARCH]: { json: { data: [] } }, '/tickets/1': answer, '/tickets/1/history?from=1&limit=100': { json: [] } })).poll([{ sourceId: '1' } as Ticket]);
+    const { status: _status, ...noStatus } = row;
+    const { cf: _cf, ...noCf } = row;
+    const { assigneeId: _assignee, ...noAssignee } = row;
+
+    expect(await poll({ empty: true })).toEqual({ error: 'Zoho Desk returned an unexpected response.' });
+    expect(await poll({ json: {} })).toEqual({ error: 'Zoho Desk returned a ticket without its ID, assignee or cf_queue.' });
+    expect(await poll({ json: noCf })).toEqual({ error: 'Zoho Desk returned a ticket without its ID, assignee or cf_queue.' });
+    expect(await poll({ json: noAssignee })).toEqual({ error: 'Zoho Desk returned a ticket without its ID, assignee or cf_queue.' });
+    expect(await poll({ json: noStatus })).toEqual({ error: 'Zoho Desk returned ticket 1 without its status.' });
+
+    // A complete read still decides: kept while Open and in scope, gone when closed or in the trash, whatever else it carries.
+    expect(await poll({ json: row })).toMatchObject({ tickets: [{ sourceKey: '91', assigned: true }] });
+    expect(await poll({ json: { ...row, status: 'Closed' } })).toEqual({ tickets: [] });
+    expect(await poll({ json: { id: '1', isTrashed: true } })).toEqual({ tickets: [] });
   });
 
   it('reads the teams once per six hours', async () => {

@@ -7,6 +7,8 @@ import { CONTEXT_QUERY, FIELD_QUERY, ISSUE_QUERY, ISSUES_QUERY, PULL_REQUEST_QUE
 import type { Roles, RolesResult } from './roles.js';
 import { NO_ISSUE, readAssigned, readAssignment } from './assignment.js';
 import { keyOf, ownerName, parseKey, refOf } from './keys.js';
+import { boardItem, isRecord } from './board.js';
+import type { ProjectItem, ProjectRef } from './board.js';
 import type { IssueId } from './keys.js';
 
 /** Each issue body, comment and review-thread comment is clipped to this many characters (GC). */
@@ -53,13 +55,8 @@ function actorName(actor: Actor | null | undefined, fallback: string): string {
   return actor === null || actor === undefined ? fallback : actor.__typename === 'Bot' ? `${actor.login} (bot)` : actor.login;
 }
 
-interface ProjectRef {
-  number: number;
-  owner: { login?: string } | null;
-}
-
 interface ProjectItems {
-  nodes: { project: ProjectRef; fieldValueByName: { name?: string; updatedAt?: string } | null }[];
+  nodes: ProjectItem[];
 }
 
 interface IssueNode {
@@ -445,13 +442,28 @@ export class GithubSource implements Source {
       }
 
       const search = (result.json as SearchPage).data.search;
+      const { hasNextPage, endCursor } = search.pageInfo;
 
-      for (const node of search.nodes) {
-        if (!('number' in node)) {
+      if (typeof hasNextPage !== 'boolean' || (hasNextPage && typeof endCursor !== 'string') || !Array.isArray(search.nodes)) {
+        return { error: UNEXPECTED };
+      }
+
+      for (const node of search.nodes as unknown[]) {
+        if (!isRecord(node)) {
+          return { error: UNEXPECTED };
+        }
+
+        // A result that is not an issue has none of the fields.
+        if (Object.keys(node).length === 0) {
           continue;
         }
 
-        const item = node.projectItems.nodes.find((entry) => this.onProject(entry.project));
+        if (typeof node.number !== 'number' || !isRecord(node.repository) || typeof node.repository.nameWithOwner !== 'string') {
+          return { error: UNEXPECTED };
+        }
+
+        const issue = node as unknown as IssueNode;
+        const item = boardItem(issue.projectItems, (project) => this.onProject(project));
         const field = item?.fieldValueByName;
         // An issue on more projects than the query reads has no item for the board, and is not assigned.
         const assigned = item !== undefined && inAssignedStatus(this.config, field?.name);
@@ -462,29 +474,29 @@ export class GithubSource implements Source {
           continue;
         }
 
-        const repo = node.repository.nameWithOwner.toLowerCase();
+        const repo = issue.repository.nameWithOwner.toLowerCase();
 
         tickets.push({
-          sourceKey: keyOf(home, repo, node.number),
-          ref: refOf(home, repo, node.number),
+          sourceKey: keyOf(home, repo, issue.number),
+          ref: refOf(home, repo, issue.number),
           repo,
           sourceId: null,
-          title: node.title,
-          url: node.url,
+          title: issue.title,
+          url: issue.url,
           assigned,
           pool: false,
-          sortAt: this.waitingSince(node.timelineItems, field?.updatedAt),
+          sortAt: this.waitingSince(issue.timelineItems, field?.updatedAt),
           // Scope then starts at a status change, which the timeline no longer logs, so core keeps the time it first saw the issue.
-          enteredAt: requireAssignee ? this.assignedSince(node as IssueNode) : null,
-          blockers: this.blockers(node as IssueNode),
+          enteredAt: requireAssignee ? this.assignedSince(issue) : null,
+          blockers: this.blockers(issue),
         });
       }
 
-      if (!search.pageInfo.hasNextPage) {
+      if (!hasNextPage) {
         return this.confirmLeft(tickets, current);
       }
 
-      after = search.pageInfo.endCursor;
+      after = endCursor;
     }
 
     return { error: `More than ${maxPages} pages of searched issues; raise sources.${this.name}.maxPages.` };
@@ -498,11 +510,21 @@ export class GithubSource implements Source {
       return result;
     }
 
-    const issue = (result.json as { data?: { repository?: { issue?: ContextIssue | null } } } | null)?.data?.repository?.issue;
+    const repository = (result.json as { data?: { repository?: unknown } } | null)?.data?.repository;
 
-    if (issue === undefined || issue === null) {
+    if (!isRecord(repository) || repository.issue === undefined) {
+      return { error: UNEXPECTED };
+    }
+
+    if (repository.issue === null) {
       return { error: `Issue ${id.number} was not found in ${id.repo}.` };
     }
+
+    if (!this.isContextIssue(repository.issue)) {
+      return { error: UNEXPECTED };
+    }
+
+    const issue = repository.issue;
 
     const pr = pullRequestOf(issue.closedByPullRequestsReferences.nodes);
     const roles = this.config.rolesFile === null ? { roles: new Map() } : await this.readRoles(this.config.rolesFile);
@@ -533,6 +555,28 @@ export class GithubSource implements Source {
       .filter((time) => !Number.isNaN(time));
 
     return times.length === 0 ? null : Math.max(...times);
+  }
+
+  /**
+   * Whether a context read has the issue's identity, board status and assignees, which triage reads as its scope (PRD R88), and the lists the
+   * context is built from. Throws for a malformed project item.
+   */
+  private isContextIssue(issue: unknown): issue is ContextIssue {
+    const list = (value: unknown) => isRecord(value) && Array.isArray(value.nodes);
+
+    if (!isRecord(issue) || typeof issue.number !== 'number' || typeof issue.title !== 'string' || typeof issue.url !== 'string' || typeof issue.body !== 'string') {
+      return false;
+    }
+
+    boardItem(issue.projectItems, (project) => this.onProject(project));
+
+    return (
+      list(issue.assignees) &&
+      (issue.assignees as { nodes: unknown[] }).nodes.every((assignee) => isRecord(assignee) && typeof assignee.login === 'string') &&
+      list(issue.comments) &&
+      list(issue.timelineItems) &&
+      list(issue.closedByPullRequestsReferences)
+    );
   }
 
   /** Why the configured project's status field cannot hold a status, or null when it is a single-select field. */
