@@ -37,6 +37,8 @@ import type { Route as Declared } from '@switchboard/core/route';
 import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { HISTORY, PAGE_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
+import type { RowControl } from '@switchboard/core/rowRoutes';
 import { traceTouches } from './touchTrace.js';
 import { modalLayers } from './layers.js';
 import { Dictation, speechRecognition } from './dictation.js';
@@ -1114,7 +1116,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     pinned: () => (pinWorks() ? listPinned : undefined),
   });
   /** Calls a declared route (call.ts) with the page key. */
-  const callRoute = <I extends Record<string, unknown>, O>(route: Declared<I, O>, input: I): Promise<Called<O>> => call((name, body, options) => post(name, body, false, options), route, input);
+  const callRoute = <I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O>> => call((name, body, options) => post(name, body, false, options), route, input);
   /** A command for the conversation the page shows, refused by the hub when the page has moved on since. */
   const command = (name: string, body: Record<string, unknown> = {}, options: { timeout?: number; retryFor?: number; opId?: string } = {}): Promise<Answer> => post(name, () => ({ scopeGen: state.scope?.scopeGen ?? -1, ...body }), false, options);
 
@@ -5601,13 +5603,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** The list's row with this key, `item:<id>` or a pool ticket's `ticket:<id>`, or null. */
   const rowByKey = (key: string): PageRow | null => state.groups.flatMap((group) => group.rows).find((one) => rowKey(one) === key) ?? null;
   /** The hub's request fields that name a row: a work item's ID, or a pool ticket's. */
-  const rowTarget = (row: PageRow): Record<string, number> => (row.workItemId !== null ? { workItemId: row.workItemId } : { ticketId: row.ticketId ?? -1 });
+  const rowTarget = (row: PageRow): { workItemId: number } | { ticketId: number } => (row.workItemId !== null ? { workItemId: row.workItemId } : { ticketId: row.ticketId ?? -1 });
+  /** Opens a row's link in this computer's default browser, or shows why not. */
+  const openOnComputer = (row: PageRow, url: string): void =>
+    void callRoute(ROW_OPEN, { opId: newOp(), url, ...rowTarget(row) }).then((answer) => 'value' in answer || showError(String(answer.failed.body['error'] ?? `The link did not open (status ${answer.failed.status}).`)));
   /** Places a dragged Ready for review row after `after`, or first (PRD R73); the hub's list then shows the new order, or the list why not. */
   const moveRow = async (workItemId: number, after: number | null): Promise<void> => {
-    const answer = await post('row-move', { workItemId, after });
+    const answer = await callRoute(ROW_MOVE, { opId: newOp(), workItemId, after });
 
-    if (answer.status !== 200) {
-      showError(String(answer.body['error'] ?? `The work item was not moved (status ${answer.status}).`));
+    if ('failed' in answer) {
+      showError(String(answer.failed.body['error'] ?? `The work item was not moved (status ${answer.failed.status}).`));
     }
   };
   // Alt+Up and Alt+Down move the selected Ready for review row (PRD R73), with its Move up and Move down; not while typing.
@@ -5667,13 +5672,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       draw();
     }
 
-    if (row === null || target === null) {
+    if (row === null || url === null || target === null) {
       return;
     }
 
     if (external) {
       if (localPage()) {
-        void post('row-open', { ...rowTarget(row), url }).then((answer) => answer.status === 200 || showError(String(answer.body['error'] ?? `The link did not open (status ${answer.status}).`)));
+        openOnComputer(row, url);
       } else openNewTab(target);
       return;
     }
@@ -5682,7 +5687,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     if (poolOpens(row) && frameUrl(target)) { showPool(key, target); return; }
     openTab(target, () => {
       if (standalone() && localPage()) {
-        void post('row-open', { ...rowTarget(row), url }).then((answer) => answer.status === 200 || showError(String(answer.body['error'] ?? `The link did not open (status ${answer.status}).`)));
+        openOnComputer(row, url);
         return;
       }
 
@@ -5732,7 +5737,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     closeMenus();
 
-    if (row === null || view.acting) {
+    // The selected row is always a work item's.
+    if (row === null || row.workItemId === null || view.acting) {
       draw();
       return;
     }
@@ -5740,27 +5746,32 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     view.acting = true;
     draw();
 
-    const answer = await command('row-command', { workItemId: row.workItemId, label });
+    const answer = await callRoute(ROW_COMMAND, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), workItemId: row.workItemId, label });
 
     view.acting = false;
-    showError(answer.status === 200 ? null : String(answer.body['error'] ?? `${label.replace(/…$/, '')} did not work (status ${answer.status}).`));
+    showError('value' in answer ? null : String(answer.failed.body['error'] ?? `${label.replace(/…$/, '')} did not work (status ${answer.failed.status}).`));
     draw();
   };
   /**
    * Runs a row's control, named by its label: `row-action` on the selected work item, or `pool-action` on a pool ticket; the hub checks again that
    * its row still offers it.
    */
-  const runAction = async (key: string, label: string, extra: Record<string, unknown>): Promise<void> => {
+  const runAction = async (key: string, label: string, extra: Omit<RowControl, 'label'>): Promise<void> => {
     const row = rowByKey(key);
 
     view.acting = true;
     draw();
 
-    const answer = row === null ? { status: 409, body: { error: 'This work item is no longer in the list.' } } : row.workItemId !== null ? await command('row-action', { workItemId: row.workItemId, label, ...extra }) : await post('pool-action', { ticketId: row.ticketId, label, ...extra });
+    const answer =
+      row === null
+        ? { failed: { status: 409, body: { error: 'This work item is no longer in the list.' } } }
+        : row.workItemId !== null
+          ? await callRoute(ROW_ACTION, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), workItemId: row.workItemId, label, ...extra })
+          : await callRoute(POOL_ACTION, { opId: newOp(), ticketId: row.ticketId ?? -1, label, ...extra });
 
     view.acting = false;
     view.sheet = null;
-    showError(answer.status === 200 ? null : String(answer.body['error'] ?? `${label.replace(/…$/, '')} did not work (status ${answer.status}).`));
+    showError('failed' in answer ? String(answer.failed.body['error'] ?? `${label.replace(/…$/, '')} did not work (status ${answer.failed.status}).`) : null);
     draw();
   };
   const sheetGo = async (): Promise<void> => {
@@ -5807,18 +5818,18 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     view.copyMenu = false;
     draw();
 
-    if (row === null) {
+    if (row === null || row.workItemId === null) {
       return;
     }
 
-    const answer = await command('row-paste', { workItemId: row.workItemId, label });
+    const answer = await callRoute(ROW_PASTE, { scopeGen: state.scope?.scopeGen ?? -1, workItemId: row.workItemId, label });
 
-    if (answer.status !== 200) {
-      showError(String(answer.body['error'] ?? `${label} could not be read.`));
+    if ('failed' in answer) {
+      showError(String(answer.failed.body['error'] ?? `${label} could not be read.`));
       return;
     }
 
-    const text = String(answer.body['text'] ?? '');
+    const text = answer.value.text;
     const copied = await (navigator.clipboard?.writeText(text).then(() => true, () => false) ?? Promise.resolve(false));
 
     if (!copied) {

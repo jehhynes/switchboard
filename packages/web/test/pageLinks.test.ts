@@ -13,7 +13,8 @@ describe('the page in use', () => {
 
   beforeEach(() => {
     posts = [];
-    answers = {};
+    // The list rows' commands answer as the hub's do.
+    answers = { '/row-open': { status: 200, body: { opened: true } }, '/pool-action': { status: 200, body: { done: true } } };
     installed = false;
     root = document.createElement('div');
     document.body.replaceChildren(root);
@@ -740,7 +741,7 @@ describe('the page in use', () => {
     onTestFinished(() => { vi.restoreAllMocks(); });
     window.innerWidth = 1920;
     const page = startPage(root, {
-      fetch: (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} }); return { status: 200, ok: true, json: async () => ({}) }; }) as typeof globalThis.fetch,
+      fetch: (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} }); return { status: 200, ok: true, json: async () => (url.endsWith('/pool-action') ? { done: true } : {}) }; }) as typeof globalThis.fetch,
       EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, toExtension: async () => ({ ok: true }),
     });
     const source = FakeSource.last!;

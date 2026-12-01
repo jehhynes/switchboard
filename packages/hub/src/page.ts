@@ -521,8 +521,6 @@ const STATE_ACTIONS = new Set<string>(['mark-done', 'reopen', 'snooze', 'restore
 const ORDER_ACTIONS = new Set<string>(['move', 'reset-position']);
 /** Each control glyph's codicon name, for the page, which draws codicons by name. */
 const CONTROL_ICONS = new Map<string, string>(Object.entries(CONTROL_GLYPHS).map(([name, glyph]) => [glyph, name]));
-/** The longest text a control's input takes from the page, such as an edited prompt. */
-export const MAX_INPUT_CHARS = 100_000;
 
 /**
  * The page's controls for a list row: the hub's row controls whose action is in `PAGE_ACTIONS`, grouped and ordered as the row menu: the row's

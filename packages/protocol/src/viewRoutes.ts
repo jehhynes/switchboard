@@ -1,29 +1,16 @@
 // The page's routes for the work item it shows (architecture.md § Conversation API, § Web page): the conversation's earlier items and states, a
 // ticket's History, and the tabs the hub keeps for every device. They are declared here, not in core, because they answer with the page's view
 // types.
-import { PAGE_COMMAND_PATH } from '@switchboard/core/route';
+import { COMMAND_MS, PAGE_COMMAND_PATH } from '@switchboard/core/route';
 import type { Route } from '@switchboard/core/route';
-import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from '@switchboard/core/schema';
+import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from '@switchboard/core/schema';
 import type { Schema } from '@switchboard/core/schema';
 import { itemSchema, pageTabsSchema, stateSchema } from './events.js';
 import type { PageTabs } from './events.js';
 import type { HistoryCategory, HistoryEntry, HistoryLink, HistorySection, HistoryView, ItemView, StateView } from './index.js';
 
-/** `schema`, refusing with `expected` in place of its own reason. */
-const expecting = <T>(expected: string, schema: Schema<T>): Schema<T> => ({
-  parse: (value) => {
-    const parsed = schema.parse(value);
-
-    return 'error' in parsed ? { error: expected } : parsed;
-  },
-});
-
-const integerSchema: Schema<number> = { parse: (value) => (Number.isInteger(value) ? { value: value as number } : { error: 'Expected a whole number.' }) };
 /** Text of 1 to 500 characters. */
 const pathSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && value.length > 0 && value.length <= 500 ? { value } : { error: 'Expected a path.' }) };
-
-/** The page's deadline for each read, its command deadline (`COMMAND_MS` in packages/web/src/request.ts). */
-const READ_MS = 20_000;
 
 /** A page of the current session's items or states, newest first, before the one `before` names, or from the latest with null. */
 export type Earlier = {
@@ -55,7 +42,7 @@ export const HISTORY: Route<Earlier, { items: ItemView[]; more: boolean }> = {
   input: earlier,
   response: objectOf<{ items: ItemView[]; more: boolean }>({ items: arrayOf(itemSchema), more: booleanSchema }),
   access: { localOnly: false },
-  timeoutMs: READ_MS,
+  timeoutMs: COMMAND_MS,
 };
 
 /** The session's states (architecture.md § States), refused as `history` is. The page does not call it. */
@@ -65,7 +52,7 @@ export const STATES: Route<Earlier, { states: StateView[]; more: boolean }> = {
   input: earlier,
   response: objectOf<{ states: StateView[]; more: boolean }>({ states: arrayOf(stateSchema), more: booleanSchema }),
   access: { localOnly: false },
-  timeoutMs: READ_MS,
+  timeoutMs: COMMAND_MS,
 };
 
 const link = viewOf<HistoryLink>({ label: stringSchema, icon: stringSchema, title: stringSchema, open: viewOf<HistoryLink['open']>({ type: stringSchema }) });
@@ -102,7 +89,7 @@ export const PAGE_HISTORY: Route<{ ticketId: number }, TicketHistory> = {
     categories: arrayOf(objectOf<HistoryCategory>({ key: stringSchema, label: stringSchema, icon: stringSchema })),
   }),
   access: { localOnly: false },
-  timeoutMs: READ_MS,
+  timeoutMs: COMMAND_MS,
 };
 
 /** A change to the tabs the hub keeps for the page's work item; a field left out keeps what is kept. */
@@ -141,5 +128,5 @@ export const PAGE_TABS: Route<TabsChange, { tabs?: PageTabs }> = {
   ),
   response: objectOf<{ tabs?: PageTabs }>({ tabs: absentOr(pageTabsSchema) }),
   access: { localOnly: false },
-  timeoutMs: READ_MS,
+  timeoutMs: COMMAND_MS,
 };

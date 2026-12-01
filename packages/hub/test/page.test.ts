@@ -17,6 +17,7 @@ import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchbo
 import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { HISTORY, PAGE_HISTORY, PAGE_TABS, STATES } from '@switchboard/protocol/viewRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import type { Route } from '@switchboard/core';
 import { PAGE_CSP } from '../src/page.js';
 import { artifactFile, cookieValue, deviceLabel, knownDevice, pairHtml, SIGNED_OUT_HTML, PAIR_CODE_TRIES, PAIR_MS, PAIR_SCRIPT, pageOrigin, dockRowOf, findFiles, pageHeader, loopbackHost, PageAccess, pageCookie, PUBLIC_PAGE_FILES, PAGE_LINK_MS, PAGE_SESSION_MS, PAGE_SESSIONS_KEPT, pageActionEvent, pageActions, pageCommandOf, pageGroups, pageList, pageOpens, pageReportOf, poolRowOf, rowOpenUrl, tabUrl } from '../src/page.js';
@@ -909,10 +910,6 @@ describe('the web page routes', () => {
           posted.push(body);
           return { status: 200, body: {} };
         },
-        '/v1/conversation/row-action': async (body) => {
-          posted.push(body);
-          return { status: 200, body: {} };
-        },
         '/v1/conversation/console-input': async (body) => {
           posted.push(body);
           return { status: 200, body: { done: true } };
@@ -921,20 +918,11 @@ describe('the web page routes', () => {
           posted.push(body);
           return { status: 200, body: { started: true } };
         },
-        ...Object.fromEntries(
-          ['row-open', 'row-command'].map((command) => [
-            `/v1/conversation/${command}`,
-            async (body: unknown) => {
-              posted.push(body);
-              return { status: 200, body: { command } };
-            },
-          ]),
-        ),
         '/holder/open': async (body) => { posted.push(body); return { status: 200, body: { done: true } }; },
         '/holder/list': async (body) => { posted.push(body); return { status: 200, body: { held: [] } }; },
         '/holder/stop': async (body) => { posted.push(body); return { status: 200, body: { stopped: 's' } }; },
       },
-      routes: [SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, HISTORY, STATES, PAGE_HISTORY, PAGE_TABS].map((route: Route<unknown, unknown>) =>
+      routes: [SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, HISTORY, STATES, PAGE_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE].map((route: Route<unknown, unknown>) =>
         handleRoute(route, async (input, context) => {
           posted.push(input);
           contexts.push(context);
@@ -1093,7 +1081,6 @@ describe('the web page routes', () => {
     const post = (path: string, origin: string, headers: Record<string, string> = { Cookie: cookie }) => send(port, 'POST', path, { 'Content-Type': 'application/json', Origin: origin, ...headers }, { window: 'page-1', opId: 'o1', workItemId: 4 });
 
     expect((await post('/v1/conversation/resume', `http://127.0.0.1:${port}`)).status).toBe(200);
-    expect((await post('/v1/conversation/row-action', `http://127.0.0.1:${port}`)).status).toBe(200);
     // The list header's commands are page commands too, under the same cookie and origin checks.
     expect((await post('/v1/conversation/page-poll', `http://127.0.0.1:${port}`)).status).toBe(200);
     expect((await post('/v1/conversation/page-poll', `http://127.0.0.1:${server.port}`)).status).toBe(403);
@@ -1120,7 +1107,7 @@ describe('the web page routes', () => {
       expect((await post(`/v1/conversation/${command}`, `http://127.0.0.1:${server.port}`)).status).toBe(403);
       expect((await post(`/v1/conversation/${command}`, `http://127.0.0.1:${port}`, { Cookie: 'sb_page=forged' })).status).toBe(401);
     }
-    expect(posted).toHaveLength(9);
+    expect(posted).toHaveLength(8);
     stream.destroy();
   });
 
@@ -1397,10 +1384,10 @@ describe('the web page routes', () => {
 
     // This computer's page still opens links and VS Code, restarts the holder and uses Settings.
     for (const command of ['held-open', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']) {
-      expect((await post(command, { Cookie: localCookie, Origin: here }, { settings: {}, value: {}, version: null })).status).toBe(200);
+      expect((await post(command, { Cookie: localCookie, Origin: here }, { settings: {}, value: {}, version: null, scopeGen: 1, opId: 'o1', workItemId: 4, label: 'Open in VS Code', url: 'https://example.com/' })).status).toBe(200);
     }
 
-    expect([...LOCAL_PAGE_COMMANDS]).toEqual(['held-open', 'page-pair', 'page-devices', 'page-device-revoke', 'row-open', 'row-command', 'page-holder-restart']);
+    expect([...LOCAL_PAGE_COMMANDS]).toEqual(['held-open', 'page-pair', 'page-devices', 'page-device-revoke', 'page-holder-restart']);
     // The hub's dictation was removed with its commands.
     for (const command of ['talk-here', 'mic', 'mic-timing', 'composer', 'page-voice-state', 'page-voice-ticket', 'page-device-voice', 'page-voice-enroll', 'page-voice-computer']) {
       expect(PAGE_COMMANDS.has(command)).toBe(false);
@@ -1415,6 +1402,10 @@ describe('the web page routes', () => {
     }
     // And the shown work item's.
     for (const command of ['select', 'seen', 'page-focus', 'history', 'states', 'page-history', 'page-tabs']) {
+      expect(PAGE_COMMANDS.has(command)).toBe(false);
+    }
+    // And the list rows'.
+    for (const command of ['row-action', 'pool-action', 'row-move', 'row-command', 'row-open', 'row-paste']) {
       expect(PAGE_COMMANDS.has(command)).toBe(false);
     }
 
@@ -2352,6 +2343,120 @@ describe('the web page routes', () => {
     expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }]);
     expect(posted).toEqual([]);
     expect((await fromPhone('page-2')).status).toBe(200);
+    expect(contexts).toEqual([{ key: 'page-2', remote: true }]);
+
+    adaPage.destroy();
+    phonePage.destroy();
+    await until(() => (server.clients() === 0 ? true : null));
+  });
+
+  it("answers the list rows' routes for the page that owns the page key, with the parsed input, and refuses before the handler runs", async () => {
+    const { posted, contexts } = await serve();
+    const here = `http://127.0.0.1:${server.port}`;
+    const signIn = async (headers: Record<string, string> = {}, path = '/page/link') => {
+      const link = new URL(JSON.parse((await send(server.port, 'POST', path, { Authorization: `Bearer ${server.token}` })).body).url);
+
+      return String((await send(server.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
+    };
+    const openPage = (headers: Record<string, string>) => {
+      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, ...headers } }, (response) => response.resume());
+
+      stream.on('error', () => {});
+      stream.end();
+      return stream;
+    };
+    const ada = await signIn();
+    const adaPage = openPage({ Cookie: ada });
+
+    await until(() => (server.clients() === 1 ? true : null));
+
+    const post = (path: string, headers: Record<string, string>, body: unknown) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
+    const allowed: Array<[string, Record<string, unknown>, unknown]> = [
+      [ROW_ACTION.path, { scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Approve' }, { scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Approve' }],
+      // A field the declaration does not name, such as an action type, is dropped: a control is named by its label.
+      [ROW_ACTION.path, { scopeGen: 3, opId: 'o2', workItemId: 4, label: 'Snooze…', until: 5, comment: '  later ', action: 'start' }, { scopeGen: 3, opId: 'o2', workItemId: 4, label: 'Snooze…', until: 5, comment: '  later ' }],
+      [ROW_ACTION.path, { scopeGen: 3, opId: 'o3', workItemId: 4, label: 'Add comment…', text: 'x'.repeat(100_000), choice: null }, { scopeGen: 3, opId: 'o3', workItemId: 4, label: 'Add comment…', text: 'x'.repeat(100_000), choice: null }],
+      [POOL_ACTION.path, { opId: 'o4', ticketId: 9, label: 'Start with guidance…', text: 'Use staging', choice: 'dev:fix' }, { opId: 'o4', ticketId: 9, label: 'Start with guidance…', text: 'Use staging', choice: 'dev:fix' }],
+      [ROW_MOVE.path, { opId: 'o5', workItemId: 3, after: null }, { opId: 'o5', workItemId: 3, after: null }],
+      [ROW_MOVE.path, { opId: 'o6', workItemId: 3, after: 1 }, { opId: 'o6', workItemId: 3, after: 1 }],
+      [ROW_COMMAND.path, { scopeGen: 3, opId: 'o7', workItemId: 4, label: 'Open in VS Code' }, { scopeGen: 3, opId: 'o7', workItemId: 4, label: 'Open in VS Code' }],
+      [ROW_OPEN.path, { opId: 'o8', workItemId: 4, url: 'https://example.com/a' }, { opId: 'o8', workItemId: 4, url: 'https://example.com/a' }],
+      // A pool ticket's row, by its ticket; a work item ID that is not a whole number names no row.
+      [ROW_OPEN.path, { opId: 'o9', ticketId: 9, workItemId: 'x', url: 'https://example.com/9' }, { opId: 'o9', ticketId: 9, url: 'https://example.com/9' }],
+      // Copy takes no operation ID.
+      [ROW_PASTE.path, { scopeGen: 3, workItemId: 4, label: 'Reply' }, { scopeGen: 3, workItemId: 4, label: 'Reply' }],
+    ];
+
+    for (const [path, body, input] of allowed) {
+      const answer = await post(path, { Cookie: ada }, { window: 'page-1', ...body });
+
+      expect([path, answer.status, JSON.parse(answer.body)]).toEqual([path, 200, { command: path.slice('/v1/conversation/'.length) }]);
+      expect(posted.splice(0)).toEqual([input]);
+      expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }]);
+    }
+
+    const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const action = 'Expected {window, scopeGen, opId, workItemId, label, until?, comment?, text?, choice?}.';
+    const pool = 'Expected {window, opId, ticketId, label, until?, comment?, text?, choice?}.';
+    const move = 'Expected {window, opId, workItemId, after}.';
+    const command = 'Expected {window, scopeGen, opId, workItemId, label}.';
+    const open = 'Expected {window, opId, workItemId or ticketId, url}.';
+    const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
+      [ROW_ACTION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Approve' }, 403, { error: 'The page posts only from its own origin.' }],
+      [POOL_ACTION.path, { Cookie: 'sb_page=forged' }, { window: 'page-1', opId: 'o1', ticketId: 9, label: 'Start' }, 401, { error: 'unauthorized' }],
+      [ROW_MOVE.path, { Cookie: ada }, { window: 'page-9', opId: 'o1', workItemId: 3, after: null }, 403, { error: gone }],
+      [ROW_PASTE.path, { Cookie: ada }, { scopeGen: 3, workItemId: 4, label: 'Reply' }, 403, { error: gone }],
+      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Snooze…', until: 'soon' }, 400, { error: action }],
+      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, action: 'start' }, 400, { error: action }],
+      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Add comment…', text: 5 }, 400, { error: action }],
+      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Add comment…', text: 'x'.repeat(100_001) }, 400, { error: action }],
+      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Snooze…', until: 5, comment: 'x'.repeat(10_001) }, 400, { error: action }],
+      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 4, label: 'Approve' }, 400, { error: action }],
+      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: '', workItemId: 4, label: 'Approve' }, 400, { error: action }],
+      [POOL_ACTION.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', ticketId: '9', label: 'Start' }, 400, { error: pool }],
+      [POOL_ACTION.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', ticketId: 9, label: 'Start', text: 7 }, 400, { error: pool }],
+      [ROW_MOVE.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: '3', after: null }, 400, { error: move }],
+      [ROW_MOVE.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 3 }, 400, { error: move }],
+      [ROW_MOVE.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 3, after: 1.5 }, 400, { error: move }],
+      [ROW_MOVE.path, { Cookie: ada }, { window: 'page-1', opId: '', workItemId: 3, after: null }, 400, { error: move }],
+      [ROW_COMMAND.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4 }, 400, { error: command }],
+      [ROW_OPEN.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 4 }, 400, { error: open }],
+      [ROW_OPEN.path, { Cookie: ada }, { window: 'page-1', opId: '', workItemId: 4, url: 'https://example.com/' }, 400, { error: open }],
+      [ROW_OPEN.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 4, ticketId: 9, url: 'https://example.com/' }, 400, { error: open }],
+      [ROW_OPEN.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', url: 'https://example.com/' }, 400, { error: open }],
+      [ROW_PASTE.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, workItemId: 4 }, 400, { error: command }],
+      [ROW_PASTE.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, label: 'Reply' }, 400, { error: command }],
+    ];
+
+    for (const [path, headers, body, status, error] of refusals) {
+      const refused = await post(path, headers, body);
+
+      expect([path, refused.status, JSON.parse(refused.body)]).toEqual([path, status, error]);
+    }
+
+    expect(posted).toEqual([]);
+
+    // A paired device's page runs a row's controls with its own page key, never with this computer's, and opens nothing on this computer.
+    remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['ada@example.com'] };
+    const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'Tailscale-User-Login': 'ada@example.com' };
+    const phone = await signIn(ts, '/page/pair');
+    const phonePage = openPage({ ...ts, Cookie: phone });
+
+    await until(() => (server.clients() === 2 ? true : null));
+
+    const fromPhone = (path: string, body: Record<string, unknown>) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, body);
+    const theirs = await fromPhone(ROW_ACTION.path, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Approve' });
+
+    expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }]);
+
+    for (const [path, body] of [[ROW_OPEN.path, { opId: 'o1', workItemId: 4, url: 'https://example.com/' }], [ROW_COMMAND.path, { scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Open in VS Code' }]] as const) {
+      const local = await fromPhone(path, { window: 'page-2', ...body });
+
+      expect([path, local.status, JSON.parse(local.body)]).toEqual([path, 403, { error: 'Do this from the page on the computer that runs Switchboard.' }]);
+    }
+
+    expect(posted).toEqual([]);
+    expect((await fromPhone(ROW_ACTION.path, { window: 'page-2', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Approve' })).status).toBe(200);
     expect(contexts).toEqual([{ key: 'page-2', remote: true }]);
 
     adaPage.destroy();

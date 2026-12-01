@@ -37,7 +37,7 @@ const start = (groups: PageGroup[]): Source => {
     fetch: (async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: JSON.parse(init?.body ?? '{}') });
       if (gate !== null && url.endsWith('/select')) await gate;
-      return { status: refused && url.endsWith('/select') ? 409 : 200, ok: true, json: async () => refused ? { error: 'No longer available.' } : {}, text: async () => '' } as Response;
+      return { status: refused && url.endsWith('/select') ? 409 : 200, ok: true, json: async () => (refused ? { error: 'No longer available.' } : url.endsWith('/row-action') ? { done: true } : {}), text: async () => '' } as Response;
     }) as typeof fetch,
     openUrl: (url) => opened.push(url),
   });

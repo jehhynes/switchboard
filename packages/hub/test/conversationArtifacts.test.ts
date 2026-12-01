@@ -570,32 +570,27 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const page = openPage();
     const window = 'forged';
 
-    expect(service.rowAction({ window: page.key, scopeGen: 0, opId: 'a', workItemId: 3, label: 'Start' }).status).toBe(403);
+    expect(service.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, label: 'Start' }).status).toBe(403);
     service.select(page.key, { workItemId: 3 });
 
-    expect(service.rowAction({ window: page.key, scopeGen: 1, opId: 'a', workItemId: 2, label: 'Start' }).status).toBe(403);
-    expect(service.rowAction({ window, scopeGen: 1, opId: 'a', workItemId: 2, label: 'Start' }).status).toBe(403);
-    expect(service.rowAction({ window: page.key, scopeGen: 0, opId: 'a', workItemId: 3, label: 'Start' })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
-    expect(service.rowAction({ window: page.key, scopeGen: 1, opId: 'a', workItemId: 3, label: 'Snooze…', until: 'soon' }).status).toBe(400);
-    // A control is named by its label, never by its action type.
-    expect(service.rowAction({ window: page.key, scopeGen: 1, opId: 'a', workItemId: 3, action: 'start' }).status).toBe(400);
+    expect(service.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 2, label: 'Start' }).status).toBe(403);
+    expect(service.rowAction(window, { scopeGen: 1, opId: 'a', workItemId: 2, label: 'Start' }).status).toBe(403);
+    expect(service.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, label: 'Start' })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
     expect(actions).toEqual([]);
 
-    expect(service.rowAction({ window: page.key, scopeGen: 1, opId: 'a', workItemId: 3, label: 'Snooze…', until: 5, comment: '  later ' })).toEqual({ status: 200, body: { done: true } });
-    expect(service.rowAction({ window: page.key, scopeGen: 1, opId: 'a', workItemId: 3, label: 'Snooze…', until: 5 })).toEqual({ status: 200, body: { done: true } });
-    expect(service.rowAction({ window: page.key, scopeGen: 1, opId: 'b', workItemId: 3, label: 'Approve' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.' } });
-    expect(service.rowAction({ window: page.key, scopeGen: 1, opId: 'c', workItemId: 3, label: 'Add comment…', text: 'Asked Ana', choice: null }).status).toBe(200);
-    expect(service.rowAction({ window: page.key, scopeGen: 1, opId: 'd', workItemId: 3, label: 'Add comment…', text: 5 }).status).toBe(400);
-    expect(service.rowAction({ window: page.key, scopeGen: 1, opId: 'd', workItemId: 3, label: 'Add comment…', text: 'x'.repeat(100_001) }).status).toBe(400);
+    expect(service.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, label: 'Snooze…', until: 5, comment: '  later ' })).toEqual({ status: 200, body: { done: true } });
+    expect(service.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, label: 'Snooze…', until: 5 })).toEqual({ status: 200, body: { done: true } });
+    expect(service.rowAction(page.key, { scopeGen: 1, opId: 'b', workItemId: 3, label: 'Approve' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.' } });
+    expect(service.rowAction(page.key, { scopeGen: 1, opId: 'c', workItemId: 3, label: 'Add comment…', text: 'Asked Ana', choice: null }).status).toBe(200);
     expect(actions).toEqual([
       [3, 'Snooze…', { until: 5, comment: 'later', text: null, choice: null }],
       [3, 'Approve', { until: null, comment: null, text: null, choice: null }],
       [3, 'Add comment…', { until: null, comment: null, text: 'Asked Ana', choice: null }],
     ]);
 
-    expect(await service.rowPaste({ window: page.key, scopeGen: 1, opId: 'c', workItemId: 3, label: 'Reply' })).toEqual({ status: 200, body: { text: 'Dear Ana' } });
-    expect((await service.rowPaste({ window: page.key, scopeGen: 1, opId: 'c', workItemId: 3, label: 'Other' })).status).toBe(409);
-    expect((await service.rowPaste({ window: page.key, scopeGen: 1, opId: 'c', workItemId: 2, label: 'Reply' })).status).toBe(403);
+    expect(await service.rowPaste(page.key, { scopeGen: 1, workItemId: 3, label: 'Reply' })).toEqual({ status: 200, body: { text: 'Dear Ana' } });
+    expect((await service.rowPaste(page.key, { scopeGen: 1, workItemId: 3, label: 'Other' })).status).toBe(409);
+    expect((await service.rowPaste(page.key, { scopeGen: 1, workItemId: 2, label: 'Reply' })).status).toBe(403);
   });
 
   it("refuses Copy's drafted text when the page's selection moves or the page closes while the draft is read", async () => {
@@ -604,18 +599,18 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     service.select(page.key, { workItemId: 3 });
     whilePasting(() => service.select(page.key, { workItemId: 2 }));
-    expect(await service.rowPaste({ window: page.key, scopeGen: 1, opId: 'c', workItemId: 3, label: 'Reply' })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
+    expect(await service.rowPaste(page.key, { scopeGen: 1, workItemId: 3, label: 'Reply' })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
 
     service.select(page.key, { workItemId: 3 });
     whilePasting(() => {});
-    expect(await service.rowPaste({ window: page.key, scopeGen: 3, opId: 'c', workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: 'Broken could not be read: gone' } });
+    expect(await service.rowPaste(page.key, { scopeGen: 3, workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: 'Broken could not be read: gone' } });
     // A read that fails after the page moved answers that the page moved.
     whilePasting(() => service.select(page.key, { workItemId: 2 }));
-    expect(await service.rowPaste({ window: page.key, scopeGen: 3, opId: 'c', workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
+    expect(await service.rowPaste(page.key, { scopeGen: 3, workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
 
     service.select(page.key, { workItemId: 3 });
     whilePasting(() => scopes.close(page.key));
-    expect((await service.rowPaste({ window: page.key, scopeGen: 5, opId: 'c', workItemId: 3, label: 'Reply' })).status).toBe(403);
+    expect((await service.rowPaste(page.key, { scopeGen: 5, workItemId: 3, label: 'Reply' })).status).toBe(403);
   });
 
   it("writes a file the page attaches only for its selected conversation's session that can take a message, at its scope generation", () => {
@@ -646,16 +641,15 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const page = openPage();
     const window = 'forged';
 
-    expect((await service.rowCommand({ window: page.key, scopeGen: 0, opId: 'a', workItemId: 3, label: 'Open report' })).status).toBe(403);
+    expect((await service.rowCommand(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, label: 'Open report' })).status).toBe(403);
     service.select(page.key, { workItemId: 3 });
-    expect((await service.rowCommand({ window: page.key, scopeGen: 1, opId: 'a', workItemId: 2, label: 'Open report' })).status).toBe(403);
-    expect((await service.rowCommand({ window, scopeGen: 1, opId: 'a', workItemId: 2, label: 'Open report' })).status).toBe(403);
-    expect((await service.rowCommand({ window: page.key, scopeGen: 0, opId: 'a', workItemId: 3, label: 'Open report' })).status).toBe(409);
-    expect((await service.rowCommand({ window: page.key, scopeGen: 1, opId: 'a', workItemId: 3 })).status).toBe(400);
+    expect((await service.rowCommand(page.key, { scopeGen: 1, opId: 'a', workItemId: 2, label: 'Open report' })).status).toBe(403);
+    expect((await service.rowCommand(window, { scopeGen: 1, opId: 'a', workItemId: 2, label: 'Open report' })).status).toBe(403);
+    expect((await service.rowCommand(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, label: 'Open report' })).status).toBe(409);
     expect(commands).toEqual([]);
-    expect(await service.rowCommand({ window: page.key, scopeGen: 1, opId: 'a', workItemId: 3, label: 'Open report' })).toEqual({ status: 200, body: { done: true } });
-    expect(await service.rowCommand({ window: page.key, scopeGen: 1, opId: 'a', workItemId: 3, label: 'Open report' })).toEqual({ status: 200, body: { done: true } });
-    expect(await service.rowCommand({ window: page.key, scopeGen: 1, opId: 'b', workItemId: 3, label: 'History' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.' } });
+    expect(await service.rowCommand(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, label: 'Open report' })).toEqual({ status: 200, body: { done: true } });
+    expect(await service.rowCommand(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, label: 'Open report' })).toEqual({ status: 200, body: { done: true } });
+    expect(await service.rowCommand(page.key, { scopeGen: 1, opId: 'b', workItemId: 3, label: 'History' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.' } });
     expect(commands).toEqual([[3, 'Open report'], [3, 'History']]);
   });
 
@@ -664,17 +658,14 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const page = openPage();
     const window = 'forged';
 
-    expect(service.rowOpen({ window, opId: 'a', workItemId: 2, url: 'https://x.test/' }).status).toBe(403);
-    expect(service.rowOpen({ window: page.key, opId: 'a', workItemId: 2 }).status).toBe(400);
-    expect(service.rowOpen({ window: page.key, opId: '', workItemId: 2, url: 'https://x.test/' }).status).toBe(400);
+    expect(service.rowOpen(window, { opId: 'a', workItemId: 2, url: 'https://x.test/' }).status).toBe(403);
     expect(opens).toEqual([]);
     // No select first: a pill opens on an unselected row.
-    expect(service.rowOpen({ window: page.key, opId: 'a', workItemId: 2, url: 'https://x.test/' })).toEqual({ status: 200, body: { opened: true } });
-    expect(service.rowOpen({ window: page.key, opId: 'a', workItemId: 2, url: 'https://x.test/' })).toEqual({ status: 200, body: { opened: true } });
-    expect(service.rowOpen({ window: page.key, opId: 'b', workItemId: 3, url: 'https://gone.test/' })).toEqual({ status: 409, body: { error: 'The work item no longer links to this.' } });
+    expect(service.rowOpen(page.key, { opId: 'a', workItemId: 2, url: 'https://x.test/' })).toEqual({ status: 200, body: { opened: true } });
+    expect(service.rowOpen(page.key, { opId: 'a', workItemId: 2, url: 'https://x.test/' })).toEqual({ status: 200, body: { opened: true } });
+    expect(service.rowOpen(page.key, { opId: 'b', workItemId: 3, url: 'https://gone.test/' })).toEqual({ status: 409, body: { error: 'The work item no longer links to this.' } });
     // A pool ticket's row, by its ticket.
-    expect(service.rowOpen({ window: page.key, opId: 'c', ticketId: 9, url: 'https://x.test/9' }).status).toBe(200);
-    expect(service.rowOpen({ window: page.key, opId: 'd', ticketId: 9, workItemId: 2, url: 'https://x.test/9' }).status).toBe(400);
+    expect(service.rowOpen(page.key, { opId: 'c', ticketId: 9, url: 'https://x.test/9' }).status).toBe(200);
     expect(opens).toEqual([['item:2', 'https://x.test/'], ['item:3', 'https://gone.test/'], ['ticket:9', 'https://x.test/9']]);
   });
 
@@ -683,13 +674,11 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const page = openPage();
     const window = 'forged';
 
-    expect(service.poolAction({ window, opId: 'a', ticketId: 9, label: 'Start' }).status).toBe(403);
-    expect(service.poolAction({ window: page.key, opId: 'a', ticketId: '9', label: 'Start' }).status).toBe(400);
-    expect(service.poolAction({ window: page.key, opId: 'a', ticketId: 9, label: 'Start', text: 7 }).status).toBe(400);
+    expect(service.poolAction(window, { opId: 'a', ticketId: 9, label: 'Start' }).status).toBe(403);
     expect(pools).toEqual([]);
-    expect(service.poolAction({ window: page.key, opId: 'a', ticketId: 9, label: 'Start' })).toEqual({ status: 200, body: { done: true } });
-    expect(service.poolAction({ window: page.key, opId: 'a', ticketId: 9, label: 'Start' })).toEqual({ status: 200, body: { done: true } });
-    expect(service.poolAction({ window: page.key, opId: 'b', ticketId: 9, label: 'Start with guidance…', text: 'Use staging', choice: 'dev:fix' })).toEqual({ status: 409, body: { error: 'The ticket no longer offers this.' } });
+    expect(service.poolAction(page.key, { opId: 'a', ticketId: 9, label: 'Start' })).toEqual({ status: 200, body: { done: true } });
+    expect(service.poolAction(page.key, { opId: 'a', ticketId: 9, label: 'Start' })).toEqual({ status: 200, body: { done: true } });
+    expect(service.poolAction(page.key, { opId: 'b', ticketId: 9, label: 'Start with guidance…', text: 'Use staging', choice: 'dev:fix' })).toEqual({ status: 409, body: { error: 'The ticket no longer offers this.' } });
     expect(pools).toEqual([
       [9, 'Start', { until: null, comment: null, text: null, choice: null }],
       [9, 'Start with guidance…', { until: null, comment: null, text: 'Use staging', choice: 'dev:fix' }],
@@ -701,16 +690,12 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const page = openPage();
     const window = 'forged';
 
-    expect(service.rowMove({ window, opId: 'a', workItemId: 3, after: null }).status).toBe(403);
-    expect(service.rowMove({ window: page.key, opId: 'a', workItemId: '3', after: null }).status).toBe(400);
-    expect(service.rowMove({ window: page.key, opId: 'a', workItemId: 3 }).status).toBe(400);
-    expect(service.rowMove({ window: page.key, opId: 'a', workItemId: 3, after: 1.5 }).status).toBe(400);
-    expect(service.rowMove({ window: page.key, opId: '', workItemId: 3, after: null }).status).toBe(400);
+    expect(service.rowMove(window, { opId: 'a', workItemId: 3, after: null }).status).toBe(403);
     expect(moves).toEqual([]);
-    expect(service.rowMove({ window: page.key, opId: 'a', workItemId: 3, after: 4 })).toEqual({ status: 200, body: { done: true } });
-    expect(service.rowMove({ window: page.key, opId: 'a', workItemId: 3, after: 4 })).toEqual({ status: 200, body: { done: true } });
-    expect(service.rowMove({ window: page.key, opId: 'b', workItemId: 3, after: null })).toEqual({ status: 200, body: { done: true } });
-    expect(service.rowMove({ window: page.key, opId: 'c', workItemId: 8, after: 3 })).toEqual({ status: 409, body: { error: 'The work item is not in Ready for review.' } });
+    expect(service.rowMove(page.key, { opId: 'a', workItemId: 3, after: 4 })).toEqual({ status: 200, body: { done: true } });
+    expect(service.rowMove(page.key, { opId: 'a', workItemId: 3, after: 4 })).toEqual({ status: 200, body: { done: true } });
+    expect(service.rowMove(page.key, { opId: 'b', workItemId: 3, after: null })).toEqual({ status: 200, body: { done: true } });
+    expect(service.rowMove(page.key, { opId: 'c', workItemId: 8, after: 3 })).toEqual({ status: 409, body: { error: 'The work item is not in Ready for review.' } });
     expect(moves).toEqual([[3, 4], [3, null], [8, 3]]);
   });
 

@@ -63,6 +63,7 @@ import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { newSessionRoutes } from './newSession.js';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { HISTORY, PAGE_HISTORY, PAGE_TABS, STATES } from '@switchboard/protocol/viewRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 
 const RELOAD_DEBOUNCE_MS = 300;
 
@@ -721,7 +722,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   /** A list header command's answer: done, or 409 with the hub's refusal. */
   const done = (why: string | null): Reply => (why === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: why } });
   // The routes the web page posts as page commands: the Settings editor's (PRD R54, architecture.md § Settings), the list header's, the New
-  // session form's and the shown work item's.
+  // session form's, the shown work item's and the list rows'.
   const routes = [
     handleRoute(SETTINGS_READ, async () => ({
       status: 200,
@@ -858,6 +859,13 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     handleRoute(STATES, async (input, { key }) => conversation.states(key, input)),
     handleRoute(PAGE_HISTORY, async (input, { key }) => conversation.pageHistory(key, input)),
     handleRoute(PAGE_TABS, async (input, { key }) => conversation.pageTabs(key, input)),
+    // A list row's controls, a drag in Ready for review, Open in VS Code, a link opened in the default browser and Copy's drafted text.
+    handleRoute(ROW_ACTION, async (input, { key }) => conversation.rowAction(key, input)),
+    handleRoute(POOL_ACTION, async (input, { key }) => conversation.poolAction(key, input)),
+    handleRoute(ROW_MOVE, async (input, { key }) => conversation.rowMove(key, input)),
+    handleRoute(ROW_COMMAND, async (input, { key }) => conversation.rowCommand(key, input)),
+    handleRoute(ROW_OPEN, async (input, { key }) => conversation.rowOpen(key, input)),
+    handleRoute(ROW_PASTE, async (input, { key }) => conversation.rowPaste(key, input)),
   ];
 
   // A voice process an earlier build left running could still hold the microphone; the hub no longer runs one.
@@ -1000,17 +1008,11 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         '/v1/conversation/answer': async (body) => isRecord(body) ? conversation.answer(body) : { status: 400, body: { error: 'Expected a request answer.' } },
       '/v1/conversation/context-details': async (body) => (isRecord(body) ? conversation.contextDetails(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } }),
       '/v1/conversation/commands': async (body) => (isRecord(body) ? conversation.commands(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } }),
-      '/v1/conversation/row-action': async (body) => (isRecord(body) ? conversation.rowAction(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, workItemId, label}.' } }),
       '/v1/conversation/prompt': async (body) => (isRecord(body) ? conversation.prompt(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } }),
       '/v1/conversation/console-input': async (body) => (isRecord(body) ? pageConsole.input(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, data, cols?, rows?}.' } }),
       '/v1/conversation/prompt-key': async (body) => (isRecord(body) ? conversation.promptKey(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, prompt, key}.' } }),
       '/v1/conversation/page-conversation': async (body) => (isRecord(body) ? conversation.pageConversation(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, text, provider?}.' } }),
       '/v1/conversation/resume': async (body) => (isRecord(body) ? conversation.resume(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } }),
-      '/v1/conversation/pool-action': async (body) => (isRecord(body) ? conversation.poolAction(body) : { status: 400, body: { error: 'Expected {window, opId, ticketId, label}.' } }),
-      '/v1/conversation/row-move': async (body) => (isRecord(body) ? conversation.rowMove(body) : { status: 400, body: { error: 'Expected {window, opId, workItemId, after}.' } }),
-      '/v1/conversation/row-command': async (body) => (isRecord(body) ? conversation.rowCommand(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, workItemId, label}.' } }),
-      '/v1/conversation/row-open': async (body) => (isRecord(body) ? conversation.rowOpen(body) : { status: 400, body: { error: 'Expected {window, opId, workItemId, url}.' } }),
-      '/v1/conversation/row-paste': async (body) => (isRecord(body) ? conversation.rowPaste(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, workItemId, label}.' } }),
       // Temporary (mechanics.md M176, M177): a tap or a page shift traced on a touch screen, into the hub's log.
       '/v1/conversation/page-trace': async (body) => {
         deps.log(`page trace: ${JSON.stringify(body).slice(0, 16000)}`);

@@ -149,19 +149,19 @@ const GZIP_MIN_BYTES = 1024;
 
 /**
  * The conversation commands a page may post with its cookie. Its New conversation… is `page-conversation`, a new session of the work item
- * the page shows. `row-action`, `row-move`, `row-paste`, `resume`, `prompt`, `prompt-key` and `console-input` take only a page key.
+ * the page shows. `resume`, `prompt`, `prompt-key` and `console-input` take only a page key.
  * `held-list`, `held-stop` and `held-open` share the holder routes after the page's origin and key checks.
  * The hub itself answers `page-pair`, `page-devices` and `page-device-revoke` (architecture.md § Remote access).
  */
-export const PAGE_COMMANDS = new Set(['held-list', 'held-stop', 'held-open', 'viewed', 'send', 'card-draft', 'card-dismiss', 'commands', 'context-details', 'answer', 'row-action', 'row-paste', 'row-open', 'row-command', 'row-move', 'pool-action', 'resume', 'prompt', 'prompt-key', 'page-conversation', 'console-input', 'page-holder-restart', 'page-pair', 'page-devices', 'page-device-revoke', 'page-trace']);
+export const PAGE_COMMANDS = new Set(['held-list', 'held-stop', 'held-open', 'viewed', 'send', 'card-draft', 'card-dismiss', 'commands', 'context-details', 'answer', 'resume', 'prompt', 'prompt-key', 'page-conversation', 'console-input', 'page-holder-restart', 'page-pair', 'page-devices', 'page-device-revoke', 'page-trace']);
 
 /**
  * The page commands a device that reaches the page through a remote host may not post (architecture.md § Remote access): pairing and the device
  * list, so a paired device cannot pair others or sign this computer out;
- * opening a held session's terminal app, a link in the browser or VS Code on this computer, and restarting the terminal holder. A declared
- * route says so in its access instead, as Settings' do.
+ * opening a held session's terminal app on this computer, and restarting the terminal holder. A declared route says so in its access instead,
+ * as Settings', `row-open`'s and `row-command`'s do.
  */
-export const LOCAL_PAGE_COMMANDS = new Set(['held-open', 'page-pair', 'page-devices', 'page-device-revoke', 'row-open', 'row-command', 'page-holder-restart']);
+export const LOCAL_PAGE_COMMANDS = new Set(['held-open', 'page-pair', 'page-devices', 'page-device-revoke', 'page-holder-restart']);
 
 /** The page routes only the hub token reaches, which the page's own routes never answer. */
 const HUB_PAGE_ROUTES = new Set(['/page/link', '/page/revoke', '/page/pair', '/page/devices']);

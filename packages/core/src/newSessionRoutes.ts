@@ -1,21 +1,12 @@
 // The New session form's routes (PRD R122): the providers a session can start in, the folders it can run in, a new session or task, and a
 // schedule run now (PRD R82) (architecture.md § Web page, List header).
 import type { ModelChoice, ProviderDescriptor } from './provider.js';
-import { PAGE_COMMAND_PATH } from './route.js';
+import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
-import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, expecting, nullOr, numberSchema, objectOf, oneOf, stringSchema } from './schema.js';
 import type { Schema } from './schema.js';
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** `schema`, refusing with `expected` in place of its own reason. */
-const expecting = <T>(expected: string, schema: Schema<T>): Schema<T> => ({
-  parse: (value) => {
-    const parsed = schema.parse(value);
-
-    return 'error' in parsed ? { error: expected } : parsed;
-  },
-});
 
 /** An object whose every value `schema` parses. */
 const recordOf = <T>(schema: Schema<T>): Schema<Record<string, T>> => ({
@@ -40,9 +31,6 @@ const recordOf = <T>(schema: Schema<T>): Schema<Record<string, T>> => ({
   },
 });
 
-/** The page's deadline for each of these routes, the page's command deadline (`COMMAND_MS` in packages/web/src/request.ts). */
-const NEW_SESSION_MS = 20_000;
-
 /** The providers whose CLI the hub finds, in its order, with each one's configured model and the form's model choices. */
 export interface ProviderList {
   defaultProvider: string;
@@ -65,7 +53,7 @@ export const PROVIDER_LIST: Route<Record<string, never>, ProviderList> = {
     error: absentOr(stringSchema),
   }),
   access: { localOnly: false },
-  timeoutMs: NEW_SESSION_MS,
+  timeoutMs: COMMAND_MS,
 };
 
 /** The starting places of the New session form's folder list and the page's folder browser. */
@@ -104,7 +92,7 @@ export const FOLDERS: Route<{ path: string | null }, FolderPlaces | FolderListin
   input: expecting('Expected {window, path?}.', objectOf<{ path: string | null }>({ path: { parse: (value) => (value === undefined || value === null ? { value: null } : stringSchema.parse(value)) } })),
   response: { parse: (value) => (isObject(value) && 'path' in value ? listing.parse(value) : places.parse(value)) },
   access: { localOnly: false },
-  timeoutMs: NEW_SESSION_MS,
+  timeoutMs: COMMAND_MS,
 };
 
 /** How the New session form runs a first message: an interactive session now, a task when there is room, or a task that waits for Start. */
@@ -150,7 +138,7 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
   ),
   response: objectOf<NewSessionMade>({ workItemId: numberSchema, folder: stringSchema, run: oneOf<NewSessionRun>('now', 'queue', 'wait') }),
   access: { localOnly: false },
-  timeoutMs: NEW_SESSION_MS,
+  timeoutMs: COMMAND_MS,
 };
 
 /** Runs a schedule the list header offers now; its run opens on the page. 400 for another schedule, 409 with the hub's refusal; a repeated `opId` answers the first success. */
@@ -160,5 +148,5 @@ export const SCHEDULE_RUN: Route<{ opId: string; schedule: string }, { done: tru
   input: expecting('Expected {window, opId, schedule}.', objectOf({ opId: opIdSchema, schedule: stringSchema })),
   response: objectOf<{ done: true; workItemId: number }>({ done: { parse: (value) => (value === true ? { value: true } : { error: 'Expected true.' }) }, workItemId: numberSchema }),
   access: { localOnly: false },
-  timeoutMs: NEW_SESSION_MS,
+  timeoutMs: COMMAND_MS,
 };

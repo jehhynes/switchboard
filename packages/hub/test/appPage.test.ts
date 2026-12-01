@@ -18,6 +18,7 @@ import type { RuntimeDeps } from '../src/runtime.js';
 import { routeOf, temp, closers, noCli, fakeCodex, writeSettings, start } from './appFixtures.js';
 import { FOLDERS, NEW_SESSION } from '@switchboard/core/newSessionRoutes';
 import { SELECT } from '@switchboard/core/selectionRoutes';
+import { POOL_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { DONE_SEARCH } from '@switchboard/protocol/listHeaderRoutes';
 
 /** The needs-you alerts the hub shows as system notifications; no test shows a real one. */
@@ -137,15 +138,15 @@ describe('createHubApp', () => {
 
     const page = app.page!.opened();
 
-    expect(await app.post['/v1/conversation/row-open']!({ window: page, opId: 'o1', workItemId: 1, url: 'https://github.com/o/r/pull/5' })).toEqual({ status: 200, body: { opened: true } });
+    expect(await routeOf(app, ROW_OPEN.path)({ window: page, opId: 'o1', workItemId: 1, url: 'https://github.com/o/r/pull/5' })).toEqual({ status: 200, body: { opened: true } });
     expect(opened).toEqual(['https://github.com/o/r/pull/5']);
-    expect(await app.post['/v1/conversation/row-open']!({ window: page, opId: 'o2', workItemId: 1, url: 'https://evil.test/' })).toEqual({ status: 409, body: { error: 'This work item no longer links to this.' } });
-    expect(await app.post['/v1/conversation/row-open']!({ window: page, opId: 'o3', workItemId: 99, url: 'https://github.com/o/r/pull/5' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.' } });
-    expect(await app.post['/v1/conversation/pool-action']!({ window: page, opId: 'o4', ticketId: 99, label: 'Start' })).toEqual({ status: 409, body: { error: 'The ticket is no longer in the pool.' } });
+    expect(await routeOf(app, ROW_OPEN.path)({ window: page, opId: 'o2', workItemId: 1, url: 'https://evil.test/' })).toEqual({ status: 409, body: { error: 'This work item no longer links to this.' } });
+    expect(await routeOf(app, ROW_OPEN.path)({ window: page, opId: 'o3', workItemId: 99, url: 'https://github.com/o/r/pull/5' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.' } });
+    expect(await routeOf(app, POOL_ACTION.path)({ window: page, opId: 'o4', ticketId: 99, label: 'Start' })).toEqual({ status: 409, body: { error: 'The ticket is no longer in the pool.' } });
 
     // Open in VS Code runs on the page's selected work item; an ad-hoc work item with no session has no window to open.
     expect(await routeOf(app, SELECT.path)({ window: page, opId: 'o5', workItemId: 1 })).toMatchObject({ status: 200 });
-    expect(await app.post['/v1/conversation/row-command']!({ window: page, scopeGen: 1, opId: 'o6', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.' } });
+    expect(await routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen: 1, opId: 'o6', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.' } });
     expect(opened).toHaveLength(1);
   });
 
@@ -193,7 +194,7 @@ describe('createHubApp', () => {
     const selected = await routeOf(app, SELECT.path)({ window: page, opId: 's1', workItemId: 1 });
     const scopeGen = (selected.body as { scopeGen: number }).scopeGen;
 
-    expect(await app.post['/v1/conversation/row-command']!({ window: page, scopeGen, opId: 'c1', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 200, body: { done: true } });
+    expect(await routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen, opId: 'c1', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 200, body: { done: true } });
     expect(opened).toHaveLength(1);
     expect(opened[0]).toMatch(/[\\/]\.switchboard[\\/]windows[\\/][^\\/]+\.code-workspace$/);
 
@@ -207,7 +208,7 @@ describe('createHubApp', () => {
     expect(existsSync(join(temp.home, '.switchboard', 'window-queue.json'))).toBe(false);
 
     // Open report opens on the page: never VS Code, and the local-file route reads that one draft outside the work item's folders, no other.
-    expect(await app.post['/v1/conversation/row-command']!({ window: page, scopeGen, opId: 'c2', workItemId: 1, label: 'Open report' })).toEqual({ status: 409, body: { error: 'Open report shows in a tab here.' } });
+    expect(await routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen, opId: 'c2', workItemId: 1, label: 'Open report' })).toEqual({ status: 409, body: { error: 'Open report shows in a tab here.' } });
     expect(opened).toHaveLength(1);
     expect((await app.page!.localFile!(page, report, false))?.view).toMatchObject({ kind: 'markdown', contents: '# Reply\n' });
     expect(await app.page!.localFile!(page, join(drafts, 'other.md'), false)).toBeNull();
@@ -233,12 +234,12 @@ describe('createHubApp', () => {
 
     // A VS Code that does not start says why.
     fail = 'Code.exe was not found beside code on PATH.';
-    expect(await app.post['/v1/conversation/row-command']!({ window: page, scopeGen, opId: 'c3', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 409, body: { error: 'VS Code did not start: Code.exe was not found beside code on PATH.' } });
+    expect(await routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen, opId: 'c3', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 409, body: { error: 'VS Code did not start: Code.exe was not found beside code on PATH.' } });
 
     // Nor does one that is found but fails once it has been started, which answers 409 with the reason, not 200.
     fail = null;
     late = 'spawn C:\\VS Code\\Code.exe EACCES';
-    expect(await app.post['/v1/conversation/row-command']!({ window: page, scopeGen, opId: 'c4', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 409, body: { error: 'VS Code did not start: spawn C:\\VS Code\\Code.exe EACCES' } });
+    expect(await routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen, opId: 'c4', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 409, body: { error: 'VS Code did not start: spawn C:\\VS Code\\Code.exe EACCES' } });
 
     // A repeat of an opId while VS Code is still starting waits for the same answer and starts it once, whether it starts or fails.
     late = null;
@@ -246,8 +247,8 @@ describe('createHubApp', () => {
       let settle!: (error: Error | null) => void;
       held = new Promise<void>((resolve, reject) => { settle = (error) => (error === null ? resolve() : reject(error)); });
       const before = opened.length;
-      const first = app.post['/v1/conversation/row-command']!({ window: page, scopeGen, opId, workItemId: 1, label: 'Open in VS Code' });
-      const second = app.post['/v1/conversation/row-command']!({ window: page, scopeGen, opId, workItemId: 1, label: 'Open in VS Code' });
+      const first = routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen, opId, workItemId: 1, label: 'Open in VS Code' });
+      const second = routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen, opId, workItemId: 1, label: 'Open in VS Code' });
       await until(() => (opened.length > before ? true : null));
       settle(outcome === null ? null : new Error(outcome));
       const answers = await Promise.all([first, second]);
@@ -255,7 +256,7 @@ describe('createHubApp', () => {
       expect(answers[1]).toEqual(answers[0]);
       expect(opened.length - before).toBe(1);
       // Once answered, the opId keeps its answer and starts nothing.
-      expect(await app.post['/v1/conversation/row-command']!({ window: page, scopeGen, opId, workItemId: 1, label: 'Open in VS Code' })).toEqual(answers[0]);
+      expect(await routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen, opId, workItemId: 1, label: 'Open in VS Code' })).toEqual(answers[0]);
       expect(opened.length - before).toBe(1);
     }
     held = null;
@@ -300,7 +301,7 @@ describe('createHubApp', () => {
     const run = async (workItemId: number) => {
       const selected = await routeOf(app, SELECT.path)({ window: page, opId: `s${++tries}`, workItemId });
 
-      return app.post['/v1/conversation/row-command']!({ window: page, scopeGen: (selected.body as { scopeGen: number }).scopeGen, opId: `c${tries}`, workItemId, label: 'Open in VS Code' });
+      return routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen: (selected.body as { scopeGen: number }).scopeGen, opId: `c${tries}`, workItemId, label: 'Open in VS Code' });
     };
 
     // A host file that cannot be written refuses, rather than open another window.
@@ -347,13 +348,13 @@ describe('createHubApp', () => {
     };
 
     expect(order()).toEqual([1, 2, 3]);
-    expect(await app.post['/v1/conversation/row-move']!({ window: page, opId: 'm1', workItemId: 3, after: null })).toEqual({ status: 200, body: { done: true } });
+    expect(await routeOf(app, ROW_MOVE.path)({ window: page, opId: 'm1', workItemId: 3, after: null })).toEqual({ status: 200, body: { done: true } });
     expect(order()).toEqual([3, 1, 2]);
-    expect(await app.post['/v1/conversation/row-move']!({ window: page, opId: 'm2', workItemId: 3, after: 1 })).toEqual({ status: 200, body: { done: true } });
+    expect(await routeOf(app, ROW_MOVE.path)({ window: page, opId: 'm2', workItemId: 3, after: 1 })).toEqual({ status: 200, body: { done: true } });
     expect(order()).toEqual([1, 3, 2]);
-    expect(await app.post['/v1/conversation/row-move']!({ window: page, opId: 'm3', workItemId: 4, after: null })).toEqual({ status: 409, body: { error: 'The work item is not in Ready for review.' } });
-    expect(await app.post['/v1/conversation/row-move']!({ window: page, opId: 'm4', workItemId: 1, after: 4 })).toEqual({ status: 409, body: { error: 'The work item is not in Ready for review.' } });
-    expect(await app.post['/v1/conversation/row-move']!({ window: page, opId: 'm5', workItemId: 1, after: 1 })).toEqual({ status: 409, body: { error: 'A work item cannot move after itself.' } });
+    expect(await routeOf(app, ROW_MOVE.path)({ window: page, opId: 'm3', workItemId: 4, after: null })).toEqual({ status: 409, body: { error: 'The work item is not in Ready for review.' } });
+    expect(await routeOf(app, ROW_MOVE.path)({ window: page, opId: 'm4', workItemId: 1, after: 4 })).toEqual({ status: 409, body: { error: 'The work item is not in Ready for review.' } });
+    expect(await routeOf(app, ROW_MOVE.path)({ window: page, opId: 'm5', workItemId: 1, after: 1 })).toEqual({ status: 409, body: { error: 'A work item cannot move after itself.' } });
     expect(order()).toEqual([1, 3, 2]);
   });
 

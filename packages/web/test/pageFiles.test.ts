@@ -12,7 +12,8 @@ describe('the page in use', () => {
 
   beforeEach(() => {
     posts = [];
-    answers = {};
+    // The list rows' commands answer as the hub's do.
+    answers = { '/row-action': { status: 200, body: { done: true } }, '/pool-action': { status: 200, body: { done: true } }, '/row-move': { status: 200, body: { done: true } }, '/row-command': { status: 200, body: { done: true } } };
     installed = false;
     root = document.createElement('div');
     document.body.replaceChildren(root);
@@ -414,6 +415,15 @@ describe('the page in use', () => {
     await flush();
     await flush();
     expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('Reply could not be read: the file is gone.');
+    expect(clipboard).toHaveBeenCalledTimes(1);
+
+    // An answer without the text copies nothing and says it did not work.
+    answers['/row-paste'] = { status: 200, body: { draft: 'Dear Ana' } };
+    click('button.actions');
+    click('.actions-menu [data-action="row-paste"]');
+    await flush();
+    await flush();
+    expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('That did not work. Try again.');
     expect(clipboard).toHaveBeenCalledTimes(1);
 
     // The menu belongs to the work item it was opened on.

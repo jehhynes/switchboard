@@ -102,6 +102,11 @@
       "source": "./src/selectionRoutes.ts",
       "types": "./dist/selectionRoutes.d.ts",
       "default": "./dist/selectionRoutes.js"
+    },
+    "./rowRoutes": {
+      "source": "./src/rowRoutes.ts",
+      "types": "./dist/rowRoutes.d.ts",
+      "default": "./dist/rowRoutes.js"
     }
   },
   "scripts": {

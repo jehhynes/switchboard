@@ -15,12 +15,13 @@ import { ARTIFACT, CONVERSATIONS, HELLO, LIST, MESSAGE, NEEDS, QUESTIONS, REPLY,
 import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
 import type { Earlier, TabsChange } from '@switchboard/protocol/viewRoutes';
 import type { Focus, Seen, Select } from '@switchboard/core/selectionRoutes';
+import type { PoolAction, RowAction, RowCommand, RowControl, RowMove, RowOpen, RowPaste } from '@switchboard/core/rowRoutes';
 import type { StreamEvent } from '@switchboard/core/event';
 import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationChange, InputOutcome, InputSteps, PromptKey, ScreenPrompt, SlashCommand } from '@switchboard/conversation';
 import { SESSION_ENDED, SESSION_RELAUNCHED } from './runtime.js';
 import { ignorePaused } from './activity.js';
 import type { Activity } from './activity.js';
-import { artifactFile, artifactMime, findFiles, MAX_INPUT_CHARS } from './page.js';
+import { artifactFile, artifactMime, findFiles } from './page.js';
 import { LOCAL_RAW_MAX_BYTES, localTarget } from './localFiles.js';
 import { closeSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -1128,34 +1129,26 @@ export class ConversationService {
     return { status: 200, body: { tabs } };
   }
 
-  /** Each `row-action`'s answer, by page key and `opId`, so a retried one runs once; the last 100. */
+  /** Each row command's answer, by page key and `opId`, so a retried one runs once; the last 100. */
   readonly #rowActions = new Map<string, { status: number; body: unknown }>();
   /** Open in VS Code answers still waiting for VS Code to start, by page key and opId. */
   readonly #rowCommands = new Map<string, Promise<{ status: number; body: unknown }>>();
 
-  /**
-   * `row-action {window, scopeGen, opId, workItemId, label, until?, comment?, text?, choice?}` (architecture.md § Web page): one of the hub's row controls on the
-   * page's selected work item, named by its label, rechecked against its row when it runs. 403 for a key that is not a page's or another work item, 409 for a stale
-   * `scopeGen` and with the refusal, such as a control the row no longer offers.
-   */
-  rowAction(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, scopeGen, opId, workItemId, label, until, comment, text, choice } = body;
+  /** Keeps a row command's answer for its page key and `opId`, the last 100. */
+  #keepRowAnswer(window: string, opId: string, answer: { status: number; body: unknown }): void {
+    this.#rowActions.set(`${window} ${opId}`, answer);
 
-    if (
-      typeof window !== 'string' ||
-      typeof scopeGen !== 'number' ||
-      typeof opId !== 'string' ||
-      opId === '' ||
-      !Number.isInteger(workItemId) ||
-      typeof label !== 'string' ||
-      !(until === undefined || until === null || (typeof until === 'number' && Number.isFinite(until))) ||
-      !(comment === undefined || comment === null || (typeof comment === 'string' && comment.length <= MAX_MESSAGE_CHARS)) ||
-      !(text === undefined || text === null || (typeof text === 'string' && text.length <= MAX_INPUT_CHARS)) ||
-      !(choice === undefined || choice === null || typeof choice === 'string')
-    ) {
-      return { status: 400, body: { error: 'Expected {window, scopeGen, opId, workItemId, label, until?, comment?, text?, choice?}.' } };
+    for (const old of [...this.#rowActions.keys()].slice(0, -100)) {
+      this.#rowActions.delete(old);
     }
+  }
 
+  /**
+   * `row-action` (`ROW_ACTION`, architecture.md § Web page): one of the hub's row controls on the page's selected work item, named by its label,
+   * rechecked against its row when it runs. 403 for a key that is not a page's or another work item, 409 for a stale `scopeGen` and with the
+   * refusal, such as a control the row no longer offers.
+   */
+  rowAction(window: string, { scopeGen, opId, workItemId, ...control }: RowAction): { status: number; body: unknown } {
     const scope = this.deps.windows.isPage(window) ? this.deps.windows.scope(window) : null;
 
     if (scope === null || scope.workItemId !== workItemId) {
@@ -1174,41 +1167,19 @@ export class ConversationService {
       return done;
     }
 
-    const why = this.deps.rowAction === undefined ? 'This hub runs no actions from the page.' : this.deps.rowAction(workItemId as number, label, { until: (until as number | null | undefined) ?? null, comment: typeof comment === 'string' && comment.trim() !== '' ? comment.trim() : null, text: (text as string | null | undefined) ?? null, choice: (choice as string | null | undefined) ?? null });
+    const why = this.deps.rowAction === undefined ? 'This hub runs no actions from the page.' : this.deps.rowAction(workItemId, control.label, controlExtra(control));
     const answer = why === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: why } };
 
-    this.#rowActions.set(`${window} ${opId}`, answer);
-
-    for (const old of [...this.#rowActions.keys()].slice(0, -100)) {
-      this.#rowActions.delete(old);
-    }
-
+    this.#keepRowAnswer(window, opId, answer);
     return answer;
   }
 
   /**
-   * `pool-action {window, opId, ticketId, label, until?, comment?, text?, choice?}` (architecture.md § Web page): one of a pool ticket's row
-   * controls (Start, Start with guidance…, Triage again, Snooze…, Unsnooze), for any pool ticket the page lists, since a pool ticket has no
-   * conversation to select; rechecked against its row when it runs. 403 for a key that is not a page's, 409 with why not. A repeated `opId` answers
-   * the first result.
+   * `pool-action` (`POOL_ACTION`, architecture.md § Web page): one of a pool ticket's row controls (Start, Start with guidance…, Triage again,
+   * Snooze…, Unsnooze), for any pool ticket the page lists, since a pool ticket has no conversation to select; rechecked against its row when it
+   * runs. 403 for a key that is not a page's, 409 with why not. A repeated `opId` answers the first result.
    */
-  poolAction(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, opId, ticketId, label, until, comment, text, choice } = body;
-
-    if (
-      typeof window !== 'string' ||
-      typeof opId !== 'string' ||
-      opId === '' ||
-      !Number.isInteger(ticketId) ||
-      typeof label !== 'string' ||
-      !(until === undefined || until === null || (typeof until === 'number' && Number.isFinite(until))) ||
-      !(comment === undefined || comment === null || (typeof comment === 'string' && comment.length <= MAX_MESSAGE_CHARS)) ||
-      !(text === undefined || text === null || (typeof text === 'string' && text.length <= MAX_INPUT_CHARS)) ||
-      !(choice === undefined || choice === null || typeof choice === 'string')
-    ) {
-      return { status: 400, body: { error: 'Expected {window, opId, ticketId, label, until?, comment?, text?, choice?}.' } };
-    }
-
+  poolAction(window: string, { opId, ticketId, ...control }: PoolAction): { status: number; body: unknown } {
     if (!this.deps.windows.isPage(window)) {
       return this.#outside(window);
     }
@@ -1219,31 +1190,19 @@ export class ConversationService {
       return done;
     }
 
-    const extra = { until: (until as number | null | undefined) ?? null, comment: typeof comment === 'string' && comment.trim() !== '' ? comment.trim() : null, text: (text as string | null | undefined) ?? null, choice: (choice as string | null | undefined) ?? null };
-    const why = this.deps.poolAction === undefined ? 'This hub runs no actions from the page.' : this.deps.poolAction(ticketId as number, label, extra);
+    const why = this.deps.poolAction === undefined ? 'This hub runs no actions from the page.' : this.deps.poolAction(ticketId, control.label, controlExtra(control));
     const answer = why === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: why } };
 
-    this.#rowActions.set(`${window} ${opId}`, answer);
-
-    for (const old of [...this.#rowActions.keys()].slice(0, -100)) {
-      this.#rowActions.delete(old);
-    }
-
+    this.#keepRowAnswer(window, opId, answer);
     return answer;
   }
 
   /**
-   * `row-move {window, opId, workItemId, after}` (architecture.md § Web page): a drag of a Ready for review row to after the work item `after`, or
-   * first when null (PRD R73), for any row the page lists, since a drag selects no row. 403 for a key that is not a page's, 409 with why not. A
-   * repeated `opId` answers the first result.
+   * `row-move` (`ROW_MOVE`, architecture.md § Web page): a drag of a Ready for review row to after the work item `after`, or first when null
+   * (PRD R73), for any row the page lists, since a drag selects no row. 403 for a key that is not a page's, 409 with why not. A repeated `opId`
+   * answers the first result.
    */
-  rowMove(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, opId, workItemId, after } = body;
-
-    if (typeof window !== 'string' || typeof opId !== 'string' || opId === '' || !Number.isInteger(workItemId) || !(after === null || Number.isInteger(after))) {
-      return { status: 400, body: { error: 'Expected {window, opId, workItemId, after}.' } };
-    }
-
+  rowMove(window: string, { opId, workItemId, after }: RowMove): { status: number; body: unknown } {
     if (!this.deps.windows.isPage(window)) {
       return this.#outside(window);
     }
@@ -1254,29 +1213,18 @@ export class ConversationService {
       return done;
     }
 
-    const why = this.deps.rowMove === undefined ? 'This hub runs no actions from the page.' : this.deps.rowMove(workItemId as number, after as number | null);
+    const why = this.deps.rowMove === undefined ? 'This hub runs no actions from the page.' : this.deps.rowMove(workItemId, after);
     const answer = why === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: why } };
 
-    this.#rowActions.set(`${window} ${opId}`, answer);
-
-    for (const old of [...this.#rowActions.keys()].slice(0, -100)) {
-      this.#rowActions.delete(old);
-    }
-
+    this.#keepRowAnswer(window, opId, answer);
     return answer;
   }
 
   /**
-   * `row-command {window, scopeGen, opId, workItemId, label}` (architecture.md § Web page): Open in VS Code on the page's selected work item,
-   * which the hub starts VS Code for; refused as `row-action` is. A repeated `opId` answers the first result.
+   * `row-command` (`ROW_COMMAND`, architecture.md § Web page): Open in VS Code on the page's selected work item, which the hub starts VS Code for;
+   * refused as `row-action` is. A repeated `opId` answers the first result.
    */
-  async rowCommand(body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
-    const { window, scopeGen, opId, workItemId, label } = body;
-
-    if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof opId !== 'string' || opId === '' || !Number.isInteger(workItemId) || typeof label !== 'string') {
-      return { status: 400, body: { error: 'Expected {window, scopeGen, opId, workItemId, label}.' } };
-    }
-
+  async rowCommand(window: string, { scopeGen, opId, workItemId, label }: RowCommand): Promise<{ status: number; body: unknown }> {
     const scope = this.deps.windows.isPage(window) ? this.deps.windows.scope(window) : null;
 
     if (scope === null || scope.workItemId !== workItemId) {
@@ -1303,7 +1251,7 @@ export class ConversationService {
 
     // VS Code is waited for until it starts, so a repeat of the opId meanwhile waits for the same answer instead of starting it again.
     const answering = (async () => {
-      const why = this.deps.rowCommand === undefined ? 'This hub opens no VS Code window for the page.' : await this.deps.rowCommand!(workItemId as number, label);
+      const why = this.deps.rowCommand === undefined ? 'This hub opens no VS Code window for the page.' : await this.deps.rowCommand!(workItemId, label);
 
       return why === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: why } };
     })();
@@ -1312,46 +1260,30 @@ export class ConversationService {
 
     const answer = await answering.finally(() => this.#rowCommands.delete(`${window} ${opId}`));
 
-    this.#rowActions.set(`${window} ${opId}`, answer);
-
-    for (const old of [...this.#rowActions.keys()].slice(0, -100)) {
-      this.#rowActions.delete(old);
-    }
-
+    this.#keepRowAnswer(window, opId, answer);
     return answer;
   }
 
   /**
-   * `row-open {window, opId, workItemId | ticketId, url}` (architecture.md § Web page): the installed page's link, opened by the hub in the default
-   * browser, for any work item or pool ticket the page lists, since its list already holds every row's links; 403 for a key that is not a page's,
-   * 409 with why not, such as a URL the row no longer holds. A repeated `opId` answers the first result.
+   * `row-open` (`ROW_OPEN`, architecture.md § Web page): the installed page's link, opened by the hub in the default browser, for any work item or
+   * pool ticket the page lists, since its list already holds every row's links; 403 for a key that is not a page's, 409 with why not, such as a
+   * URL the row no longer holds. A repeated `opId` answers the first result.
    */
-  rowOpen(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, opId, workItemId, ticketId, url } = body;
-
-    if (typeof window !== 'string' || typeof opId !== 'string' || opId === '' || Number.isInteger(workItemId) === Number.isInteger(ticketId) || typeof url !== 'string') {
-      return { status: 400, body: { error: 'Expected {window, opId, workItemId or ticketId, url}.' } };
-    }
-
+  rowOpen(window: string, open: RowOpen): { status: number; body: unknown } {
     if (!this.deps.windows.isPage(window)) {
       return this.#outside(window);
     }
 
-    const done = this.#rowActions.get(`${window} ${opId}`);
+    const done = this.#rowActions.get(`${window} ${open.opId}`);
 
     if (done !== undefined) {
       return done;
     }
 
-    const why = this.deps.rowOpen === undefined ? 'This hub opens no links for the page.' : this.deps.rowOpen(Number.isInteger(workItemId) ? `item:${workItemId}` : `ticket:${ticketId}`, url);
+    const why = this.deps.rowOpen === undefined ? 'This hub opens no links for the page.' : this.deps.rowOpen('workItemId' in open ? `item:${open.workItemId}` : `ticket:${open.ticketId}`, open.url);
     const answer = why === null ? { status: 200, body: { opened: true } } : { status: 409, body: { error: why } };
 
-    this.#rowActions.set(`${window} ${opId}`, answer);
-
-    for (const old of [...this.#rowActions.keys()].slice(0, -100)) {
-      this.#rowActions.delete(old);
-    }
-
+    this.#keepRowAnswer(window, open.opId, answer);
     return answer;
   }
 
@@ -1599,14 +1531,8 @@ export class ConversationService {
     return { refused: 'The cursor did not reach the option. Answer in the terminal.' };
   }
 
-  /** `row-paste {window, scopeGen, opId, workItemId, label}`: the drafted text Copy offers on the page's selected work item, as `{text}`; it only reads. */
-  async rowPaste(body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
-    const { window, scopeGen, workItemId, label } = body;
-
-    if (typeof window !== 'string' || typeof scopeGen !== 'number' || !Number.isInteger(workItemId) || typeof label !== 'string') {
-      return { status: 400, body: { error: 'Expected {window, scopeGen, opId, workItemId, label}.' } };
-    }
-
+  /** `row-paste` (`ROW_PASTE`): the drafted text Copy offers on the page's selected work item, as `{text}`; it only reads. */
+  async rowPaste(window: string, { scopeGen, workItemId, label }: RowPaste): Promise<{ status: number; body: unknown }> {
     const scope = this.deps.windows.isPage(window) ? this.deps.windows.scope(window) : null;
 
     if (scope === null || scope.workItemId !== workItemId) {
@@ -1622,7 +1548,7 @@ export class ConversationService {
     let read: { text: string | null } | { error: string };
 
     try {
-      read = { text: (await this.deps.rowPaste?.(workItemId as number, label)) ?? null };
+      read = { text: (await this.deps.rowPaste?.(workItemId, label)) ?? null };
     } catch (error) {
       read = { error: `${label} could not be read: ${(error as Error).message}` };
     }
@@ -2784,6 +2710,11 @@ const SLASH_COMMAND = /^\/[\w:.-]+(?: [^\n]*)?$/;
 
 /** Why the page cannot talk to or change an earlier session of its work item, which it shows read-only (architecture.md § Web page). */
 export const EARLIER_SESSION = 'This is an earlier session of the work item, shown read-only.';
+
+/** What a row control sends on: left-out fields as null, and a Snooze comment trimmed, or null when blank. */
+function controlExtra({ until, comment, text, choice }: RowControl): PageActionExtra {
+  return { until: until ?? null, comment: typeof comment === 'string' && comment.trim() !== '' ? comment.trim() : null, text: text ?? null, choice: choice ?? null };
+}
 
 /**
  * Why a command is refused: a session outside the window's scope, a scope generation that is no longer the window's, or, unless it only `reads`,

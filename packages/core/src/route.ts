@@ -9,6 +9,11 @@ export interface Access {
   localOnly: boolean;
 }
 
+/** How long the page waits for an answer (architecture.md § Web page, Requests in time): a read, a command, and opening a work item. */
+export const READ_MS = 15_000;
+export const COMMAND_MS = 20_000;
+export const NAVIGATION_MS = 10_000;
+
 /** Where the page posts its commands, each under its name. */
 export const PAGE_COMMAND_PATH = '/v1/conversation/';
 

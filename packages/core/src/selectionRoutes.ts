@@ -1,30 +1,14 @@
 // The page's routes for opening a work item, the replies and states it saw and its focus (architecture.md § Window scope, § Unread, § Web
 // page). The conversation's reads, whose answers use the page's view types, are declared in packages/protocol's viewRoutes.ts.
-import { PAGE_COMMAND_PATH } from './route.js';
+import { COMMAND_MS, NAVIGATION_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
-import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, stringSchema } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, stringSchema } from './schema.js';
 import type { Schema } from './schema.js';
-
-/** `schema`, refusing with `expected` in place of its own reason. */
-const expecting = <T>(expected: string, schema: Schema<T>): Schema<T> => ({
-  parse: (value) => {
-    const parsed = schema.parse(value);
-
-    return 'error' in parsed ? { error: expected } : parsed;
-  },
-});
 
 /** `schema`, refusing a body without its operation ID, which the page sends with each command. */
 const withOpId = <T>(schema: Schema<T>): Schema<T> => ({
   parse: (value) => (typeof (value as { opId?: unknown } | null)?.opId === 'string' ? schema.parse(value) : { error: 'Expected an operation ID.' }),
 });
-
-const integerSchema: Schema<number> = { parse: (value) => (Number.isInteger(value) ? { value: value as number } : { error: 'Expected a whole number.' }) };
-
-/** The page's deadline for `select`, its navigation deadline (`NAVIGATION_MS` in packages/web/src/request.ts). */
-const SELECT_MS = 10_000;
-/** The page's deadline for the others, its command deadline (`COMMAND_MS` in packages/web/src/request.ts). */
-const COMMAND_MS = 20_000;
 
 /** The most replies and states one `seen` marks. */
 export const SEEN_MAX_IDS = 200;
@@ -49,7 +33,7 @@ export const SELECT: Route<Select, { scopeGen?: number | null }> = {
   ),
   response: objectOf<{ scopeGen?: number | null }>({ scopeGen: absentOr(nullOr(numberSchema)) }),
   access: { localOnly: false },
-  timeoutMs: SELECT_MS,
+  timeoutMs: NAVIGATION_MS,
 };
 
 export type Seen = {

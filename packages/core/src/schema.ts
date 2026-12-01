@@ -11,6 +11,18 @@ const is = <T>(expected: string, test: (value: unknown) => value is T): Schema<T
 export const stringSchema: Schema<string> = is('text', (value): value is string => typeof value === 'string');
 export const numberSchema: Schema<number> = is('a number', (value): value is number => typeof value === 'number' && Number.isFinite(value));
 export const booleanSchema: Schema<boolean> = is('true or false', (value): value is boolean => typeof value === 'boolean');
+export const integerSchema: Schema<number> = is('a whole number', (value): value is number => Number.isInteger(value));
+
+/** `schema`, refusing with `expected` in place of its own reason. */
+export function expecting<T>(expected: string, schema: Schema<T>): Schema<T> {
+  return {
+    parse: (value) => {
+      const parsed = schema.parse(value);
+
+      return 'error' in parsed ? { error: expected } : parsed;
+    },
+  };
+}
 
 /** One of `values`. */
 export function oneOf<T extends string>(...values: T[]): Schema<T> {

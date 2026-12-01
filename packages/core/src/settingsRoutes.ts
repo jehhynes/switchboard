@@ -1,5 +1,5 @@
 // The Settings editor's routes (PRD R54): reading, checking and saving settings.json from this computer's web page (architecture.md § Settings).
-import { PAGE_COMMAND_PATH } from './route.js';
+import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Field } from './field.js';
 import type { ProviderSettings } from './provider.js';
 import type { Route } from './route.js';
@@ -119,9 +119,6 @@ const object = <T>(expected: string, read: (body: Record<string, unknown>) => T 
   },
 });
 
-/** The page's deadline for each Settings route, the page's command deadline. */
-const SETTINGS_MS = 20_000;
-
 /** settings.json with its version, and what the editor offers. */
 export const SETTINGS_READ: Route<Record<string, never>, EditorConfig> = {
   method: 'POST',
@@ -130,7 +127,7 @@ export const SETTINGS_READ: Route<Record<string, never>, EditorConfig> = {
   // The file and its folder must be named; the editor's offers default to none.
   response: object('Expected {settings, configDir}.', (body) => (isObject(body['settings']) && typeof body['settings']['path'] === 'string' && typeof body['configDir'] === 'string' ? parseConfig(body) : null)),
   access: { localOnly: true },
-  timeoutMs: SETTINGS_MS,
+  timeoutMs: COMMAND_MS,
 };
 
 /** The errors and warnings of a draft of settings.json. */
@@ -148,7 +145,7 @@ export const SETTINGS_CHECK: Route<{ settings: unknown }, SettingsCheck> = {
       : null,
   ),
   access: { localOnly: true },
-  timeoutMs: SETTINGS_MS,
+  timeoutMs: COMMAND_MS,
 };
 
 /** Writes the whole settings.json; the hub refuses with 409 and `{errors}` when the file changed since `version`, the config folder moved or the draft has errors. */
@@ -165,5 +162,5 @@ export const SETTINGS_SAVE: Route<SettingsSave, SettingsSaved> = {
   }),
   response: object('Expected {saved, version}.', (body) => (body['saved'] === true && typeof body['version'] === 'string' ? { saved: true, version: body['version'] } : null)),
   access: { localOnly: true },
-  timeoutMs: SETTINGS_MS,
+  timeoutMs: COMMAND_MS,
 };

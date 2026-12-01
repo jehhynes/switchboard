@@ -851,9 +851,11 @@ describe("the page's History tab in use", () => {
     await flush();
     expect(posts.filter((one) => one.url === '/v1/conversation/select').at(-1)?.body).toMatchObject({ workItemId: 1, sessionId: 's0' });
 
+    answers['/row-command'] = { status: 200, body: { done: true } };
     root.querySelector<HTMLElement>('[data-entry="l"] [data-action="history-folder"]')!.click();
     await flush();
     expect(posts.filter((one) => one.url === '/v1/conversation/row-command').at(-1)?.body).toMatchObject({ workItemId: 1, label: 'Open in VS Code' });
+    expect(root.querySelector('.toast')).toBeNull();
     page.close();
   });
 

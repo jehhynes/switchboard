@@ -1,10 +1,8 @@
 // The page's requests to its hub (architecture.md § Web page, Requests): every one ends within its timeout, so no lock waits on a hung
 // connection, and every failure reads as one plain sentence.
 
-/** How long a request may take: a read, a command, and opening a work item. */
-export const READ_MS = 15_000;
-export const COMMAND_MS = 20_000;
-export const NAVIGATION_MS = 10_000;
+/** How long a request may take: a read, a command, and opening a work item; the page's routes declare theirs from the same. */
+export { COMMAND_MS, NAVIGATION_MS, READ_MS } from '@switchboard/core/route';
 /** An upload's limit, which a slow phone connection needs for a large file. */
 export const UPLOAD_MS = 120_000;
 /** The waits between a retried command's attempts, the last repeating. */

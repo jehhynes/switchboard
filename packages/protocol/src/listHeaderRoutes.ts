@@ -1,28 +1,16 @@
 // The list header's routes (architecture.md § Web page, List header): the source toggles, Check sources now, the bell's dismissals and the
 // search further back. They are declared here, not beside Settings' in core, because the search answers the page's list rows.
-import { PAGE_COMMAND_PATH } from '@switchboard/core/route';
+import { COMMAND_MS, PAGE_COMMAND_PATH } from '@switchboard/core/route';
 import type { Route } from '@switchboard/core/route';
-import { arrayOf, booleanSchema, numberSchema, objectOf, stringSchema } from '@switchboard/core/schema';
+import { arrayOf, booleanSchema, expecting, numberSchema, objectOf, stringSchema } from '@switchboard/core/schema';
 import type { Schema } from '@switchboard/core/schema';
 import { pageRowSchema } from './events.js';
 import type { PageRow } from './index.js';
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** `schema`, refusing with `expected` in place of its own reason. */
-const expecting = <T>(expected: string, schema: Schema<T>): Schema<T> => ({
-  parse: (value) => {
-    const parsed = schema.parse(value);
-
-    return 'error' in parsed ? { error: expected } : parsed;
-  },
-});
-
 /** A command's answer once the hub did it. */
 const done: Schema<{ done: true }> = { parse: (value) => (isObject(value) && value['done'] === true ? { value: { done: true } } : { error: 'Expected {done}.' }) };
-
-/** The page's deadline for each list header route, the page's command deadline (`COMMAND_MS` in packages/web/src/request.ts). */
-const HEADER_MS = 20_000;
 
 /** Turns one source on or off; 409 with the hub's refusal, such as an unknown source. */
 export const SOURCE_SET: Route<{ name: string; enabled: boolean }, { done: true }> = {
@@ -36,7 +24,7 @@ export const SOURCE_SET: Route<{ name: string; enabled: boolean }, { done: true 
   },
   response: done,
   access: { localOnly: false },
-  timeoutMs: HEADER_MS,
+  timeoutMs: COMMAND_MS,
 };
 
 /** Polls each source that is on now; 409 with the hub's refusal, such as no source on. */
@@ -46,7 +34,7 @@ export const SOURCES_POLL: Route<Record<string, never>, { done: true }> = {
   input: { parse: () => ({ value: {} }) },
   response: done,
   access: { localOnly: false },
-  timeoutMs: HEADER_MS,
+  timeoutMs: COMMAND_MS,
 };
 
 /** Dismisses the bell's notice `id`, or with `all` every dismissible one, for every device; 409 for a notice that is gone or nothing to dismiss. */
@@ -65,7 +53,7 @@ export const NOTICE_DISMISS: Route<{ id: string } | { all: true }, { done: true 
   },
   response: done,
   access: { localOnly: false },
-  timeoutMs: HEADER_MS,
+  timeoutMs: COMMAND_MS,
 };
 
 /** The Done rows from `since` up to the Done list. */
@@ -82,5 +70,5 @@ export const DONE_SEARCH: Route<{ text: string; since: number }, DoneFound> = {
   input: expecting('Expected {window, text, since}, the search text and the epoch milliseconds to search from.', objectOf({ text: stringSchema, since: numberSchema })),
   response: objectOf<DoneFound>({ rows: arrayOf(pageRowSchema), more: booleanSchema }),
   access: { localOnly: false },
-  timeoutMs: HEADER_MS,
+  timeoutMs: COMMAND_MS,
 };
