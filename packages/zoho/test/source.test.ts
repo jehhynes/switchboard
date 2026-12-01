@@ -310,6 +310,49 @@ describe('ZohoSource.poll', () => {
     expect(await poll({ json: { id: '1', isTrashed: true } })).toEqual({ tickets: [] });
   });
 
+  it('fails the poll when the teams answer without their list or with a team that lacks its ID, name or agents, and reads no content as no teams', async () => {
+    const team = { id: '1', name: 'Helpdesk', agents: ['2', { id: '3' }], derivedAgents: [] };
+    const { agents: _agents, ...noAgents } = team;
+    const { name: _name, ...noName } = team;
+    const poll = (answer: DeskResult, config = CONFIG) => new ZohoSource(config, desk({ '/teams': answer })).poll();
+
+    expect(await poll({ json: {} })).toEqual({ error: 'Zoho Desk returned teams without their list.' });
+    expect(await poll({ json: null })).toEqual({ error: 'Zoho Desk returned teams without their list.' });
+
+    for (const bad of [noAgents, noName, { ...team, id: null }, { ...team, agents: [null] }, { ...team, agents: [{}] }, { ...team, derivedAgents: 'x' }, 'Helpdesk']) {
+      expect(await poll({ json: { teams: [bad] } })).toEqual({ error: 'Zoho Desk returned a team without its ID, name or agents.' });
+    }
+
+    expect(await poll({ empty: true })).toEqual({ error: 'Zoho Desk returned no teams, so sources.zoho.poolTeams cannot be matched.' });
+    expect(await poll({ empty: true }, { ...CONFIG, poolTeams: [] })).toMatchObject({ tickets: expect.any(Array) });
+    // A team without derivedAgents or with null ones, and agents given as objects, still place their members.
+    const mine = { [SEARCH]: { json: { data: [{ id: '1', ticketNumber: '9', subject: 's', webUrl: 'u', assigneeId: '3', cf: { cf_queue: 'Support' } }] } } };
+    const { derivedAgents: _derived, ...plain } = team;
+    for (const teams of [[plain], [{ ...team, derivedAgents: null }]]) {
+      expect(await new ZohoSource(CONFIG, desk({ ...mine, '/teams': { json: { teams } } })).poll()).toMatchObject({ tickets: [{ sourceKey: '9', pool: true }] });
+    }
+  });
+
+  it('fails the poll when a listed ticket lacks its number, subject or link, or a history page is malformed, naming what was wrong', async () => {
+    const row = { id: '1', ticketNumber: '91', subject: 's', webUrl: 'u', assigneeId: SELF, cf: { cf_queue: 'Support' } };
+    const poll = (rows: object[], history: DeskResult = { json: [] }) => new ZohoSource(CONFIG, desk({ [SEARCH]: { json: { data: rows } }, '/tickets/1/history?from=1&limit=100': history })).poll();
+    const { ticketNumber: _number, ...noNumber } = row;
+    const { subject: _subject, ...noSubject } = row;
+    const { webUrl: _url, ...noUrl } = row;
+
+    for (const bad of [noNumber, noSubject, noUrl]) {
+      expect(await poll([bad])).toEqual({ error: 'Zoho Desk returned ticket 1 without its number, subject or link.' });
+    }
+
+    expect(await poll([{ ...row, createdTime: 1 }])).toEqual({ error: 'Zoho Desk returned ticket 1 with a malformed createdTime.' });
+    expect(await poll([row], { json: { data: [] } })).toEqual({ error: 'Zoho Desk returned the history of ticket 1 without its list.' });
+    expect(await poll([row], { json: [{ eventTime: '2026-10-01T10:00:00.000Z', changes: null }] })).toEqual({ error: 'Zoho Desk returned a history event of ticket 1 without its time or changes.' });
+    // Another engineer's ticket is left out before its fields are read.
+    expect(await poll([{ ...noSubject, assigneeId: '9000000000000000099' }])).toEqual({ tickets: [] });
+    // A history without content is none, so the ticket enters scope at its creation.
+    expect(await poll([{ ...row, createdTime: '2026-09-01T00:00:00Z' }], { empty: true })).toMatchObject({ tickets: [{ sourceKey: '91', enteredAt: Date.parse('2026-09-01T00:00:00Z') }] });
+  });
+
   it('reads the teams once per six hours', async () => {
     let now = 0;
     const get = desk();
@@ -374,26 +417,74 @@ describe('ZohoSource.context', () => {
     expect(result.context).not.toContain('19601');
   });
 
-  it('reads a sparse ticket: no detail, an unassigned owner, missing names and an unreadable thread', async () => {
+  it('reads a sparse ticket: no subject, an unassigned owner, missing names and a thread without its body', async () => {
     const get = vi.fn<DeskGet>(async (path) => {
       if (path === '/teams') return { json: fixture('teams') };
-      if (path === '/tickets/77') return { empty: true };
+      if (path === '/tickets/77') return { json: { status: 'Open', assigneeId: null, cf: {} } };
       if (path === '/tickets/77/conversations?limit=100') {
         return { json: { data: [{ id: '5', type: 'thread', direction: 'out', summary: 'Short' }, { id: '6', type: 'comment', isPublic: true, commenter: { firstName: 'Ann', lastName: 'B' }, content: 'Hi' }] } };
       }
       if (path === '/tickets/77/history?limit=100') {
         return { json: [{ eventTime: '2026-10-01T10:00:00.000Z', changes: [{ field: 'Case Owner', oldValue: null, newValue: SELF }, { field: 'Priority', oldValue: 'Low', newValue: 'High' }] }] };
       }
-      if (path === '/tickets/77/threads/5') return { empty: true };
+      if (path === '/tickets/77/threads/5') return { json: {} };
       throw new Error(path);
     });
     const text = ((await new ZohoSource(CONFIG, get).context({ ...ticket('77'), title: 'Fallback title' })) as { context: string }).context;
 
-    expect(text.split('\n').slice(0, 3)).toEqual(['Zoho Desk ticket #900007: Fallback title', 'Status: unknown', 'Assignee: nobody']);
+    expect(text.split('\n').slice(0, 4)).toEqual(['Zoho Desk ticket #900007: Fallback title', 'Status: Open', 'Assignee: nobody', 'cf_queue: none']);
     expect(text).toContain('2026-10-01 10:00 Zoho: Case Owner (none) → you');
     expect(text).not.toContain('Priority');
     expect(text).toContain('### Public comment by Ann B, \nHi');
     expect(text).toContain('### Message to the customer by someone, \nShort');
+  });
+
+  it('reads no content and empty lists as no conversation and no history', async () => {
+    const id = (fixture('ticket') as { id: string }).id;
+    const context = async (conversations: DeskResult, history: DeskResult) =>
+      ((await new ZohoSource(CONFIG, desk({ [`/tickets/${id}/conversations?limit=100`]: conversations, [`/tickets/${id}/history?limit=100`]: history })).context(ticket(id))) as { context: string }).context;
+
+    for (const text of [await context({ empty: true }, { empty: true }), await context({ json: { data: [] } }, { json: [] })]) {
+      expect(text).toMatch(/\nStatus: Open\n[\s\S]*## Conversation, oldest first$/);
+      expect(text).not.toContain('## Field history');
+    }
+  });
+
+  it('fails the context when a read lacks its list or object, or holds a malformed entry, naming what was wrong', async () => {
+    const id = (fixture('ticket') as { id: string }).id;
+    const thread = (fixture('conversations') as { data: { id: string; type: string }[] }).data.find((entry) => entry.type === 'thread')!.id;
+    const context = (path: string, answer: DeskResult) => new ZohoSource(CONFIG, desk({ [path]: answer })).context(ticket(id));
+    const detail = fixture('ticket') as Record<string, unknown>;
+    const { status: _status, ...noStatus } = detail;
+    const { cf: _cf, ...noCf } = detail;
+    const cases: [string, DeskResult, string][] = [
+      [`/tickets/${id}`, { empty: true }, `Zoho Desk returned ticket ${id} without its status, assignee or custom fields.`],
+      [`/tickets/${id}`, { json: noStatus }, `Zoho Desk returned ticket ${id} without its status, assignee or custom fields.`],
+      [`/tickets/${id}`, { json: noCf }, `Zoho Desk returned ticket ${id} without its status, assignee or custom fields.`],
+      [`/tickets/${id}`, { json: { ...detail, assigneeId: {} } }, `Zoho Desk returned ticket ${id} without its status, assignee or custom fields.`],
+      [`/tickets/${id}`, { json: { ...detail, subject: 7 } }, `Zoho Desk returned ticket ${id} with a malformed subject.`],
+      [`/tickets/${id}/conversations?limit=100`, { json: {} }, `Zoho Desk returned the conversation of ticket ${id} without its list.`],
+      [`/tickets/${id}/conversations?limit=100`, { json: null }, `Zoho Desk returned the conversation of ticket ${id} without its list.`],
+      [`/tickets/${id}/conversations?limit=100`, { json: { data: [{ id: '1' }] } }, `Zoho Desk returned a conversation entry of ticket ${id} without its ID or type.`],
+      [`/tickets/${id}/conversations?limit=100`, { json: { data: [null] } }, `Zoho Desk returned a conversation entry of ticket ${id} without its ID or type.`],
+      [`/tickets/${id}/conversations?limit=100`, { json: { data: [{ id: '1', type: 'comment', isPublic: 'yes' }] } }, 'Zoho Desk returned conversation entry 1 with a malformed isPublic.'],
+      [`/tickets/${id}/conversations?limit=100`, { json: { data: [{ id: '1', type: 'comment', commenter: 'Ada' }] } }, 'Zoho Desk returned conversation entry 1 with a malformed commenter.'],
+      [`/tickets/${id}/conversations?limit=100`, { json: { data: [{ id: '1', type: 'comment', commenter: { name: 7 } }] } }, 'Zoho Desk returned conversation entry 1 with a malformed commenter.'],
+      [`/tickets/${id}/conversations?limit=100`, { json: { data: [{ id: '1', type: 'thread', author: { firstName: ['Ada'] } }] } }, 'Zoho Desk returned conversation entry 1 with a malformed author.'],
+      [`/tickets/${id}/history?limit=100`, { json: { data: [] } }, `Zoho Desk returned the history of ticket ${id} without its list.`],
+      [`/tickets/${id}/history?limit=100`, { json: null }, `Zoho Desk returned the history of ticket ${id} without its list.`],
+      [`/tickets/${id}/history?limit=100`, { json: [{ changes: [] }] }, `Zoho Desk returned a history event of ticket ${id} without its time or changes.`],
+      [`/tickets/${id}/history?limit=100`, { json: [{ eventTime: '2026-10-01T10:00:00.000Z' }] }, `Zoho Desk returned a history event of ticket ${id} without its time or changes.`],
+      [`/tickets/${id}/history?limit=100`, { json: [{ eventTime: '2026-10-01T10:00:00.000Z', changes: [{ newValue: 'Open' }] }] }, `Zoho Desk returned a history event of ticket ${id} without its time or changes.`],
+      [`/tickets/${id}/threads/${thread}`, { empty: true }, `Zoho Desk returned nothing for thread ${thread}.`],
+      [`/tickets/${id}/threads/${thread}`, { json: { content: ['<div>Hi</div>'] } }, `Zoho Desk returned thread ${thread} with a malformed content.`],
+      [`/tickets/${id}/threads/${thread}`, { json: { content: 'Hi', author: { lastName: 7 } } }, `Zoho Desk returned thread ${thread} with a malformed author.`],
+      ['/teams', { json: {} }, 'Zoho Desk returned teams without their list.'],
+    ];
+
+    for (const [path, answer, error] of cases) {
+      expect(await context(path, answer), path).toEqual({ error });
+    }
   });
 
   it('fails without an internal ID or on a Desk error', async () => {

@@ -35,11 +35,14 @@ interface SearchTicket {
   isDeleted?: boolean;
 }
 
+type Id = string | number;
+
 interface Team {
-  id: string;
+  id: Id;
   name: string;
-  agents?: unknown[];
-  derivedAgents?: unknown[];
+  /** Agent IDs, or agents with their ID. */
+  agents: (Id | { id: Id })[];
+  derivedAgents?: (Id | { id: Id })[] | null;
 }
 
 interface Person {
@@ -50,34 +53,41 @@ interface Person {
 }
 
 interface ConversationEntry {
-  id: string;
+  id: Id;
   type: string;
-  createdTime?: string;
-  commentedTime?: string;
-  isPublic?: boolean;
-  content?: string;
-  commenter?: Person;
-  author?: Person;
-  direction?: string;
-  summary?: string;
+  createdTime?: string | null;
+  commentedTime?: string | null;
+  isPublic?: boolean | null;
+  content?: string | null;
+  commenter?: Person | null;
+  author?: Person | null;
+  direction?: string | null;
+  summary?: string | null;
 }
 
 interface Thread {
-  content?: string;
-  summary?: string;
-  createdTime?: string;
-  direction?: string;
-  author?: Person;
+  content?: string | null;
+  summary?: string | null;
+  createdTime?: string | null;
+  direction?: string | null;
+  author?: Person | null;
 }
 
 interface HistoryEvent {
   eventTime: string;
-  agentName?: string;
-  changes?: { field: string; oldValue?: unknown; newValue?: unknown }[];
+  agentName?: string | null;
+  changes: { field: string; oldValue?: unknown; newValue?: unknown }[];
 }
 
-function nameOf(person: Person | undefined): string {
-  if (person === undefined) {
+interface Detail {
+  subject?: string | null;
+  status: string;
+  assigneeId: Id | null;
+  cf: Record<string, unknown>;
+}
+
+function nameOf(person: Person | null | undefined): string {
+  if (person === undefined || person === null) {
     return 'someone';
   }
 
@@ -98,6 +108,135 @@ const UNEXPECTED = 'Zoho Desk returned an unexpected response.';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isId(value: unknown): value is Id {
+  return typeof value === 'string' || typeof value === 'number';
+}
+
+/** Throws naming the first of `types` that `value` holds with another type; an absent or null field passes. */
+function checkFields(value: Record<string, unknown>, types: Record<string, 'string' | 'boolean'>, what: string): void {
+  for (const [field, type] of Object.entries(types)) {
+    const got = value[field];
+
+    if (got !== undefined && got !== null && typeof got !== type) {
+      throw new DeskError(`Zoho Desk returned ${what} with a malformed ${field}.`);
+    }
+  }
+}
+
+/** Throws naming the first of `fields` that holds a person that is not an object or has a name that is not a string; an absent or null person passes. */
+function checkPeople(value: Record<string, unknown>, fields: string[], what: string): void {
+  for (const field of fields) {
+    const person = value[field];
+    const isName = (name: unknown) => name === undefined || name === null || typeof name === 'string';
+
+    if (person !== undefined && person !== null && !(isRecord(person) && isName(person.name) && isName(person.firstName) && isName(person.lastName))) {
+      throw new DeskError(`Zoho Desk returned ${what} with a malformed ${field}.`);
+    }
+  }
+}
+
+/** The teams of a `/teams` read, each with its ID, name and agents; no content is no teams. */
+function parseTeams(result: DeskResult): Team[] {
+  if ('empty' in result) {
+    return [];
+  }
+
+  const body = json(result);
+  const teams = isRecord(body) ? body.teams : undefined;
+
+  if (!Array.isArray(teams)) {
+    throw new DeskError('Zoho Desk returned teams without their list.');
+  }
+
+  const isMember = (member: unknown) => isId(member) || (isRecord(member) && isId(member.id));
+
+  for (const team of teams) {
+    if (!isRecord(team) || !isId(team.id) || typeof team.name !== 'string' || !Array.isArray(team.agents) || !team.agents.every(isMember) || !(team.derivedAgents === undefined || team.derivedAgents === null || (Array.isArray(team.derivedAgents) && team.derivedAgents.every(isMember)))) {
+      throw new DeskError('Zoho Desk returned a team without its ID, name or agents.');
+    }
+  }
+
+  return teams as Team[];
+}
+
+/** A page of ticket history, each event with its time and changes; no content is no events. */
+function parseHistory(result: DeskResult, id: Id): HistoryEvent[] {
+  if ('empty' in result) {
+    return [];
+  }
+
+  const body = json(result);
+
+  if (!Array.isArray(body)) {
+    throw new DeskError(`Zoho Desk returned the history of ticket ${id} without its list.`);
+  }
+
+  for (const event of body) {
+    if (!isRecord(event) || typeof event.eventTime !== 'string' || !Array.isArray(event.changes) || !event.changes.every((change) => isRecord(change) && typeof change.field === 'string')) {
+      throw new DeskError(`Zoho Desk returned a history event of ticket ${id} without its time or changes.`);
+    }
+
+    checkFields(event, { agentName: 'string' }, `a history event of ticket ${id}`);
+  }
+
+  return body as HistoryEvent[];
+}
+
+/** A ticket's conversation entries, each with its ID and type; no content is none. */
+function parseConversations(result: DeskResult, id: Id): ConversationEntry[] {
+  if ('empty' in result) {
+    return [];
+  }
+
+  const body = json(result);
+  const data = isRecord(body) ? body.data : undefined;
+
+  if (!Array.isArray(data)) {
+    throw new DeskError(`Zoho Desk returned the conversation of ticket ${id} without its list.`);
+  }
+
+  for (const entry of data) {
+    if (!isRecord(entry) || !isId(entry.id) || typeof entry.type !== 'string') {
+      throw new DeskError(`Zoho Desk returned a conversation entry of ticket ${id} without its ID or type.`);
+    }
+
+    checkFields(
+      entry,
+      { createdTime: 'string', commentedTime: 'string', isPublic: 'boolean', content: 'string', direction: 'string', summary: 'string' },
+      `conversation entry ${entry.id}`,
+    );
+    checkPeople(entry, ['commenter', 'author'], `conversation entry ${entry.id}`);
+  }
+
+  return data as ConversationEntry[];
+}
+
+function parseThread(result: DeskResult, id: Id): Thread {
+  const body = json(result);
+
+  if (!isRecord(body)) {
+    throw new DeskError(`Zoho Desk returned nothing for thread ${id}.`);
+  }
+
+  checkFields(body, { content: 'string', summary: 'string', createdTime: 'string', direction: 'string' }, `thread ${id}`);
+  checkPeople(body, ['author'], `thread ${id}`);
+
+  return body as Thread;
+}
+
+/** A ticket's detail for its context, with the status and assignee that triage reads as its scope (PRD R88) and its custom fields. */
+function parseDetail(result: DeskResult, id: Id): Detail {
+  const body = json(result);
+
+  if (!isRecord(body) || typeof body.status !== 'string' || !(body.assigneeId === null || isId(body.assigneeId)) || !isRecord(body.cf)) {
+    throw new DeskError(`Zoho Desk returned ticket ${id} without its status, assignee or custom fields.`);
+  }
+
+  checkFields(body, { subject: 'string' }, `ticket ${id}`);
+
+  return body as unknown as Detail;
 }
 
 export class ZohoSource implements Source {
@@ -237,6 +376,14 @@ export class ZohoSource implements Source {
   }
 
   private async polled(ticket: SearchTicket, holder: AssigneeClass): Promise<PolledTicket> {
+    const row = ticket as unknown as Record<string, unknown>;
+
+    if (!isId(row.ticketNumber) || typeof row.subject !== 'string' || typeof row.webUrl !== 'string') {
+      throw new DeskError(`Zoho Desk returned ticket ${ticket.id} without its number, subject or link.`);
+    }
+
+    checkFields(row, { createdTime: 'string', modifiedTime: 'string', customerResponseTime: 'string', status: 'string' }, `ticket ${ticket.id}`);
+
     // The customer has waited since their last message; a ticket without one falls back to its creation.
     const waiting = Date.parse(ticket.customerResponseTime ?? ticket.createdTime ?? '');
 
@@ -274,7 +421,7 @@ export class ZohoSource implements Source {
 
     // History comes newest first, so the first page with a scope change holds the latest one.
     for (let page = 0; page < HISTORY_PAGES; page++) {
-      const events = (json(await this.get(`/tickets/${encodeURIComponent(ticket.id)}/history?from=${page * PAGE + 1}&limit=${PAGE}`)) as HistoryEvent[] | null) ?? [];
+      const events = parseHistory(await this.get(`/tickets/${encodeURIComponent(ticket.id)}/history?from=${page * PAGE + 1}&limit=${PAGE}`), ticket.id);
       const times = events.filter(entersScope).map((event) => Date.parse(event.eventTime)).filter((time) => !Number.isNaN(time));
 
       if (times.length > 0) {
@@ -304,17 +451,17 @@ export class ZohoSource implements Source {
       await this.teamMap();
 
       const id = encodeURIComponent(ticket.sourceId);
-      const detail = json(await this.get(`/tickets/${id}`)) as { subject?: string; status?: string; cf?: Record<string, string | null>; assigneeId?: string | null } | null;
-      const conversations = (json(await this.get(`/tickets/${id}/conversations?limit=100`)) as { data?: ConversationEntry[] } | null)?.data ?? [];
-      const history = (json(await this.get(`/tickets/${id}/history?limit=100`)) as HistoryEvent[] | null) ?? [];
+      const detail = parseDetail(await this.get(`/tickets/${id}`), ticket.sourceId);
+      const conversations = parseConversations(await this.get(`/tickets/${id}/conversations?limit=100`), ticket.sourceId);
+      const history = parseHistory(await this.get(`/tickets/${id}/history?limit=100`), ticket.sourceId);
       const lines = [
-        `Zoho Desk ticket #${ticket.sourceKey}: ${detail?.subject ?? ticket.title}`,
-        `Status: ${detail?.status ?? 'unknown'}`,
-        `Assignee: ${this.ownerLabel(detail?.assigneeId ?? null)}`,
-        ...this.config.contextFields.map((field) => `${field}: ${detail?.cf?.[field] ?? 'none'}`),
+        `Zoho Desk ticket #${ticket.sourceKey}: ${detail.subject ?? ticket.title}`,
+        `Status: ${detail.status}`,
+        `Assignee: ${this.ownerLabel(detail.assigneeId === null ? null : String(detail.assigneeId))}`,
+        ...this.config.contextFields.map((field) => `${field}: ${String(detail.cf[field] ?? 'none')}`),
       ];
       const moves = history
-        .flatMap((event) => (event.changes ?? []).filter((change) => this.config.historyFields.includes(change.field)).map((change) => ({ event, change })))
+        .flatMap((event) => event.changes.filter((change) => this.config.historyFields.includes(change.field)).map((change) => ({ event, change })))
         .map(({ event, change }) => `${event.eventTime.slice(0, 16).replace('T', ' ')} ${event.agentName ?? 'Zoho'}: ${change.field} ${this.value(change.field, change.oldValue)} → ${this.value(change.field, change.newValue)}`)
         .reverse();
 
@@ -364,8 +511,7 @@ export class ZohoSource implements Source {
       return this.teams.teamOf;
     }
 
-    const body = json(await this.get('/teams')) as { teams?: Team[] } | null;
-    const teams = body?.teams ?? [];
+    const teams = parseTeams(await this.get('/teams'));
 
     if (teams.length === 0 && this.config.poolTeams.length > 0) {
       throw new DeskError(`Zoho Desk returned no teams, so sources.${this.name}.poolTeams cannot be matched.`);
@@ -375,8 +521,8 @@ export class ZohoSource implements Source {
     const names = new Map(teams.map((team) => [String(team.id), team.name]));
 
     for (const team of teams) {
-      for (const member of [...(team.agents ?? []), ...(team.derivedAgents ?? [])]) {
-        const id = typeof member === 'object' && member !== null ? String((member as { id?: unknown }).id ?? '') : String(member);
+      for (const member of [...team.agents, ...(team.derivedAgents ?? [])]) {
+        const id = String(typeof member === 'object' ? member.id : member);
 
         if (id !== '' && !teamOf.get(id)?.includes(team.name)) {
           teamOf.set(id, [...(teamOf.get(id) ?? []), team.name]);
@@ -420,10 +566,10 @@ export class ZohoSource implements Source {
     }
 
     // The conversation list omits thread bodies; each thread is read on its own.
-    const thread = json(await this.get(`/tickets/${id}/threads/${encodeURIComponent(entry.id)}`)) as Thread | null;
-    const when = (thread?.createdTime ?? entry.createdTime ?? '').slice(0, 16).replace('T', ' ');
-    const direction = (thread?.direction ?? entry.direction) === 'in' ? 'from the customer' : 'to the customer';
+    const thread = parseThread(await this.get(`/tickets/${id}/threads/${encodeURIComponent(entry.id)}`), entry.id);
+    const when = (thread.createdTime ?? entry.createdTime ?? '').slice(0, 16).replace('T', ' ');
+    const direction = (thread.direction ?? entry.direction) === 'in' ? 'from the customer' : 'to the customer';
 
-    return { heading: `### Message ${direction} by ${nameOf(thread?.author ?? entry.author)}, ${when}`, body: thread?.content ?? thread?.summary ?? entry.summary ?? '' };
+    return { heading: `### Message ${direction} by ${nameOf(thread.author ?? entry.author)}, ${when}`, body: thread.content ?? thread.summary ?? entry.summary ?? '' };
   }
 }
