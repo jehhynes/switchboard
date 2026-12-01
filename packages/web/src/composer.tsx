@@ -1,44 +1,10 @@
-// The page's frame and the composer's parts (architecture.md § Web page): the hosts each region is drawn into, the composer's box and footer,
-// its `@` and `/` lists, its mic button and the ended session's note above it.
+// The composer's parts (architecture.md § Web page): its box and footer, its `@` and `/` lists, its mic button and the ended session's note
+// above it.
 import type { VNode } from 'preact';
 import type { PageState } from './model.js';
 import type { NewDraft } from './render.js';
 import { providerMark } from '@switchboard/conversation/providerIcons';
 import { trusted } from './trusted.js';
-
-/** The page's hosts: the list and the drawer's sash, the sashes, the hidden list's sliver and the open drawer's backdrop, the conversation's header, pane, note and composer, the side column, the list header's sheet and the page's sheet. */
-export function renderFrame(side: { min: number; max: number }, chat: { min: number; max: number }): VNode {
-  return (
-    <>
-      <aside class="side">
-        <div class="side-head"></div>
-        <div class="conn-banner-host"></div>
-        <div id="list"></div>
-        <div class="sash drawer-sash" role="separator" aria-orientation="vertical" aria-label="Work items width" aria-controls="list" tabindex={0} aria-valuemin={side.min} aria-valuemax={side.max} title="Drag to resize; double-click to reset"></div>
-      </aside>
-      <div class="sash side-sash" role="separator" aria-orientation="vertical" aria-label="Work items width" aria-controls="list" tabindex={0} aria-valuemin={side.min} aria-valuemax={side.max} title="Drag to resize; double-click to reset"></div>
-      <div class="sliver" aria-hidden="true"></div>
-      <div class="drawer-backdrop" aria-hidden="true"></div>
-      <main class="main">
-        <div id="head"></div>
-        <div class="conn-banner-host"></div>
-        <div id="panel" class="scroll"></div>
-        <div id="note"></div>
-        <div id="composer" hidden></div>
-      </main>
-      <div class="sash chat-sash" role="separator" aria-orientation="vertical" aria-label="Conversation width" aria-controls="panel" tabindex={0} aria-valuemin={chat.min} aria-valuemax={chat.max} title="Drag to resize; double-click to reset"></div>
-      <aside id="detail" class="detail" aria-label="Side panel">
-        <div class="detail-head"></div>
-        <div class="detail-body scroll"></div>
-      </aside>
-      <div id="list-sheet"></div>
-      <div id="sheet"></div>
-      <div id="report-sheet"></div>
-      <div id="connection"></div>
-      <div class="live" aria-live="polite"></div>
-    </>
-  );
-}
 
 /** The composer: its Sent line over the box; in the box the lists, the chips, the text and live words, and the footer's controls. */
 export function renderComposer(): VNode {

@@ -1,5 +1,6 @@
 import type { PageRow } from '@switchboard/protocol';
 import { BROWSER_EXTENSION_ID, BROWSER_PORT } from '@switchboard/core/hubRecord';
+import type { Store } from './store.js';
 
 /** Must match the key-derived ID verified by extensions/chrome/test/manifest.test.ts. */
 export const IFRAME_EXTENSION_ID = BROWSER_EXTENSION_ID;
@@ -181,6 +182,29 @@ export interface IframeBrowserDeps {
   external(url: string): void;
   /** Offers the browser extension's download (Get the browser extension). */
   extension(): void;
+}
+
+/** A work item, and the link of it, the extension's host asked the page to show (`switchboard-iframe-select`). */
+export interface HostSelection {
+  readonly item: number;
+  /** The link tab to show; null for the Browser tab. */
+  readonly url: string | null;
+}
+
+/**
+ * The host selection slice: what the extension's host asked the page to show, until its work item shows with the frame ready, another work
+ * item is chosen or its select is refused. Only this module writes it.
+ */
+export function hostSelection(store: Store) {
+  const slice = store.own<'hostSelection', HostSelection | null>('hostSelection', null);
+
+  return {
+    /** What waits to show; null with nothing. */
+    waiting: (): HostSelection | null => slice.get(),
+    /** Waits with what the host asked for; a later ask replaces it. */
+    wait: (item: number, url: string | null): void => slice.set({ item, url }),
+    drop: (): void => slice.set(null),
+  };
 }
 
 /** Keeps one frame across redraws; switching work items discards the earlier document. */

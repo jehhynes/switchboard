@@ -121,6 +121,64 @@ describe("the page's state", () => {
     expect(counter.get()).toBe(2);
   });
 
+  it("runs a slice's subscribers on each change, with the value before it, and not on a set of the same value or after unsubscribing", () => {
+    const store = new Store();
+    const counter = store.own('counter', 1);
+    const seen: string[] = [];
+    const first = counter.subscribe((next, before) => seen.push(`first ${before}>${next}`));
+
+    counter.subscribe((next, before) => seen.push(`second ${before}>${next}`));
+    counter.set(2);
+    counter.set(2);
+    first();
+    counter.set(3);
+
+    expect(seen).toEqual(['first 1>2', 'second 1>2', 'second 2>3']);
+    expect(counter.get()).toBe(3);
+  });
+
+  it('runs a callback removed and subscribed again during a change from the next change only', () => {
+    const store = new Store();
+    const counter = store.own('counter', 0);
+    const seen: string[] = [];
+    const second = (next: number): void => void seen.push(`second ${next}`);
+    let dropSecond = (): void => {};
+
+    counter.subscribe((next) => {
+      seen.push(`first ${next}`);
+      if (next === 1) {
+        dropSecond();
+        dropSecond = counter.subscribe(second);
+      }
+    });
+    dropSecond = counter.subscribe(second);
+
+    counter.set(1);
+    counter.set(2);
+
+    expect(seen).toEqual(['first 1', 'first 2', 'second 2']);
+  });
+
+  it('runs a subscriber added during a change from the next change, and none removed during it', () => {
+    const store = new Store();
+    const counter = store.own('counter', 0);
+    const seen: string[] = [];
+    let late: (() => void) | null = null;
+    const removed = (next: number): void => void seen.push(`removed ${next}`);
+
+    counter.subscribe((next) => {
+      seen.push(`first ${next}`);
+      late ??= counter.subscribe((value) => seen.push(`late ${value}`));
+      dropRemoved();
+    });
+    const dropRemoved = counter.subscribe(removed);
+
+    counter.set(1);
+    counter.set(2);
+
+    expect(seen).toEqual(['first 1', 'first 2', 'late 2']);
+  });
+
   it('refuses a write to a slice from outside its owner, a writable value, a second owner and the store outside the owners', () => {
     expect(sliceRule(sourceFiles('test/fixtures/slices')).breaks.sort()).toEqual([
       "test/fixtures/slices/leak.ts 12: hands out a slice's set",
@@ -140,5 +198,9 @@ describe("the page's state", () => {
 
     expect(breaks).toEqual([]);
     expect(owners.get('selection')).toMatch(/^src\/selection\.ts /);
+    expect(owners.get('opened')).toMatch(/^src\/tabs\.ts /);
+    expect(owners.get('routing')).toMatch(/^src\/route\.ts /);
+    expect(owners.get('rowControl')).toMatch(/^src\/rowControl\.ts /);
+    expect(owners.get('hostSelection')).toMatch(/^src\/iframeBrowser\.ts /);
   }, 60_000);
 });

@@ -1,6 +1,7 @@
 // Where the page is (architecture.md § Web page, Route and restore): the open work item, its tab and what the tab shows, in the
 // address's hash and in local storage, so a reload, and an installed app the system ended and started again at its start URL with no hash,
 // comes back to it.
+import type { Store } from './store.js';
 
 /**
  * The open work item and its tab: `history`, `console`, `artifact:<path>`, `link` with the link tab's URL `u`, `changes` with the file
@@ -9,14 +10,33 @@
  * the page opens as the History tab. `list` is the phone's list (`#list`), which names no work item.
  */
 export interface Route {
-  w: number | null;
-  t: string | null;
-  f?: string | null;
-  p?: string | null;
-  l?: number | null;
-  u?: string | null;
-  h?: { ticketId: number; key: string } | null;
-  list?: boolean;
+  readonly w: number | null;
+  readonly t: string | null;
+  readonly f?: string | null;
+  readonly p?: string | null;
+  readonly l?: number | null;
+  readonly u?: string | null;
+  readonly h?: { readonly ticketId: number; readonly key: string } | null;
+  readonly list?: boolean;
+}
+
+/** The routing slice: the route whose tab shows once its work item has come with its kept tabs (`applyRoute` in main.ts). Only this module writes it. */
+export function routing(store: Store) {
+  const slice = store.own<'routing', Route | null>('routing', null);
+
+  return {
+    /** The work item of the route waiting; null with none. */
+    waiting: (): number | null => slice.get()?.w ?? null,
+    /** Waits with the route until its work item comes; a later route replaces it. */
+    wait: (route: Route): void => slice.set(route),
+    /** The route waiting, which stops waiting; null with none. */
+    take: (): Route | null => {
+      const route = slice.get();
+
+      slice.set(null);
+      return route;
+    },
+  };
 }
 
 /** The phone's list, an address of its own, so a reload after Back to the list shows the list. */

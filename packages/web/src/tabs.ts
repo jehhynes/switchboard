@@ -4,6 +4,7 @@ import type { ArtifactView } from '@switchboard/protocol';
 import type { FrameLink } from './iframeBrowser.js';
 import type { LocalFilesView, LocalTab } from './localFiles.js';
 import type { Tab } from './render.js';
+import type { Store } from './store.js';
 
 /** Which strip: the side column's on a wide page, or the conversation's on a narrower one, which adds Chat. */
 export type StripLayout = 'wide' | 'narrow';
@@ -121,4 +122,20 @@ export function fitTabs(tabs: readonly DocTab[], fit: TabFit, menu = false): { s
   }
 
   return { shown: tabs.filter((tab) => kept.has(tab)), hidden: tabs.filter((tab) => !kept.has(tab)) };
+}
+
+/**
+ * The opened slice: the work item whose tabs were last chosen on its opening, which a work item's `hello` brings (main.ts). Its subscribers
+ * put a newly opened work item's tabs out. Only this module writes it.
+ */
+export function opened(store: Store) {
+  const slice = store.own<'opened', number | null>('opened', null);
+
+  return {
+    /** The work item opened last; null with none. */
+    item: (): number | null => slice.get(),
+    /** A `hello` showed the work item, or none; each subscriber runs when it differs from the one opened last. */
+    open: (workItemId: number | null): void => slice.set(workItemId),
+    subscribe: slice.subscribe,
+  };
 }

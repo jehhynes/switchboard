@@ -27,7 +27,8 @@ import { cardKeyAction, isAnswerMessage, questionsWaiting } from '@switchboard/c
 import { artifactFileSpec, renderArtifacts, renderEmpty, renderNoWorkItem } from './side.js';
 import { renderSheet } from './sheet.js';
 import { toast } from './toast.js';
-import { composerOptionId, renderComposer, renderComposerMenu, renderDraftNote, renderEndedNote, renderFrame, renderShared } from './composer.js';
+import { composerOptionId, renderComposer, renderComposerMenu, renderDraftNote, renderEndedNote, renderShared } from './composer.js';
+import { drawShell } from './shell.js';
 import { composerInput } from './composerInput.js';
 import { listHeader, NO_PROVIDER, providerDescriptors } from './listHeader.js';
 import { traceTouches } from './touchTrace.js';
@@ -44,10 +45,10 @@ import type { Answer } from './request.js';
 import { dotView, renderBanner, renderScreen, renderUpdate } from './connectionView.js';
 import type { ConnectionView } from './connectionView.js';
 import { renderOpening, renderOpeningHead, renderOpeningSide, renderOpeningTabs } from './opening.js';
-import { closable, stripTabs } from './tabs.js';
+import { closable, opened as openedSlice, stripTabs } from './tabs.js';
 import type { DocTab, TabFit } from './tabs.js';
 import type { Opening } from './opening.js';
-import { LIST_HASH, parseRoute, parseScrolls, parseTabSets, ROUTE_KEY, routeHash, SCROLL_KEY, startRoute, tabSetKey, TABS_KEY, withScroll, withTabSet } from './route.js';
+import { LIST_HASH, parseRoute, parseScrolls, parseTabSets, ROUTE_KEY, routeHash, routing as routingSlice, SCROLL_KEY, startRoute, tabSetKey, TABS_KEY, withScroll, withTabSet } from './route.js';
 import type { Route, ScrollPlace, TabSet } from './route.js';
 import { renderContextMeter } from '@switchboard/conversation/contextMeter';
 import type { ContextDetails, ContextDetailsState, ContextMenuState } from '@switchboard/conversation/contextMeter';
@@ -66,11 +67,12 @@ import { keepWrap, storedWrap } from './wrapPref.js';
 import { artifactTarget, decodedTarget, fileTabLink, localFileUrl, watchPictures } from './localLinks.js';
 import type { DiffModule } from './diff/types.js';
 import { useFileIcons } from './fileIcons.js';
-import { IframeBrowser, canInstallExtension, frameCover, frameUrl, frameLinks, IFRAME_EXTENSION_ID, IFRAME_RENEW_MS } from './iframeBrowser.js';
+import { IframeBrowser, canInstallExtension, frameCover, frameUrl, frameLinks, hostSelection as hostSelectionSlice, IFRAME_EXTENSION_ID, IFRAME_RENEW_MS } from './iframeBrowser.js';
 import type { FrameCover } from './iframeBrowser.js';
 import type { BrowserIdentity } from './iframeBrowser.js';
 import { Store } from './store.js';
 import { selection as selectionSlice } from './selection.js';
+import { rowControl as rowControlSlice } from './rowControl.js';
 import type { Answered, Target } from './selection.js';
 
 
@@ -201,30 +203,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const timers = { fetch: deps.fetch, setTimeout: (run: () => void, ms: number) => setTimeout(run, ms), clearTimeout: (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>) };
   const readFetch = timedFetch(timers, READ_MS);
   const uploadFetch = timedFetch(timers, UPLOAD_MS);
-  // A root that held a page before starts empty.
-  unmount(root);
-  root.replaceChildren();
-  mount(root, renderFrame({ min: SIDE_MIN, max: SIDE_MAX }, { min: CHAT_MIN, max: CHAT_MAX }));
-
-  const list = root.querySelector<HTMLElement>('#list')!;
-  const head = root.querySelector<HTMLElement>('#head')!;
-  const panel = root.querySelector<HTMLElement>('#panel')!;
-  const composerHost = root.querySelector<HTMLElement>('#composer')!;
-  const note = root.querySelector<HTMLElement>('#note')!;
-  const sheetHost = root.querySelector<HTMLElement>('#sheet')!;
-  const reportHost = root.querySelector<HTMLElement>('#report-sheet')!;
+  // The page's frame (shell.tsx): the hosts its regions and islands are drawn into.
+  const shell = drawShell(root, { min: SIDE_MIN, max: SIDE_MAX }, { min: CHAT_MIN, max: CHAT_MAX });
+  const { list, head, panel, composer: composerHost, note, sheet: sheetHost, reportSheet: reportHost, detailHead, detailBody } = shell;
   // The list header's sheets (listHeader.tsx), at the page's root like the others, so no column's stacking or display hides them.
-  const listSheet = root.querySelector<HTMLElement>('#list-sheet')!;
-  // The toast over the page (toast.tsx): every refusal and failure, a copy that worked and the needs-you message.
-  const toastHost = root.appendChild(document.createElement('div'));
-
-  toastHost.id = 'toast';
-
-  const toastBox = toast(toastHost, { open: (workItemId) => void select(workItemId) });
+  const listSheet = shell.listSheet;
+  const toastBox = toast(shell.toast, { open: (workItemId) => void select(workItemId) });
   /** The work item and layout More's menu opened in. */
   let tabMenuFor = '';
-  const detailHead = root.querySelector<HTMLElement>('#detail .detail-head')!;
-  const detailBody = root.querySelector<HTMLElement>('#detail .detail-body')!;
   // The open work item takes the room first (layout.ts): the list is a column while the operator keeps it pinned, and a drawer otherwise;
   // History and Artifacts are a column only while they and the conversation fit, and tabs otherwise. A layout choice an earlier page kept is
   // dropped.
@@ -271,7 +257,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     draw();
     detailHead.querySelector<HTMLElement>('.panel-max')?.focus();
   };
-  const sideSash = resizer(root, [root.querySelector<HTMLElement>('.side-sash')!, root.querySelector<HTMLElement>('.drawer-sash')!], root.querySelector<HTMLElement>('.side')!, {
+  const sideSash = resizer(root, [shell.sideSash, shell.drawerSash], shell.side, {
     property: '--side-width',
     key: SIDE_WIDTH,
     min: SIDE_MIN,
@@ -284,7 +270,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     },
   });
   // The conversation's width counts in the layout too (chatNeed): narrowed, it can bring the column back.
-  const chatSash = resizer(root, root.querySelector<HTMLElement>('.chat-sash')!, root.querySelector<HTMLElement>('.main')!, {
+  const chatSash = resizer(root, shell.chatSash, shell.main, {
     property: '--chat-width',
     key: CHAT_WIDTH,
     min: CHAT_MIN,
@@ -451,8 +437,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const sideFallback = (): SideTab => (historyShown() ? 'history' : 'diff');
   /** The tab the conversation's pane shows: always the conversation while the column has its own place, and never a Browser tab that is gone. */
   const mainTab = (): Tab => (wide() || (view.tab === 'browser' && !showBrowser()) || (view.tab === 'history' && !historyShown()) || (view.tab === 'artifacts' && openArtifact() === null) || (view.tab === 'diff' && !changes.view.tab) || (view.tab === 'files' && !changes.filesOpen) || (view.tab === 'file' && localFiles.shown() === null) ? 'conversation' : view.tab === 'console' && !showConsole() ? (historyShown() ? 'history' : 'conversation') : view.tab);
-  /** The work item whose tabs were last chosen on its opening, and whether the operator has chosen a tab since. */
-  let openedItem: number | null = null;
+  /** Whether the operator has chosen a tab since the opened work item's tabs were chosen on its opening (`opened`). */
   let tabChosen = false;
   /** The open work item's tabs as the hub keeps them for every device (`page-tabs`), or null before any was chosen. */
   let savedTabs: { workItemId: number; tab: string | null; closed: Array<{ path: string; updatedAt: number }> } | null = null;
@@ -783,8 +768,46 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   let dragView: DragView | null = null;
   // The route the page starts on (route.ts): the address's, or the one this device kept for an installed app started again with no hash.
   const firstRoute = startRoute(location.hash, device.read(ROUTE_KEY));
-  // The page's state (store.ts): the selection slice is the first; the page's other state moves into slices feature by feature.
+  // The page's state (store.ts): the page's other state moves into slices feature by feature.
   const store = new Store();
+  // The work item whose tabs were last chosen on its opening (tabs.ts), which its `hello` brings.
+  const opened = openedSlice(store);
+  // The route whose tab shows once its work item has come (route.ts, `applyRoute`).
+  const routing = routingSlice(store);
+  // A row menu's control waiting for its work item to show (rowControl.ts, `forRow`).
+  const rowControl = rowControlSlice(store);
+  // What the extension's host asked the page to show (iframeBrowser.ts, `applyHostSelection`).
+  const hostSelection = hostSelectionSlice(store);
+
+  // A work item opened anew: its opening tabs (`openTabs`), then the tabs this device kept for it.
+  opened.subscribe((item, left) => {
+    // The work item left takes its kept places when it is opened again.
+    if (left !== null) {
+      for (const key of placedConversations) {
+        if (key.startsWith(`${left} `)) {
+          placedConversations.delete(key);
+        }
+      }
+    }
+
+    tabChosen = false;
+    // Closed until asked for, or until its kept tabs open it (`restoreTabs`).
+    historyFor = null;
+    openTabs();
+    tabSets = readTabSets() ?? tabSets;
+
+    const kept = item === null ? undefined : tabSets[tabSetKey(item)];
+
+    if (kept !== undefined) {
+      restoringTabs = true;
+
+      try {
+        restoreTabs(kept);
+      } finally {
+        restoringTabs = false;
+      }
+    }
+  });
   /** What the hub shows the page: its scope's work item and the earlier session shown, null for the current one. */
   const shownTarget = (): Target | null => (state.scope?.workItemId == null ? null : { workItemId: state.scope.workItemId, sessionId: state.scope.earlier === true ? state.scope.sessionId : null });
   // Opening a work item (selection.ts): one select at a time, the latest choice wins whatever order the answers and scope events come in.
@@ -800,8 +823,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   });
   /** The work item the page asks to show; null before any choice. */
   const wanted = (): number | null => selection.wanted();
-  /** The route whose tab to show once its work item has come (`applyRoute`), then null. */
-  let routing: Route | null = null;
   /** The scroll places this tab kept, by `<work item> <tab>` (route.ts). */
   const scrollPlaces = (): Record<string, ScrollPlace> => parseScrolls(tabStorage.read(SCROLL_KEY));
   /** Whether local storage refused the page's last write of its tab sets. */
@@ -894,7 +915,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   watchPictures(root, listening.signal);
   // Settings over the whole page (architecture.md § Web page); it reads settings.json again when the page comes back.
-  const settingsHost = root.appendChild(document.createElement('div'));
+  const settingsHost = shell.settings;
   // The open dialogs: the page under the top one inert, the focus kept in it and given back to its opener (layers.ts).
   const modals = modalLayers(root);
   const settingsPane = settings(settingsHost, {
@@ -911,7 +932,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // Dictation into the box with the browser's speech recognition (dictation.ts); while it is on, the composer shows on every tab, so you see
   // that dictation is on (architecture.md § Web page).
   const dictating = (): boolean => dictation.state !== 'off';
-  const header = listHeader(root.querySelector<HTMLElement>('.side-head')!, list, listSheet, {
+  const header = listHeader(shell.sideHead, list, listSheet, {
     fetch: (...args) => deps.fetch(...args),
     post: (name, body) => post(name, body),
     redraw: () => draw(),
@@ -2223,7 +2244,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   listening.signal.addEventListener('abort', () => composerSized?.disconnect());
 
   let listFocus: string | null = null;
-  let pendingRowControl: { key: string; run: () => void } | null = null;
   let rowMenuPoint: { x: number; y: number } | undefined;
   const listRowElement = (key: string): HTMLElement | undefined => [...list.querySelectorAll<HTMLElement>('.row')].find((one) => one.dataset['row'] === key);
   /** Pills clipped onto line 2's hidden wrap are not keyboard stops, nor are pills outside the list's Tab stop row (setListTabStop). */
@@ -2295,10 +2315,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
   };
   // ---- The work items' drawer (architecture.md § Web page), shown and hidden as an auto-hide ----
-  const drawer = root.querySelector<HTMLElement>('.side')!;
-  const sliver = root.querySelector<HTMLElement>('.sliver')!;
+  const drawer = shell.side;
+  const sliver = shell.sliver;
   // Under a drawer opened by its button or a key, a backdrop takes the press outside it, so the press closes the drawer and does nothing else.
-  const backdrop = root.querySelector<HTMLElement>('.drawer-backdrop')!;
+  const backdrop = shell.backdrop;
   /** Whether the list's pin changes it: only while a work item's conversation shows; with none open it is a column either way. */
   const pinWorks = (): boolean => !(view.list || wanted() === null);
   /** Whether the list is a drawer: outside the phone's layout, unpinned, while a work item's conversation is open. */
@@ -2968,8 +2988,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** The connection as the page draws it. */
   const connectionView = (): ConnectionView => ({ state: connection.state, since: connection.since, lastLiveAt: connection.lastLiveAt, nextAt: connection.nextAt, update: connection.update });
-  const bannerHosts = [...root.querySelectorAll<HTMLElement>('.conn-banner-host')];
-  const connectionHost = root.querySelector<HTMLElement>('#connection')!;
+  const bannerHosts = shell.banners;
+  const connectionHost = shell.connection;
   /** Redraws the countdown of the next attempt each second while offline. */
   let connectionTick: ReturnType<typeof setInterval> | undefined;
   /** Draws the banner, the screen in the page's place and the Update ready chip; what the page shows dims while it is stale. */
@@ -3101,7 +3121,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     // No work item: none to come back to.
-    const waiting = routing !== null || (wanted() !== null && (openingShown() !== null || state.scope?.workItemId !== wanted()));
+    const waiting = routing.waiting() !== null || (wanted() !== null && (openingShown() !== null || state.scope?.workItemId !== wanted()));
     const hash = waiting ? null : routeHash(routeOf());
 
     if (hash === null || hash === keptRoute) {
@@ -3274,7 +3294,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const w = state.scope?.workItemId;
 
     // Between a select and its work item's `hello`, the tabs drawn are still the work item's before, or already cleared for the next one.
-    if (w == null || restoringTabs || openingShown() !== null || openedItem !== w || wanted() !== w || poolKey !== null) {
+    if (w == null || restoringTabs || openingShown() !== null || opened.item() !== w || wanted() !== w || poolKey !== null) {
       return;
     }
 
@@ -3758,13 +3778,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    if (hostSelection !== null && hostSelection.item !== workItemId) hostSelection = null;
+    if (hostSelection.waiting() !== null && hostSelection.waiting()!.item !== workItemId) hostSelection.drop();
     const listing = view.list || wanted() === null;
     // The phone's list stays in the conversation's place.
     const stay = behind && listing && isPhone();
 
     listFocus = `item:${workItemId}`;
-    if (pendingRowControl?.key !== listFocus) pendingRowControl = null;
+    if (!rowControl.waitsFor(listFocus)) rowControl.take();
     closeMenus();
 
     // Where the work item left is kept, and its tabs, for when it is opened again.
@@ -3874,7 +3894,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     // The list's keyboard place follows back to the work item shown, as after a refused select of the shown one's dropdown.
     listFocus = shown === null ? null : `item:${shown}`;
-    pendingRowControl = null;
+    rowControl.take();
     history.replaceState(history.state, '', shown === null ? '#' : `#w=${shown}`);
 
     if (isPhone() || shown === null) {
@@ -3885,8 +3905,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** After a select's answer has changed the selection: a refusal says why, under the work item's placeholder or in the toast. */
   const answeredSelect = (asked: number, outcome: Answered, error: string): void => {
-    if (outcome !== 'taken' && hostSelection?.item === asked) hostSelection = null;
-    if (outcome !== 'taken' && pendingRowControl?.key === `item:${asked}`) pendingRowControl = null;
+    if (outcome !== 'taken' && hostSelection.waiting()?.item === asked) hostSelection.drop();
+    if (outcome !== 'taken' && rowControl.waitsFor(`item:${asked}`)) rowControl.take();
 
     if (outcome === 'failed') {
       draw();
@@ -3895,7 +3915,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       const shown = wanted();
 
       listFocus = shown === null ? null : `item:${shown}`;
-      pendingRowControl = null;
+      rowControl.take();
       if (view.rowMenu === `item:${asked}`) closeMenus();
       // A phone's list keeps its own address.
       history.replaceState(history.state, '', isPhone() && view.list ? LIST_HASH : shown === null ? '#' : `#w=${shown}`);
@@ -3976,11 +3996,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    routing = route;
+    routing.wait(route);
 
     if (cause === 'start') {
       selection.start(route.w);
-    } else if (route.w === wanted() && state.scope?.workItemId === route.w && openedItem === route.w && openingShown() === null) {
+    } else if (route.w === wanted() && state.scope?.workItemId === route.w && opened.item() === route.w && openingShown() === null) {
       routeTab();
       draw();
     } else {
@@ -3993,9 +4013,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    * choice and the page shows the Chat tab, as every opening does there (PRD R109).
    */
   const routeTab = (): void => {
-    const route = routing;
-
-    routing = null;
+    const route = routing.take();
 
     if (route === null || route.w !== state.scope?.workItemId) {
       return;
@@ -4060,7 +4078,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // A swipe right over a phone's conversation goes back, while no menu, sheet or Settings lies over it.
   const stopSwipe = swipeBack({
     root,
-    host: root.querySelector<HTMLElement>('.main')!,
+    host: shell.main,
     under: drawer,
     enabled: () => isPhone() && !root.classList.contains('listing') && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .sheet-backdrop, .settings-backdrop') === null,
     back,
@@ -4286,7 +4304,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       run();
       return;
     }
-    pendingRowControl = { key, run };
+    rowControl.wait(key, run);
     void select(row.workItemId, false, null, !opens);
   };
   /** Opens the open work item's History tab, selects it and gives it the focus. */
@@ -4482,8 +4500,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
   }, { signal: listening.signal });
   root.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && pendingRowControl !== null) {
-      pendingRowControl = null;
+    if (event.key === 'Escape' && rowControl.take() !== null) {
       event.preventDefault();
       return;
     }
@@ -4672,7 +4689,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
           closeMenus();
 
           // A row's menu runs this once its work item's scope comes; its `hello` then puts its kept tabs back, so History opens after that.
-          if (state.scope?.workItemId != null && state.scope.workItemId !== openedItem) {
+          if (state.scope?.workItemId != null && state.scope.workItemId !== opened.item()) {
             historyOnHello = state.scope.workItemId;
             draw();
           } else {
@@ -5847,11 +5864,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       return new Promise((resolve) => runtime.sendMessage!(extensionId, message, (answer) => resolve(runtime.lastError === undefined ? (answer ?? null) : null)));
     });
-  let hostSelection: { item: number; url: string | null } | null = null;
   const applyHostSelection = (): void => {
-    const request = hostSelection;
+    const request = hostSelection.waiting();
     if (request === null || !iframe.ready || state.scope?.workItemId !== request.item || wanted() !== request.item) return;
-    hostSelection = null;
+    hostSelection.drop();
     iframe.follow(selectedRow(state));
     if (request.url !== null) openBrowserLink(request.url);
     else { chooseTab('browser'); draw(); }
@@ -5876,7 +5892,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     if (event.data?.type === 'switchboard-iframe-select') {
       const { workItemId, url } = event.data;
       if (!Number.isSafeInteger(workItemId) || workItemId <= 0 || !(url === null || typeof url === 'string' && frameUrl(url))) return;
-      hostSelection = { item: workItemId, url };
+      hostSelection.wait(workItemId, url);
       if (state.scope?.workItemId !== workItemId || wanted() !== workItemId) void select(workItemId);
       applyHostSelection();
     }
@@ -5947,7 +5963,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   browserResize?.observe(detailBody);
   browserResize?.observe(panel);
   // A toast replaced in place changes only its text, which the layers' observer below does not see, so its size is watched for the overlap.
-  browserResize?.observe(toastHost);
+  browserResize?.observe(shell.toast);
   // A layer can open or close without a redraw, as the composer's list does, so the page's changes are watched too, once a turn at most.
   let layersQueued = false;
   const layers = typeof MutationObserver === 'function' ? new MutationObserver(() => {
@@ -6107,12 +6123,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         else iframe.configure(state.iframeBrowser === true);
         if (iframeAtLoad === true && state.iframeBrowser !== true && window.parent !== window) window.parent.postMessage({ type: 'switchboard-iframe-disabled' }, `chrome-extension://${IFRAME_EXTENSION_ID}`);
       }
-      if (state.key !== keyBefore) pendingRowControl = null;
-      const pending = pendingRowControl;
-      if (pending !== null && state.scope?.workItemId === wanted() && pending.key === `item:${wanted()}`) {
-        pendingRowControl = null;
+      if (state.key !== keyBefore) rowControl.take();
+      const waitingRow = `item:${wanted()}`;
+      if (state.scope?.workItemId === wanted() && rowControl.waitsFor(waitingRow)) {
+        const run = rowControl.take()!;
         queueMicrotask(() => {
-          if (state.scope?.workItemId === wanted() && pending.key === `item:${wanted()}`) pending.run();
+          if (state.scope?.workItemId === wanted() && waitingRow === `item:${wanted()}`) run();
         });
       }
 
@@ -6265,49 +6281,20 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         view.tab = view.tab === 'artifacts' ? 'conversation' : view.tab;
       }
 
-      // A work item opened anew, or the pane's state known before the operator chose a tab on it: its opening tabs (`openTabs`).
-      const opened = state.scope?.workItemId ?? null;
+      const shownItem = state.scope?.workItemId ?? null;
 
-      // The hub sends `scope` before the `hello` that carries the work item's tabs and artifacts, so a work item opens on its `hello`.
-      if (type === 'hello' && opened !== openedItem) {
-        // The work item left takes its kept places when it is opened again.
-        if (openedItem !== null && openedItem !== opened) {
-          for (const key of placedConversations) {
-            if (key.startsWith(`${openedItem} `)) {
-              placedConversations.delete(key);
-            }
-          }
-        }
-
-        openedItem = opened;
-        tabChosen = false;
-        // Closed until asked for, or until its kept tabs open it (`restoreTabs`).
-        historyFor = null;
-        openTabs();
-
-        if (type === 'hello') {
-          tabSets = readTabSets() ?? tabSets;
-        }
-
-        const kept = type === 'hello' && opened !== null ? tabSets[tabSetKey(opened)] : undefined;
-
-        if (kept !== undefined) {
-          restoringTabs = true;
-
-          try {
-            restoreTabs(kept);
-          } finally {
-            restoringTabs = false;
-          }
-        }
+      // The hub sends `scope` before the `hello` that carries the work item's tabs and artifacts, so a work item opens on its `hello`, which
+      // puts out its opening tabs (`openTabs`) when it differs from the one opened last.
+      if (type === 'hello') {
+        opened.open(shownItem);
       }
 
       // The route's tab, once its work item has come with its kept tabs (`applyRoute`); another work item that came first drops it.
-      if (type === 'hello' && routing !== null && opened !== null) {
-        if (opened === routing.w) {
+      if (type === 'hello' && routing.waiting() !== null && shownItem !== null) {
+        if (shownItem === routing.waiting()) {
           routeTab();
         } else {
-          routing = null;
+          routing.take();
         }
       }
 
@@ -6317,7 +6304,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
         historyOnHello = null;
 
-        if (asked === opened) {
+        if (asked === shownItem) {
           queueMicrotask(() => state.scope?.workItemId === asked && openHistory());
         }
       }
