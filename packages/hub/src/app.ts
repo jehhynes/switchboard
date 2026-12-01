@@ -6,7 +6,7 @@ import { dirname, join, posix, win32 } from 'node:path';
 import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
 import { hostKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, Store, switchboardHome, ticketRoot } from '@switchboard/core';
-import { CODEX_PERMISSION_MODES, PERMISSION_MODES, PROVIDERS, resumesHeld, settingsWarnings, TEMPLATE_VARIABLES } from '@switchboard/core';
+import { CODEX_PERMISSION_MODES, PERMISSION_MODES, PROVIDERS, resumesHeld, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import type { FlowEvent, SourceSettings, ViewSettings } from '@switchboard/core';
 import { linksIn } from '@switchboard/core/linkKinds';
 import { Activity } from './activity.js';
@@ -19,6 +19,8 @@ import { checkSettings, filePluginPaths, loadConfig, noKind, pluginPaths, readCo
 import { PluginRegistry } from './plugins.js';
 import type { Config } from './config.js';
 import type { HubApp } from './serve.js';
+import { handleRoute } from './server.js';
+import type { RouteHandler } from './server.js';
 import { Runtime } from './runtime.js';
 import type { ReportBody, RuntimeDeps } from './runtime.js';
 import { ConversationService, claudePaths } from './conversation.js';
@@ -202,7 +204,7 @@ export interface AppOptions {
 }
 
 /** Opens the store, loads configuration, and runs the core for the hub process. */
-export async function createHubApp(options: AppOptions): Promise<HubApp & { runtime: Runtime }> {
+export async function createHubApp(options: AppOptions): Promise<HubApp & { runtime: Runtime; routes: readonly RouteHandler[] }> {
   const home = switchboardHome(options.home);
   const configDir = options.configDir ?? home;
 
@@ -800,9 +802,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   conversation.start();
 
   // The Settings editor's routes (PRD R54), which the web page posts as page commands (architecture.md § Settings).
-  const settingsRoutes = {
-    // settings.json with its version, and what the editor offers.
-    read: async () => ({
+  const routes = [
+    handleRoute(SETTINGS_READ, async () => ({
       status: 200,
       body: {
         settings: readConfigFile(configDir),
@@ -817,34 +818,25 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         inUse: openPlaybooks(runtime),
         enabled: Object.fromEntries(Object.keys(config.settings.sources).map((name) => [name, runtime.enabledSources().has(name)])),
       },
+    })),
+    handleRoute(SETTINGS_CHECK, async ({ settings }) => {
+      const draft = await plugins.resolve(pluginPaths(settings) ?? []);
+
+      return { status: 200, body: { errors: checkSettings(settings, runtime.enabledSources(), store.homeRepos(), draft), warnings: settingsWarnings(settings) } };
     }),
-    check: async (body: unknown) =>
-      isRecord(body) && 'settings' in body
-        ? await (async () => {
-            const draft = await plugins.resolve(pluginPaths(body['settings']) ?? []);
-
-            return { status: 200, body: { errors: checkSettings(body['settings'], runtime.enabledSources(), store.homeRepos(), draft), warnings: settingsWarnings(body['settings']) } };
-          })()
-        : { status: 400, body: { error: 'Expected {settings}.' } },
-    save: async (body: unknown) => {
-      const version = isRecord(body) ? body['version'] : undefined;
-
-      if (!isRecord(body) || !('value' in body) || !(version === null || typeof version === 'string')) {
-        return { status: 400, body: { error: 'Expected {value, version}.' } };
-      }
-
-      const moved = movedFrom(body['configDir']);
+    handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read }) => {
+      const moved = movedFrom(read);
 
       if (moved !== null) {
         return { status: 409, body: { errors: [moved] } };
       }
 
-      const draft = await plugins.resolve(pluginPaths(body['value']) ?? []);
-      const result = saveSettings(configDir, body['value'], version, runtime.enabledSources(), store.homeRepos(), draft);
+      const draft = await plugins.resolve(pluginPaths(value) ?? []);
+      const result = saveSettings(configDir, value, version, runtime.enabledSources(), store.homeRepos(), draft);
 
       return result.errors.length === 0 ? { status: 200, body: { saved: true, version: result.version } } : { status: 409, body: { errors: result.errors } };
-    },
-  };
+    }),
+  ];
 
   // A voice process an earlier build left running could still hold the microphone; the hub no longer runs one.
   void stopLegacyVoice(home, deps.log).catch((error: unknown) => deps.log(`voice: the earlier build's voice process was not stopped: ${String(error)}`, 'warn'));
@@ -869,6 +861,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
   return {
     runtime,
+    routes,
     post: {
       '/report': async (body) => {
         const report = parseReport(body);
@@ -1034,10 +1027,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       '/v1/conversation/page-tabs': async (body) => (isRecord(body) ? conversation.pageTabs(body) : { status: 400, body: { error: 'Expected {window, workItemId, tab?, close?, reopen?, openOn?}.' } }),
       '/v1/conversation/page-source': async (body) => (isRecord(body) ? conversation.pageSource(body) : { status: 400, body: { error: 'Expected {window, name, enabled}.' } }),
       '/v1/conversation/page-focus': async (body) => (isRecord(body) ? conversation.pageFocus(body) : { status: 400, body: { error: 'Expected {window, focused}.' } }),
-      // The web page's Settings (architecture.md § Web page).
-      '/v1/conversation/page-settings-read': settingsRoutes.read,
-      '/v1/conversation/page-settings-check': settingsRoutes.check,
-      '/v1/conversation/page-settings-save': settingsRoutes.save,
       // Collapse details, from this computer's page's view options menu.
     },
     windowClosed: (key) => {

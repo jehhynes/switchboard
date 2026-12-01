@@ -897,7 +897,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // The open dialogs: the page under the top one inert, the focus kept in it and given back to its opener (layers.ts).
   const modals = modalLayers(root);
   const settingsPane = settings(settingsHost, {
-    post: (name, body) => post(name, body),
+    post: (name, body, options) => post(name, body, false, options),
     closed: () => root.querySelector<HTMLElement>('.more-actions')?.focus(),
     layered: () => modals.sync(),
   });

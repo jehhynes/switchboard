@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 import { pipeline } from 'node:stream';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core';
-import type { Card, HubIdentity } from '@switchboard/core';
+import type { Card, HubIdentity, Route } from '@switchboard/core';
 import { Paused } from './activity.js';
 import { handleSnooze, handleUnsnooze } from './browserSnooze.js';
 import type { SnoozeByUrl, UnsnoozeByUrl } from './browserSnooze.js';
@@ -29,6 +29,25 @@ export interface Reply {
   body: unknown;
 }
 
+/** A declared route with the hub's handler for its parsed input (architecture.md § Web page). */
+export interface RouteHandler {
+  route: Route<unknown, unknown>;
+  /** Parses a body the router let through as the route's input, refusing a malformed one with 400 and the schema's reason, and answers it. */
+  answer(body: unknown): Promise<Reply>;
+}
+
+/** Joins a declaration to the hub's handler, which runs only on input the declaration parsed. */
+export function handleRoute<I, O>(route: Route<I, O>, handle: (input: I) => Promise<Reply>): RouteHandler {
+  return {
+    route,
+    answer: async (body) => {
+      const input = route.input.parse(body);
+
+      return 'error' in input ? { status: 400, body: { error: input.error } } : handle(input.value);
+    },
+  };
+}
+
 export interface HubServerOptions {
   identity: HubIdentity;
   onShutdown(): void;
@@ -37,6 +56,8 @@ export interface HubServerOptions {
   onRestart?(): Reply;
   /** Handlers for authorized `POST` paths, given the parsed JSON body. */
   post?: Record<string, (body: unknown) => Promise<Reply>>;
+  /** The declared page commands, each answered only once the caller passes its access and owns the page key it names. */
+  routes?: readonly RouteHandler[];
   /** A page's conversation stream closed, so its page key dies. */
   windowClosed?: (key: string) => void;
   /** Opens a page's conversation stream for its page key, writing each SSE frame; null for a key no page holds. */
@@ -125,14 +146,15 @@ const GZIP_MIN_BYTES = 1024;
  * `held-list`, `held-stop` and `held-open` share the holder routes after the page's origin and key checks.
  * The hub itself answers `page-pair`, `page-devices` and `page-device-revoke` (architecture.md § Remote access).
  */
-export const PAGE_COMMANDS = new Set(['held-list', 'held-stop', 'held-open', 'page-new-session', 'viewed', 'send', 'card-draft', 'card-dismiss', 'history', 'seen', 'select', 'states', 'commands', 'context-details', 'answer', 'page-focus', 'row-action', 'row-paste', 'row-open', 'row-command', 'row-move', 'pool-action', 'resume', 'prompt', 'prompt-key', 'providers', 'page-conversation', 'console-input', 'page-source', 'page-tabs', 'page-search', 'page-poll', 'page-history', 'page-holder-restart', 'page-notice-dismiss', 'page-adhoc', 'page-folders', 'page-pair', 'page-devices', 'page-device-revoke', 'page-settings-read', 'page-settings-check', 'page-settings-save', 'page-trace']);
+export const PAGE_COMMANDS = new Set(['held-list', 'held-stop', 'held-open', 'page-new-session', 'viewed', 'send', 'card-draft', 'card-dismiss', 'history', 'seen', 'select', 'states', 'commands', 'context-details', 'answer', 'page-focus', 'row-action', 'row-paste', 'row-open', 'row-command', 'row-move', 'pool-action', 'resume', 'prompt', 'prompt-key', 'providers', 'page-conversation', 'console-input', 'page-source', 'page-tabs', 'page-search', 'page-poll', 'page-history', 'page-holder-restart', 'page-notice-dismiss', 'page-adhoc', 'page-folders', 'page-pair', 'page-devices', 'page-device-revoke', 'page-trace']);
 
 /**
  * The page commands a device that reaches the page through a remote host may not post (architecture.md § Remote access): pairing and the device
  * list, so a paired device cannot pair others or sign this computer out;
- * opening a held session's terminal app, a link in the browser or VS Code on this computer, and restarting the terminal holder; and Settings' and Collapse details, which change settings.json, which the operator keeps to this computer.
+ * opening a held session's terminal app, a link in the browser or VS Code on this computer, and restarting the terminal holder. A declared
+ * route says so in its access instead, as Settings' do.
  */
-export const LOCAL_PAGE_COMMANDS = new Set(['held-open', 'page-pair', 'page-devices', 'page-device-revoke', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']);
+export const LOCAL_PAGE_COMMANDS = new Set(['held-open', 'page-pair', 'page-devices', 'page-device-revoke', 'row-open', 'row-command', 'page-holder-restart']);
 
 /**
  * The page commands told whether they came through a remote host (`remote` in the body, which the server sets over any the page sent), since
@@ -350,6 +372,16 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
 
   // The sign-in each open page key's stream opened with, so a page route names a key of its own sign-in (architecture.md § Remote access).
   const pageKeySessions = new Map<string, string | null>();
+  // The declared page commands by path.
+  const routes = new Map<string, RouteHandler>();
+
+  for (const handler of options.routes ?? []) {
+    if (routes.has(handler.route.path)) {
+      throw new Error(`${handler.route.path} is declared twice.`);
+    }
+
+    routes.set(handler.route.path, handler);
+  }
 
   /** Ends the open page streams of one sign-in, by its stored key, or of every sign-in. */
   const endPages = (session?: string): void => {
@@ -769,7 +801,8 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
     // A picture or PDF of the selected conversation's worktree, under the Changes routes' checks, never the local file routes' (architecture.md § Web page).
     // A change route's key must be held by an open page stream of the same sign-in and from the same place, as a local file route's must, so
     // one device never reads the worktree another device's page has open.
-    const ownKey = (): boolean => pageKeyOrigins.get(window) === originOf(origin) && pageKeySessions.get(window) === page.access.sessionOf(request.headers.cookie);
+    const owns = (key: string): boolean => pageKeyOrigins.get(key) === originOf(origin) && pageKeySessions.get(key) === page.access.sessionOf(request.headers.cookie);
+    const ownKey = (): boolean => owns(window);
 
     if (request.method === 'GET' && path === '/v1/conversation/file-raw') {
       if (page.changesRaw === undefined || !page.isPage(window) || !ownKey()) {
@@ -906,6 +939,41 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
           logResult('request error', size);
           response.destroy();
         });
+      }
+
+      return true;
+    }
+
+    // A declared page command: checked against its access and the page key's owner before its body is parsed and its handler runs.
+    const declared = routes.get(path);
+
+    if (declared !== undefined) {
+      if (request.method !== declared.route.method) {
+        json(response, 404, { error: 'not found' });
+      } else if (request.headers.origin !== origin.origin) {
+        json(response, 403, { error: 'The page posts only from its own origin.' });
+      } else if (remote && declared.route.access.localOnly) {
+        json(response, 403, { error: 'Do this from the page on the computer that runs Switchboard.' });
+      } else {
+        readJson(request).then(
+          (body) => {
+            const key = (body as { window?: unknown } | null)?.window;
+
+            if (!stillAllowed()) {
+              json(response, 403, { error: 'Remote access no longer allows this device.' });
+            } else if (typeof key !== 'string' || !page.isPage(key)) {
+              json(response, 403, { error: PAGE_GONE });
+            } else if (!owns(key)) {
+              json(response, 403, { error: OTHER_SIGN_IN });
+            } else {
+              declared.answer(body).then(
+                (reply) => json(response, reply.status, reply.body),
+                (error: unknown) => failed(response, error),
+              );
+            }
+          },
+          (error: Error) => json(response, 400, { error: error.message }),
+        );
       }
 
       return true;

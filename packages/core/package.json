@@ -67,6 +67,16 @@
       "source": "./src/schema.ts",
       "types": "./dist/schema.d.ts",
       "default": "./dist/schema.js"
+    },
+    "./route": {
+      "source": "./src/route.ts",
+      "types": "./dist/route.d.ts",
+      "default": "./dist/route.js"
+    },
+    "./settingsRoutes": {
+      "source": "./src/settingsRoutes.ts",
+      "types": "./dist/settingsRoutes.d.ts",
+      "default": "./dist/settingsRoutes.js"
     }
   },
   "scripts": {

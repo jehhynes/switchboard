@@ -1,0 +1,53 @@
+import { describe, expect, it, vi } from 'vitest';
+import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@switchboard/core/settingsRoutes';
+import { call } from '../src/call.js';
+import type { Post, Posted } from '../src/call.js';
+import { FAILURE_TEXT } from '../src/request.js';
+
+/** A post that records what it was given and answers `answer`. */
+function posting(answer: Posted) {
+  const sent: Array<{ name: string; body: Record<string, unknown>; timeout: number }> = [];
+  const post: Post = async (name, body, options) => {
+    sent.push({ name, body, timeout: options.timeout });
+    return answer;
+  };
+
+  return { post, sent };
+}
+
+describe('the typed client', () => {
+  it("posts a route's input under its command name with its deadline and answers the parsed value", async () => {
+    const { post, sent } = posting({ status: 200, body: { errors: ['sessions.concurrency: too high', 3], warnings: ['voice is retired'] } });
+
+    expect(await call(post, SETTINGS_CHECK, { settings: { sessions: {} } })).toEqual({ value: { errors: ['sessions.concurrency: too high', '3'], warnings: ['voice is retired'] } });
+    expect(sent).toEqual([{ name: 'page-settings-check', body: { settings: { sessions: {} } }, timeout: SETTINGS_CHECK.timeoutMs }]);
+    expect(SETTINGS_CHECK.timeoutMs).toBeGreaterThan(0);
+  });
+
+  it("passes a refusal through with the hub's reasons", async () => {
+    const refusal = { status: 409, body: { errors: ['settings.json changed on disk after the editor read it.'] } };
+
+    expect(await call(posting(refusal).post, SETTINGS_SAVE, { value: {}, version: 'v1', configDir: 'C:/c' })).toEqual({ failed: refusal });
+  });
+
+  it('turns a 200 answer the declaration does not read into a failure, never a value', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const bad = { failed: { status: 200, body: { error: FAILURE_TEXT.bad } } };
+    const save = { value: {}, version: 'v1' };
+
+    expect(await call(posting({ status: 200, body: { saved: true } }).post, SETTINGS_SAVE, save)).toEqual(bad);
+    expect(await call(posting({ status: 200, body: { saved: false, version: 'v2' } }).post, SETTINGS_SAVE, save)).toEqual(bad);
+    expect(await call(posting({ status: 200, body: { errors: 'none' } }).post, SETTINGS_CHECK, { settings: {} })).toEqual(bad);
+    expect(await call(posting({ status: 200, body: {} }).post, SETTINGS_READ, {})).toEqual(bad);
+    expect(await call(posting({ status: 200, body: { settings: { version: 'v1' }, configDir: 'C:/c' } }).post, SETTINGS_READ, {})).toEqual(bad);
+    expect(warn).toHaveBeenCalledWith('Switchboard: /v1/conversation/page-settings-save answered in another form: Expected {saved, version}.');
+    warn.mockRestore();
+  });
+
+  it("reads Settings' configuration leniently, as the editor did before", async () => {
+    const answer = await call(posting({ status: 200, body: { settings: { path: 'C:/c/settings.json', version: 'v1', value: { sessions: {} }, error: null }, providers: ['claude', 7], configDir: 'C:/c' } }).post, SETTINGS_READ, {});
+
+    expect(answer).toMatchObject({ value: { settings: { path: 'C:/c/settings.json', version: 'v1', value: { sessions: {} }, error: null }, providers: ['claude', ''], permissionModes: [], inUse: {}, configDir: 'C:/c' } });
+  });
+});

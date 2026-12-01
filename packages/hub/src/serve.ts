@@ -16,11 +16,13 @@ import { clearHandover, HubRestart, installedBuild, pendingHandover, RESTART_CHE
 import type { Successor } from './restart.js';
 import { listenHub } from './server.js';
 import { clearStopped, writeStopped } from './supervise.js';
-import type { PageRoutes, Reply } from './server.js';
+import type { PageRoutes, Reply, RouteHandler } from './server.js';
 
 /** What the hub serves beyond its lifecycle: requests, the web page, and the sessions that keep it running. */
 export interface HubApp {
   post: Record<string, (body: unknown) => Promise<Reply>>;
+  /** The declared page commands with their handlers. */
+  routes?: readonly RouteHandler[];
   /** A page's conversation stream closed, so its page key dies. */
   windowClosed?(key: string): void;
   /** Opens a page's conversation stream; null for a key no page holds. */
@@ -216,6 +218,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
       ? {}
       : {
           post: app.post,
+          ...(app.routes === undefined ? {} : { routes: app.routes }),
           ...(app.windowClosed === undefined ? {} : { windowClosed: (key: string) => app.windowClosed!(key) }),
           ...(app.conversation === undefined ? {} : { conversation: (key: string, write: (frame: string) => void) => app.conversation!(key, write) }),
           ...(app.page === undefined ? {} : { page: app.page }),

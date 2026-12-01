@@ -16,7 +16,7 @@ import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticke
 import { tempHome, until } from './helpers.js';
 import type { HubApp } from '../src/serve.js';
 import type { RuntimeDeps } from '../src/runtime.js';
-import { toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
+import { routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
 
 /** The needs-you alerts the hub shows as system notifications; no test shows a real one. */
 const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
@@ -389,8 +389,8 @@ describe('createHubApp', () => {
     // One line for the settings no longer used, so a start says it once; others keep their own line.
     expect(logs.filter((line) => line.startsWith('settings: '))).toEqual(['settings: settings.json has settings no longer used: dock.openVSCode, dock.openTerminal, dock.openIn, web.chromePane. Remove them.', `settings: settings.json: ${warnings[4]}`]);
     expect((app.runtime.snapshot() as { errors: { settings: string | null } }).errors.settings).toBeNull();
-    expect(await app.post['/v1/conversation/page-settings-check']!({ settings: retired })).toEqual({ status: 200, body: { errors: [], warnings } });
-    expect(await app.post['/v1/conversation/page-settings-check']!({ settings: { sessions: { installHooks: false } } })).toEqual({ status: 200, body: { errors: [], warnings: [] } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: retired })).toEqual({ status: 200, body: { errors: [], warnings } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { sessions: { installHooks: false } } })).toEqual({ status: 200, body: { errors: [], warnings: [] } });
   });
 
   it('has no route for VS Code windows or the dock, which no longer connect: no claim, open, window command, background session, Open in Switchboard, window History, Expand replies, action, source toggle or poll', async () => {
@@ -489,7 +489,7 @@ describe('createHubApp', () => {
     const text = readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8');
     const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
     const states = () => (app.runtime.snapshot() as { sourceStates: unknown }).sourceStates;
-    const enabled = async () => ((await app.post['/v1/conversation/page-settings-read']!({})).body as { enabled: Record<string, boolean> }).enabled;
+    const enabled = async () => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { enabled: Record<string, boolean> }).enabled;
 
     expect(states()).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: false }]);
     expect(await enabled()).toEqual({ zoho: false, adhoc: false });
@@ -524,7 +524,7 @@ describe('createHubApp', () => {
   it('checks an enabled source\'s own keys only while it is on, and refuses an enabled key in settings.json', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support' } } });
     const app = await start();
-    const check = async (settings: unknown) => ((await app.post['/v1/conversation/page-settings-check']!({ settings })).body as { errors: string[] }).errors;
+    const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { errors: string[] }).errors;
 
     expect(await check({ sources: { zoho: { repoRoot: 'D:/support' } } })).toEqual([]);
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
@@ -544,7 +544,7 @@ describe('createHubApp', () => {
     writeFileSync(join(plugins, 'desk.mjs'), module('desk'));
     writeSettings({ plugins: ['~/plugins/forum.mjs'], sessions: { installHooks: false }, sources: { forum: { userId: '1' } } });
     const app = await start();
-    const read = (await app.post['/v1/conversation/page-settings-read']!({})).body as { sourceKinds: string[]; sourceLabels: Record<string, string>; sourceFields: Record<string, unknown> };
+    const read = (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[]; sourceLabels: Record<string, string>; sourceFields: Record<string, unknown> };
 
     expect(read.sourceKinds).toEqual(['github', 'zoho', 'forum']);
     expect(read.sourceLabels['forum']).toBe('Forum forum');
@@ -559,7 +559,7 @@ describe('createHubApp', () => {
     await until(() => ((app.runtime.snapshot() as { pool: { ticket: { title: string } }[] }).pool.find((entry) => entry.ticket.title === 'Topic 7') ?? null));
     expect((app.runtime.snapshot() as { pool: { ticket: { source: string; pool: boolean } }[] }).pool[0]!.ticket).toMatchObject({ source: 'forum', pool: true });
 
-    const check = async (settings: unknown) => ((await app.post['/v1/conversation/page-settings-check']!({ settings })).body as { errors: string[] }).errors;
+    const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { errors: string[] }).errors;
 
     expect(await check({ plugins: ['~/plugins/forum.mjs', '~/plugins/desk.mjs'], sources: { forum: { userId: '1' }, desk: {} } })).toEqual([]);
     expect(await check({ plugins: ['~/plugins/forum.mjs', '~/plugins/desk.mjs'], sources: { forum: {} } })).toEqual(['sources.forum.userId must be set.']);
@@ -568,7 +568,7 @@ describe('createHubApp', () => {
       expect.stringMatching(/^sources\.forum: Switchboard has no source kind forum\. plugins: ~\/plugins\/gone\.mjs: /),
     ]);
     // The draft's plugins are not put in force by a check.
-    expect(((await app.post['/v1/conversation/page-settings-read']!({})).body as { sourceKinds: string[] }).sourceKinds).toEqual(['github', 'zoho', 'forum']);
+    expect(((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[] }).sourceKinds).toEqual(['github', 'zoho', 'forum']);
   });
 
   it("gives a source plugin the hub's link finder, which finds only links of a known kind (PRD R61)", async () => {

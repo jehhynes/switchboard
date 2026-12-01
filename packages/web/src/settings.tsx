@@ -1,19 +1,23 @@
 // The web page's Settings (architecture.md § Web page, PRD R54): a dialog over the whole page, drawn with Preact, posting the
 // hub's config routes as page commands. Its state, fields and pages are in settingsModel.ts.
 import type { VNode } from 'preact';
+import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@switchboard/core/settingsRoutes';
+import type { SettingsSaved } from '@switchboard/core/settingsRoutes';
+import { call } from './call.js';
+import type { Called } from './call.js';
 import { mount } from './island.js';
 import { ModalFrame } from './sheetFrame.js';
 import { isPhone } from './layout.js';
 import { copyAddress, PairAddress, QrCode, usedText } from './listHeader.js';
 import type { Device, Pairing } from './listHeader.js';
-import { applyPlaybookCell, configFolderHelp, applyPlaybookField, bar, clone, COMMON_SOURCE_KEYS, EditorState, emptyNewPlaybook, getAt, HOME, nav, navEntry, navPathTo, newPlaybookName, pageSections, pageView, parseConfig, playbookEntry, readField, readPlaybook, samePlaybook, setAt, sourceKind } from './settingsModel.js';
+import { applyPlaybookCell, configFolderHelp, applyPlaybookField, bar, clone, COMMON_SOURCE_KEYS, EditorState, emptyNewPlaybook, getAt, HOME, nav, navEntry, navPathTo, newPlaybookName, pageSections, pageView, playbookEntry, readField, readPlaybook, samePlaybook, setAt, sourceKind } from './settingsModel.js';
 import type { Field, FieldView, Json, JsonObject, NavEntry, NewNameView, PageButton, PageView, PlaybookFields, PlaybookTable, SectionView } from './settingsModel.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
 
 export interface SettingsDeps {
-  /** Posts a page command with the page key, as the page's other commands do. */
-  post(name: string, body: Record<string, unknown>): Promise<Answer>;
+  /** Posts a page command with the page key, as the page's other commands do, giving up after `timeout` when given. */
+  post(name: string, body: Record<string, unknown>, options?: { timeout: number }): Promise<Answer>;
   /** Called once Settings closes, so the page can take the focus back. */
   closed?(): void;
   /** Called once Settings or its question is drawn or removed, so the page makes what lies under the top dialog inert (layers.ts). */
@@ -194,14 +198,14 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     }
 
     const mine = ++seq;
-    const answer = await deps.post('page-settings-check', { settings: clone(value) });
+    const answer = await call(deps.post, SETTINGS_CHECK, { settings: clone(value) });
 
-    if (mine !== seq || state !== current || answer.status !== 200 || !Array.isArray(answer.body['errors'])) {
+    if (mine !== seq || state !== current || 'failed' in answer) {
       return;
     }
 
-    current.errors = (answer.body['errors'] as unknown[]).map(String);
-    current.warnings = Array.isArray(answer.body['warnings']) ? (answer.body['warnings'] as unknown[]).map(String) : [];
+    current.errors = answer.value.errors;
+    current.warnings = answer.value.warnings;
     checkedEdits = covered;
     draw();
   };
@@ -217,22 +221,22 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
   /** Reads settings.json, as when Settings opens, Discard is pressed, or the page comes back into view. */
   const load = async (): Promise<void> => {
     const mine = ++loads;
-    const answer = await deps.post('page-settings-read', {});
+    const answer = await call(deps.post, SETTINGS_READ, {});
 
     // A later read already answered.
     if (mine !== loads) {
       return;
     }
 
-    if (answer.status !== 200) {
-      view.error = String(answer.body['error'] ?? 'Switchboard did not answer.');
+    if ('failed' in answer) {
+      view.error = String(answer.failed.body['error'] ?? 'Switchboard did not answer.');
       draw();
       return;
     }
 
     view.error = null;
 
-    const config = parseConfig(answer.body);
+    const config = answer.value;
     const shown = state?.signature();
 
     if (state === null) {
@@ -459,8 +463,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
       return;
     }
 
-    const answer = await deps.post('page-settings-read', {});
-    const inUse = answer.status === 200 ? parseConfig(answer.body).inUse : current.config.inUse;
+    const answer = await call(deps.post, SETTINGS_READ, {});
+    const inUse = 'value' in answer ? answer.value.inUse : current.config.inUse;
     const count = inUse[name] ?? 0;
     const removed = 'Save removes it from settings.json.';
 
@@ -552,10 +556,10 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     current.saving = true;
     draw();
 
-    let answer: Answer;
+    let answer: Called<SettingsSaved>;
 
     try {
-      answer = await deps.post('page-settings-save', { value: sent, version: current.draftVersion, configDir: current.config.configDir });
+      answer = await call(deps.post, SETTINGS_SAVE, { value: sent, version: current.draftVersion, configDir: current.config.configDir });
     } finally {
       current.saving = false;
     }
@@ -564,7 +568,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     if (reloadDue) {
       reloadDue = false;
 
-      if (answer.status !== 200) {
+      if ('failed' in answer) {
         void load();
       }
     }
@@ -573,20 +577,17 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
       return false;
     }
 
-    if (answer.status !== 200) {
-      current.barErrors = Array.isArray(answer.body['errors']) ? (answer.body['errors'] as unknown[]).map(String) : [String(answer.body['error'] ?? 'Switchboard did not answer.')];
+    if ('failed' in answer) {
+      const { body } = answer.failed;
+
+      current.barErrors = Array.isArray(body['errors']) ? (body['errors'] as unknown[]).map(String) : [String(body['error'] ?? 'Switchboard did not answer.')];
       draw();
       return false;
     }
 
     current.barErrors = [];
-
-    if (typeof answer.body['version'] === 'string') {
-      // Until the read answers, the file is taken to hold what was sent at the version written, so an edit made meanwhile builds on it.
-      current.wrote(sent, answer.body['version']);
-    } else if (JSON.stringify(current.draft) === JSON.stringify(sent)) {
-      current.dropDraft();
-    }
+    // Until the read answers, the file is taken to hold what was sent at the version written, so an edit made meanwhile builds on it.
+    current.wrote(sent, answer.value.version);
 
     draw();
     await load();

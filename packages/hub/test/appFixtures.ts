@@ -10,6 +10,7 @@ import { windowOf, windowsDir } from '../src/dock.js';
 import { loadConfig } from '../src/config.js';
 import { postToHub } from '../src/client.js';
 import { listenHub } from '../src/server.js';
+import type { RouteHandler } from '../src/server.js';
 import type { Snapshot } from '../src/snapshot.js';
 import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../src/report.js';
 import { tempHome, until } from './helpers.js';
@@ -17,6 +18,8 @@ import type { HubApp } from '../src/serve.js';
 import type { RuntimeDeps } from '../src/runtime.js';
 
 /** A page's source icon, which turns a source on or off as the list header posts it. */
+/** The hub's answer to a declared route's body, as its router passes the body on once the caller's access and page key check out. */
+export const routeOf = (app: { routes: readonly RouteHandler[] }, path: string) => app.routes.find((one) => one.route.path === path)!.answer;
 export const toggleSource = (app: HubApp, body: Record<string, unknown>) => app.post['/v1/conversation/page-source']!({ window: app.page!.opened(false), ...body });
 
 

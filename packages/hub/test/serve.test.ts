@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { createServer as createHttpServer, request } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
-import { hubRecordPath, parseHubRecord, Store, switchboardHome } from '@switchboard/core';
+import { hubRecordPath, parseHubRecord, SETTINGS_CHECK, Store, switchboardHome } from '@switchboard/core';
 import type { Card } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findHub } from '../src/discover.js';
@@ -13,6 +13,7 @@ import { holdLock, releaseLock } from '../src/lock.js';
 import { PageAccess } from '../src/page.js';
 import { handoverPath, writeHandover } from '../src/restart.js';
 import { serveHub } from '../src/serve.js';
+import { handleRoute } from '../src/server.js';
 import { readStopped } from '../src/supervise.js';
 import type { HubApp, ServeResult, ServeOptions, Served } from '../src/serve.js';
 import { openStream, tempHome, until } from './helpers.js';
@@ -118,6 +119,20 @@ describe('serveHub', () => {
     await hub.stop('test');
 
     expect(events).toEqual(['closed key-1', 'app closed']);
+  });
+
+  it("serves the app's declared routes to its page", async () => {
+    const app = pageApp({ routes: [handleRoute(SETTINGS_CHECK, async ({ settings }) => ({ status: 200, body: { errors: [], warnings: [], settings } }))] });
+    const hub = served(await serve({ app: async () => app, browserPort: null }));
+    const { port, token } = hub.record;
+    const link = new URL(JSON.parse((await call(port, 'POST', '/page/link', token))!.body as string).url);
+    const signIn = await fetch(`http://127.0.0.1:${port}${link.pathname}${link.search}`, { redirect: 'manual' });
+    const cookie = String(signIn.headers.get('set-cookie')).split(';')[0]!;
+    const stream = await openStream(port, '/v1/conversation/events?page=1', { Cookie: cookie });
+    const answer = await fetch(`http://127.0.0.1:${port}${SETTINGS_CHECK.path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${port}`, Cookie: cookie }, body: JSON.stringify({ window: 'key-1', settings: { web: {} } }) });
+
+    expect([answer.status, await answer.json()]).toEqual([200, { errors: [], warnings: [], settings: { web: {} } }]);
+    stream?.close();
   });
 
   it('refuses new requests once stopping and closes the app only after the requests it is answering', async () => {

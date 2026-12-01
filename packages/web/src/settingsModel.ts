@@ -1,8 +1,9 @@
 // The web page's Settings (architecture.md § Web page, PRD R54): its state, fields and pages, ported from the retired dock's Settings window.
+import { clone, parseConfig } from '@switchboard/core/settingsRoutes';
+import type { EditorConfig, Json, JsonObject } from '@switchboard/core/settingsRoutes';
 
-/** A JSON value as settings.json holds it. */
-export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
-export type JsonObject = { [key: string]: Json };
+export { clone, parseConfig };
+export type { EditorConfig, Json, JsonObject };
 
 export type FieldKind = 'text' | 'integer' | 'number' | 'boolean' | 'select' | 'list' | 'prompt';
 
@@ -47,65 +48,7 @@ export interface Section {
   block?: 'devices' | 'file';
 }
 
-/** settings.json as the hub read it: its value, or null and the error when it is not valid JSON. */
-export interface SettingsFile {
-  path: string;
-  version: string | null;
-  value: Json | undefined;
-  error: string | null;
-}
-
-export interface PluginField {
-  key: string;
-  label: string;
-  type: 'text' | 'integer' | 'boolean' | 'list';
-  help?: string;
-  placeholder?: string;
-  advanced?: boolean;
-}
-
-/** What `page-settings-read` answers. */
-export interface EditorConfig {
-  settings: SettingsFile;
-  permissionModes: readonly string[];
-  codexPermissionModes: readonly string[];
-  providers: readonly string[];
-  templateVariables: readonly string[];
-  sourceKinds: readonly string[];
-  sourceLabels?: Readonly<Record<string, string>>;
-  sourceFields?: Readonly<Record<string, readonly PluginField[]>>;
-  inUse: Readonly<Record<string, number>>;
-  enabled: Readonly<Record<string, boolean>>;
-  configDir: string;
-}
-
-const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map((entry) => (typeof entry === 'string' ? entry : '')) : []);
 const isObject = (value: unknown): value is JsonObject => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
-
-/** Reads the hub's answer. */
-export function parseConfig(body: Record<string, unknown>): EditorConfig {
-  const settings = isObject(body['settings']) ? body['settings'] : {};
-  const record = <T>(value: unknown, read: (entry: unknown) => T): Record<string, T> => (isObject(value) ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, read(entry)])) : {});
-
-  return {
-    settings: { path: text(settings['path']) ?? '', version: text(settings['version']), value: settings['value'] === undefined ? undefined : clone(settings['value']), error: text(settings['error']) },
-    permissionModes: strings(body['permissionModes']),
-    codexPermissionModes: strings(body['codexPermissionModes']),
-    providers: strings(body['providers']),
-    templateVariables: strings(body['templateVariables']),
-    sourceKinds: strings(body['sourceKinds']),
-    sourceLabels: record(body['sourceLabels'], (entry) => typeof entry === 'string' ? entry : ''),
-    sourceFields: record(body['sourceFields'], (entry) => Array.isArray(entry) ? entry.filter((field): field is PluginField => isObject(field) && typeof field['key'] === 'string' && typeof field['label'] === 'string' && ['text', 'integer', 'boolean', 'list'].includes(String(field['type']))) : []),
-    inUse: record(body['inUse'], (entry) => (typeof entry === 'number' ? entry : 0)),
-    enabled: record(body['enabled'], (entry) => entry === true),
-    configDir: text(body['configDir']) ?? '',
-  };
-}
-
-export function clone<T extends Json | undefined>(value: T): T {
-  return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
-}
 
 /** A value's JSON text, `undefined` for an absent one, to compare two values. */
 export const json = (value: Json | undefined): string => (value === undefined ? 'undefined' : JSON.stringify(value));
