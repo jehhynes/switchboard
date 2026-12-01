@@ -5,12 +5,14 @@ import { KILL_DEADLINE_MS, LineReader, MAX_HOST_LINE_BYTES, PROTOCOL, encode, pa
 import type { ClientMessage, HostMessage, SessionEntry, SpawnRequest } from './protocol.js';
 
 export class HolderError extends Error {
-  /** The holder answered the request with an error, so it did nothing; false when the connection failed or the answer did not come in time, and the request may have run. */
   constructor(
     message: string,
+    /** The holder answered the request with an error, so it did nothing; false when the connection failed or the answer did not come in time, and the request may have run. */
     readonly refused = false,
     /** The sessions whose start made the holder refuse a `shutdown`, absent when something else did. */
     readonly starting?: string[],
+    /** The client never sent the request, as on a closed connection or to a holder that does not serve it, so the holder did nothing. */
+    readonly notSent = false,
   ) {
     super(message);
   }
@@ -166,7 +168,7 @@ export class HolderClient {
    */
   async snapshot(session: string, scrollback: number): Promise<{ data: string; cols: number; rows: number; rev: number; keyAt: number | null }> {
     if (!this.welcome.features.includes('snapshot')) {
-      throw new HolderError('The terminal holder does not serve snapshots; it is from an older build.');
+      throw new HolderError('The terminal holder does not serve snapshots; it is from an older build.', false, undefined, true);
     }
 
     const reply = await this.#request({ type: 'snapshot', session, scrollback }, 'snapshot');
@@ -180,7 +182,7 @@ export class HolderClient {
    */
   async write(session: string, data: string, key = false): Promise<{ rev: number }> {
     if (!this.welcome.features.includes('write')) {
-      throw new HolderError('The terminal holder cannot type into sessions; it is from an older build.');
+      throw new HolderError('The terminal holder cannot type into sessions; it is from an older build.', false, undefined, true);
     }
 
     return { rev: (await this.#request({ type: 'write', session, data, ...(key ? { key: true } : {}) }, 'written')).rev };
@@ -192,7 +194,7 @@ export class HolderClient {
    */
   async size(session: string, cols: number, rows: number): Promise<{ rev: number }> {
     if (!this.welcome.features.includes('view')) {
-      throw new HolderError('The terminal holder cannot resize a session for the web page; it is from an older build.', true);
+      throw new HolderError('The terminal holder cannot resize a session for the web page; it is from an older build.', true, undefined, true);
     }
 
     return { rev: (await this.#request({ type: 'size', session, cols, rows }, 'sized')).rev };
@@ -224,11 +226,11 @@ export class HolderClient {
    */
   #request<T extends HostMessage['type']>(request: Request, expected: T, programMs = 0): Promise<Extract<HostMessage, { type: T }>> {
     if (this.#closed !== null) {
-      return Promise.reject(this.#closed);
+      return Promise.reject(new HolderError(this.#closed.message, false, undefined, true));
     }
 
     if (!this.compatible && request.type !== 'list' && request.type !== 'kill' && request.type !== 'shutdown') {
-      return Promise.reject(new HolderError(otherProtocol(this.welcome.protocol)));
+      return Promise.reject(new HolderError(otherProtocol(this.welcome.protocol), false, undefined, true));
     }
 
     const id = this.#nextId++;

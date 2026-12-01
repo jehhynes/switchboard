@@ -523,6 +523,38 @@ describe('sessions', () => {
     await expect(client.list()).rejects.toThrow('The terminal holder closed the connection.');
     current = null;
   });
+
+  it('marks a request the closed connection never sent as not sent, and one in flight at the close as possibly acted on', async () => {
+    const state = await started({ spawnPty: () => new Promise<Pty>(() => undefined) });
+    const client = await HolderClient.connect({ port: state.port, token: TOKEN });
+    const inFlight = client.spawn(spawnRequest('s1')).then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    await until(async () => expect(await client.list()).toHaveLength(1));
+    await state.host.close();
+
+    const sentFailure = (await inFlight) as HolderError;
+    const unsent = (await client.spawn(spawnRequest('s2')).then(
+      () => null,
+      (error: unknown) => error,
+    )) as HolderError;
+
+    expect(sentFailure).toMatchObject({ message: 'The terminal holder closed the connection.', refused: false, notSent: false });
+    expect(unsent).toBeInstanceOf(HolderError);
+    expect(unsent).toMatchObject({ message: 'The terminal holder closed the connection.', refused: false, notSent: true });
+    current = null;
+  });
+
+  it('marks a request to a holder of another protocol as not sent', async () => {
+    const other = await started({ protocol: 2 });
+    const client = await HolderClient.connect({ port: other.port, token: TOKEN });
+
+    await expect(client.spawn(spawnRequest('s1'))).rejects.toMatchObject({ refused: false, notSent: true });
+    await expect(client.list()).resolves.toEqual([]);
+    client.close();
+  });
 });
 
 describe('watch', () => {

@@ -206,6 +206,13 @@ describe('Codex terminals in the holder', () => {
     };
     await expect(t.terminals.ensure('s1')).rejects.toThrow('Session s1 is already held.');
     expect(t.terminals.unended('s1')).toBe(false);
+
+    // A spawn the client never sent started nothing either.
+    holder.spawn = async () => {
+      throw new HolderError('The terminal holder closed the connection.', false, undefined, true);
+    };
+    await expect(t.terminals.ensure('s1')).rejects.toThrow('The terminal holder closed the connection.');
+    expect(t.terminals.unended('s1')).toBe(false);
   });
 
   it('runs an end asked for during a start after it, so the terminal the start made ends', async () => {

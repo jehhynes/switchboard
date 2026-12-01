@@ -547,6 +547,10 @@ describe('CodeModeRunner.start', () => {
       return Promise.reject(new HolderError('The connection to the terminal holder closed.'));
     };
     expect(await runner().start(ACTION)).toEqual({ shortId: NATIVE.slice(0, 8), nativeSessionId: NATIVE, launchId: LAUNCH, pending: 'The terminal holder did not confirm the start: The connection to the terminal holder closed.' });
+
+    // A spawn the client never sent, as on a connection already closed, started nothing.
+    holder.spawn = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, undefined, true));
+    expect(await runner().start(ACTION)).toEqual({ error: 'The terminal holder closed the connection.' });
   });
 
   it('keeps a start unconfirmed when its check throws after the spawn', async () => {

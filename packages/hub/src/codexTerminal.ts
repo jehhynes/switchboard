@@ -145,7 +145,7 @@ export class CodexTerminals {
       await spawned;
       this.#unconfirmed.delete(sessionId);
     } catch (error) {
-      if (error instanceof HolderError && !error.refused) {
+      if (error instanceof HolderError && !error.refused && !error.notSent) {
         this.#unconfirmed.add(sessionId);
         this.deps.log(`session ${sessionId}: the terminal holder did not confirm its Codex terminal's start, so it may run: ${error.message}`, 'warn');
       }

@@ -1877,7 +1877,7 @@ export class Runtime {
     try {
       await holder.size(session, cols, rows);
     } catch (error) {
-      throw error instanceof HolderError && error.refused ? new NotWritten(error.message) : error;
+      throw error instanceof HolderError && (error.refused || error.notSent) ? new NotWritten(error.message) : error;
     }
   }
 
@@ -1899,8 +1899,8 @@ export class Runtime {
     try {
       return await (key ? holder.write(session, data, true) : holder.write(session, data));
     } catch (error) {
-      // A refusal did nothing; a lost connection may have delivered the input.
-      throw error instanceof HolderError && error.refused ? new NotWritten(error.message) : error;
+      // A refusal or a request never sent did nothing; a connection lost after the request may have delivered the input.
+      throw error instanceof HolderError && (error.refused || error.notSent) ? new NotWritten(error.message) : error;
     }
   }
 

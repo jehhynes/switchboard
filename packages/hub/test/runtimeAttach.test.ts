@@ -7,7 +7,7 @@ import type { RosterEntry } from '@switchboard/claude';
 import { CodexRunner } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store, UNCONFIRMED_DONE } from '@switchboard/core';
-import { recordPath } from '@switchboard/holder';
+import { HolderError, recordPath } from '@switchboard/holder';
 import type { SessionEntry, TerminalOwner } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
@@ -880,6 +880,12 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       await viewing.runtime.sizeHeld('s1', 100, 30);
       await viewing.runtime.writeHeld('s1', 'k', true);
       expect(calls).toEqual(['hello holder-token', 'view s1', 'size s1 100x30', 'write s1 k true']);
+
+      // A write the client never sent delivered nothing; one whose connection closed after it was sent may have.
+      connection.write = () => Promise.reject(new HolderError('The terminal holder closed the connection.', false, undefined, true));
+      await expect(viewing.runtime.writeHeld('s1', 'k')).rejects.toBeInstanceOf(NotWritten);
+      connection.write = () => Promise.reject(new HolderError('The terminal holder closed the connection.'));
+      await expect(viewing.runtime.writeHeld('s1', 'k')).rejects.not.toBeInstanceOf(NotWritten);
       viewing.runtime.stop();
       await new Promise((done) => fake.close(done));
     });

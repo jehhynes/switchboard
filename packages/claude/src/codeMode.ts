@@ -580,7 +580,7 @@ export class CodeModeRunner implements SessionRunner {
     try {
       await found.holder.spawn({ session: owner.session, label, owner, file, args, cwd, env: codeModeEnvironment(this.deps.environment ?? process.env, launchId, claudePath, artifacts, codeMode), cols: COLS, rows: ROWS });
     } catch (error) {
-      return { error: (error as Error).message, ...(error instanceof HolderError && !error.refused ? { mayRun: true as const } : {}) };
+      return { error: (error as Error).message, ...(error instanceof HolderError && !error.refused && !error.notSent ? { mayRun: true as const } : {}) };
     }
 
     return found;
