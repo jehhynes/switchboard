@@ -1636,7 +1636,7 @@ export class Runtime {
 
     const refused = this.send({ type: 'report', sessionId, report: { kind, ...checked.input } }).refused;
 
-    if (kind === 'done') {
+    if (this.deps.reports.get(kind)?.rechecks === true) {
       this.recheckDoneReports();
     }
 

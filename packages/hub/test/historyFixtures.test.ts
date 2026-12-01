@@ -32,6 +32,7 @@ function playbooks(): Map<string, Playbook> {
     'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' },
     'dev:question': { description: 'Answer a question', reports: ['approval', 'worktree', 'paste'], template: 'Answer {{ticket.title}}.' },
     'dev:fix': { description: 'Fix a bug', autoStart: false, template: 'Fix {{ticket.title}}.' },
+    'dev:handoff': { description: 'Hand off', reports: ['playbook'], template: 'Hand off {{ticket.title}}.' },
   };
 
   return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry) as { playbook: Playbook }).playbook]));
@@ -46,9 +47,12 @@ class Run {
   now = T0;
   #sessions = 0;
 
+  /** `questionReport`: the provider asks with the question report (PRD R70). */
+  constructor(private readonly questionReport = false) {}
+
   send(event: FlowEvent): void {
     this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, newUuid: () => 'uuid', prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), instructions: () => CLAUDE_INSTRUCTIONS }),
+      handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, newUuid: () => 'uuid', prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
     );
     this.now += MINUTE;
   }
@@ -95,6 +99,25 @@ function workRun(): Run {
   // A report after the work item is done stores no state or paste.
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'stage', stage: 'late' } });
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'paste', label: 'Late', file: 'D:/drafts/late.md' } });
+
+  return run;
+}
+
+/** A session's playbook handoff, follow-ups and question, with refusals and repeats (PRD R23, R68, R70). */
+function handoffRun(): Run {
+  const run = new Run(true);
+
+  run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
+  run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:handoff', immediacy: null, severity: null, model: null });
+  run.send({ type: 'start', workItemId: 1 });
+  run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'playbook', playbook: 'triage:github' } });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'playbook', playbook: 'dev:fix' } });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'task', prompt: 'Fix the flaky test\nIn store.test.ts', repo: null, title: null } });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'task', prompt: 'Fix the flaky test\nIn store.test.ts', repo: null, title: null } });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'task', prompt: 'Tidy the docs', repo: 'D:/elsewhere', title: 'Docs' } });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'task', prompt: 'Tidy the docs', repo: 'd:\\git\\app', title: '  Docs  ' } });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'question', text: 'Which branch?' } });
 
   return run;
 }
@@ -163,7 +186,7 @@ describe('History of recorded runs', () => {
   });
 
   it('reads the same for notes, triage, the pool, reports and handled assignments', async () => {
-    const views = { work: workRun().views(), triage: triageRun().views(), pool: poolRun().views(), handled: handledRun().views() };
+    const views = { work: workRun().views(), handoff: handoffRun().views(), triage: triageRun().views(), pool: poolRun().views(), handled: handledRun().views() };
 
     await expect(`${JSON.stringify(views, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-runs.json');
   });
@@ -197,6 +220,9 @@ describe('History of recorded runs', () => {
       'report: report',
       'report: report',
     ]);
+    // A refused handoff and a refused follow-up are worded from their events.
+    expect(facts(handoffRun(), 1).slice(-7)).toEqual(['report: -', 'report: report', 'report: report', 'report: report', 'report: -', 'report: report', 'report: report']);
+    expect(facts(handoffRun(), 2)).toEqual(['report: report']);
     expect(facts(triageRun(), 1)).toEqual(['poll: -', 'triage-succeeded: triaged']);
     // The late success and failure for ended attempts add no event.
     expect(facts(triageRun(), 2)).toEqual(['poll: -', 'triage-failed: triage-failed']);

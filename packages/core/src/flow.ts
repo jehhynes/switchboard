@@ -18,6 +18,7 @@ import type { Registry } from './registry.js';
 import { keptReport } from './reports.js';
 import type { ReportTool } from './reports.js';
 import { applyReport } from './reportsStore.js';
+import { ADHOC_SOURCE, firstLine, insertAdhoc } from './adhoc.js';
 import type { Actor, EventRecord, Store } from './store.js';
 import type { NewWorkItem } from './work.js';
 import { renderTaskPrompt, sessionContract, sessionPrompt } from './template.js';
@@ -30,7 +31,7 @@ import { applyTriageEnd, applyTriageStart } from './triageStore.js';
 export { nothingNew } from './triage.js';
 export type { HandledWork, TriageChoice } from './triage.js';
 
-export const ADHOC_SOURCE = 'adhoc';
+export { ADHOC_SOURCE } from './adhoc.js';
 /** A hosted conversation's title until its first message titles it (architecture.md § Hosted conversations). */
 export const NEW_CONVERSATION_TITLE = 'New session';
 /** Why a Claude start is refused while hooks are off: a held session's state comes only from its hook markers (PRD R93). */
@@ -84,12 +85,7 @@ export type ReportInput = { kind: string } & Record<string, unknown>;
 export type Report =
   /** `assigned`: a fresh read still lists the task's ticket as assigned, so the work item waits for `done-checked` (PRD R10). */
   | { kind: 'done'; assigned?: boolean }
-  | { kind: 'approval'; prompt: string; summary: string | null; report: string | null }
-  | { kind: 'playbook'; playbook: string }
-  /** A follow-up for a new ad-hoc work item (PRD R68); a null repo or title takes the default. */
-  | { kind: 'task'; prompt: string; repo: string | null; title: string | null }
-  /** A Codex session's question, which it waits on once its turn ends (PRD R70). */
-  | { kind: 'question'; text: string };
+  | { kind: 'approval'; prompt: string; summary: string | null; report: string | null };
 
 export type StopReason = 'operator' | 'release';
 
@@ -286,11 +282,6 @@ function endedMessage(session: Session, turn: boolean): string {
 }
 
 const TURN_ENDED: readonly SessionState[] = ['idle', 'failed'];
-
-/** The prompt's first non-empty line, which titles an ad-hoc ticket. */
-function firstLine(prompt: string): string {
-  return prompt.trim().split(/\r?\n/, 1)[0]?.trim() ?? '';
-}
 
 /** Whether a session ended at its start, refused before its first message was taken, rather than after it ran (`sessionStartFailed`). */
 function startFailed(session: Session): boolean {
@@ -746,7 +737,7 @@ class Flow {
       throw new Refusal('Choose a repo for the prompt.');
     }
 
-    const item = this.insertAdhoc(prompt, title, repoRoot, null, start ? 'queued' : 'unstarted', provider);
+    const item = insertAdhoc(this.store.work, { prompt, title, repoRoot, parentId: null, status: start ? 'queued' : 'unstarted', provider }, this.now).item;
     if (model != null) this.store.work.updateWorkItem(item.id, { model: model.trim() });
   }
 
@@ -760,7 +751,7 @@ class Flow {
     checkModel(model);
     const message = prompt?.trim() ?? '';
     const title = message === '' ? NEW_CONVERSATION_TITLE : summarizeMessage(message) || NEW_CONVERSATION_TITLE;
-    const item = this.insertAdhoc(message === '' ? null : message, title, repoRoot, null, 'running', provider, true);
+    const item = insertAdhoc(this.store.work, { prompt: message === '' ? null : message, title, repoRoot, parentId: null, status: 'running', provider, interactive: true }, this.now).item;
     this.store.work.updateWorkItem(item.id, { ...(model != null ? { model: model.trim() } : {}), ...(title === NEW_CONVERSATION_TITLE ? {} : { titleOrigin: 'generated' as const }) });
     this.startSession(this.store.work.workItem(item.id)!);
   }
@@ -833,7 +824,7 @@ class Flow {
       throw new Refusal(`This session is already in Switchboard as ${ticket.source} ${ticket.sourceKey}.`);
     }
 
-    const item = this.insertAdhoc(null, title, event.cwd, null, 'running');
+    const item = insertAdhoc(this.store.work, { prompt: null, title, repoRoot: event.cwd, parentId: null, status: 'running' }, this.now).item;
 
     this.store.sessions.insertSession({
       id: this.context.newSessionId(),
@@ -926,80 +917,6 @@ class Flow {
     }
 
     return playbook;
-  }
-
-  /**
-   * PRD R68: a session's follow-up becomes an unstarted ad-hoc work item, in the named repo or else the reporting ticket's, which must be
-   * a configured repo root. A repeated report adds nothing while the earlier work item is open.
-   */
-  private task(session: Session, report: Extract<Report, { kind: 'task' }>): void {
-    const line = firstLine(report.prompt);
-
-    if (line === '') {
-      throw new Refusal('The prompt is empty.');
-    }
-
-    const parent = this.store.work.workItem(session.workItemId)!;
-    const ticket = this.store.work.ticket(parent.ticketId)!;
-    const own = ticketRoot(this.context.settings, ticket, this.store.work.reposBySource());
-    const wanted = report.repo ?? ('root' in own ? own.root : '');
-    const roots = repoRoots(this.context.settings, this.store.work.reposBySource());
-    const repoRoot = roots.find((root) => samePath(root, wanted));
-
-    if (repoRoot === undefined) {
-      throw new Refusal(`${wanted === '' ? 'Name a repo with --repo.' : `${wanted} is not a configured repo root.`} Repo roots: ${roots.join(', ') || 'none'}.`);
-    }
-
-    if (this.store.work.workItemsWithParent(parent.id).some((item) => item.status !== 'done' && item.reportedPrompt === report.prompt)) {
-      return;
-    }
-
-    this.insertAdhoc(report.prompt, report.title?.trim() || line, repoRoot, parent.id, 'unstarted');
-  }
-
-  /**
-   * An ad-hoc ticket and work item: queued when the operator chose Start automatically, otherwise unstarted, and running, with no
-   * prompt, for a registered session (PRD R6, R68, R81).
-   */
-  private insertAdhoc(prompt: string | null, title: string, repoRoot: string, parentId: number | null, status: 'queued' | 'unstarted' | 'running', provider?: Provider, interactive = false): WorkItem {
-    const keys = this.store.work.adhocKeys().map(Number);
-    const sourceKey = String(Math.max(0, ...keys) + 1);
-    // A follow-up keeps its origin when Delete clears its parentId (PRD R27, R120).
-    const ticket = this.store.work.insertTicket({ source: ADHOC_SOURCE, sourceKey, ref: `#${sourceKey}`, sourceId: parentId === null ? null : 'task', title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: this.now, lastPolledAt: null, repoRoot });
-    const queued = status === 'queued';
-
-    if (parentId !== null) {
-      this.store.noteEvent({ childTicketId: ticket.id, childRef: ticket.ref, childTitle: title });
-    }
-
-    return this.store.work.insertWorkItem({
-      ticketId: ticket.id,
-      interactive,
-      model: null,
-      playbook: null,
-      ...(provider === undefined ? {} : { provider }),
-      status,
-      taskPrompt: prompt,
-      guidance: null,
-      reportedPrompt: parentId === null ? null : prompt,
-      warning: null,
-      error: null,
-      unassignedAt: null,
-      queuedAt: queued ? this.now : null,
-      approvalPrompt: null,
-      approvalSummary: null,
-      approvalReport: null,
-      approvalHeld: false,
-      createdAt: this.now,
-      statusAt: this.now,
-      readyAt: null,
-      orderAt: null,
-      runStartedAt: status === 'unstarted' ? null : this.now,
-      scopeAt: null,
-      doneAt: null,
-      doneReason: null,
-      parentId,
-    });
   }
 
   // Schedules
@@ -1719,7 +1636,7 @@ class Flow {
 
     if (tool?.apply !== undefined) {
       const { kind: _kind, ...input } = reported;
-      const refused = applyReport(this.store, reported.kind, tool, session, input, this.now);
+      const refused = applyReport(this.store, { settings: this.context.settings, playbooks: this.context.playbooks, newId: () => this.context.newSessionId() }, reported.kind, tool, session, input, this.now);
 
       if (refused !== null) {
         throw new Refusal(refused);
@@ -1728,7 +1645,7 @@ class Flow {
       return;
     }
 
-    // Stays until done, approval, playbook, task and question move to their descriptors' transitions.
+    // Stays until done and approval move to their descriptors' transitions.
     const item = this.latest(session);
     const report = reported as Report;
 
@@ -1758,35 +1675,7 @@ class Flow {
         }
 
         return;
-      case 'playbook':
-        if (item !== null && session.kind === 'task') {
-          this.store.work.updateWorkItem(item.id, { playbook: this.handoffPlaybook(item, report.playbook) });
-        }
-
-        return;
-      case 'task':
-        // Follow-up work is new work, so it is recorded whatever the state of the reporting work item.
-        return this.task(session, report);
-      case 'question':
-        // A session the operator resumed elsewhere asks there; only its background run waits on a reported question.
-        if (session.state !== 'ended' && (!session.released || session.releasing)) {
-          this.store.sessions.updateSession(sessionId, { question: { id: this.context.newSessionId(), text: report.text } });
-        }
-
-        return;
     }
-  }
-
-  /** The playbook a session hands its work item to: a task playbook in the work item's namespace (PRD R23). */
-  private handoffPlaybook(item: WorkItem, name: string): string {
-    const namespace = item.playbook?.split(':')[0];
-    const playbook = this.context.playbooks.get(name);
-
-    if (playbook === undefined || playbook.kind !== 'task' || name.split(':')[0] !== namespace) {
-      throw new Refusal(`${name} is not a task playbook in the ${namespace} namespace.`);
-    }
-
-    return name;
   }
 
   private stop(item: WorkItem, sessionId: string | null): void {

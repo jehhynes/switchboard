@@ -1,27 +1,43 @@
+import { insertAdhoc } from './adhoc.js';
 import type { FactLog } from './historyLine.js';
 import { keptReport } from './reports.js';
 import type { ReportChanges, ReportFact, ReportReads, ReportTool } from './reports.js';
 import type { Session } from './model.js';
+import type { Playbook } from './playbook.js';
+import { repoRoots, ticketRoot } from './repo.js';
 import type { SessionQueries } from './sessions.js';
+import type { Settings } from './settings.js';
 import type { Store } from './store.js';
 import type { WorkQueries } from './work.js';
 
 /** The queries a report transition reads and writes, and History's facts. */
 export interface ReportStore extends FactLog<ReportFact> {
-  work: Pick<WorkQueries, 'workItem' | 'linkWorktree' | 'addLink' | 'setPaste'>;
-  sessions: Pick<SessionQueries, 'sessionsFor'>;
+  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'reposBySource' | 'workItemsWithParent' | 'linkWorktree' | 'addLink' | 'setPaste' | 'updateWorkItem' | 'adhocKeys' | 'insertTicket' | 'insertWorkItem'>;
+  sessions: Pick<SessionQueries, 'sessionsFor' | 'updateSession'>;
   setState: Store['setState'];
+  noteEvent: Store['noteEvent'];
+}
+
+/** The records read from the session's work item. */
+const ITEM_READS: ReadonlySet<keyof ReportReads> = new Set(['ticketId', 'latest', 'repoRoots', 'followUps']);
+
+/** What the hub loads a report transition's declared records from, besides the store. */
+export interface ReportConfig {
+  /** For the repo roots (PRD R68). */
+  settings: Settings;
+  playbooks: ReadonlyMap<string, Playbook>;
+  newId(): string;
 }
 
 /**
  * Loads the records a report transition declares, runs it, and writes the changes it returns with the report's History fact; returns the
  * refusal, or null. The caller has authorized the session's report (target-architecture.md § 5.4).
  */
-export function applyReport(store: ReportStore, kind: string, tool: ReportTool, session: Session, input: Record<string, unknown>, now: number): string | null {
+export function applyReport(store: ReportStore, config: ReportConfig, kind: string, tool: ReportTool, session: Session, input: Record<string, unknown>, now: number): string | null {
   const reads = tool.reads ?? [];
   const records: { session: Session } & Partial<ReportReads> = { session };
 
-  if (reads.length > 0) {
+  if (reads.some((read) => ITEM_READS.has(read))) {
     const item = store.work.workItem(session.workItemId)!;
 
     if (reads.includes('ticketId')) {
@@ -31,6 +47,25 @@ export function applyReport(store: ReportStore, kind: string, tool: ReportTool, 
     if (reads.includes('latest')) {
       records.latest = item.status !== 'done' && store.sessions.sessionsFor(item.id).at(-1)?.id === session.id ? item : null;
     }
+
+    if (reads.includes('repoRoots')) {
+      const stored = store.work.reposBySource();
+      const own = ticketRoot(config.settings, store.work.ticket(item.ticketId)!, stored);
+
+      records.repoRoots = { own: 'root' in own ? own.root : '', all: repoRoots(config.settings, stored) };
+    }
+
+    if (reads.includes('followUps')) {
+      records.followUps = store.work.workItemsWithParent(item.id).flatMap((child) => (child.status !== 'done' && child.reportedPrompt !== null ? [child.reportedPrompt] : []));
+    }
+  }
+
+  if (reads.includes('playbooks')) {
+    records.playbooks = config.playbooks;
+  }
+
+  if (reads.includes('freshId')) {
+    records.freshId = config.newId();
   }
 
   // Each transition reads only the records it declares, which are loaded above.
@@ -40,12 +75,13 @@ export function applyReport(store: ReportStore, kind: string, tool: ReportTool, 
     return outcome.refused;
   }
 
-  write(store, outcome.changes);
-  store.recordFact({ type: 'report', report: keptReport({ kind, ...input }) });
+  const added = write(store, outcome.changes, now);
+  store.recordFact({ type: 'report', report: keptReport({ kind, ...input, ...added }) });
   return null;
 }
 
-function write(store: ReportStore, changes: ReportChanges): void {
+/** Writes a transition's changes; returns what History keeps of a record they added, such as a follow-up's ticket. */
+function write(store: ReportStore, changes: ReportChanges, now: number): Record<string, unknown> {
   if (changes.state !== undefined) {
     store.setState(changes.state);
   }
@@ -61,4 +97,23 @@ function write(store: ReportStore, changes: ReportChanges): void {
   if (changes.paste !== undefined) {
     store.work.setPaste(changes.paste);
   }
+
+  if (changes.question !== undefined) {
+    store.sessions.updateSession(changes.question.sessionId, { question: changes.question.question });
+  }
+
+  if (changes.playbook !== undefined) {
+    store.work.updateWorkItem(changes.playbook.workItemId, { playbook: changes.playbook.playbook });
+  }
+
+  if (changes.followUp !== undefined) {
+    const { ticket } = insertAdhoc(store.work, { ...changes.followUp, status: 'unstarted' }, now);
+    // The event's detail names the follow-up's ticket too, whose History words the event as the report that queued it.
+    const child = { childTicketId: ticket.id, childRef: ticket.ref, childTitle: ticket.title };
+
+    store.noteEvent(child);
+    return child;
+  }
+
+  return {};
 }

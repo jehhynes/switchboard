@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { contractLines, playbookOptions, reportInput, reportTools, reportUsage, usageLine } from '../src/reports.js';
 import type { ReportRecords, ReportTool } from '../src/reports.js';
+import { applyReport } from '../src/reportsStore.js';
+import type { ReportStore } from '../src/reportsStore.js';
+import type { Session } from '../src/model.js';
 import { sessionContract } from '../src/template.js';
 import { Harness, issue, playbooks } from './flowHarness.js';
 
@@ -14,7 +17,15 @@ function transition(kind: string): NonNullable<ReportTool['apply']> {
   return tools.get(kind)!.apply!;
 }
 
-const RECORDS: ReportRecords = { session: { id: 's1' }, ticketId: 7, latest: { id: 3 } };
+const RECORDS: ReportRecords = {
+  session: { id: 's1', workItemId: 3, kind: 'task', state: 'running', released: false, releasing: false },
+  ticketId: 7,
+  latest: { id: 3, playbook: 'dev:fix' },
+  repoRoots: { own: 'D:/acme/app', all: ['D:/acme/app', 'D:/acme/tools'] },
+  followUps: [],
+  playbooks: new Map([['dev:fix', { kind: 'task' }], ['dev:review-pr', { kind: 'task' }], ['dev:triage', { kind: 'triage' }], ['ops:deploy', { kind: 'task' }]]),
+  freshId: 'q1',
+};
 const SUPERSEDED: ReportRecords = { ...RECORDS, latest: null };
 
 describe('the report tools (target-architecture.md § 5.4)', () => {
@@ -29,7 +40,7 @@ describe('the report tools (target-architecture.md § 5.4)', () => {
     }
   });
 
-  it('give the usage text the CLI printed before the registry, and the lines of the ticket and handled commands', () => {
+  it('give the usage text the CLI printed before the registry with the playbook report added, and the lines of the ticket and handled commands', () => {
     const usage = fixture<{ all: string; handled: string; ticket: string }>('reportUsage.json');
 
     expect(reportUsage(tools)).toBe(usage.all);
@@ -61,6 +72,42 @@ describe('the report tools (target-architecture.md § 5.4)', () => {
     expect(transition('paste')(SUPERSEDED, { label: 'Reply', file: 'D:/case/reply.md' }, 1000)).toEqual({ changes: {} });
   });
 
+  it("hand the work item to a task playbook in its namespace, refuse any other, and change nothing for a superseded or setup session (PRD R23)", () => {
+    expect(transition('playbook')(RECORDS, { playbook: 'dev:review-pr' }, 1000)).toEqual({ changes: { playbook: { workItemId: 3, playbook: 'dev:review-pr' } } });
+    expect(transition('playbook')(RECORDS, { playbook: 'ops:deploy' }, 1000)).toEqual({ refused: 'ops:deploy is not a task playbook in the dev namespace.' });
+    expect(transition('playbook')(RECORDS, { playbook: 'dev:triage' }, 1000)).toEqual({ refused: 'dev:triage is not a task playbook in the dev namespace.' });
+    expect(transition('playbook')(RECORDS, { playbook: 'dev:missing' }, 1000)).toEqual({ refused: 'dev:missing is not a task playbook in the dev namespace.' });
+    expect(transition('playbook')(SUPERSEDED, { playbook: 'ops:deploy' }, 1000)).toEqual({ changes: {} });
+    expect(transition('playbook')({ ...RECORDS, session: { ...RECORDS.session, kind: 'setup' } }, { playbook: 'ops:deploy' }, 1000)).toEqual({ changes: {} });
+  });
+
+  it("queue a follow-up in the named or the ticket's repo root, once while it is open, and refuse an empty prompt or a repo that is no root (PRD R68)", () => {
+    const task = transition('task');
+
+    expect(task(SUPERSEDED, { prompt: '\nFix the flaky test\nIn store.test.ts', repo: null, title: null }, 1000)).toEqual({
+      changes: { followUp: { parentId: 3, prompt: '\nFix the flaky test\nIn store.test.ts', title: 'Fix the flaky test', repoRoot: 'D:/acme/app' } },
+    });
+    expect(task(RECORDS, { prompt: 'Fix it', repo: 'd:\\acme\\tools\\', title: ' Tools fix ' }, 1000)).toEqual({ changes: { followUp: { parentId: 3, prompt: 'Fix it', title: 'Tools fix', repoRoot: 'D:/acme/tools' } } });
+    expect(task({ ...RECORDS, followUps: ['Fix it'] }, { prompt: 'Fix it', repo: null, title: null }, 1000)).toEqual({ changes: {} });
+    expect(task(RECORDS, { prompt: ' \n ', repo: null, title: null }, 1000)).toEqual({ refused: 'The prompt is empty.' });
+    expect(task(RECORDS, { prompt: 'Fix it', repo: 'D:/other', title: null }, 1000)).toEqual({ refused: 'D:/other is not a configured repo root. Repo roots: D:/acme/app, D:/acme/tools.' });
+    expect(task({ ...RECORDS, repoRoots: { own: '', all: [] } }, { prompt: 'Fix it', repo: null, title: null }, 1000)).toEqual({ refused: 'Name a repo with --repo. Repo roots: none.' });
+  });
+
+  it('set the question a running or releasing session waits on, with the fresh ID, and none for a session ended or resumed elsewhere (PRD R70)', () => {
+    const question = transition('question');
+    const session = RECORDS.session;
+
+    expect(question(RECORDS, { text: 'Which branch?' }, 1000)).toEqual({ changes: { question: { sessionId: 's1', question: { id: 'q1', text: 'Which branch?' } } } });
+    expect(question({ ...RECORDS, session: { ...session, released: true, releasing: true } }, { text: 'Which branch?' }, 1000)).toMatchObject({ changes: { question: { sessionId: 's1' } } });
+    expect(question({ ...RECORDS, session: { ...session, released: true } }, { text: 'Which branch?' }, 1000)).toEqual({ changes: {} });
+    expect(question({ ...RECORDS, session: { ...session, state: 'ended' } }, { text: 'Which branch?' }, 1000)).toEqual({ changes: {} });
+  });
+
+  it('mark only the done report as one whose waiting second read the hub starts (PRD R10)', () => {
+    expect(tools.all().filter(([, entry]) => entry.rechecks === true).map(([kind]) => kind)).toEqual(['done']);
+  });
+
   it("refuse a worktree that git does not list and a link the ticket's source refuses, and complete a done report with the second read", async () => {
     const read = { worktree: async (path: string) => (path === 'D:/wt/1' ? { path: 'D:/wt/1', branch: 'fix-1' } : null), linkRefusal: async () => 'Not this repository.', stillAssigned: async () => true };
 
@@ -68,6 +115,27 @@ describe('the report tools (target-architecture.md § 5.4)', () => {
     expect(await tools.get('worktree')!.check!({ path: 'D:/other' }, 's1', read)).toEqual({ refused: 'D:/other is not a git worktree.' });
     expect(await tools.get('link')!.check!({ label: 'PR', target: 'https://example.com/pull/2' }, 's1', read)).toEqual({ refused: 'Not this repository.' });
     expect(await tools.get('done')!.check!({}, 's1', read)).toEqual({ input: { assigned: true } });
+  });
+});
+
+describe("loading a report transition's records", () => {
+  it('reads no work item for a question, which declares only a fresh ID, and writes the question with that ID (PRD R70)', () => {
+    const written: unknown[] = [];
+    const unread = () => {
+      throw new Error('Not declared.');
+    };
+    const store = {
+      work: { workItem: unread, ticket: unread, reposBySource: unread, workItemsWithParent: unread },
+      sessions: { sessionsFor: unread, updateSession: (id: string, patch: unknown) => written.push([id, patch]) },
+      recordFact: (fact: unknown) => written.push(fact),
+    } as unknown as ReportStore;
+    const session = { ...RECORDS.session, workItemId: 3 } as Session;
+
+    expect(applyReport(store, { settings: {} as never, playbooks: new Map(), newId: () => 'q9' }, 'question', tools.get('question')!, session, { text: 'Which branch?' }, 1000)).toBeNull();
+    expect(written).toEqual([
+      ['s1', { question: { id: 'q9', text: 'Which branch?' } }],
+      { type: 'report', report: { kind: 'question', text: 'Which branch?' } },
+    ]);
   });
 });
 
