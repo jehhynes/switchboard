@@ -482,7 +482,7 @@ State is one store with a slice per owner. The owning feature alone writes its s
 | Server data | The list, the selected work item's conversation, questions, artifacts |
 | Features | Each feature's own: composer drafts, the settings draft, search, Changes scope |
 
-Components subscribe to the slices they read, so a list event does not redraw the conversation. Device persistence goes through one best-effort adapter; a storage failure never fails a send or an upload ([attachments.tsx:86](../packages/web/src/attachments.tsx#L86) can today).
+Components subscribe to the slices they read, so a list event does not redraw the conversation. Device persistence goes through one best-effort adapter that refuses a value over 1,000,000 characters, so one key cannot take the quota; a storage failure never fails a send, an upload or the page's start.
 
 The typed client calls routes by their declaration: parsed results, end-to-end deadlines, cancellation, stable error codes. A retried command keeps its operation ID and its captured target; it refreshes only the page key, never re-reads the target from current state ([main.ts:815](../packages/web/src/main.ts#L815)). Feature scopes abort reads and dispose timers and observers when their work item, session or tab goes away.
 
