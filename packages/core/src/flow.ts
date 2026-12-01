@@ -6,21 +6,26 @@ import { activeSession, awaitsRecheck, failedAtTriage, retries, ownPrompt, QUEST
 import { heldSlots, queueWaits } from './queue.js';
 import { backoff, givesUp, limitFor, MAX_ATTEMPTS, providerLimitUntil, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
 import { latestDue, SCHEDULE_SOURCE, scheduleText } from './schedule.js';
-import { homeRepo, isRootPattern, repoOf, repoRoots, samePath, ticketRoot } from './repo.js';
+import { isRootPattern, repoOf, repoRoots, samePath, ticketRoot } from './repo.js';
 import type { PermissionMode, Provider, ScheduleSettings, Settings } from './settings.js';
-import type { Immediacy, LimitReading, Session, SessionKind, SessionState, Severity, Ticket, Triage, WorkItem, WorkItemStatus } from './model.js';
-import { focusUrl } from './focus.js';
+import type { LimitReading, Session, SessionKind, SessionState, Ticket, WorkItem, WorkItemStatus } from './model.js';
 import { UNSNOOZED } from './notes.js';
 import type { NoteEvent } from './notes.js';
 import { applyNote } from './notesStore.js';
 import type { Registry } from './registry.js';
 import type { ReportTool } from './reports.js';
 import { applyReport } from './reportsStore.js';
-import type { Anchor, SourceLink } from './source.js';
 import type { Actor, EventRecord, Store } from './store.js';
 import type { NewWorkItem } from './work.js';
-import { renderTaskPrompt, sessionContract, sessionPrompt, triagePrompt } from './template.js';
-import type { PlaybookChoice, TemplateVariable } from './template.js';
+import { renderTaskPrompt, sessionContract, sessionPrompt } from './template.js';
+import type { TemplateVariable } from './template.js';
+import { NO_TASK_PLAYBOOKS, NOTHING_NEW } from './triage.js';
+import type { TriageAction, TriagedStatus, TriageEvent } from './triage.js';
+import { applyTriageEnd, applyTriageStart } from './triageStore.js';
+
+// Re-exported for the package index and the flow tests, which import them from here.
+export { nothingNew } from './triage.js';
+export type { HandledWork, TriageChoice } from './triage.js';
 
 export const ADHOC_SOURCE = 'adhoc';
 /** A hosted conversation's title until its first message titles it (architecture.md § Hosted conversations). */
@@ -34,8 +39,6 @@ const RUN_STATUSES: ReadonlySet<WorkItemStatus> = new Set(['setup', 'running']);
 /** The statuses that put a work item in Ready for review for good (PRD R27). */
 const READY_STATUSES: ReadonlySet<WorkItemStatus> = new Set(['awaiting-approval', 'finished']);
 
-const EMPTY_TRIAGE = { context: null, playbook: null, immediacy: null, severity: null, focus: null, model: null } as const;
-
 export const MESSAGES = {
   stopped: 'Stopped by you.',
   setupWithoutWorktree: 'Setup ended without a worktree.',
@@ -47,9 +50,9 @@ export const MESSAGES = {
   sessionEnded: 'The session ended without reporting done.',
   turnEndedWithoutApproval: 'The session finished its turn without asking for approval.',
   sessionEndedWithoutApproval: 'The session ended without asking for approval.',
-  noTaskPlaybooks: 'No task playbooks to choose from.',
+  noTaskPlaybooks: NO_TASK_PLAYBOOKS,
   doneStillAssigned: 'The session reported done, but the ticket is still assigned to you.',
-  nothingNew: 'Nothing new since the earlier work item',
+  nothingNew: NOTHING_NEW,
   holderStopped: 'The terminal holder stopped.',
   legacyEnded: 'Switchboard no longer runs Claude background sessions (claude --bg), so it ended this one. Open it in a terminal to resume it in the terminal holder.',
   legacyCodexEnded: 'Switchboard no longer runs codex exec, so it ended this Codex session. Open it in a terminal to resume it with codex resume.',
@@ -69,17 +72,6 @@ export function reopenRefusal(item: Pick<WorkItem, 'id' | 'status'>, ticketItems
   }
 
   return ticket.handledAssignmentKey == null ? null : "Another session handles the ticket's assignment.";
-}
-
-/** When an earlier work item of the ticket took in its activity, and that work item's playbook (PRD R80). */
-export interface HandledWork {
-  at: number;
-  playbook: string | null;
-}
-
-/** True when the source reports no activity after the earlier work item took it in, so nothing new asks for an action (PRD R80). */
-export function nothingNew(handled: HandledWork | null, activityAt: number | null | undefined): boolean {
-  return handled !== null && activityAt !== undefined && (activityAt === null || activityAt <= handled.at);
 }
 
 /** A report tool's input with its kind, as the hub parsed and checked it (reports.ts). */
@@ -126,24 +118,7 @@ export type FlowEvent =
   | AssignmentEvent
   | { type: 'handled'; sessionId: string; source: string; sourceKey: string; ref: string; repo: string; title: string; url: string; key: string; release: boolean; assigned: boolean }
   | { type: 'poll-failed'; source: string; error: string }
-  | {
-      type: 'triage-succeeded';
-      triageId: number;
-      context: string;
-      playbook: string;
-      immediacy: Immediacy | null;
-      severity: Severity | null;
-      model: string | null;
-      links?: SourceLink[];
-      /** The anchor id the classifier chose, resolved against `anchors` and the playbook's page (PRD R79). */
-      focus?: string | null;
-      anchors?: Anchor[];
-      /** `nothingNew` held, so the work item waits for Start whatever the playbook's `autoStart` (PRD R80). */
-      stale?: boolean;
-    }
-  | { type: 'triage-failed'; triageId: number; error: string; context: string | null }
-  /** The hub stopped during triage. Nothing failed, so the work item is triaged again. */
-  | { type: 'triage-cancelled'; triageId: number }
+  | TriageEvent
   /** `launchId`: the launch of a Code Mode session's process (PRD R93). */
   | { type: 'session-started'; sessionId: string; nativeSessionId: string | null; shortId: string; startPrompt?: true; launchId?: string }
   | { type: 'session-start-failed'; sessionId: string; message: string }
@@ -219,24 +194,8 @@ export type FlowEvent =
   | NoteEvent
   | { type: 'tick' };
 
-export type TriageChoice = PlaybookChoice;
-
 export type FlowAction =
-  | {
-      type: 'triage';
-      triageId: number;
-      /** Null for a pool triage. */
-      workItemId: number | null;
-      ticket: Ticket;
-      systemPrompt: string;
-      choices: TriageChoice[];
-      /** Whether the triage playbook rates immediacy and severity. */
-      rates: boolean;
-      model: string | null;
-      timeoutSeconds: number;
-      /** The latest earlier work item's handling; null for a pool triage or a ticket without one (PRD R80). */
-      handled: HandledWork | null;
-    }
+  | TriageAction
   | {
       type: 'start-session';
       sessionId: string;
@@ -637,11 +596,9 @@ class Flow {
       case 'tick':
         return this.limitsDue();
       case 'triage-succeeded':
-        return this.triageSucceeded(event);
       case 'triage-failed':
-        return this.triageFailed(event.triageId, event.error, event.context);
       case 'triage-cancelled':
-        return this.triageCancelled(event.triageId);
+        return applyTriageEnd(this.store, { playbooks: this.context.playbooks, sources: this.context.settings.sources }, event, this.now, this.triaged);
       case 'session-started':
         return this.sessionStarted(event.sessionId, event.nativeSessionId, event.shortId, event.startPrompt === true, event.launchId);
       case 'session-start-pending': {
@@ -770,26 +727,6 @@ class Flow {
   }
 
   // Sources
-
-  /** Drops a pool triage that ends after its ticket left the pool, before its result touches the ticket; true when it did. */
-  private leftPoolTriage(triage: Triage): boolean {
-    if (triage.workItemId !== null || this.store.work.ticket(triage.ticketId)!.pool) {
-      return false;
-    }
-
-    this.store.work.deleteTriage(triage.id);
-    return true;
-  }
-
-  /** Deletes a work item whose ticket left during its triage, when it never had a session (PRD R10). */
-  private deletedAfterTriage(item: WorkItem): boolean {
-    if (item.unassignedAt === null || this.store.sessionsFor(item.id).length > 0) {
-      return false;
-    }
-
-    this.store.deleteWorkItem(item.id);
-    return true;
-  }
 
   private worktreeFound(source: string, sourceKey: string, path: string, branch: string): void {
     const ticket = this.store.work.findTicket(source, sourceKey);
@@ -1182,173 +1119,27 @@ class Flow {
 
   // Triage
 
-  private triageSucceeded(event: Extract<FlowEvent, { type: 'triage-succeeded' }>): void {
-    const triage = this.store.work.triage(event.triageId);
-
-    if (triage === null || triage.endedAt !== null || this.leftPoolTriage(triage)) {
-      return;
-    }
-
-    const playbook = this.context.playbooks.get(event.playbook);
-
-    if (playbook === undefined || playbook.kind !== 'task') {
-      this.triageFailed(event.triageId, `Triage chose an unknown playbook: ${event.playbook}.`, event.context);
-      return;
-    }
-
-    this.store.work.updateTriage(triage.id, {
-      endedAt: this.now,
-      context: event.context,
-      playbook: event.playbook,
-      immediacy: event.immediacy,
-      severity: event.severity,
-      focus: focusUrl(event.anchors ?? [], event.focus ?? null, playbook.focus),
-      model: event.model,
-    });
-
-    for (const link of event.links ?? []) {
-      this.store.work.addLink({ ticketId: triage.ticketId, label: link.label, target: link.target, reportedAt: this.now, mentioned: link.mentioned === true });
-    }
-
-    const item = triage.workItemId === null ? null : this.store.work.workItem(triage.workItemId)!;
-
-    if (item?.status !== 'triaging' || this.deletedAfterTriage(item)) {
-      return;
-    }
-
-    this.store.work.updateWorkItem(item.id, { playbook: playbook.name, taskPrompt: null, error: null });
-
-    const outside = this.outsideHome(this.store.work.ticket(item.ticketId)!);
-
-    if (playbook.autoStart && !event.stale && outside === null) {
-      this.queue(item);
-    } else {
-      // The row says why the work item waits; Start clears it (PRD R80, R44).
-      this.setStatus(item.id, { status: 'unstarted', error: event.stale ? MESSAGES.nothingNew : outside });
-    }
-  }
-
-  /**
-   * Why a ticket outside its source's home repository waits for Start whatever its playbook's `autoStart`, or null: the source's playbooks and
-   * skills are written for its home repository, and one that starts by itself must not run them elsewhere unseen (PRD R44).
-   */
-  private outsideHome(ticket: Ticket): string | null {
-    const home = homeRepo(this.context.settings.sources[ticket.source]);
-
-    return ticket.repo === '' || home === '' || ticket.repo === home ? null : `${ticket.repo} is outside the home repository ${home}, so it waits for Start.`;
-  }
-
-  private triageFailed(triageId: number, error: string, context: string | null): void {
-    const triage = this.store.work.triage(triageId);
-
-    if (triage === null || triage.endedAt !== null || this.leftPoolTriage(triage)) {
-      return;
-    }
-
-    this.store.work.updateTriage(triage.id, { endedAt: this.now, error, context });
-
-    const item = triage.workItemId === null ? null : this.store.work.workItem(triage.workItemId)!;
-
-    if (item?.status === 'triaging' && !this.deletedAfterTriage(item)) {
-      this.fail(item, error);
-    }
-  }
-
-  private triageCancelled(triageId: number): void {
-    const triage = this.store.work.triage(triageId);
-
-    if (triage === null || triage.endedAt !== null) {
-      return;
-    }
-
-    // A cancelled pool triage is removed, so the pool ticket is due again; a work item stays triaging.
-    if (triage.workItemId === null) {
-      this.store.work.deleteTriage(triage.id);
-    } else {
-      this.store.work.updateTriage(triage.id, { endedAt: this.now, error: 'Cancelled.' });
-      this.deletedAfterTriage(this.store.work.workItem(triage.workItemId)!);
-    }
-  }
-
-  /** Triages a work item, or a pool ticket when `item` is null. Choices are the task playbooks of the source's namespace. */
+  /** Triages a work item, or a pool ticket when `item` is null. */
   private startTriage(ticket: Ticket, item: WorkItem | null): void {
-    const source = this.context.settings.sources[ticket.source];
-    const name = source?.triagePlaybook ?? '';
-    const playbook = this.context.playbooks.get(name);
-    const prefix = source?.namespace ? `${source.namespace}:` : '';
-    // The failed triage row marks a work item failed at triage (PRD R34).
-    const fail = (error: string) => {
-      this.store.work.insertTriage({ ...EMPTY_TRIAGE, ticketId: ticket.id, workItemId: item?.id ?? null, startedAt: this.now, endedAt: this.now, error });
+    const action = applyTriageStart(this.store, { playbooks: this.context.playbooks, sources: this.context.settings.sources, triage: this.context.settings.triage }, ticket, item, this.now, this.triaged);
 
-      if (item !== null) {
-        this.fail(item, error);
-      }
-    };
-
-    if (playbook === undefined || playbook.kind !== 'triage') {
-      fail(name === '' ? `sources.${ticket.source}.triagePlaybook is not set.` : `Triage playbook ${name} is not loaded.`);
-      return;
+    if (action !== null) {
+      this.actions.push(action);
     }
-
-    const choices = [...this.context.playbooks.values()]
-      .filter((candidate) => candidate.kind === 'task' && candidate.name.startsWith(prefix))
-      .map((candidate) => ({ name: candidate.name, description: candidate.description, focus: candidate.focus }));
-
-    if (choices.length === 0) {
-      fail(prefix === '' ? MESSAGES.noTaskPlaybooks : `No task playbooks in the ${source!.namespace} namespace.`);
-      return;
-    }
-
-    const systemPrompt = triagePrompt(playbook.template, choices);
-
-    if ('error' in systemPrompt) {
-      fail(`Triage playbook ${name}: ${systemPrompt.error}`);
-      return;
-    }
-
-    const triage = this.store.work.insertTriage({ ...EMPTY_TRIAGE, ticketId: ticket.id, workItemId: item?.id ?? null, startedAt: this.now, endedAt: null, error: null });
-
-    this.actions.push({
-      type: 'triage',
-      triageId: triage.id,
-      workItemId: item?.id ?? null,
-      ticket,
-      systemPrompt: systemPrompt.text,
-      choices,
-      rates: playbook.rates,
-      model: this.context.settings.triage.model || null,
-      timeoutSeconds: this.context.settings.triage.timeoutSeconds,
-      handled: item === null ? null : this.handled(item),
-    });
   }
 
-  /**
-   * The latest earlier work item of the ticket and when it took in the ticket's activity: the start of its first task session that the runner
-   * started, or when the operator marked it done without one (PRD R80). A work item with neither, such as one unassigned during setup, did not act on it.
-   * A handled-assignment registration counts as the reporting work item taking in the ticket's activity when it registered (PRD R85).
-   */
-  private handled(item: WorkItem): HandledWork | null {
-    let latest: HandledWork | null = null;
+  /** A work item's status once its triage ended or could not start. */
+  private readonly triaged = (workItemId: number, next: TriagedStatus): void => {
+    const item = this.store.work.workItem(workItemId)!;
 
-    for (const other of this.store.work.workItemsForTicket(item.ticketId)) {
-      const starts = this.store.sessionsFor(other.id).filter((session) => session.kind === 'task' && session.shortId !== null).map((session) => session.startedAt);
-      const at = starts.length > 0 ? Math.min(...starts) : other.doneReason === 'operator' ? other.doneAt : null;
-
-      if (other.id !== item.id && at !== null && (latest === null || at > latest.at)) {
-        latest = { at, playbook: other.playbook };
-      }
+    if (next.status === 'queued') {
+      this.queue(item);
+    } else if (next.status === 'failed') {
+      this.fail(item, next.error);
+    } else {
+      this.setStatus(item.id, { status: 'unstarted', error: next.error });
     }
-
-    for (const registration of this.store.handledRegistrations(item.ticketId)) {
-      if (latest === null || registration.at > latest.at) {
-        // Registrations logged before the event kept the playbook take it from the reporter while it exists.
-        const playbook = registration.playbook ?? (registration.workItemId === null ? null : (this.store.work.workItem(registration.workItemId)?.playbook ?? null));
-        latest = { at: registration.at, playbook };
-      }
-    }
-
-    return latest;
-  }
+  };
 
   // Sessions
 

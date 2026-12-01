@@ -1,0 +1,138 @@
+import type { Session, Ticket, WorkItem } from './model.js';
+import type { Playbook } from './playbook.js';
+import { homeRepo } from './repo.js';
+import type { Settings } from './settings.js';
+import { handledWork, startTriage, triageCancelled, triageFailed, triageSucceeded } from './triage.js';
+import type { Attempt, EndChanges, HandledWork, TriageAction, TriagedItem, TriagedStatus, TriageEvent } from './triage.js';
+import type { WorkQueries } from './work.js';
+
+/** What the triage transitions read and write: the work queries, a work item's sessions, the ticket's handled assignments, and a work item's deletion with its activity. */
+export interface TriageStore {
+  work: Pick<WorkQueries, 'ticket' | 'triage' | 'workItem' | 'workItemsForTicket' | 'insertTriage' | 'updateTriage' | 'deleteTriage' | 'addLink' | 'updateWorkItem'>;
+  sessionsFor(workItemId: number): readonly Pick<Session, 'kind' | 'shortId' | 'startedAt'>[];
+  handledRegistrations(ticketId: number): readonly { at: number; workItemId: number | null; playbook: string | null }[];
+  /** Deletes a work item with its triages, sessions and activity, so History does not show it (PRD R10). */
+  deleteWorkItem(id: number): void;
+}
+
+/** The settings and playbooks triage reads. */
+export interface TriageConfig {
+  playbooks: ReadonlyMap<string, Playbook>;
+  sources: Settings['sources'];
+  triage: Pick<Settings['triage'], 'model' | 'timeoutSeconds'>;
+}
+
+/** Sets a work item's status after its triage; the flow owns status changes, which keep its clocks true (PRD R27). */
+export type StatusWrite = (workItemId: number, status: TriagedStatus) => void;
+
+/** Starts an attempt and returns the effect that runs it, or fails the work item and returns null when the attempt cannot run (PRD R34). */
+export function applyTriageStart(store: TriageStore, config: TriageConfig, ticket: Ticket, item: WorkItem | null, now: number, status: StatusWrite): TriageAction | null {
+  const source = config.sources[ticket.source];
+  const changes = startTriage(
+    {
+      ticket,
+      item,
+      triagePlaybook: source?.triagePlaybook ?? '',
+      namespace: source?.namespace ?? '',
+      playbooks: config.playbooks,
+      model: config.triage.model || null,
+      timeoutSeconds: config.triage.timeoutSeconds,
+      handled: item === null ? null : handled(store, item),
+    },
+    now,
+  );
+  const triage = store.work.insertTriage(changes.triage);
+
+  if ('failed' in changes) {
+    if (item !== null) {
+      status(item.id, { status: 'failed', error: changes.failed });
+    }
+
+    return null;
+  }
+
+  return { ...changes.action, triageId: triage.id };
+}
+
+function handled(store: TriageStore, item: WorkItem): HandledWork | null {
+  const items = store.work.workItemsForTicket(item.ticketId).map((other) => ({
+    id: other.id,
+    playbook: other.playbook,
+    doneAt: other.doneAt,
+    doneReason: other.doneReason,
+    taskStarts: store.sessionsFor(other.id).filter((session) => session.kind === 'task' && session.shortId !== null).map((session) => session.startedAt),
+  }));
+  const registrations = store.handledRegistrations(item.ticketId).map((registration) => ({
+    at: registration.at,
+    // Registrations logged before the event kept the playbook take it from the reporter while it exists.
+    playbook: registration.playbook ?? (registration.workItemId === null ? null : (store.work.workItem(registration.workItemId)?.playbook ?? null)),
+  }));
+
+  return handledWork(item.id, items, registrations);
+}
+
+function attempt(store: TriageStore, triageId: number): Attempt {
+  const triage = store.work.triage(triageId);
+
+  return triage === null ? null : { id: triage.id, ticketId: triage.ticketId, workItemId: triage.workItemId, endedAt: triage.endedAt, inPool: triage.workItemId !== null || store.work.ticket(triage.ticketId)!.pool };
+}
+
+function triagedItem(store: TriageStore, attempt: Attempt): TriagedItem | null {
+  const item = attempt?.workItemId == null ? null : store.work.workItem(attempt.workItemId)!;
+
+  return item === null ? null : { id: item.id, status: item.status, unassignedAt: item.unassignedAt, hadSession: store.sessionsFor(item.id).length > 0 };
+}
+
+/** Loads the attempt the event names and its work item, runs the transition, and writes what it returns. */
+export function applyTriageEnd(store: TriageStore, config: Pick<TriageConfig, 'playbooks' | 'sources'>, event: TriageEvent, now: number, status: StatusWrite): void {
+  const records = { attempt: attempt(store, event.triageId) };
+  // An ended or deleted attempt is dropped, so its work item is not read.
+  const item = records.attempt?.endedAt === null ? triagedItem(store, records.attempt) : null;
+
+  switch (event.type) {
+    case 'triage-succeeded': {
+      const ticket = records.attempt === null ? null : store.work.ticket(records.attempt.ticketId)!;
+      const playbook = config.playbooks.get(event.playbook) ?? null;
+
+      return write(store, triageSucceeded({ ...records, item, playbook, repo: ticket?.repo ?? '', home: ticket === null ? '' : homeRepo(config.sources[ticket.source]) }, event, now), status);
+    }
+    case 'triage-failed':
+      return write(store, triageFailed({ ...records, item }, event, now), status);
+    case 'triage-cancelled':
+      return write(store, triageCancelled({ ...records, item }, now), status);
+  }
+}
+
+function write(store: TriageStore, changes: EndChanges, status: StatusWrite): void {
+  if ('dropped' in changes) {
+    return;
+  }
+
+  if ('deleteTriage' in changes) {
+    store.work.deleteTriage(changes.deleteTriage);
+    return;
+  }
+
+  store.work.updateTriage(changes.triage.id, changes.triage.patch);
+
+  for (const link of changes.links) {
+    store.work.addLink(link);
+  }
+
+  const item = changes.item;
+
+  if (item === null) {
+    return;
+  }
+
+  if ('delete' in item) {
+    store.deleteWorkItem(item.id);
+    return;
+  }
+
+  if (item.playbook !== null) {
+    store.work.updateWorkItem(item.id, { playbook: item.playbook, taskPrompt: null, error: null });
+  }
+
+  status(item.id, item.status);
+}

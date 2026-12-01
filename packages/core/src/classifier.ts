@@ -1,6 +1,6 @@
 import { IMMEDIACIES, SEVERITIES } from './model.js';
 import type { Immediacy, Severity } from './model.js';
-import type { TriageChoice } from './flow.js';
+import type { TriageChoice } from './triage.js';
 import type { Provider } from './settings.js';
 
 export function triageModel(provider: Provider, model: string | null): string | null {
