@@ -28,7 +28,7 @@ import { allowedFolder, folderPlaces, listFolder, rootList } from './folders.js'
 import type { FolderRoots } from './folders.js';
 import { writeUpload } from './uploads.js';
 import { CATEGORIES, historyView } from './history.js';
-import type { PageActionExtra, PageFile, PageHeader, PageListGroup, PageRow } from './page.js';
+import type { PageActionExtra, PageFile, PageHeader, PageListGroup } from './page.js';
 import { GONE_ITEM, NOT_IN_SESSION, outOfScope, PAGE_GONE } from './windows.js';
 import type { ConversationRef, WindowScope, WindowScopes } from './windows.js';
 import { ClaudeConversationAdapter } from './claudeConversation.js';
@@ -315,14 +315,8 @@ export interface ConversationServiceDeps {
   pageList?(): PageListGroup[];
   /** The web page's list header: the configured sources (architecture.md § Web page). */
   pageHeader?(): PageHeader;
-  /** Turns one source on or off: why not, or null. */
-  setSource?(name: string, enabled: boolean): string | null;
-  /** Polls each source that is on now: why not, or null. */
-  pollSources?(): string | null;
   /** Restarts a terminal holder from an older build and resumes its sessions: why not, or null once it started. */
   restartHolder?(detail?: string): string | null;
-  /** Dismisses the bell's notice `id`, or with null every dismissible one, for every page (architecture.md § Web page, List header); returns why not, or null. */
-  dismissNotice?(id: string | null): string | null;
   /** Runs a schedule now (PRD R82) with the `run-schedule` event: the run's work item, or why not. */
   runSchedule?(name: string): { workItemId: number } | { refused: string };
   /** Makes a standalone conversation (PRD R122), empty or with `prompt` as its first message, and starts it: its work item, or why not. */
@@ -335,8 +329,6 @@ export interface ConversationServiceDeps {
   providers(): ReadonlyArray<{ id: string; label: string }>;
   /** Puts a folder new work was created in first among the recent folders. */
   rememberFolder?(folder: string): void;
-  /** The Done rows from `since` up to the Done list whose search text holds every word of `text`: the list's search further back (PRD R63). */
-  searchDone?(text: string, since: number): { rows: PageRow[]; more: boolean };
   /** A page's focus changed, which picks the page that raises needs-you alerts; `notify`, when sent, whether it may show notifications. */
   pageFocused?(key: string, focused: boolean, notify?: boolean): void;
   /**
@@ -1112,25 +1104,6 @@ export class ConversationService {
     }
   }
 
-  /**
-   * `page-source {window, name, enabled}` (architecture.md § Web page): turns one source on or off. 403 for a key
-   * that is not a page's, 409 with the hub's refusal.
-   */
-  pageSource(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, name, enabled } = body;
-
-    if (typeof window !== 'string' || typeof name !== 'string' || name === '' || typeof enabled !== 'boolean') {
-      return { status: 400, body: { error: 'Expected {window, name, enabled}.' } };
-    }
-
-    if (!this.deps.windows.isPage(window)) {
-      return this.#outside(window);
-    }
-
-    const why = this.deps.setSource === undefined ? 'This hub cannot turn sources on or off from the page.' : this.deps.setSource(name, enabled);
-
-    return why === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: why } };
-  }
 
   /**
    * `page-tabs {window, workItemId, tab?, close?, reopen?, openOn?}` (architecture.md § Web page): keeps the right column's chosen tab, `console` or
@@ -2041,24 +2014,6 @@ export class ConversationService {
     };
   }
 
-  /**
-   * `page-search {window, text, since}` (architecture.md § Web page): the list's search further back, the Done rows from `since`, in epoch
-   * milliseconds, up to the Done list, whose search text holds every word of `text`, answered as `{rows, more}`. 403 for a key that is not a
-   * page's.
-   */
-  pageSearch(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, text, since } = body;
-
-    if (typeof window !== 'string' || typeof text !== 'string' || text.length > MAX_MESSAGE_CHARS || typeof since !== 'number' || !Number.isFinite(since)) {
-      return { status: 400, body: { error: 'Expected {window, text, since}, the search text and the epoch milliseconds to search from.' } };
-    }
-
-    if (!this.deps.windows.isPage(window)) {
-      return this.#outside(window);
-    }
-
-    return { status: 200, body: this.deps.searchDone?.(text, since) ?? { rows: [], more: false } };
-  }
 
   /**
    * `page-history {window, ticketId}` (architecture.md § Web page): a ticket's History, built by the hub
@@ -2081,22 +2036,6 @@ export class ConversationService {
     return history === null ? { status: 409, body: { error: `Unknown ticket ${String(ticketId)}.` } } : { status: 200, body: { view: historyView(history, this.deps.now(), this.deps.reports), categories: CATEGORIES } };
   }
 
-  /**
-   * `page-poll {window}` (architecture.md § Web page): More Actions' Refresh sources, which polls each source that is on now. 403 for a key that is not a page's, 409 with the hub's refusal.
-   */
-  pagePoll(body: Record<string, unknown>): { status: number; body: unknown } {
-    if (typeof body['window'] !== 'string') {
-      return { status: 400, body: { error: 'Expected {window}.' } };
-    }
-
-    if (!this.deps.windows.isPage(body['window'])) {
-      return this.#outside(body['window']);
-    }
-
-    const why = this.deps.pollSources === undefined ? 'This hub cannot poll from the page.' : this.deps.pollSources();
-
-    return why === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: why } };
-  }
 
   /**
    * `page-holder-restart {window, detail}` (architecture.md § Restarting the holder): the list header's Restart and resume, which restarts a terminal
@@ -2117,25 +2056,6 @@ export class ConversationService {
     return why === null ? { status: 200, body: { started: true } } : { status: 409, body: { error: why } };
   }
 
-  /**
-   * `page-notice-dismiss {window, id}` or `{window, all: true}` (architecture.md § Web page, List header): the bell's × or Dismiss all, kept by
-   * the hub so it holds on every device and after a reload. 403 for a key that is not a page's, 409 with the hub's refusal.
-   */
-  pageNoticeDismiss(body: Record<string, unknown>): { status: number; body: unknown } {
-    const all = body['all'] === true;
-
-    if (typeof body['window'] !== 'string' || (!all && (typeof body['id'] !== 'string' || body['id'] === ''))) {
-      return { status: 400, body: { error: 'Expected {window, id} or {window, all}.' } };
-    }
-
-    if (!this.deps.windows.isPage(body['window'])) {
-      return this.#outside(body['window']);
-    }
-
-    const why = this.deps.dismissNotice === undefined ? 'This hub cannot dismiss notices.' : this.deps.dismissNotice(all ? null : (body['id'] as string));
-
-    return why === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: why } };
-  }
 
   /** Each `page-adhoc` that created, by page key and `opId`, so a retried one creates once; the last 100. A refusal is not kept, so a retry after it runs again. */
   readonly #pageAdhocs = new Map<string, { status: number; body: unknown }>();

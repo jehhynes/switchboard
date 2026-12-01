@@ -17,7 +17,8 @@ import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticke
 import { tempHome, until } from './helpers.js';
 import type { HubApp } from '../src/serve.js';
 import type { RuntimeDeps } from '../src/runtime.js';
-import { temp, closers, noCli, writeSettings, start, needingIn } from './appFixtures.js';
+import { routeOf, temp, closers, noCli, writeSettings, start, needingIn } from './appFixtures.js';
+import { NOTICE_DISMISS } from '@switchboard/protocol/listHeaderRoutes';
 
 /** The needs-you alerts the hub shows as system notifications; no test shows a real one. */
 const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
@@ -138,12 +139,12 @@ describe('createHubApp', () => {
     }
   });
 
-  it("sends the bell's notices with their times, and refuses to dismiss an error, a notice that is gone, a bad body and a key that is not a page's", async () => {
+  it("sends the bell's notices with their times, and refuses to dismiss an error, a notice that is gone, and a bad body", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const app = await start(() => {});
     const key = app.page!.opened();
     const frames: string[] = [];
-    const dismiss = app.post['/v1/conversation/page-notice-dismiss']!;
+    const dismiss = routeOf(app, NOTICE_DISMISS.path);
 
     app.conversation!(key, (frame) => frames.push(frame));
 
@@ -157,7 +158,6 @@ describe('createHubApp', () => {
     expect(await dismiss({ window: key, all: true })).toEqual({ status: 409, body: { error: 'No notice can be dismissed.' } });
     expect(await dismiss({ window: key })).toEqual({ status: 400, body: { error: 'Expected {window, id} or {window, all}.' } });
     expect(await dismiss({ window: key, id: '' })).toEqual({ status: 400, body: { error: 'Expected {window, id} or {window, all}.' } });
-    expect((await dismiss({ window: 'not-a-page', id: 'setup:sources' })).status).toBe(403);
   });
 
   it('attaches to a held session through the server, refusing a request without the token, a bad body and an unknown session (PRD R95)', async () => {

@@ -11,6 +11,8 @@ import type { ProviderDescriptor, SourceIcon } from '@switchboard/core';
 import { fullTime } from '@switchboard/conversation/messageMeta';
 import { timeAgo, timeAt } from '@switchboard/core/time';
 import type { NoticeAction, PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
+import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
+import { call } from './call.js';
 import { ConnectionDot } from './connectionView.js';
 import type { DotView } from './connectionView.js';
 import { device } from './deviceStorage.js';
@@ -26,8 +28,8 @@ export interface HeldRow {
 
 export interface ListHeaderDeps {
   fetch?: typeof fetch;
-  /** Posts a page command with the page key, as the page's other commands do. */
-  post(name: string, body: Record<string, unknown>): Promise<Answer>;
+  /** Posts a page command with the page key, as the page's other commands do, giving up after `timeout` when given. */
+  post(name: string, body: Record<string, unknown>, options?: { timeout: number }): Promise<Answer>;
   /** Draws the page again after the header changed what it shows. */
   redraw(): void;
   /** Opens a work item's conversation, as a click on its row does. */
@@ -1162,10 +1164,10 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
     deps.refused(null);
     redraw();
 
-    const answer = await deps.post('page-source', { name, enabled });
+    const answer = await call(deps.post, SOURCE_SET, { name, enabled });
 
-    if (answer.status !== 200) {
-      deps.refused(String(answer.body['error'] ?? 'The source was not changed.'));
+    if ('failed' in answer) {
+      deps.refused(String(answer.failed.body['error'] ?? 'The source was not changed.'));
     }
   };
 
@@ -1188,16 +1190,16 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
     search.pending = true;
     redraw();
 
-    const answer = await deps.post('page-search', { text: search.filter.trim(), since: rangeSince(search.range, deps.now()) });
+    const answer = await call(deps.post, DONE_SEARCH, { text: search.filter.trim(), since: rangeSince(search.range, deps.now()) });
 
     if (run !== searchRun) {
       return;
     }
 
     search.pending = false;
-    search.error = answer.status === 200 ? null : `Switchboard could not search further back: ${String(answer.body['error'] ?? 'no answer')}`;
-    search.older = answer.status === 200 ? ((answer.body['rows'] as PageRow[] | undefined) ?? []) : [];
-    search.more = answer.status === 200 && answer.body['more'] === true;
+    search.error = 'failed' in answer ? `Switchboard could not search further back: ${String(answer.failed.body['error'] ?? 'no answer')}` : null;
+    search.older = 'failed' in answer ? [] : answer.value.rows;
+    search.more = 'value' in answer && answer.value.more;
     redraw();
   };
   const apply = (text: string): void => {
@@ -1284,10 +1286,10 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
     deps.refused(null);
     redraw();
 
-    const answer = await deps.post('page-poll', {});
+    const answer = await call(deps.post, SOURCES_POLL, {});
 
-    if (answer.status !== 200) {
-      deps.refused(String(answer.body['error'] ?? 'The sources were not checked.'));
+    if ('failed' in answer) {
+      deps.refused(String(answer.failed.body['error'] ?? 'The sources were not checked.'));
     }
   };
   /** The Run as this device chose last, Interactive, start now by default. */
@@ -1769,10 +1771,10 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
     deps.refused(null);
     redraw();
 
-    const answer = await deps.post('page-notice-dismiss', body);
+    const answer = await call(deps.post, NOTICE_DISMISS, body);
 
-    if (answer.status !== 200) {
-      deps.refused(String(answer.body['error'] ?? 'The notice was not dismissed.'));
+    if ('failed' in answer) {
+      deps.refused(String(answer.failed.body['error'] ?? 'The notice was not dismissed.'));
     }
   };
   const clicked = (event: Event): void => {

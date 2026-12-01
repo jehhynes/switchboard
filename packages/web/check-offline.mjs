@@ -126,7 +126,10 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    res.writeHead(200, { 'Content-Type': 'application/json' }).end(name === 'page-settings-read' ? JSON.stringify(settingsRead) : '{}');
+    // The list header's commands answer as the hub's do once done.
+    const answer = name === 'page-settings-read' ? settingsRead : ['page-source', 'page-poll', 'page-notice-dismiss'].includes(name) ? { done: true } : name === 'page-search' ? { rows: [], more: false } : {};
+
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(answer));
     return;
   }
 

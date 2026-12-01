@@ -20,10 +20,11 @@ import { PluginRegistry } from './plugins.js';
 import type { Config } from './config.js';
 import type { HubApp } from './serve.js';
 import { handleRoute } from './server.js';
-import type { RouteHandler } from './server.js';
+import type { Reply, RouteHandler } from './server.js';
 import { Runtime } from './runtime.js';
 import type { ReportBody, RuntimeDeps } from './runtime.js';
 import { ConversationService, claudePaths } from './conversation.js';
+import { MAX_MESSAGE_CHARS } from '@switchboard/conversation';
 import { PageConsole } from './console.js';
 import { CodexConversationAdapter } from './codexConversation.js';
 import { buildSnapshot } from './snapshot.js';
@@ -57,6 +58,7 @@ import { PageTargets } from './pageTargets.js';
 import type { PageBrowser } from './server.js';
 import { browserExtensionZip } from './browserExtension.js';
 import { CONFIG, NOTICE, SETTINGS, VIEWED } from '@switchboard/protocol/events';
+import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 
 const RELOAD_DEBOUNCE_MS = 300;
 
@@ -549,17 +551,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
       return pageHeader(built.dock, notices.header(allNotices(built)));
     },
-    pollSources: () => runtime.pollNow(),
     restartHolder: (detail) => restartHolder(detail),
-    dismissNotice: (id) => {
-      const why = notices.dismiss(allNotices(views()), id);
-
-      if (why === null) {
-        conversation.pageListChanged();
-      }
-
-      return why;
-    },
     // The page's Run a schedule now sends the `run-schedule` event; the run is its ticket's newest work item.
     runSchedule: (name) => {
       const { refused } = runtime.send({ type: 'run-schedule', name });
@@ -572,28 +564,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       const newest = ticket === null ? undefined : store.work.workItemsForTicket(ticket.id).reduce<{ id: number } | undefined>((latest, item) => (latest === undefined || item.id > latest.id ? item : latest), undefined);
 
       return newest === undefined ? { refused: 'The run was not made.' } : { workItemId: newest.id };
-    },
-    // The list's search further back (PRD R63); a row whose work item is gone meanwhile is left out.
-    searchDone: (text, since) => {
-      const found = doneSearch.search(store, views().snapshot, runtime.snapshotInputs(), text, since, windows);
-      const rows = found.rows.flatMap((row) => {
-        const item = store.work.workItem(Number(/^item:(\d+)$/.exec(row.key)?.[1]));
-        const ticket = item === null ? null : store.work.ticket(item.ticketId);
-
-        return item === null ? [] : [pageRow(row, item.id, ticket?.hostWindow ?? null)];
-      });
-
-      return { rows, more: found.more };
-    },
-    // The page's source icons turn a source on or off (architecture.md § Web page).
-    setSource: (name, enabled) => {
-      const error = runtime.setSourceEnabled(name, enabled);
-
-      if (error === null) {
-        configChanged();
-      }
-
-      return error;
     },
     // The page's row actions run the hub's own controls, rechecked against the row as it is now (architecture.md § Web page).
     rowAction: (workItemId, label, extra) => {
@@ -759,7 +729,9 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   runtime.start();
   conversation.start();
 
-  // The Settings editor's routes (PRD R54), which the web page posts as page commands (architecture.md § Settings).
+  /** A list header command's answer: done, or 409 with the hub's refusal. */
+  const done = (why: string | null): Reply => (why === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: why } });
+  // The routes the web page posts as page commands: the Settings editor's (PRD R54, architecture.md § Settings) and the list header's.
   const routes = [
     handleRoute(SETTINGS_READ, async () => ({
       status: 200,
@@ -794,6 +766,42 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       const result = saveSettings(configDir, value, version, runtime.enabledSources(), store.work.homeRepos(), draft);
 
       return result.errors.length === 0 ? { status: 200, body: { saved: true, version: result.version } } : { status: 409, body: { errors: result.errors } };
+    }),
+    // The list header's commands (architecture.md § Web page, List header).
+    handleRoute(SOURCE_SET, async ({ name, enabled }) => {
+      const why = runtime.setSourceEnabled(name, enabled);
+
+      if (why === null) {
+        configChanged();
+      }
+
+      return done(why);
+    }),
+    handleRoute(SOURCES_POLL, async () => done(runtime.pollNow())),
+    handleRoute(NOTICE_DISMISS, async (input) => {
+      const why = notices.dismiss(allNotices(views()), 'id' in input ? input.id : null);
+
+      if (why === null) {
+        conversation.pageListChanged();
+      }
+
+      return done(why);
+    }),
+    // The list's search further back (PRD R63); a row whose work item is gone meanwhile is left out.
+    handleRoute(DONE_SEARCH, async ({ text, since }) => {
+      if (text.length > MAX_MESSAGE_CHARS) {
+        return { status: 400, body: { error: 'Expected {window, text, since}, the search text and the epoch milliseconds to search from.' } };
+      }
+
+      const found = doneSearch.search(store, views().snapshot, runtime.snapshotInputs(), text, since, windows);
+      const rows = found.rows.flatMap((row) => {
+        const item = store.work.workItem(Number(/^item:(\d+)$/.exec(row.key)?.[1]));
+        const ticket = item === null ? null : store.work.ticket(item.ticketId);
+
+        return item === null ? [] : [pageRow(row, item.id, ticket?.hostWindow ?? null)];
+      });
+
+      return { status: 200, body: { rows, more: found.more } };
     }),
   ];
 
@@ -976,21 +984,17 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       '/v1/conversation/row-open': async (body) => (isRecord(body) ? conversation.rowOpen(body) : { status: 400, body: { error: 'Expected {window, opId, workItemId, url}.' } }),
       '/v1/conversation/row-paste': async (body) => (isRecord(body) ? conversation.rowPaste(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, workItemId, label}.' } }),
       '/v1/conversation/page-history': async (body) => (isRecord(body) ? conversation.pageHistory(body) : { status: 400, body: { error: 'Expected {window, ticketId}.' } }),
-      '/v1/conversation/page-poll': async (body) => (isRecord(body) ? conversation.pagePoll(body) : { status: 400, body: { error: 'Expected {window}.' } }),
       // Temporary (mechanics.md M176, M177): a tap or a page shift traced on a touch screen, into the hub's log.
       '/v1/conversation/page-trace': async (body) => {
         deps.log(`page trace: ${JSON.stringify(body).slice(0, 16000)}`);
         return { status: 200, body: {} };
       },
       '/v1/conversation/page-holder-restart': async (body) => (isRecord(body) ? conversation.pageHolderRestart(body) : { status: 400, body: { error: 'Expected {window}.' } }),
-      '/v1/conversation/page-notice-dismiss': async (body) => (isRecord(body) ? conversation.pageNoticeDismiss(body) : { status: 400, body: { error: 'Expected {window, id} or {window, all}.' } }),
       '/v1/conversation/page-adhoc': async (body) => (isRecord(body) ? conversation.pageAdhoc(body) : { status: 400, body: { error: 'Expected {window, opId, schedule}.' } }),
       // A changed file ticked viewed, or its tick cleared, for every device (architecture.md § Web page).
       '/v1/conversation/viewed': async (body) => (isRecord(body) ? pageChanges.viewedCommand(body) : { status: 400, body: { error: VIEWED_REFUSED } }),
-      '/v1/conversation/page-search': async (body) => (isRecord(body) ? conversation.pageSearch(body) : { status: 400, body: { error: 'Expected {window, text, since}.' } }),
       // The page's tabs for its work item, kept for every device (architecture.md § Web page).
       '/v1/conversation/page-tabs': async (body) => (isRecord(body) ? conversation.pageTabs(body) : { status: 400, body: { error: 'Expected {window, workItemId, tab?, close?, reopen?, openOn?}.' } }),
-      '/v1/conversation/page-source': async (body) => (isRecord(body) ? conversation.pageSource(body) : { status: 400, body: { error: 'Expected {window, name, enabled}.' } }),
       '/v1/conversation/page-focus': async (body) => (isRecord(body) ? conversation.pageFocus(body) : { status: 400, body: { error: 'Expected {window, focused}.' } }),
       // Collapse details, from this computer's page's view options menu.
     },

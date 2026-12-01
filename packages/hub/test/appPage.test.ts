@@ -15,7 +15,8 @@ import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticke
 import { tempHome, until } from './helpers.js';
 import type { HubApp } from '../src/serve.js';
 import type { RuntimeDeps } from '../src/runtime.js';
-import { temp, closers, noCli, fakeCodex, writeSettings, start } from './appFixtures.js';
+import { routeOf, temp, closers, noCli, fakeCodex, writeSettings, start } from './appFixtures.js';
+import { DONE_SEARCH } from '@switchboard/protocol/listHeaderRoutes';
 
 /** The needs-you alerts the hub shows as system notifications; no test shows a real one. */
 const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
@@ -27,7 +28,7 @@ beforeEach(() => {
 });
 
 describe('createHubApp', () => {
-  it('searches Done rows before the Done list for the page, for a page key only (PRD R63)', async () => {
+  it('searches Done rows before the Done list for the page (PRD R63)', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const app = await start();
 
@@ -42,14 +43,14 @@ describe('createHubApp', () => {
     app.runtime.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
 
-    // The page's search further back finds the rows the snapshot left out, as the page's rows, for a page key only.
+    // The page's search further back finds the rows the snapshot left out, as the page's rows.
     const page = app.page!.opened();
 
-    expect(await app.post['/v1/conversation/page-search']!({ window: page, text: 'signing KEY', since: 0 })).toMatchObject({ status: 200, body: { more: false, rows: [{ workItemId: 1, title: 'Rotate the signing key', host: null, search: expect.stringContaining('Rotate the signing key') }] } });
-    expect((await app.post['/v1/conversation/page-search']!({ window: 'nobody', text: 'signing', since: 0 })).status).toBe(403);
-    expect((await app.post['/v1/conversation/page-search']!({ window: page, text: 'signing' })).status).toBe(400);
-    expect((await app.post['/v1/conversation/page-search']!({ window: page, text: 'signing', since: Number.NaN })).status).toBe(400);
-    expect(await app.post['/v1/conversation/page-search']!({ window: page, text: 'signing', since: Date.now() - 30 * 86_400_000 })).toEqual({ status: 200, body: { rows: [], more: false } });
+    expect(await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing KEY', since: 0 })).toMatchObject({ status: 200, body: { more: false, rows: [{ workItemId: 1, title: 'Rotate the signing key', host: null, search: expect.stringContaining('Rotate the signing key') }] } });
+    expect((await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing' })).status).toBe(400);
+    expect((await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing', since: Number.NaN })).status).toBe(400);
+    expect(await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'x'.repeat(10_001), since: 0 })).toEqual({ status: 400, body: { error: 'Expected {window, text, since}, the search text and the epoch milliseconds to search from.' } });
+    expect(await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing', since: Date.now() - 30 * 86_400_000 })).toEqual({ status: 200, body: { rows: [], more: false } });
     // The page's New session form makes a task that waits for Start.
     expect(await app.post['/v1/conversation/page-new-session']!({ window: page, opId: 'p1', folder: temp.home, provider: 'claude', prompt: 'From the page', run: 'wait' })).toMatchObject({ status: 200, body: { run: 'wait' } });
     await app.activity.settled();

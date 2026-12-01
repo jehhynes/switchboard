@@ -314,11 +314,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       pageList: () => pageList(dockView(view.view, NOW, WINDOWS), view.view),
       pageFocused: (key, focused) => focus.push([key, focused]),
       pageHeader: () => header,
-      setSource: (name, enabled) => {
-        sourceCalls.push([name, enabled]);
-        return name === 'gone' ? 'No source is named gone.' : null;
-      },
-      pollSources: () => pollRefusal,
       restartHolder: (detail) => {
         restarts.push(detail);
         return pollRefusal;
@@ -373,7 +368,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       log: () => {},
     });
     const actions: Array<[number, string, { until: number | null; comment: string | null; text?: string | null; choice?: string | null }]> = [];
-    const sourceCalls: Array<[string, boolean]> = [];
     const events: Array<Record<string, unknown>> = [];
     const created: Array<Record<string, unknown>> = [];
     const remembered: string[] = [];
@@ -405,7 +399,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       return { key, frames };
     };
 
-    return { store, view, scopes, service, openPage, focus, actions, opens, commands, pools, moves, resumed, refuseResume, held, sourceCalls, setHeader, events, refusePoll, restarts, created, remembered, roots, whilePasting };
+    return { store, view, scopes, service, openPage, focus, actions, opens, commands, pools, moves, resumed, refuseResume, held, setHeader, events, refusePoll, restarts, created, remembered, roots, whilePasting };
   }
 
   it("runs the list header's Restart and resume for a page key only, answering the hub's refusal (architecture.md § Restarting the holder)", () => {
@@ -421,15 +415,10 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(restarts).toEqual(['Restarting stops the held session.', undefined]);
   });
 
-  it("runs More Actions' Refresh sources and Run a schedule now for a page key, in schedules the header offers only", () => {
-    const { service, openPage, events, refusePoll, scopes, view } = setup();
+  it("runs More Actions' Run a schedule now for a page key, in schedules the header offers only", () => {
+    const { service, openPage, events, scopes, view } = setup();
     const page = openPage();
     const window = 'forged';
-
-    expect(service.pagePoll({ window: page.key })).toEqual({ status: 200, body: { done: true } });
-    refusePoll('Every source is off.');
-    expect(service.pagePoll({ window: page.key })).toEqual({ status: 409, body: { error: 'Every source is off.' } });
-    expect(service.pagePoll({ window }).status).toBe(403);
 
     expect(service.pageAdhoc({ window: page.key, opId: 'a7', schedule: 'nightly' })).toEqual({ status: 200, body: { done: true, workItemId: 71 } });
     expect(events.at(-1)).toEqual({ type: 'run-schedule', name: 'nightly' });
@@ -517,8 +506,8 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect((await service.pageFolders({ window: 'nobody' })).status).toBe(403);
   });
 
-  it("sends the list's header with the list, again when only the header changes, and turns a source on or off for a page key only", () => {
-    const { service, openPage, sourceCalls, setHeader, scopes, view } = setup();
+  it("sends the list's header with the list, and again when only the header changes", () => {
+    const { service, openPage, setHeader, scopes, view } = setup();
     const page = openPage();
 
     expect(page.frames[0]).toMatchObject({ type: 'hello', header: { sources: [{ kind: 'github', label: 'GitHub', enabled: true, sources: [{ name: 'gh', enabled: true }] }] } });
@@ -540,16 +529,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     service.pageListChanged();
     expect(page.frames).toHaveLength(sent);
-
-    expect(service.pageSource({ window: page.key, name: 'gh', enabled: true })).toEqual({ status: 200, body: { done: true } });
-    expect(service.pageSource({ window: page.key, name: 'gone', enabled: true })).toEqual({ status: 409, body: { error: 'No source is named gone.' } });
-    expect(service.pageSource({ window: page.key, name: 'gh', enabled: 'yes' }).status).toBe(400);
-    // A window's key, or none, cannot turn sources on or off through the page's command.
-    const window = 'forged';
-
-    expect(service.pageSource({ window, name: 'gh', enabled: false }).status).toBe(403);
-    expect(service.pageSource({ window: 'nobody', name: 'gh', enabled: false }).status).toBe(403);
-    expect(sourceCalls).toEqual([['gh', true], ['gone', true]]);
   });
 
   it("keeps a page's tabs for its work item in the store, sends them in hello and to the other pages showing it, and refuses another work item", () => {

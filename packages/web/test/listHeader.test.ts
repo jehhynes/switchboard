@@ -45,7 +45,8 @@ describe('the list header (architecture.md § Web page)', () => {
 
   beforeEach(() => {
     posts = [];
-    answers = {};
+    // The hub's answers to the list header's commands once done.
+    answers = Object.fromEntries(['/page-source', '/page-poll', '/page-notice-dismiss'].map((name) => [name, { status: 200, body: { done: true } }]));
     root = document.createElement('div');
     document.body.replaceChildren(root);
     localStorage.clear();
@@ -394,6 +395,18 @@ describe('the list header (architecture.md § Web page)', () => {
     click('.search-toggle');
     click('.search-toggle');
     expect(root.querySelector('.search-range')?.textContent).toBe('Last 2 weeks');
+    // An answer whose rows the page cannot read shows as a failure, never as rows.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    input('#4');
+    click('.search-range');
+    click('.range-menu [data-range="1"]');
+    replies.push({ status: 200, body: { rows: [{ title: 'Unreadable row' }], more: false } });
+    releases.shift()!();
+    await settle();
+    expect(root.textContent).not.toContain('Unreadable row');
+    expect(root.querySelector('.search-note')?.textContent).toBe('Switchboard could not search further back: That did not work. Try again.');
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/page-search answered in another form: rows: \[0\] /));
     second.close();
   });
 

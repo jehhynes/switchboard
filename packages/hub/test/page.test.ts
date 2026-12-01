@@ -13,6 +13,7 @@ import type { RemoteAccess } from '../src/page.js';
 import { createHash } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, Store } from '@switchboard/core';
+import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 import type { Route } from '@switchboard/core';
 import { PAGE_CSP } from '../src/page.js';
 import { artifactFile, cookieValue, deviceLabel, knownDevice, pairHtml, SIGNED_OUT_HTML, PAIR_CODE_TRIES, PAIR_MS, PAIR_SCRIPT, pageOrigin, dockRowOf, findFiles, pageHeader, loopbackHost, PageAccess, pageCookie, PUBLIC_PAGE_FILES, PAGE_LINK_MS, PAGE_SESSION_MS, PAGE_SESSIONS_KEPT, pageActionEvent, pageActions, pageCommandOf, pageGroups, pageList, pageOpens, pageReportOf, poolRowOf, rowOpenUrl, tabUrl } from '../src/page.js';
@@ -915,10 +916,6 @@ describe('the web page routes', () => {
           posted.push(body);
           return { status: 200, body: { done: true } };
         },
-        '/v1/conversation/page-source': async (body) => {
-          posted.push(body);
-          return { status: 200, body: {} };
-        },
         '/v1/conversation/page-history': async (body) => {
           posted.push(body);
           return { status: 200, body: {} };
@@ -940,7 +937,7 @@ describe('the web page routes', () => {
         '/holder/list': async (body) => { posted.push(body); return { status: 200, body: { held: [] } }; },
         '/holder/stop': async (body) => { posted.push(body); return { status: 200, body: { stopped: 's' } }; },
       },
-      routes: [SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE].map((route: Route<unknown, unknown>) =>
+      routes: [SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH].map((route: Route<unknown, unknown>) =>
         handleRoute(route, async (input) => {
           posted.push(input);
           return { status: 200, body: { command: route.path.slice('/v1/conversation/'.length) } };
@@ -1100,9 +1097,9 @@ describe('the web page routes', () => {
     expect((await post('/v1/conversation/resume', `http://127.0.0.1:${port}`)).status).toBe(200);
     expect((await post('/v1/conversation/row-action', `http://127.0.0.1:${port}`)).status).toBe(200);
     // The list header's commands are page commands too, under the same cookie and origin checks.
-    expect((await post('/v1/conversation/page-source', `http://127.0.0.1:${port}`)).status).toBe(200);
-    expect((await post('/v1/conversation/page-source', `http://127.0.0.1:${server.port}`)).status).toBe(403);
-    expect((await post('/v1/conversation/page-source', `http://127.0.0.1:${port}`, {})).status).toBe(404);
+    expect((await post('/v1/conversation/page-poll', `http://127.0.0.1:${port}`)).status).toBe(200);
+    expect((await post('/v1/conversation/page-poll', `http://127.0.0.1:${server.port}`)).status).toBe(403);
+    expect((await post('/v1/conversation/page-poll', `http://127.0.0.1:${port}`, {})).status).toBe(404);
     // So are Settings' reads and saves of settings.json.
     expect((await post('/v1/conversation/page-settings-read', `http://127.0.0.1:${port}`)).status).toBe(200);
     expect((await post('/v1/conversation/page-settings-read', `http://127.0.0.1:${server.port}`)).status).toBe(403);
@@ -1386,8 +1383,8 @@ describe('the web page routes', () => {
     expect((await send(server.port, 'GET', `/page?code=${code}`, {})).status).toBe(403);
 
     // A paired device posts from its own origin and may not pair, list devices, drive the browser pane, open a link, a held terminal or VS Code on this computer, restart the holder, or use Settings.
-    expect((await post('page-source', { ...ts, Cookie: phone, Origin: here })).status).toBe(403);
-    expect((await post('page-source', { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' })).status).toBe(200);
+    expect((await post('page-history', { ...ts, Cookie: phone, Origin: here })).status).toBe(403);
+    expect((await post('page-history', { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' })).status).toBe(200);
     for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-open', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']) {
       const refused = await post(command, { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' });
 
@@ -1416,6 +1413,10 @@ describe('the web page routes', () => {
     expect([...LOCAL_PAGE_COMMANDS]).toEqual(['held-open', 'page-pair', 'page-devices', 'page-device-revoke', 'row-open', 'row-command', 'page-holder-restart']);
     // The hub's dictation was removed with its commands.
     for (const command of ['talk-here', 'mic', 'mic-timing', 'composer', 'page-voice-state', 'page-voice-ticket', 'page-device-voice', 'page-voice-enroll', 'page-voice-computer']) {
+      expect(PAGE_COMMANDS.has(command)).toBe(false);
+    }
+    // The list header's commands are declared routes, no longer in the list.
+    for (const command of ['page-source', 'page-poll', 'page-notice-dismiss', 'page-search']) {
       expect(PAGE_COMMANDS.has(command)).toBe(false);
     }
 
@@ -1591,24 +1592,33 @@ describe('the web page routes', () => {
     await new Promise((done) => setTimeout(done, 50));
     expect(ended).toEqual({ local: false, phone: false });
 
-    // A command whose body was still arriving when its login was removed is refused once read.
-    let answered: { status: number; body: string } | null = null;
-    const slow = request({ host: '127.0.0.1', port: server.port, method: 'POST', path: '/v1/conversation/page-source', headers: { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net', 'Content-Type': 'application/json' } }, (response) => {
-      let body = '';
+    // A command, declared or not, whose body was still arriving when its login was removed is refused once read.
+    const slowly = (path: string) => {
+      let answered: { status: number; body: string } | null = null;
+      const slow = request({ host: '127.0.0.1', port: server.port, method: 'POST', path, headers: { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net', 'Content-Type': 'application/json' } }, (response) => {
+        let body = '';
 
-      response.on('data', (chunk: Buffer) => (body += chunk.toString()));
-      response.on('end', () => (answered = { status: response.statusCode ?? 0, body }));
-    });
+        response.on('data', (chunk: Buffer) => (body += chunk.toString()));
+        response.on('end', () => (answered = { status: response.statusCode ?? 0, body }));
+      });
 
-    slow.on('error', () => {});
-    slow.write('{"window":');
+      slow.on('error', () => {});
+      slow.write('{"window":');
+      return { slow, answer: () => answered };
+    };
+    const generic = slowly('/v1/conversation/page-history');
+    const declared = slowly(SOURCE_SET.path);
+
     await new Promise((done) => setTimeout(done, 50));
 
     remoteAccess = { hosts: ['pc.tail.ts.net'], logins: [] };
     server.remoteChanged();
-    slow.end('"page-2"}');
-    await until(() => answered);
-    expect(answered).toEqual({ status: 403, body: JSON.stringify({ error: 'Remote access no longer allows this device.' }) });
+
+    for (const one of [generic, declared]) {
+      one.slow.end('"page-2","name":"gh","enabled":true}');
+      expect(await until(one.answer)).toEqual({ status: 403, body: JSON.stringify({ error: 'Remote access no longer allows this device.' }) });
+    }
+
     await until(() => (ended.phone ? true : null));
     expect(ended.local).toBe(false);
     expect((await send(server.port, 'GET', '/v1/page/list', { ...ts, Cookie: phone })).status).toBe(403);
@@ -2074,6 +2084,87 @@ describe('the web page routes', () => {
 
     expect([remote.status, JSON.parse(remote.body)]).toEqual([403, { error: 'Do this from the page on the computer that runs Switchboard.' }]);
     expect(posted).toEqual([]);
+
+    adaPage.destroy();
+    phonePage.destroy();
+    await until(() => (server.clients() === 0 ? true : null));
+  });
+
+  it("answers the list header's routes for the page that owns the page key, a paired device's included, and refuses another's key and a malformed body before the handler runs", async () => {
+    const { posted } = await serve();
+    const here = `http://127.0.0.1:${server.port}`;
+    const signIn = async (headers: Record<string, string> = {}, path = '/page/link') => {
+      const link = new URL(JSON.parse((await send(server.port, 'POST', path, { Authorization: `Bearer ${server.token}` })).body).url);
+
+      return String((await send(server.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
+    };
+    const openPage = (headers: Record<string, string>) => {
+      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, ...headers } }, (response) => response.resume());
+
+      stream.on('error', () => {});
+      stream.end();
+      return stream;
+    };
+    const ada = await signIn();
+    const adaPage = openPage({ Cookie: ada });
+
+    await until(() => (server.clients() === 1 ? true : null));
+
+    const post = (path: string, headers: Record<string, string>, body: unknown) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
+    const allowed: Array<[string, Record<string, unknown>, unknown]> = [
+      [SOURCE_SET.path, { name: 'gh', enabled: false, kind: 'github' }, { name: 'gh', enabled: false }],
+      [SOURCES_POLL.path, {}, {}],
+      [NOTICE_DISMISS.path, { id: 'orphans:1' }, { id: 'orphans:1' }],
+      [NOTICE_DISMISS.path, { all: true, id: 'orphans:1' }, { all: true }],
+      [DONE_SEARCH.path, { text: 'signing', since: 0 }, { text: 'signing', since: 0 }],
+    ];
+
+    // Each handler gets its parsed input only, never the page key or operation ID.
+    for (const [path, body, input] of allowed) {
+      const answer = await post(path, { Cookie: ada }, { window: 'page-1', opId: 'o1', ...body });
+
+      expect([path, answer.status, JSON.parse(answer.body)]).toEqual([path, 200, { command: path.slice('/v1/conversation/'.length) }]);
+      expect(posted.splice(0)).toEqual([input]);
+    }
+
+    const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
+      [SOURCE_SET.path, { Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', name: 'gh', enabled: true }, 403, { error: 'The page posts only from its own origin.' }],
+      [SOURCES_POLL.path, { Cookie: 'sb_page=forged' }, { window: 'page-1' }, 401, { error: 'unauthorized' }],
+      [NOTICE_DISMISS.path, { Cookie: ada }, { window: 'page-9', all: true }, 403, { error: gone }],
+      [DONE_SEARCH.path, { Cookie: ada }, { text: 'signing', since: 0 }, 403, { error: gone }],
+      [SOURCE_SET.path, { Cookie: ada }, { window: 'page-1', name: '', enabled: true }, 400, { error: 'Expected {window, name, enabled}.' }],
+      [SOURCE_SET.path, { Cookie: ada }, { window: 'page-1', name: 'gh', enabled: 'yes' }, 400, { error: 'Expected {window, name, enabled}.' }],
+      [NOTICE_DISMISS.path, { Cookie: ada }, { window: 'page-1' }, 400, { error: 'Expected {window, id} or {window, all}.' }],
+      [NOTICE_DISMISS.path, { Cookie: ada }, { window: 'page-1', id: '', all: false }, 400, { error: 'Expected {window, id} or {window, all}.' }],
+      [DONE_SEARCH.path, { Cookie: ada }, { window: 'page-1', text: 'signing' }, 400, { error: 'Expected {window, text, since}, the search text and the epoch milliseconds to search from.' }],
+      [DONE_SEARCH.path, { Cookie: ada }, { window: 'page-1', text: 'signing', since: null }, 400, { error: 'Expected {window, text, since}, the search text and the epoch milliseconds to search from.' }],
+    ];
+
+    for (const [path, headers, body, status, error] of refusals) {
+      const refused = await post(path, headers, body);
+
+      expect([path, refused.status, JSON.parse(refused.body)]).toEqual([path, status, error]);
+    }
+
+    // The hub token reaches none of them.
+    expect((await send(server.port, 'POST', SOURCES_POLL.path, { Authorization: `Bearer ${server.token}`, 'Content-Type': 'application/json' }, { window: 'page-1' })).status).toBe(404);
+
+    // A paired device's page may use them with its own page key, never with this computer's.
+    remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['ada@example.com'] };
+    const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'Tailscale-User-Login': 'ada@example.com' };
+    const phone = await signIn(ts, '/page/pair');
+    const phonePage = openPage({ ...ts, Cookie: phone });
+
+    await until(() => (server.clients() === 2 ? true : null));
+
+    const fromPhone = (window: string) => send(server.port, 'POST', SOURCE_SET.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { window, name: 'gh', enabled: true });
+    const theirs = await fromPhone('page-1');
+
+    expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }]);
+    expect(posted).toEqual([]);
+    expect((await fromPhone('page-2')).status).toBe(200);
+    expect(posted).toEqual([{ name: 'gh', enabled: true }]);
 
     adaPage.destroy();
     phonePage.destroy();

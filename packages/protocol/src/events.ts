@@ -8,7 +8,8 @@ import type { ArtifactView, ConversationEntry, InfoNotice, ItemView, MessageView
 
 const SESSION_STATES: SessionState[] = ['starting', 'running', 'waiting', 'idle', 'ended'];
 
-const row = viewOf<PageRow>({
+/** A list row, as the page reads it in the list and in a search further back. */
+export const pageRowSchema = viewOf<PageRow>({
   workItemId: nullOr(numberSchema),
   ticketId: nullOr(numberSchema),
   title: stringSchema,
@@ -21,7 +22,7 @@ const row = viewOf<PageRow>({
   pastes: arrayOf(stringSchema),
   search: stringSchema,
 });
-const group = viewOf<PageGroup>({ key: stringSchema, title: stringSchema, rows: arrayOf(row) });
+const group = viewOf<PageGroup>({ key: stringSchema, title: stringSchema, rows: arrayOf(pageRowSchema) });
 const header = viewOf<PageHeader>({
   notices: arrayOf(viewOf<PageNotice>({ id: stringSchema, text: stringSchema })),
   sources: arrayOf(viewOf<SourceGroup>({ kind: stringSchema, enabled: booleanSchema })),

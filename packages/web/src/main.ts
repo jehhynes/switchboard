@@ -934,7 +934,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const dictating = (): boolean => dictation.state !== 'off';
   const header = listHeader(shell.sideHead, list, listSheet, {
     fetch: (...args) => deps.fetch(...args),
-    post: (name, body) => post(name, body),
+    post: (name, body, options) => post(name, body, false, options),
     redraw: () => draw(),
     select: (workItemId) => void select(workItemId),
     now: () => deps.now(),

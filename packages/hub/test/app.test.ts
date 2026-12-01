@@ -17,6 +17,7 @@ import { tempHome, until } from './helpers.js';
 import type { HubApp } from '../src/serve.js';
 import type { RuntimeDeps } from '../src/runtime.js';
 import { routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
+import { SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 
 /** The needs-you alerts the hub shows as system notifications; no test shows a real one. */
 const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
@@ -483,13 +484,13 @@ describe('createHubApp', () => {
 
     const page = app.page!.opened(false);
 
-    expect(await app.post['/v1/conversation/page-poll']!({ window: page })).toEqual({ status: 409, body: { error: 'No source is on. Turn one on in the list header.' } });
+    expect(await routeOf(app, SOURCES_POLL.path)({ window: page })).toEqual({ status: 409, body: { error: 'No source is on. Turn one on in the list header.' } });
     expect(await toggleSource(app, { name: 'github', enabled: true })).toEqual({ status: 200, body: { done: true } });
     // A refresh while a read is in flight does not read again, so the first read finishes first.
     await new Promise((done) => setImmediate(done));
     expect(polls).toBe(1);
 
-    expect(await app.post['/v1/conversation/page-poll']!({ window: page })).toEqual({ status: 200, body: { done: true } });
+    expect(await routeOf(app, SOURCES_POLL.path)({ window: page })).toEqual({ status: 200, body: { done: true } });
     expect(polls).toBe(2);
   });
 
