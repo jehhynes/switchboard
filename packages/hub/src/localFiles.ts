@@ -1,10 +1,13 @@
-import { open, readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import type { BigIntStats } from 'node:fs';
 import type { FileHandle } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { looksBinary, rawMime } from './changes.js';
+import { readLimited } from './files/byteLimit.js';
+import { openFile } from './files/openFile.js';
+import { realPath, under } from './files/realPath.js';
 
 /** The most bytes of a text, code or Markdown file the page is sent. */
 export const LOCAL_TEXT_MAX_BYTES = 4 * 1024 * 1024;
@@ -195,20 +198,13 @@ async function singleFile(roots: LocalRoots, real: string): Promise<boolean> {
   return true;
 }
 
-/** Whether `real` is `root` or lies under it. */
-function under(root: string, real: string): boolean {
-  const inside = relative(root, real);
-
-  return inside === '' || (inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside));
-}
-
 /**
  * The real path of a link's target when it lies in one of the roots, or null: resolved by real path, so a link or junction out of a root is
  * refused, a `.git` folder is never read, and a root that is a drive or filesystem root is no root.
  */
 export async function allowedPath(roots: LocalRoots, target: string): Promise<string | null> {
   const wanted = localTarget(target, roots.cwd);
-  const real = wanted === null ? null : await realpath(wanted).catch(() => null);
+  const real = wanted === null ? null : await realPath(wanted);
 
   // Nothing in or of a .git folder, wherever it is, a root that is one included.
   if (real === null || real.split(sep).some((part) => part.toLowerCase() === '.git')) {
@@ -217,7 +213,7 @@ export async function allowedPath(roots: LocalRoots, target: string): Promise<st
 
   // Nothing in a never folder, such as the Switchboard home a session's home folder holds, through any root.
   for (const folder of roots.never ?? []) {
-    const top = await realpath(folder).catch(() => null);
+    const top = await realPath(folder);
 
     if (top !== null && under(top, real)) {
       return null;
@@ -229,14 +225,14 @@ export async function allowedPath(roots: LocalRoots, target: string): Promise<st
   }
 
   for (const folder of new Set(roots.folders)) {
-    const top = await realpath(folder).catch(() => null);
+    const top = await realPath(folder);
 
     if (top !== null && parse(top).root !== top && under(top, real)) {
       return real;
     }
   }
 
-  const claude = await realpath(join(roots.temp ?? tmpdir(), claudeTempName())).catch(() => null);
+  const claude = await realPath(join(roots.temp ?? tmpdir(), claudeTempName()));
   const inside = claude === null ? null : relative(claude, real);
 
   if (claude === null || inside === null || inside === '' || inside.startsWith('..') || isAbsolute(inside)) {
@@ -277,28 +273,6 @@ async function unchanged(roots: LocalRoots, real: string, info: BigIntStats): Pr
   const now = again === real ? await stat(real, { bigint: true }).catch(() => null) : null;
 
   return now !== null && now.ino === info.ino && now.dev === info.dev;
-}
-
-/** At most `cap` bytes from an open file: `large` when it holds more, so a file that grows while it is read is still cut there. */
-async function readHandle(handle: FileHandle, cap: number): Promise<Buffer | 'large' | null> {
-  try {
-    const buffer = Buffer.alloc(cap + 1);
-    let length = 0;
-
-    for (;;) {
-      const { bytesRead } = await handle.read(buffer, length, buffer.length - length, length);
-
-      length += bytesRead;
-
-      if (bytesRead === 0 || length > cap) {
-        break;
-      }
-    }
-
-    return length > cap ? 'large' : buffer.subarray(0, length);
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -349,14 +323,15 @@ export async function openLocalFile(roots: LocalRoots, target: string, checked?:
     return { real, handle: null, view: { ...base, kind: 'dir', entries: entries.slice(0, LOCAL_DIR_MAX), more: entries.length > LOCAL_DIR_MAX } };
   }
 
-  const handle = first.isFile() ? await open(real, 'r').catch(() => null) : null;
-  const info = handle === null ? null : await handle.stat({ bigint: true }).catch(() => null);
-
   // The file opened must be the one stat named before it was opened, and the path must still lead to it.
-  if (handle === null || info === null || !info.isFile() || info.ino !== first.ino || info.dev !== first.dev || !(await unchanged(roots, real, info))) {
-    await handle?.close();
+  const opened = first.isFile() ? await openFile(real, first) : null;
+
+  if (opened === null || !(await unchanged(roots, real, opened.info))) {
+    await opened?.handle.close();
     return null;
   }
+
+  const { handle, info } = opened;
 
   const size = Number(info.size);
   const ext = extOf(real);
@@ -371,7 +346,7 @@ export async function openLocalFile(roots: LocalRoots, target: string, checked?:
   }
 
   const kind = MARKDOWN.has(ext) ? 'markdown' : 'text';
-  const bytes = await readHandle(handle, LOCAL_TEXT_MAX_BYTES);
+  const bytes = await readLimited(handle, LOCAL_TEXT_MAX_BYTES);
 
   await handle.close();
 
