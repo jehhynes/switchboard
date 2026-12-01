@@ -24,6 +24,7 @@ import type { PageHeader } from '../src/page.js';
 import { NOW, item, session, snapshot } from './views.js';
 import { openPageFile } from '../src/localFiles.js';
 import { dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conversationFixtures.js';
+import { PROVIDERS } from './helpers.js';
 
 describe('ConversationService artifacts', () => {
   /** World 2 and 3 as in `world`, with their sessions in this test's folder, so their artifact folders are real. */
@@ -41,7 +42,7 @@ describe('ConversationService artifacts', () => {
     const logged: string[] = [];
     const tagged: Array<[string, string]> = [];
     let changed: ConversationChanged | null = null;
-    const service = new ConversationService({
+    const service = new ConversationService({ providers: () => PROVIDERS,
       activity: new Activity(),
       adapters: (one) => {
         changed = one;
@@ -298,7 +299,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const held = new FakeHeld();
     const focus: Array<[string, boolean]> = [];
     let id = 0;
-    const service = new ConversationService({
+    const service = new ConversationService({ providers: () => PROVIDERS,
       activity: new Activity(),
       store,
       windows: scopes,
@@ -373,7 +374,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     let pollRefusal: string | null = null;
     const refusePoll = (why: string | null) => void (pollRefusal = why);
     const restarts: Array<string | undefined> = [];
-    let header: PageHeader = { notices: [], sources: [{ kind: 'github', label: 'GitHub', enabled: true, title: 'gh: on\nClick to stop polling gh', sources: [{ name: 'gh', enabled: true }] }], repoRoots: ['D:/w1'], schedules: [{ name: 'nightly', playbook: 'dev:sweep' }] };
+    let header: PageHeader = { notices: [], sources: [{ kind: 'github', label: 'GitHub', enabled: true, title: 'gh: on\nClick to stop polling gh', sources: [{ name: 'gh', enabled: true }] }], repoRoots: ['D:/w1'], schedules: [{ name: 'nightly', playbook: 'dev:sweep' }], providers: [] };
     const setHeader = (next: typeof header) => void (header = next);
     const opens: Array<[string, string]> = [];
     const pools: Array<[number, string, unknown]> = [];
@@ -516,14 +517,14 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(page.frames.filter((frame) => frame.type === 'list')).toEqual([]);
 
     // A source turned off changes only the header, which still reaches the page.
-    setHeader({ notices: [], sources: [{ kind: 'github', label: 'GitHub', enabled: false, title: 'gh: not polled', sources: [{ name: 'gh', enabled: false }] }], repoRoots: [], schedules: [] });
+    setHeader({ notices: [], sources: [{ kind: 'github', label: 'GitHub', enabled: false, title: 'gh: not polled', sources: [{ name: 'gh', enabled: false }] }], repoRoots: [], schedules: [], providers: [] });
     service.conversationsChanged();
     expect(page.frames.at(-1)).toMatchObject({ type: 'list', header: { sources: [{ enabled: false }] } });
     expect(page.frames.at(-1)!['groups']).toBeInstanceOf(Array);
 
     // A dismissal changes the bell's notices outside a build; `pageListChanged` sends it, and nothing when nothing changed.
     const notice = { id: 'holder', class: 'action' as const, text: 'The terminal holder stopped.', at: 1, dismissible: false };
-    setHeader({ notices: [notice], sources: [], repoRoots: [], schedules: [] });
+    setHeader({ notices: [notice], sources: [], repoRoots: [], schedules: [], providers: [] });
     service.pageListChanged();
     expect(page.frames.at(-1)).toMatchObject({ type: 'list', header: { notices: [notice] } });
     const sent = page.frames.length;
@@ -1096,7 +1097,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const store = Store.open(':memory:');
     const view = world();
     const scopes = new WindowScopes({ store, windows: WINDOWS, newKey: () => 'pk' });
-    const service = new ConversationService({
+    const service = new ConversationService({ providers: () => PROVIDERS,
       activity: new Activity(),
       store,
       windows: scopes,

@@ -1,10 +1,10 @@
-import type { SourceIcon } from '@switchboard/core';
+import type { ProviderDescriptor, SourceIcon } from '@switchboard/core';
 /**
  * The snapshot every window and the list view are built from (architecture.md § Hub lifecycle): a pure projection of the store and the runtime's
  * inputs, so the hub can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
 import type { Comment, ConversationState, Link, Paste, Playbook, Provider, PullRequestStatus, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
-import { effectiveFocus, heldSlots, homeRepo, itemProvider, playbookChoices, PROVIDERS, queueWaits, reopenRefusal, repoRoots, resumesHeld, SCHEDULE_SOURCE, ADHOC_SOURCE } from '@switchboard/core';
+import { effectiveFocus, heldSlots, homeRepo, itemProvider, playbookChoices, queueWaits, reopenRefusal, repoRoots, resumesHeld, SCHEDULE_SOURCE, ADHOC_SOURCE } from '@switchboard/core';
 import type { HeldSession, HolderState } from './held.js';
 import { doneSince } from './rows.js';
 import type { RepoKeys } from './rows.js';
@@ -31,6 +31,8 @@ export interface SnapshotInputs {
   pullRequests: Record<string, PullRequestStatus>;
   /** Each source kind's plugin label. */
   kinds: Record<string, { label: string; icon?: SourceIcon }>;
+  /** The registered providers, in display order. */
+  providers: ProviderDescriptor[];
   now: number;
   configDir: string;
 }
@@ -64,6 +66,10 @@ export interface WorkItemView extends WorkItem {
   reopenable: boolean;
   /** The playbooks Start with guidance… offers an `unstarted` work item, its own among them; empty otherwise (PRD R35). */
   playbookChoices: string[];
+  /** Each registered provider's label by ID, for the texts that name a provider. */
+  providerLabels: Readonly<Record<string, string>>;
+  /** The latest session's provider, else the one its next session starts in. */
+  latestProvider: Provider;
   /** The pids that last kept the latest session, an ended Code Mode session, from resuming, which Stop ends (PRD R95); absent otherwise. */
   leftovers?: number[];
 }
@@ -94,6 +100,8 @@ export interface Snapshot {
   schedules: { name: string; playbook: string }[];
   /** Sources being polled. */
   sources: string[];
+  /** The registered providers, in display order. */
+  providers: ProviderDescriptor[];
   /** Every configured source but ad-hoc with its plugin, for the operator's source filter. */
   sourceStates: { name: string; kind: string; label: string; icon?: SourceIcon; enabled: boolean }[];
   /** Each configured source's playbook namespace, which names a triage in progress, such as `dev:triage`. */
@@ -136,6 +144,7 @@ export function workItemViews(store: Store, inputs: SnapshotInputs): { view: (it
 const { settings } = inputs;
 const playbooks = new Map(inputs.playbooks);
 const guarded = new Map(inputs.guarded);
+const providerLabels = Object.fromEntries(inputs.providers.map(({ id, label }) => [id, label]));
 const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
   const pids = latest === undefined ? undefined : guarded.get(latest.id);
 
@@ -181,6 +190,8 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
         waits: item.status === 'queued' ? queueWaits(store, item, settings.sessions.concurrency, used, itemProvider(settings, playbooks, item), inputs.now) : [],
         reopenable: reopenRefusal(item, store.work.workItemsForTicket(item.ticketId), ticket) === null,
         playbookChoices: item.status === 'unstarted' ? playbookChoices(item.playbook, ticket.source, playbooks) : [],
+        providerLabels,
+        latestProvider: store.sessionsFor(item.id).at(-1)?.provider ?? itemProvider(settings, playbooks, item),
       };
     },
   };
@@ -211,6 +222,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs): Snapshot {
     repoRoots: repoRoots(settings, store.work.reposBySource()),
     schedules: Object.entries(settings.schedules).map(([name, schedule]) => ({ name, playbook: schedule.playbook })),
     sources: [...sources],
+    providers: inputs.providers,
     sourceStates: Object.entries(settings.sources)
       .filter(([name]) => name !== ADHOC_SOURCE)
       .map(([name, source]) => ({ name, kind: source.kind, label: inputs.kinds[source.kind]?.label ?? source.kind, ...(inputs.kinds[source.kind]?.icon === undefined ? {} : { icon: inputs.kinds[source.kind]!.icon }), enabled: enabled.has(name) })),
@@ -219,7 +231,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs): Snapshot {
     errors: {
       settings: settingsError,
       playbooks: playbookErrors.map((entry) => `${entry.name}: ${entry.error}`),
-      hooks: [inputs.nodeError, ...PROVIDERS.map((provider) => inputs.hookErrors[provider])].filter((error) => error !== null).join(' ') || null,
+      hooks: [inputs.nodeError, ...inputs.providers.map(({ id }) => inputs.hookErrors[id] ?? null)].filter((error) => error !== null).join(' ') || null,
       sources: { ...inputs.sourceErrors },
     },
     repoKeys: repoKeysOf(settings, store.work.reposBySource()),

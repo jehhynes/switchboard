@@ -21,6 +21,7 @@ import { questionCardOpen } from '../src/runtime.js';
 import type { PageHeader } from '../src/page.js';
 import { NOW, item, session, snapshot } from './views.js';
 import { openPageFile } from '../src/localFiles.js';
+import { PROVIDERS } from './helpers.js';
 
 export let dir: string;
 
@@ -146,7 +147,7 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ConversationServ
   let hooks = true;
   const activity = new Activity();
   const make = () =>
-    new ConversationService({
+    new ConversationService({ providers: () => PROVIDERS,
       activity,
       store,
       windows: scopes,

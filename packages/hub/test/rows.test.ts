@@ -162,6 +162,9 @@ describe('controlsOf', () => {
     expect(confirm(item(7, { status: 'failed', ticket: { ...item(7).ticket, source: 'adhoc' } }))?.detail).toBe(kept);
     expect(confirm(item(7, { status: 'failed', ticket: { ...item(7).ticket, source: 'schedule' } }))?.detail).toBe(`${kept} Its schedule makes the next work item at its next time or Run now.`);
     expect(confirm(item(7, { sessions: [session({ state: 'starting', shortId: null })] }))).toBeNull();
+    // The latest session's provider names the files that stay; one no longer registered is named by its ID, never as Claude.
+    expect(confirm(item(7, { sessions: [session({ state: 'ended', provider: 'codex' })] }))?.detail).toContain("its worktree and Codex's session files stay.");
+    expect(confirm(item(7, { sessions: [session({ state: 'ended', provider: 'gemini' })] }))?.detail).toContain("its worktree and gemini's session files stay.");
   });
 
   it('offers Open in terminal while a held session without Code Mode waits on a prompt before it starts (PRD R41)', () => {
@@ -586,5 +589,7 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
 
     expect(wait!.text).toBe(`Starts when the usage limit resets, ${limitTime(RESET, null)}`);
     expect(wait!.title).toContain('A Codex session stopped at a usage limit');
+    // A provider no longer registered is named by its ID, never as Claude.
+    expect(waitTexts(item(1, { status: 'queued', waits: [{ kind: 'limit', provider: 'gemini', until: RESET }] }))[0]!.title).toContain('A gemini session stopped at a usage limit, so new gemini sessions wait');
   });
 });

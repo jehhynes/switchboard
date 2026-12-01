@@ -11,10 +11,11 @@ export const CODEX_PERMISSION_MODES = ['auto', 'plan', 'dontAsk', 'bypassPermiss
 
 export type CodexPermissionMode = (typeof CODEX_PERMISSION_MODES)[number];
 
-/** The agents a session can run in (PRD R22). */
+/** The provider IDs settings.json and playbooks accept; the hub's provider registry holds the providers themselves. */
 export const PROVIDERS = ['claude', 'codex'] as const;
 
-export type Provider = (typeof PROVIDERS)[number];
+/** A provider's ID, which the hub's provider registry resolves (PRD R22). */
+export type Provider = string;
 
 export function isCodexPermissionMode(mode: string): mode is CodexPermissionMode {
   return (CODEX_PERMISSION_MODES as readonly string[]).includes(mode);

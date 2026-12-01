@@ -1,4 +1,5 @@
 import type { PoolView, Snapshot, WorkItemView } from '../src/runtime.js';
+import { PROVIDER_LABELS, PROVIDERS } from './helpers.js';
 
 // Fixtures for the row and list views, which build from a panel snapshot.
 
@@ -72,6 +73,8 @@ export function item(id: number, patch: Partial<WorkItemView> = {}): WorkItemVie
     reopenable: true,
     playbookChoices: [],
     waits: [],
+    providerLabels: PROVIDER_LABELS,
+    latestProvider: patch.sessions?.at(-1)?.provider ?? 'claude',
     ...patch,
   };
 }
@@ -91,6 +94,7 @@ export function snapshot(items: WorkItemView[], patch: Partial<Snapshot> = {}): 
     namespaces: { github: 'dev', zoho: 'support', adhoc: '' },
     configDir: 'C:\\Users\\me\\.claude\\switchboard',
     errors: { settings: null, playbooks: [], hooks: null, sources: {} },
+    providers: PROVIDERS,
     ...patch,
   };
 }

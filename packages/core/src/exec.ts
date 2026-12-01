@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process';
-import { posix, win32 } from 'node:path';
+import { constants } from 'node:fs';
+import { access, stat } from 'node:fs/promises';
+import { delimiter, isAbsolute, join, posix, win32 } from 'node:path';
 
 export interface ExecResult {
   code: number | null;
@@ -76,3 +78,32 @@ export const spawnExec: Exec = (file, args, options) =>
     child.stdin.on('error', () => {});
     child.stdin.end(options.stdin ?? '');
   });
+
+/**
+ * Whether `command` names a file the hub can run: a path as given, or a bare name found on `PATH`, on Windows with each `PATHEXT`
+ * extension too.
+ */
+export async function onPath(command: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): Promise<boolean> {
+  const windows = platform === 'win32';
+  const extensions = windows ? ['', ...(env['PATHEXT'] ?? '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)] : [''];
+  const bare = !isAbsolute(command) && !/[\\/]/.test(command);
+  const dirs = bare ? (env['PATH'] ?? env['Path'] ?? '').split(delimiter).filter(Boolean) : [''];
+
+  for (const dir of dirs) {
+    for (const extension of extensions) {
+      const candidate = (dir === '' ? command : join(dir, command)) + extension;
+
+      try {
+        await access(candidate, windows ? constants.F_OK : constants.X_OK);
+
+        if ((await stat(candidate)).isFile()) {
+          return true;
+        }
+      } catch {
+        // Not here; try the next candidate.
+      }
+    }
+  }
+
+  return false;
+}

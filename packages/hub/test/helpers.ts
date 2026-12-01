@@ -4,6 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Activity } from '../src/activity.js';
 
+/** The built-in providers as the hub registers them, with a stand-in mark. */
+export const PROVIDERS = [
+  { id: 'claude', label: 'Claude', icon: 'M0 0h24v24H0z' },
+  { id: 'codex', label: 'Codex', icon: 'M0 0h24v24H0z' },
+];
+
+export const PROVIDER_LABELS: Record<string, string> = { claude: 'Claude', codex: 'Codex' };
+
 export function tempHome(): { home: string; remove(): void } {
   const home = mkdtempSync(join(tmpdir(), 'switchboard-home-'));
 

@@ -2,6 +2,7 @@ import type { Session, Ticket, Triage } from '@switchboard/core';
 import { describe, expect, it } from 'vitest';
 import { cardsOf } from '../src/cards.js';
 import type { PoolView, Snapshot, WorkItemView } from '../src/runtime.js';
+import { PROVIDER_LABELS, PROVIDERS } from './helpers.js';
 
 function ticket(id: number, source: string, url: string, snoozed = false): Ticket {
   return { id, source, sourceKey: String(id), ref: `#${id}`, repo: '', sourceId: null, title: `t${id}`, url, assigned: true, pool: false, snoozed, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '', adhocKey: null, blockers: [] };
@@ -15,7 +16,7 @@ function item(id: number, owner: Ticket, status: WorkItemView['status'], playboo
   return {
     id, ticketId: owner.id, playbook, status, taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null,
     approvalPrompt: null, approvalSummary: null, approvalReport: null, approvalHeld: false, createdAt: 0, statusAt: 0, runStartedAt: null, readyAt: status === 'awaiting-approval' || status === 'finished' ? 0 : null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null,
-    ticket: owner, triage: null, state: null, focus: owner.url, sessions, worktree: null, links: [], pastes: [], comments: [], returned: 0, parent: null, moved: false, approvalSends: false, waits: [], reopenable: false, playbookChoices: [],
+    ticket: owner, triage: null, state: null, focus: owner.url, sessions, worktree: null, links: [], pastes: [], comments: [], returned: 0, parent: null, moved: false, approvalSends: false, waits: [], reopenable: false, playbookChoices: [], providerLabels: PROVIDER_LABELS, latestProvider: 'claude',
   };
 }
 
@@ -24,7 +25,7 @@ function triage(playbook: string | null, endedAt: number | null, error: string |
 }
 
 function snapshot(workItems: WorkItemView[], pool: PoolView[], sources: string[]): Snapshot {
-  return { workItems, pool, playbooks: [], repoRoots: [], schedules: [], sources, sourceStates: [], namespaces: { github: 'dev', zoho: 'support' }, configDir: '', errors: { settings: null, playbooks: [], hooks: null, sources: {} } };
+  return { workItems, pool, playbooks: [], repoRoots: [], schedules: [], sources, sourceStates: [], namespaces: { github: 'dev', zoho: 'support' }, configDir: '', errors: { settings: null, playbooks: [], hooks: null, sources: {} }, providers: PROVIDERS };
 }
 
 const issue = (n: number) => `https://github.com/o/r/issues/${n}`;

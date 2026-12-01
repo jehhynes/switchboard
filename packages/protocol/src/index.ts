@@ -4,7 +4,7 @@
  * (`packages/hub/src/protocol.ts`), so a change on either side that breaks the other fails the build.
  */
 
-import type { SourceIcon } from '@switchboard/core';
+import type { ProviderDescriptor, SourceIcon } from '@switchboard/core';
 import type { BackgroundCounts, Mark } from '@switchboard/core/group';
 import type { ContextView } from '@switchboard/conversation/contextMeter';
 import type { LedgerQuestion } from '@switchboard/conversation/questions';
@@ -336,6 +336,8 @@ export interface PageHeader {
   repoRoots: string[];
   /** The schedules the New session form can run now. */
   schedules: Array<{ name: string; playbook: string }>;
+  /** The registered providers, in display order; absent from an older hub. */
+  providers?: ProviderDescriptor[];
 }
 
 /** A prompt the session waits on in its terminal, as the hub read it from the screen (`ScreenPrompt` in the conversation package). */

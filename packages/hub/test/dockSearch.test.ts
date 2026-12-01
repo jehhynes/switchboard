@@ -4,6 +4,7 @@ import { DoneSearch, monthBand, SEARCH_LIMIT, searchWords } from '../src/dockSea
 import { doneSince } from '../src/rows.js';
 import { buildSnapshot } from '../src/snapshot.js';
 import type { SnapshotInputs } from '../src/snapshot.js';
+import { PROVIDERS } from './helpers.js';
 
 const T0 = new Date(2026, 10, 20, 12).getTime();
 const DAY = 86_400_000;
@@ -32,6 +33,7 @@ const inputs = (now = T0): SnapshotInputs => ({
   sourceErrors: {},
   pullRequests: {},
   kinds: {},
+  providers: PROVIDERS,
   now,
   configDir: 'C:/cfg',
 });

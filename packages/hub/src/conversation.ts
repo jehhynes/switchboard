@@ -59,7 +59,7 @@ export const PAGE_STATES = 50;
 
 /** How a session shows in a window's Conversation view. */
 export interface SessionView {
-  provider?: 'claude' | 'codex';
+  provider?: Provider;
   id: string;
   kind: 'setup' | 'task';
   title: string;
@@ -229,7 +229,7 @@ export interface SessionEntry {
   title: string;
   state: SessionView['state'];
   startedAt: number;
-  provider?: 'claude' | 'codex';
+  provider?: Provider;
 }
 
 /** One entry of the view's dropdown (architecture.md § Window scope): a conversation of the window, by its current session. */
@@ -242,7 +242,7 @@ export interface ConversationEntry {
   conversation: SessionView['conversation'] | null;
   unread: number;
   /** The current session's provider; left out with no session or from an older session record. */
-  provider?: 'claude' | 'codex';
+  provider?: Provider;
   /** On the web page, the current session's name as its CLI gives it, else its first message, else Setup or Task session; left out with no session. */
   sessionTitle?: string;
   /** On the web page, when the current session started, which ends the earlier sessions' artifacts; left out with no session. */
@@ -320,6 +320,8 @@ export interface ConversationServiceDeps {
   newTask?(folder: string, provider: Provider, model: string | null, prompt: string, start: boolean): { workItemId: number } | { refused: string };
   /** The recent folders, repo roots and worktrees the New session form offers (PRD R122). */
   folderRoots?(): FolderRoots;
+  /** The registered providers, in display order, which a new session may name (PRD R22). */
+  providers(): ReadonlyArray<{ id: string; label: string }>;
   /** Puts a folder new work was created in first among the recent folders. */
   rememberFolder?(folder: string): void;
   /** The Done rows from `since` up to the Done list whose search text holds every word of `text`: the list's search further back (PRD R63). */
@@ -604,6 +606,17 @@ export class ConversationService {
     const session = this.#closed ? null : this.deps.store.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
     return session === null || adapter?.pending?.(session) !== true || adapter.catchUp === undefined ? null : adapter.catchUp(session);
+  }
+
+  #registered(provider: string): boolean {
+    return this.deps.providers().some((one) => one.id === provider);
+  }
+
+  /** The refusal of a provider that is not registered, which names the registered ones, as "Choose Claude or Codex.". */
+  #chooseProvider(): string {
+    const labels = this.deps.providers().map((one) => one.label);
+
+    return labels.length === 0 ? 'No provider is registered.' : `Choose ${labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}`}.`;
   }
 
   #adapter(session: Session): ConversationAdapter | undefined { return this.#adapters.find(adapter => adapter.supports(session)); }
@@ -2115,12 +2128,16 @@ export class ConversationService {
       opId === '' ||
       opId.length > 200 ||
       typeof folder !== 'string' ||
-      (provider !== 'claude' && provider !== 'codex') ||
+      typeof provider !== 'string' ||
       !(model === null || model === undefined || (typeof model === 'string' && model.trim() !== '' && model.length <= 200)) ||
       !(prompt === null || prompt === undefined || (typeof prompt === 'string' && prompt.length <= MAX_MESSAGE_CHARS)) ||
       mode === null
     ) {
       return { status: 400, body: { error: 'Expected {opId, folder, provider, model?, prompt?, run?}.' } };
+    }
+
+    if (!this.#registered(provider)) {
+      return { status: 400, body: { error: this.#chooseProvider() } };
     }
 
     if (typeof window !== 'string' || !this.deps.windows.isPage(window)) {
@@ -2863,7 +2880,7 @@ export class ConversationService {
     if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof opId !== 'string' || opId === '' || opId.length > 200 || typeof text !== 'string' || text.length > MAX_MESSAGE_CHARS) {
       return { status: 400, body: { error: 'Expected {window, scopeGen, opId, text, provider?}.' } };
     }
-    if (provider !== undefined && provider !== 'claude' && provider !== 'codex') return { status: 400, body: { error: 'Choose Claude or Codex.' } };
+    if (provider !== undefined && (typeof provider !== 'string' || !this.#registered(provider))) return { status: 400, body: { error: this.#chooseProvider() } };
 
     const scope = this.deps.windows.isPage(window) ? this.deps.windows.scope(window) : null;
     // Kept by opId alone, since a page that reconnects retries under a new key and scope generation; answered only to a page that shows the

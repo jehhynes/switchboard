@@ -11,3 +11,4 @@ export * from './codeMode.js';
 export * from './conversationRules.js';
 export * from './limit.js';
 export * from './usage.js';
+export * from './provider.js';

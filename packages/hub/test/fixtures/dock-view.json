@@ -1368,6 +1368,18 @@
       "playbook": "ops:performance-review"
     }
   ],
+  "providers": [
+    {
+      "id": "claude",
+      "label": "Claude",
+      "icon": "M0 0h24v24H0z"
+    },
+    {
+      "id": "codex",
+      "label": "Codex",
+      "icon": "M0 0h24v24H0z"
+    }
+  ],
   "held": [
     {
       "session": "o1",

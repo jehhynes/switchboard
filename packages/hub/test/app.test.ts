@@ -6,7 +6,7 @@ import { Store } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Paused } from '../src/activity.js';
-import { claudeUsageOnce, createHubApp, parseAction, parseReport } from '../src/app.js';
+import { claudeUsageOnce, createHubApp, noneInstalled, parseAction, parseReport } from '../src/app.js';
 import { windowOf, windowsDir } from '../src/dock.js';
 import { loadConfig } from '../src/config.js';
 import { postToHub } from '../src/client.js';
@@ -227,10 +227,19 @@ describe('session provider metadata', () => {
     writeSettings({ sessions: { provider: 'codex', installHooks: false, claudePath: claude, codexPath: join(temp.home, 'missing', 'codex.exe') } });
     const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
-    expect(await app.post['/v1/conversation/providers']!({})).toMatchObject({ status: 200, body: { defaultProvider: 'codex', installed: ['claude'], models: { claude: expect.any(String), codex: expect.any(String) } } });
+    expect(await app.post['/v1/conversation/providers']!({})).toMatchObject({ status: 200, body: { defaultProvider: 'codex', providers: [{ id: 'claude', label: 'Claude', icon: expect.stringMatching(/^M/) }], installed: ['claude'], models: { claude: '' }, modelChoices: { claude: expect.arrayContaining([{ id: 'opus', label: 'opus' }]) } } });
     const before = readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8');
     expect(await app.post['/v1/conversation/providers']!({})).toMatchObject({ body: { defaultProvider: 'codex' } });
     expect(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8')).toBe(before);
+  });
+
+  it('says which providers it looked for when it finds none', async () => {
+    writeSettings({ sessions: { installHooks: false, claudePath: join(temp.home, 'missing', 'claude.exe'), codexPath: join(temp.home, 'missing', 'codex.exe') } });
+    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+    closers.push(() => app.close());
+
+    expect(await app.post['/v1/conversation/providers']!({})).toEqual({ status: 200, body: { defaultProvider: 'claude', providers: [], installed: [], models: {}, modelChoices: {}, error: 'Neither Claude nor Codex is installed.' } });
+    expect([noneInstalled([]), noneInstalled(['Claude']), noneInstalled(['Ada', 'Ben', 'Claude'])]).toEqual(['No provider is registered.', 'Claude is not installed.', 'None of Ada, Ben or Claude is installed.']);
   });
 });
 

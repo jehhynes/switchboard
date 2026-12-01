@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { needsMessage, needsReason, newlyNeeding } from '../src/needs.js';
 import type { Snapshot, WorkItemView } from '../src/snapshot.js';
+import { PROVIDER_LABELS, PROVIDERS } from './helpers.js';
 
 const NOW = Date.UTC(2026, 9, 7, 12);
 
@@ -62,6 +63,8 @@ function item(id: number, status: WorkItemView['status'], patch: Partial<WorkIte
     reopenable: false,
     playbookChoices: [],
     waits: [],
+    providerLabels: PROVIDER_LABELS,
+    latestProvider: 'claude',
     ticket: { id, source: 'github', sourceKey: String(100 + id), ref: `#${100 + id}`, repo: '', sourceId: null, title: `Issue ${id}`, url: `https://github.com/o/r/issues/${100 + id}`, assigned: true, pool: false, snoozed, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: NOW, repoRoot: '', adhocKey: null, blockers: [] },
     triage: null,
     state: null,
@@ -81,6 +84,7 @@ function snapshot(items: WorkItemView[]): Snapshot {
     playbooks: [],
     repoRoots: [],
     schedules: [],
+    providers: PROVIDERS,
     sources: ['github'],
     sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }],
     namespaces: { github: 'dev' },

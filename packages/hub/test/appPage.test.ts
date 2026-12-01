@@ -70,6 +70,8 @@ describe('createHubApp', () => {
     expect((await app.post['/v1/conversation/page-new-session']!({ window: page, opId: 'three', folder: other, provider: 'codex', prompt: 'Sweep the logs', run: 'queue', model: 'gpt-6.2-sol' })).status).toBe(200);
     expect((await app.post['/v1/conversation/page-new-session']!({ window: page, opId: 'bad', folder: join(temp.home, 'gone'), provider: 'codex' })).status).toBe(400);
     expect((await app.post['/v1/conversation/page-new-session']!({ opId: 'four', folder: temp.home, provider: 'codex' })).status).toBe(403);
+    // A provider the hub has not registered is refused by name, never started as Claude.
+    expect(await app.post['/v1/conversation/page-new-session']!({ window: page, opId: 'unknown', folder: temp.home, provider: 'gemini', prompt: 'Find the bug' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
     for (const path of ['/dock/new-session', '/dock/folders']) {
       expect(app.post[path]).toBeUndefined();
     }
@@ -97,6 +99,7 @@ describe('createHubApp', () => {
     writer.updateSession(first.id, { state: 'idle' });
 
     const scopeGen = (await app.post['/v1/conversation/select']!({ window: page, opId: 's', workItemId: 1 })).body as { scopeGen: number };
+    expect(await app.post['/v1/conversation/page-conversation']!({ window: page, scopeGen: scopeGen.scopeGen, opId: 'u', text: 'Start over', provider: 'gemini' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
     const made = await app.post['/v1/conversation/page-conversation']!({ window: page, scopeGen: scopeGen.scopeGen, opId: 'n', text: 'Start over', provider: 'codex' });
 
     expect(made).toMatchObject({ status: 200, body: { workItemId: 1 } });

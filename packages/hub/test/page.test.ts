@@ -444,13 +444,13 @@ describe('pageList', () => {
 });
 
 describe('pageHeader', () => {
-  it("carries the notices it is given and the list view's sources, repo roots and schedules", () => {
+  it("carries the notices it is given and the list view's sources, repo roots, schedules and providers", () => {
     const notices = [{ id: 'settings', class: 'action' as const, text: 'Settings: settings.json is not valid JSON.', at: 5, dismissible: false }];
     const view = snapshot([]);
     const broken = { ...view, errors: { ...view.errors, settings: 'settings.json is not valid JSON.' } };
     const dock = dockView(broken, NOW, 'C:/sb/windows');
 
-    expect(pageHeader(dock, notices)).toEqual({ notices, sources: dock.sources, repoRoots: dock.repoRoots, schedules: dock.schedules });
+    expect(pageHeader(dock, notices)).toEqual({ notices, sources: dock.sources, repoRoots: dock.repoRoots, schedules: dock.schedules, providers: dock.providers });
     // The list view's own notices reach the page only through `Notices`, which stamps and filters them.
     expect(dock.notices.map((one) => one.id)).toContain('settings');
     expect(pageHeader(dock, [])).toMatchObject({ notices: [] });

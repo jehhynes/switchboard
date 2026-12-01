@@ -13,9 +13,6 @@
     "packages/hub/src/codexTerminal.ts": [
       "@switchboard/claude"
     ],
-    "packages/hub/src/models.ts": [
-      "@switchboard/codex"
-    ],
     "packages/hub/src/plugins.ts": [
       "@switchboard/github",
       "@switchboard/zoho"
@@ -37,7 +34,7 @@
     "packages/conversation": 4,
     "packages/core": 53,
     "packages/holder": 0,
-    "packages/hub": 131,
+    "packages/hub": 119,
     "packages/protocol": 1,
     "packages/web": 14
   }

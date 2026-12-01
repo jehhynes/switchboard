@@ -21,6 +21,23 @@ afterEach(() => {
 });
 
 
+describe('buildSnapshot', () => {
+  it("carries the registered providers, and names each work item's provider: its latest session's, else the one it starts in", () => {
+    const store = storeWithItem(':memory:');
+    const codex = { ...inputs(), settings: { ...inputs().settings, sessions: { ...inputs().settings.sessions, provider: 'codex' } } };
+
+    try {
+      expect(buildSnapshot(store, inputs()).providers.map((one) => one.id)).toEqual(['claude', 'codex']);
+      expect(buildSnapshot(store, codex).workItems[0]).toMatchObject({ latestProvider: 'codex', providerLabels: { claude: 'Claude', codex: 'Codex' } });
+
+      store.insertSession({ id: 's1', workItemId: 1, kind: 'task', provider: 'claude', cwd: '', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: false, releasing: false, question: null, reports: [], retiredIds: [], external: false, nativeSessionId: null, shortId: null });
+      expect(buildSnapshot(store, codex).workItems[0]!.latestProvider).toBe('claude');
+    } finally {
+      store.close();
+    }
+  });
+});
+
 describe('SnapshotBuilder', () => {
   it('builds once for changes that come together, and again for a change during a build', async () => {
     const store = storeWithItem(':memory:');

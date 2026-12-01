@@ -3,7 +3,7 @@ import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { hostKey, isFolderHost } from '@switchboard/core';
-import type { AccessQueries, PageDevice } from '@switchboard/core';
+import type { AccessQueries, PageDevice, ProviderDescriptor } from '@switchboard/core';
 import type { IncomingHttpHeaders } from 'node:http';
 import { ARTIFACT_SEGMENT, artifactType } from '@switchboard/conversation';
 import { PAGE_SCRIPT_HASHES } from '@switchboard/web';
@@ -767,11 +767,13 @@ export interface PageHeader {
   repoRoots: string[];
   /** The schedules the New session form can run now (PRD R82). */
   schedules: { name: string; playbook: string }[];
+  /** The registered providers, in display order, whose marks the conversation picker draws (PRD R22). */
+  providers: ProviderDescriptor[];
 }
 
 /** The page's list header, from the built list view, so the header and the list agree; the New session form asks `page-folders` for its folders. */
-export function pageHeader(dock: Pick<DockView, 'sources' | 'repoRoots' | 'schedules'>, notices: PageNotice[]): PageHeader {
-  return { notices, sources: dock.sources, repoRoots: dock.repoRoots, schedules: dock.schedules };
+export function pageHeader(dock: Pick<DockView, 'sources' | 'repoRoots' | 'schedules' | 'providers'>, notices: PageNotice[]): PageHeader {
+  return { notices, sources: dock.sources, repoRoots: dock.repoRoots, schedules: dock.schedules, providers: dock.providers };
 }
 
 /** A pool ticket's row in the list view, or null when no group lists it. */

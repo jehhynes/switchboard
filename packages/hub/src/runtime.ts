@@ -5,13 +5,13 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, statSync, watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { classify, ClaudeRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, conversationRules, HOOKS_REQUIRED, markerPass, pruneMarkers, readRoster, readTranscriptLaunch, readTranscriptLimit } from '@switchboard/claude';
-import { classifyCodex, CodexRunner, AppServer, AppServerRunner } from '@switchboard/codex';
+import { claudeProvider, ClaudeRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, conversationRules, HOOKS_REQUIRED, markerPass, pruneMarkers, readRoster, readTranscriptLaunch, readTranscriptLimit } from '@switchboard/claude';
+import { codexProvider, CodexRunner, AppServer, AppServerRunner } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
 import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, PolledTicket, Provider, PullRequestStatus, WorkItemStatus, Session, SessionRunner, Source, StartResult, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
 import { CONTINUE_TEXT, givesUp, keptFields, waitsOnLimit } from '@switchboard/core';
-import type { Registry, ReportReaders, ReportTool } from '@switchboard/core';
-import { activeSession, ADHOC_SOURCE, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, PROVIDERS, recordRefusal, homeRepo, repoOf, resumesHeld, sessionName, ticketRoot, sessionContract, switchboardHome, triageModel } from '@switchboard/core';
+import type { ProviderKind, Registry, ReportReaders, ReportTool } from '@switchboard/core';
+import { activeSession, ADHOC_SOURCE, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, PROVIDERS, recordRefusal, homeRepo, registry, repoOf, resumesHeld, sessionName, ticketRoot, sessionContract, switchboardHome, triageModel } from '@switchboard/core';
 import { ignorePaused } from './activity.js';
 import type { Activity } from './activity.js';
 import { noKind } from './config.js';
@@ -95,14 +95,15 @@ export const ATTACH_RESERVATION_MS = 15_000;
 export type AttachResult = { port: number; token: string; session: string } | { refused: string; status: 404 | 409 };
 
 /** A runner per agent, and the Code Mode runner for Claude sessions held in the terminal holder (PRD R93). */
-export type RunnerKey = Provider | 'codeMode' | 'codexAppServer';
+export type RunnerKey = BuiltInProvider | 'codeMode' | 'codexAppServer';
+/** The providers with a runner and hooks here, until the runners and hooks move behind the provider registry. */
+type BuiltInProvider = (typeof PROVIDERS)[number];
 const RUNNER_KEYS: readonly RunnerKey[] = [...PROVIDERS, 'codeMode', 'codexAppServer'];
 /** Each runner's sessions as the hub log names them. */
 const RUNNER_NAMES: Record<RunnerKey, string> = { claude: 'Claude', codex: 'Codex', codeMode: 'Code Mode', codexAppServer: 'Codex app-server' };
-const PROVIDER_NAMES: Record<Provider, string> = { claude: 'Claude', codex: 'Codex' };
 
 function runnerKey(session: { provider: Provider; codeMode?: boolean; execution?: 'app-server' | null }): RunnerKey {
-  return session.execution === 'app-server' ? 'codexAppServer' : session.codeMode === true ? 'codeMode' : session.provider;
+  return session.execution === 'app-server' ? 'codexAppServer' : session.codeMode === true ? 'codeMode' : (session.provider as BuiltInProvider);
 }
 
 export interface RuntimeDeps {
@@ -157,6 +158,8 @@ export type ReportBody = { sessionId: string; kind: string } & Record<string, un
 /** Runs the core: turns timers, source reads, CLI results and requests into events, and runs the actions they decide. */
 export class Runtime {
   readonly codexServer: AppServer;
+  /** The providers a session can run in, by ID, in display order (PRD R22). */
+  readonly providers: Registry<ProviderKind> = registry();
   readonly codexAppServer: AppServerRunner;
   readonly codexHome: string;
   /** Codex's terminal app held per app-server session for the web page's console (architecture.md § Codex runner). */
@@ -173,13 +176,13 @@ export class Runtime {
   /** When a window's focus last asked for the pull requests again. */
   private pullRequestsAskedAt = Number.NEGATIVE_INFINITY;
   /** Each runner's hook error from its last install. */
-  private hookErrors: Record<Provider, string | null> = { claude: null, codex: null };
+  private hookErrors: Record<BuiltInProvider, string | null> = { claude: null, codex: null };
   /** Why `sessions.nodePath` cannot run, which the hooks and session reports need; shown with the hook errors. */
   private nodeError: string | null = null;
   /** Counts Node.js checks, so only the latest one sets `nodeError`. */
   private nodeChecks = 0;
   /** Each runner's latest install; installs of one runner run in turn, so an older result never replaces a newer one. */
-  private hookInstalls: Record<Provider, Promise<void>> = { claude: Promise.resolve(), codex: Promise.resolve() };
+  private hookInstalls: Record<BuiltInProvider, Promise<void>> = { claude: Promise.resolve(), codex: Promise.resolve() };
   private listeners = new Set<() => void>();
   /** Reads the conversation of sessions whose turn may be ending, so the flow sees a question card written just before the turn ended. */
   private conversation: ConversationReader = { read: () => {}, catchUp: () => null };
@@ -263,6 +266,8 @@ export class Runtime {
     const codexPath = () => this.config.settings.sessions.codexPath;
 
     this.codexServer = new AppServer({ codexPath, codexHome: codex.home, env: codex.env, log: deps.log });
+    this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings }));
+    this.providers.add('codex', codexProvider({ exec: deps.exec, server: this.codexServer, home: codex.home, env: codex.env }));
     this.codexAppServer = new AppServerRunner({
       server: this.codexServer,
       session: id => deps.store.session(id),
@@ -729,7 +734,7 @@ export class Runtime {
     );
   }
 
-  private async installHooks(providers: readonly Provider[]): Promise<void> {
+  private async installHooks(providers: readonly BuiltInProvider[]): Promise<void> {
     await Promise.all(
       providers.map((provider) => {
         const install = this.hookInstalls[provider].then(async () => {
@@ -1521,7 +1526,7 @@ export class Runtime {
       return null;
     }
 
-    const rules = (): string => conversationRules(artifactsDir(session.cwd, session.workItemId), session.provider);
+    const rules = (): string => conversationRules(artifactsDir(session.cwd, session.workItemId), session.provider as BuiltInProvider);
 
     if (source === 'resume') {
       this.deps.log(`session ${session.id}: resumed; the session hook supplied Switchboard's conversation rules`, 'debug');
@@ -1948,6 +1953,7 @@ export class Runtime {
       sourceErrors: { ...this.sourceErrors },
       pullRequests: Object.fromEntries(this.pullRequests),
       kinds: Object.fromEntries(Object.values(settings.sources).map(({ kind }) => [kind, this.deps.kindInfo?.(kind) ?? { label: kind }])),
+      providers: this.providers.all().map(([id, { label, icon }]) => ({ id, label, icon })),
       now: this.deps.now(),
       configDir: this.deps.configDir,
     };
@@ -2784,7 +2790,8 @@ export class Runtime {
         if (model !== action.model && !this.triageModelWarned.has(`${provider} ${action.model}`)) {
           // Once per hub start: the setting does not change between triages.
           this.triageModelWarned.add(`${provider} ${action.model}`);
-          this.deps.log(`triage: the model ${action.model} is not a ${PROVIDER_NAMES[provider]} model, so triage uses ${PROVIDER_NAMES[provider]}'s default. Change Settings › Triage › Model.`, 'warn');
+          const label = this.providers.get(provider)?.label ?? provider;
+          this.deps.log(`triage: the model ${action.model} is not a ${label} model, so triage uses ${label}'s default. Change Settings › Triage › Model.`, 'warn');
         }
         const leftMs = limitMs - (this.deps.now() - startedAt);
         const input = {
@@ -2797,16 +2804,12 @@ export class Runtime {
           timeoutSeconds: Math.ceil(leftMs / 1000),
           cwd: this.home,
         };
+        const kind = this.providers.get(provider);
         const classified = leftMs <= 0
           ? Promise.resolve({ error: `Triage did not finish within ${action.timeoutSeconds} seconds: reading ${action.ticket.ref} took all of it.` })
-          : provider === 'codex'
-            ? classifyCodex({
-                ...input,
-                codexPath: this.config.settings.sessions.codexPath,
-                env: this.deps.codex?.env ?? {},
-                configPath: join(this.deps.codex?.home ?? join(this.deps.home, '.codex'), 'config.toml'),
-              }, this.deps.exec)
-            : classify({ ...input, claudePath: this.config.settings.sessions.claudePath, settingsPath: this.deps.claudeSettings }, this.deps.exec);
+          : kind === undefined
+            ? Promise.resolve({ error: `Triage needs a provider, and ${provider} is not one. Change Settings › Sessions › Provider.` })
+            : kind.classify(input, this.config.settings);
         const result = await classified.catch((error: unknown) => ({ error: `Triage failed: ${messageOf(error)}` }));
 
 
@@ -2833,6 +2836,12 @@ export class Runtime {
         // Switchboard never clones: a folder a pattern names must already hold the repository's clone.
         if (action.clone !== undefined && !existsSync(join(action.cwd, '.git'))) {
           this.send({ type: 'session-start-failed', sessionId: action.sessionId, message: `No clone of ${action.clone} at ${action.cwd}.` });
+          return;
+        }
+
+        // A work item stored with a provider no longer registered, as by another build, fails its start by name rather than in another provider.
+        if (this.providers.get(action.provider) === undefined) {
+          this.send({ type: 'session-start-failed', sessionId: action.sessionId, message: `The session could not start: ${action.provider} is not a provider.` });
           return;
         }
 

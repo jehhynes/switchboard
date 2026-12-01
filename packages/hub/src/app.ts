@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
 import { hostKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, Store, switchboardHome, ticketRoot } from '@switchboard/core';
-import { CODEX_PERMISSION_MODES, PERMISSION_MODES, PROVIDERS, resumesHeld, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
+import { CODEX_PERMISSION_MODES, PERMISSION_MODES, resumesHeld, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import { reportInput, reportTools } from '@switchboard/core';
 import type { FlowEvent, Registry, ReportTool, SourceSettings, ViewSettings } from '@switchboard/core';
 import { linksIn } from '@switchboard/core/linkKinds';
@@ -51,9 +51,6 @@ import { needsMessage, needsReason, newlyNeeding, rowFor } from './needs.js';
 import { keptDismissals, Notices } from './notices.js';
 import type { Notice } from './notices.js';
 import { systemNotifier } from './systemAlerts.js';
-import { installedProviders } from './installed.js';
-import { claudeModelChoices, CODEX_MODELS_MS, codexModelChoices, withConfigured } from './models.js';
-import type { ModelChoice } from './models.js';
 import { localRoots, mainCheckout, openPageFile } from './localFiles.js';
 import { spawnEnvironment } from './spawn.js';
 import { PageTargets } from './pageTargets.js';
@@ -135,6 +132,15 @@ export function parseAction(body: unknown): FlowEvent | null {
   }
 
   return body as unknown as FlowEvent;
+}
+
+/** Why New session lists no provider: none of the registered providers' CLIs is found, as "Neither Claude nor Codex is installed.". */
+export function noneInstalled(labels: readonly string[]): string {
+  if (labels.length <= 1) {
+    return labels.length === 0 ? 'No provider is registered.' : `${labels[0]} is not installed.`;
+  }
+
+  return labels.length === 2 ? `Neither ${labels[0]} nor ${labels[1]} is installed.` : `None of ${labels.slice(0, -1).join(', ')} or ${labels.at(-1)} is installed.`;
 }
 
 /** A settings warning for a setting no longer used, which names its path. */
@@ -398,19 +404,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   };
   const sameFolder = (one: string, other: string): boolean => hostKey(one) === hostKey(other);
 
-  // Codex's model list, asked of its app-server once per hub start; a failed or slow answer is asked again next time (PRD R122).
-  let codexListed: Promise<ModelChoice[]> | null = null;
-  const codexModels = async (): Promise<ModelChoice[]> => {
-    codexListed ??= codexModelChoices(runtime.codexServer);
-    const listed = codexListed;
-    const answer = await Promise.race([listed.then((choices) => choices, () => null), new Promise<null>((done) => setTimeout(() => done(null), CODEX_MODELS_MS).unref())]);
-
-    if (answer === null) {
-      listed.then(() => {}, () => { if (codexListed === listed) codexListed = null; });
-    }
-
-    return answer ?? [];
-  };
   // The web page's console of a held session (architecture.md § Web page).
   /**
    * Open in VS Code from the page (architecture.md § Web page): writes the row's workspace file and starts VS Code on it, or on a folder-hosted
@@ -538,6 +531,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     },
     newStandalone: (folder, provider, model, prompt) => madeAdhoc({ type: 'new-session', repoRoot: folder, provider, model, ...(prompt === null ? {} : { prompt }) }, 'The session was not made.'),
     newTask: (folder, provider, model, prompt, start) => madeAdhoc({ type: 'adhoc', prompt, repoRoot: folder, start, provider, model }, 'The task was not made.'),
+    providers: () => runtime.providers.all().map(([id, { label }]) => ({ id, label })),
     folderRoots: () => ({
       recent: store.pageState.recentFolders(),
       repoRoots: views().snapshot.repoRoots,
@@ -772,7 +766,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         configDir,
         permissionModes: [...PERMISSION_MODES],
         codexPermissionModes: [...CODEX_PERMISSION_MODES],
-        providers: [...PROVIDERS],
+        providers: runtime.providers.all().map(([id]) => id),
+        providerLabels: Object.fromEntries(runtime.providers.all().map(([id, { label }]) => [id, label])),
         templateVariables: [...TEMPLATE_VARIABLES],
         sourceKinds: plugins.current.all().map((plugin) => plugin.kind),
         sourceLabels: Object.fromEntries(plugins.current.all().map((plugin) => [plugin.kind, plugin.label])),
@@ -937,19 +932,24 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       '/v1/conversation/send': async (body) => (isRecord(body) ? conversation.send(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text, command?}.' } }),
       '/v1/conversation/card-draft': async (body) => (isRecord(body) ? conversation.cardCommand('card-draft', body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, card, draft}.' } }),
       '/v1/conversation/card-dismiss': async (body) => (isRecord(body) ? conversation.cardCommand('card-dismiss', body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, card, slug}.' } }),
-      // The providers a new session can start in and their models (PRD R122): the configured default first, then the form's choices.
+      // The providers a new session can start in, those whose CLI the hub finds, and their models (PRD R122): the configured model, then the
+      // form's choices. `installed` is for a page from before `providers`.
       '/v1/conversation/providers': async () => {
-        const sessions = config.settings.sessions;
-        const installed = await installedProviders(sessions);
-        const codex = installed.includes('codex') ? await codexModels() : [];
+        const { settings, playbooks } = config;
+        const registered = runtime.providers.all();
+        const found = await Promise.all(registered.map(([, kind]) => kind.available(settings)));
+        const installed = registered.filter((_, index) => found[index]);
+        const models = await Promise.all(installed.map(([, kind]) => kind.models(settings, playbooks.values())));
 
         return {
           status: 200,
           body: {
-            defaultProvider: sessions.provider,
-            installed,
-            models: { claude: sessions.model, codex: sessions.codex.model },
-            modelChoices: { claude: claudeModelChoices(config.settings, config.playbooks.values()), codex: withConfigured(codex, sessions.codex.model) },
+            defaultProvider: settings.sessions.provider,
+            providers: installed.map(([id, { label, icon }]) => ({ id, label, icon })),
+            installed: installed.map(([id]) => id),
+            models: Object.fromEntries(installed.map(([id], index) => [id, models[index]!.configured])),
+            modelChoices: Object.fromEntries(installed.map(([id], index) => [id, models[index]!.choices])),
+            ...(installed.length === 0 ? { error: noneInstalled(registered.map(([, { label }]) => label)) } : {}),
           },
         };
       },

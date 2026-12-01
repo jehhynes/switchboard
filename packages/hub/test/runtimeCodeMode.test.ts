@@ -26,6 +26,20 @@ import { T0, home, config, fail, issue, deferred, setup, fakeRunner, twoSessions
 
 describe('Code Mode sessions (PRD R93-R95)', () => {
 
+  it('fails the start of a session stored with a provider that is not registered, by name, without running another provider', async () => {
+    const claude = fakeRunner();
+    const codeMode = fakeRunner();
+    const { runtime, store } = setup(config(), () => T0, { claude, codeMode });
+
+    runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: false });
+    store.insertSession({ id: 's9', workItemId: 1, kind: 'task', provider: 'gemini', cwd: 'D:/git/widgets', state: 'starting', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], external: false, nativeSessionId: null, shortId: null });
+    await runtime['run']({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', provider: 'gemini', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null });
+
+    expect([...claude.starts, ...codeMode.starts]).toEqual([]);
+    expect(JSON.stringify(store.session('s9'))).toContain('The session could not start: gemini is not a provider.');
+    runtime.stop();
+  });
+
   it('starts a Code Mode session with the Code Mode runner and records its launch', async () => {
     const claude = fakeRunner();
     const codeMode = fakeRunner();

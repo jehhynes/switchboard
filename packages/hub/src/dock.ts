@@ -1,4 +1,4 @@
-import type { SourceIcon } from '@switchboard/core';
+import type { ProviderDescriptor, SourceIcon } from '@switchboard/core';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, win32 } from 'node:path';
@@ -277,6 +277,8 @@ export interface DockView {
   repoRoots: string[];
   /** The schedules the New session form can run now (PRD R82). */
   schedules: { name: string; playbook: string }[];
+  /** The registered providers, in display order (PRD R22). */
+  providers: ProviderDescriptor[];
   /** The snapshot's held sessions, orphans first (PRD R94); absent when the holder holds none. */
   held?: DockHeld[];
 }
@@ -304,6 +306,7 @@ export function dockView(snapshot: Snapshot, now: number, windows: string): Dock
     sources: sourceGroups(snapshot.sourceStates),
     repoRoots: snapshot.repoRoots,
     schedules: snapshot.schedules,
+    providers: snapshot.providers,
     ...(snapshot.held === undefined ? {} : { held: snapshot.held.map((one) => heldRow(snapshot, one, now, windows)) }),
   };
 }

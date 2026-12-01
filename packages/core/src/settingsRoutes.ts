@@ -30,6 +30,8 @@ export interface EditorConfig {
   permissionModes: readonly string[];
   codexPermissionModes: readonly string[];
   providers: readonly string[];
+  /** Each provider's name, by ID; absent from an older hub. */
+  providerLabels?: Readonly<Record<string, string>>;
   templateVariables: readonly string[];
   sourceKinds: readonly string[];
   sourceLabels?: Readonly<Record<string, string>>;
@@ -75,6 +77,7 @@ export function parseConfig(body: Record<string, unknown>): EditorConfig {
     permissionModes: strings(body['permissionModes']),
     codexPermissionModes: strings(body['codexPermissionModes']),
     providers: strings(body['providers']),
+    providerLabels: record(body['providerLabels'], (entry) => (typeof entry === 'string' ? entry : '')),
     templateVariables: strings(body['templateVariables']),
     sourceKinds: strings(body['sourceKinds']),
     sourceLabels: record(body['sourceLabels'], (entry) => typeof entry === 'string' ? entry : ''),

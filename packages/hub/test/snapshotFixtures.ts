@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS, Store } from '@switchboard/core';
 import type { SnapshotInputs } from '../src/snapshot.js';
+import { PROVIDERS } from './helpers.js';
 
 export const T0 = Date.UTC(2026, 10, 19, 12);
 
@@ -18,6 +19,7 @@ export const inputs = (): SnapshotInputs => ({
   sourceErrors: {},
   pullRequests: {},
   kinds: {},
+  providers: PROVIDERS,
   now: T0,
   configDir: 'C:/cfg',
 });

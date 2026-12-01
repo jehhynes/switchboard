@@ -24,6 +24,7 @@ import { Activity } from '../src/activity.js';
 import { controlsOf, doneSince } from '../src/rows.js';
 import { dockView } from '../src/dock.js';
 import { questionIndex, QUESTIONS_SINCE } from '../src/questions.js';
+import { PROVIDERS } from './helpers.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12);
 
@@ -382,7 +383,7 @@ export async function transcriptSession() {
   const context = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() });
   const { runtime, activity, store } = context;
   const sleeps: number[] = [];
-  const service = new ConversationService({
+  const service = new ConversationService({ providers: () => PROVIDERS,
     activity: context.activity,
     store,
     windows: new WindowScopes({ store, windows: join(home, 'windows'), newKey: () => 'k' }),

@@ -23,6 +23,7 @@ export * from './queue.js';
 export * from './runner.js';
 export * from './exec.js';
 export * from './classifier.js';
+export * from './provider.js';
 export * from './conversation.js';
 export * from './limit.js';
 export * from './changes.js';

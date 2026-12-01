@@ -1,5 +1,5 @@
 import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, ownPrompt, retries, reviewOrder, triageLabel, turnOf, waitsOnPermission, waitsOnQuestion, waitsToStart } from '@switchboard/core/group';
-import type { Provider, TicketBlocker } from '@switchboard/core';
+import type { TicketBlocker } from '@switchboard/core';
 import { waitsOnLimit } from '@switchboard/core/limit';
 import { knownLinkView } from '@switchboard/core/linkKinds';
 import type { LinkContext } from '@switchboard/core/linkKinds';
@@ -211,7 +211,7 @@ export function controlsOf(item: WorkItemView): Control[] {
 function deleteConfirm(item: WorkItemView, stops: boolean): NonNullable<Control['confirm']> {
   const detail = [
     stops ? 'Its running session is stopped.' : null,
-    `Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and ${PROVIDER_NAMES[item.sessions.at(-1)?.provider ?? 'claude']}'s session files stay.`,
+    `Switchboard deletes the work item, its sessions and its history. The ticket, its worktree and ${item.providerLabels[item.latestProvider] ?? item.latestProvider}'s session files stay.`,
     item.ticket.source === 'adhoc' ? null : item.ticket.source === 'schedule' ? 'Its schedule makes the next work item at its next time or Run now.' : 'The ticket gets a new work item only when it is assigned to you again.',
   ];
 
@@ -322,10 +322,6 @@ export function isBackground(session: SessionView | null): session is SessionVie
 function waitsInTerminal(session: SessionView | null): boolean {
   return waitsToStart(session) || waitsOnPermission(session) || ((session?.codeMode === true || session?.execution === 'app-server') && session.state === 'waiting');
 }
-
-/** How labels name each provider. */
-export const PROVIDER_NAMES: Record<Provider, string> = { claude: 'Claude', codex: 'Codex' };
-
 
 /**
  * Snooze… for a ticket, and Unsnooze when it is snoozed, so a snoozed ticket can take a new wake time without waking first (PRD R49).
@@ -621,7 +617,7 @@ export function waitTexts(item: WorkItemView): { text: string; title: string }[]
       case 'blockers':
         return { text: `Starts when ${refList(wait.blockers)} ${wait.blockers.length === 1 ? 'closes' : 'close'}`, title: blockersTitle(wait.blockers) };
       case 'limit':
-        return { text: `Starts when the usage limit resets, ${limitTime(wait.until, null)}`, title: `A ${wait.provider === 'codex' ? 'Codex' : 'Claude'} session stopped at a usage limit, so new ${wait.provider === 'codex' ? 'Codex' : 'Claude'} sessions wait until it resets at ${limitTime(wait.until, null, true)}.` };
+        return { text: `Starts when the usage limit resets, ${limitTime(wait.until, null)}`, title: `A ${item.providerLabels[wait.provider] ?? wait.provider} session stopped at a usage limit, so new ${item.providerLabels[wait.provider] ?? wait.provider} sessions wait until it resets at ${limitTime(wait.until, null, true)}.` };
     }
   });
 }
