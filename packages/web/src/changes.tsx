@@ -10,6 +10,7 @@ import { ago } from './render.js';
 import { readVersion } from './readVersion.js';
 import { commitTime, keepCommitted, showsCommitted } from './commitDate.js';
 import { keepWrap, storedWrap } from './wrapPref.js';
+import { device } from './deviceStorage.js';
 import { CodeDraw, FileBody, FileHead, sayIn } from './fileView.js';
 import { worktreeMarkdown } from './changesMarkdown.js';
 import { ChangesTreeView, ignoredSet, isIgnored, newTree, PEEKS_KEPT } from './changesTree.js';
@@ -74,25 +75,9 @@ export const TREE_WIDTH_KEY = 'switchboard.changesTreeWidth';
 export const TREE_PIN_MIN_WIDTH = 1100;
 export const TREE_FLYOUT_MAX_WIDTH = 720;
 
-function stored(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function keep(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Kept until the page reloads.
-  }
-}
-
 /** The layout this device chose on the bar's `⋯` menu, or null to follow the settings. */
 export function storedLayout(): 'split' | 'stacked' | null {
-  const kept = stored(LAYOUT_KEY);
+  const kept = device.read(LAYOUT_KEY);
 
   return kept === 'split' || kept === 'stacked' ? kept : null;
 }
@@ -911,7 +896,7 @@ export class ChangesController {
 
   /** Whether the tree is pinned beside the diffs now. */
   get pinned(): boolean {
-    return treePinned(this.#width, stored(TREE_PIN_KEY), this.#phone());
+    return treePinned(this.#width, device.read(TREE_PIN_KEY), this.#phone());
   }
 
   /** Whether the page has the phone's layout, where the tree is never pinned, even on a phone in landscape wider than the flyout's limit. */
@@ -1418,7 +1403,7 @@ export class ChangesController {
     if (this.#phone() || (this.#width > 0 && this.#width < TREE_FLYOUT_MAX_WIDTH)) {
       this.#flyout = !this.#flyout;
     } else {
-      keep(TREE_PIN_KEY, this.pinned ? '0' : '1');
+      device.write(TREE_PIN_KEY, this.pinned ? '0' : '1');
       this.#flyout = false;
     }
 
@@ -1719,7 +1704,7 @@ export class ChangesController {
     if (action === 'changes-layout') {
       const choice = target.closest<HTMLElement>('[data-action]')!.dataset['layout'];
 
-      keep(LAYOUT_KEY, choice === 'split' || choice === 'stacked' ? choice : 'auto');
+      device.write(LAYOUT_KEY, choice === 'split' || choice === 'stacked' ? choice : 'auto');
       this.deps.draw();
       return true;
     }
@@ -2548,7 +2533,7 @@ export class ChangesController {
     this.#width = pane.clientWidth || (typeof innerWidth === 'number' ? innerWidth : 0);
 
     const pinned = this.pinned;
-    const width = Number(stored(TREE_WIDTH_KEY));
+    const width = Number(device.read(TREE_WIDTH_KEY));
 
     view.classList.toggle('tree-pinned', pinned);
     view.classList.toggle('tree-open', !pinned && this.#flyout);
@@ -2613,7 +2598,7 @@ export class ChangesController {
         window.removeEventListener('pointerup', up);
 
         if (width > 0) {
-          keep(TREE_WIDTH_KEY, String(width));
+          device.write(TREE_WIDTH_KEY, String(width));
           // The diffs' width changed with it, which can change Auto's layout.
           this.deps.draw();
         }
