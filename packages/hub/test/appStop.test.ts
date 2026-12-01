@@ -4,6 +4,7 @@ import { Store } from '@switchboard/core';
 import type { Source } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHubApp } from '../src/app.js';
+import { ClaudeConversationAdapter } from '../src/claudeConversation.js';
 import { busyWith, until } from './helpers.js';
 import { fakeCodex, noCli, temp, toggleSource, writeSettings } from './appFixtures.js';
 import { deferred, fakeRunner, issue } from './runtimeFixtures.js';
@@ -90,6 +91,59 @@ describe('stopping the hub', () => {
     expect(afterClose).toEqual([]);
     expect(lines.filter((line) => line.includes('stopped after waiting'))).toEqual([]);
     expect(closes).toBe(1);
+  });
+
+  it('waits for a running conversation read before it closes the store, and stops at its limit naming one that does not end', async () => {
+    writeSettings({ sessions: { installHooks: false } });
+    const lines: string[] = [];
+    const read = deferred();
+    const poll = vi.spyOn(ClaudeConversationAdapter.prototype, 'poll').mockImplementation(() => read.promise);
+
+    try {
+      const app = await createHubApp({ home: temp.home, log: (line) => lines.push(line), deps: { exec: noCli } });
+
+      await until(() => (busyWith(app.activity).includes('conversations are being read') ? true : null));
+
+      const stop = closing(app);
+
+      await new Promise((done) => setTimeout(done, 50));
+      expect(stop.closed()).toBe(false);
+
+      read.resolve();
+      await stop.done;
+
+      expect(afterClose).toEqual([]);
+      expect(closes).toBe(1);
+      expect(lines.filter((line) => line.includes('stopped after waiting'))).toEqual([]);
+
+      const stuck = await createHubApp({ home: temp.home, log: (line) => lines.push(line), deps: { exec: noCli } });
+
+      const stuckRead = deferred();
+
+      poll.mockImplementation(() => stuckRead.promise);
+      await until(() => (busyWith(stuck.activity).includes('conversations are being read') ? true : null));
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+      try {
+        const late = closing(stuck);
+
+        await vi.advanceTimersByTimeAsync(29_000);
+        expect(late.closed()).toBe(false);
+        await vi.advanceTimersByTimeAsync(1_050);
+        await late.done;
+      } finally {
+        vi.useRealTimers();
+      }
+
+      expect(lines).toContain('hub: stopped after waiting 30 s; the store closes once this ends: conversations are being read');
+      expect(closes).toBe(1);
+
+      stuckRead.resolve();
+      await until(() => (closes === 2 ? true : null));
+      expect(afterClose).toEqual([]);
+    } finally {
+      poll.mockRestore();
+    }
   });
 
   it('waits for a running triage, which the next hub runs again', async () => {

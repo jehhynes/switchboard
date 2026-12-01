@@ -23,6 +23,7 @@ import { NOW, item, session, snapshot } from './views.js';
 import { openPageFile } from '../src/localFiles.js';
 import { dir, stored, pageOn, FakeHeld, settled, setupSend } from './conversationFixtures.js';
 import { busyWith } from './helpers.js';
+import { HubRestart } from '../src/restart.js';
 import { decodePageEvent, SETTINGS } from '@switchboard/protocol/events';
 
 describe('ConversationService send', { timeout: 20_000 }, () => {
@@ -122,6 +123,50 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     await service.poll();
     expect(reads).toBe(1);
+  });
+
+  it('runs a conversation read as an operation a hub restart waits for, then restarts once it ends', async () => {
+    let release = () => {};
+    const adapter = { supports: () => false, poll: () => new Promise<void>((done) => (release = done)), readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
+    const { service, activity } = setupSend(new FakeHeld(), { adapters: () => [adapter] });
+    const lines: string[] = [];
+    const calls: string[] = [];
+    const restart = new HubRestart({
+      build: 'b1',
+      installed: () => 'b2',
+      pause: () => activity.pause(),
+      successor: async () => (calls.push('successor'), { pid: 42, cancel: () => calls.push('cancel') }),
+      handOver: async () => void calls.push('handOver'),
+      log: (line) => lines.push(line),
+    });
+    const read = service.poll();
+
+    expect(busyWith(activity)).toEqual(['conversations are being read']);
+    await restart.check();
+    expect(calls).toEqual([]);
+    expect(lines).toEqual(['hub: restart onto build b2 waits: conversations are being read']);
+
+    release();
+    await read;
+    await restart.check();
+
+    expect(calls).toEqual(['successor', 'handOver']);
+    expect(lines.at(-1)).toBe('hub: restarting from build b1 onto build b2 (it is installed)');
+  });
+
+  it('reads no conversation at a poll while the hub is paused, and reads again once it resumes', async () => {
+    let reads = 0;
+    const adapter = { supports: () => false, poll: async () => void reads++, readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
+    const { service, activity } = setupSend(new FakeHeld(), { adapters: () => [adapter] });
+    const paused = activity.pause();
+
+    await expect(service.poll()).resolves.toBeUndefined();
+    expect(reads).toBe(0);
+
+    paused.resume();
+    await service.poll();
+    expect(reads).toBe(1);
+    service.stop();
   });
 
   it("types the hub's continue text after a usage limit through the same guarded input, with no window, and refuses a session it cannot type into (architecture.md § Rate limits)", async () => {

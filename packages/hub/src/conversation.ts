@@ -52,6 +52,9 @@ export type NewSessionRun = 'now' | 'queue' | 'wait';
 
 /** Conversation API version (architecture.md § Conversation API). */
 export const CONVERSATION_PROTOCOL = 1;
+/** What a conversation poll is, as a restart onto a new build or a stopping hub names it while it waits. */
+const CONVERSATION_READ = 'conversations are being read';
+
 /** How often the hub polls provider adapters for conversation changes. */
 export const CONVERSATION_POLL_MS = 300;
 
@@ -516,10 +519,13 @@ export class ConversationService {
     await Promise.allSettled(this.#polls);
   }
 
-  /** Polls each provider independently; an unfinished poll skips its next tick. */
+  /**
+   * Polls each provider independently; an unfinished poll skips its next tick. A poll runs as an operation a hub restart waits for, and a tick
+   * while the hub is paused for a restart or stopping reads nothing.
+   */
   async poll(): Promise<void> {
     if (this.#closed) return;
-    const polled = this.#pollOnce();
+    const polled = this.deps.activity.run(CONVERSATION_READ, () => this.#pollOnce()).catch(ignorePaused);
 
     this.#polls.add(polled);
 

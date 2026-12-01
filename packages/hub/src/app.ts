@@ -1083,8 +1083,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     unsnoozeUrl: (url) => browser.unsnooze(url),
     busy: () => runtime.hasActiveSessions(),
     pause: () => activity.pause(),
-    // Stops admitting operations, stops the runtime's timers and watchers, waits for the running operations, the conversation reads and the
-    // read-model worker, then closes the store, so no operation reads or writes it closed (architecture.md § Hub lifecycle). The conversation
+    // Stops admitting operations, stops the runtime's timers and watchers, waits for the running operations, conversation reads among them, and
+    // the read-model worker, then closes the store, so no operation reads or writes it closed (architecture.md § Hub lifecycle). The conversation
     // service stops after the operations, so a message being typed meanwhile gets its outcome.
     close: async () => {
       closing = true;
@@ -1097,11 +1097,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
       runtime.stop();
 
-      let operationsEnded = false;
-      const quiet = activity.settled().then(() => {
-        operationsEnded = true;
-        return conversation.stop();
-      });
+      const quiet = activity.settled().then(() => conversation.stop());
       let timer: NodeJS.Timeout | undefined;
       const late = await Promise.race([quiet.then(() => false), new Promise<boolean>((done) => (timer = setTimeout(() => done(true), STOP_WORK_MS)))]);
 
@@ -1112,9 +1108,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
       if (late) {
         // The stop does not wait longer, but the store stays open for what still runs and closes once it ends.
-        const running = operationsEnded ? ['a conversation read'] : activity.pause().busy;
-
-        deps.log(`hub: stopped after waiting ${STOP_WORK_MS / 1000} s; the store closes once this ends: ${running.join('; ')}`, 'warn');
+        deps.log(`hub: stopped after waiting ${STOP_WORK_MS / 1000} s; the store closes once this ends: ${activity.pause().busy.join('; ')}`, 'warn');
         void quiet.then(() => store.close());
         return;
       }
