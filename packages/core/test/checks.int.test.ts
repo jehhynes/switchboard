@@ -3,9 +3,11 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cleanTree, passed, passedAncestor, recordPass, verifiedFile } from '../../../tools/verified.mjs';
+import { checkKey, cleanTree, passed, passedAncestor, recordPass, verifiedFile, verifyProfile } from '../../../tools/verified.mjs';
 
 describe('verified trees', () => {
+  const key = checkKey('verify');
+
   /** A scratch repository with one commit, isolated as docs/testing.md requires. */
   function repo(): string {
     const dir = mkdtempSync(join(tmpdir(), 'verified-'));
@@ -21,26 +23,26 @@ describe('verified trees', () => {
 
   it('CleanTree_ChangedOrUntrackedFile_IsNull', () => {
     const dir = repo();
-    const tree = cleanTree(dir);
+    const tree = cleanTree(dir, key);
 
-    expect(tree).toMatch(/^[0-9a-f]{40}-none$/);
+    expect(tree).toMatch(/^[0-9a-f]{40}-none-[0-9a-f]{16}$/);
     mkdirSync(join(dir, 'node_modules'));
     writeFileSync(join(dir, '.gitignore'), 'node_modules/\n');
     execFileSync('git', ['-C', dir, 'add', '.gitignore']);
     execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'ignore']);
     writeFileSync(join(dir, 'node_modules', '.package-lock.json'), '{}');
-    const installed = cleanTree(dir);
+    const installed = cleanTree(dir, key);
 
-    expect(installed).toMatch(/^[0-9a-f]{40}-[0-9a-f]{16}$/);
+    expect(installed).toMatch(/^[0-9a-f]{40}-[0-9a-f]{16}-[0-9a-f]{16}$/);
     writeFileSync(join(dir, 'node_modules', '.package-lock.json'), '{"a":1}');
-    expect(cleanTree(dir)).not.toBe(installed);
+    expect(cleanTree(dir, key)).not.toBe(installed);
     writeFileSync(join(dir, 'b.txt'), 'b');
-    expect(cleanTree(dir)).toBeNull();
+    expect(cleanTree(dir, key)).toBeNull();
   });
 
   it('RecordPass_Tree_IsPassedAndOthersAreNot', () => {
     const dir = repo();
-    const tree = cleanTree(dir)!;
+    const tree = cleanTree(dir, key)!;
     const file = verifiedFile(dir);
 
     expect(file.replaceAll('\\', '/')).toBe(join(dir, '.git', 'switchboard-verified').replaceAll('\\', '/'));
@@ -67,23 +69,55 @@ describe('verified trees', () => {
     };
     const file = verifiedFile(dir);
 
-    expect(passedAncestor(dir, file)).toBeNull();
-    recordPass(file, cleanTree(dir)!);
+    expect(passedAncestor(dir, file, key)).toBeNull();
+    recordPass(file, cleanTree(dir, key)!);
     const second = commit('core');
 
-    recordPass(file, cleanTree(dir)!);
+    recordPass(file, cleanTree(dir, key)!);
     commit('web');
     commit('hub');
-    expect(passedAncestor(dir, file)).toEqual({ commit: second, changed: ['packages/hub/x.ts', 'packages/web/x.ts'] });
+    expect(passedAncestor(dir, file, key)).toEqual({ commit: second, changed: ['packages/hub/x.ts', 'packages/web/x.ts'] });
 
     // HEAD's own pass does not count, and a pass with other packages installed does not either.
-    recordPass(file, cleanTree(dir)!);
-    expect(passedAncestor(dir, file)?.commit).toBe(second);
+    recordPass(file, cleanTree(dir, key)!);
+    expect(passedAncestor(dir, file, key)?.commit).toBe(second);
     writeFileSync(join(dir, '.gitignore'), 'node_modules/\n');
     git('add', '.gitignore');
     git('commit', '-qm', 'ignore');
     mkdirSync(join(dir, 'node_modules'));
     writeFileSync(join(dir, 'node_modules', '.package-lock.json'), '{}');
-    expect(passedAncestor(dir, file)).toBeNull();
+    expect(passedAncestor(dir, file, key)).toBeNull();
+  });
+
+  it('CheckKey_OtherNodePlatformArchOrProfile_Differs', () => {
+    const runtime = { version: 'v24.0.0', platform: 'linux', arch: 'x64' };
+    const base = checkKey('verify', runtime);
+
+    expect(checkKey('verify', { ...runtime })).toBe(base);
+    expect(checkKey('verify', { ...runtime, version: 'v22.0.0' })).not.toBe(base);
+    expect(checkKey('verify', { ...runtime, platform: 'win32' })).not.toBe(base);
+    expect(checkKey('verify', { ...runtime, arch: 'arm64' })).not.toBe(base);
+    expect(checkKey('verify-staged', runtime)).not.toBe(base);
+    expect(checkKey('verify')).toBe(checkKey('verify', { version: process.version, platform: process.platform, arch: process.arch }));
+  });
+
+  it('Passed_TreeVerifiedUnderAnotherKey_DoesNotCount', () => {
+    const dir = repo();
+    const git = (...args: string[]) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8', env: { ...process.env, GIT_CEILING_DIRECTORIES: tmpdir() } }).trim();
+    const file = verifiedFile(dir);
+    const other = checkKey('verify', { version: 'v0.0.0', platform: process.platform, arch: process.arch });
+    const staged = checkKey(verifyProfile({ SWITCHBOARD_NAMES_STAGED: '1' }));
+
+    expect(checkKey(verifyProfile({}))).toBe(key);
+    expect(staged).not.toBe(key);
+
+    recordPass(file, cleanTree(dir, other)!);
+    recordPass(file, cleanTree(dir, staged)!);
+    expect(passed(file, cleanTree(dir, key)!)).toBe(false);
+    writeFileSync(join(dir, 'b.txt'), 'b');
+    git('add', 'b.txt');
+    git('commit', '-qm', 'b');
+    expect(passedAncestor(dir, file, key)).toBeNull();
+    expect(passedAncestor(dir, file, staged)?.changed).toEqual(['b.txt']);
   });
 });

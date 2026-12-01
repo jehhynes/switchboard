@@ -5,19 +5,38 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { STAGED_ONLY } from './blocked-names.mjs';
 import { cleanGitEnv } from './git-guard.mjs';
 
 const KEEP = 200;
 
 /**
- * The tree of a checkout with nothing changed or untracked, with a hash of the packages it has installed
- * (node_modules/.package-lock.json), or null when it has changes. A tree that passed in one worktree does not count
- * in another whose install is missing or differs.
+ * The profile of `npm run verify`: `verify-staged` when the pre-commit hook started it and it skips the blocked-names
+ * search of tracked files, so the hook's passes count only for the hook; otherwise `verify`.
  */
-export function cleanTree(root) {
+export function verifyProfile(env = process.env) {
+  return env[STAGED_ONLY] ? 'verify-staged' : 'verify';
+}
+
+/**
+ * A hash of what else decides whether a pass counts: the Node version, platform and CPU architecture, and the
+ * profile, the name of the set of checks that ran. A tree that passed under one does not count under another.
+ * @param {string} profile
+ * @param {{ version: string, platform: string, arch: string }} [runtime]
+ */
+export function checkKey(profile, runtime = { version: process.version, platform: process.platform, arch: process.arch }) {
+  return createHash('sha256').update([runtime.version, runtime.platform, runtime.arch, profile].join('\0')).digest('hex').slice(0, 16);
+}
+
+/**
+ * The tree of a checkout with nothing changed or untracked, with a hash of the packages it has installed
+ * (node_modules/.package-lock.json) and `key` (checkKey), or null when it has changes. A tree that passed in one
+ * worktree does not count in another whose install is missing or differs.
+ */
+export function cleanTree(root, key) {
   if (git(root, 'status', '--porcelain') !== '') return null;
 
-  return `${git(root, 'rev-parse', 'HEAD^{tree}')}-${installed(root)}`;
+  return `${git(root, 'rev-parse', 'HEAD^{tree}')}-${installed(root)}-${key}`;
 }
 
 function installed(root) {
@@ -37,14 +56,14 @@ function gitRaw(root, ...args) {
 }
 
 /**
- * The newest of HEAD's KEEP nearest ancestors, HEAD excluded, whose tree passed with the packages installed now, and the
- * files changed between it and HEAD; null when none passed.
+ * The newest of HEAD's KEEP nearest ancestors, HEAD excluded, whose tree passed with the packages installed now and
+ * `key` (checkKey), and the files changed between it and HEAD; null when none passed.
  */
-export function passedAncestor(root, path) {
+export function passedAncestor(root, path, key) {
   const trees = new Set(readTrees(path));
-  const packages = installed(root);
+  const suffix = `${installed(root)}-${key}`;
   const commit = git(root, 'log', '--format=%H %T', `--max-count=${KEEP + 1}`, 'HEAD').split('\n').slice(1)
-    .map((line) => line.split(' ')).find(([, tree]) => trees.has(`${tree}-${packages}`))?.[0];
+    .map((line) => line.split(' ')).find(([, tree]) => trees.has(`${tree}-${suffix}`))?.[0];
 
   if (commit === undefined) return null;
   return { commit, changed: gitRaw(root, 'diff', '--name-only', '--no-renames', '-z', commit, 'HEAD').split('\0').filter(Boolean) };

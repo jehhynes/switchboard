@@ -21,12 +21,13 @@ import { checkNames, INVENTORY } from './names.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
 import { runAll, unitTests, workspaceJobs } from './run-tests.mjs';
-import { cleanTree, passed, passedAncestor, recordPass, verifiedFile } from './verified.mjs';
+import { checkKey, cleanTree, passed, passedAncestor, recordPass, verifiedFile, verifyProfile } from './verified.mjs';
 
 const root = process.cwd();
 const full = process.argv.includes('--full');
 const force = process.argv.includes('--force');
-const tree = full ? null : cleanTree(root);
+const key = checkKey(verifyProfile());
+const tree = full ? null : cleanTree(root, key);
 const verified = verifiedFile(root);
 
 if (tree !== null && !force && passed(verified, tree)) {
@@ -72,7 +73,7 @@ function npm(script, ...args) {
 
 /** The checks for what changed since the newest passed ancestor, or null to check everything. */
 function changedPlan() {
-  const base = passedAncestor(root, verified);
+  const base = passedAncestor(root, verified, key);
 
   if (base === null) return null;
 
@@ -118,4 +119,4 @@ const failed = await runAll(jobs, { cwd: root, env: cleanGitEnv() });
 stop(failed.length > 0 ? failed.join(', ') : 'typecheck and unit tests', failed.length > 0);
 
 // Recorded only when the checkout had the same tree when the run ended.
-if (tree !== null && cleanTree(root) === tree) recordPass(verified, tree);
+if (tree !== null && cleanTree(root, key) === tree) recordPass(verified, tree);
