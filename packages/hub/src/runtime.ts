@@ -273,10 +273,10 @@ export class Runtime {
       session: id => deps.store.session(id),
       sessions: () => deps.store.startedSessions(),
       sessionByNative: id => deps.store.sessionByNativeId(id),
-      canRevive: session => deps.store.workItem(session.workItemId)?.status !== 'done' && deps.store.sessionsFor(session.workItemId).at(-1)?.id === session.id,
+      canRevive: session => deps.store.work.workItem(session.workItemId)?.status !== 'done' && deps.store.sessionsFor(session.workItemId).at(-1)?.id === session.id,
       currentInstructions: session => this.contract(session.nativeSessionId!, 'resume') ?? '',
       resumeOptions: session => {
-        const item = deps.store.workItem(session.workItemId);
+        const item = deps.store.work.workItem(session.workItemId);
         const playbook = item?.playbook == null ? null : (this.config.playbooks.get(item.playbook) ?? null);
         const options = launchOptions(this.config.settings, playbook, session.kind, session.provider);
         return item?.model != null && playbook === null ? { ...options, model: item.model } : options;
@@ -294,7 +294,7 @@ export class Runtime {
       holder: (start) => this.holder.find(start),
       session: (id) => deps.store.session(id),
       label: (session) => {
-        const item = deps.store.workItem(session.workItemId);
+        const item = deps.store.work.workItem(session.workItemId);
         const ticket = item === null ? null : deps.store.work.ticket(item.ticketId);
 
         return `${item === null || ticket === null ? 'switchboard' : sessionName(session.kind, item, ticket)} ${session.nativeSessionId ?? ''}`;
@@ -1005,7 +1005,7 @@ export class Runtime {
   private async stillAssigned(sessionId: string): Promise<boolean> {
     const store = this.deps.store;
     const session = store.session(sessionId);
-    const item = session === null ? null : store.workItem(session.workItemId);
+    const item = session === null ? null : store.work.workItem(session.workItemId);
 
     if (session?.kind !== 'task' || item === null || item.status === 'done') {
       return false;
@@ -1032,7 +1032,7 @@ export class Runtime {
   private recheckDoneReports(): void {
     const store = this.deps.store;
 
-    for (const item of store.workItems(Number.MAX_SAFE_INTEGER)) {
+    for (const item of store.work.workItems(Number.MAX_SAFE_INTEGER)) {
       const session = store.sessionsFor(item.id).at(-1);
 
       const token = session?.outcomeDetail ?? null;
@@ -1077,7 +1077,7 @@ export class Runtime {
   private async linkRefusal(sessionId: string, target: string): Promise<string | null> {
     const store = this.deps.store;
     const session = store.session(sessionId);
-    const ticket = session === null ? null : store.work.ticket(store.workItem(session.workItemId)!.ticketId)!;
+    const ticket = session === null ? null : store.work.ticket(store.work.workItem(session.workItemId)!.ticketId)!;
     const source = ticket === null ? undefined : this.sources.get(ticket.source);
 
     if (ticket === null || source?.checkLink === undefined) {
@@ -1246,7 +1246,7 @@ export class Runtime {
       store
         .activeSessions()
         .filter((session) => session.kind === 'setup')
-        .map((session) => store.work.ticket(store.workItem(session.workItemId)!.ticketId)!.source),
+        .map((session) => store.work.ticket(store.work.workItem(session.workItemId)!.ticketId)!.source),
     );
 
     for (const name of names) {
@@ -1462,7 +1462,7 @@ export class Runtime {
    */
   private limitStale(sessionId: string, limit: SessionLimit): string | null {
     const session = this.deps.store.session(sessionId);
-    const item = session === null ? null : this.deps.store.workItem(session.workItemId);
+    const item = session === null ? null : this.deps.store.work.workItem(session.workItemId);
 
     if (session === null || item === null || !waitsOnLimit(session) || session.rateLimit?.at !== limit.at || session.rateLimit.nextAt !== limit.nextAt || (session.launchId ?? null) !== limit.launchId) {
       return 'The session no longer waits on that usage limit.';
@@ -1548,7 +1548,7 @@ export class Runtime {
    */
   async register(nativeSessionId: string, title: string): Promise<{ key: string; contract: string; already: boolean } | { refused: string }> {
     const keyOf = (session: Session) => {
-      const ticket = this.deps.store.work.ticket(this.deps.store.workItem(session.workItemId)!.ticketId)!;
+      const ticket = this.deps.store.work.ticket(this.deps.store.work.workItem(session.workItemId)!.ticketId)!;
 
       return `${ticket.source} ${ticket.sourceKey}`;
     };
@@ -2064,7 +2064,7 @@ export class Runtime {
 
     const store = this.deps.store;
     // Every work item not done, of any source, since a Zoho or ad hoc ticket can link a GitHub pull request too.
-    const tickets = new Set(OPEN_STATUSES.flatMap((status) => store.workItemsWithStatus(status)).map((item) => item.ticketId));
+    const tickets = new Set(OPEN_STATUSES.flatMap((status) => store.work.workItemsWithStatus(status)).map((item) => item.ticketId));
     const urls = [...tickets]
       .flatMap((ticketId) => store.linksFor(ticketId).map((link) => link.target))
       .filter((url) => /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+\/?$/i.test(url) && !['merged', 'closed'].includes(this.pullRequests.get(url)?.state ?? ''));
@@ -2207,7 +2207,7 @@ export class Runtime {
         return { ...own, orphan };
       }
 
-      const item = store.workItem(session.workItemId);
+      const item = store.work.workItem(session.workItemId);
       const ticket = item === null ? null : store.work.ticket(item.ticketId);
 
       return {
@@ -2226,7 +2226,7 @@ export class Runtime {
 
   /** A work item's key, `<source> <source key>`, as the holder lists it with a session it holds; null for a work item or ticket that is gone. */
   private workItemKey(workItemId: number): string | null {
-    const item = this.deps.store.workItem(workItemId);
+    const item = this.deps.store.work.workItem(workItemId);
     const ticket = item === null ? null : this.deps.store.work.ticket(item.ticketId);
 
     return ticket === null ? null : `${ticket.source} ${ticket.sourceKey}`;
@@ -2297,7 +2297,7 @@ export class Runtime {
         return { stopped: session.id };
       }
 
-      const error = store.workItem(session.workItemId)?.error ?? null;
+      const error = store.work.workItem(session.workItemId)?.error ?? null;
 
       return { refused: error?.startsWith('Stop failed') ? error : `Stop of held session ${session.id} failed; it is still held.`, status: 409 };
     }
@@ -2613,7 +2613,7 @@ export class Runtime {
   private async resume(session: Session, name: string, answer: () => AttachResult, refuse: (refused: string, status?: 404 | 409) => AttachResult): Promise<AttachResult> {
     const store = this.deps.store;
     const sessionId = session.id;
-    const item = store.workItem(session.workItemId);
+    const item = store.work.workItem(session.workItemId);
 
     if (item === null) {
       return refuse(`No work item holds session ${name}.`, 404);
@@ -2879,7 +2879,7 @@ export class Runtime {
 
         if (!('error' in result) && result.pending !== undefined && this.deps.store.session(action.sessionId) !== null) {
           this.unreconciled.add(action.sessionId);
-          this.deps.store.updateWorkItem(action.workItemId, { error: result.pending });
+          this.deps.store.work.updateWorkItem(action.workItemId, { error: result.pending });
           this.changed();
           return;
         }

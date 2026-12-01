@@ -10,9 +10,9 @@ export function applyNote(store: Store, event: NoteEvent, now: number): string |
     case 'restore':
       return write(restore({ ticket: store.work.ticket(event.ticketId) }, event), (changes) => writeTicket(store, changes));
     case 'comment':
-      return write(comment({ item: store.workItem(event.workItemId) }, event, now), (changes) => store.addComment(changes.comment));
+      return write(comment({ item: store.work.workItem(event.workItemId) }, event, now), (changes) => store.addComment(changes.comment));
     case 'move': {
-      const records = { item: candidate(store, event.workItemId), after: event.after === null ? null : candidate(store, event.after), ready: store.readyWorkItems() };
+      const records = { item: candidate(store, event.workItemId), after: event.after === null ? null : candidate(store, event.after), ready: store.work.readyWorkItems() };
       return write(move(records, event, now), (changes) => writeOrder(store, changes));
     }
     case 'reset-position':
@@ -35,12 +35,12 @@ function writeTicket(store: Store, { ticket }: TicketChanges): void {
 
 function writeOrder(store: Store, { orderAt }: OrderChanges): void {
   for (const entry of orderAt) {
-    store.updateWorkItem(entry.id, { orderAt: entry.orderAt });
+    store.work.updateWorkItem(entry.id, { orderAt: entry.orderAt });
   }
 }
 
 function candidate(store: Store, workItemId: number): ReviewCandidate | null {
-  const item = store.workItem(workItemId);
+  const item = store.work.workItem(workItemId);
 
   return item === null ? null : { id: item.id, status: item.status, readyAt: item.readyAt, snoozed: store.work.ticket(item.ticketId)!.snoozed, triage: store.triagesFor(item.id).at(-1) ?? null };
 }

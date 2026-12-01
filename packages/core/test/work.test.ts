@@ -2,8 +2,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StoredRow } from '../src/columns.js';
 import { MIGRATIONS } from '../src/store.js';
-import { decodeTicket, WorkQueries } from '../src/work.js';
-import type { ChangeLog, LoggedColumns, NewTicket } from '../src/work.js';
+import { decodeDoneSearchEntry, decodeTicket, decodeWorkItem, WorkQueries } from '../src/work.js';
+import type { ChangeLog, LoggedColumns, NewTicket, NewWorkItem } from '../src/work.js';
 
 const TICKET_ROW = {
   id: 1,
@@ -47,6 +47,81 @@ const NEW_TICKET: NewTicket = {
   repo: 'acme/app',
 };
 
+const WORK_ITEM_ROW = {
+  id: 3,
+  ticketId: 1,
+  playbook: 'dev:fix',
+  status: 'done',
+  taskPrompt: null,
+  warning: null,
+  error: null,
+  unassignedAt: null,
+  queuedAt: null,
+  createdAt: 10,
+  doneAt: 20,
+  doneReason: 'session',
+  approvalPrompt: null,
+  approvalSummary: null,
+  statusAt: 20,
+  runStartedAt: 11,
+  scopeAt: 4,
+  approvalReport: null,
+  parentId: null,
+  approvalHeld: 1,
+  readyAt: 15,
+  orderAt: null,
+  guidance: null,
+  reportedPrompt: null,
+  provider: null,
+  interactive: 0,
+  titleOrigin: null,
+  lastProviderName: null,
+  model: null,
+};
+
+const NEW_WORK_ITEM: NewWorkItem = {
+  ticketId: 1,
+  playbook: 'dev:fix',
+  status: 'unstarted',
+  taskPrompt: null,
+  guidance: null,
+  reportedPrompt: null,
+  warning: null,
+  error: null,
+  unassignedAt: null,
+  queuedAt: null,
+  approvalPrompt: null,
+  approvalSummary: null,
+  approvalReport: null,
+  approvalHeld: false,
+  createdAt: 10,
+  statusAt: 10,
+  runStartedAt: null,
+  readyAt: null,
+  orderAt: null,
+  scopeAt: null,
+  doneAt: null,
+  doneReason: null,
+  parentId: null,
+};
+
+const DONE_SEARCH_ROW = {
+  id: 3,
+  playbook: 'dev:fix',
+  parentId: null,
+  prompted: 1,
+  interactive: 0,
+  first: 1,
+  title: 'Fix the app',
+  source: 'acme',
+  sourceKey: '7',
+  sourceId: null,
+  hostWindow: null,
+  adhocKey: null,
+  branch: 'fix-7',
+  links: '["https://example.com/acme/app/pull/8"]',
+};
+
 describe('work row decoders', () => {
   it('read a ticket with its flags and blockers', () => {
     expect(decodeTicket(TICKET_ROW)).toEqual({
@@ -56,6 +131,33 @@ describe('work row decoders', () => {
       snoozed: false,
       blockers: [{ url: 'https://example.com/acme/app/6', ref: '#6', title: 'Blocker' }],
     });
+  });
+
+  it('read a work item with its flags', () => {
+    expect(decodeWorkItem(WORK_ITEM_ROW)).toEqual({ ...WORK_ITEM_ROW, approvalHeld: true, interactive: false });
+  });
+
+  it('read a done search entry with its ticket and link targets', () => {
+    expect(decodeDoneSearchEntry(DONE_SEARCH_ROW)).toEqual({
+      id: 3,
+      playbook: 'dev:fix',
+      parentId: null,
+      prompted: true,
+      interactive: false,
+      first: true,
+      ticket: { title: 'Fix the app', source: 'acme', sourceKey: '7', sourceId: null, hostWindow: null, adhocKey: null },
+      branch: 'fix-7',
+      links: ['https://example.com/acme/app/pull/8'],
+    });
+  });
+
+  it('refuse a work item or done search row whose column has the wrong type, naming the column', () => {
+    expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, status: null })).toThrow("A workItems row's status is not text.");
+    expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, createdAt: null })).toThrow("A workItems row's createdAt is not a number.");
+    expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, interactive: null })).toThrow("A workItems row's interactive is not 0 or 1.");
+    expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, doneReason: 1 })).toThrow("A workItems row's doneReason is not text.");
+    expect(() => decodeDoneSearchEntry({ ...DONE_SEARCH_ROW, title: null })).toThrow("A tickets row's title is not text.");
+    expect(() => decodeDoneSearchEntry({ ...DONE_SEARCH_ROW, links: '[1]' })).toThrow("A links row's links is not a JSON list of text.");
   });
 
   it('refuse a ticket row whose column has the wrong type, naming the column', () => {
@@ -122,6 +224,28 @@ describe('WorkQueries', () => {
     expect(work.homeRepos()).toEqual({ acme: 'acme/app' });
   });
 
+  it('keeps work items in a database given only its connection and a log', () => {
+    const work = new WorkQueries(db, recordingLog());
+    const ticket = work.insertTicket(NEW_TICKET);
+    const parent = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
+    const child = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, parentId: parent.id, status: 'finished', readyAt: 12 });
+
+    work.updateWorkItem(parent.id, { status: 'done', doneAt: 20, doneReason: 'session', approvalHeld: true, taskPrompt: 'Fix it.' });
+    db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy) VALUES (?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7', 'fix-7', 'report');
+
+    expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', approvalHeld: true, taskPrompt: 'Fix it.', provider: null, interactive: false, titleOrigin: null, lastProviderName: null, model: null });
+    expect(work.workItem(99)).toBeNull();
+    expect(work.workItemsForTicket(ticket.id).map((one) => one.id)).toEqual([parent.id, child.id]);
+    expect(work.workItemsWithParent(parent.id).map((one) => one.id)).toEqual([child.id]);
+    expect(work.readyWorkItems().map((one) => one.id)).toEqual([child.id]);
+    expect(work.workItemsWithStatus('done').map((one) => one.id)).toEqual([parent.id]);
+    expect(work.workItems(21).map((one) => one.id)).toEqual([child.id]);
+    expect(work.workItems(20).map((one) => one.id)).toEqual([child.id, parent.id]);
+    expect(work.doneSearchEntries(0, 100)).toEqual([
+      { id: parent.id, playbook: 'dev:fix', parentId: null, prompted: true, interactive: false, first: true, ticket: { title: 'Fix the app', source: 'acme', sourceKey: '7', sourceId: null, hostWindow: null, adhocKey: null }, branch: 'fix-7', links: [] },
+    ]);
+  });
+
   it('logs each ticket write with its stored row and the columns that read it, and an update only while logging', () => {
     const log = recordingLog();
     const work = new WorkQueries(db, log);
@@ -145,6 +269,17 @@ describe('WorkQueries', () => {
 
     expect(() => work.updateTicket(9, { title: 'Gone' })).toThrow('No tickets row with id 9.');
     expect(() => work.updateTicket(9, { colour: 'red' } as Partial<NewTicket>)).toThrow('The tickets table has no column colour.');
+  });
+
+  it('refuses an update of a work item that is not stored, and fails reading a stored work item that does not hold one', () => {
+    const work = new WorkQueries(db, recordingLog());
+    const ticket = work.insertTicket(NEW_TICKET);
+    const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
+
+    expect(() => work.updateWorkItem(99, { status: 'done' })).toThrow('No workItems row with id 99.');
+    db.exec('UPDATE workItems SET approvalHeld = 5');
+    expect(() => work.workItem(item.id)).toThrow("A workItems row's approvalHeld is not 0 or 1.");
+    expect(() => work.workItemsForTicket(ticket.id)).toThrow("A workItems row's approvalHeld is not 0 or 1.");
   });
 
   it('fails reading a stored ticket that does not hold one, rather than returning it', () => {

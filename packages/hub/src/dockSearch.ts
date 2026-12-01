@@ -57,7 +57,7 @@ export class DoneSearch {
     }
 
     const { view } = workItemViews(store, inputs);
-    const items = matched.slice(0, SEARCH_LIMIT).flatMap((id) => store.workItem(id) ?? []);
+    const items = matched.slice(0, SEARCH_LIMIT).flatMap((id) => store.work.workItem(id) ?? []);
 
     return {
       rows: items.map((item: WorkItem) => dockRow(snapshot, view(item), 'done', inputs.now, windows, null, monthBand(item.doneAt ?? item.createdAt))),
@@ -72,7 +72,7 @@ export class DoneSearch {
       return kept.entries;
     }
 
-    const entries = store.doneSearchEntries(since, until).map((entry) => {
+    const entries = store.work.doneSearchEntries(since, until).map((entry) => {
       const shown = {
         status: 'done' as const,
         playbook: entry.playbook,

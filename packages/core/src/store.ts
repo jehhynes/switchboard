@@ -9,7 +9,7 @@ import type { PageDevice, PageSession } from './access.js';
 import { PageStateQueries } from './pageState.js';
 import type { PageTabs } from './pageState.js';
 import { WorkQueries } from './work.js';
-import type { LoggedColumns, NewTicket } from './work.js';
+import type { LoggedColumns, NewTicket, NewWorkItem } from './work.js';
 
 // Kept for the tests that import it from the store until nothing does.
 export { RECENT_FOLDER_COUNT } from './pageState.js';
@@ -659,7 +659,7 @@ const REPLY_PLACE = "(source = 'screen' AND withdrawn = 0)";
 /** A reply that counts as unread (`countsUnread`) and was not seen. */
 const UNREAD_REPLY = "seenAt IS NULL AND withdrawn = 0 AND rewrittenBy IS NULL AND kind <> 'note' AND opening <> ''";
 
-const BOOLEANS = new Set(['released', 'releasing', 'approvalHeld', 'external', 'mentioned', 'codeMode', 'promptless', 'registered', 'withoutCodeMode', 'interactive']);
+const BOOLEANS = new Set(['released', 'releasing', 'external', 'mentioned', 'codeMode', 'promptless', 'registered', 'withoutCodeMode']);
 /** Stored as comma-separated text. */
 const LISTS = new Set(['reports', 'retiredIds']);
 /** Stored as JSON text. */
@@ -738,26 +738,8 @@ function toParams(values: Row): Record<string, SQLInputValue> {
   return result;
 }
 
-export type NewWorkItem = Omit<WorkItem, 'id'>;
 export type NewTriage = Omit<Triage, 'id'>;
 export type NewWorktree = Omit<Worktree, 'id'>;
-
-/** A done work item as the list's search reads it (PRD R63). */
-export interface DoneSearchEntry {
-  id: number;
-  playbook: string | null;
-  parentId: number | null;
-  /** Whether it has a task prompt. */
-  prompted: boolean;
-  /** Whether it is a conversation, hosted or standalone. */
-  interactive: boolean;
-  /** Whether it is its ticket's first work item. */
-  first: boolean;
-  ticket: Pick<Ticket, 'title' | 'source' | 'sourceKey' | 'sourceId' | 'hostWindow' | 'adhocKey'>;
-  branch: string | null;
-  /** The targets of its ticket's links. */
-  links: string[];
-}
 
 /** A triage without its context, which History does not show. */
 export type HistoryTriage = Omit<Triage, 'context'>;
@@ -1152,21 +1134,9 @@ export class Store {
     this.#db.prepare('DELETE FROM tickets WHERE id = ?').run(id);
   }
 
-  insertWorkItem(item: NewWorkItem): WorkItem {
-    return { id: this.#insert('workItems', item as unknown as Row), ...item };
-  }
-
-  updateWorkItem(id: number, patch: Partial<NewWorkItem>): void {
-    this.#update('workItems', id, patch);
-  }
-
-  workItem(id: number): WorkItem | null {
-    return this.#one('SELECT * FROM workItems WHERE id = ?', id);
-  }
-
   /** Deletes a work item with its triages, sessions, pastes, comments and activity, so History does not show it (PRD R10, R120); its children keep no parent. */
   deleteWorkItem(id: number): void {
-    this.#bump(this.workItem(id)?.ticketId ?? null);
+    this.#bump(this.work.workItem(id)?.ticketId ?? null);
 
     const triageIds = JSON.stringify(this.#all<{ id: number }>('SELECT id FROM triages WHERE workItemId = ?', id).map((triage) => triage.id));
 
@@ -1200,10 +1170,6 @@ export class Store {
     this.#db.prepare('DELETE FROM workItems WHERE id = ?').run(id);
   }
 
-  workItemsForTicket(ticketId: number): WorkItem[] {
-    return this.#all('SELECT * FROM workItems WHERE ticketId = ? ORDER BY id', ticketId);
-  }
-
   /** The ticket's handled-assignment registrations in order: when, the key, and the reporting work item, which may since be deleted, and its playbook (PRD R85). */
   handledRegistrations(ticketId: number): { at: number; key: string; workItemId: number | null; playbook: string | null }[] {
     return this.#all(`SELECT e.at AS at, json_extract(e.detail, '$.key') AS key, json_extract(e.detail, '$.reportedByWorkItemId') AS workItemId,
@@ -1223,62 +1189,6 @@ export class Store {
       JOIN changes c ON c.eventId = e.id WHERE c.ticketId = ? AND e.type = 'handled'
       AND json_extract(e.detail, '$.reportedBySessionId') = ? AND json_extract(e.detail, '$.release') = 0
       AND e.refused IS NULL ORDER BY e.id DESC LIMIT 1`, ticketId, sessionId)?.key ?? null;
-  }
-
-  /** Work items created by task reports from the sessions of `parentId` (PRD R68). */
-  workItemsWithParent(parentId: number): WorkItem[] {
-    return this.#all('SELECT * FROM workItems WHERE parentId = ? ORDER BY id', parentId);
-  }
-
-  /** Open work items that have been ready for review, snoozed and blocked ones included, in Ready for review's order (PRD R27, R73). */
-  readyWorkItems(): WorkItem[] {
-    return this.#all("SELECT * FROM workItems WHERE status <> 'done' AND readyAt IS NOT NULL ORDER BY COALESCE(orderAt, readyAt), id");
-  }
-
-  workItemsWithStatus(status: WorkItemStatus): WorkItem[] {
-    return this.#all('SELECT * FROM workItems WHERE status = ? ORDER BY id', status);
-  }
-
-  /** Work items not done, those done since `doneSince`, and every work item of a snoozed ticket, newest first. */
-  workItems(doneSince: number): WorkItem[] {
-    // A union of indexed reads: one OR over both tables scans every work item ever made.
-    return this.#all(
-      `SELECT * FROM workItems WHERE id IN (
-        SELECT id FROM workItems WHERE status < 'done' OR status > 'done'
-        UNION SELECT id FROM workItems WHERE doneAt >= ?
-        UNION SELECT w.id FROM workItems w JOIN tickets t ON t.id = w.ticketId WHERE t.snoozed = 1
-      ) ORDER BY id DESC`,
-      doneSince,
-    );
-  }
-
-  /**
-   * What the list's search matches of each work item done from `since` to before `until` whose ticket is not snoozed, newest first (PRD R63): one
-   * read of the few columns its search text needs.
-   */
-  doneSearchEntries(since: number, until: number): DoneSearchEntry[] {
-    const rows = this.#db
-      .prepare(
-        `SELECT w.id, w.playbook, w.parentId, w.taskPrompt IS NOT NULL AS prompted, w.interactive,
-          w.id = (SELECT MIN(f.id) FROM workItems f WHERE f.ticketId = w.ticketId) AS first,
-          t.title, t.source, t.sourceKey, t.sourceId, t.hostWindow, t.adhocKey, wt.branch,
-          (SELECT json_group_array(l.target) FROM links l WHERE l.ticketId = w.ticketId) AS links
-        FROM workItems w JOIN tickets t ON t.id = w.ticketId LEFT JOIN worktrees wt ON wt.ticketId = w.ticketId
-        WHERE w.status = 'done' AND w.doneAt >= ? AND w.doneAt < ? AND t.snoozed = 0 ORDER BY w.doneAt DESC, w.id DESC`,
-      )
-      .all(since, until) as Array<{ id: number; playbook: string | null; parentId: number | null; prompted: number; interactive: number | null; first: number; title: string; source: string; sourceKey: string; sourceId: string | null; hostWindow: string | null; adhocKey: string | null; branch: string | null; links: string }>;
-
-    return rows.map((row) => ({
-      id: row.id,
-      playbook: row.playbook,
-      parentId: row.parentId,
-      prompted: row.prompted === 1,
-      interactive: row.interactive === 1,
-      first: row.first === 1,
-      ticket: { title: row.title, source: row.source, sourceKey: row.sourceKey, sourceId: row.sourceId, hostWindow: row.hostWindow, adhocKey: row.adhocKey },
-      branch: row.branch,
-      links: JSON.parse(row.links) as string[],
-    }));
   }
 
   insertTriage(triage: NewTriage): Triage {
@@ -1975,6 +1885,39 @@ export class Store {
     this.work.fillHomeRepo(source, repo);
   }
 
+  // The work item methods below pass through to `work`, kept for the tests written against the store until nothing calls them.
+  insertWorkItem(item: NewWorkItem): WorkItem {
+    return this.work.insertWorkItem(item);
+  }
+
+  updateWorkItem(id: number, patch: Partial<NewWorkItem>): void {
+    this.work.updateWorkItem(id, patch);
+  }
+
+  workItem(id: number): WorkItem | null {
+    return this.work.workItem(id);
+  }
+
+  workItemsForTicket(ticketId: number): WorkItem[] {
+    return this.work.workItemsForTicket(ticketId);
+  }
+
+  workItemsWithParent(parentId: number): WorkItem[] {
+    return this.work.workItemsWithParent(parentId);
+  }
+
+  readyWorkItems(): WorkItem[] {
+    return this.work.readyWorkItems();
+  }
+
+  workItemsWithStatus(status: WorkItemStatus): WorkItem[] {
+    return this.work.workItemsWithStatus(status);
+  }
+
+  workItems(doneSince: number): WorkItem[] {
+    return this.work.workItems(doneSince);
+  }
+
   #replyRows(sql: string, ...params: Array<SQLInputValue | Record<string, SQLInputValue>>): ConversationReply[] {
     return (this.#db.prepare(sql).all(...(params as SQLInputValue[])) as unknown as Array<Omit<ConversationReply, 'withdrawn'> & { seq: number; withdrawn: number | boolean; apiMessageId?: unknown; blocks?: unknown }>).map(({ seq: _seq, apiMessageId: _api, blocks: _blocks, ...reply }) => ({
       ...reply,
@@ -2046,7 +1989,7 @@ export class Store {
     }
 
     const triages = this.#all<Triage>('SELECT * FROM triages WHERE ticketId = ? ORDER BY startedAt, id', ticketId).map(({ context: _context, ...triage }) => triage);
-    const workItems = this.#all<WorkItem>('SELECT * FROM workItems WHERE ticketId = ? ORDER BY id DESC', ticketId).map(({ taskPrompt, approvalPrompt: _approval, reportedPrompt: _reported, ...item }) => ({
+    const workItems = this.work.workItemsForTicket(ticketId).reverse().map(({ taskPrompt, approvalPrompt: _approval, reportedPrompt: _reported, ...item }) => ({
       ...item,
       prompted: taskPrompt !== null,
       prompt: ownPrompt({ playbook: item.playbook, taskPrompt }),

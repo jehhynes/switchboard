@@ -1,6 +1,7 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
-import type { Ticket, TicketBlocker } from './model.js';
-import { flag, json, number, optionalNumber, optionalText, readRow, text, writeRow } from './columns.js';
+import type { DoneReason, Ticket, TicketBlocker, WorkItem, WorkItemStatus } from './model.js';
+import type { Provider } from './settings.js';
+import { flag, json, number, optional, optionalNumber, optionalText, readRow, text, textAs, writeRow } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
 
 /** A table's columns as the activity log reads them. */
@@ -15,6 +16,24 @@ export interface ChangeLog {
 }
 
 export type NewTicket = Omit<Ticket, 'id' | 'adhocKey' | 'repo'> & { adhocKey?: string | null; repo?: string };
+export type NewWorkItem = Omit<WorkItem, 'id'>;
+
+/** A done work item as the list's search reads it (PRD R63). */
+export interface DoneSearchEntry {
+  id: number;
+  playbook: string | null;
+  parentId: number | null;
+  /** Whether it has a task prompt. */
+  prompted: boolean;
+  /** Whether it is a conversation, hosted or standalone. */
+  interactive: boolean;
+  /** Whether it is its ticket's first work item. */
+  first: boolean;
+  ticket: Pick<Ticket, 'title' | 'source' | 'sourceKey' | 'sourceId' | 'hostWindow' | 'adhocKey'>;
+  branch: string | null;
+  /** The targets of its ticket's links. */
+  links: string[];
+}
 
 function isBlockers(value: unknown): value is TicketBlocker[] {
   return Array.isArray(value) && value.every((one: unknown) => typeof one === 'object' && one !== null && ['url', 'ref', 'title'].every((key) => typeof (one as Record<string, unknown>)[key] === 'string'));
@@ -44,6 +63,73 @@ const TICKET: Columns<Ticket> = {
   hostWindow: optionalText,
 };
 
+const WORK_ITEM: Columns<WorkItem> = {
+  id: number,
+  ticketId: number,
+  playbook: optionalText,
+  status: textAs<WorkItemStatus>(),
+  taskPrompt: optionalText,
+  warning: optionalText,
+  error: optionalText,
+  unassignedAt: optionalNumber,
+  queuedAt: optionalNumber,
+  createdAt: number,
+  doneAt: optionalNumber,
+  doneReason: optional(textAs<DoneReason>()),
+  approvalPrompt: optionalText,
+  approvalSummary: optionalText,
+  statusAt: number,
+  runStartedAt: optionalNumber,
+  scopeAt: optionalNumber,
+  approvalReport: optionalText,
+  parentId: optionalNumber,
+  approvalHeld: flag,
+  readyAt: optionalNumber,
+  orderAt: optionalNumber,
+  guidance: optionalText,
+  reportedPrompt: optionalText,
+  provider: optional(textAs<Provider>()),
+  interactive: flag,
+  titleOrigin: optional(textAs<NonNullable<WorkItem['titleOrigin']>>()),
+  lastProviderName: optionalText,
+  model: optionalText,
+};
+
+/** Reads a `workItems` row; throws naming the column when the row does not hold a work item. */
+export function decodeWorkItem(row: StoredRow): WorkItem {
+  return readRow('workItems', WORK_ITEM, row);
+}
+
+function isTextList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((one) => typeof one === 'string');
+}
+
+const LINK_TARGETS = json(isTextList, 'a JSON list of text');
+
+/** Reads a row of `doneSearchEntries`' query; throws naming the column that does not hold its field. */
+export function decodeDoneSearchEntry(row: StoredRow): DoneSearchEntry {
+  const read = <T>(column: Column<T>, table: string, name: string): T => column.read(row[name], table, name);
+
+  return {
+    id: read(number, 'workItems', 'id'),
+    playbook: read(optionalText, 'workItems', 'playbook'),
+    parentId: read(optionalNumber, 'workItems', 'parentId'),
+    prompted: read(flag, 'workItems', 'prompted'),
+    interactive: read(flag, 'workItems', 'interactive'),
+    first: read(flag, 'workItems', 'first'),
+    ticket: {
+      title: read(text, 'tickets', 'title'),
+      source: read(text, 'tickets', 'source'),
+      sourceKey: read(text, 'tickets', 'sourceKey'),
+      sourceId: read(optionalText, 'tickets', 'sourceId'),
+      hostWindow: read(optionalText, 'tickets', 'hostWindow'),
+      adhocKey: read(optionalText, 'tickets', 'adhocKey'),
+    },
+    branch: read(optionalText, 'worktrees', 'branch'),
+    links: read(LINK_TARGETS, 'links', 'links'),
+  };
+}
+
 /** Reads a `tickets` row; throws naming the column when the row does not hold a ticket. */
 export function decodeTicket(row: StoredRow): Ticket {
   return readRow('tickets', TICKET, row);
@@ -55,7 +141,7 @@ function decodeRepo(row: StoredRow): string {
 }
 
 /**
- * Tickets, work items and what belongs to them (architecture.md § Store): their rows in the `tickets` and `sourceHomes` tables, each read through
+ * Tickets, work items and what belongs to them (architecture.md § Store): their rows in the `tickets`, `sourceHomes` and `workItems` tables, each read through
  * its decode function. Writes of logged rows go to the activity log.
  */
 export class WorkQueries {
@@ -79,6 +165,13 @@ export class WorkQueries {
   readonly #fillHomeTickets: StatementSync;
   readonly #fillHome: StatementSync;
   readonly #openRepos: StatementSync;
+  readonly #workItem: StatementSync;
+  readonly #workItemsForTicket: StatementSync;
+  readonly #workItemsWithParent: StatementSync;
+  readonly #readyWorkItems: StatementSync;
+  readonly #workItemsWithStatus: StatementSync;
+  readonly #workItems: StatementSync;
+  readonly #doneSearchEntries: StatementSync;
 
   constructor(db: DatabaseSync, log: ChangeLog) {
     this.#db = db;
@@ -101,6 +194,27 @@ export class WorkQueries {
     this.#fillHomeTickets = db.prepare("UPDATE tickets SET repo = ? WHERE source = ? AND repo = '' AND instr(sourceKey, '#') = 0");
     this.#fillHome = db.prepare('INSERT OR IGNORE INTO sourceHomes (source, repo) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM tickets WHERE source = ?)');
     this.#openRepos = db.prepare('SELECT DISTINCT repo FROM tickets WHERE source = ? AND (assigned = 1 OR pool = 1 OR handledAssignmentKey IS NOT NULL) ORDER BY repo');
+    this.#workItem = db.prepare('SELECT * FROM workItems WHERE id = ?');
+    this.#workItemsForTicket = db.prepare('SELECT * FROM workItems WHERE ticketId = ? ORDER BY id');
+    this.#workItemsWithParent = db.prepare('SELECT * FROM workItems WHERE parentId = ? ORDER BY id');
+    this.#readyWorkItems = db.prepare("SELECT * FROM workItems WHERE status <> 'done' AND readyAt IS NOT NULL ORDER BY COALESCE(orderAt, readyAt), id");
+    this.#workItemsWithStatus = db.prepare('SELECT * FROM workItems WHERE status = ? ORDER BY id');
+    // A union of indexed reads: one OR over both tables scans every work item ever made.
+    this.#workItems = db.prepare(
+      `SELECT * FROM workItems WHERE id IN (
+        SELECT id FROM workItems WHERE status < 'done' OR status > 'done'
+        UNION SELECT id FROM workItems WHERE doneAt >= ?
+        UNION SELECT w.id FROM workItems w JOIN tickets t ON t.id = w.ticketId WHERE t.snoozed = 1
+      ) ORDER BY id DESC`,
+    );
+    this.#doneSearchEntries = db.prepare(
+      `SELECT w.id, w.playbook, w.parentId, w.taskPrompt IS NOT NULL AS prompted, w.interactive,
+        w.id = (SELECT MIN(f.id) FROM workItems f WHERE f.ticketId = w.ticketId) AS first,
+        t.title, t.source, t.sourceKey, t.sourceId, t.hostWindow, t.adhocKey, wt.branch,
+        (SELECT json_group_array(l.target) FROM links l WHERE l.ticketId = w.ticketId) AS links
+      FROM workItems w JOIN tickets t ON t.id = w.ticketId LEFT JOIN worktrees wt ON wt.ticketId = w.ticketId
+      WHERE w.status = 'done' AND w.doneAt >= ? AND w.doneAt < ? AND t.snoozed = 0 ORDER BY w.doneAt DESC, w.id DESC`,
+    );
   }
 
   #statement(sql: string): StatementSync {
@@ -239,6 +353,52 @@ export class WorkQueries {
   /** Each source's repositories with a ticket that is assigned, in the pool or registered, for worktree linking (PRD R25). */
   openRepos(source: string): string[] {
     return this.#openRepos.all(source).map(decodeRepo);
+  }
+
+  insertWorkItem(item: NewWorkItem): WorkItem {
+    return { id: this.#insert('workItems', WORK_ITEM, item), ...item };
+  }
+
+  updateWorkItem(id: number, patch: Partial<NewWorkItem>): void {
+    this.#update('workItems', WORK_ITEM, id, patch);
+  }
+
+  workItem(id: number): WorkItem | null {
+    const row = this.#workItem.get(id);
+
+    return row === undefined ? null : decodeWorkItem(row);
+  }
+
+  /** Oldest first. */
+  workItemsForTicket(ticketId: number): WorkItem[] {
+    return this.#workItemsForTicket.all(ticketId).map(decodeWorkItem);
+  }
+
+  /** Work items created by task reports from the sessions of `parentId` (PRD R68). */
+  workItemsWithParent(parentId: number): WorkItem[] {
+    return this.#workItemsWithParent.all(parentId).map(decodeWorkItem);
+  }
+
+  /** Open work items that have been ready for review, snoozed and blocked ones included, in Ready for review's order (PRD R27, R73). */
+  readyWorkItems(): WorkItem[] {
+    return this.#readyWorkItems.all().map(decodeWorkItem);
+  }
+
+  workItemsWithStatus(status: WorkItemStatus): WorkItem[] {
+    return this.#workItemsWithStatus.all(status).map(decodeWorkItem);
+  }
+
+  /** Work items not done, those done since `doneSince`, and every work item of a snoozed ticket, newest first. */
+  workItems(doneSince: number): WorkItem[] {
+    return this.#workItems.all(doneSince).map(decodeWorkItem);
+  }
+
+  /**
+   * What the list's search matches of each work item done from `since` to before `until` whose ticket is not snoozed, newest first (PRD R63): one
+   * read of the few columns its search text needs.
+   */
+  doneSearchEntries(since: number, until: number): DoneSearchEntry[] {
+    return this.#doneSearchEntries.all(since, until).map(decodeDoneSearchEntry);
   }
 
   #oneTicket(statement: StatementSync, ...params: SQLInputValue[]): Ticket | null {

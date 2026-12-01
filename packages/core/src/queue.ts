@@ -10,7 +10,7 @@ const TURN_IN_PROGRESS: readonly SessionState[] = ['starting', 'running', 'waiti
 /** Live sessions that hold a slot: each work item's active session, while the work item runs, not waiting on a question, and not snoozed (PRD R38). */
 export function heldSlots(store: Store): number {
   return store.activeSessions().filter((session) => {
-    const item = store.workItem(session.workItemId)!;
+    const item = store.work.workItem(session.workItemId)!;
     const sessions = store.sessionsFor(item.id);
 
     const ticket = store.work.ticket(item.ticketId)!;
@@ -34,7 +34,7 @@ export function queueWaits(store: Store, item: WorkItem, limit: number, used = h
   for (const session of store.activeSessionsForTicket(item.ticketId).filter((entry) => TURN_IN_PROGRESS.includes(entry.state))) {
     const ownItem = session.workItemId === item.id;
 
-    waits.push({ kind: 'session', sessionId: session.id, shortId: session.shortId, ownItem, playbook: ownItem ? null : store.workItem(session.workItemId)!.playbook });
+    waits.push({ kind: 'session', sessionId: session.id, shortId: session.shortId, ownItem, playbook: ownItem ? null : store.work.workItem(session.workItemId)!.playbook });
   }
 
   const ticket = store.work.ticket(item.ticketId)!;

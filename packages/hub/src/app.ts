@@ -407,7 +407,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   });
   // Each window sees only its own work item (architecture.md § Window scope); views are built off the main thread and published whole.
   const scopes = new WindowScopes({
-    store: { workItem: (id) => store.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessionsFor(workItemId) },
+    store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessionsFor(workItemId) },
     windows,
   });
   const doneSearch = new DoneSearch();
@@ -436,7 +436,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
     const key = store.work.adhocKeys().find((one) => !before.has(one));
     const ticket = key === undefined ? null : store.work.findTicket('adhoc', key);
-    const item = ticket === null ? undefined : store.workItemsForTicket(ticket.id)[0];
+    const item = ticket === null ? undefined : store.work.workItemsForTicket(ticket.id)[0];
 
     return item === undefined ? { refused: failed } : { workItemId: item.id };
   };
@@ -510,7 +510,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   // The ignored folders the Changes tree's Explore shows, and the file view reads (architecture.md § Web page, Changes).
   const explorer: ExplorerDeps = {
     store: {
-      workItem: (id) => store.workItem(id),
+      workItem: (id) => store.work.workItem(id),
       ticket: (id) => store.work.ticket(id),
       explorerFolders: (root) => store.pageState.explorerFolders(root),
       addExplorerFolder: (root, path, at) => store.pageState.addExplorerFolder(root, path, at),
@@ -536,7 +536,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     isPage: (key) => scopes.isPage(key),
     scope: (key) => scopes.scope(key),
     gh: (repo) => spawnGh(githubGhPath(config.settings.sources, repo)),
-    pullLink: (workItemId) => pullLinkOf(store, workItemId),
+    pullLink: (workItemId) => pullLinkOf({ workItem: (id) => store.work.workItem(id), linksFor: (ticketId) => store.linksFor(ticketId) }, workItemId),
     workItemAt: (path) => store.workItemAtWorktree(path),
   });
   const pageTree = new PageTree({ isPage: (key) => scopes.isPage(key), scope: (key) => scopes.scope(key), folders: (scope) => explorerFolders(explorer, scope) });
@@ -617,7 +617,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       }
 
       const ticket = store.work.findTicket(SCHEDULE_SOURCE, name);
-      const newest = ticket === null ? undefined : store.workItemsForTicket(ticket.id).reduce<{ id: number } | undefined>((latest, item) => (latest === undefined || item.id > latest.id ? item : latest), undefined);
+      const newest = ticket === null ? undefined : store.work.workItemsForTicket(ticket.id).reduce<{ id: number } | undefined>((latest, item) => (latest === undefined || item.id > latest.id ? item : latest), undefined);
 
       return newest === undefined ? { refused: 'The run was not made.' } : { workItemId: newest.id };
     },
@@ -625,7 +625,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     searchDone: (text, since) => {
       const found = doneSearch.search(store, views().snapshot, runtime.snapshotInputs(), text, since, windows);
       const rows = found.rows.flatMap((row) => {
-        const item = store.workItem(Number(/^item:(\d+)$/.exec(row.key)?.[1]));
+        const item = store.work.workItem(Number(/^item:(\d+)$/.exec(row.key)?.[1]));
         const ticket = item === null ? null : store.work.ticket(item.ticketId);
 
         return item === null ? [] : [pageRow(row, item.id, ticket?.hostWindow ?? null)];
@@ -732,7 +732,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     stateAdded: () => builder.schedule(),
     // Give an unnamed interactive conversation a short label until its provider names it.
     messageAdded: (workItemId, text) => {
-      const item = store.workItem(workItemId);
+      const item = store.work.workItem(workItemId);
       const ticket = item === null ? null : store.work.ticket(item.ticketId);
 
       if (ticket?.source === 'adhoc' && ticket.title === NEW_CONVERSATION_TITLE && (item?.interactive || ticket.hostWindow != null)) {
@@ -1072,7 +1072,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         // The conversation's folders: its own, each of its work item's sessions' working folder and scratchpad, and its ticket's worktree and
         // repository root (architecture.md § Web page); for a paired device, only the current session's working folder and those checkouts
         // (architecture.md § Remote access).
-        const ticketId = store.workItem(scope.workItemId)?.ticketId;
+        const ticketId = store.work.workItem(scope.workItemId)?.ticketId;
         const ticket = ticketId === undefined ? null : store.work.ticket(ticketId);
         const root = ticket === null ? null : ticketRoot(config.settings, ticket, store.work.reposBySource());
         const worktree = ticketId === undefined ? null : (store.worktreeFor(ticketId)?.path ?? null);

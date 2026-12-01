@@ -178,12 +178,12 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
         links: store.linksFor(item.ticketId),
         pastes: store.pastesFor(item.id),
         comments: store.commentsFor(item.id),
-        returned: returned(store.workItemsForTicket(item.ticketId).filter((other) => other.id < item.id), item.playbook, ticket),
-        parent: item.parentId === null ? null : store.work.ticket(store.workItem(item.parentId)!.ticketId),
-        moved: ticket.adhocKey !== null && store.workItemsForTicket(item.ticketId)[0]?.id === item.id,
+        returned: returned(store.work.workItemsForTicket(item.ticketId).filter((other) => other.id < item.id), item.playbook, ticket),
+        parent: item.parentId === null ? null : store.work.ticket(store.work.workItem(item.parentId)!.ticketId),
+        moved: ticket.adhocKey !== null && store.work.workItemsForTicket(item.ticketId)[0]?.id === item.id,
         approvalSends: item.playbook !== null && playbooks.get(item.playbook)?.approvalSends === true,
         waits: item.status === 'queued' ? queueWaits(store, item, settings.sessions.concurrency, used, itemProvider(settings, playbooks, item), inputs.now) : [],
-        reopenable: reopenRefusal(item, store.workItemsForTicket(item.ticketId), ticket) === null,
+        reopenable: reopenRefusal(item, store.work.workItemsForTicket(item.ticketId), ticket) === null,
         playbookChoices: item.status === 'unstarted' ? playbookChoices(item.playbook, ticket.source, playbooks) : [],
       };
     },
@@ -199,10 +199,10 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs): Snapshot {
   const held = inputs.held;
 
   return {
-    workItems: store.workItems(doneSince(inputs.now)).map(view),
+    workItems: store.work.workItems(doneSince(inputs.now)).map(view),
     pool: store.work
       .poolTickets()
-      .map((ticket) => ({ ticket, items: store.workItemsForTicket(ticket.id) }))
+      .map((ticket) => ({ ticket, items: store.work.workItemsForTicket(ticket.id) }))
       // A disabled source's pool is not read, so its tickets are not shown.
       .filter(({ ticket, items }) => sources.has(ticket.source) && items.every((item) => item.status === 'done'))
       .map(({ ticket, items }) => {

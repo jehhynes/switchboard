@@ -1006,7 +1006,7 @@ export class ConversationService {
    */
   entries(refs: ConversationRef[]): ConversationEntry[] {
     return refs.flatMap((ref) => {
-      const item = this.deps.store.workItem(ref.workItemId);
+      const item = this.deps.store.work.workItem(ref.workItemId);
       const ticket = item === null ? null : this.deps.store.work.ticket(item.ticketId);
 
       if (item === null || ticket === null) {
