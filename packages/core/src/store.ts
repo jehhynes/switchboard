@@ -658,7 +658,7 @@ const REPLY_PLACE = "(source = 'screen' AND withdrawn = 0)";
 /** A reply that counts as unread (`countsUnread`) and was not seen. */
 const UNREAD_REPLY = "seenAt IS NULL AND withdrawn = 0 AND rewrittenBy IS NULL AND kind <> 'note' AND opening <> ''";
 
-const BOOLEANS = new Set(['released', 'releasing', 'external', 'mentioned', 'codeMode', 'promptless', 'registered', 'withoutCodeMode']);
+const BOOLEANS = new Set(['released', 'releasing', 'external', 'codeMode', 'promptless', 'registered', 'withoutCodeMode']);
 /** Stored as comma-separated text. */
 const LISTS = new Set(['reports', 'retiredIds']);
 /** Stored as JSON text. */
@@ -1186,21 +1186,6 @@ export class Store {
       JOIN changes c ON c.eventId = e.id WHERE c.ticketId = ? AND e.type = 'handled'
       AND json_extract(e.detail, '$.reportedBySessionId') = ? AND json_extract(e.detail, '$.release') = 0
       AND e.refused IS NULL ORDER BY e.id DESC LIMIT 1`, ticketId, sessionId)?.key ?? null;
-  }
-
-  /** Adds a link to the ticket; a link to the same target replaces its label, and stays unmentioned once a session reported it. */
-  addLink(link: Omit<Link, 'id'>): void {
-    this.#upsert(
-      'links',
-      'INSERT INTO links (ticketId, label, target, reportedAt, mentioned) VALUES (:ticketId, :label, :target, :reportedAt, :mentioned) ' +
-        'ON CONFLICT (ticketId, target) DO UPDATE SET label = excluded.label, reportedAt = excluded.reportedAt, mentioned = MIN(mentioned, excluded.mentioned)',
-      link as unknown as Row,
-      ['ticketId', 'target'],
-    );
-  }
-
-  linksFor(ticketId: number): Link[] {
-    return this.#all('SELECT * FROM links WHERE ticketId = ? ORDER BY id', ticketId);
   }
 
   /** Adds a paste to the work item; a paste with the same label replaces its file and keeps its place. */
@@ -1881,6 +1866,15 @@ export class Store {
     this.work.linkWorktree(worktree);
   }
 
+  // The link methods below pass through to `work`, kept for the tests written against the store until nothing calls them.
+  addLink(link: Omit<Link, 'id'>): void {
+    this.work.addLink(link);
+  }
+
+  linksFor(ticketId: number): Link[] {
+    return this.work.linksFor(ticketId);
+  }
+
   #replyRows(sql: string, ...params: Array<SQLInputValue | Record<string, SQLInputValue>>): ConversationReply[] {
     return (this.#db.prepare(sql).all(...(params as SQLInputValue[])) as unknown as Array<Omit<ConversationReply, 'withdrawn'> & { seq: number; withdrawn: number | boolean; apiMessageId?: unknown; blocks?: unknown }>).map(({ seq: _seq, apiMessageId: _api, blocks: _blocks, ...reply }) => ({
       ...reply,
@@ -2001,7 +1995,7 @@ export class Store {
       workItems,
       poolTriages: triages.filter((triage) => triage.workItemId === null),
       worktree: this.work.worktreeFor(ticketId),
-      links: this.linksFor(ticketId),
+      links: this.work.linksFor(ticketId),
       events,
       recordedSince: this.recordedSince(),
       revision: this.historyRevision(ticketId),

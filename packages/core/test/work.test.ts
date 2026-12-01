@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StoredRow } from '../src/columns.js';
 import { MIGRATIONS } from '../src/store.js';
-import { decodeDoneSearchEntry, decodeTicket, decodeTriage, decodeWorkItem, decodeWorktree, WorkQueries } from '../src/work.js';
+import { decodeDoneSearchEntry, decodeLink, decodeTicket, decodeTriage, decodeWorkItem, decodeWorktree, WorkQueries } from '../src/work.js';
 import type { ChangeLog, LoggedColumns, NewTicket, NewWorkItem } from '../src/work.js';
 
 const TICKET_ROW = {
@@ -170,6 +170,14 @@ describe('work row decoders', () => {
     expect(() => decodeWorktree({ ...row, branch: 5 })).toThrow("A worktrees row's branch is not text.");
   });
 
+  it('read a link, and refuse one whose column has the wrong type, naming the column', () => {
+    const row = { id: 5, ticketId: 1, label: 'PR', target: 'https://example.com/acme/app/pull/8', reportedAt: 9, mentioned: 1 };
+
+    expect(decodeLink(row)).toEqual({ ...row, mentioned: true });
+    expect(() => decodeLink({ ...row, target: null })).toThrow("A links row's target is not text.");
+    expect(() => decodeLink({ ...row, mentioned: '1' })).toThrow("A links row's mentioned is not 0 or 1.");
+  });
+
   it('read a done search entry with its ticket and link targets', () => {
     expect(decodeDoneSearchEntry(DONE_SEARCH_ROW)).toEqual({
       id: 3,
@@ -323,6 +331,30 @@ describe('WorkQueries', () => {
     expect(work.workItemAtWorktree('d:\\acme\\app-7b\\', 'win32')).toEqual({ id: item.id, title: 'Fix the app' });
     expect(work.workItemAtWorktree('D:/acme/app-7b/', 'linux')).toEqual({ id: item.id, title: 'Fix the app' });
     expect(work.workItemAtWorktree('d:/acme/app-7b', 'linux')).toBeNull();
+  });
+
+  it('keeps links in a database given only its connection: a repeated target replaces its label and stays unmentioned once reported', () => {
+    const log = recordingLog();
+    const work = new WorkQueries(db, log);
+    const ticket = work.insertTicket(NEW_TICKET);
+    const target = 'https://example.com/acme/app/pull/8';
+
+    log.writes.length = 0;
+    work.addLink({ ticketId: ticket.id, label: 'Mentioned', target, reportedAt: 1, mentioned: true });
+    work.addLink({ ticketId: ticket.id, label: 'PR', target, reportedAt: 2, mentioned: false });
+    work.addLink({ ticketId: ticket.id, label: 'PR again', target, reportedAt: 3, mentioned: true });
+    work.addLink({ ticketId: ticket.id, label: 'Issue', target: 'https://example.com/acme/app/6', reportedAt: 4, mentioned: false });
+
+    expect(work.linksFor(ticket.id)).toEqual([
+      { id: expect.any(Number), ticketId: ticket.id, label: 'PR again', target, reportedAt: 3, mentioned: false },
+      { id: expect.any(Number), ticketId: ticket.id, label: 'Issue', target: 'https://example.com/acme/app/6', reportedAt: 4, mentioned: false },
+    ]);
+    expect(log.writes.map((one) => [one.table, one.op, one.after?.['label']])).toEqual([
+      ['links', 'insert', 'Mentioned'],
+      ['links', 'update', 'PR'],
+      ['links', 'update', 'PR again'],
+      ['links', 'insert', 'Issue'],
+    ]);
   });
 
   it('logs each ticket write with its stored row and the columns that read it, and an update only while logging', () => {

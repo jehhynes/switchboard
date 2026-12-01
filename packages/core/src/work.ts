@@ -1,5 +1,5 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
-import type { DoneReason, Immediacy, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from './model.js';
+import type { DoneReason, Immediacy, Link, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from './model.js';
 import type { Provider } from './settings.js';
 import { pathKey } from './repo.js';
 import { flag, json, number, optional, optionalNumber, optionalText, readRow, text, textAs, writeRow } from './columns.js';
@@ -136,6 +136,20 @@ export function decodeWorktree(row: StoredRow): Worktree {
   return readRow('worktrees', WORKTREE, row);
 }
 
+const LINK: Columns<Link> = {
+  id: number,
+  ticketId: number,
+  label: text,
+  target: text,
+  reportedAt: number,
+  mentioned: flag,
+};
+
+/** Reads a `links` row; throws naming the column when the row does not hold a link. */
+export function decodeLink(row: StoredRow): Link {
+  return readRow('links', LINK, row);
+}
+
 function isTextList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((one) => typeof one === 'string');
 }
@@ -177,7 +191,7 @@ function decodeRepo(row: StoredRow): string {
 }
 
 /**
- * Tickets, work items and what belongs to them (architecture.md § Store): their rows in the `tickets`, `sourceHomes`, `workItems`, `triages` and `worktrees` tables, each read through
+ * Tickets, work items and what belongs to them (architecture.md § Store): their rows in the `tickets`, `sourceHomes`, `workItems`, `triages`, `worktrees` and `links` tables, each read through
  * its decode function. Writes of logged rows go to the activity log.
  */
 export class WorkQueries {
@@ -214,6 +228,9 @@ export class WorkQueries {
   readonly #poolTriages: StatementSync;
   readonly #runningTriages: StatementSync;
   readonly #deleteTriage: StatementSync;
+  readonly #addLink: StatementSync;
+  readonly #findLink: StatementSync;
+  readonly #linksFor: StatementSync;
   readonly #worktreeFor: StatementSync;
   readonly #linkWorktree: StatementSync;
   readonly #findWorktree: StatementSync;
@@ -267,6 +284,12 @@ export class WorkQueries {
     this.#poolTriages = db.prepare('SELECT * FROM triages WHERE ticketId = ? AND workItemId IS NULL ORDER BY id');
     this.#runningTriages = db.prepare('SELECT * FROM triages WHERE endedAt IS NULL ORDER BY id');
     this.#deleteTriage = db.prepare('DELETE FROM triages WHERE id = ?');
+    this.#addLink = db.prepare(
+      'INSERT INTO links (ticketId, label, target, reportedAt, mentioned) VALUES (:ticketId, :label, :target, :reportedAt, :mentioned) ' +
+        'ON CONFLICT (ticketId, target) DO UPDATE SET label = excluded.label, reportedAt = excluded.reportedAt, mentioned = MIN(mentioned, excluded.mentioned)',
+    );
+    this.#findLink = db.prepare('SELECT * FROM links WHERE ticketId = :ticketId AND target = :target');
+    this.#linksFor = db.prepare('SELECT * FROM links WHERE ticketId = ? ORDER BY id');
     this.#worktreeFor = db.prepare('SELECT * FROM worktrees WHERE ticketId = ?');
     this.#linkWorktree = db.prepare(
       'INSERT INTO worktrees (ticketId, path, branch, linkedBy) VALUES (:ticketId, :path, :branch, :linkedBy) ' +
@@ -534,6 +557,15 @@ export class WorkQueries {
   /** Links the ticket's worktree, replacing an earlier link. */
   linkWorktree(worktree: NewWorktree): void {
     this.#upsert('worktrees', WORKTREE, this.#linkWorktree, this.#findWorktree, worktree, ['ticketId']);
+  }
+
+  /** Adds a link to the ticket; a link to the same target replaces its label, and stays unmentioned once a session reported it. */
+  addLink(link: Omit<Link, 'id'>): void {
+    this.#upsert('links', LINK, this.#addLink, this.#findLink, link, ['ticketId', 'target']);
+  }
+
+  linksFor(ticketId: number): Link[] {
+    return this.#linksFor.all(ticketId).map(decodeLink);
   }
 
   #oneTicket(statement: StatementSync, ...params: SQLInputValue[]): Ticket | null {

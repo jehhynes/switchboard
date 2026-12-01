@@ -536,7 +536,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     isPage: (key) => scopes.isPage(key),
     scope: (key) => scopes.scope(key),
     gh: (repo) => spawnGh(githubGhPath(config.settings.sources, repo)),
-    pullLink: (workItemId) => pullLinkOf({ workItem: (id) => store.work.workItem(id), linksFor: (ticketId) => store.linksFor(ticketId) }, workItemId),
+    pullLink: (workItemId) => pullLinkOf(store.work, workItemId),
     workItemAt: (path) => store.work.workItemAtWorktree(path),
   });
   const pageTree = new PageTree({ isPage: (key) => scopes.isPage(key), scope: (key) => scopes.scope(key), folders: (scope) => explorerFolders(explorer, scope) });

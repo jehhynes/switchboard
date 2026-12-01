@@ -175,7 +175,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
         sessions: store.sessionsFor(item.id).map(({ lastTree: _lastTree, ...session }) => (resumesHeld(session) ? { ...session, codeMode: true } : session)),
         ...leftoversOf(store.sessionsFor(item.id).at(-1)),
         worktree: store.work.worktreeFor(item.ticketId),
-        links: store.linksFor(item.ticketId),
+        links: store.work.linksFor(item.ticketId),
         pastes: store.pastesFor(item.id),
         comments: store.commentsFor(item.id),
         returned: returned(store.work.workItemsForTicket(item.ticketId).filter((other) => other.id < item.id), item.playbook, ticket),
@@ -209,7 +209,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs): Snapshot {
         const triages = store.work.poolTriages(ticket.id);
         const triage = triages.at(-1) ?? null;
 
-        return { ticket, triage, focus: effectiveFocus(triages, ticket.url), links: store.linksFor(ticket.id), returned: returned(items, triage?.playbook ?? null, ticket), playbookChoices: playbookChoices(triage?.playbook ?? null, ticket.source, playbooks) };
+        return { ticket, triage, focus: effectiveFocus(triages, ticket.url), links: store.work.linksFor(ticket.id), returned: returned(items, triage?.playbook ?? null, ticket), playbookChoices: playbookChoices(triage?.playbook ?? null, ticket.source, playbooks) };
       }),
     playbooks: [...playbooks.values()].filter((playbook) => playbook.kind === 'task').map(({ name, description }) => ({ name, description })),
     repoRoots: repoRoots(settings, store.work.reposBySource()),

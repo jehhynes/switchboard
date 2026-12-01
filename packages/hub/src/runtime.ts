@@ -2066,7 +2066,7 @@ export class Runtime {
     // Every work item not done, of any source, since a Zoho or ad hoc ticket can link a GitHub pull request too.
     const tickets = new Set(OPEN_STATUSES.flatMap((status) => store.work.workItemsWithStatus(status)).map((item) => item.ticketId));
     const urls = [...tickets]
-      .flatMap((ticketId) => store.linksFor(ticketId).map((link) => link.target))
+      .flatMap((ticketId) => store.work.linksFor(ticketId).map((link) => link.target))
       .filter((url) => /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+\/?$/i.test(url) && !['merged', 'closed'].includes(this.pullRequests.get(url)?.state ?? ''));
 
     if (urls.length === 0) {

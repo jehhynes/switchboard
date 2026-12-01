@@ -1160,7 +1160,7 @@ class Flow {
     const existing = this.store.work.findTicket(event.source, event.sourceKey);
 
     if (existing !== null) {
-      const bare = existing.handledAssignmentKey == null && this.store.work.workItemsForTicket(existing.id).length === 0 && this.store.work.worktreeFor(existing.id) === null && this.store.linksFor(existing.id).length === 0 && this.store.work.poolTriages(existing.id).length === 0;
+      const bare = existing.handledAssignmentKey == null && this.store.work.workItemsForTicket(existing.id).length === 0 && this.store.work.worktreeFor(existing.id) === null && this.store.work.linksFor(existing.id).length === 0 && this.store.work.poolTriages(existing.id).length === 0;
 
       if (!bare) {
         throw new Refusal(`Switchboard already has ${event.source} ${event.sourceKey}.`);
@@ -1406,7 +1406,7 @@ class Flow {
     });
 
     for (const link of event.links ?? []) {
-      this.store.addLink({ ticketId: triage.ticketId, label: link.label, target: link.target, reportedAt: this.now, mentioned: link.mentioned === true });
+      this.store.work.addLink({ ticketId: triage.ticketId, label: link.label, target: link.target, reportedAt: this.now, mentioned: link.mentioned === true });
     }
 
     const item = triage.workItemId === null ? null : this.store.work.workItem(triage.workItemId)!;
@@ -2167,7 +2167,7 @@ class Flow {
         return;
       case 'link':
         // Links belong to the ticket, so a returned ticket keeps them (PRD R52).
-        this.store.addLink({ ticketId: this.store.work.workItem(session.workItemId)!.ticketId, label: report.label, target: report.target, reportedAt: this.now, mentioned: false });
+        this.store.work.addLink({ ticketId: this.store.work.workItem(session.workItemId)!.ticketId, label: report.label, target: report.target, reportedAt: this.now, mentioned: false });
         return;
       case 'playbook':
         if (item !== null && session.kind === 'task') {
