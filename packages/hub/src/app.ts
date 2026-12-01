@@ -36,7 +36,7 @@ import { tailscaleIdentity } from './tailscale.js';
 import { markHubLog, readLog } from './hubLog.js';
 import { labelSessions } from './logLabels.js';
 import type { RemoteAccess } from './page.js';
-import { dockRowOf, PageAccess, pageActionEvent, pageCommandOf, pageHeader, pageReportOf, pageList, pageRow, pasteText, poolRowOf, rowOpenUrl } from './page.js';
+import { dockRowOf, PageAccess, pageActionEvent, pageCommandOf, pageHeader, pageReportOf, pageList, pageRow, poolRowOf, rowOpenUrl } from './page.js';
 import { launcher } from './launch.js';
 import type { Launcher } from './launch.js';
 import { pageAsset } from './pageAssets.js';
@@ -51,7 +51,7 @@ import { needsMessage, needsReason, newlyNeeding, rowFor } from './needs.js';
 import { keptDismissals, Notices } from './notices.js';
 import type { Notice } from './notices.js';
 import { systemNotifier } from './systemAlerts.js';
-import { localRoots, mainCheckout, openPageFile } from './localFiles.js';
+import { localRoots, mainCheckout, openPageFile, pasteText } from './localFiles.js';
 import { spawnEnvironment } from './spawn.js';
 import { PageTargets } from './pageTargets.js';
 import type { PageBrowser } from './server.js';
@@ -666,7 +666,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     rowPaste: async (workItemId, label) => {
       const paste = dockRowOf(views().dock, workItemId)?.pastes.find((one) => one.label === label);
 
-      return paste === undefined ? null : pasteText(paste.file);
+      // Read as the approval draft is: the one file, never in the Switchboard home (architecture.md § Web page).
+      return paste === undefined ? null : pasteText(paste.file, [home]);
     },
     // The focused page raises needs-you alerts (architecture.md § Web page).
     pageFocused: (key, focused, notify) => {

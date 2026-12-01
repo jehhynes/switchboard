@@ -15,7 +15,7 @@ import { runInNewContext } from 'node:vm';
 import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, Store } from '@switchboard/core';
 import type { Route } from '@switchboard/core';
 import { PAGE_CSP } from '../src/page.js';
-import { artifactFile, cookieValue, deviceLabel, knownDevice, pairHtml, SIGNED_OUT_HTML, PAIR_CODE_TRIES, PAIR_MS, PAIR_SCRIPT, pageOrigin, dockRowOf, findFiles, pageHeader, loopbackHost, PageAccess, pageCookie, PUBLIC_PAGE_FILES, PAGE_LINK_MS, PAGE_SESSION_MS, PAGE_SESSIONS_KEPT, pageActionEvent, pageActions, pageCommandOf, pageGroups, pageList, pageOpens, pageReportOf, pasteText, poolRowOf, rowOpenUrl, tabUrl } from '../src/page.js';
+import { artifactFile, cookieValue, deviceLabel, knownDevice, pairHtml, SIGNED_OUT_HTML, PAIR_CODE_TRIES, PAIR_MS, PAIR_SCRIPT, pageOrigin, dockRowOf, findFiles, pageHeader, loopbackHost, PageAccess, pageCookie, PUBLIC_PAGE_FILES, PAGE_LINK_MS, PAGE_SESSION_MS, PAGE_SESSIONS_KEPT, pageActionEvent, pageActions, pageCommandOf, pageGroups, pageList, pageOpens, pageReportOf, poolRowOf, rowOpenUrl, tabUrl } from '../src/page.js';
 import { dockView } from '../src/dock.js';
 import type { DockView } from '../src/dock.js';
 import { PAGE_ASSETS } from '@switchboard/web';
@@ -615,11 +615,6 @@ describe('pageActions', () => {
     expect(tabUrl('https://example.test/a b"c')).toBe('https://example.test/a%20b%22c');
     expect(tabUrl('https://example.test/?q=1#x')).toBe('https://example.test/?q=1#x');
     expect(tabUrl('not a url')).toBeNull();
-  });
-
-  it('reads a drafted text as Copy pastes it, without a byte order mark or trailing whitespace', async () => {
-    writeFileSync(join(dir, 'reply.md'), '\uFEFFDear Ana,\n\nThanks.  \n\n');
-    expect(await pasteText(join(dir, 'reply.md'))).toBe('Dear Ana,\n\nThanks.');
   });
 });
 

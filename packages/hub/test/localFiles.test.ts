@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { renameSync } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
 import { mediaOf } from '../src/changes.js';
-import { allowedPath, claudeTempName, LOCAL_DIR_MAX, LOCAL_TEXT_MAX_BYTES, localRoots, localTarget, mainCheckout, openLocalFile, openPageFile, rawMime } from '../src/localFiles.js';
+import { allowedPath, claudeTempName, LOCAL_DIR_MAX, LOCAL_TEXT_MAX_BYTES, localRoots, localTarget, mainCheckout, openLocalFile, openPageFile, pasteText, rawMime } from '../src/localFiles.js';
 import type { LocalRoots } from '../src/localFiles.js';
 
 let dir: string;
@@ -544,5 +544,52 @@ describe('mainCheckout', () => {
     expect(await mainCheckout(linked)).toBeNull();
     writeFileSync(join(linked, '.git'), 'nonsense');
     expect(await mainCheckout(linked)).toBeNull();
+  });
+});
+
+describe('pasteText', () => {
+  const home = (): string => join(dir, 'home');
+
+  // A never folder that does not resolve refuses every single file, so the home exists, as the hub's does.
+  beforeEach(() => mkdirSync(home()));
+
+  it('reads a drafted text as Copy pastes it, without a byte order mark or trailing whitespace', async () => {
+    writeFileSync(join(dir, 'outside', 'reply.md'), '\uFEFFDear Ana,\n\nThanks.  \n\n');
+    expect(await pasteText(join(dir, 'outside', 'reply.md'), [home()])).toBe('Dear Ana,\n\nThanks.');
+  });
+
+  it('reads a drafted text of exactly the byte limit and refuses one a byte over it', async () => {
+    writeFileSync(join(dir, 'outside', 'reply.md'), 'a'.repeat(LOCAL_TEXT_MAX_BYTES));
+    expect((await pasteText(join(dir, 'outside', 'reply.md'), [home()])).length).toBe(LOCAL_TEXT_MAX_BYTES);
+    writeFileSync(join(dir, 'outside', 'reply.md'), 'a'.repeat(LOCAL_TEXT_MAX_BYTES + 1));
+    await expect(pasteText(join(dir, 'outside', 'reply.md'), [home()])).rejects.toThrow('over 4 MB');
+  });
+
+  it('refuses a drafted text whose path leads through a junction into a never folder, or lies in one or in .git', async () => {
+    mkdirSync(join(home(), 'keys'));
+    writeFileSync(join(home(), 'keys', 'token.txt'), 'secret');
+    symlinkSync(join(home(), 'keys'), join(dir, 'link'), 'junction');
+
+    await expect(pasteText(join(dir, 'link', 'token.txt'), [home()])).rejects.toThrow('does not read');
+    await expect(pasteText(join(home(), 'keys', 'token.txt'), [home()])).rejects.toThrow('does not read');
+    await expect(pasteText(join(work, '.git', 'config'), [home()])).rejects.toThrow('does not read');
+    // The same file through the junction reads when it is not in a never folder.
+    expect(await pasteText(join(dir, 'link', 'token.txt'), [])).toBe('secret');
+  });
+
+  it('refuses a drafted text whose folder became the Switchboard home between the check and the open', async () => {
+    writeFileSync(join(dir, 'outside', 'reply.md'), 'Dear Ana');
+
+    const swap = async (): Promise<void> => {
+      rmSync(home(), { recursive: true });
+      symlinkSync(join(dir, 'outside'), home(), 'junction');
+    };
+
+    await expect(pasteText(join(dir, 'outside', 'reply.md'), [home()], swap)).rejects.toThrow('does not read');
+  });
+
+  it('refuses a missing drafted text and a folder', async () => {
+    await expect(pasteText(join(dir, 'outside', 'gone.md'), [home()])).rejects.toThrow('missing');
+    await expect(pasteText(join(dir, 'outside'), [home()])).rejects.toThrow('not a regular file');
   });
 });

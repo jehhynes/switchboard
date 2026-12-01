@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { readdir, realpath, stat } from 'node:fs/promises';
 import { statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { hostKey, isFolderHost } from '@switchboard/core';
@@ -666,11 +666,6 @@ export function tabUrl(url: string): string | null {
 /** The URL `row-open` opens for a row: `url` normalised, only when it is the row's ticket URL or one of its links now and http or https; else null. */
 export function rowOpenUrl(row: { url: string; links: ReadonlyArray<{ url: string }> }, url: string): string | null {
   return url !== '' && (row.url === url || row.links.some((link) => link.url === url)) ? tabUrl(url) : null;
-}
-
-/** A drafted text as Copy puts it on the clipboard: the file as it is now, without a byte order mark or trailing whitespace (PRD R60). */
-export async function pasteText(file: string): Promise<string> {
-  return (await readFile(file, 'utf8')).replace(/^\uFEFF/, '').trimEnd();
 }
 
 /** A group of the page's list: one of the list view's groups, with its codicon glyph. */
