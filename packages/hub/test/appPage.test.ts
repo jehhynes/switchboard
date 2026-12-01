@@ -32,7 +32,7 @@ describe('createHubApp', () => {
     const app = await start();
 
     app.runtime.send({ type: 'adhoc', prompt: 'Rotate the signing key', repoRoot: 'D:/scratch', start: false });
-    await app.runtime.settled();
+    await app.activity.settled();
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
     const old = Date.now() - 90 * 86_400_000;
 
@@ -40,7 +40,7 @@ describe('createHubApp', () => {
     writer.close();
     // Another work item builds a snapshot without the old one.
     app.runtime.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
-    await app.runtime.settled();
+    await app.activity.settled();
 
     // The page's search further back finds the rows the snapshot left out, as the page's rows, for a page key only.
     const page = app.page!.opened();
@@ -52,7 +52,7 @@ describe('createHubApp', () => {
     expect(await app.post['/v1/conversation/page-search']!({ window: page, text: 'signing', since: Date.now() - 30 * 86_400_000 })).toEqual({ status: 200, body: { rows: [], more: false } });
     // The page's New session form makes a task that waits for Start.
     expect(await app.post['/v1/conversation/page-new-session']!({ window: page, opId: 'p1', folder: temp.home, provider: 'claude', prompt: 'From the page', run: 'wait' })).toMatchObject({ status: 200, body: { run: 'wait' } });
-    await app.runtime.settled();
+    await app.activity.settled();
     expect((app.runtime.snapshot() as { workItems: { ticket: { title: string } }[] }).workItems.map((one) => one.ticket.title)).toContain('From the page');
   });
 
@@ -89,7 +89,7 @@ describe('createHubApp', () => {
     const page = app.page!.opened();
 
     expect((await app.post['/v1/conversation/page-new-session']!({ window: page, opId: 'one', folder: temp.home, provider: 'codex', prompt: 'Find the bug' })).status).toBe(200);
-    await app.runtime.settled();
+    await app.activity.settled();
 
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
     const first = writer.sessionsFor(1)[0]!;
@@ -113,7 +113,7 @@ describe('createHubApp', () => {
 
     closers.push(() => app.close());
     app.runtime.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/scratch', start: false });
-    await app.runtime.settled();
+    await app.activity.settled();
 
     const ticketId = (app.runtime.snapshot() as { workItems: { ticket: { id: number } }[] }).workItems[0]!.ticket.id;
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
@@ -122,7 +122,7 @@ describe('createHubApp', () => {
     writer.close();
     // Another work item builds a snapshot with the link.
     app.runtime.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
-    await app.runtime.settled();
+    await app.activity.settled();
 
     const page = app.page!.opened();
 
@@ -157,7 +157,7 @@ describe('createHubApp', () => {
 
     closers.push(() => app.close());
     app.runtime.send({ type: 'adhoc', prompt: 'Fix the $5 badge', repoRoot: 'D:/scratch', start: false });
-    await app.runtime.settled();
+    await app.activity.settled();
 
     const worktree = join(temp.home, 'wt-101');
     const drafts = join(temp.home, 'drafts');
@@ -176,7 +176,7 @@ describe('createHubApp', () => {
     writer.close();
     // Another work item builds a snapshot with the worktree and the report.
     app.runtime.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
-    await app.runtime.settled();
+    await app.activity.settled();
 
     const page = app.page!.opened();
     const selected = await app.post['/v1/conversation/select']!({ window: page, opId: 's1', workItemId: 1 });
@@ -217,7 +217,7 @@ describe('createHubApp', () => {
     store.updateWorkItem(1, { approvalReport: keys });
     store.close();
     app.runtime.send({ type: 'adhoc', prompt: 'A third', repoRoot: 'D:/scratch', start: false });
-    await app.runtime.settled();
+    await app.activity.settled();
     expect(await app.page!.localFile!(page, keys, false)).toBeNull();
 
     // A VS Code that does not start says why.
@@ -257,7 +257,7 @@ describe('createHubApp', () => {
 
     closers.push(() => app.close());
     app.runtime.send({ type: 'adhoc', prompt: 'The host', repoRoot: 'D:/scratch', start: false });
-    await app.runtime.settled();
+    await app.activity.settled();
 
     const worktree = join(temp.home, 'wt-host');
     const aside = join(temp.home, 'aside');
@@ -271,7 +271,7 @@ describe('createHubApp', () => {
     writer.linkWorktree({ ticketId: hostTicket, path: worktree, branch: 'host', linkedBy: 'report' });
     writer.close();
     app.runtime.send({ type: 'adhoc', prompt: 'Rebuild', repoRoot: 'D:/scratch', start: false });
-    await app.runtime.settled();
+    await app.activity.settled();
 
     const hostFile = windowOf((app.runtime.snapshot() as Snapshot).workItems.find((one) => one.ticket.id === hostTicket)!, windowsDir(temp.home))!.file!;
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
@@ -282,7 +282,7 @@ describe('createHubApp', () => {
 
     store.close();
     app.runtime.send({ type: 'adhoc', prompt: 'Rebuild again', repoRoot: 'D:/scratch', start: false });
-    await app.runtime.settled();
+    await app.activity.settled();
 
     const page = app.page!.opened();
     let tries = 0;
@@ -315,7 +315,7 @@ describe('createHubApp', () => {
 
     for (const title of ['First', 'Second', 'Third', 'Unstarted']) {
       app.runtime.send({ type: 'adhoc', prompt: title, repoRoot: 'D:/scratch', start: false });
-      await app.runtime.settled();
+      await app.activity.settled();
     }
 
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
@@ -324,7 +324,7 @@ describe('createHubApp', () => {
     writer.close();
     // Another work item builds a snapshot with the three ready.
     app.runtime.send({ type: 'adhoc', prompt: 'Rebuild', repoRoot: 'D:/scratch', start: false });
-    await app.runtime.settled();
+    await app.activity.settled();
 
     const page = app.page!.opened();
     const order = () => {

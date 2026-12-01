@@ -26,10 +26,10 @@ import { T0, home, playbook, PLAYBOOKS, config, ok, FakeSource, issue, deferred,
 
 describe('Runtime', () => {
   it('builds the panel snapshot', async () => {
-    const { source, runtime } = setup();
+    const { source, runtime, activity } = setup();
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
 
     const snapshot = runtime.snapshot();
 
@@ -41,12 +41,12 @@ describe('Runtime', () => {
   });
 
   it('triages the pool, lists it oldest first, and starts the triaged playbook on a pick with fake runners', async () => {
-    const { store, cli, source, runtime } = setup(config());
+    const { store, cli, source, runtime, activity } = setup(config());
     source.result = { tickets: [{ ...issue('9'), assigned: false, pool: true, sortAt: 20, enteredAt: null }, { ...issue('8'), assigned: false, pool: true, sortAt: 10, enteredAt: null }] };
     source.context = async (ticket) => ({ context: `Issue ${ticket.sourceKey} text`, links: ticket.sourceKey === '9' ? [{ label: 'Issue #90', target: 'https://github.com/o/r/issues/90' }] : [] });
 
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
 
     const pool = runtime.snapshot().pool;
     expect(pool.map((entry) => [entry.ticket.sourceKey, entry.triage?.playbook])).toEqual([['8', 'dev:develop'], ['9', 'dev:develop']]);
@@ -55,7 +55,7 @@ describe('Runtime', () => {
     expect(runtime.snapshot().workItems).toEqual([]);
 
     expect(runtime.send({ type: 'pick', ticketId: pool[0]!.ticket.id }).refused).toBeNull();
-    await runtime.settled();
+    await activity.settled();
 
     const start = cli.heldStarts[0];
     expect(start).toMatchObject({ contract: expect.stringMatching(/^Report to Switchboard with these commands:\n- .* stage s1 /), prompt: 'Build 8.' });
@@ -71,13 +71,13 @@ describe('Runtime', () => {
     const cfg = config();
     cfg.settings.schedules = { cleanup: { playbook: 'ops:cleanup', repoRoot: 'D:/git/widgets', every: null, day: null, at: null } };
     cfg.playbooks = new Map([...PLAYBOOKS, playbook('ops:cleanup', { description: 'Remove finished worktrees', reports: ['done'], template: '/cleanup-worktrees' })]);
-    const { store, cli, source, runtime } = setup(cfg);
+    const { store, cli, source, runtime, activity } = setup(cfg);
 
     expect(runtime.snapshot().schedules).toEqual([{ name: 'cleanup', playbook: 'ops:cleanup' }]);
 
     for (const run of [1, 2]) {
       expect(runtime.send({ type: 'run-schedule', name: 'cleanup' }).refused).toBeNull();
-      await runtime.settled();
+      await activity.settled();
 
       const sessionId = `s${run}`;
       const reads = source.polls;
@@ -95,7 +95,7 @@ describe('Runtime', () => {
   it('lists the pool oldest first with each rating, counts the started done work items of a returned ticket with the same playbook or one it is a return of, and hides a disabled source (PRD R50, R51)', async () => {
     const cfg = config();
     cfg.playbooks = new Map([...PLAYBOOKS, playbook('triage:github', { description: 'Triage', kind: 'triage', rates: true, template: 'Classify and rate.' })]);
-    const { store, cli, source, runtime } = setup(cfg);
+    const { store, cli, source, runtime, activity } = setup(cfg);
     const rated = (immediacy: string, severity: string) => ok(JSON.stringify({ subtype: 'success', structured_output: { playbook: 'dev:develop', immediacy, severity } }));
     cli.classifyByContext.set(triageText('Issue 2 text', T0), rated('NON-BLOCKING', 'LOW'));
     cli.classifyByContext.set(triageText('Issue 3 text', T0), rated('BLOCKING', 'HIGH'));
@@ -104,7 +104,7 @@ describe('Runtime', () => {
     source.result = { tickets: [pooled('1', 10), pooled('2', 20), pooled('3', 30), pooled('4', 25), pooled('5', 5)] };
 
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
 
     // The panel orders by importance; the snapshot keeps the source's sort time.
     expect(runtime.snapshot().pool.map((entry) => [entry.ticket.sourceKey, entry.triage?.immediacy ?? null, entry.triage?.severity ?? null])).toEqual([
@@ -152,10 +152,10 @@ describe('Runtime', () => {
   });
 
   it('gives each work item its current playbook\'s approvalSends (PRD R27)', async () => {
-    const { store, source, runtime } = setup();
+    const { store, source, runtime, activity } = setup();
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
 
     expect(runtime.snapshot().workItems.map((item) => [item.playbook, item.approvalSends])).toEqual([['dev:develop', false]]);
 
@@ -170,10 +170,10 @@ describe('Runtime', () => {
   });
 
   it('lists the queue waits of a queued work item only (PRD R34)', async () => {
-    const { store, source, runtime } = setup();
+    const { store, source, runtime, activity } = setup();
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
     // The task started, so its live session keeps the work item from starting again once it is queued.
     expect(runtime.snapshot().workItems.map((item) => [item.status, item.waits])).toEqual([['running', []]]);
 
@@ -182,10 +182,10 @@ describe('Runtime', () => {
   });
 
   it("refuses a link report its ticket's source refuses, and logs the refusal in History (PRD R52)", async () => {
-    const { store, source, runtime } = setup();
+    const { store, source, runtime, activity } = setup();
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
     const checked: [string, string][] = [];
     source.checkLink = async (ticket, target) => {
       checked.push([ticket.sourceKey, target]);
@@ -200,10 +200,10 @@ describe('Runtime', () => {
   });
 
   it('accepts a link report unchecked when the check fails, throws or outlasts REPORT_CHECK_MS', async () => {
-    const { store, source, runtime, logs, late } = setup();
+    const { store, source, runtime, activity, logs, late } = setup();
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
 
     source.checkLink = async () => ({ error: 'GitHub is down.' });
     expect(await runtime.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
@@ -227,10 +227,10 @@ describe('Runtime', () => {
   });
 
   it('lists a done work item from the Monday two weeks before this week, and not before (PRD R27)', async () => {
-    const { store, source, runtime } = setup();
+    const { store, source, runtime, activity } = setup();
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
 
     store.updateWorkItem(1, { status: 'done', doneAt: doneSince(T0), doneReason: 'operator' });
     expect(runtime.snapshot().workItems.map((item) => item.id)).toEqual([1]);
@@ -240,10 +240,10 @@ describe('Runtime', () => {
   });
 
   it('records a link report and lists the ticket links and earlier work items, with those of playbooks it is a return of, on the work item (PRD R51, R52)', async () => {
-    const { store, source, runtime } = setup();
+    const { store, source, runtime, activity } = setup();
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
 
     expect(await runtime.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
     expect(await runtime.report({ sessionId: 'nope', kind: 'link', label: 'x', target: 'https://x' })).toEqual({ refused: 'Unknown session nope.' });
@@ -376,18 +376,18 @@ describe('Runtime', () => {
       const cfg = config();
       cfg.settings.sources['github'] = { ...cfg.settings.sources['github']!, repoRoot: `${forward}/{name}`, options: { repo: 'acme/widgets' } };
       mkdirSync(join(root, 'widgets'));
-      const { runtime, store, source } = setup(cfg);
+      const { runtime, activity, store, source } = setup(cfg);
       source.result = { tickets: [{ ...issue('7'), repo: 'acme/widgets' }] };
       runtime.send({ type: 'poll', source: 'github', tickets: source.result.tickets });
-      await runtime.settled();
+      await activity.settled();
       runtime.send({ type: 'triage-succeeded', triageId: 1, context: 'c', playbook: 'dev:develop', immediacy: null, severity: null, model: null });
-      await runtime.settled();
+      await activity.settled();
 
       expect(store.workItem(1)).toMatchObject({ status: 'failed', error: `No clone of acme/widgets at ${forward}/widgets.` });
 
       mkdirSync(join(root, 'widgets', '.git'));
       runtime.send({ type: 'retry', workItemId: 1 });
-      await runtime.settled();
+      await activity.settled();
       expect(store.workItem(1)?.status).not.toBe('failed');
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -397,10 +397,10 @@ describe('Runtime', () => {
   it("links worktrees in each open repository's resolved root by that repository's branches (PRD R25)", async () => {
     const cfg = config();
     cfg.settings.sources['github'] = { ...cfg.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'acme/widgets' } };
-    const { cli, source, runtime, store } = setup(cfg);
+    const { cli, source, runtime, activity, store } = setup(cfg);
     source.result = { tickets: [{ ...issue('acme/widgets-dashboard#7'), repo: 'acme/widgets-dashboard' }] };
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
 
     expect(cli.gitCwds.slice(0, 2)).toEqual(['D:/git/widgets', 'D:/git/widgets-dashboard']);
     expect(source.branchRepos).toContain('acme/widgets-dashboard');

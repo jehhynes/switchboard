@@ -86,6 +86,42 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(mine.frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-2', delivery: 'not-sent', error: 'Switchboard is restarting onto a new build; try again in a few seconds.' } });
   });
 
+  it("ends a running send when the service stops, so the hub's stop does not wait for it", async () => {
+    const held = new FakeHeld();
+    // The typing never gets the input box, so the send runs until the stop.
+    held.reserve = () => new Promise(() => {});
+    const { service, open, body, activity } = setupSend(held);
+    const mine = open(2);
+
+    service.send(body(mine.key));
+    await new Promise((done) => setTimeout(done, 20));
+    expect(busyWith(activity)).toEqual(['a message is being sent']);
+    await service.stop();
+    await activity.settled();
+    expect(busyWith(activity)).toEqual([]);
+  });
+
+  it('waits for a running conversation read when it stops, and reads nothing after', async () => {
+    let reads = 0;
+    let release = () => {};
+    const adapter = { supports: () => false, poll: () => (reads++, new Promise<void>((done) => (release = done))), readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
+    const { service } = setupSend(new FakeHeld(), undefined, { adapters: () => [adapter] });
+    const read = service.poll();
+    let stopped = false;
+    const stop = service.stop().then(() => {
+      stopped = true;
+    });
+
+    await new Promise((done) => setTimeout(done, 20));
+    expect(stopped).toBe(false);
+    release();
+    await Promise.all([read, stop]);
+    expect(stopped).toBe(true);
+
+    await service.poll();
+    expect(reads).toBe(1);
+  });
+
   it("types the hub's continue text after a usage limit through the same guarded input, with no window, and refuses a session it cannot type into (architecture.md § Rate limits)", async () => {
     const { service, held, store } = setupSend();
 

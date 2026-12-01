@@ -204,7 +204,7 @@ export interface AppOptions {
 }
 
 /** Opens the store, loads configuration, and runs the core for the hub process. */
-export async function createHubApp(options: AppOptions): Promise<HubApp & { runtime: Runtime; routes: readonly RouteHandler[] }> {
+export async function createHubApp(options: AppOptions): Promise<HubApp & { runtime: Runtime; activity: Activity; routes: readonly RouteHandler[] }> {
   const home = switchboardHome(options.home);
   const configDir = options.configDir ?? home;
 
@@ -356,6 +356,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   // settings.json, which holds the playbooks, is reloaded when it changes (PRD R42).
   let pending: NodeJS.Timeout | undefined;
   let reloads = 0;
+  /** Set when the app starts closing, so a reload still importing plugins then applies nothing and reads no store. */
+  let closing = false;
   const reload = () => {
     clearTimeout(pending);
     pending = setTimeout(async () => {
@@ -364,7 +366,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       const resolved = paths === null ? plugins.current : await plugins.resolve(paths);
 
       // A later change started its own reload while the plugins were imported; it applies the newer file.
-      if (generation !== reloads) {
+      if (generation !== reloads || closing) {
         return;
       }
 
@@ -862,6 +864,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   return {
     runtime,
     routes,
+    activity,
     post: {
       '/report': async (body) => {
         const report = parseReport(body);
@@ -1112,21 +1115,49 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     unsnoozeUrl: (url) => browser.unsnooze(url),
     busy: () => runtime.hasActiveSessions(),
     pause: () => activity.pause(),
-    close: () => {
+    // Stops admitting operations, stops the runtime's timers and watchers, waits for the running operations, the conversation reads and the
+    // read-model worker, then closes the store, so no operation reads or writes it closed (architecture.md § Hub lifecycle). The conversation
+    // service stops after the operations, so a message being typed meanwhile gets its outcome.
+    close: async () => {
+      closing = true;
+      activity.pause();
       clearTimeout(pending);
-      pageConsole.close();
-      conversation.stop();
-      builder.close();
-      runtime.stop();
 
       for (const watcher of watchers) {
         watcher.close();
+      }
+
+      runtime.stop();
+
+      let operationsEnded = false;
+      const quiet = activity.settled().then(() => {
+        operationsEnded = true;
+        return conversation.stop();
+      });
+      let timer: NodeJS.Timeout | undefined;
+      const late = await Promise.race([quiet.then(() => false), new Promise<boolean>((done) => (timer = setTimeout(() => done(true), STOP_WORK_MS)))]);
+
+      clearTimeout(timer);
+      pageConsole.close();
+      runtime.close();
+      await builder.close();
+
+      if (late) {
+        // The stop does not wait longer, but the store stays open for what still runs and closes once it ends.
+        const running = operationsEnded ? ['a conversation read'] : activity.pause().busy;
+
+        deps.log(`hub: stopped after waiting ${STOP_WORK_MS / 1000} s; the store closes once this ends: ${running.join('; ')}`, 'warn');
+        void quiet.then(() => store.close());
+        return;
       }
 
       store.close();
     },
   };
 }
+
+/** How long a stopping hub waits for its running operations before it stops without them; the next hub settles what they left. */
+const STOP_WORK_MS = 30_000;
 
 /** What a session report, registration or ticket report is, as a restart onto a new build names it while it waits. */
 const REPORTING = 'a session report is being handled';

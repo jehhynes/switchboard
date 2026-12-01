@@ -93,7 +93,7 @@ export const needingIn = (app: Awaited<ReturnType<typeof start>>) => async (titl
   const published = () => new Promise((done) => setImmediate(done));
 
   app.runtime.send({ type: 'adhoc', prompt: title, repoRoot: 'D:/scratch', start: false });
-  await app.runtime.settled();
+  await app.activity.settled();
   await published();
 
   const id = (app.runtime.snapshot() as { workItems: { id: number; ticket: { title: string } }[] }).workItems.find((one) => one.ticket.title === title)!.id;
@@ -102,7 +102,7 @@ export const needingIn = (app: Awaited<ReturnType<typeof start>>) => async (titl
   writer.updateWorkItem(id, { status: 'awaiting-approval' });
   writer.close();
   app.runtime.send({ type: 'adhoc', prompt: `${title} (rebuild)`, repoRoot: 'D:/scratch', start: false });
-  await app.runtime.settled();
+  await app.activity.settled();
   await published();
   return id;
 };

@@ -500,7 +500,7 @@ describe('createHubApp', () => {
 
     expect(await toggleSource(app, { name: 'forum', kind: 'forum', enabled: true })).toEqual({ status: 409, body: { error: 'settings.json has no source named forum.' } });
     expect(await toggleSource(app, { name: 'zoho', enabled: 'yes' })).toEqual({ status: 400, body: { error: 'Expected {window, name, enabled}.' } });
-    app.close();
+    await app.close();
 
     // The state is kept in the store, so a new hub starts the source again.
     const again = await start();

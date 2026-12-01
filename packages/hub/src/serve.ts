@@ -50,7 +50,8 @@ export interface HubApp {
    * lifecycle).
    */
   pause?(): { busy: readonly string[]; resume(): void };
-  close(): void;
+  /** Stops the app, resolving once no operation uses its store and the store is closed. */
+  close(): Promise<void> | void;
 }
 
 export interface ServeOptions {
@@ -362,7 +363,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
       // app closes after them.
       await server.close();
       await new Promise((done) => setImmediate(done));
-      app?.close();
+      await app?.close();
       unclaim();
       await releaseLock(hubLock);
     })();

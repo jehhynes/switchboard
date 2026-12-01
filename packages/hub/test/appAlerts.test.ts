@@ -111,7 +111,7 @@ describe('createHubApp', () => {
     const app = await start(() => {});
 
     app.runtime.send({ type: 'adhoc', prompt: 'Primary', repoRoot: 'D:/scratch', start: true });
-    await app.runtime.settled();
+    await app.activity.settled();
 
     const page = app.page!.opened();
 
@@ -123,7 +123,7 @@ describe('createHubApp', () => {
     const app = await start(() => {});
 
     app.runtime.send({ type: 'adhoc', prompt: 'Primary', repoRoot: 'D:/scratch', start: true });
-    await app.runtime.settled();
+    await app.activity.settled();
 
     const key = app.page!.opened();
     const frames: string[] = [];

@@ -185,7 +185,6 @@ export class Runtime {
   private nodeChecks = 0;
   /** Each runner's latest install; installs of one runner run in turn, so an older result never replaces a newer one. */
   private hookInstalls: Record<Provider, Promise<void>> = { claude: Promise.resolve(), codex: Promise.resolve() };
-  private pending = new Set<Promise<void>>();
   private listeners = new Set<() => void>();
   /** Reads the conversation of sessions whose turn may be ending, so the flow sees a question card written just before the turn ended. */
   private conversation: ConversationReader = { read: () => {}, catchUp: () => null };
@@ -568,13 +567,6 @@ export class Runtime {
     return result;
   }
 
-  /** Resolves when every action started so far, and the events they caused, have finished. */
-  async settled(): Promise<void> {
-    while (this.pending.size > 0) {
-      await Promise.all([...this.pending]);
-    }
-  }
-
   reload(config: Config): void {
     const before = this.config.settings.sessions;
     const after = config.settings.sessions;
@@ -799,6 +791,7 @@ export class Runtime {
     this.restartPolls();
   }
 
+  /** Stops the timers and the marker watch, and has running operations end without acting on what they read. */
   stop(): void {
     this.stopped = true;
 
@@ -812,6 +805,10 @@ export class Runtime {
     this.markerRead = null;
     clearTimeout(this.markerWatchRetry ?? undefined);
     this.markerWatchRetry = null;
+  }
+
+  /** Closes the connections to the terminal holder and the Codex app server, once no operation uses them. */
+  close(): void {
     this.holder.close();
     this.codexServer.close();
   }
@@ -1984,15 +1981,12 @@ export class Runtime {
     };
   }
 
-  /** Runs `work` as an operation the restart waits for, and `settled` too; a failure is logged, and one the paused hub refused is skipped. */
+  /** Runs `work` as an operation the restart and stop wait for; a failure is logged, and one the paused hub refused is skipped. */
   private track(reason: string, work: () => Promise<void>): void {
-    const tracked = this.deps.activity
+    void this.deps.activity
       .run(reason, work)
       .catch(ignorePaused)
-      .catch((error: unknown) => this.deps.log(`action failed: ${String(error)}`, 'error'))
-      .finally(() => this.pending.delete(tracked));
-
-    this.pending.add(tracked);
+      .catch((error: unknown) => this.deps.log(`action failed: ${String(error)}`, 'error'));
   }
 
   private changed(): void {

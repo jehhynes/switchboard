@@ -23,6 +23,8 @@ export function ignorePaused(error: unknown): undefined {
  */
 export class Activity {
   readonly #running = new Map<object, string>();
+  /** The end of each running operation, which `settled` waits for. */
+  readonly #ends = new Set<Promise<unknown>>();
   #pauses = 0;
 
   /** Runs `work` as an operation named by `reason`; rejects with `Paused`, without running it, while paused. */
@@ -42,7 +44,21 @@ export class Activity {
       running = Promise.reject(error);
     }
 
-    return running.finally(() => this.#running.delete(key));
+    const ended = running.finally(() => {
+      this.#running.delete(key);
+      this.#ends.delete(ended);
+    });
+
+    this.#ends.add(ended);
+
+    return ended;
+  }
+
+  /** Resolves once no operation runs, including those that start while it waits. */
+  async settled(): Promise<void> {
+    while (this.#ends.size > 0) {
+      await Promise.allSettled(this.#ends);
+    }
   }
 
   /** Stops admitting operations until `resume`, and names those still running, each reason once, oldest first. */

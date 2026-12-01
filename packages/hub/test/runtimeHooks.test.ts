@@ -26,32 +26,32 @@ import { T0, home, config, ok, fail, issue, FakeCodex, setup } from './runtimeFi
 
 describe('Runtime', () => {
   it('stops a session and reports a failed stop', async () => {
-    const { store, cli, source, runtime } = setup();
+    const { store, cli, source, runtime, activity } = setup();
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
 
     cli.stopResult = fail('No such agent');
     runtime.send({ type: 'stop', workItemId: 1 });
-    await runtime.settled();
+    await activity.settled();
     expect(store.workItem(1)).toMatchObject({ status: 'running', error: 'Stop failed: No such agent' });
 
     cli.stopResult = ok('');
     runtime.send({ type: 'stop', workItemId: 1 });
-    await runtime.settled();
+    await activity.settled();
     expect(store.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
   });
 
   it('logs a failed stop of a deleted work item, which has no row to show it (PRD R120)', async () => {
-    const { store, cli, source, runtime, logs } = setup();
+    const { store, cli, source, runtime, activity, logs } = setup();
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
     const [session] = store.sessionsFor(1);
 
     cli.stopResult = fail('No such agent');
     runtime.send({ type: 'delete', workItemId: 1 });
-    await runtime.settled();
+    await activity.settled();
 
     expect(store.workItem(1)).toBeNull();
     expect(logs).toContain(`stop of deleted session ${session!.id} (${session!.shortId}) failed; it may still be running: No such agent`);
@@ -59,10 +59,10 @@ describe('Runtime', () => {
 
   it('reconciles at startup and installs hooks when enabled', async () => {
     let now = T0;
-    const { store, runtime, cli } = setup(config({ installHooks: true }), () => now);
+    const { store, runtime, activity, cli } = setup(config({ installHooks: true }), () => now);
     store.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'x', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: 'D:/x' });
     runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/scratch', start: true });
-    await runtime.settled();
+    await activity.settled();
     store.updateSession('s1', { state: 'starting', shortId: null });
 
     await runtime.startup();
@@ -95,47 +95,47 @@ describe('Runtime', () => {
     const first = join(home, 'missing', 'codex');
     const second = join(home, 'other', 'codex');
     // The runtime's own Codex runner; neither path exists, so no Codex process starts.
-    const { runtime } = setup(config({ installHooks: true, codexPath: first }), () => T0, undefined, null);
+    const { runtime, activity } = setup(config({ installHooks: true, codexPath: first }), () => T0, undefined, null);
 
     await runtime.startup();
     expect(runtime.snapshot().errors.hooks).toBe(`Codex was not found at ${first}. Install it or set sessions.codexPath.`);
 
     runtime.reload(config({ installHooks: true, codexPath: second }));
-    await runtime.settled();
+    await activity.settled();
     expect(runtime.snapshot().errors.hooks).toBe(`Codex was not found at ${second}. Install it or set sessions.codexPath.`);
   });
 
   it('clears the Codex hook error when a new sessions.codexPath is trusted, and keeps it on a reload that leaves the path', async () => {
     const codex = new FakeCodex();
-    const { runtime } = setup(config({ installHooks: true }), () => T0, undefined, codex);
+    const { runtime, activity } = setup(config({ installHooks: true }), () => T0, undefined, codex);
 
     codex.trustError = 'Codex was not found at codex. Install it or set sessions.codexPath.';
     await runtime.startup();
     codex.trustError = null;
 
     runtime.reload(config({ installHooks: true, concurrency: 1 }));
-    await runtime.settled();
+    await activity.settled();
     expect(runtime.snapshot().errors.hooks).toBe('Codex was not found at codex. Install it or set sessions.codexPath.');
 
     runtime.reload(config({ installHooks: true, codexPath: '/usr/local/bin/codex' }));
-    await runtime.settled();
+    await activity.settled();
     expect(runtime.snapshot().errors.hooks).toBeNull();
   });
 
   it('runs the Claude Code CLI that sessions.claudePath names, read again after a reload', async () => {
-    const { cli, source, runtime } = setup();
+    const { cli, source, runtime, activity } = setup();
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
 
     await runtime.readRoster();
     runtime.reload(config({ claudePath: '/opt/claude/bin/claude' }));
-    await runtime.settled();
+    await activity.settled();
     await runtime.readRoster();
 
     source.result = { tickets: [issue('8'), issue('9')] };
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
 
     const triages = cli.calls.filter((call) => call.includes('--json-schema')).map((call) => call[0]);
     expect(triages[0]).toBe('claude');
@@ -144,7 +144,7 @@ describe('Runtime', () => {
 
   it('runs a Codex hook install a reload asks for after the one in flight, so the older result cannot replace it', async () => {
     const codex = new FakeCodex();
-    const { runtime } = setup(config({ installHooks: true }), () => T0, undefined, codex);
+    const { runtime, activity } = setup(config({ installHooks: true }), () => T0, undefined, codex);
     const held: ((answer: string | null) => void)[] = [];
 
     codex.heldTrust = held;
@@ -159,14 +159,14 @@ describe('Runtime', () => {
     await vi.waitFor(() => expect(held).toHaveLength(2));
     held[1]!(null);
     await startup;
-    await runtime.settled();
+    await activity.settled();
 
     expect(runtime.snapshot().errors.hooks).toBeNull();
   });
 
   it("keeps Claude's hook error when a path change installs Codex's hooks again", async () => {
     const codex = new FakeCodex();
-    const { runtime } = setup(config({ installHooks: true }), () => T0, undefined, codex);
+    const { runtime, activity } = setup(config({ installHooks: true }), () => T0, undefined, codex);
 
     mkdirSync(join(home, '.claude'), { recursive: true });
     writeFileSync(join(home, '.claude', 'settings.json'), '[]');
@@ -179,13 +179,13 @@ describe('Runtime', () => {
 
     codex.trustError = null;
     runtime.reload(config({ installHooks: true, codexPath: '/usr/local/bin/codex' }));
-    await runtime.settled();
+    await activity.settled();
 
     expect(runtime.snapshot().errors.hooks).toBe(claude);
   });
 
   it('shows a sessions.nodePath that cannot run with the hook errors, and clears it when a reload names one that runs', async () => {
-    const { cli, runtime } = setup();
+    const { cli, runtime, activity } = setup();
 
     cli.nodeResult = { code: null, stdout: '', stderr: 'spawn node ENOENT', missing: true, timedOut: false };
     await runtime.startup();
@@ -193,18 +193,18 @@ describe('Runtime', () => {
 
     cli.nodeResult = fail('bad option');
     runtime.reload(config({ nodePath: '/opt/node/bin/node' }));
-    await runtime.settled();
+    await activity.settled();
     expect(runtime.snapshot().errors.hooks).toBe("/opt/node/bin/node --version failed, so Switchboard's hooks and session reports may not run: bad option.");
 
     cli.nodeResult = ok('v24.0.0\n');
     runtime.reload(config({ nodePath: '/usr/local/bin/node' }));
-    await runtime.settled();
+    await activity.settled();
     expect(runtime.snapshot().errors.hooks).toBeNull();
     expect(cli.calls.filter((call) => call[1] === '--version').map((call) => call[0])).toEqual(['node', '/opt/node/bin/node', '/usr/local/bin/node']);
   });
 
   it('keeps the latest Node.js check when an older one answers after it, as when a path changes and changes back', async () => {
-    const { cli, runtime } = setup();
+    const { cli, runtime, activity } = setup();
     const held: ((answer: ExecResult) => void)[] = [];
     const missing: ExecResult = { code: null, stdout: '', stderr: '', missing: true, timedOut: false };
 
@@ -219,13 +219,13 @@ describe('Runtime', () => {
     held[0]!(missing);
     held[1]!(missing);
     await startup;
-    await runtime.settled();
+    await activity.settled();
 
     expect(runtime.snapshot().errors.hooks).toBeNull();
   });
 
   it("checks Node.js on each agent's own PATH, with its absolute path's directory first, and names the agent that lacks it", async () => {
-    const { cli, runtime } = setup();
+    const { cli, runtime, activity } = setup();
     const bin = join(home, 'nvm', 'bin');
     const firstOnPath = (env: Record<string, string>) => env[Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH']?.split(delimiter)[0];
 
@@ -236,7 +236,7 @@ describe('Runtime', () => {
     // Node.js only beside Codex: Claude Code still lacks it.
     cli.nodeAnswer = (env) => (firstOnPath(env) === bin ? ok('v24.0.0\n') : undefined);
     runtime.reload(config({ codexPath: join(bin, 'codex') }));
-    await runtime.settled();
+    await activity.settled();
 
     expect(cli.nodeEnvs.slice(1).map(firstOnPath).sort()).toEqual([bin, undefined].sort());
     expect(runtime.snapshot().errors.hooks).toBe("Node.js was not found at node on the PATH Claude Code gets from the hub, so Switchboard's hooks and session reports there cannot run. Install it or set sessions.nodePath.");
@@ -244,7 +244,7 @@ describe('Runtime', () => {
 
   it("writes a new sessions.nodePath into both agents' hooks and the report command on reload", async () => {
     const codex = new FakeCodex();
-    const { runtime } = setup(config({ installHooks: true }), () => T0, undefined, codex);
+    const { runtime, activity } = setup(config({ installHooks: true }), () => T0, undefined, codex);
     const node = 'C:/nodejs/node.exe';
     const claudeCommands = () => [...new Set(Object.values(JSON.parse(readFileSync(join(home, '.claude', 'settings.json'), 'utf8')).hooks as { hooks: { command: string }[] }[][]).flat().flatMap((group) => group.hooks.map((hook) => hook.command)))];
 
@@ -253,7 +253,7 @@ describe('Runtime', () => {
     expect(codex.trustCalls).toBe(1);
 
     runtime.reload(config({ installHooks: true, nodePath: node }));
-    await runtime.settled();
+    await activity.settled();
 
     expect(claudeCommands()).toEqual([node]);
     expect(codex.trustCalls).toBe(2);
@@ -262,7 +262,7 @@ describe('Runtime', () => {
 
   it('installs both agents\' hooks when sessions.installHooks turns on, and drops their errors when it turns off', async () => {
     const codex = new FakeCodex();
-    const { runtime } = setup(config(), () => T0, undefined, codex);
+    const { runtime, activity } = setup(config(), () => T0, undefined, codex);
 
     await runtime.startup();
     expect(existsSync(join(home, '.claude', 'settings.json'))).toBe(false);
@@ -270,23 +270,23 @@ describe('Runtime', () => {
 
     codex.trustError = 'Codex did not trust Switchboard\'s hooks: no app-server';
     runtime.reload(config({ installHooks: true }));
-    await runtime.settled();
+    await activity.settled();
     expect(Object.keys(JSON.parse(readFileSync(join(home, '.claude', 'settings.json'), 'utf8')).hooks)).toHaveLength(13);
     expect(codex.trustCalls).toBe(1);
     expect(runtime.snapshot().errors.hooks).toBe("Codex did not trust Switchboard's hooks: no app-server");
 
     runtime.reload(config({ installHooks: true, concurrency: 1 }));
-    await runtime.settled();
+    await activity.settled();
     expect(codex.trustCalls).toBe(1);
 
     runtime.reload(config());
-    await runtime.settled();
+    await activity.settled();
     expect(runtime.snapshot().errors.hooks).toBeNull();
   });
 
   it('clears the hook error of an install still running when sessions.installHooks turns off', async () => {
     const codex = new FakeCodex();
-    const { runtime } = setup(config(), () => T0, undefined, codex);
+    const { runtime, activity } = setup(config(), () => T0, undefined, codex);
     const held: ((answer: string | null) => void)[] = [];
 
     await runtime.startup();
@@ -295,18 +295,18 @@ describe('Runtime', () => {
     await vi.waitFor(() => expect(held).toHaveLength(1));
     runtime.reload(config());
     held[0]!("Codex did not trust Switchboard's hooks: no app-server");
-    await runtime.settled();
+    await activity.settled();
 
     expect(runtime.snapshot().errors.hooks).toBeNull();
   });
 
   it('does not install hooks on a path change while sessions.installHooks is off', async () => {
     const codex = new FakeCodex();
-    const { runtime } = setup(config(), () => T0, undefined, codex);
+    const { runtime, activity } = setup(config(), () => T0, undefined, codex);
 
     codex.trustError = 'should not run';
     runtime.reload(config({ codexPath: '/usr/local/bin/codex' }));
-    await runtime.settled();
+    await activity.settled();
 
     expect(runtime.snapshot().errors.hooks).toBeNull();
     expect(existsSync(join(home, '.codex', 'hooks.json'))).toBe(false);

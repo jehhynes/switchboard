@@ -401,6 +401,8 @@ export class ConversationService {
   readonly #external = new Map<number, ExternalArtifacts>();
   #timer: NodeJS.Timeout | null = null;
   readonly #polling = new Set<ConversationAdapter>();
+  /** The polls running, which `stop` waits for, as they read and write the store after their provider reads. */
+  readonly #polls = new Set<Promise<void>>();
   /** The name each CLI gives a session, which the page's dropdown shows (architecture.md § Web page, Earlier sessions). */
   readonly #titles: SessionTitles;
   /** `SessionTitles.version` as the page's dropdowns were last sent it. */
@@ -485,7 +487,8 @@ export class ConversationService {
       .catch(ignorePaused);
   }
 
-  stop(): void {
+  /** Stops polling and ends the running sends, resolving once no poll still runs, so the store can close after it. */
+  async stop(): Promise<void> {
     this.#closed = true;
     if (this.#timer !== null) {
       clearInterval(this.#timer);
@@ -499,10 +502,28 @@ export class ConversationService {
     this.#artifacts.clear();
     this.#external.clear();
     for (const adapter of this.#adapters) adapter.close();
+
+    // A send still running records no outcome now, so it ends here rather than hold the hub's activity; the next hub settles its message.
+    for (const done of this.#sending.values()) done();
+    this.#sending.clear();
+    await Promise.allSettled(this.#polls);
   }
 
   /** Polls each provider independently; an unfinished poll skips its next tick. */
   async poll(): Promise<void> {
+    if (this.#closed) return;
+    const polled = this.#pollOnce();
+
+    this.#polls.add(polled);
+
+    try {
+      await polled;
+    } finally {
+      this.#polls.delete(polled);
+    }
+  }
+
+  async #pollOnce(): Promise<void> {
     await Promise.all(this.#adapters.map(async (adapter, index) => {
       if (this.#polling.has(adapter)) return;
       this.#polling.add(adapter);

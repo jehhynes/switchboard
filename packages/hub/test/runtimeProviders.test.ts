@@ -35,7 +35,7 @@ describe('focus (PRD R79)', () => {
   });
 
   it("offers the source's anchor ids, focuses the ticket after a failed triage, and stores the chosen comment's URL from Retry's triage", async () => {
-    const { store, cli, source, runtime } = setup(waiting());
+    const { store, cli, source, runtime, activity } = setup(waiting());
     source.result = { tickets: [{ ...issue('7'), url: ISSUE }] };
     source.context = async () => {
       return {
@@ -50,7 +50,7 @@ describe('focus (PRD R79)', () => {
     cli.classifyResult = fail('API Error: 529');
 
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
 
     const schema = JSON.parse(cli.calls.find((call) => call[1] === '-p')![5]!);
     expect(schema.properties.focus).toEqual({ type: 'string', enum: ['ticket', 'c1', 'c2'] });
@@ -58,7 +58,7 @@ describe('focus (PRD R79)', () => {
 
     cli.classifyResult = focused('c1');
     runtime.send({ type: 'retry', workItemId: 1 });
-    await runtime.settled();
+    await activity.settled();
     expect(store.triage(2)?.focus).toBe(COMMENT);
     expect(runtime.snapshot().workItems[0]).toMatchObject({ status: 'unstarted', focus: COMMENT });
   });
@@ -66,13 +66,13 @@ describe('focus (PRD R79)', () => {
   it("lists the playbook choices of an unstarted work item, and keeps its focus when Start chooses another (PRD R35)", async () => {
     const cfg = waiting();
     cfg.playbooks.set('dev:other', { ...cfg.playbooks.get('dev:develop')!, name: 'dev:other' });
-    const { cli, source, runtime } = setup(cfg);
+    const { cli, source, runtime, activity } = setup(cfg);
     source.result = { tickets: [{ ...issue('7'), url: ISSUE }] };
     source.context = async () => ({ context: 'Issue 7 [ticket]\n### alice, 2026-10-01 [c1]\nPlease fix.', anchors: [{ id: 'ticket', url: ISSUE, page: 'ticket' }, { id: 'c1', url: COMMENT, page: 'ticket' }] });
     cli.classifyResult = focused('c1');
 
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
     expect(runtime.snapshot().workItems[0]).toMatchObject({ status: 'unstarted', playbook: 'dev:develop', playbookChoices: ['dev:develop', 'dev:other'] });
 
     expect(runtime.send({ type: 'start', workItemId: 1, playbook: 'dev:other' }).refused).toBeNull();
@@ -80,12 +80,12 @@ describe('focus (PRD R79)', () => {
   });
 
   it('focuses the ticket when the source tags no anchors', async () => {
-    const { store, cli, source, runtime } = setup(waiting());
+    const { store, cli, source, runtime, activity } = setup(waiting());
     source.result = { tickets: [{ ...issue('7'), url: ISSUE }] };
     cli.classifyResult = focused('c1');
 
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
 
     expect(JSON.parse(cli.calls.find((call) => call[1] === '-p')![5]!).properties).not.toHaveProperty('focus');
     expect(store.triage(1)?.focus).toBeNull();
@@ -106,7 +106,7 @@ describe('activity since the earlier work item (PRD R80)', () => {
     env.cli.classifyResult = ok(JSON.stringify({ subtype: 'success', structured_output: { playbook: 'dev:question' } }));
 
     await env.runtime.pollSource('github');
-    await env.runtime.settled();
+    await env.activity.settled();
     env.runtime.send({ type: 'mark-done', workItemId: 1 });
     env.source.result = { tickets: [] };
     await env.runtime.pollSource('github');
@@ -115,7 +115,7 @@ describe('activity since the earlier work item (PRD R80)', () => {
     env.cli.classifyResult = ok(JSON.stringify({ subtype: 'success', structured_output: { playbook: 'dev:develop' } }));
     env.source.result = { tickets: [issue('7')] };
     await env.runtime.pollSource('github');
-    await env.runtime.settled();
+    await env.activity.settled();
 
     return env;
   }
@@ -177,12 +177,12 @@ describe('forks (PRD R78)', () => {
     const setUp = setup(config(), () => T0, { claude: fake.runner, codeMode: fake.runner });
 
     setUp.runtime.send({ type: 'adhoc', prompt: 'test', repoRoot: 'D:/git/widgets', start: true });
-    await setUp.runtime.settled();
+    await setUp.activity.settled();
     // Registered, so its process is the operator's and already released (PRD R81).
     setUp.store.updateSession('s1', { codeMode: false, launchId: null, released: true });
     // The turn ends.
     await setUp.runtime.readRoster();
-    await setUp.runtime.settled();
+    await setUp.activity.settled();
     fake.state.listed = false;
     expect(setUp.store.session('s1')).toMatchObject({ nativeSessionId: 'native-1', released: true, releasing: false });
 
@@ -260,13 +260,13 @@ describe('forks (PRD R78)', () => {
 
   it('refuses a done report from the copy a fork retired while the assignment read ran', async () => {
     const fake = forking();
-    const { runtime, store, source } = setup(config(), () => T0, { claude: fake.runner, codeMode: fake.runner });
+    const { runtime, activity, store, source } = setup(config(), () => T0, { claude: fake.runner, codeMode: fake.runner });
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
     store.updateSession('s1', { codeMode: false, launchId: null });
     await runtime.readRoster();
-    await runtime.settled();
+    await activity.settled();
     fake.state.listed = false;
     const gate = deferred();
 
@@ -303,12 +303,12 @@ describe('forks (PRD R78)', () => {
   });
 
   it('names the copy a stop targeted in its result', async () => {
-    const { runtime, store } = await released();
+    const { runtime, activity, store } = await released();
     const send = vi.spyOn(runtime, 'send');
 
     store.updateSession('s1', { state: 'idle', released: false });
     runtime.send({ type: 'stop', workItemId: 1 });
-    await runtime.settled();
+    await activity.settled();
     expect(send).toHaveBeenCalledWith({ type: 'stop-succeeded', sessionId: 's1', reason: 'operator', shortId: 'abc12345' });
     runtime.stop();
   });
@@ -450,7 +450,7 @@ describe('ticket reports (PRD R83)', () => {
   });
 
   it("moves a registered session's work item onto the issue and answers its key and the playbook's contract, again for a retry and after compaction", async () => {
-    const { runtime, source, store } = await registered();
+    const { runtime, activity, source, store } = await registered();
     const urls: string[] = [];
     source.ticketAt = async (url) => {
       urls.push(url);
@@ -474,7 +474,7 @@ describe('ticket reports (PRD R83)', () => {
     expect(runtime.snapshot().workItems.map((item) => [item.id, item.reopenable])).toEqual([[1, true]]);
     source.result = { tickets: [{ ...issue('115'), url: URL }] };
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
     // Only the ticket's latest work item, once done, can be reopened (PRD R86).
     expect(runtime.snapshot().workItems.map((item) => [item.id, item.moved, item.reopenable])).toEqual([
       [2, false, false],
@@ -539,7 +539,7 @@ describe('Codex app-server resume (PRD R107)', () => {
   async function stopped() {
     const h = setup(config({ provider: 'codex' }));
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
-    await h.runtime.settled();
+    await h.activity.settled();
     const started = h.store.session('s1')!;
     expect(started).toMatchObject({ execution: 'app-server' });
     h.runtime.send({ type: 'stop-succeeded', sessionId: 's1', reason: 'operator' });
@@ -571,7 +571,7 @@ describe('Codex app-server resume (PRD R107)', () => {
     configure.mockResolvedValue();
     h.runtime.threadResumedElsewhere('unknown-thread');
     h.runtime.threadResumedElsewhere(h.started.nativeSessionId!);
-    await h.runtime.settled();
+    await h.activity.settled();
     expect(configure).toHaveBeenCalledTimes(2);
     expect(h.store.session('s1')).toMatchObject({ state: 'idle' });
     h.runtime.stop(); h.store.close();
@@ -619,7 +619,7 @@ describe('Codex sessions a roster read could not observe', () => {
     };
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
-    await h.runtime.settled();
+    await h.activity.settled();
     await h.runtime.readRoster();
     expect(h.store.session('s1')).toMatchObject({ execution: 'app-server', state: 'idle' });
 
@@ -645,7 +645,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
 
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
-    await h.runtime.settled();
+    await h.activity.settled();
     expect(h.store.session('s1')).toMatchObject({ execution: 'app-server', nativeSessionId: 's1-thread' });
 
     const ends = vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
@@ -660,12 +660,12 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
 
     h.store.updateSession('s1', { state: 'running' });
     h.runtime.send({ type: 'stop', workItemId: h.store.session('s1')!.workItemId, sessionId: 's1' });
-    await h.runtime.settled();
+    await h.activity.settled();
     expect(h.ends).not.toHaveBeenCalled();
 
     failure = null;
     h.runtime.send({ type: 'stop', workItemId: h.store.session('s1')!.workItemId, sessionId: 's1' });
-    await h.runtime.settled();
+    await h.activity.settled();
     expect(h.store.session('s1')).toMatchObject({ state: 'ended' });
     expect(h.ends).toHaveBeenCalledWith('s1');
     h.runtime.stop(); h.store.close();
@@ -677,14 +677,14 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
 
     h.runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
     h.runtime.send({ type: 'held-idle', sessionId: 's1' });
-    await h.runtime.settled();
+    await h.activity.settled();
     expect(h.store.session('s1')).toMatchObject({ releasing: false, released: false });
     expect(h.ends).not.toHaveBeenCalled();
 
     cancel = false;
     h.runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
     h.runtime.send({ type: 'held-idle', sessionId: 's1' });
-    await h.runtime.settled();
+    await h.activity.settled();
     expect(h.store.session('s1')).toMatchObject({ state: 'ended', released: true });
     expect(h.ends).toHaveBeenCalledWith('s1');
     h.runtime.stop(); h.store.close();
@@ -694,7 +694,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     const h = await codexSession(async () => ({ error: 'Codex operator failed: closed' }));
 
     h.runtime.send({ type: 'delete', workItemId: h.store.session('s1')!.workItemId });
-    await h.runtime.settled();
+    await h.activity.settled();
     expect(h.store.session('s1')).toBeNull();
     expect(h.ends).toHaveBeenCalledWith('s1');
     h.runtime.stop(); h.store.close();
@@ -741,7 +741,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer }, new FakeCodex(), {}, { holder: { connect: async () => connection, lockHeld: async () => true } });
 
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
-    await h.runtime.settled();
+    await h.activity.settled();
 
     const ends = vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
 
@@ -766,7 +766,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     const h = setup(config({ provider: 'codex' }), () => now, { codexAppServer });
 
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
-    await h.runtime.settled();
+    await h.activity.settled();
     h.runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
     vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
     const entries: SessionEntry[] = [{ session: 's1', label: 'l', pid: 900, cwd: 'D:/repo', startedAt: T0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null }];
@@ -782,13 +782,13 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
 
     now = T0 + 3_600_000;
     h.runtime.wake();
-    await h.runtime.settled();
+    await h.activity.settled();
     expect(reads.count).toBe(1);
     expect(h.store.session('s1')).toMatchObject({ state: 'idle', released: false });
 
     now = T0 + 90 * 60_000;
     h.runtime.wake();
-    await h.runtime.settled();
+    await h.activity.settled();
     expect(h.store.session('s1')).toMatchObject({ state: 'ended', released: true });
     h.runtime.stop(); h.store.close();
   });
@@ -823,7 +823,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
 
     h.runtime.send({ type: 'adhoc', prompt: 'one', repoRoot: 'D:/repo', start: true });
     h.runtime.send({ type: 'adhoc', prompt: 'two', repoRoot: 'D:/repo', start: true });
-    await h.runtime.settled();
+    await h.activity.settled();
 
     const ends = vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
 
@@ -831,7 +831,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     // A release still running, as one a stopped hub left, is left to the release, which a new turn can cancel.
     h.store.updateSession('s2', { releasing: true });
     await h.runtime.listHeld();
-    await h.runtime.settled();
+    await h.activity.settled();
     expect(ends.mock.calls).toEqual([['s1']]);
 
     // A terminal whose end failed after Delete removed its session is ended again; another held entry with no session is not.
@@ -840,7 +840,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     ends.mockClear();
     h.store.updateSession('s1', { state: 'idle', released: false });
     await h.runtime.listHeld();
-    await h.runtime.settled();
+    await h.activity.settled();
     expect(ends.mock.calls).toEqual([['s2']]);
     h.runtime.stop(); h.store.close();
   });
@@ -887,7 +887,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     (context.runtime as unknown as { keyAt: () => Promise<number | null> }).keyAt = async () => typed_.keyAt;
     context.runtime.setConversationReader({ read: () => {}, catchUp: () => null, continueAfterLimit: (sessionId, text, guard) => (typed.push(`${sessionId}: ${text}`), guards.push(guard), null) });
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-    await context.runtime.settled();
+    await context.activity.settled();
 
     const session = context.store.activeSessions()[0]!;
     const dir = join(home, '.claude', 'projects', projectSlug(session.cwd));
@@ -984,18 +984,18 @@ describe('rate limits (architecture.md § Rate limits)', () => {
 
     context.runtime.send({ type: 'adhoc', prompt: 'one', repoRoot: 'D:/git/widgets', start: true });
     context.runtime.send({ type: 'adhoc', prompt: 'two', repoRoot: 'D:/git/widgets', start: true });
-    await context.runtime.settled();
+    await context.activity.settled();
     context.runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
     context.runtime.send({ type: 'marker', sessionId: 's2', state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: null, resetsAt: T0 + 7_200_000, exact: true, cli: false, message: null } });
 
     now = T0 + 3_600_000 - 1;
     context.runtime.wake();
-    await context.runtime.settled();
+    await context.activity.settled();
     expect(context.store.session('s1')?.state).toBe('idle');
 
     now = T0 + 3_600_000;
     context.runtime.wake();
-    await context.runtime.settled();
+    await context.activity.settled();
     expect(context.store.session('s1')).toMatchObject({ state: 'ended', released: true });
     expect(context.store.session('s2')).toMatchObject({ state: 'failed', released: false, releasing: false });
     context.runtime.stop();

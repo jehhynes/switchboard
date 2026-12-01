@@ -369,7 +369,7 @@ export async function twoSessions(codeMode: SessionRunner) {
 
   context.runtime.send({ type: 'adhoc', prompt: 'background', repoRoot: 'D:/git/widgets', start: true });
   context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-  await context.runtime.settled();
+  await context.activity.settled();
   context.store.updateSession('s1', { codeMode: false, launchId: null });
   context.store.updateSession('s2', { codeMode: true, launchId: 'launch-2' });
 
@@ -379,7 +379,7 @@ export async function twoSessions(codeMode: SessionRunner) {
 /** A held session whose transcript the real Claude conversation adapter reads, with each wait between its reads counted. */
 export async function transcriptSession() {
   const context = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() });
-  const { runtime, store } = context;
+  const { runtime, activity, store } = context;
   const sleeps: number[] = [];
   const service = new ConversationService({
     activity: context.activity,
@@ -397,7 +397,7 @@ export async function transcriptSession() {
   });
 
   runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-  await runtime.settled();
+  await activity.settled();
   runtime.setConversationReader({ read: (ids) => service.readNow(ids), catchUp: (id) => service.catchUp(id) });
   const session = store.activeSessions()[0]!;
   const folder = join(home, 'projects', projectSlug(session.cwd));

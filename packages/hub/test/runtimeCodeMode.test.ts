@@ -55,7 +55,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       return { shortId: action.nativeSessionId!.slice(0, 8), nativeSessionId: action.nativeSessionId!, launchId: action.launchId! };
     };
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-    await context.runtime.settled();
+    await context.activity.settled();
 
     expect(claude.starts).toEqual([]);
     expect(seen).toHaveLength(1);
@@ -69,10 +69,10 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
   it('defers a held turn end until a conversation read only asynchronously is in, and drops it for a newer state (PRD R103)', async () => {
     const codeMode = fakeRunner();
-    const { runtime, store } = setup(config({ codeMode: true }), () => T0, { codeMode });
+    const { runtime, activity, store } = setup(config({ codeMode: true }), () => T0, { codeMode });
 
     runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-    await runtime.settled();
+    await activity.settled();
     const id = store.activeSessions()[0]!.id;
     let release = (): void => {};
     let held = true;
@@ -85,7 +85,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     expect(store.session(id)?.state).toBe('running');
     store.addReply({ id: 'r1', sessionId: id, workItemId: 1, at: T0, kind: 'reply', answers: null, opening: '1. Which?\n   - A) One\n   - B) Two', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: 'r1' });
     release();
-    await runtime.settled();
+    await activity.settled();
     expect(store.session(id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
     expect(store.workItem(1)?.status).toBe('running');
 
@@ -97,15 +97,15 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     held = false;
     runtime.send({ type: 'marker', sessionId: id, state: 'waiting', detail: null });
     deferredRelease();
-    await runtime.settled();
+    await activity.settled();
     expect(store.session(id)?.state).toBe('waiting');
     runtime.stop();
   });
 
   it.each([false, true])('drops a deferred turn end after shutdown, including a rejected read (%s)', async (reject) => {
-    const { runtime, store, logs } = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() });
+    const { runtime, activity, store, logs } = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() });
     runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-    await runtime.settled();
+    await activity.settled();
     const id = store.activeSessions()[0]!.id;
     let finish = (): void => {};
     runtime.setConversationReader({
@@ -117,7 +117,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     store.close();
     logs.length = 0;
     finish();
-    await runtime.settled();
+    await activity.settled();
     expect(logs).toEqual([]);
   });
 
@@ -214,16 +214,16 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
   it('ends a wait on questions when the operator dismisses the last one outside a turn (PRD R103)', async () => {
     const codeMode = fakeRunner();
-    const { runtime, store } = setup(config({ codeMode: true }), () => T0, { codeMode });
+    const { runtime, activity, store } = setup(config({ codeMode: true }), () => T0, { codeMode });
 
     runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-    await runtime.settled();
+    await activity.settled();
     const id = store.activeSessions()[0]!.id;
 
     runtime.setConversationReader({ read: () => {}, catchUp: () => null });
     store.addReply({ id: 'r1', sessionId: id, workItemId: 1, at: T0 + 10, kind: 'reply', answers: null, opening: '1. Which? {#which-port}\n   - A) One\n   - B) Two', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: 'r1' });
     runtime.send({ type: 'marker', sessionId: id, state: 'idle', detail: null });
-    await runtime.settled();
+    await activity.settled();
     expect(store.session(id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
 
     // Nothing settled yet: the wait stays.
@@ -231,7 +231,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     expect(store.session(id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
     store.addDismissal(id, 'r1', 'which-port', T0 + 20);
     runtime.questionsSettled(id);
-    await runtime.settled();
+    await activity.settled();
     expect(store.session(id)).toMatchObject({ state: 'idle', stateDetail: null });
     runtime.stop();
   });
@@ -239,11 +239,11 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
   it('reads the conversation before a held turn ends, so a question card written last keeps its work item waiting on the answer (PRD R103)', async () => {
     const codeMode = fakeRunner();
     const context = setup(config({ codeMode: true }), () => T0, { codeMode });
-    const { runtime, store } = context;
+    const { runtime, activity, store } = context;
     const reads: string[][] = [];
 
     runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-    await runtime.settled();
+    await activity.settled();
     const session = store.activeSessions()[0]!;
     const reply = (id: string, opening: string) => store.addReply({ id, sessionId: session.id, workItemId: 1, at: T0, kind: 'reply', answers: null, opening, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: id });
 
@@ -282,12 +282,12 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
 
   it("holds a Code Mode turn end until the transcript's turn end is written, so a question card written last keeps its work item running (PRD R103)", async () => {
-    const { runtime, store, service, session, sleeps, lines, append } = await transcriptSession();
+    const { runtime, activity, store, service, session, sleeps, lines, append } = await transcriptSession();
 
     runtime.send({ type: 'marker', sessionId: session.id, state: 'idle', detail: null });
     expect(store.session(session.id)?.state).toBe('running');
     append(lines.question, lines.hooks, lines.duration);
-    await runtime.settled();
+    await activity.settled();
 
     expect(sleeps.length).toBeGreaterThan(0);
     expect(store.session(session.id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
@@ -306,12 +306,12 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
   });
 
   it('applies a Code Mode turn end after about 2 s when the transcript never shows the turn ending (PRD R103)', async () => {
-    const { runtime, store, service, session, sleeps, lines, append } = await transcriptSession();
+    const { runtime, activity, store, service, session, sleeps, lines, append } = await transcriptSession();
 
     runtime.send({ type: 'marker', sessionId: session.id, state: 'idle', detail: null });
     append(lines.question);
     expect(store.session(session.id)?.state).toBe('running');
-    await runtime.settled();
+    await activity.settled();
 
     expect(sleeps).toEqual(Array.from({ length: 40 }, () => 50));
     expect(store.session(session.id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
@@ -326,7 +326,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     codeMode.start = async (action) => ({ shortId: action.nativeSessionId!.slice(0, 8), nativeSessionId: action.nativeSessionId!, launchId: action.launchId! });
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-    await context.runtime.settled();
+    await context.activity.settled();
 
     const session = context.store.activeSessions()[0]!;
 
@@ -340,11 +340,11 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
   });
 
   it('gives a session Switchboard does not hold nothing after a resume, which keeps its contract, and only its contract after a compaction', async () => {
-    const { source, runtime, store } = setup();
+    const { source, runtime, activity, store } = setup();
 
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
-    await runtime.settled();
+    await activity.settled();
     store.updateSession('s1', { codeMode: false, launchId: null });
 
     const native = store.session('s1')!.nativeSessionId!;
@@ -384,11 +384,11 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
   it('defers the idle end of a held session while a terminal is attached, then ends it at a later read', async () => {
     let clients = 1;
     const codeMode = fakeRunner({ heldActivity: async () => ({ clients, lastInputAt: null }) });
-    const { runtime, store, logs } = await twoSessions(codeMode);
+    const { runtime, activity, store, logs } = await twoSessions(codeMode);
 
     codeMode.observe = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })), idle: ['s2'] });
     await runtime.readRoster();
-    await runtime.settled();
+    await activity.settled();
 
     expect(store.session('s2')).toMatchObject({ state: 'idle', releasing: true, released: false });
     expect(codeMode.stops).toEqual([]);
@@ -396,7 +396,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
     clients = 0;
     await runtime.readRoster();
-    await runtime.settled();
+    await activity.settled();
 
     expect(codeMode.stops).toEqual(['s2']);
     expect(store.session('s2')).toMatchObject({ state: 'ended', released: true, releasing: false });
@@ -405,17 +405,17 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
   it('drops a deferred end once a new turn cancels it', async () => {
     const codeMode = fakeRunner({ heldActivity: async () => ({ clients: 1, lastInputAt: null }) });
-    const { runtime, store, logs } = await twoSessions(codeMode);
+    const { runtime, activity, store, logs } = await twoSessions(codeMode);
 
     codeMode.observe = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })), idle: ['s2'] });
     await runtime.readRoster();
-    await runtime.settled();
+    await activity.settled();
     codeMode.observe = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) });
     await runtime.readRoster();
-    await runtime.settled();
+    await activity.settled();
 
     await runtime.readRoster();
-    await runtime.settled();
+    await activity.settled();
 
     expect(store.session('s2')).toMatchObject({ state: 'running', releasing: false, released: false });
     expect(codeMode.stops).toEqual([]);
@@ -442,12 +442,12 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     const context = setup(config(), () => now, { claude, codeMode });
 
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-    await context.runtime.settled();
+    await context.activity.settled();
     context.store.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
     claude.observe = codeMode.observe = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })) });
     now = T0 + 2_000;
     await context.runtime.readRoster();
-    await context.runtime.settled();
+    await context.activity.settled();
 
     expect(codeMode.stops).toEqual([]);
     expect(context.logs).toContain('end of held session s1 deferred: input arrived after its turn');
@@ -455,19 +455,19 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     // Input a minute old is no longer a prompt on its way, but the operator was there: the end waits for the idle limit from it.
     now = T0 + 1_000 + INPUT_SETTLE_MS;
     await context.runtime.readRoster();
-    await context.runtime.settled();
+    await context.activity.settled();
 
     expect(codeMode.stops).toEqual([]);
 
     now = T0 + 1_000 + CODE_MODE_IDLE_MS - 1;
     await context.runtime.readRoster();
-    await context.runtime.settled();
+    await context.activity.settled();
 
     expect(codeMode.stops).toEqual([]);
 
     now = T0 + 1_000 + CODE_MODE_IDLE_MS;
     await context.runtime.readRoster();
-    await context.runtime.settled();
+    await context.activity.settled();
 
     expect(codeMode.stops).toEqual(['s1']);
     context.runtime.stop();
@@ -481,11 +481,11 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     const context = setup(config(), () => now, { claude, codeMode });
 
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-    await context.runtime.settled();
+    await context.activity.settled();
     context.store.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0 + 2_000, releasing: true });
     codeMode.observe = async () => ({ error: 'not read in this test' });
     await context.runtime.readRoster();
-    await context.runtime.settled();
+    await context.activity.settled();
 
     expect(codeMode.stops).toEqual([]);
     expect(context.logs).toContain('end of held session s1 deferred: input arrived after its turn');
@@ -493,7 +493,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     marker = { at: T0 + 1_500, observed: { state: 'running', detail: null } as never, recheck: false };
     now = T0 + 1_000 + INPUT_SETTLE_MS;
     await context.runtime.readRoster();
-    await context.runtime.settled();
+    await context.activity.settled();
 
     expect(codeMode.stops).toEqual([]);
     expect(context.logs).toContain('end of held session s1 skipped: its last marker is not a turn end');
@@ -508,23 +508,23 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     const context = setup(config(), () => now, { claude, codeMode });
 
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-    await context.runtime.settled();
+    await context.activity.settled();
     context.store.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
     codeMode.observe = async () => ({ error: 'not read in this test' });
     await context.runtime.readRoster();
-    await context.runtime.settled();
+    await context.activity.settled();
 
     expect(codeMode.stops).toEqual([]);
 
     now = T0 + 2_500 + CODE_MODE_IDLE_MS - 1;
     await context.runtime.readRoster();
-    await context.runtime.settled();
+    await context.activity.settled();
 
     expect(codeMode.stops).toEqual([]);
 
     now = T0 + 2_500 + CODE_MODE_IDLE_MS;
     await context.runtime.readRoster();
-    await context.runtime.settled();
+    await context.activity.settled();
 
     expect(codeMode.stops).toEqual(['s1']);
     context.runtime.stop();
@@ -538,20 +538,20 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     const context = setup(config(), () => now, { claude, codeMode });
 
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-    await context.runtime.settled();
+    await context.activity.settled();
     context.store.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
     codeMode.observe = async () => ({ error: 'not read in this test' });
     // A wakeup ran a whole turn between the idle read and the end.
     marker = { at: now - 1_000, observed: { state: 'idle', detail: null }, recheck: false };
     await context.runtime.readRoster();
-    await context.runtime.settled();
+    await context.activity.settled();
 
     expect(codeMode.stops).toEqual([]);
     expect(context.logs).toContain('end of held session s1 deferred: it was active within the idle limit');
 
     now = marker.at + CODE_MODE_IDLE_MS;
     await context.runtime.readRoster();
-    await context.runtime.settled();
+    await context.activity.settled();
 
     expect(codeMode.stops).toEqual(['s1']);
     context.runtime.stop();
@@ -565,14 +565,14 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     const context = setup(config(), () => now, { claude, codeMode });
 
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-    await context.runtime.settled();
+    await context.activity.settled();
     context.store.updateSession('s1', {
       codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true,
       rateLimit: { kind: 'usage', window: null, message: null, resetsAt: now + 60_000, exact: true, cli: false, since: now, at: now, launchId: 'launch-1', attempts: 0, nextAt: now + 60_000 },
     });
     codeMode.observe = async () => ({ error: 'not read in this test' });
     await context.runtime.readRoster();
-    await context.runtime.settled();
+    await context.activity.settled();
 
     expect(codeMode.stops).toEqual([]);
     expect(context.logs).toContain('end of held session s1 deferred: it waits on its usage limit');
@@ -587,11 +587,11 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     const context = setup(config(), () => now, { claude, codeMode });
 
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
-    await context.runtime.settled();
+    await context.activity.settled();
     context.store.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle', stateAt: T0, releasing: true });
     codeMode.observe = async () => ({ error: 'not read in this test' });
     await context.runtime.readRoster();
-    await context.runtime.settled();
+    await context.activity.settled();
 
     expect(codeMode.stops).toEqual([]);
     expect(context.logs).toContain('end of held session s1 skipped: its last marker is not a turn end');
@@ -601,7 +601,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
   it('ends a held session a stopped hub left waiting to end, once, at the next roster read', async () => {
     let answer = () => {};
     const codeMode = fakeRunner({ heldActivity: () => new Promise((done) => (answer = () => done({ clients: 0, lastInputAt: null }))) });
-    const { runtime, store } = await twoSessions(codeMode);
+    const { runtime, activity, store } = await twoSessions(codeMode);
 
     codeMode.observe = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })) });
     store.updateSession('s2', { state: 'idle', releasing: true });
@@ -610,7 +610,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     await first;
     await runtime.readRoster();
     answer();
-    await runtime.settled();
+    await activity.settled();
 
     expect(codeMode.stops).toEqual(['s2']);
     expect(store.session('s2')).toMatchObject({ state: 'ended', released: true });
@@ -620,7 +620,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
   it('ends a Code Mode session that finishes starting after Delete removed its work item', async () => {
     let started = () => {};
     const codeMode = fakeRunner();
-    const { runtime, store, logs } = setup(config(), () => T0, { claude: fakeRunner(), codeMode });
+    const { runtime, activity, store, logs } = setup(config(), () => T0, { claude: fakeRunner(), codeMode });
 
     codeMode.start = (action) => new Promise((done) => (started = () => done({ shortId: 'short', nativeSessionId: 'native', launchId: 'launch' })));
     runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: false });
@@ -629,7 +629,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     const start = runtime['run']({ type: 'start-session', sessionId: 's9', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null, codeMode: true });
 
     expect(runtime.send({ type: 'delete', workItemId: 1 }).refused).toBeNull();
-    await runtime.settled();
+    await activity.settled();
     started();
     await start;
 
