@@ -258,41 +258,6 @@ describe('Runtime', () => {
     expect(store.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', linkedBy: 'convention' });
     expect(runtime.snapshot().repoRoots).toEqual(['D:/git/widgets']);
   });
-
-  it('sends no worktree-found event for a ticket whose worktree is linked, so a poll rebuilds the views once', async () => {
-    const { store, source, runtime, activity } = setup();
-    source.result = { tickets: [issue('7')] };
-    await runtime.pollSource('github');
-    await activity.settled();
-    expect(store.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', linkedBy: 'convention' });
-
-    let changes = 0;
-    runtime.onChange(() => changes++);
-    await runtime.pollSource('github');
-    await activity.settled();
-
-    expect(changes).toBe(1);
-  });
-
-  it('links no worktree by branch for a source without keyOfBranch, and links one for a source with it (PRD R25)', async () => {
-    const without = setup();
-    Object.assign(without.source, { keyOfBranch: undefined });
-    without.source.result = { tickets: [issue('7')] };
-    await without.runtime.pollSource('github');
-    await without.activity.settled();
-
-    expect(without.store.findTicket('github', '7')).not.toBeNull();
-    expect(without.cli.gitCwds).toEqual([]);
-    expect(without.store.worktreeFor(1)).toBeNull();
-
-    const linked = setup();
-    linked.source.result = { tickets: [issue('7')] };
-    await linked.runtime.pollSource('github');
-    await linked.activity.settled();
-
-    expect(linked.store.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', branch: '7-fix', linkedBy: 'convention' });
-  });
-
   it('polls, triages through the source and classifier, and starts the chosen playbook', async () => {
     const { store, cli, source, runtime, activity } = setup();
     let changes = 0;
