@@ -8,6 +8,7 @@ import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
 import { hostKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, Store, switchboardHome, ticketRoot } from '@switchboard/core';
 import { CODEX_PERMISSION_MODES, PERMISSION_MODES, PROVIDERS, resumesHeld, settingsWarnings, TEMPLATE_VARIABLES } from '@switchboard/core';
 import type { FlowEvent, SourceSettings, ViewSettings } from '@switchboard/core';
+import { linksIn } from '@switchboard/core/linkKinds';
 import { Activity } from './activity.js';
 import { findBash } from './bash.js';
 import { cardsOf } from './cards.js';
@@ -81,7 +82,7 @@ function sourceMaker(plugins: PluginRegistry) {
   return (name: string, settings: SourceSettings) => {
     const plugin = plugins.current.get(settings.kind);
 
-    return plugin === undefined ? { error: noKind(settings.kind, plugins.current) } : plugin.create(name, settings, { bash: BASH });
+    return plugin === undefined ? { error: noKind(settings.kind, plugins.current) } : plugin.create(name, settings, { bash: BASH, findLinks: linksIn });
   };
 }
 

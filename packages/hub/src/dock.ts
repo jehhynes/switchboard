@@ -8,6 +8,7 @@ import { activeSession, MARK_GLYPHS, MARK_TITLES, markOf, turnOf } from '@switch
 import type { Mark } from '@switchboard/core/group';
 import { snoozeChoices, wakeText } from '@switchboard/core/snooze';
 import type { SnoozeChoice } from '@switchboard/core/snooze';
+import { linkView } from '@switchboard/core/linkKinds';
 import { heldTexts } from './held.js';
 import type { HeldSession } from './held.js';
 import { noticeHash } from './notices.js';
@@ -22,8 +23,7 @@ import {
   doneBand,
   GROUP_EMPTY,
   GROUP_TITLES,
-  linkKind,
-  linkNumber,
+  linkContext,
   mainControl,
   mainTitle,
   moveControls,
@@ -44,9 +44,6 @@ import {
   ticketKey,
   shownKey,
   shownNumber,
-  issueKey,
-  issueHome,
-  issueOfUrl,
   waitTexts,
   limitTexts,
   blockerTexts,
@@ -545,22 +542,10 @@ function linksOf(entry: WorkItemView | PoolView, keys: RepoKeys | undefined, pul
 
     seen.add(link.target);
 
-    const kind = linkKind(link.target);
-    const number = linkNumber(link.target);
-    if (kind === 'url' || number === null) {
-      return [{ label: link.label, url: link.target, kind: 'url', badge: link.label, glyph: LINK_GLYPH, mentioned }];
-    }
+    const view = linkView(link.target, linkContext(entry.ticket, keys, link.label));
+    const pr = view.kind === 'pr' ? pullRequests[link.target] : undefined;
 
-    if (kind === 'pr') {
-      return [{ label: `PR #${number}`, url: link.target, kind, badge: number, glyph: PULL_REQUEST_GLYPH, mentioned, ...(pullRequests[link.target] === undefined ? {} : { pr: pullRequests[link.target] }) }];
-    }
-
-    const repo = issueOfUrl(link.target)?.repo ?? '';
-    const key = issueKey(entry.ticket.source, repo, number, keys, true);
-    // GitHub's mark stands for a GitHub source's label, such as `gh`, as on the ticket key; a repository's prefix stays.
-    const badge = issueHome(entry.ticket.source, repo, keys, true) === undefined ? key : number;
-
-    return [{ label: key, url: link.target, kind, badge, glyph: GITHUB_GLYPH, mentioned }];
+    return [{ label: view.rowLabel, url: link.target, kind: view.kind, badge: view.badge, glyph: view.glyph, mentioned, ...(pr === undefined ? {} : { pr }) }];
   });
 }
 
@@ -764,9 +749,6 @@ function hubControls(controls: Control[]): DockRow['controls'] {
 }
 
 /** The codicons of a pull request badge (git-pull-request), an issue's (github) and another link's (link). */
-const PULL_REQUEST_GLYPH = '\u{ea64}';
-const LINK_GLYPH = '\u{eb15}';
-const GITHUB_GLYPH = '\u{ea84}';
 
 /** Each group's glyph: bell, eye, play-circle, inbox, pass and clockface. */
 const GROUP_GLYPHS: Record<RowGroup, string> = { blocked: '\u{eaa2}', review: '\u{ea70}', progress: '\u{eba6}', unstarted: '\u{eb09}', done: '\u{eba4}', snoozed: '\u{ec75}' };

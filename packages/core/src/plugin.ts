@@ -1,5 +1,5 @@
 import type { SourceSettings } from './settings.js';
-import type { Source } from './source.js';
+import type { Source, SourceLink } from './source.js';
 
 /** A filled SVG path for a source kind. */
 export interface SourceIcon {
@@ -28,6 +28,8 @@ export interface SourceField {
 export interface SourcePluginContext {
   /** The bash executable that runs the operator's commands, such as Git Bash on Windows. */
   bash: string;
+  /** Each distinct link of a kind the hub knows in the texts, in order of first appearance, such as the GitHub issues a ticket's thread names (PRD R61). */
+  findLinks(texts: readonly string[]): SourceLink[];
 }
 
 /**

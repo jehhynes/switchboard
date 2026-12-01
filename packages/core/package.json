@@ -53,6 +53,11 @@
       "types": "./dist/icons.d.ts",
       "default": "./dist/icons.js"
     },
+    "./linkKinds": {
+      "source": "./src/linkKinds.ts",
+      "types": "./dist/linkKinds.d.ts",
+      "default": "./dist/linkKinds.js"
+    },
     "./registry": {
       "source": "./src/registry.ts",
       "types": "./dist/registry.d.ts",

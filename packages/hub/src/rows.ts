@@ -1,6 +1,8 @@
 import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, ownPrompt, retries, reviewOrder, triageLabel, turnOf, waitsOnPermission, waitsOnQuestion, waitsToStart } from '@switchboard/core/group';
 import type { Provider, TicketBlocker } from '@switchboard/core';
 import { waitsOnLimit } from '@switchboard/core/limit';
+import { knownLinkView } from '@switchboard/core/linkKinds';
+import type { LinkContext } from '@switchboard/core/linkKinds';
 import { timeAt } from '@switchboard/core/time';
 import type { Group } from '@switchboard/core/group';
 import type { Notice, NoticeAction } from './notices.js';
@@ -513,19 +515,6 @@ export function playbookText(entry: WorkItemView | PoolView, namespaces: Record<
   return entry.triage !== null && entry.triage.endedAt === null ? triageLabel(entry.ticket.source, namespaces) : (entry.triage?.playbook ?? '');
 }
 
-const PULL_REQUEST = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/(\d+)/;
-const ISSUE = /^https:\/\/github\.com\/[^/]+\/[^/]+\/issues\/(\d+)/;
-
-/** A link's kind by its URL: a GitHub pull request or issue, or another URL (PRD R52). */
-export function linkKind(target: string): 'pr' | 'issue' | 'url' {
-  return PULL_REQUEST.test(target) ? 'pr' : ISSUE.test(target) ? 'issue' : 'url';
-}
-
-/** A GitHub pull request's or issue's number, from the same URL patterns as `linkKind`, or null for another URL. */
-export function linkNumber(target: string): string | null {
-  return (PULL_REQUEST.exec(target) ?? ISSUE.exec(target))?.[1] ?? null;
-}
-
 const SOURCE_LABELS: Record<string, string> = { github: 'gh' };
 
 export function sourceLabel(source: string): string {
@@ -597,13 +586,6 @@ export function shownNumber(ticket: { source: string; sourceKey: string; repoRoo
   }
 
   return qualified[1] === (keys.homes[ticket.source] ?? '') ? qualified[2]! : null;
-}
-
-/** The repository, in lowercase, and number of a GitHub issue URL, or null. */
-export function issueOfUrl(target: string): { repo: string; number: string } | null {
-  const match = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/issues\/(\d+)/i.exec(target);
-
-  return match === null ? null : { repo: match[1]!.toLowerCase(), number: match[2]! };
 }
 
 /** The prompt a session waits on before it starts (PRD R41), or a background session's permission prompt (PRD R70), for line 3. */
@@ -869,15 +851,14 @@ export function setupNotices(snapshot: Snapshot): Notice[] {
   ];
 }
 
-/** The row's linked GitHub pull requests and issues as `PR #<n>` and {@link issueKey}, as the row's menu names them (PRD R52). */
-export function linkedKeys(entry: WorkItemView | PoolView, repoKeys?: RepoKeys): string[] {
-  const keys = entry.links.flatMap((link) => {
-    const kind = linkKind(link.target);
-    const number = linkNumber(link.target);
-    const issue = issueOfUrl(link.target);
+/** What a link's view needs from the row of `ticket`: the link's label, and repositories' keys as the row names them (PRD R27). */
+export function linkContext(ticket: { source: string }, keys: RepoKeys | undefined, label: string): LinkContext {
+  return { label, repoKey: (repo, number) => ({ key: issueKey(ticket.source, repo, number, keys, true), home: issueHome(ticket.source, repo, keys, true) !== undefined }) };
+}
 
-    return kind === 'url' || number === null ? [] : [kind === 'pr' ? `PR #${number}` : issueKey(entry.ticket.source, issue?.repo ?? '', number, issue === null ? undefined : repoKeys, true)];
-  });
+/** The row's links of a registered kind, such as `PR #<n>` and {@link issueKey}, as the row's menu names them (PRD R52). */
+export function linkedKeys(entry: WorkItemView | PoolView, repoKeys?: RepoKeys): string[] {
+  const keys = entry.links.flatMap((link) => knownLinkView(link.target, linkContext(entry.ticket, repoKeys, link.label))?.rowLabel ?? []);
 
   // A link to the ticket itself repeats its key.
   return [...new Set(keys)].filter((key) => key !== shownKey(entry.ticket, repoKeys));

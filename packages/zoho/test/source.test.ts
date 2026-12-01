@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ticket } from '@switchboard/core';
+import { linksIn } from '@switchboard/core/linkKinds';
 import { describe, expect, it, vi } from 'vitest';
 import { parseZohoConfig } from '../src/config.js';
 import type { ZohoConfig } from '../src/config.js';
@@ -382,7 +383,7 @@ describe('ZohoSource.context', () => {
 
   it('formats the subject, fields, tier and owner history, and the conversation oldest first, clipping each text', async () => {
     const detail = fixture('ticket') as { id: string; ticketNumber: string; status: string };
-    const result = await new ZohoSource(CONFIG, desk()).context(ticket(detail.id));
+    const result = await new ZohoSource(CONFIG, desk(), Date.now, 'zoho', linksIn).context(ticket(detail.id));
     const text = (result as { context: string }).context;
     const lines = text.split('\n');
 
@@ -406,7 +407,7 @@ describe('ZohoSource.context', () => {
       [`/tickets/${detail.id}/conversations?limit=100`]: { json: fixture('links-conversations') },
       ...Object.fromEntries(threads.map((thread) => [`/tickets/${detail.id}/threads/${thread.id}`, { json: thread }])),
     });
-    const result = (await new ZohoSource(CONFIG, get).context(ticket(detail.id))) as { context: string; links: unknown };
+    const result = (await new ZohoSource(CONFIG, get, Date.now, 'zoho', linksIn).context(ticket(detail.id))) as { context: string; links: unknown };
 
     // The issue appears three times: as an href, as link text, and with a comment anchor. The help page, a file and a project are not links.
     expect(result.links).toEqual([

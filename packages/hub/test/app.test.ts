@@ -571,6 +571,29 @@ describe('createHubApp', () => {
     expect(((await app.post['/v1/conversation/page-settings-read']!({})).body as { sourceKinds: string[] }).sourceKinds).toEqual(['github', 'zoho', 'forum']);
   });
 
+  it("gives a source plugin the hub's link finder, which finds only links of a known kind (PRD R61)", async () => {
+    const plugins = join(temp.home, 'plugins');
+    mkdirSync(plugins, { recursive: true });
+    // The ticket's title carries what the finder found in a text naming an issue twice, a pull request and a help page.
+    writeFileSync(
+      join(plugins, 'forum.mjs'),
+      `export default { kind: 'forum', label: 'Forum', optionsError: () => null, create: (name, settings, context) => { ` +
+        `const found = context.findLinks(['https://github.com/Acme/App/issues/3 https://example.com/help', '<a href="https://github.com/acme/app/pull/4">https://github.com/acme/app/issues/3</a>']); ` +
+        `return { source: { name, keyOfBranch: () => null, context: async () => ({ context: '' }), ` +
+        `poll: async () => ({ tickets: [{ sourceKey: '7', ref: 'T7', sourceId: null, title: JSON.stringify(found), url: 'https://example.com/t/7', assigned: false, pool: true, sortAt: null, repo: '' }] }) } }; } };`,
+    );
+    writeSettings({ plugins: ['~/plugins/forum.mjs'], sessions: { installHooks: false }, sources: { forum: {} } });
+    const app = await start();
+
+    expect(await toggleSource(app, { name: 'forum', enabled: true })).toEqual({ status: 200, body: { done: true } });
+    const entry = await until(() => (app.runtime.snapshot() as { pool: { ticket: { title: string } }[] }).pool[0] ?? null);
+
+    expect(JSON.parse(entry.ticket.title)).toEqual([
+      { label: 'Issue #3', target: 'https://github.com/acme/app/issues/3', mentioned: true },
+      { label: 'Pull request #4', target: 'https://github.com/acme/app/pull/4', mentioned: true },
+    ]);
+  });
+
 });
 
 describe('claudeUsageOnce', () => {

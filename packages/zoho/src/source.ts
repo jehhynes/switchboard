@@ -1,5 +1,4 @@
-import { githubLinks } from '@switchboard/core';
-import type { ContextResult, PolledTicket, PollResult, Source, Ticket } from '@switchboard/core';
+import type { ContextResult, PolledTicket, PollResult, Source, SourcePluginContext, Ticket } from '@switchboard/core';
 import type { ZohoConfig } from './config.js';
 import type { DeskGet, DeskResult } from './desk.js';
 import { clip, stripHtml } from './text.js';
@@ -249,6 +248,8 @@ export class ZohoSource implements Source {
     private readonly get: DeskGet,
     private readonly now: () => number = Date.now,
     readonly name = 'zoho',
+    /** Finds the links in the ticket's thread (PRD R61); the hub passes the link kinds it knows. */
+    private readonly findLinks: SourcePluginContext['findLinks'] = () => [],
   ) {}
 
   /**
@@ -481,7 +482,7 @@ export class ZohoSource implements Source {
         bodies.push(body);
       }
 
-      return { context: lines.join('\n'), links: githubLinks(bodies) };
+      return { context: lines.join('\n'), links: this.findLinks(bodies) };
     } catch (error) {
       return { error: error instanceof DeskError ? error.message : UNEXPECTED };
     }

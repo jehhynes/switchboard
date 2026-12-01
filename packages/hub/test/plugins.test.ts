@@ -47,7 +47,7 @@ describe('PluginRegistry', () => {
 
     expect(set.errors).toEqual([]);
     expect(set.all().map((entry) => entry.kind)).toEqual(['github', 'zoho', 'forum', 'desk']);
-    expect(set.get('forum')!.create('support', { kind: 'forum', pollIntervalSeconds: 300, repoRoot: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, { bash: 'bash' })).toMatchObject({ source: { name: 'support' } });
+    expect(set.get('forum')!.create('support', { kind: 'forum', pollIntervalSeconds: 300, repoRoot: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} }, { bash: 'bash', findLinks: () => [] })).toMatchObject({ source: { name: 'support' } });
   });
 
   it('reports a missing module, a bad export and a kind already taken, and leaves those kinds out', async () => {
