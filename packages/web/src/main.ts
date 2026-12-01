@@ -10,6 +10,7 @@ import type { ConsoleOptions, MountedConsole } from './console.js';
 import { LIGHT_SCHEME } from './console.js';
 import type { ArtifactView, InfoNotice, ItemView, PageRow, ReplyView, ScreenPrompt } from '@switchboard/protocol';
 import { mount, unmount } from './island.js';
+import { device } from './deviceStorage.js';
 import { h } from 'preact';
 import type { ComponentChild, VNode } from 'preact';
 import { renderList, renderListPane, sourceIcons } from './list.js';
@@ -235,7 +236,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // The open work item takes the room first (layout.ts): the list is a column while the operator keeps it pinned, and a drawer otherwise;
   // History and Artifacts are a column only while they and the conversation fit, and tabs otherwise. A layout choice an earlier page kept is
   // dropped.
-  localStorage.removeItem('switchboard.layout');
+  device.remove('switchboard.layout');
   let layout: Layout | null = null;
   const wide = (): boolean => layout?.wide === true;
   // The installed page, as Chrome opens it from its own window; only it reports a column for embedded tabs (architecture.md § Web page).
@@ -245,25 +246,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // open drawer's, the conversation's between it and the History and Artifacts column, which takes the rest of the width. A drag only sets a
   // width: the list's sash stops where the conversation, and the column while it shows, keep what they need, and only the list's pin button
   // makes it a drawer.
-  let listPinned = ((): boolean => {
-    try {
-      return localStorage.getItem(LIST_UNPINNED) !== '1';
-    } catch {
-      return true;
-    }
-  })();
+  let listPinned = device.read(LIST_UNPINNED) !== '1';
   /** Pins the list as a column, or unpins it into the drawer, keeping the choice on this device; the focus stays on the pin, or goes to the button that shows a list it hid. */
   const pinList = (pin: boolean): void => {
     listPinned = pin;
 
-    try {
-      if (pin) {
-        localStorage.removeItem(LIST_UNPINNED);
-      } else {
-        localStorage.setItem(LIST_UNPINNED, '1');
-      }
-    } catch {
-      // A page without local storage keeps the choice until it reloads.
+    // A page without local storage keeps the choice until it reloads.
+    if (pin) {
+      device.remove(LIST_UNPINNED);
+    } else {
+      device.write(LIST_UNPINNED, '1');
     }
 
     relayout();
@@ -6588,27 +6580,20 @@ function resizer(
     }
 
     if (keep) {
-      try {
-        if (width === null) {
-          localStorage.removeItem(key);
-        } else {
-          localStorage.setItem(key, String(width));
-        }
-      } catch {
-        // A page without local storage keeps the width until it reloads.
+      // A page without local storage keeps the width until it reloads.
+      if (width === null) {
+        device.remove(key);
+      } else {
+        device.write(key, String(width));
       }
 
       changed?.();
     }
   };
   set(((): number | null => {
-    try {
-      const kept = Number(localStorage.getItem(key));
+    const kept = Number(device.read(key));
 
-      return Number.isFinite(kept) && kept > 0 ? kept : null;
-    } catch {
-      return null;
-    }
+    return Number.isFinite(kept) && kept > 0 ? kept : null;
   })(), false);
 
   for (const sash of all) {
