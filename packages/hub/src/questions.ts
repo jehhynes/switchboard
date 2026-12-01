@@ -4,7 +4,7 @@
  * hub's first start on this version. `questionIndex` keeps one ledger per session and conversation revision, which the runtime and the
  * conversation service share.
  */
-import type { PageStateQueries, Store } from '@switchboard/core';
+import type { ConversationQueries, PageStateQueries } from '@switchboard/core';
 import { carriedQuestions, questionKey, questionLedger } from '@switchboard/conversation';
 import type { CarriedQuestion, LedgerItem, LedgerQuestion, QuestionLedger } from '@switchboard/conversation';
 
@@ -30,7 +30,7 @@ export function questionsSince(store: Pick<PageStateQueries, 'pagePref' | 'setPa
 }
 
 /** A session's dismissed questions, by key, with when each was dismissed and the newest item then. */
-export function dismissedAt(store: Pick<Store, 'dismissals'>, sessionId: string): Array<{ key: string; at: number; after: string | null }> {
+export function dismissedAt(store: Pick<ConversationQueries, 'dismissals'>, sessionId: string): Array<{ key: string; at: number; after: string | null }> {
   return store.dismissals(sessionId).map((one) => ({ key: questionKey(one.replyId, one.slug), at: one.at, after: one.afterId }));
 }
 
@@ -39,7 +39,7 @@ export function dismissedAt(store: Pick<Store, 'dismissals'>, sessionId: string)
  * cutover and a message before it, which settled any older card under the old rules, or the conversation's start, and starts from the questions
  * carried past retention.
  */
-export function sessionLedger(store: Pick<Store, 'conversation' | 'dismissals' | 'questionCarry'>, sessionId: string, since: number): QuestionLedger {
+export function sessionLedger(store: Pick<ConversationQueries, 'conversation' | 'dismissals' | 'questionCarry'>, sessionId: string, since: number): QuestionLedger {
   let page = store.conversation(sessionId, null, QUESTION_PAGE, false);
   let items = page.items;
   let pages = 1;
@@ -66,7 +66,10 @@ export function carriedCards(ledger: QuestionLedger, carried: readonly CarriedQu
   });
 }
 
-type IndexStore = Pick<Store, 'conversation' | 'dismissals' | 'message' | 'reply' | 'questionCarry' | 'setQuestionCarry' | 'conversationRevision' | 'beforePrune'> & { pageState: Pick<PageStateQueries, 'pagePref' | 'setPagePref'> };
+type IndexStore = {
+  conversations: Pick<ConversationQueries, 'conversation' | 'dismissals' | 'message' | 'reply' | 'questionCarry' | 'setQuestionCarry' | 'conversationRevision' | 'beforePrune'>;
+  pageState: Pick<PageStateQueries, 'pagePref' | 'setPagePref'>;
+};
 
 /**
  * Each session's question ledger, built once per conversation revision and cutover, so the reads of one operation (a card draft's check and its
@@ -82,12 +85,12 @@ export class QuestionIndex {
   constructor(store: IndexStore, now: () => number) {
     this.#store = store;
     this.#now = now;
-    store.beforePrune = (sessionId, items) => this.#carry(sessionId, items as unknown as LedgerItem[]);
+    store.conversations.beforePrune = (sessionId, items) => this.#carry(sessionId, items as unknown as LedgerItem[]);
   }
 
   /** A session's ledger as of now; callers read it and never change it. */
   ledger(sessionId: string, since: number = questionsSince(this.#store.pageState, this.#now())): QuestionLedger {
-    const revision = this.#store.conversationRevision(sessionId);
+    const revision = this.#store.conversations.conversationRevision(sessionId);
     const kept = this.#ledgers.get(sessionId);
 
     this.#ledgers.delete(sessionId);
@@ -97,7 +100,7 @@ export class QuestionIndex {
       return kept.ledger;
     }
 
-    const ledger = sessionLedger(this.#store, sessionId, since);
+    const ledger = sessionLedger(this.#store.conversations, sessionId, since);
 
     this.#ledgers.set(sessionId, { revision, since, ledger });
 
@@ -116,21 +119,21 @@ export class QuestionIndex {
     const ids = new Set(items.map((item) => item.id));
     // A dismissal whose answer message could still come back not sent, or that the transcript does not show, is untold, so a send can tell it again.
     const told = (messageId: string | null): boolean => {
-      const delivery = messageId === null ? 'none' : this.#store.message(messageId)?.delivery;
+      const delivery = messageId === null ? 'none' : this.#store.conversations.message(messageId)?.delivery;
 
       return delivery !== 'none' && delivery !== 'open' && delivery !== 'uncertain' && delivery !== 'unconfirmed' && delivery !== 'not-sent';
     };
-    const untold = new Set(this.#store.dismissals(sessionId).flatMap((one) => (told(one.reportedIn) ? [] : [questionKey(one.replyId, one.slug)])));
+    const untold = new Set(this.#store.conversations.dismissals(sessionId).flatMap((one) => (told(one.reportedIn) ? [] : [questionKey(one.replyId, one.slug)])));
     const carried = carriedQuestions(items, {
       since: questionsSince(this.#store.pageState, this.#now()),
-      dismissed: dismissedAt(this.#store, sessionId),
-      carried: this.#store.questionCarry(sessionId) as CarriedQuestion[],
+      dismissed: dismissedAt(this.#store.conversations, sessionId),
+      carried: this.#store.conversations.questionCarry(sessionId) as CarriedQuestion[],
       untold,
       // The items still kept are in the store with these, until retention deletes these.
-      later: (id) => !ids.has(id) && (this.#store.message(id) !== null || this.#store.reply(id) !== null),
+      later: (id) => !ids.has(id) && (this.#store.conversations.message(id) !== null || this.#store.conversations.reply(id) !== null),
     });
 
-    this.#store.setQuestionCarry(sessionId, carried);
+    this.#store.conversations.setQuestionCarry(sessionId, carried);
   }
 }
 

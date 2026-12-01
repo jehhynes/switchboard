@@ -162,7 +162,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     if (reader === undefined) {
       reader = {
         conversation: new SessionConversation(session.id, session.workItemId, {
-          store: this.deps.store,
+          store: this.deps.store.conversations,
           now: this.deps.now,
           newId: this.deps.newId,
           onChange: (change) => this.changed(session.id, change),

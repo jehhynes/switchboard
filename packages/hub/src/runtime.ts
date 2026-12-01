@@ -2339,7 +2339,7 @@ export class Runtime {
       // The conversation of an adopted session is followed from its first resume on: its transcript's earlier lines, often days of work in the
       // operator's window, are not read as new, which would flood every page showing it (architecture.md § Code Mode sessions).
       if (adopted !== null && session.codeMode !== true) {
-        store.setCheckpoint({ sessionId, transcript: adopted.transcript, offset: transcriptEnd(adopted.transcript), lastUuid: null, lastAt: this.deps.now() });
+        store.conversations.setCheckpoint({ sessionId, transcript: adopted.transcript, offset: transcriptEnd(adopted.transcript), lastUuid: null, lastAt: this.deps.now() });
       }
 
       this.send({ type: 'held-resuming', sessionId, launchId, ...(adopted === null || session.codeMode === true ? {} : { adopt: { codeMode: adopted.codeMode } }) });

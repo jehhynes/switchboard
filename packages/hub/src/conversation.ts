@@ -426,7 +426,7 @@ export class ConversationService {
     this.#titles = new SessionTitles({ projectsDir: deps.projectsDir, ...(deps.codexHome === undefined ? {} : { codexHome: deps.codexHome }), now: deps.now });
     this.#adapters = [new ClaudeConversationAdapter(deps, (id, change) => this.#changed(id, change)), ...(deps.adapters?.((id, change) => this.#changed(id, change)) ?? [])];
 
-    for (const message of deps.store.openMessages()) {
+    for (const message of deps.store.conversations.openMessages()) {
       this.#leftOpen.set(message.sessionId, [...(this.#leftOpen.get(message.sessionId) ?? []), message]);
     }
   }
@@ -577,7 +577,7 @@ export class ConversationService {
    * cut to its first sentence as a new conversation's title is, else Setup or Task session; never its ID, which for a Codex thread is a long UUID.
    */
   #sessionName(session: Session): string {
-    return this.#titles.title(session) ?? (summarizeMessage(this.deps.store.firstMessageText(session.id) ?? '') || `${session.kind === 'setup' ? 'Setup' : 'Task'} session`);
+    return this.#titles.title(session) ?? (summarizeMessage(this.deps.store.conversations.firstMessageText(session.id) ?? '') || `${session.kind === 'setup' ? 'Setup' : 'Task'} session`);
   }
 
   /** The context size each window was last sent with its session, by window key, so a size read since sends it again (architecture.md § Context meter). */
@@ -733,7 +733,7 @@ export class ConversationService {
    * has not changed, even one the question index no longer keeps.
    */
   #openCount(sessionId: string): number {
-    const revision = this.deps.store.conversationRevision(sessionId);
+    const revision = this.deps.store.conversations.conversationRevision(sessionId);
     const since = questionsSince(this.deps.store.pageState, this.deps.now());
     const kept = this.#openCounts.get(sessionId);
 
@@ -804,8 +804,8 @@ export class ConversationService {
       open: ledger.open.length,
       oldest: ledger.open.length === 0 ? null : ledger.questions.get(ledger.open[0]!)!.card,
       drafts: Object.fromEntries(drafts),
-      dismissed: dismissedAt(this.deps.store, sessionId),
-      carried: carriedCards(ledger, this.deps.store.questionCarry(sessionId) as CarriedQuestion[]),
+      dismissed: dismissedAt(this.deps.store.conversations, sessionId),
+      carried: carriedCards(ledger, this.deps.store.conversations.questionCarry(sessionId) as CarriedQuestion[]),
     };
   }
 
@@ -917,7 +917,7 @@ export class ConversationService {
       return { status: 409, body: { error: closedReason(one.state) } };
     }
 
-    this.deps.store.addDismissal(sessionId, one.replyId, one.question.slug, this.deps.now(), this.deps.store.conversation(sessionId, null, 1, false).items.at(-1)?.id ?? null);
+    this.deps.store.conversations.addDismissal(sessionId, one.replyId, one.question.slug, this.deps.now(), this.deps.store.conversations.conversation(sessionId, null, 1, false).items.at(-1)?.id ?? null);
 
     const drafts = this.drafts(sessionId).get(card);
 
@@ -969,9 +969,9 @@ export class ConversationService {
     }
 
     // A dismissal told in an answer the transcript does not show is told again.
-    const dismissals = this.deps.store
+    const dismissals = this.deps.store.conversations
       .dismissals(sessionId)
-      .filter((one) => one.reportedIn === null || this.deps.store.message(one.reportedIn)?.delivery === 'unconfirmed')
+      .filter((one) => one.reportedIn === null || this.deps.store.conversations.message(one.reportedIn)?.delivery === 'unconfirmed')
       .flatMap((one) => {
         const asked = ledger.questions.get(questionKey(one.replyId, one.slug));
 
@@ -1014,7 +1014,7 @@ export class ConversationService {
    * Sends each window that lists the session's work item, while it is that work item's current session, its unread count when it changed.
    */
   #unreadChanged(sessionId: string): void {
-    const count = this.deps.store.unreadCount(sessionId);
+    const count = this.deps.store.conversations.unreadCount(sessionId);
     const session = this.deps.store.sessions.session(sessionId);
 
     if (session !== null && this.deps.store.sessions.sessionsFor(session.workItemId).at(-1)?.id === sessionId) {
@@ -1055,7 +1055,7 @@ export class ConversationService {
           sessionId: session?.id ?? null,
           state: view?.state ?? null,
           conversation: view?.conversation ?? null,
-          unread: session === null ? 0 : this.deps.store.unreadCount(session.id),
+          unread: session === null ? 0 : this.deps.store.conversations.unreadCount(session.id),
           ...(view?.provider === undefined ? {} : { provider: view.provider }),
           ...(session === null ? {} : { sessionTitle: this.#sessionName(session), sessionStartedAt: session.startedAt }),
           ...(earlier.length === 0 ? {} : { sessions: earlier }),
@@ -1720,7 +1720,7 @@ export class ConversationService {
       return null;
     }
 
-    const tagged = this.deps.store.externalArtifacts(scope.workItemId).find((entry) => entry.path === real);
+    const tagged = this.deps.store.conversations.externalArtifacts(scope.workItemId).find((entry) => entry.path === real);
 
     if (tagged !== undefined) {
       return externalName(tagged);
@@ -1800,14 +1800,14 @@ export class ConversationService {
         this.deps.artifactTagged?.(session.cwd, real);
       }
 
-      if (this.deps.store.addExternalArtifact(workItemId, real, tag.title, tag.kind, this.deps.now())) {
+      if (this.deps.store.conversations.addExternalArtifact(workItemId, real, tag.title, tag.kind, this.deps.now())) {
         this.deps.log(`work item ${workItemId}: external artifact ${real}`);
         changed = true;
       }
     }
 
     if (changed) {
-      this.#external.get(workItemId)?.set(this.deps.store.externalArtifacts(workItemId));
+      this.#external.get(workItemId)?.set(this.deps.store.conversations.externalArtifacts(workItemId));
     }
   }
 
@@ -1982,12 +1982,12 @@ export class ConversationService {
 
     if (current !== null) this.#adapter(current)?.readEnded(current);
 
-    const page = scope.sessionId === null ? { items: [], more: false } : this.deps.store.conversation(scope.sessionId, null, PAGE_ITEMS, false);
+    const page = scope.sessionId === null ? { items: [], more: false } : this.deps.store.conversations.conversation(scope.sessionId, null, PAGE_ITEMS, false);
     const state = this.state(scope);
 
     this.#stateShown.set(key, JSON.stringify(state));
 
-    const unread = scope.sessionId === null ? 0 : this.deps.store.unreadCount(scope.sessionId);
+    const unread = scope.sessionId === null ? 0 : this.deps.store.conversations.unreadCount(scope.sessionId);
     const view = this.scopeView(scope)!;
 
     this.#conversationsShown.set(key, JSON.stringify(view.conversations));
@@ -2275,7 +2275,7 @@ export class ConversationService {
 
     for (const workItemId of paged) {
       if (!this.#external.has(workItemId)) {
-        const external: ExternalArtifacts = new ExternalArtifacts(this.deps.store.externalArtifacts(workItemId), {
+        const external: ExternalArtifacts = new ExternalArtifacts(this.deps.store.conversations.externalArtifacts(workItemId), {
           onChange: (change) => {
             if (this.#external.get(workItemId) === external) {
               this.#externalChanged(workItemId, change);
@@ -2339,8 +2339,8 @@ export class ConversationService {
    * the migration, never unread; else null.
    */
   state(scope: WindowScope): StateView | null {
-    const own = scope.sessionId === null ? null : this.deps.store.latestState(scope.sessionId);
-    const latest = own ?? (scope.workItemId === null ? null : this.deps.store.workItemState(scope.workItemId));
+    const own = scope.sessionId === null ? null : this.deps.store.conversations.latestState(scope.sessionId);
+    const latest = own ?? (scope.workItemId === null ? null : this.deps.store.conversations.workItemState(scope.workItemId));
 
     return latest === null ? null : stateView(latest, latest.sessionId === null ? null : this.deps.store.sessions.session(latest.sessionId), own !== null);
   }
@@ -2472,7 +2472,7 @@ export class ConversationService {
       return { status: 409, body: { error: unsent } };
     }
 
-    const earlier = this.deps.store.messageByOpId(sessionId, opId);
+    const earlier = this.deps.store.conversations.messageByOpId(sessionId, opId);
 
     if (earlier !== null) {
       return { status: 200, body: { message: itemView({ type: 'message', ...earlier }) } };
@@ -2523,7 +2523,7 @@ export class ConversationService {
       const message = this.#type(session, window, launch, written.text, { opId, command: false, answers: written.answers });
 
       if (written.dismissals.length > 0) {
-        this.deps.store.reportDismissals(session.id, written.dismissals, message.id);
+        this.deps.store.conversations.reportDismissals(session.id, written.dismissals, message.id);
       }
 
       return { status: 200, body: { message: itemView({ type: 'message', ...message }) } };
@@ -2598,18 +2598,18 @@ export class ConversationService {
     };
     const typed = dictated ? `${messageTags(true)}${session.codeMode === true ? pasteText(text) : text}` : text;
 
-    this.deps.store.addMessage(added);
+    this.deps.store.conversations.addMessage(added);
     if (window !== null) {
       this.#senders.set(added.id, window);
     }
 
-    const message = this.deps.store.message(added.id)!;
+    const message = this.deps.store.conversations.message(added.id)!;
 
     this.#changed(sessionId, { type: 'message', message });
     const deliver = (to: Session, toLaunch: string | null): void => this.#adapter(to)?.send(to, message, typed, (outcome) => this.#delivered(message.id, outcome), {
       check: () => this.#check(sessionId, toLaunch) ?? options.guard?.() ?? null,
       reserve: () => this.deps.input.reserve(sessionId, toLaunch),
-      pasting: (at) => this.deps.store.updateMessage(message.id, { pastedAt: at }),
+      pasting: (at) => this.deps.store.conversations.updateMessage(message.id, { pastedAt: at }),
       command: options.command,
       steps: (steps) => this.#steps.set(message.id, steps),
       // Messages for the same launch may be typed as one; the usage limit's continue text has a guard of its own, so it goes alone.
@@ -2672,7 +2672,7 @@ export class ConversationService {
     this.#sending.delete(id);
 
     if (this.#closed) return;
-    const message = this.deps.store.message(id);
+    const message = this.deps.store.conversations.message(id);
 
     const sender = this.#senders.get(id);
 
@@ -2695,9 +2695,9 @@ export class ConversationService {
     // Nothing was typed, or Claude Code did not take it, so the message leaves the conversation; its last event tells the windows to drop it,
     // and the one that sent it puts its text back in the composer with why.
     if (outcome.delivery === 'not-sent') {
-      this.deps.store.deleteMessage(id);
+      this.deps.store.conversations.deleteMessage(id);
       // Its answers reopen with the message gone, the card's picks still in its draft; the dismissals it told are told by the next one.
-      this.deps.store.unreportDismissals(message.sessionId, id);
+      this.deps.store.conversations.unreportDismissals(message.sessionId, id);
       this.#unsent.set(`${message.sessionId} ${message.opId}`, outcome.error);
 
       for (const key of [...this.#unsent.keys()].slice(0, -UNSENT_KEPT)) {
@@ -2716,14 +2716,14 @@ export class ConversationService {
     }
 
     if (outcome.delivery === 'uncertain') {
-      this.deps.store.updateMessage(id, { delivery: 'uncertain', error: outcome.error });
-      this.#changed(message.sessionId, { type: 'message', message: this.deps.store.message(id)! });
+      this.deps.store.conversations.updateMessage(id, { delivery: 'uncertain', error: outcome.error });
+      this.#changed(message.sessionId, { type: 'message', message: this.deps.store.conversations.message(id)! });
       return;
     }
 
     // A sent message waits for its provider confirmation.
-    this.deps.store.updateMessage(id, { delivery: 'sent', error: null });
-    this.#changed(message.sessionId, { type: 'message', message: this.deps.store.message(id)! });
+    this.deps.store.conversations.updateMessage(id, { delivery: 'sent', error: null });
+    this.#changed(message.sessionId, { type: 'message', message: this.deps.store.conversations.message(id)! });
   }
 
   /** Ends the send of each typed message this hub is sending, by message ID, once its outcome is in. */
@@ -2783,14 +2783,14 @@ export class ConversationService {
       return refused;
     }
 
-    const marked = this.deps.store.markSeen(sessionId, ids as string[], this.deps.now());
+    const marked = this.deps.store.conversations.markSeen(sessionId, ids as string[], this.deps.now());
 
     if (marked === null) {
       return { status: 403, body: { error: NOT_IN_SESSION } };
     }
 
     for (const id of marked.replies) {
-      this.#changed(sessionId, { type: 'reply', reply: this.deps.store.reply(id)! });
+      this.#changed(sessionId, { type: 'reply', reply: this.deps.store.conversations.reply(id)! });
     }
 
     if (marked.states.length > 0) {
@@ -2799,7 +2799,7 @@ export class ConversationService {
 
     this.#unreadChanged(sessionId);
 
-    return { status: 200, body: { unread: this.deps.store.unreadCount(sessionId) } };
+    return { status: 200, body: { unread: this.deps.store.conversations.unreadCount(sessionId) } };
   }
 
   /**
@@ -2900,7 +2900,7 @@ export class ConversationService {
       return refused;
     }
 
-    const page = this.deps.store.conversation(sessionId, before, Math.min((limit as number | undefined) ?? PAGE_ITEMS, PAGE_ITEMS), false);
+    const page = this.deps.store.conversations.conversation(sessionId, before, Math.min((limit as number | undefined) ?? PAGE_ITEMS, PAGE_ITEMS), false);
 
     return { status: 200, body: { items: page.items.filter((item) => !item.withdrawn).map(itemView), more: page.more } };
   }
@@ -2922,7 +2922,7 @@ export class ConversationService {
       return refused;
     }
 
-    const page = this.deps.store.states(sessionId, before, Math.min((limit as number | undefined) ?? PAGE_STATES, PAGE_STATES));
+    const page = this.deps.store.conversations.states(sessionId, before, Math.min((limit as number | undefined) ?? PAGE_STATES, PAGE_STATES));
     const session = this.deps.store.sessions.session(sessionId);
 
     return { status: 200, body: { states: page.states.map((state) => stateView(state, session)), more: page.more } };

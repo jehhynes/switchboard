@@ -1,6 +1,6 @@
 import type { LogLevel } from '@switchboard/core';
 import { createHash } from 'node:crypto';
-import type { ConversationMessage, ConversationReply, ConversationState, TranscriptCheckpoint } from '@switchboard/core';
+import type { ConversationMessage, ConversationQueries, ConversationReply, ConversationState, TranscriptCheckpoint } from '@switchboard/core';
 import { ScreenHold } from './screenHold.js';
 import type { HoldOptions, Via } from './screenHold.js';
 import { ScreenReader } from './screenReader.js';
@@ -12,35 +12,30 @@ import type { TranscriptEntry } from './transcript.js';
 import type { ScreenRead } from './screen.js';
 import { ConversationLog } from './log.js';
 
-/** The store calls the conversation layer makes; the hub's store provides them. */
-export interface ConversationStore {
-  addMessage(message: Omit<ConversationMessage, 'ord'>): void;
-  updateMessage(id: string, patch: Partial<Pick<ConversationMessage, 'at' | 'transcriptUuid' | 'provisional' | 'withdrawn' | 'delivery' | 'error' | 'pastedAt'>>): void;
-  message(id: string): ConversationMessage | null;
-  replyOfApiMessage(sessionId: string, apiMessageId: string): { replyId: string; blocks: Array<{ uuid: string | null; text: string }> } | null;
-  setApiMessage(replyId: string, apiMessageId: string, blocks: Array<{ uuid: string | null; text: string }>): void;
-  /** The line texts of a session's newest joined replies. */
-  replyBlocks(sessionId: string, limit: number): string[];
-  /** The message a transcript line added, by the line's UUID. */
-  /** The message a transcript line added; of messages typed as one, which share the line, the last. */
-  messageByTranscriptUuid(sessionId: string, uuid: string): ConversationMessage | null;
-  provisionalMessages(sessionId: string): ConversationMessage[];
-  /** A session's typed messages that were pasted and that no transcript line has confirmed yet. */
-  typedAwaitingTranscript(sessionId: string): ConversationMessage[];
-  placeLast(id: string): void;
-  addReply(reply: Omit<ConversationReply, 'ord' | 'seenAt'>): void;
-  updateReply(id: string, patch: Partial<Omit<ConversationReply, 'id' | 'sessionId' | 'workItemId' | 'ord'>>): void;
-  reply(id: string): ConversationReply | null;
-  /** Newest first; with `before`, only those before that reply in the conversation's order. */
-  latestReplies(sessionId: string, limit: number, before?: string): ConversationReply[];
-  latestMessageId(sessionId: string): string | null;
-  hasTranscriptEntry(sessionId: string, uuid: string): boolean;
-  checkpoint(sessionId: string): TranscriptCheckpoint | null;
-  setCheckpoint(checkpoint: TranscriptCheckpoint): void;
-  /** Adds a state, or updates the one with its ID in place. */
-  setState(state: Omit<ConversationState, 'seenAt' | 'turnEnded'>): void;
-  state(id: string): ConversationState | null;
-}
+/** The conversation queries the conversation layer makes; the hub passes the store's. */
+export type ConversationStore = Pick<
+  ConversationQueries,
+  | 'addMessage'
+  | 'updateMessage'
+  | 'message'
+  | 'replyOfApiMessage'
+  | 'setApiMessage'
+  | 'replyBlocks'
+  | 'messageByTranscriptUuid'
+  | 'provisionalMessages'
+  | 'typedAwaitingTranscript'
+  | 'placeLast'
+  | 'addReply'
+  | 'updateReply'
+  | 'reply'
+  | 'latestReplies'
+  | 'latestMessageId'
+  | 'hasTranscriptEntry'
+  | 'checkpoint'
+  | 'setCheckpoint'
+  | 'setState'
+  | 'state'
+>;
 
 /** What changed in a session's conversation, for the windows that show it. */
 export type ConversationChange =

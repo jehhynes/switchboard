@@ -94,7 +94,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #log(session: Session): ConversationLog {
     let log = this.#logs.get(session.id);
     if (log === undefined) {
-      log = new ConversationLog(session.id, session.workItemId, { ...this.deps, onChange: change => this.changed(session.id, change) });
+      log = new ConversationLog(session.id, session.workItemId, { ...this.deps, store: this.deps.store.conversations, onChange: change => this.changed(session.id, change) });
       this.#logs.set(session.id, log);
     }
     return log;
@@ -105,7 +105,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   async poll(sessions: Session[]): Promise<void> {
     for (const session of sessions.filter(s => this.supports(s) && !s.releasing && s.state !== 'starting' && s.state !== 'ended' && s.nativeSessionId !== null)) {
       if ((this.#retryAt.get(session.id) ?? 0) > this.deps.now()) continue;
-      const uncertain = this.deps.store.openMessages().some(m => m.sessionId === session.id && m.delivery === 'uncertain');
+      const uncertain = this.deps.store.conversations.openMessages().some(m => m.sessionId === session.id && m.delivery === 'uncertain');
       const changed = this.#followed.get(session.id) !== this.#revision(session);
       if (!changed && (!uncertain || (this.#uncertainChecks.get(session.id) ?? 0) >= 3)) continue;
       if (changed) this.#uncertainChecks.delete(session.id);
@@ -270,7 +270,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
         if (guard.command === true && text.trim() === '/compact') {
           await this.deps.runner.configure(session, check);
           await this.deps.server.request('thread/compact/start', { threadId: session.nativeSessionId }, check);
-          this.deps.store.updateMessage(message.id, { provisional: false });
+          this.deps.store.conversations.updateMessage(message.id, { provisional: false });
           done({ delivery: 'sent' }); return;
         }
         const attachments: Json[] = [];
@@ -281,7 +281,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
           attachments.push({ type: 'skill', name, path });
           text = `$${text.slice(1)}`;
         }
-        this.deps.store.updateMessage(message.id, { pastedAt: this.deps.now() });
+        this.deps.store.conversations.updateMessage(message.id, { pastedAt: this.deps.now() });
         await this.deps.runner.send(session.nativeSessionId!, message.id, text, attachments, undefined, check);
         done({ delivery: 'sent' });
       } catch (error) {
@@ -300,7 +300,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
     try {
       if (session !== null && session.nativeSessionId !== null) {
         await this.#history(session);
-        if (this.deps.store.message(message.id)?.delivery === 'sent') { done({ delivery: 'sent' }); return; }
+        if (this.deps.store.conversations.message(message.id)?.delivery === 'sent') { done({ delivery: 'sent' }); return; }
       }
     } catch (error) { this.deps.log(`Codex delivery check failed: ${String(error)}`, 'warn'); }
     done({ delivery: 'uncertain', error: UNKNOWN });

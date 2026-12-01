@@ -174,7 +174,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
         ...item,
         ticket,
         triage: triages.at(-1) ?? null,
-        state: store.workItemState(item.id),
+        state: store.conversations.workItemState(item.id),
         focus: effectiveFocus(triages, ticket.url),
         // An ended registered session resumes in the terminal holder, so its row opens it as an ended held session (PRD R81, R95).
         sessions: store.sessions.sessionsFor(item.id).map(({ lastTree: _lastTree, ...session }) => (resumesHeld(session) ? { ...session, codeMode: true } : session)),

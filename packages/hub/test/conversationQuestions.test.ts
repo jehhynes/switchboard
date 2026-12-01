@@ -113,7 +113,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
       expect(service.waitingQuestions(running)).toBe(2);
 
-      const reads = vi.spyOn(store, 'conversation');
+      const reads = vi.spyOn(store.conversations, 'conversation');
 
       // More sessions than the question index keeps leave its ledger out; the count stays without a read.
       for (let index = 0; index < 40; index++) {
@@ -146,7 +146,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     it('builds one ledger per conversation change, shared with the runtime, and reads it again only once the conversation changes', () => {
       const { service, store, open, view } = setupCards();
       const mine = open(2);
-      const reads = vi.spyOn(store, 'conversation');
+      const reads = vi.spyOn(store.conversations, 'conversation');
       const draft = { step: 'port-choice', picks: { 'port-choice': { letters: ['B'], other: null } } };
 
       // A draft's check and its broadcast to the windows share one read, made after the conversation last changed.

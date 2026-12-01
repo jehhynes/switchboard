@@ -14,6 +14,7 @@ export * from './access.js';
 export * from './pageState.js';
 export * from './work.js';
 export * from './sessions.js';
+export * from './conversationQueries.js';
 export * from './template.js';
 export * from './source.js';
 export * from './plugin.js';

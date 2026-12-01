@@ -3,6 +3,7 @@ import type { FactLog } from './historyLine.js';
 import { keptReport } from './reports.js';
 import type { ReportChanges, ReportFact, ReportReads, ReportTool } from './reports.js';
 import type { Session } from './model.js';
+import type { ConversationQueries } from './conversationQueries.js';
 import type { Playbook } from './playbook.js';
 import { repoRoots, ticketRoot } from './repo.js';
 import type { SessionQueries } from './sessions.js';
@@ -14,7 +15,7 @@ import type { WorkQueries } from './work.js';
 export interface ReportStore extends FactLog<ReportFact> {
   work: Pick<WorkQueries, 'workItem' | 'ticket' | 'reposBySource' | 'workItemsWithParent' | 'linkWorktree' | 'addLink' | 'setPaste' | 'updateWorkItem' | 'adhocKeys' | 'insertTicket' | 'insertWorkItem'>;
   sessions: Pick<SessionQueries, 'sessionsFor' | 'updateSession'>;
-  setState: Store['setState'];
+  conversations: Pick<ConversationQueries, 'setState'>;
   noteEvent: Store['noteEvent'];
 }
 
@@ -83,7 +84,7 @@ export function applyReport(store: ReportStore, config: ReportConfig, kind: stri
 /** Writes a transition's changes; returns what History keeps of a record they added, such as a follow-up's ticket. */
 function write(store: ReportStore, changes: ReportChanges, now: number): Record<string, unknown> {
   if (changes.state !== undefined) {
-    store.setState(changes.state);
+    store.conversations.setState(changes.state);
   }
 
   if (changes.worktree !== undefined) {

@@ -4,8 +4,9 @@ import type { StoredRow } from './columns.js';
 import type { HistoryFact } from './facts.js';
 import type { Comment, Link, Paste, Session, Ticket, Triage, WorkItem, WorkItemStatus, Worktree } from './model.js';
 import { ownPrompt } from './group.js';
-import { CONVERSATION_RETENTION, TURN_SLACK_MS, TURN_STATES } from './conversation.js';
-import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, TranscriptCheckpoint } from './conversation.js';
+import type { ConversationMessage, ConversationReply, ConversationState, TranscriptCheckpoint } from './conversation.js';
+import { ConversationQueries } from './conversationQueries.js';
+import type { ConversationItem, ExternalArtifact, QuestionDismissal, ReplyBlock } from './conversationQueries.js';
 import { AccessQueries } from './access.js';
 import type { PageDevice, PageSession } from './access.js';
 import { PageStateQueries } from './pageState.js';
@@ -646,24 +647,6 @@ export const MIGRATIONS = [
   `ALTER TABLE events ADD COLUMN fact TEXT;`,
 ];
 
-/** A file outside a work item's artifact folder that an artifact tag named (architecture.md § Artifacts): `path` is its real path. */
-export interface ExternalArtifact {
-  id: number;
-  path: string;
-  title: string | null;
-  kind: string | null;
-  at: number;
-}
-
-/**
- * An item's place in a session's conversation (`inTranscript`): 0 once its transcript line was read, then `ord`. A withdrawn item, which no
- * view shows, counts as read, so it is pruned in turn and never holds the items after it.
- */
-const MESSAGE_PLACE = '(provisional = 1 AND withdrawn = 0)';
-const REPLY_PLACE = "(source = 'screen' AND withdrawn = 0)";
-/** A reply that counts as unread (`countsUnread`) and was not seen. */
-const UNREAD_REPLY = "seenAt IS NULL AND withdrawn = 0 AND rewrittenBy IS NULL AND kind <> 'note' AND opening <> ''";
-
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */
 function loggedValue(table: string, key: string, value: unknown, columns: LoggedColumns): unknown {
   if (value === null || value === undefined) {
@@ -814,17 +797,10 @@ export class Store {
   readonly work: WorkQueries;
   /** Sessions, whose writes go to the activity log. */
   readonly sessions: SessionQueries;
+  /** Code Mode sessions' conversations, states and what belongs to them, written outside the activity log. */
+  readonly conversations: ConversationQueries;
   /** The event whose writes are logged; its ID is null until it is stored. */
   #event: (EventRecord & { id: number | null }) | null = null;
-  /** Each session's conversation revision, which every write to its messages, replies, dismissals or carried questions advances. */
-  readonly #revisions = new Map<string, number>();
-  /** Advances every session's revision, for a write that names no session. */
-  #revisionEpoch = 0;
-  /**
-   * Called with a session's items, oldest first, just before retention deletes them, so the hub can keep what they hold that must outlive them
-   * (its unresolved questions).
-   */
-  beforePrune: ((sessionId: string, items: Array<({ type: 'message' } & ConversationMessage) | ({ type: 'reply' } & ConversationReply)>) => void) | null = null;
 
   private constructor(db: DatabaseSync) {
     this.#db = db;
@@ -838,6 +814,7 @@ export class Store {
 
     this.work = new WorkQueries(db, log);
     this.sessions = new SessionQueries(db, log);
+    this.conversations = new ConversationQueries(db, this.sessions);
   }
 
   /** Opens or creates the database and applies pending migrations. Use `:memory:` in tests. */
@@ -1082,15 +1059,9 @@ export class Store {
       this.#event.id = null;
     }
 
-    this.#db.prepare('DELETE FROM checkpoints WHERE sessionId IN (SELECT id FROM sessions WHERE workItemId = ?)').run(id);
-    this.#db.prepare('DELETE FROM questionCarry WHERE sessionId IN (SELECT id FROM sessions WHERE workItemId = ?)').run(id);
-    this.#db.prepare('DELETE FROM messages WHERE workItemId = ?').run(id);
-    this.#db.prepare('DELETE FROM replies WHERE workItemId = ?').run(id);
-    this.#revisionEpoch++;
-    this.#db.prepare('DELETE FROM states WHERE workItemId = ?').run(id);
+    this.conversations.deleteWorkItem(id);
     this.#db.prepare('DELETE FROM sessions WHERE workItemId = ?').run(id);
     this.pageState.deleteWorkItem(id);
-    this.#db.prepare('DELETE FROM externalArtifacts WHERE workItemId = ?').run(id);
     this.work.deleteWorkItem(id);
   }
 
@@ -1159,397 +1130,165 @@ export class Store {
     return row === undefined ? null : number.read(row['at'], 'events', 'at');
   }
 
-  /** The ticket's rows and its activity log; null for an unknown ticket. */
-  /** Adds a message to a session's conversation, outside the activity log, keeping the newest `CONVERSATION_RETENTION` items. */
+  // The conversation methods below pass through to `conversations`, kept for the tests written against the store until nothing calls them.
+  get beforePrune(): ConversationQueries['beforePrune'] {
+    return this.conversations.beforePrune;
+  }
+
+  set beforePrune(callback: ConversationQueries['beforePrune']) {
+    this.conversations.beforePrune = callback;
+  }
+
   addMessage(message: Omit<ConversationMessage, 'ord'>): void {
-    this.#db
-      .prepare('INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text, transcriptUuid, provisional, withdrawn, delivery, error, opId, pastedAt, launch, answers) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(
-        this.#nextOrd(),
-        message.id,
-        message.sessionId,
-        message.workItemId,
-        message.at,
-        message.origin,
-        message.text,
-        message.transcriptUuid,
-        message.provisional ? 1 : 0,
-        message.withdrawn ? 1 : 0,
-        message.delivery,
-        message.error,
-        message.opId,
-        message.pastedAt,
-        message.launch ?? null,
-        message.answers == null ? null : JSON.stringify(message.answers),
-      );
-    this.#changed(message.sessionId);
-    this.#prune(message.sessionId);
+    this.conversations.addMessage(message);
   }
 
   updateMessage(id: string, patch: Partial<Pick<ConversationMessage, 'at' | 'transcriptUuid' | 'provisional' | 'withdrawn' | 'delivery' | 'error' | 'pastedAt'>>): void {
-    const entries = Object.entries(patch).filter(([, value]) => value !== undefined);
-
-    if (entries.length > 0) {
-      this.#db
-        .prepare(`UPDATE messages SET ${entries.map(([key]) => `${key} = ?`).join(', ')} WHERE id = ?`)
-        .run(...entries.map(([, value]) => (typeof value === 'boolean' ? (value ? 1 : 0) : (value as SQLInputValue))), id);
-      this.#changedItem(id);
-    }
+    this.conversations.updateMessage(id, patch);
   }
 
-  /** Records that the operator dismissed a question (PRD R103); a second dismissal of it changes nothing. */
   addDismissal(sessionId: string, replyId: string, slug: string, at: number, afterId: string | null = null): void {
-    this.#db.prepare('INSERT INTO questionDismissals (sessionId, replyId, slug, at, afterId) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').run(sessionId, replyId, slug, at, afterId);
-    this.#changed(sessionId);
+    this.conversations.addDismissal(sessionId, replyId, slug, at, afterId);
   }
 
-  /** A session's dismissed questions, oldest first, with the answer message that told the session, or null while none has. */
-  dismissals(sessionId: string): Array<{ replyId: string; slug: string; at: number; afterId: string | null; reportedIn: string | null }> {
-    return this.#db.prepare('SELECT replyId, slug, at, afterId, reportedIn FROM questionDismissals WHERE sessionId = ? ORDER BY at, rowid').all(sessionId) as Array<{ replyId: string; slug: string; at: number; afterId: string | null; reportedIn: string | null }>;
+  dismissals(sessionId: string): QuestionDismissal[] {
+    return this.conversations.dismissals(sessionId);
   }
 
-  /** Marks dismissals as told to the session by an answer message. */
   reportDismissals(sessionId: string, keys: ReadonlyArray<{ replyId: string; slug: string }>, messageId: string): void {
-    const update = this.#db.prepare('UPDATE questionDismissals SET reportedIn = ? WHERE sessionId = ? AND replyId = ? AND slug = ?');
-
-    for (const key of keys) {
-      update.run(messageId, sessionId, key.replyId, key.slug);
-    }
-
-    this.#changed(sessionId);
+    this.conversations.reportDismissals(sessionId, keys, messageId);
   }
 
-  /** Marks the dismissals a message told as untold again, as when the message was not sent. */
   unreportDismissals(sessionId: string, messageId: string): void {
-    this.#db.prepare('UPDATE questionDismissals SET reportedIn = NULL WHERE sessionId = ? AND reportedIn = ?').run(sessionId, messageId);
-    this.#changed(sessionId);
+    this.conversations.unreportDismissals(sessionId, messageId);
   }
 
-  /** A session's carried questions (`setQuestionCarry`); empty for none. */
   questionCarry(sessionId: string): unknown[] {
-    const row = this.#db.prepare('SELECT records FROM questionCarry WHERE sessionId = ?').get(sessionId) as { records: string } | undefined;
-
-    return row === undefined ? [] : (JSON.parse(row.records) as unknown[]);
+    return this.conversations.questionCarry(sessionId);
   }
 
-  /** Replaces a session's carried questions: the unresolved questions of items retention deleted, which no conversation read finds any more. */
   setQuestionCarry(sessionId: string, records: readonly unknown[]): void {
-    if (records.length === 0) {
-      this.#db.prepare('DELETE FROM questionCarry WHERE sessionId = ?').run(sessionId);
-    } else {
-      this.#db.prepare('INSERT INTO questionCarry (sessionId, records) VALUES (?, ?) ON CONFLICT (sessionId) DO UPDATE SET records = excluded.records').run(sessionId, JSON.stringify(records));
-    }
-
-    this.#changed(sessionId);
+    this.conversations.setQuestionCarry(sessionId, records);
   }
 
-  /** A session's conversation revision: the same value until its messages, replies, dismissals or carried questions change. */
   conversationRevision(sessionId: string): string {
-    return `${this.#revisionEpoch}:${this.#revisions.get(sessionId) ?? 0}`;
+    return this.conversations.conversationRevision(sessionId);
   }
 
-  #changed(sessionId: string): void {
-    this.#revisions.set(sessionId, (this.#revisions.get(sessionId) ?? 0) + 1);
-  }
-
-  /** Advances the revision of the session a message or reply belongs to. */
-  #changedItem(id: string): void {
-    const row = this.#db.prepare('SELECT sessionId FROM messages WHERE id = :id UNION ALL SELECT sessionId FROM replies WHERE id = :id').get({ id }) as { sessionId: string } | undefined;
-
-    if (row === undefined) {
-      this.#revisionEpoch++;
-    } else {
-      this.#changed(row.sessionId);
-    }
-  }
-
-  /** Removes a message, as a typed message that was not sent leaves the conversation. */
   deleteMessage(id: string): void {
-    this.#changedItem(id);
-    this.#db.prepare('DELETE FROM messages WHERE id = ?').run(id);
+    this.conversations.deleteMessage(id);
   }
 
   message(id: string): ConversationMessage | null {
-    return this.#messageRows('SELECT * FROM messages WHERE id = ?', id)[0] ?? null;
+    return this.conversations.message(id);
   }
 
-  /** The message a transcript line added; of messages typed as one, which share the line, the last. */
   messageByTranscriptUuid(sessionId: string, uuid: string): ConversationMessage | null {
-    return this.#messageRows('SELECT * FROM messages WHERE sessionId = ? AND transcriptUuid = ? ORDER BY ord DESC LIMIT 1', sessionId, uuid)[0] ?? null;
+    return this.conversations.messageByTranscriptUuid(sessionId, uuid);
   }
 
-  /** The reply read from an API message, with the UUIDs and texts of its lines, in order. */
-  replyOfApiMessage(sessionId: string, apiMessageId: string): { replyId: string; blocks: Array<{ uuid: string | null; text: string }> } | null {
-    const row = this.#db.prepare('SELECT id, blocks FROM replies WHERE sessionId = ? AND apiMessageId = ? ORDER BY ord DESC LIMIT 1').get(sessionId, apiMessageId) as { id: string; blocks: string | null } | undefined;
-
-    return row === undefined ? null : { replyId: row.id, blocks: row.blocks === null ? [] : (JSON.parse(row.blocks) as Array<{ uuid: string | null; text: string }>) };
+  replyOfApiMessage(sessionId: string, apiMessageId: string): { replyId: string; blocks: ReplyBlock[] } | null {
+    return this.conversations.replyOfApiMessage(sessionId, apiMessageId);
   }
 
   replyBlocks(sessionId: string, limit: number): string[] {
-    const rows = this.#db.prepare('SELECT blocks FROM replies WHERE sessionId = ? AND blocks IS NOT NULL ORDER BY ord DESC LIMIT ?').all(sessionId, limit) as Array<{ blocks: string }>;
-
-    return rows.flatMap((row) => (JSON.parse(row.blocks) as Array<{ text: string }>).map((block) => block.text));
+    return this.conversations.replyBlocks(sessionId, limit);
   }
 
-  setApiMessage(replyId: string, apiMessageId: string, blocks: Array<{ uuid: string | null; text: string }>): void {
-    this.#db.prepare('UPDATE replies SET apiMessageId = ?, blocks = ? WHERE id = ?').run(apiMessageId, JSON.stringify(blocks), replyId);
+  setApiMessage(replyId: string, apiMessageId: string, blocks: ReplyBlock[]): void {
+    this.conversations.setApiMessage(replyId, apiMessageId, blocks);
   }
 
-  /** A session's sent messages not yet received, oldest first. */
   provisionalMessages(sessionId: string): ConversationMessage[] {
-    return this.#messageRows('SELECT * FROM messages WHERE sessionId = ? AND provisional = 1 AND withdrawn = 0 ORDER BY ord', sessionId);
+    return this.conversations.provisionalMessages(sessionId);
   }
 
-  /** Moves a message or reply after every item before it, because its transcript line was just read (`inTranscript`). */
   placeLast(id: string): void {
-    const ord = this.#nextOrd();
-
-    this.#db.prepare('UPDATE messages SET ord = ? WHERE id = ?').run(ord, id);
-    this.#db.prepare('UPDATE replies SET ord = ? WHERE id = ?').run(ord, id);
-    this.#changedItem(id);
+    this.conversations.placeLast(id);
   }
 
-  /** The message a `send` command with this `opId` added to the session. */
   messageByOpId(sessionId: string, opId: string): ConversationMessage | null {
-    return this.#messageRows('SELECT * FROM messages WHERE sessionId = ? AND opId = ? ORDER BY ord LIMIT 1', sessionId, opId)[0] ?? null;
+    return this.conversations.messageByOpId(sessionId, opId);
   }
 
-  /** A session's typed messages that may still reach its transcript, oldest first: pasted, not `not-sent`, and not yet matched to an entry. */
   typedAwaitingTranscript(sessionId: string): ConversationMessage[] {
-    return this.#messageRows("SELECT * FROM messages WHERE sessionId = ? AND origin IN ('typed', 'voice') AND transcriptUuid IS NULL AND pastedAt IS NOT NULL AND delivery <> 'not-sent' ORDER BY at, ord", sessionId);
+    return this.conversations.typedAwaitingTranscript(sessionId);
   }
 
-  /** Typed messages a stopped hub left `open`, which the hub settles from the transcript and the screen. */
   openMessages(): ConversationMessage[] {
-    return this.#messageRows("SELECT * FROM messages WHERE delivery IN ('open', 'uncertain') ORDER BY ord");
+    return this.conversations.openMessages();
   }
 
-  /** Adds a reply to a session's conversation, outside the activity log, keeping the newest `CONVERSATION_RETENTION` items. */
   addReply(reply: Omit<ConversationReply, 'ord' | 'seenAt'>): void {
-    this.#db
-      .prepare('INSERT INTO replies (ord, id, sessionId, workItemId, at, kind, answers, opening, source, replaces, rewrittenBy, withdrawn, transcriptUuid, primaryResponse) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(this.#nextOrd(), reply.id, reply.sessionId, reply.workItemId, reply.at, reply.kind, reply.answers, reply.opening, reply.source, reply.replaces, reply.rewrittenBy, reply.withdrawn ? 1 : 0, reply.transcriptUuid, reply.primaryResponse ?? null);
-    this.#changed(reply.sessionId);
-    this.#prune(reply.sessionId);
+    this.conversations.addReply(reply);
   }
 
   updateReply(id: string, patch: Partial<Omit<ConversationReply, 'id' | 'sessionId' | 'workItemId' | 'ord'>>): void {
-    const entries = Object.entries(patch).filter(([, value]) => value !== undefined);
-
-    if (entries.length > 0) {
-      this.#db
-        .prepare(`UPDATE replies SET ${entries.map(([key]) => `${key} = ?`).join(', ')} WHERE id = ?`)
-        .run(...entries.map(([key, value]) => (key === 'withdrawn' ? (value ? 1 : 0) : (value as SQLInputValue))), id);
-      this.#changedItem(id);
-    }
+    this.conversations.updateReply(id, patch);
   }
 
-  /** The newest message of a session that Claude received, which a reply read after a restart answers. */
   latestMessageId(sessionId: string): string | null {
-    return (this.#db.prepare('SELECT id FROM messages WHERE sessionId = ? AND provisional = 0 AND withdrawn = 0 ORDER BY ord DESC LIMIT 1').get(sessionId) as { id: string } | undefined)?.id ?? null;
+    return this.conversations.latestMessageId(sessionId);
   }
 
-  /** The text of a session's first message that was not withdrawn, the operator's or the prompt it started with, or null before it has one. */
-  firstMessageText(sessionId: string): string | null {
-    return (this.#db.prepare('SELECT text FROM messages WHERE sessionId = ? AND withdrawn = 0 ORDER BY ord LIMIT 1').get(sessionId) as { text: string } | undefined)?.text ?? null;
-  }
-
-  /** Whether a transcript entry is already in the session's conversation. */
   hasTranscriptEntry(sessionId: string, uuid: string): boolean {
-    return this.#db.prepare('SELECT 1 FROM messages WHERE sessionId = :id AND transcriptUuid = :uuid UNION ALL SELECT 1 FROM replies WHERE sessionId = :id AND transcriptUuid = :uuid').get({ id: sessionId, uuid }) !== undefined;
+    return this.conversations.hasTranscriptEntry(sessionId, uuid);
   }
 
   reply(id: string): ConversationReply | null {
-    return this.#replyRows('SELECT * FROM replies WHERE id = ?', id)[0] ?? null;
+    return this.conversations.reply(id);
   }
 
-  /** A session's newest replies, newest first; with `before`, only those before that reply in the conversation's order. */
   latestReplies(sessionId: string, limit: number, before?: string): ConversationReply[] {
-    const cursor = before === undefined ? null : (this.#db.prepare(`SELECT ${REPLY_PLACE} AS place, ord FROM replies WHERE id = ?`).get(before) as { place: number; ord: number } | undefined);
-
-    if (cursor === undefined) {
-      return [];
-    }
-
-    const older = cursor === null ? '' : `AND (${REPLY_PLACE} < :place OR (${REPLY_PLACE} = :place AND ord < :ord))`;
-
-    return this.#replyRows(`SELECT * FROM replies WHERE sessionId = :id ${older} ORDER BY ${REPLY_PLACE} DESC, ord DESC LIMIT :limit`, { id: sessionId, limit, ...(cursor === null ? {} : cursor) });
+    return this.conversations.latestReplies(sessionId, limit, before);
   }
 
-  /**
-   * A session's messages and replies in order (`inTranscript`), at most `limit` of the newest before the item `before`, and whether there are
-   * older ones.
-   */
-  conversation(sessionId: string, before: string | null, limit: number, withdrawn = true): { items: Array<({ type: 'message' } & ConversationMessage) | ({ type: 'reply' } & ConversationReply)>; more: boolean } {
-    // The cursor is the oldest item the reader has, by its place.
-    const found =
-      before === null
-        ? null
-        : (this.#db.prepare(`SELECT ${MESSAGE_PLACE} AS place, ord FROM messages WHERE id = :item AND sessionId = :id UNION ALL SELECT ${REPLY_PLACE} AS place, ord FROM replies WHERE id = :item AND sessionId = :id`).get({ item: before, id: sessionId }) as
-            | { place: number; ord: number }
-            | undefined);
-
-    // A cursor of another session, or one retention deleted, has nothing before it.
-    if (found === undefined) {
-      return { items: [], more: false };
-    }
-
-    const cursor = found ?? { place: 2, ord: Number.MAX_SAFE_INTEGER };
-    // A view leaves withdrawn items out before the limit, so a page of them never stops it paging back.
-    const shown = withdrawn ? '' : 'AND withdrawn = 0';
-    const older = (place: string) => `sessionId = :id ${shown} AND (${place} < :place OR (${place} = :place AND ord < :ord)) ORDER BY ${place} DESC, ord DESC LIMIT :limit`;
-    const bind = { id: sessionId, place: cursor.place, ord: cursor.ord, limit: limit + 1 };
-    const messages = this.#messageRows(`SELECT * FROM messages WHERE ${older(MESSAGE_PLACE)}`, bind);
-    const replies = this.#replyRows(`SELECT * FROM replies WHERE ${older(REPLY_PLACE)}`, bind);
-    const place = (item: ({ type: 'message'; provisional: boolean } | { type: 'reply'; source: string }) & { withdrawn: boolean }) =>
-      item.withdrawn ? 0 : item.type === 'message' ? (item.provisional ? 1 : 0) : item.source === 'screen' ? 1 : 0;
-    const merged = [...messages.map((message) => ({ type: 'message' as const, ...message })), ...replies.map((reply) => ({ type: 'reply' as const, ...reply }))].sort(
-      (a, b) => place(b) - place(a) || b.ord - a.ord,
-    );
-
-    return { items: merged.slice(0, limit).reverse(), more: merged.length > limit };
+  conversation(sessionId: string, before: string | null, limit: number, withdrawn = true): { items: ConversationItem[]; more: boolean } {
+    return this.conversations.conversation(sessionId, before, limit, withdrawn);
   }
 
   checkpoint(sessionId: string): TranscriptCheckpoint | null {
-    return (this.#db.prepare('SELECT * FROM checkpoints WHERE sessionId = ?').get(sessionId) as TranscriptCheckpoint | undefined) ?? null;
+    return this.conversations.checkpoint(sessionId);
   }
 
   setCheckpoint(checkpoint: TranscriptCheckpoint): void {
-    this.#db
-      .prepare('INSERT INTO checkpoints (sessionId, transcript, offset, lastUuid, lastAt) VALUES (?, ?, ?, ?, ?) ON CONFLICT (sessionId) DO UPDATE SET transcript = excluded.transcript, offset = excluded.offset, lastUuid = excluded.lastUuid, lastAt = excluded.lastAt')
-      .run(checkpoint.sessionId, checkpoint.transcript, checkpoint.offset, checkpoint.lastUuid, checkpoint.lastAt);
+    this.conversations.setCheckpoint(checkpoint);
   }
 
-  /**
-   * Adds a state, or updates the one with its ID in place, keeping its place; keeps the newest `CONVERSATION_RETENTION` states of the session.
-   * Only a body marks a state unread (architecture.md § Unread): a new state whose body is not null and differs from the session's latest body,
-   * or an update that changes its body to another one; any other new state is stored seen, and an update keeps its `seenAt`. A state stored
-   * while its session is not in a turn, or written more than `TURN_SLACK_MS` before the session's current turn began, is turn-ended: its turn
-   * cannot be established, so it never reads as current. An update keeps `turnEnded`.
-   */
   setState(state: Omit<ConversationState, 'seenAt' | 'turnEnded'>): void {
-    const stored = this.state(state.id);
-
-    if (stored !== null) {
-      const unread = state.body !== null && state.body !== stored.body;
-
-      this.#db
-        .prepare('UPDATE states SET at = ?, headline = ?, body = ?, seenAt = ? WHERE id = ?')
-        .run(state.at, state.headline, state.body, unread ? null : stored.seenAt, state.id);
-      return;
-    }
-
-    const session = state.sessionId === null ? null : this.sessions.session(state.sessionId);
-    // The body the operator last had to read: a headline-only state between keeps it.
-    const previous = state.sessionId === null ? null : (this.#db.prepare('SELECT body FROM states WHERE sessionId = ? AND body IS NOT NULL ORDER BY seq DESC LIMIT 1').get(state.sessionId) as { body: string } | undefined);
-    const unread = state.body !== null && state.body !== (previous?.body ?? null);
-    const inTurn = session !== null && TURN_STATES.includes(session.state) && state.at >= (session.turnAt ?? -Infinity) - TURN_SLACK_MS;
-
-    this.#db
-      .prepare('INSERT INTO states (id, sessionId, workItemId, replyId, at, headline, body, turnEnded, seenAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(state.id, state.sessionId, state.workItemId, state.replyId, state.at, state.headline, state.body, inTurn ? 0 : 1, unread ? null : state.at);
-
-    if (state.sessionId !== null) {
-      this.#db
-        .prepare('DELETE FROM states WHERE sessionId = :id AND seq < (SELECT MIN(seq) FROM (SELECT seq FROM states WHERE sessionId = :id ORDER BY seq DESC LIMIT :keep))')
-        .run({ id: state.sessionId, keep: CONVERSATION_RETENTION });
-    }
+    this.conversations.setState(state);
   }
 
   state(id: string): ConversationState | null {
-    return this.#stateRows('SELECT * FROM states WHERE id = ?', id)[0] ?? null;
+    return this.conversations.state(id);
   }
 
-  /** A session's newest state; null before its first. */
   latestState(sessionId: string): ConversationState | null {
-    return this.#stateRows('SELECT * FROM states WHERE sessionId = ? ORDER BY seq DESC LIMIT 1', sessionId)[0] ?? null;
+    return this.conversations.latestState(sessionId);
   }
 
-  /** A work item's newest state, from any of its sessions or the migration; null with none. */
   workItemState(workItemId: number): ConversationState | null {
-    return this.#stateRows('SELECT * FROM states WHERE workItemId = ? ORDER BY seq DESC LIMIT 1', workItemId)[0] ?? null;
+    return this.conversations.workItemState(workItemId);
   }
 
-  /**
-   * A session's states, newest first, at most `limit` of those before the state `before` (its ID, or null for the newest), and whether there are
-   * older ones; a state that is gone, or another session's, has none before it.
-   */
   states(sessionId: string, before: string | null, limit: number): { states: ConversationState[]; more: boolean } {
-    const cursor = before === null ? Number.MAX_SAFE_INTEGER : (this.#db.prepare('SELECT seq FROM states WHERE id = ? AND sessionId = ?').get(before, sessionId) as { seq: number } | undefined)?.seq;
-
-    if (cursor === undefined) {
-      return { states: [], more: false };
-    }
-
-    const rows = this.#stateRows('SELECT * FROM states WHERE sessionId = ? AND seq < ? ORDER BY seq DESC LIMIT ?', sessionId, cursor, limit + 1);
-
-    return { states: rows.slice(0, limit), more: rows.length > limit };
+    return this.conversations.states(sessionId, before, limit);
   }
 
-  /**
-   * How many items of a session are unread (architecture.md § Unread): its replies that `countsUnread` and that were not seen, and its latest
-   * state when it was not seen.
-   */
   unreadCount(sessionId: string): number {
-    const row = this.#db
-      .prepare(
-        `SELECT (SELECT COUNT(*) FROM replies WHERE sessionId = :id AND ${UNREAD_REPLY}) + COALESCE((SELECT seenAt IS NULL FROM states WHERE sessionId = :id ORDER BY seq DESC LIMIT 1), 0) AS unread`,
-      )
-      .get({ id: sessionId }) as { unread: number };
-
-    return row.unread;
+    return this.conversations.unreadCount(sessionId);
   }
 
-  /**
-   * Marks a session's replies and states seen at `at`, each on its own; one already seen keeps its time. Returns the IDs it marked, or null, marking
-   * nothing, when an ID is not a reply or state of the session.
-   */
   markSeen(sessionId: string, ids: readonly string[], at: number): { replies: string[]; states: string[] } | null {
-    const wanted = [...new Set(ids)];
-    const known = (table: 'replies' | 'states'): Array<{ id: string; seenAt: number | null }> =>
-      wanted.length === 0 ? [] : (this.#db.prepare(`SELECT id, seenAt FROM ${table} WHERE sessionId = ? AND id IN (${wanted.map(() => '?').join(', ')})`).all(sessionId, ...wanted) as Array<{ id: string; seenAt: number | null }>);
-    const replies = known('replies');
-    const states = known('states');
-
-    if (replies.length + states.length !== wanted.length) {
-      return null;
-    }
-
-    const marked = { replies: replies.filter((one) => one.seenAt === null).map((one) => one.id), states: states.filter((one) => one.seenAt === null).map((one) => one.id) };
-
-    for (const [table, list] of [['replies', marked.replies], ['states', marked.states]] as const) {
-      for (const id of list) {
-        this.#db.prepare(`UPDATE ${table} SET seenAt = ? WHERE id = ? AND seenAt IS NULL`).run(at, id);
-      }
-    }
-
-    return marked;
+    return this.conversations.markSeen(sessionId, ids, at);
   }
 
-  #stateRows(sql: string, ...params: SQLInputValue[]): ConversationState[] {
-    return (this.#db.prepare(sql).all(...params) as unknown as Array<Omit<ConversationState, 'turnEnded'> & { seq: number; turnEnded: number }>).map(({ seq: _seq, turnEnded, ...state }) => ({ ...state, turnEnded: turnEnded === 1 }));
-  }
-
-  /** A work item's external artifacts (architecture.md § Artifacts), in the order they were first named. */
   externalArtifacts(workItemId: number): ExternalArtifact[] {
-    return this.#db.prepare('SELECT id, path, title, kind, at FROM externalArtifacts WHERE workItemId = ? ORDER BY id').all(workItemId) as unknown as ExternalArtifact[];
+    return this.conversations.externalArtifacts(workItemId);
   }
 
-  /**
-   * Keeps a file an artifact tag named for a work item, by its real path: once, with its first ID and time, and the title and kind of the latest
-   * tag. Whether that changed what was kept.
-   */
   addExternalArtifact(workItemId: number, path: string, title: string | null, kind: string | null, at: number): boolean {
-    const before = this.#db.prepare('SELECT title, kind FROM externalArtifacts WHERE workItemId = ? AND path = ?').get(workItemId, path) as { title: string | null; kind: string | null } | undefined;
-
-    if (before !== undefined && before.title === title && before.kind === kind) {
-      return false;
-    }
-
-    this.#db
-      .prepare('INSERT INTO externalArtifacts (workItemId, path, title, kind, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (workItemId, path) DO UPDATE SET title = excluded.title, kind = excluded.kind')
-      .run(workItemId, path, title, kind, at);
-    return true;
+    return this.conversations.addExternalArtifact(workItemId, path, title, kind, at);
   }
 
   // The session methods below pass through to `sessions`, kept for the tests written against the store until nothing calls them.
@@ -1794,69 +1533,7 @@ export class Store {
     return this.work.commentsFor(workItemId);
   }
 
-  #replyRows(sql: string, ...params: Array<SQLInputValue | Record<string, SQLInputValue>>): ConversationReply[] {
-    return (this.#db.prepare(sql).all(...(params as SQLInputValue[])) as unknown as Array<Omit<ConversationReply, 'withdrawn'> & { seq: number; withdrawn: number | boolean; apiMessageId?: unknown; blocks?: unknown }>).map(({ seq: _seq, apiMessageId: _api, blocks: _blocks, ...reply }) => ({
-      ...reply,
-      withdrawn: reply.withdrawn === 1 || reply.withdrawn === true,
-    }));
-  }
-
-  #messageRows(sql: string, ...params: Array<SQLInputValue | Record<string, SQLInputValue>>): ConversationMessage[] {
-    return (this.#db.prepare(sql).all(...(params as SQLInputValue[])) as unknown as Array<
-        Omit<ConversationMessage, 'provisional' | 'withdrawn' | 'answers'> & {
-          seq: number;
-          provisional: number;
-          withdrawn: number;
-          answers: string | null;
-        }
-      >).map(({ seq: _seq, answers, ...message }) => ({
-      ...message,
-      // Left out for a message stored without them, which is read by its text.
-      ...(answers === null ? {} : { answers: JSON.parse(answers) as MessageAnswer[] }),
-      provisional: message.provisional === 1,
-      withdrawn: message.withdrawn === 1,
-    }));
-  }
-
-  #nextOrd(): number {
-    const row = this.#db.prepare('SELECT MAX(COALESCE((SELECT MAX(ord) FROM messages), 0), COALESCE((SELECT MAX(ord) FROM replies), 0)) AS ord').get() as { ord: number };
-
-    return row.ord + 1;
-  }
-
-  /** Deletes a session's items beyond the newest `CONVERSATION_RETENTION`, counting messages and replies together. */
-  #prune(sessionId: string): void {
-    // The oldest item kept; everything before it, by place, goes.
-    const kept = this.#db
-      .prepare(
-        `SELECT place, ord FROM (SELECT ${MESSAGE_PLACE} AS place, ord FROM messages WHERE sessionId = :id UNION ALL SELECT ${REPLY_PLACE} AS place, ord FROM replies WHERE sessionId = :id) ORDER BY place DESC, ord DESC LIMIT 1 OFFSET :offset`,
-      )
-      .get({ id: sessionId, offset: CONVERSATION_RETENTION - 1 }) as { place: number; ord: number } | undefined;
-
-    if (kept !== undefined) {
-      const bind = { id: sessionId, place: kept.place, ord: kept.ord };
-      const older = (place: string): string => `sessionId = :id AND (${place} < :place OR (${place} = :place AND ord < :ord))`;
-
-      if (this.beforePrune !== null) {
-        const items = [
-          ...this.#messageRows(`SELECT * FROM messages WHERE ${older(MESSAGE_PLACE)}`, bind).map((message) => ({ type: 'message' as const, ...message })),
-          ...this.#replyRows(`SELECT * FROM replies WHERE ${older(REPLY_PLACE)}`, bind).map((reply) => ({ type: 'reply' as const, ...reply })),
-        ];
-        const place = (item: (typeof items)[number]): number => (item.withdrawn ? 0 : item.type === 'message' ? (item.provisional ? 1 : 0) : item.source === 'screen' ? 1 : 0);
-
-        if (items.length > 0) {
-          this.beforePrune(sessionId, items.sort((a, b) => place(a) - place(b) || a.ord - b.ord));
-        }
-      }
-
-      this.#changed(sessionId);
-
-      for (const [table, place] of [['messages', MESSAGE_PLACE], ['replies', REPLY_PLACE]] as const) {
-        this.#db.prepare(`DELETE FROM ${table} WHERE sessionId = :id AND (${place} < :place OR (${place} = :place AND ord < :ord))`).run({ id: sessionId, place: kept.place, ord: kept.ord });
-      }
-    }
-  }
-
+  /** The ticket's rows and its activity log; null for an unknown ticket. */
   ticketHistory(ticketId: number): TicketHistory | null {
     const ticket = this.work.ticket(ticketId);
 
@@ -1873,7 +1550,7 @@ export class Store {
       triages: triages.filter((triage) => triage.workItemId === item.id),
       pastes: this.work.pastesFor(item.id),
       // The states the store keeps, oldest first (architecture.md § States).
-      states: this.#stateRows('SELECT * FROM states WHERE workItemId = ? ORDER BY seq', item.id),
+      states: this.conversations.workItemStates(item.id),
     }));
     const changes = new Map<number, HistoryChange[]>();
 
