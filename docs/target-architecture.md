@@ -1,8 +1,6 @@
 # Switchboard target architecture
 
-Status: proposal, not adopted. This document describes the architecture a from-scratch rebuild of Switchboard should have. The rebuild keeps every behavior in [prd.md](prd.md) and the web page's exact appearance, and replaces the structure [architecture.md](architecture.md) describes. It was designed without weighing migration cost. Switchboard reaches it by migrating in small steps; this document is the guide for those steps, and a step that finds a simpler or better shape amends it. A tenet in §1 can be amended too, with the reason recorded; the behavior in prd.md and tenets 3 and 4 are fixed.
-
-It targets the feature set of `main` at `831fa151` (one hub per machine), reviewed on 2026-11-30: the whole codebase was read twice, once for modularity and once, without review guidance, for code quality, and the contracts and largest modules were read again to write this. The extension-point rules of the `environments` branch's architecture.md are adopted where they fit; that branch's environments, coordinator and copied logs are out of scope.
+This document describes the eventual architecture of Switchboard. The rebuild keeps every behavior in [prd.md](prd.md) and the web page's exact appearance, and replaces the structure [architecture.md](architecture.md) describes. Switchboard reaches it by migrating in small steps; this document is the guide for those steps, and a step that finds a simpler or better shape amends it. A tenet in §1 can be amended too, with the reason recorded; the behavior in prd.md.
 
 ## 1. Tenets
 
