@@ -106,7 +106,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     let reads = 0;
     let release = () => {};
     const adapter = { supports: () => false, poll: () => (reads++, new Promise<void>((done) => (release = done))), readEnded: () => undefined, close: () => undefined } as unknown as ConversationAdapter;
-    const { service } = setupSend(new FakeHeld(), undefined, { adapters: () => [adapter] });
+    const { service } = setupSend(new FakeHeld(), { adapters: () => [adapter] });
     const read = service.poll();
     let stopped = false;
     const stop = service.stop().then(() => {
