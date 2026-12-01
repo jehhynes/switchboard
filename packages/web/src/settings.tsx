@@ -593,17 +593,27 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     return true;
   };
 
-  /** Saves the draft when it differs from the file; a Save during another waits for it. True when the file holds the draft. */
+  /** Saves the draft when it differs from the file; a Save during another saves the draft as it is once that one succeeds, and stops on its refusal. True when the file holds the draft. */
   const save = async (): Promise<boolean> => {
-    if (saving !== null) {
-      await saving;
-      return state !== null && !state.dirty;
+    const current = state;
+    // Neither an edit made while the save ran nor a draft a changed config folder discarded is in the file.
+    const holdsDraft = (): boolean => current !== null && state === current && !current.dirty;
+
+    while (saving !== null) {
+      // The bar shows the refusal; the same draft would be refused again.
+      if (!(await saving)) {
+        return false;
+      }
+    }
+
+    if (state !== current) {
+      return false;
     }
 
     saving = saveDraft();
 
     try {
-      return await saving;
+      return (await saving) && holdsDraft();
     } finally {
       saving = null;
     }
@@ -627,7 +637,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
   let askedFrom: HTMLElement | null = null;
 
   const requestClose = (): void => {
-    if (state?.dirty === true) {
+    // A save in flight can write an edit the draft no longer holds, such as a field changed back meanwhile.
+    if (state?.dirty === true || saving !== null) {
       askedFrom = document.activeElement instanceof HTMLElement && host.contains(document.activeElement) ? document.activeElement : host.querySelector<HTMLElement>('.settings-close');
       view.ask = { kind: 'close' };
       draw();
@@ -724,10 +735,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     addSource,
     editName,
     save: async () => {
-      const ok = await save();
-
       // A change made while the save ran stays open as unsaved.
-      if (ok && state !== null && !state.dirty && view.open) {
+      if ((await save()) && view.open) {
         closeNow();
       }
     },
@@ -773,7 +782,8 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
       }
 
       if (choice === 'save') {
-        if (await save()) {
+        // A change made while the save ran stays open as unsaved.
+        if ((await save()) && view.open) {
           closeNow();
         }
 

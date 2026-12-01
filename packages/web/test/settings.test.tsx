@@ -557,6 +557,127 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     expect(pane.isOpen()).toBe(false);
   });
 
+  it.each([
+    ['Save in the close question', () => {
+      host.querySelector<HTMLButtonElement>('.settings-close')!.click();
+      host.querySelector<HTMLButtonElement>('.settings-ask .sheet-button.primary')!.click();
+    }],
+    ['Save in the bar', () => buttonIn('.settings-bar', 'Save').click()],
+  ])('stays open with an edit made while Save closes it, from %s', async (_, saveAndClose) => {
+    const { pane, closed } = await opened();
+    let release: (answer: Answer) => void = () => {};
+
+    answers['page-settings-save'] = (body) => {
+      answers['page-settings-read'] = { status: 200, body: config(body['value'], { settings: { path: 'C:/home/.switchboard/settings.json', version: 'v2', value: body['value'], error: null } }) };
+      return new Promise<Answer>((resolve) => (release = resolve)) as never;
+    };
+    type('sessions.model', 'opus');
+    saveAndClose();
+    await settle(CHECK_DELAY_MS);
+    expect(named('page-settings-save')).toHaveLength(1);
+
+    type('sessions.model', 'sonnet');
+    release({ status: 200, body: { saved: true, version: 'v2' } });
+    await settle();
+    expect(named('page-settings-save')[0]!.body['value']).toEqual({ sessions: { installHooks: false, model: 'opus' } });
+    expect(pane.isOpen()).toBe(true);
+    expect(closed).not.toHaveBeenCalled();
+    expect(pane.state()?.draft).toEqual({ sessions: { installHooks: false, model: 'sonnet' } });
+    expect(host.querySelector('.settings-status')?.textContent).toBe('Unsaved changes');
+
+    // Closing again still asks, and its Save writes the edit and closes.
+    host.querySelector<HTMLButtonElement>('.settings-close')!.click();
+    host.querySelector<HTMLButtonElement>('.settings-ask .sheet-button.primary')!.click();
+    await settle(CHECK_DELAY_MS);
+    expect(named('page-settings-save').at(-1)!.body).toMatchObject({ value: { sessions: { installHooks: false, model: 'sonnet' } }, version: 'v2' });
+    release({ status: 200, body: { saved: true, version: 'v3' } });
+    await settle();
+    expect(pane.isOpen()).toBe(false);
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks on Close while a save runs, even when an edit reverted the draft, and Save then writes that draft', async () => {
+    const { pane, closed } = await opened();
+    const releases: Array<(answer: Answer) => void> = [];
+
+    answers['page-settings-save'] = (body) => {
+      answers['page-settings-read'] = { status: 200, body: config(body['value'], { settings: { path: 'C:/home/.switchboard/settings.json', version: `v${releases.length + 2}`, value: body['value'], error: null } }) };
+      return new Promise<Answer>((resolve) => releases.push(resolve)) as never;
+    };
+    type('sessions.model', 'opus');
+    buttonIn('.settings-bar', 'Save').click();
+    await settle(CHECK_DELAY_MS);
+    expect(named('page-settings-save')).toHaveLength(1);
+
+    // Back to the file's value, the draft matches the file, but the save in flight writes opus.
+    type('sessions.model', '');
+    expect(pane.state()?.dirty).toBe(false);
+    host.querySelector<HTMLButtonElement>('.settings-close')!.click();
+    expect(pane.isOpen()).toBe(true);
+    expect(host.querySelector('.settings-ask .sheet-title')?.textContent).toBe('Save changes to settings?');
+
+    host.querySelector<HTMLButtonElement>('.settings-ask .sheet-button.primary')!.click();
+    releases[0]!({ status: 200, body: { saved: true, version: 'v2' } });
+    await settle(CHECK_DELAY_MS);
+    expect(pane.isOpen()).toBe(true);
+    expect(named('page-settings-save').map((one) => one.body['value'])).toEqual([{ sessions: { installHooks: false, model: 'opus' } }, { sessions: { installHooks: false } }]);
+    expect(named('page-settings-save')[1]!.body['version']).toBe('v2');
+    releases[1]!({ status: 200, body: { saved: true, version: 'v3' } });
+    await settle();
+    expect(pane.isOpen()).toBe(false);
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['with a read of the file due', true],
+    ['with no read due', false],
+  ])('stays open with the refusal and sends no second save when the save already running is refused, %s', async (_, readDue) => {
+    const { pane, closed } = await opened();
+    let release: (answer: Answer) => void = () => {};
+    const refusal = 'settings.json changed on disk after the editor read it. Discard your changes and open Settings again to load it.';
+
+    answers['page-settings-save'] = () => new Promise<Answer>((resolve) => (release = resolve)) as never;
+    type('sessions.model', 'opus');
+    buttonIn('.settings-bar', 'Save').click();
+    await settle(CHECK_DELAY_MS);
+    expect(named('page-settings-save')).toHaveLength(1);
+
+    if (readDue) {
+      // A config event while the save runs reads the file once the refusal comes.
+      answers['page-settings-read'] = { status: 200, body: config({ sessions: { installHooks: true } }, { settings: { path: 'p', version: 'v7', value: { sessions: { installHooks: true } }, error: null } }) };
+      await pane.reload();
+    }
+
+    host.querySelector<HTMLButtonElement>('.settings-close')!.click();
+    host.querySelector<HTMLButtonElement>('.settings-ask .sheet-button.primary')!.click();
+    release({ status: 409, body: { errors: [refusal] } });
+    await settle(CHECK_DELAY_MS);
+    expect(named('page-settings-save')).toHaveLength(1);
+    expect(pane.isOpen()).toBe(true);
+    expect(closed).not.toHaveBeenCalled();
+    expect(texts('.settings-bar .settings-error')).toEqual([refusal]);
+    expect(pane.state()?.draft).toEqual({ sessions: { installHooks: false, model: 'opus' } });
+    // Save turns off only once the read shows the file changed on disk.
+    expect(button('Save').disabled).toBe(readDue);
+  });
+
+  it('stays open with the notice when the config folder changes while Save closes Settings', async () => {
+    const { pane, closed } = await opened();
+
+    answers['page-settings-save'] = () => {
+      answers['page-settings-read'] = { status: 200, body: config({}, { configDir: 'D:/other' }) };
+      return { status: 200, body: { saved: true, version: 'v2' } };
+    };
+    type('sessions.model', 'opus');
+    host.querySelector<HTMLButtonElement>('.settings-close')!.click();
+    host.querySelector<HTMLButtonElement>('.settings-ask .sheet-button.primary')!.click();
+    await settle(CHECK_DELAY_MS);
+    expect(named('page-settings-save')).toHaveLength(1);
+    expect(pane.isOpen()).toBe(true);
+    expect(closed).not.toHaveBeenCalled();
+    expect(host.querySelector('.settings-notice')?.textContent).toBe('The config folder changed to D:/other. Unsaved changes were discarded.');
+  });
+
   it('closes on a press on the dimmed backdrop as Close does, asking first over unsaved changes, and not on a press inside the dialog', async () => {
     const { pane } = await opened();
     const backdrop = host.querySelector<HTMLElement>('.settings-backdrop')!;
