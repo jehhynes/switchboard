@@ -17,7 +17,7 @@ export function homeRepo(source: SourceSettings | undefined): string {
 }
 
 /** A ticket's repository: its own, or its source's home repository when it records none. */
-export function repoOf(settings: Settings, ticket: Pick<Ticket, 'source' | 'repo'>): string {
+export function repoOf(settings: Pick<Settings, 'sources'>, ticket: Pick<Ticket, 'source' | 'repo'>): string {
   return ticket.repo || homeRepo(settings.sources[ticket.source]);
 }
 
@@ -40,7 +40,7 @@ export type RootResult = { root: string } | { error: string };
  * repository only. `stored` lists the repositories with tickets in each source: two repositories, in any sources, that resolve to one root
  * are refused, so neither runs in the other's clone.
  */
-export function ticketRoot(settings: Settings, ticket: Pick<Ticket, 'source' | 'repo' | 'repoRoot'>, stored: Readonly<Record<string, readonly string[]>> = {}): RootResult {
+export function ticketRoot(settings: Pick<Settings, 'sources'>, ticket: Pick<Ticket, 'source' | 'repo' | 'repoRoot'>, stored: Readonly<Record<string, readonly string[]>> = {}): RootResult {
   if (ticket.repoRoot !== '') {
     return { root: ticket.repoRoot };
   }

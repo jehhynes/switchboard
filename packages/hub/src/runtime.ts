@@ -8,15 +8,14 @@ import { basename, dirname, join } from 'node:path';
 import { claudeProvider, ClaudeRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, HOOKS_REQUIRED, markerPass, pruneMarkers, readRoster, readTranscriptLaunch, readTranscriptLimit } from '@switchboard/claude';
 import { codexProvider, CodexRunner, AppServer, AppServerRunner } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
-import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, PolledTicket, Provider, PullRequestStatus, WorkItemStatus, Session, SessionRunner, Source, StartResult, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
+import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, Provider, Session, SessionRunner, Source, StartResult, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
 import { CONTINUE_TEXT, givesUp, keptFields, waitsOnLimit } from '@switchboard/core';
 import type { ProviderKind, Registry, ReportReaders, ReportTool } from '@switchboard/core';
-import { activeSession, ADHOC_SOURCE, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, PROVIDERS, recordRefusal, homeRepo, registry, repoOf, resumesHeld, sessionName, ticketRoot, sessionContract, switchboardHome, triageModel } from '@switchboard/core';
+import { activeSession, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, PROVIDERS, recordRefusal, registry, resumesHeld, sessionName, sessionContract, switchboardHome, triageModel } from '@switchboard/core';
 import { ignorePaused } from './activity.js';
 import type { Activity } from './activity.js';
-import { noKind } from './config.js';
 import type { Config } from './config.js';
-import { listWorktrees, reportedWorktree } from './git.js';
+import { reportedWorktree } from './git.js';
 import type { Git } from './git.js';
 import { HolderError, Viewer, recordPath } from '@switchboard/holder';
 import { conversationRules, NotWritten, transcriptEnd } from '@switchboard/conversation';
@@ -30,15 +29,12 @@ import { CodexTerminals } from './codexTerminal.js';
 import type { HolderLinkDeps } from './holder.js';
 import { buildSnapshot } from './snapshot.js';
 import type { Snapshot, SnapshotInputs } from './snapshot.js';
+import { REPORT_CHECK_MS, SourcesService } from './sources/service.js';
 
 export { buildSnapshot, repoKeysOf } from './snapshot.js';
 export type { PoolView, Snapshot, SnapshotInputs, WorkItemView } from './snapshot.js';
 
-/** How often a window coming to the front reads its pull requests again at most (PRD R92). */
-export const PULL_REQUESTS_FOCUS_MS = 30_000;
-
-/** The work item statuses that are not done. */
-const OPEN_STATUSES: WorkItemStatus[] = ['triaging', 'unstarted', 'queued', 'setup', 'running', 'awaiting-approval', 'finished', 'blocked', 'failed'];
+export { POLL_FAILURES_SHOWN, PULL_REQUESTS_FOCUS_MS, REPORT_CHECK_MS } from './sources/service.js';
 
 export const ROSTER_MS = 30_000;
 export const MARKER_MS = 5_000;
@@ -50,12 +46,6 @@ export const MARKER_WATCH_RETRY_MS = 1_000;
 export const WAKE_MS = 60_000;
 /** How often the hub deletes the activity markers of sessions it does not know, besides at start. */
 export const MARKER_PRUNE_MS = 24 * 60 * 60 * 1000;
-/** The roster, marker, wake and marker prune timers `start` sets before the poll timers. */
-const FIXED_TIMERS = 4;
-/** How many failed polls in a row show a source's error (architecture.md § Web page, List header). */
-export const POLL_FAILURES_SHOWN = 2;
-/** How long a done or link report waits for the source read that checks it (PRD R10, R52). */
-export const REPORT_CHECK_MS = 6_000;
 /** When the source is read again after a done report it lists as assigned; GitHub issue search lags an unassignment by seconds (mechanics M34). */
 export const RECHECK_MS = 30_000;
 /** How long `<sessions.nodePath> --version` may take. */
@@ -164,17 +154,9 @@ export class Runtime {
   readonly codexHome: string;
   /** Codex's terminal app held per app-server session for the web page's console (architecture.md § Codex runner). */
   readonly codexTerminals: CodexTerminals;
+  /** The sources the operator turned on, their polls and their reads. */
+  readonly sources: SourcesService;
   private config: Config;
-  private sources = new Map<string, Source>();
-  private sourceErrors: Record<string, string> = {};
-  /** Each source's failed polls in a row; its error shows from `POLL_FAILURES_SHOWN`. */
-  private pollFailures: Record<string, number> = {};
-  /** The issues a source left out because another source owns them (PRD R44), each logged once, as `<source> <url>`. */
-  private readonly ownersLogged = new Set<string>();
-  /** The pull requests of open work items' tickets, by URL, as their sources last read them (PRD R92). */
-  private readonly pullRequests = new Map<string, PullRequestStatus>();
-  /** When a window's focus last asked for the pull requests again. */
-  private pullRequestsAskedAt = Number.NEGATIVE_INFINITY;
   /** Each runner's hook error from its last install. */
   private hookErrors: Record<BuiltInProvider, string | null> = { claude: null, codex: null };
   /** Why `sessions.nodePath` cannot run, which the hooks and session reports need; shown with the hook errors. */
@@ -186,7 +168,7 @@ export class Runtime {
   private listeners = new Set<() => void>();
   /** Reads the conversation of sessions whose turn may be ending, so the flow sees a question card written just before the turn ended. */
   private conversation: ConversationReader = { read: () => {}, catchUp: () => null };
-  /** The roster, marker, wake and marker prune timers, then one poll timer per source; `restartPolls` replaces the poll timers. */
+  /** The roster, marker, wake and marker prune timers. */
   private timers: NodeJS.Timeout[] = [];
   /** Set by `stop`, so a pending recheck does not read a source after the store closes. */
   private stopped = false;
@@ -208,8 +190,6 @@ export class Runtime {
   private rosterRead: Promise<void> | null = null;
   /** A read was asked for while one ran, so it runs again once that read finishes. */
   private rosterAgain = false;
-  /** The read in flight per source; reads run one at a time, so their results apply in order. */
-  private reads = new Map<string, Promise<void>>();
   /** Sessions a stopped hub left starting that a runner could not settle yet. */
   private unreconciled = new Set<string>();
   private reconcileMessages = new Map<string, string>();
@@ -336,7 +316,18 @@ export class Runtime {
           },
         }),
     };
-    this.buildSources();
+    this.sources = new SourcesService({
+      config: () => this.config,
+      store: deps.store,
+      makeSource: deps.makeSource,
+      git: deps.git,
+      activity: deps.activity,
+      send: (event) => this.send(event),
+      changed: () => this.changed(),
+      now: deps.now,
+      sleep: deps.sleep,
+      log: deps.log,
+    });
   }
 
   get home(): string {
@@ -589,8 +580,7 @@ export class Runtime {
       this.track('hooks are being installed', () => this.clearHookErrors());
     }
 
-    this.buildSources();
-    this.restartPolls();
+    this.sources.reload();
     this.wake();
   }
 
@@ -645,25 +635,18 @@ export class Runtime {
 
   /** Turns a configured source on or off and starts or stops its polls; returns why it could not, or null. */
   setSourceEnabled(name: string, enabled: boolean): string | null {
-    if (this.config.settings.sources[name] === undefined || name === ADHOC_SOURCE) {
-      return `settings.json has no source named ${name}.`;
+    const refused = this.sources.setEnabled(name, enabled);
+
+    if (refused === null) {
+      this.wake();
     }
 
-    this.deps.store.setSourceEnabled(name, enabled);
-    this.reload(this.config);
-    return null;
+    return refused;
   }
 
   /** Polls every source that is on now and restarts its poll interval, for More Actions' Refresh sources; returns why it could not, or null. */
   pollNow(): string | null {
-    if (this.sources.size === 0) {
-      const errors = Object.entries(this.sourceErrors).map(([name, error]) => `${name}: ${error}`);
-
-      return errors.length > 0 ? errors.join(' ') : 'No source is on. Turn one on in the list header.';
-    }
-
-    this.restartPolls();
-    return null;
+    return this.sources.pollNow();
   }
 
   /** Startup reconciliation (PRD R43): retry abandoned triage and identify interrupted starts. */
@@ -788,12 +771,13 @@ export class Runtime {
     this.timers.push(setInterval(() => void this.readRoster(), ROSTER_MS), setInterval(() => this.readMarkers(), MARKER_MS), setInterval(() => this.wake(), WAKE_MS), setInterval(() => this.pruneMarkers(), this.deps.markerPruneMs ?? MARKER_PRUNE_MS));
     this.pruneMarkers();
     this.watchMarkers();
-    this.restartPolls();
+    this.sources.start();
   }
 
   /** Stops the timers and the marker watch, and has running operations end without acting on what they read. */
   stop(): void {
     this.stopped = true;
+    this.sources.stop();
 
     for (const timer of this.timers.splice(0)) {
       clearInterval(timer);
@@ -885,117 +869,14 @@ export class Runtime {
     return this.deps.store.sessions.activeSessions().length > 0;
   }
 
+  /** Polls the source unless a read of it is in flight. */
   async pollSource(name: string): Promise<void> {
-    const source = this.sources.get(name);
-
-    if (source === undefined || this.reads.has(name)) {
-      return;
-    }
-
-    await this.readAfter(name, source).catch(ignorePaused);
+    await this.sources.poll(name);
   }
 
-  /** Reads the source once any read in flight has finished. */
-  private readAfter(name: string, source: Source): Promise<PolledTicket[] | null> {
-    return this.sourceOperation(name, () => this.read(name, source));
-  }
-
-  private sourceOperation<T>(name: string, operation: () => Promise<T>): Promise<T> {
-    const queued = this.reads.get(name) ?? Promise.resolve();
-    const read = this.deps.activity.run('a source is being read', () => queued.then(operation));
-    const settled: Promise<void> = read.then(
-      () => undefined,
-      () => undefined,
-    );
-
-    this.reads.set(name, settled);
-    void settled.then(() => {
-      if (this.reads.get(name) === settled) {
-        this.reads.delete(name);
-      }
-    });
-
-    return read;
-  }
-
-  /** Polls the source and applies the result; null when the read failed. */
-  private async read(name: string, source: Source): Promise<PolledTicket[] | null> {
-    // A queued read can start after the hub stopped or the source was turned off.
-    if (this.stopped || this.sources.get(name) !== source) {
-      return null;
-    }
-
-    const result = await source.poll(this.deps.store.work.currentTickets(name));
-    const assignments: NonNullable<Extract<FlowEvent, { type: 'poll' }>['assignments']> = [];
-    if (!('error' in result)) {
-      for (const ticket of this.deps.store.work.handledTickets(name)) {
-        const assignment = await this.assignmentRead(source, ticket.url, true);
-        if (assignment === null || 'error' in assignment) {
-          const error = assignment === null ? `The ${name} source cannot read the assignment of ${ticket.ref}.` : assignment.error;
-          if (this.sources.get(name) === source) {
-            this.pollFailed(name, error);
-          }
-          return null;
-        }
-        assignments.push({ ticketId: ticket.id, expectedKey: ticket.handledAssignmentKey!, key: assignment.assignmentKey });
-        const polled = result.tickets.find((entry) => entry.sourceKey === ticket.sourceKey);
-        if (polled !== undefined) polled.assigned = assignment.assigned;
-        else result.tickets.push({ sourceKey: ticket.sourceKey, ref: assignment.ticket.ref, repo: assignment.ticket.repo, title: assignment.ticket.title, url: assignment.ticket.url, sourceId: ticket.sourceId, assigned: assignment.assigned, pool: false, sortAt: ticket.sortAt, enteredAt: null });
-      }
-    }
-
-    // The operator turned the source off while it was read; its result would show an error or tickets of a source that is off.
-    if (this.sources.get(name) !== source) {
-      return null;
-    }
-
-    if ('error' in result) {
-      this.pollFailed(name, result.error);
-      return null;
-    }
-
-    // An issue on two boards belongs to the source that stored it first (PRD R44). Checked after the last await, so another source's poll
-    // cannot store the issue between this check and this poll's event. It is logged once per issue, not shown, since nothing needs doing.
-    result.tickets = result.tickets.filter((entry) => {
-      const owner = entry.url === '' ? null : this.deps.store.work.ticketByUrl(entry.url);
-
-      if (owner !== null && owner.source !== name) {
-        if (!this.ownersLogged.has(`${name} ${entry.url}`)) {
-          this.ownersLogged.add(`${name} ${entry.url}`);
-          this.deps.log(`${name}: ${entry.url} belongs to ${owner.source}, so ${name} leaves it out.`);
-        }
-
-        return false;
-      }
-
-      return true;
-    });
-
-    delete this.sourceErrors[name];
-    delete this.pollFailures[name];
-    this.send({ type: 'poll', source: name, tickets: result.tickets, assignments });
-    await this.findWorktrees(name, source);
-    await this.readPullRequests(name, source);
-
-    return result.tickets;
-  }
-
-  /**
-   * A failed poll: the flow hears of each, and its error shows from the `POLL_FAILURES_SHOWN`th in a row, so a failure the next poll clears
-   * never shows; the first is logged.
-   */
-  private pollFailed(name: string, error: string): void {
-    const failures = (this.pollFailures[name] ?? 0) + 1;
-
-    this.pollFailures[name] = failures;
-
-    if (failures >= POLL_FAILURES_SHOWN) {
-      this.sourceErrors[name] = error;
-    } else {
-      this.deps.log(`${name}: poll failed; shown if the next poll fails too: ${error}`, 'warn');
-    }
-
-    this.send({ type: 'poll-failed', source: name, error });
+  /** A page came to the front: the pull requests are read again, at most every `PULL_REQUESTS_FOCUS_MS` (PRD R92). */
+  refreshPullRequests(): void {
+    this.sources.refreshPullRequests();
   }
 
   /**
@@ -1012,13 +893,12 @@ export class Runtime {
     }
 
     const ticket = store.work.ticket(item.ticketId)!;
-    const source = this.sources.get(ticket.source);
 
-    if (source === undefined) {
+    if (this.sources.source(ticket.source) === undefined) {
       return false;
     }
 
-    const tickets = await Promise.race([this.readAfter(ticket.source, source).catch(() => null), this.deps.sleep(REPORT_CHECK_MS).then(() => 'late' as const)]);
+    const tickets = await Promise.race([this.sources.read(ticket.source).catch(() => null), this.deps.sleep(REPORT_CHECK_MS).then(() => 'late' as const)]);
 
     if (tickets === 'late') {
       this.deps.log(`session ${sessionId}: accepted its done report for ${ticket.ref} without checking ${ticket.source}, which took over ${REPORT_CHECK_MS / 1000} s to answer`, 'warn');
@@ -1051,13 +931,12 @@ export class Runtime {
    */
   private async recheck(sessionId: string, token: string, ticket: Ticket): Promise<void> {
     await this.deps.sleep(RECHECK_MS);
-    const source = this.sources.get(ticket.source);
 
     if (this.stopped) {
       return;
     }
 
-    const read = source === undefined ? Promise.resolve(null) : this.readAfter(ticket.source, source).catch(() => null);
+    const read = this.sources.read(ticket.source).catch(() => null);
     const tickets = await Promise.race([read, this.deps.sleep(REPORT_CHECK_MS).then(() => 'late' as const)]);
 
     if (tickets === 'late') {
@@ -1078,7 +957,7 @@ export class Runtime {
     const store = this.deps.store;
     const session = store.sessions.session(sessionId);
     const ticket = session === null ? null : store.work.ticket(store.work.workItem(session.workItemId)!.ticketId)!;
-    const source = ticket === null ? undefined : this.sources.get(ticket.source);
+    const source = ticket === null ? undefined : this.sources.source(ticket.source);
 
     if (ticket === null || source?.checkLink === undefined) {
       return null;
@@ -1250,11 +1129,7 @@ export class Runtime {
     );
 
     for (const name of names) {
-      const source = this.sources.get(name);
-
-      if (source !== undefined) {
-        await this.findWorktrees(name, source);
-      }
+      await this.sources.findWorktrees(name);
     }
   }
 
@@ -1628,7 +1503,7 @@ export class Runtime {
 
     let found: { source: string; reader: Source; lookup: TicketLookup } | null = null;
 
-    const { sources, refusal } = this.byOwner(url);
+    const { sources, refusal } = this.sources.byOwner(url);
 
     if (refusal !== null) {
       return refuse(refusal);
@@ -1664,7 +1539,7 @@ export class Runtime {
     }
 
     // A source turned off or reconfigured during the lookup may no longer read the repository the ticket came from.
-    if (this.sources.get(found.source) !== found.reader) {
+    if (this.sources.source(found.source) !== found.reader) {
       return refuse(`The ${found.source} source changed during the lookup. Send the report again.`);
     }
 
@@ -1679,28 +1554,20 @@ export class Runtime {
     return { key: `${found.source} ${ticket.sourceKey}`, contract: sessionContract(session.id, this.reportCommand, session.reports, this.ask(session.provider), this.deps.reports) };
   }
 
-  private async assignmentRead(source: Source, url: string, anyBoard = false) {
-    if (source.assignmentAt === undefined) return null;
-    return Promise.race([
-      source.assignmentAt(url, anyBoard).catch((error: unknown) => ({ error: String(error) })),
-      this.deps.sleep(REPORT_CHECK_MS).then(() => ({ error: 'The assignment read timed out. Retry the report or poll.' })),
-    ]);
-  }
-
   async handled(sessionId: string, url: string, releaseKey: string | null, nativeSessionId: string | null = null): Promise<{ assignmentKey: string | null } | { refused: string }> {
     const refuse = (refused: string) => {
       this.refuseReport(sessionId, { kind: 'handled', url, releaseKey }, refused);
       return { refused };
     };
-    const { sources, owner, refusal } = this.byOwner(url);
+    const { sources, owner, refusal } = this.sources.byOwner(url);
     if (refusal !== null) return refuse(refusal);
     for (const [name, source] of sources) {
-      const result = await this.sourceOperation(name, async () => {
+      const result = await this.sources.operation(name, async () => {
         // The owning source reads its ticket on any board, so a registered issue that left the board can still be released.
-        const lookup = await this.assignmentRead(source, url, name === owner);
+        const lookup = await this.sources.assignmentRead(source, url, name === owner);
         if (lookup === null) return null;
         if ('error' in lookup) return refuse(lookup.error);
-        if (this.stopped || this.sources.get(name) !== source) return refuse(`The ${name} source changed during the lookup. Retry the report.`);
+        if (this.stopped || this.sources.source(name) !== source) return refuse(`The ${name} source changed during the lookup. Retry the report.`);
         const retired = nativeSessionId === null ? null : this.retiredCopy(sessionId, nativeSessionId);
         if (retired !== null) return refuse(retired);
         if (releaseKey === null && (!lookup.ticket.open || lookup.assignmentKey === null)) return refuse('Registration requires an open ticket assigned to the operator.');
@@ -1711,21 +1578,6 @@ export class Runtime {
       if (result !== null) return result;
     }
     return refuse(`No enabled source has ${url} on its board.`);
-  }
-
-  /**
-   * The enabled sources, the one that already stores a ticket at `url` first, so an issue on two boards stays with it (PRD R44, R83, R85), or
-   * why none may answer: the owner is configured but off, and another source would store the issue a second time.
-   */
-  private byOwner(url: string): { sources: [string, Source][]; owner: string | undefined; refusal: string | null } {
-    const owner = this.deps.store.work.ticketByUrl(url)?.source;
-    const off = owner !== undefined && this.config.settings.sources[owner] !== undefined && !this.sources.has(owner);
-
-    return {
-      sources: [...this.sources].sort(([a], [b]) => Number(b === owner) - Number(a === owner)),
-      owner,
-      refusal: off ? `${url} belongs to ${owner}, which is off. Turn it on in the header.` : null,
-    };
   }
 
   /** The reads the report tools' checks use. */
@@ -1949,14 +1801,12 @@ export class Runtime {
       settingsError,
       playbookErrors: playbookErrors.map(({ name, error }) => ({ name, error })),
       enabled: [...this.enabledSources()],
-      sources: [...this.sources.keys()],
+      ...this.sources.view(),
       held: this.heldSessions(),
       holder: this.holderState(),
       guarded: [...this.guarded],
       nodeError: this.nodeError,
       hookErrors: { ...this.hookErrors },
-      sourceErrors: { ...this.sourceErrors },
-      pullRequests: Object.fromEntries(this.pullRequests),
       kinds: Object.fromEntries(Object.values(settings.sources).map(({ kind }) => [kind, this.deps.kindInfo?.(kind) ?? { label: kind }])),
       providers: this.providers.all().map(([id, { label, icon }]) => ({ id, label, icon })),
       now: this.deps.now(),
@@ -1975,142 +1825,6 @@ export class Runtime {
   private changed(): void {
     for (const listener of this.listeners) {
       listener();
-    }
-  }
-
-  private buildSources(): void {
-    this.sources.clear();
-    this.sourceErrors = {};
-    this.pollFailures = {};
-
-    // Only a valid file lists the configured sources; with an invalid one the previous settings stay in force.
-    if (this.config.settingsError === null) {
-      this.deps.store.keepSourceStates(Object.keys(this.config.settings.sources));
-
-      // Tickets stored before tickets recorded their repository are the home repository's, which the file cannot change from now on (PRD R44).
-      for (const [name, source] of Object.entries(this.config.settings.sources)) {
-        const home = homeRepo(source);
-
-        if (home !== '') {
-          this.deps.store.work.fillHomeRepo(name, home);
-        }
-      }
-    }
-
-    const enabled = this.enabledSources();
-
-    for (const [name, settings] of Object.entries(this.config.settings.sources)) {
-      if (!enabled.has(name) || name === ADHOC_SOURCE) {
-        continue;
-      }
-
-      const made = this.deps.makeSource(name, settings);
-
-      if (made === null) {
-        this.sourceErrors[name] = noKind(settings.kind);
-      } else if ('error' in made) {
-        this.sourceErrors[name] = made.error;
-      } else {
-        this.sources.set(name, made.source);
-      }
-    }
-  }
-
-  private restartPolls(): void {
-    if (this.timers.length === 0) {
-      return;
-    }
-
-    for (const timer of this.timers.splice(FIXED_TIMERS)) {
-      clearInterval(timer);
-    }
-
-    for (const name of this.sources.keys()) {
-      const seconds = this.config.settings.sources[name]!.pollIntervalSeconds;
-
-      this.timers.push(setInterval(() => void this.pollSource(name), seconds * 1000));
-      void this.pollSource(name);
-    }
-  }
-
-  /**
-   * Reads the pull requests linked to tickets that have a work item not done (PRD R92), whatever their source, skipping one it last read as merged or
-   * closed, in the source's poll; a failed read keeps what was read before.
-   */
-  private async readPullRequests(name: string, source: Source): Promise<void> {
-    if (source.pullRequests === undefined) {
-      return;
-    }
-
-    const store = this.deps.store;
-    // Every work item not done, of any source, since a Zoho or ad hoc ticket can link a GitHub pull request too.
-    const tickets = new Set(OPEN_STATUSES.flatMap((status) => store.work.workItemsWithStatus(status)).map((item) => item.ticketId));
-    const urls = [...tickets]
-      .flatMap((ticketId) => store.work.linksFor(ticketId).map((link) => link.target))
-      .filter((url) => /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+\/?$/i.test(url) && !['merged', 'closed'].includes(this.pullRequests.get(url)?.state ?? ''));
-
-    if (urls.length === 0) {
-      return;
-    }
-
-    const result = await source.pullRequests(urls);
-
-    if ('error' in result) {
-      this.deps.log(`${name}: pull requests not read: ${result.error}`, 'warn');
-      return;
-    }
-
-    for (const [url, status] of Object.entries(result.statuses)) {
-      this.pullRequests.set(url, status);
-    }
-
-    this.changed();
-  }
-
-  /** A page came to the front: the pull requests are read again, at most every `PULL_REQUESTS_FOCUS_MS` (PRD R92). */
-  refreshPullRequests(): void {
-    const now = this.deps.now();
-
-    if (now - this.pullRequestsAskedAt < PULL_REQUESTS_FOCUS_MS || this.stopped) {
-      return;
-    }
-
-    this.pullRequestsAskedAt = now;
-
-    for (const [name, source] of this.sources) {
-      this.track('a source is being read', () => this.sourceOperation(name, () => this.readPullRequests(name, source)));
-    }
-  }
-
-  /** Links worktrees by branch name in the root of each repository with open tickets in the source; a source without `keyOfBranch` has none (PRD R25). */
-  private async findWorktrees(name: string, source: Source): Promise<void> {
-    const keyOfBranch = source.keyOfBranch?.bind(source);
-
-    if (keyOfBranch === undefined) {
-      return;
-    }
-
-    const settings = this.config.settings;
-    const stored = this.deps.store.work.reposBySource();
-    const repos = [...new Set([homeRepo(settings.sources[name]), ...this.deps.store.work.openRepos(name).map((repo) => repoOf(settings, { source: name, repo }))])];
-
-    for (const repo of repos) {
-      await this.findWorktreesIn(name, keyOfBranch, repo, stored);
-    }
-  }
-
-  private async findWorktreesIn(name: string, keyOfBranch: NonNullable<Source['keyOfBranch']>, repo: string, stored: Record<string, string[]>): Promise<void> {
-    const root = ticketRoot(this.config.settings, { source: name, repo, repoRoot: '' }, stored);
-    const worktrees = 'error' in root ? null : await listWorktrees(root.root, this.deps.git);
-
-    for (const worktree of worktrees ?? []) {
-      const key = worktree.branch === null ? null : keyOfBranch(worktree.branch, repo);
-      const ticket = key === null ? null : this.deps.store.work.findTicket(name, key);
-
-      // The flow links only a ticket without a worktree, and each event rebuilds the views, so a linked ticket gets none.
-      if (key !== null && ticket !== null && this.deps.store.work.worktreeFor(ticket.id) === null) {
-        this.send({ type: 'worktree-found', source: name, sourceKey: key, path: worktree.path, branch: worktree.branch! });
-      }
     }
   }
 
@@ -2758,7 +2472,7 @@ export class Runtime {
     switch (action.type) {
       case 'triage': {
         const provider = this.config.settings.sessions.provider;
-        const source = this.sources.get(action.ticket.source);
+        const source = this.sources.source(action.ticket.source);
 
         if (source === undefined) {
           this.send({ type: 'triage-failed', triageId: action.triageId, error: `The ${action.ticket.source} source is not enabled.`, context: null });
