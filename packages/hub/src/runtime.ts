@@ -890,10 +890,6 @@ export class Runtime {
       return 'a message is being typed into a session';
     }
 
-    if (this.attaching.size > 0 || this.resuming.size > 0 || this.ending.size > 0) {
-      return 'a session is being resumed or ended';
-    }
-
     return null;
   }
 
@@ -2355,7 +2351,7 @@ export class Runtime {
       return running;
     }
 
-    const attempt = this.attachOnce(sessionId).finally(() => this.attaching.delete(sessionId));
+    const attempt = this.deps.activity.run('a session is being attached or resumed', () => this.attachOnce(sessionId)).finally(() => this.attaching.delete(sessionId));
 
     this.attaching.set(sessionId, attempt);
 
@@ -2507,7 +2503,7 @@ export class Runtime {
       return running;
     }
 
-    const work = this.joinThread(sessionId).finally(() => this.threadResumes.delete(sessionId));
+    const work = this.deps.activity.run('a session is being attached or resumed', () => this.joinThread(sessionId)).finally(() => this.threadResumes.delete(sessionId));
 
     this.threadResumes.set(sessionId, work);
     return work;
@@ -2521,7 +2517,7 @@ export class Runtime {
     const session = this.deps.store.sessionByNativeId(nativeSessionId);
 
     if (session?.execution === 'app-server' && session.state === 'ended' && !this.resuming.has(session.id)) {
-      this.track('a session is being resumed', () => this.resumeThread(session.id).then((refused) => {
+      this.track('a session is being attached or resumed', () => this.resumeThread(session.id).then((refused) => {
         if (refused !== null) {
           this.deps.log(`session ${session.id} was resumed in Codex, but Switchboard could not follow it: ${refused}`, 'warn');
         }
@@ -2941,7 +2937,7 @@ export class Runtime {
 
   /** Runs a held session's end or stop as the one `POST /attach` waits for, until it and any it joined finish. */
   private trackEnd(sessionId: string, work: () => Promise<void>): Promise<void> {
-    const end: Promise<void> = work().finally(() => {
+    const end: Promise<void> = this.deps.activity.run(ACTION_REASONS['stop-session'], work).finally(() => {
       if (this.ending.get(sessionId) === end) {
         this.ending.delete(sessionId);
       }

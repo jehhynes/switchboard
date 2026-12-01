@@ -22,7 +22,8 @@ import type { RuntimeDeps } from '../src/runtime.js';
 import { controlsOf, doneSince } from '../src/rows.js';
 import { dockView } from '../src/dock.js';
 import { questionIndex, QUESTIONS_SINCE } from '../src/questions.js';
-import { T0, home, config, fail, deferred, FakeCodex, setup, fakeRunner } from './runtimeFixtures.js';
+import { T0, home, config, fail, deferred, FakeCodex, setup, fakeRunner, busyWith } from './runtimeFixtures.js';
+import { Paused } from '../src/activity.js';
 
 describe('Code Mode sessions (PRD R93-R95)', () => {
   describe('attach (PRD R95)', () => {
@@ -281,6 +282,27 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       expect(still.resumes).toEqual([]);
       context.runtime.stop();
       other.runtime.stop();
+    });
+
+    it('names an attach that resumes the session while it runs, and refuses an attach while the hub is paused', async () => {
+      const resumed = deferred();
+      const codeMode = resumer({ resumeHeld: async () => (await resumed.promise, { launchId: 'launch-2' }) });
+      const context = await attaching(codeMode);
+
+      endIt(context);
+      const attach = context.runtime.attach('s1');
+
+      expect(busyWith(context.activity)).toEqual(['a session is being attached or resumed']);
+
+      resumed.resolve();
+      expect(await attach).toEqual(HOLDER);
+      expect(busyWith(context.activity)).toEqual([]);
+
+      const paused = context.activity.pause();
+
+      await expect(context.runtime.attach('s1')).rejects.toThrow(Paused);
+      paused.resume();
+      context.runtime.stop();
     });
 
     it("passes an ended session's last tree to the runner for Stop, and clears it once the processes have ended", async () => {
