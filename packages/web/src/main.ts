@@ -10,7 +10,7 @@ import type { ConsoleOptions, MountedConsole } from './console.js';
 import { LIGHT_SCHEME } from './console.js';
 import type { ArtifactView, InfoNotice, ItemView, PageRow, ReplyView, ScreenPrompt } from '@switchboard/protocol';
 import { mount, unmount } from './island.js';
-import { device } from './deviceStorage.js';
+import { device, tabStorage } from './deviceStorage.js';
 import { h } from 'preact';
 import type { ComponentChild, VNode } from 'preact';
 import { renderList, renderListPane, sourceIcons } from './list.js';
@@ -178,15 +178,6 @@ export interface PageDeps {
   extensionInstallable?(): boolean;
   /** Runs a draw before the next repaint; `requestAnimationFrame` when left out. */
   frame?(run: () => void): void;
-}
-
-/** A local storage value, or null without local storage. */
-function readStored(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
 }
 
 /** How long a message's send is tried again on a transient failure, with the same `opId`, and how long one try may take. */
@@ -790,7 +781,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** A drag of a Ready for review row under way (reorder.ts), which the list draws. */
   let dragView: DragView | null = null;
   // The route the page starts on (route.ts): the address's, or the one this device kept for an installed app started again with no hash.
-  const firstRoute = startRoute(location.hash, readStored(ROUTE_KEY));
+  const firstRoute = startRoute(location.hash, device.read(ROUTE_KEY));
   // The page's state (store.ts): the selection slice is the first; the page's other state moves into slices feature by feature.
   const store = new Store();
   /** What the hub shows the page: its scope's work item and the earlier session shown, null for the current one. */
@@ -811,20 +802,17 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** The route whose tab to show once its work item has come (`applyRoute`), then null. */
   let routing: Route | null = null;
   /** The scroll places this tab kept, by `<work item> <tab>` (route.ts). */
-  const scrollPlaces = (): Record<string, ScrollPlace> => {
-    try {
-      return parseScrolls(sessionStorage.getItem(SCROLL_KEY));
-    } catch {
-      return {};
-    }
-  };
-  /** Each work item's tabs as this device left them (route.ts), kept in local storage for a reload. */
+  const scrollPlaces = (): Record<string, ScrollPlace> => parseScrolls(tabStorage.read(SCROLL_KEY));
+  /** Whether local storage refused the page's last write of its tab sets. */
+  let tabSetsUnkept = false;
+  /**
+   * Each work item's tabs as this device left them (route.ts), kept in local storage for a reload; null when none are kept and local storage
+   * refused the last write, as without local storage, so the page keeps them for itself.
+   */
   const readTabSets = (): Record<string, TabSet> | null => {
-    try {
-      return parseTabSets(localStorage.getItem(TABS_KEY));
-    } catch {
-      return null;
-    }
+    const kept = device.read(TABS_KEY);
+
+    return kept === null && tabSetsUnkept ? null : parseTabSets(kept);
   };
   let tabSets: Record<string, TabSet> = readTabSets() ?? {};
   /** While a work item's kept tabs or the route's tab are put back, before its panes are drawn: no scroll place or tab set is kept meanwhile. */
@@ -3148,11 +3136,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       history.replaceState(history.state, '', hash);
     }
 
-    try {
-      localStorage.setItem(ROUTE_KEY, hash);
-    } catch {
-      // Kept in the address only.
-    }
+    // Refused: kept in the address only.
+    device.write(ROUTE_KEY, hash);
   };
   /** Tabs whose own viewers scroll inside them, so the pane's scroll means nothing; the Changes tab's place is its file in the route. */
   // An artifact's document scrolls inside its own view: its place is that view's (`artifactTop`).
@@ -3240,11 +3225,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       places = withScroll(places, key, { id: null, offset: 0, pinned: false, top });
     }
 
-    try {
-      sessionStorage.setItem(SCROLL_KEY, JSON.stringify(places));
+    // Not kept without session storage.
+    if (tabStorage.writeJson(SCROLL_KEY, places)) {
       fileTops.clear();
-    } catch {
-      // Not kept without session storage.
     }
   };
   /** The kept scroll top of a tab other than the conversation, for the work item shown; null for none. */
@@ -3330,11 +3313,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // Added to what this device's other pages kept since, so a page showing another work item does not drop theirs.
     tabSets = withTabSet(readTabSets() ?? tabSets, w, set);
 
-    try {
-      localStorage.setItem(TABS_KEY, JSON.stringify(tabSets));
-    } catch {
-      // Kept for this page only.
-    }
+    tabSetsUnkept = !device.writeJson(TABS_KEY, tabSets);
   };
   /** Puts back a work item's kept tabs: its link tabs, its Changes tab and file tabs, in their order, then the tabs it showed. */
   const restoreTabs = (set: TabSet): void => {
