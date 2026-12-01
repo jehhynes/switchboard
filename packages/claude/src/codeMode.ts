@@ -632,6 +632,12 @@ export class CodeModeRunner implements SessionRunner {
 
     try {
       entry = (await bounded(holder.list(), this.readMs())).find((one) => one.session === sessionId);
+
+      // A program still starting has no screen yet.
+      if (entry?.starting === true) {
+        return null;
+      }
+
       screen = entry === undefined ? { head: '', text: '' } : await bounded(holder.screen(sessionId), this.readMs());
     } catch (error) {
       return { unread: (error as Error).message };

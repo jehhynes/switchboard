@@ -57,6 +57,8 @@ export interface SessionEntry {
   memoryBytes: number | null;
   /** A live session's process tree as last read, with creation times, so a later check can tell a reused PID; absent before the first read. */
   tree?: Array<{ pid: number; created: string }>;
+  /** The program is starting, so `pid` is 0 and it has no output yet; absent once it started, and from a holder that does not list starts. */
+  starting?: true;
 }
 
 export interface SpawnRequest {

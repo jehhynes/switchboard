@@ -181,7 +181,7 @@ export class HolderLink {
     let refusal = typeof first === 'string' ? null : first;
 
     // It refuses while it holds a live session, as one whose spawn began before the list; that session goes back to the caller, never ended
-    // here. A session still starting is not listed yet, so the holder names it. A holder that refused is never ended: it is asked again until
+    // here. A holder from before starts were listed names a session still starting only in its refusal. A holder that refused is never ended: it is asked again until
     // it accepts, and a retry it does not answer is no acceptance. Only a holder that does not answer the first request, or does not exit
     // after accepting, has its process tree ended below, so a hung holder can still be replaced.
     for (const until = this.deps.now() + STARTING_WAIT_MS; refusal !== null; ) {

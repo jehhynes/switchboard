@@ -897,6 +897,15 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
     expect(holder.killed).toEqual(['sb-2', 'sb-6']);
   });
 
+  it('keeps a start pending while the holder lists its program as still starting, reading no screen and ending nothing', async () => {
+    holder.entries = [{ ...entry('sb-1'), pid: 0, starting: true }];
+    holder.screen = () => Promise.reject(new Error('No session sb-1 is held.'));
+    clock = 5_000;
+
+    expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'sb-1', pending: 'The session is still starting.' }]);
+    expect(holder.killed).toEqual([]);
+  });
+
   it('settles a starting session without Code Mode on its marker alone', async () => {
     holder.entries = [entry('sb-1')];
     holder.screens.set('sb-1', { head: 'no banner', text: '' });

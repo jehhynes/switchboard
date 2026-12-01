@@ -359,7 +359,6 @@ describe('sessions', () => {
       const spawned = client.spawn(spawnRequest('s1'));
 
       await until(() => expect(starts).toHaveLength(1));
-      expect(await client.list()).toEqual([]);
       await expect(client.spawn(spawnRequest('s1'))).rejects.toThrow('Session s1 is already held.');
       expect(starts).toHaveLength(1);
       starts[0]!.resolve(starts[0]!.pty);
@@ -397,7 +396,7 @@ describe('sessions', () => {
       await until(() => expect(starts).toHaveLength(1));
       expect(state.host.live()).toBe(1);
       expect(state.live).toEqual([1]);
-      // Refused with the starting session named, as list does not show it.
+      // Refused with the starting session named, for a hub from before starts were listed.
       await expect(client.shutdown()).rejects.toMatchObject({ message: 'The terminal holder is starting a session.', refused: true, starting: ['s1'] });
       expect(state.shutdowns).toBe(0);
       starts[0]!.reject(new Error('The program did not start within 15 seconds.'));
@@ -426,18 +425,68 @@ describe('sessions', () => {
       client.close();
     });
 
-    it('answers a kill while the program starts as for a session it does not hold, closing and killing nothing, since no pid is known yet', async () => {
-      const closed: unknown[] = [];
-      const { state, starts } = await later({ closePty: (pty) => (closed.push(pty), true) });
+    it('lists a program still starting with its owner and no pid, in place of the exited session it spawns again', async () => {
+      const { state, starts } = await later({ now: () => 7_000 });
+      const client = await HolderClient.connect({ port: state.port, token: TOKEN });
+      const owner = { session: 's1', workItemId: 3, key: 'github acme/app#3', nativeSessionId: 'n1', role: 'agent' };
+      const first = client.spawn(spawnRequest('s1'));
+
+      await until(() => expect(starts).toHaveLength(1));
+      starts[0]!.resolve(starts[0]!.pty);
+      await first;
+      starts[0]!.pty.exit(0);
+      await until(async () => expect((await client.list())[0]?.exitedAt).toBe(7_000));
+
+      const again = client.spawn(spawnRequest('s1', { owner }));
+
+      await until(() => expect(starts).toHaveLength(2));
+      expect(await client.list()).toEqual([
+        { session: 's1', label: 'label-s1', owner, pid: 0, cwd: 'D:/work', startedAt: 7_000, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null, starting: true },
+      ]);
+      starts[1]!.resolve(starts[1]!.pty);
+      await again;
+      expect(await client.list()).toMatchObject([{ session: 's1', pid: 2001, exitedAt: null }]);
+      expect((await client.list())[0]).not.toHaveProperty('starting');
+      client.close();
+    });
+
+    it('ends a program a kill finds starting once it has started, and answers the kill only then', async () => {
+      const { state, starts } = await later();
       const client = await HolderClient.connect({ port: state.port, token: TOKEN });
       const spawned = client.spawn(spawnRequest('s1'));
 
       await until(() => expect(starts).toHaveLength(1));
-      await expect(client.kill('s1')).rejects.toThrow('No session s1 is held.');
-      expect(closed).toEqual([]);
+
+      let answered = false;
+      const killed = client.kill('s1').finally(() => (answered = true));
+
+      // Other requests are answered while the kill waits for the start.
+      expect(await client.list()).toMatchObject([{ session: 's1', starting: true }]);
+      expect(answered).toBe(false);
       expect(state.killed).toEqual([]);
       starts[0]!.resolve(starts[0]!.pty);
       expect(await spawned).toEqual({ session: 's1', pid: 2000 });
+      expect(await killed).toBe(1);
+      expect(state.killed).toEqual([2000]);
+      expect(await client.list()).toMatchObject([{ session: 's1', exitedAt: expect.any(Number) as unknown, exitCode: 1 }]);
+      client.close();
+    });
+
+    it('answers a kill as ended when the program it waited for could not start', async () => {
+      const { state, starts } = await later();
+      const client = await HolderClient.connect({ port: state.port, token: TOKEN });
+      const spawned = client.spawn(spawnRequest('s1'));
+
+      await until(() => expect(starts).toHaveLength(1));
+
+      const killed = client.kill('s1');
+
+      await until(async () => expect(await client.list()).toHaveLength(1));
+      starts[0]!.reject(new Error('The program ended before it started (code 267).'));
+      await expect(spawned).rejects.toThrow('could not be started');
+      expect(await killed).toBeNull();
+      expect(state.killed).toEqual([]);
+      expect(await client.list()).toEqual([]);
       client.close();
     });
 
@@ -452,7 +501,7 @@ describe('sessions', () => {
       const ending = state.host.endAll().then(() => (ended = true));
 
       // endAll waits for the start: still pending after other requests are answered.
-      expect(await client.list()).toEqual([]);
+      expect(await client.list()).toMatchObject([{ session: 's1', starting: true }]);
       expect(ended).toBe(false);
       starts[0]!.resolve(starts[0]!.pty);
       expect(await spawned).toEqual({ session: 's1', pid: 2000 });

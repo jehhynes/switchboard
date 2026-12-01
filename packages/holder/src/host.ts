@@ -190,8 +190,8 @@ export class Host {
   readonly #options: HostOptions;
   readonly #now: () => number;
   readonly #sessions = new Map<string, Held>();
-  /** Spawns whose program has not started yet, by session; each settles once the session is held or the spawn refused. */
-  readonly #starting = new Map<string, Promise<void>>();
+  /** Spawns whose program has not started yet, by session; `settled` settles once the session is held or the spawn refused. */
+  readonly #starting = new Map<string, { request: SpawnRequest; startedAt: number; settled: Promise<void> }>();
   readonly #connections = new Set<Connection>();
   #server: Server | null = null;
   /** Set once the holder ends its sessions to exit; spawns are refused from then on. */
@@ -243,11 +243,27 @@ export class Host {
     return [...this.#sessions.values()].filter((held) => held.exitedAt === null).length + this.#starting.size;
   }
 
+  /** The held sessions, and the spawns whose program is starting, each in place of an exited session it spawns again. */
   list(): SessionEntry[] {
-    const held = [...this.#sessions.values()];
+    const held = [...this.#sessions.values()].filter((one) => !this.#starting.has(one.session));
     const memory = this.#options.memory?.(held.filter((one) => one.exitedAt === null).map((one) => one.pid)) ?? new Map<number, number>();
+    const starting = [...this.#starting.values()].map(({ request, startedAt }): SessionEntry => ({
+      session: request.session,
+      label: request.label,
+      ...(request.owner === undefined ? {} : { owner: request.owner }),
+      pid: 0,
+      cwd: request.cwd,
+      startedAt,
+      lastInputAt: null,
+      lastOutputAt: null,
+      exitedAt: null,
+      exitCode: null,
+      clients: 0,
+      memoryBytes: null,
+      starting: true,
+    }));
 
-    return held.map((one) => ({
+    return [...held.map((one): SessionEntry => ({
       session: one.session,
       label: one.label,
       ...(one.owner === undefined ? {} : { owner: one.owner }),
@@ -261,7 +277,7 @@ export class Host {
       clients: one.clients.size,
       memoryBytes: one.exitedAt === null ? (memory.get(one.pid) ?? null) : null,
       ...(one.exitedAt === null && this.#options.tree !== undefined ? { tree: this.#options.tree(one.pid) } : {}),
-    }));
+    })), ...starting];
   }
 
   #accept(socket: Socket): void {
@@ -451,9 +467,10 @@ export class Host {
     }
 
     if (started instanceof Promise) {
-      this.#starting.set(
-        request.session,
-        started.then(
+      this.#starting.set(request.session, {
+        request,
+        startedAt: this.#now(),
+        settled: started.then(
           (pty) => {
             this.#starting.delete(request.session);
             this.#hold(connection, id, request, pty);
@@ -464,7 +481,7 @@ export class Host {
             this.#options.onLiveChange?.(this.live());
           },
         ),
-      );
+      });
       this.#options.onLiveChange?.(this.live());
       return;
     }
@@ -707,11 +724,17 @@ export class Host {
     return (ended.snapshots.find((kept) => kept.scrollback >= scrollback) ?? ended.snapshots.at(-1)!).data;
   }
 
+  /** Ends a session; one whose program is starting is ended once it has started, and one that could not start answers as ended. */
   async #kill(connection: Connection, id: number, session: string): Promise<void> {
+    const starting = this.#starting.get(session);
+
+    // The start settles within node-pty's start timeout (`START_TIMEOUT_MS`), which the client adds to its kill deadline.
+    await starting?.settled;
+
     const held = this.#sessions.get(session);
 
     if (held === undefined) {
-      this.#send(connection, { type: 'error', re: id, message: `No session ${session} is held.` });
+      this.#send(connection, starting === undefined ? { type: 'error', re: id, message: `No session ${session} is held.` } : { type: 'killed', re: id, session, exitCode: null });
       return;
     }
 
@@ -738,7 +761,7 @@ export class Host {
     this.#exiting = true;
 
     // A program still starting is held once it starts, and ended with the others.
-    await Promise.all(this.#starting.values());
+    await Promise.all([...this.#starting.values()].map((start) => start.settled));
 
     const deadlineMs = this.#options.killDeadlineMs ?? KILL_DEADLINE_MS;
 
@@ -914,7 +937,7 @@ export class Host {
 
   #shutdown(connection: Connection, id: number): void {
     const live = this.live() - this.#starting.size;
-    // `list` does not show a program that is starting, so every refusal names the starts, and the client can ask again once they end.
+    // Every refusal names the starts, so the client can ask again once they end; a hub from before starts were listed reads them only here.
     const starting = this.#starting.size > 0 ? { starting: [...this.#starting.keys()] } : {};
 
     if (live > 0) {

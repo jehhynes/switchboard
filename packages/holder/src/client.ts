@@ -33,7 +33,10 @@ export interface ConnectOptions {
   token: string;
   /** How long to wait for the connection and the welcome; 5 seconds by default. */
   timeoutMs?: number;
-  /** How long to wait for a request's answer; 5 seconds by default. A spawn or kill also gets the time the holder itself may wait on the program. */
+  /**
+   * How long to wait for a request's answer; 5 seconds by default. A spawn or kill also gets the time the holder itself may wait on the program:
+   * its start, and for a kill its end too.
+   */
   requestTimeoutMs?: number;
 }
 
@@ -145,9 +148,9 @@ export class HolderClient {
     return (await this.#request({ type: 'list' }, 'sessions')).sessions;
   }
 
-  /** Ends the session's process tree; resolves its exit code once it has exited. */
+  /** Ends the session's process tree, once it has started when it is starting; resolves its exit code once it has exited. */
   async kill(session: string): Promise<number | null> {
-    return (await this.#request({ type: 'kill', session }, 'killed', KILL_DEADLINE_MS)).exitCode;
+    return (await this.#request({ type: 'kill', session }, 'killed', START_TIMEOUT_MS + KILL_DEADLINE_MS)).exitCode;
   }
 
   /** The start of the session's output and its visible screen, as text. */
