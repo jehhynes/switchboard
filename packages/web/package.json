@@ -21,7 +21,8 @@
     "check:console": "node check-console.mjs",
     "check:shell": "node check-shell.mjs",
     "check:offline": "node check-offline.mjs",
-    "check:fade": "node check-fade.mjs"
+    "check:fade": "node check-fade.mjs",
+    "appearance": "node appearance.mjs"
   },
   "devDependencies": {
     "@pierre/diffs": "1.6.4",

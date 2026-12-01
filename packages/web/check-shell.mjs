@@ -36,6 +36,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PAGE_ASSETS } from './dist/index.js';
+import { pinArgs, pinPage, settle } from './pin.mjs';
 
 const DIFF_DIR = fileURLToPath(new URL('./dist/diff/', import.meta.url));
 
@@ -1557,7 +1558,7 @@ await new Promise((done) => server.listen(0, '127.0.0.1', done));
 
 const base = 'http://127.0.0.1:' + server.address().port + '/page/';
 const dir = mkdtempSync(join(tmpdir(), 'sb-shell-check-'));
-const browser = spawn(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + join(dir, 'profile'), 'about:blank'], { stdio: 'ignore' });
+const browser = spawn(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank'], { stdio: 'ignore' });
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const exited = new Promise((done) => browser.once('exit', done));
 let failed = 0;
@@ -1605,6 +1606,8 @@ try {
     return reply.result;
   };
   const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
+
+  await pinPage(send);
   const results = [];
   /** The conversation's column at each scheme and size, which the opening view's placeholder is checked against. */
   const columns = new Map();
@@ -1802,6 +1805,7 @@ try {
           // The menu as it opens, before the touch targets' sweep scrolls it to its end.
           if (shots !== null) {
             mkdirSync(shots, { recursive: true });
+            await settle(evaluate);
             writeFileSync(join(shots, name.replaceAll(' ', '-') + '-open.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
           }
         }
@@ -2051,11 +2055,13 @@ try {
           await evaluate('document.querySelectorAll(".hist-body, #list, #list *, #panel").forEach((body) => { body.scrollTop = 0; })');
           await wait(150);
           mkdirSync(shots, { recursive: true });
+          await settle(evaluate);
           writeFileSync(join(shots, name.replaceAll(' ', '-') + '-top.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
           if (view.startsWith('questions')) await evaluate('(() => { const panel = document.getElementById("panel"); panel.scrollTop = panel.scrollHeight; })()');
         }
         if (shots !== null) {
           mkdirSync(shots, { recursive: true });
+          await settle(evaluate);
           writeFileSync(join(shots, name.replaceAll(' ', '-') + '.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
         }
         console.log((found.length === 0 ? 'ok   ' : 'FAIL ') + name);

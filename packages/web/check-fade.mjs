@@ -11,6 +11,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PAGE_ASSETS } from './dist/index.js';
+import { pinArgs, pinPage, settle } from './pin.mjs';
 
 const SIZES = [
   { name: 'desktop', width: 1280, height: 900, scale: 1, mobile: false },
@@ -143,7 +144,7 @@ await new Promise((done) => server.listen(0, '127.0.0.1', done));
 
 const base = 'http://127.0.0.1:' + server.address().port + '/page/';
 const dir = mkdtempSync(join(tmpdir(), 'sb-fade-check-'));
-const browser = spawn(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + join(dir, 'profile'), 'about:blank'], { stdio: 'ignore' });
+const browser = spawn(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank'], { stdio: 'ignore' });
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const exited = new Promise((done) => browser.once('exit', done));
 let failed = 0;
@@ -190,9 +191,12 @@ try {
     return reply.result;
   };
   const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
+
+  await pinPage(send);
   const shot = async (name, clip) => {
     if (shots === null) return;
     mkdirSync(shots, { recursive: true });
+    await settle(evaluate);
     writeFileSync(join(shots, name + (linear ? '-linear' : '') + '.png'), Buffer.from((await send('Page.captureScreenshot', clip === undefined ? { format: 'png' } : { format: 'png', clip: { ...clip, scale: 1 } })).data, 'base64'));
   };
   const results = [];

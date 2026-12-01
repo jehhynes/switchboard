@@ -1,6 +1,6 @@
 // Checks the page's offline and error handling against a fake hub in a real headless Chrome or Edge (testing.md § Required checks): a stopped
 // hub behind `tailscale serve` (502), one that hangs, a dropped stream for 1 s and for 10 s, the latter also on a desktop, where the list dims too, a half-open stream, a failed and a slow open, a
-// send whose answer is lost, a restart onto the same and another build, with Update ready clear of the conversation's last item, a failed page.js, the route, scroll and draft after a reload, and
+// send whose answer is lost, a restart onto the same and another build, with Update ready clear of the conversation's last item, a failed page.js, a lost sign-in, the route, scroll and draft after a reload, and
 // opening a work item on a wide page, a narrower one and a phone with no column moving.
 // Each scenario prints ok or FAIL with why; --shots <dir> saves a screenshot of each; --assets <dist/index.js> runs against another build of the
 // page, as the one before a change. Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install.
@@ -10,6 +10,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { pinArgs, pinPage, settle } from './pin.mjs';
 
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const shots = arg('--shots');
@@ -34,7 +35,7 @@ const items = (id) => Array.from({ length: 30 }, (_, i) => [
   { type: 'message', id: 'm' + id + '-' + i, sessionId: 's' + id, workItemId: id, at: now - 100_000 + i * 2_000, ord: i * 2, provisional: false, withdrawn: false, origin: 'typed', text: 'Work item ' + id + ': message ' + i, delivery: 'sent', error: null },
   { type: 'reply', id: 'r' + id + '-' + i, sessionId: 's' + id, at: now - 99_000 + i * 2_000, ord: i * 2 + 1, provisional: false, kind: 'reply', answers: null, opening: 'Reply ' + i + ' about ' + titles[id - 1] + '.', rewrittenBy: null, withdrawn: false, unread: false, primaryResponse: null },
 ]).flat();
-const fresh = () => ({ down: null, delay: 0, selectFail: false, dropSendOnce: false, failJs: false, silent: false, build: 'b1' });
+const fresh = () => ({ down: null, delay: 0, selectFail: false, dropSendOnce: false, failJs: false, silent: false, build: 'b1', signedOut: false });
 let mode = fresh();
 const streams = new Set();
 // Requests a hanging hub never answered, closed once the scenario ends, since each holds one of the browser's few connections to the host.
@@ -60,7 +61,8 @@ const server = createServer(async (req, res) => {
   if (mode.down === 'refuse') return void req.socket.destroy();
   if (mode.delay > 0) await new Promise((done) => setTimeout(done, mode.delay));
 
-  if (url.pathname === '/page/ping') return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ build: mode.build, signedIn: true }));
+  if (url.pathname === '/page/ping') return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ build: mode.build, signedIn: !mode.signedOut }));
+  if (mode.signedOut && url.pathname.startsWith('/v1/')) return void res.writeHead(401).end();
 
   if (url.pathname.startsWith('/page/')) {
     const name = url.pathname.slice('/page/'.length) || 'index.html';
@@ -134,7 +136,7 @@ await new Promise((done) => server.listen(0, '127.0.0.1', done));
 
 const base = 'http://127.0.0.1:' + server.address().port + '/page/';
 const dir = mkdtempSync(join(tmpdir(), 'sb-offline-check-'));
-const browser = spawn(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', '--user-data-dir=' + join(dir, 'profile'), 'about:blank'], { stdio: 'ignore' });
+const browser = spawn(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank'], { stdio: 'ignore' });
 const PHONE = { width: 393, height: 793, deviceScaleFactor: 2, mobile: true };
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const exited = new Promise((done) => browser.once('exit', done));
@@ -180,6 +182,8 @@ try {
     return reply.result;
   };
   const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
+
+  await pinPage(send);
   /** Waits up to `ms` for `expression` to be true in the page; answers whether it was. */
   const until = async (expression, ms) => {
     const end = Date.now() + ms;
@@ -194,6 +198,7 @@ try {
   const shot = async (name) => {
     if (shots === null) return;
     mkdirSync(shots, { recursive: true });
+    await settle(evaluate);
     writeFileSync(join(shots, prefix + name + '.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   };
   const setMode = (patch) => {
@@ -517,6 +522,21 @@ try {
       }
 
       setMode({ build: 'b1' });
+      return found;
+    },
+    // The browser's sign-in gone while the stream is down: the page says it is signed out over the work items, which show nowhere.
+    'signed-out': async () => {
+      const found = [];
+
+      await open(1);
+      setMode({ signedOut: true });
+      await drop();
+      if (!(await until('document.querySelector(".conn-screen h2")?.textContent === "Signed out"', 10_000))) found.push('no Signed out screen: ' + (await evaluate('document.body?.innerText?.slice(0, 120)')));
+      // The screen lies over the page; nothing of a work item takes a press through it.
+      const through = await evaluate('[...document.querySelectorAll("#list .row, #panel .timeline > li")].filter((one) => { const box = one.getBoundingClientRect(); const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2); return hit !== null && hit.closest(".conn-screen") === null; }).length');
+
+      if (through > 0) found.push(through + ' work items show through the Signed out screen');
+      await shot('signed-out');
       return found;
     },
     // The route and the draft after a reload, and an installed app started again at /page/ with no hash.
