@@ -31,6 +31,10 @@ function parsePlugin(value: unknown): Result<SourcePlugin> {
     return { error: 'it needs a label, optionsError and create.' };
   }
 
+  if (plugin.describe !== undefined && typeof plugin.describe !== 'function') {
+    return { error: 'its describe must be a function.' };
+  }
+
   if (plugin.icon !== undefined && !isIcon(plugin.icon)) {
     return { error: 'its icon needs a numeric viewBox with positive dimensions, a path, and optional hex color, width from 1 to 64 and fillRule of nonzero or evenodd.' };
   }

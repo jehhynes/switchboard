@@ -1,4 +1,5 @@
 import { isAbsolute } from 'node:path';
+import type { SourceIdentity } from '@switchboard/core';
 
 export interface GithubConfig {
   ghPath: string;
@@ -36,6 +37,23 @@ function strings(value: unknown): string[] | null {
 /** Whether an issue's project status puts it in the assigned state: any status, or none, while no status is configured. */
 export function inAssignedStatus(config: GithubConfig, status: string | undefined): boolean {
   return config.assignedStatuses.length === 0 || (status !== undefined && config.assignedStatuses.includes(status));
+}
+
+/**
+ * The home repository, labels and project board a GitHub source's keys name, read as far as they are valid: an invalid source still keeps
+ * its home repository and board from every other source (PRD R3, R44).
+ */
+export function describeGithub(options: Record<string, unknown>): SourceIdentity {
+  const { repo, labels, project } = options;
+  const board = project as { owner?: unknown; number?: unknown } | undefined;
+
+  return {
+    home: typeof repo === 'string' ? { repository: repo.toLowerCase(), setting: 'repo' } : null,
+    labels: Object.entries(typeof labels === 'object' && labels !== null ? labels : {}).flatMap(([key, label]) =>
+      typeof label === 'string' ? [{ repository: key.toLowerCase(), label, setting: `labels.${key}` }] : [],
+    ),
+    claims: typeof board?.owner === 'string' && typeof board.number === 'number' ? [{ name: `project ${board.owner.toLowerCase()}/${board.number}`, setting: 'project' }] : [],
+  };
 }
 
 /** Reads the GitHub keys of the source `name`. The source refuses to poll until repo, logins and project are set. */

@@ -7,6 +7,7 @@ import type { RosterEntry } from '@switchboard/claude';
 import { CodexRunner } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store, UNCONFIRMED_DONE } from '@switchboard/core';
+import { describeGithub } from '@switchboard/github';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
@@ -396,7 +397,7 @@ describe('Runtime', () => {
 
   it("links worktrees in each open repository's resolved root by that repository's branches (PRD R25)", async () => {
     const cfg = config();
-    cfg.settings.sources['github'] = { ...cfg.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'acme/widgets' } };
+    cfg.settings.sources['github'] = { ...cfg.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'acme/widgets' }, identity: describeGithub({ repo: 'acme/widgets' }) };
     const { cli, source, runtime, activity, store } = setup(cfg);
     source.result = { tickets: [{ ...issue('acme/widgets-dashboard#7'), repo: 'acme/widgets-dashboard' }] };
     await runtime.pollSource('github');
@@ -412,8 +413,8 @@ describe('Runtime', () => {
   it('gives rows short keys for other repositories: a label, else a unique name, else owner/name#n (PRD R27)', () => {
     const settings = { ...config().settings };
     settings.sources = {
-      github: { ...settings.sources['github']!, options: { repo: 'acme/widgets', labels: { 'Acme/Widgets-Dashboard': 'dash' } } },
-      personal: { ...settings.sources['github']!, options: { repo: 'work-login/switchboard' } },
+      github: { ...settings.sources['github']!, options: { repo: 'acme/widgets', labels: { 'Acme/Widgets-Dashboard': 'dash' } }, identity: describeGithub({ repo: 'acme/widgets', labels: { 'Acme/Widgets-Dashboard': 'dash' } }) },
+      personal: { ...settings.sources['github']!, options: { repo: 'work-login/switchboard' }, identity: describeGithub({ repo: 'work-login/switchboard' }) },
     };
 
     expect(repoKeysOf(settings, { github: ['acme/widgets', 'acme/widgets-test', 'alice/tools'], personal: ['work-login/switchboard', 'bob/tools'] })).toEqual({

@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import type { Source, SourcePlugin, SourceSettings } from '@switchboard/core';
-import { parseGithubConfig } from './config.js';
+import { describeGithub, parseGithubConfig } from './config.js';
 import { spawnGh } from './gh.js';
 import { readRolesFile } from './roles.js';
 import { GithubSource } from './source.js';
@@ -27,5 +27,6 @@ export const githubPlugin: SourcePlugin = {
 
     return 'error' in parsed ? parsed.error : null;
   },
+  describe: describeGithub,
   create: (name, settings) => githubSource(name, settings),
 };

@@ -2011,7 +2011,7 @@ export class Runtime {
       for (const [name, source] of Object.entries(this.config.settings.sources)) {
         const home = homeRepo(source);
 
-        if (home !== '' && source.kind === 'github') {
+        if (home !== '') {
           this.deps.store.work.fillHomeRepo(name, home);
         }
       }

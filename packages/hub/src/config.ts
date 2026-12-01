@@ -4,7 +4,6 @@ import { dirname, join } from 'node:path';
 import {
   ADHOC_SOURCE,
   DEFAULT_SETTINGS,
-  homeRepo,
   parsePlaybook,
   parsePlaybooks,
   parseSettings,
@@ -13,7 +12,7 @@ import {
   templateError,
   TRIAGE_VARIABLES,
 } from '@switchboard/core';
-import type { Playbook, PlaybookError, Provider, Settings } from '@switchboard/core';
+import type { Playbook, PlaybookError, Provider, Result, Settings, SourceIdentity, SourceSettings } from '@switchboard/core';
 import { pluginSet } from './plugins.js';
 import type { PluginSet } from './plugins.js';
 
@@ -40,13 +39,67 @@ export function sourceOptionsError(name: string, kind: string, options: Record<s
   return plugin === undefined ? `sources.${name}: ${noKind(kind, plugins)}` : plugin.optionsError(options, name);
 }
 
+const NO_IDENTITY: SourceIdentity = { home: null, labels: [], claims: [] };
+
+/** What a source's kind says of its keys, or why a plugin's answer is unusable; nothing for a kind without `describe` or without a plugin. */
+function identityOf(source: SourceSettings, plugins: PluginSet = pluginSet()): Result<SourceIdentity> {
+  const describe = plugins.get(source.kind)?.describe;
+
+  if (describe === undefined) {
+    return { value: NO_IDENTITY };
+  }
+
+  let value: unknown;
+
+  try {
+    value = describe(source.options);
+  } catch (error) {
+    return { error: `the ${source.kind} plugin's describe failed: ${(error as Error).message}` };
+  }
+
+  return parseIdentity(value) ?? { error: `the ${source.kind} plugin's describe must give home, labels and claims.` };
+}
+
+/** A plugin's description as fresh plain objects with only the declared fields and repositories in lowercase; null when malformed. */
+function parseIdentity(value: unknown): { value: SourceIdentity } | null {
+  const fields = (entry: unknown, keys: string[]): Record<string, string> | null => {
+    const record = entry as Record<string, unknown> | null;
+
+    return typeof record === 'object' && record !== null && keys.every((key) => typeof record[key] === 'string') ? Object.fromEntries(keys.map((key) => [key, record[key] as string])) : null;
+  };
+  const identity = value as Record<string, unknown> | null;
+
+  if (typeof identity !== 'object' || identity === null || !Array.isArray(identity['labels']) || !Array.isArray(identity['claims'])) {
+    return null;
+  }
+
+  const home = identity['home'] === null ? null : fields(identity['home'], ['repository', 'setting']);
+  const labels = identity['labels'].map((label: unknown) => fields(label, ['repository', 'label', 'setting']));
+  const claims = identity['claims'].map((claim: unknown) => fields(claim, ['name', 'setting']));
+
+  if ((identity['home'] !== null && home === null) || labels.includes(null) || claims.includes(null)) {
+    return null;
+  }
+
+  return {
+    value: {
+      home: home === null ? null : { repository: home['repository']!.toLowerCase(), setting: home['setting']! },
+      labels: labels.map((label) => ({ repository: label!['repository']!.toLowerCase(), label: label!['label']!, setting: label!['setting']! })),
+      claims: claims.map((claim) => ({ name: claim!['name']!, setting: claim!['setting']! })),
+    },
+  };
+}
+
 /**
- * Errors between sources, which reject the file whole (PRD R42): no source may take another kind's name, and no two GitHub sources may read one
- * project board, including a source that is off, because an issue would then belong to both.
+ * Errors between sources, which reject the file whole (PRD R42): no source may take another kind's name, a home repository cannot change
+ * under stored tickets, a label names one repository and no source, and no two sources may hold one claim, such as a project board,
+ * including a source that is off, because an issue would then belong to both. Also gives the settings with each source's identity, which shared
+ * code reads in place of the kind's own keys: the one description checked, so a plugin's later answer cannot differ from it.
  */
-export function sourcesErrors(settings: Settings, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): string[] {
+export function checkSources(settings: Settings, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): { errors: string[]; settings: Settings } {
   const errors: string[] = [];
-  const boards = new Map<string, string>();
+  const sources: Record<string, SourceSettings> = {};
+  const claims = new Map<string, string>();
   const labels = new Map<string, string>();
   const names = new Set([...Object.keys(settings.sources), 'gh', ADHOC_SOURCE, SCHEDULE_SOURCE]);
 
@@ -57,44 +110,44 @@ export function sourcesErrors(settings: Settings, recorded: Readonly<Record<stri
       errors.push(`${path}: ${name} is a source kind, so a source of kind ${source.kind} needs another name.`);
     }
 
-    const project = source.kind === 'github' ? (source.options['project'] as { owner?: unknown; number?: unknown } | undefined) : undefined;
+    const described = identityOf(source, plugins);
 
-    const home = homeRepo(source);
+    if ('error' in described) {
+      errors.push(`${path}: ${described.error}`);
+      continue;
+    }
+
+    const identity = described.value;
+    sources[name] = { ...source, identity };
+    const home = identity.home;
 
     // Bare keys mean the home repository, so it cannot change under stored tickets (PRD R44).
-    if (recorded[name] !== undefined && home !== '' && home !== recorded[name]) {
-      errors.push(`${path}.repo cannot change from ${recorded[name]} while the source has tickets; add another source for ${home}.`);
+    if (recorded[name] !== undefined && home !== null && home.repository !== recorded[name]) {
+      errors.push(`${path}.${home.setting} cannot change from ${recorded[name]} while the source has tickets; add another source for ${home.repository}.`);
     }
 
-    const sourceLabels = source.kind === 'github' ? source.options['labels'] : undefined;
-
-    for (const [repo, label] of typeof sourceLabels === 'object' && sourceLabels !== null ? Object.entries(sourceLabels) : []) {
-      if (typeof label !== 'string') {
-        continue;
-      }
-
+    for (const { repository, label, setting } of identity.labels) {
       if (names.has(label)) {
-        errors.push(`${path}.labels.${repo}: ${label} names a source.`);
-      } else if (labels.has(label) && labels.get(label) !== repo.toLowerCase()) {
-        errors.push(`${path}.labels.${repo}: ${label} already labels ${labels.get(label)}.`);
+        errors.push(`${path}.${setting}: ${label} names a source.`);
+      } else if (labels.has(label) && labels.get(label) !== repository) {
+        errors.push(`${path}.${setting}: ${label} already labels ${labels.get(label)}.`);
       } else {
-        labels.set(label, repo.toLowerCase());
+        labels.set(label, repository);
       }
     }
 
-    if (typeof project?.owner === 'string' && typeof project.number === 'number') {
-      const board = `${project.owner.toLowerCase()}/${project.number}`;
-      const other = boards.get(board);
+    for (const claim of identity.claims) {
+      const other = claims.get(claim.name);
 
       if (other === undefined) {
-        boards.set(board, name);
+        claims.set(claim.name, name);
       } else {
-        errors.push(`${path}.project: sources.${other} already reads project ${board}.`);
+        errors.push(`${path}.${claim.setting}: sources.${other} already reads ${claim.name}.`);
       }
     }
   }
 
-  return errors;
+  return { errors, settings: { ...settings, sources } };
 }
 
 /** Why a source has no plugin, with why each plugin the settings name failed to load. */
@@ -140,7 +193,7 @@ export function checkSettings(value: unknown, enabled: ReadonlySet<string>, reco
     return parsed.errors;
   }
 
-  const errors = [...plugins.errors, ...sourcesErrors(parsed.settings, recorded, plugins)];
+  const errors = [...plugins.errors, ...checkSources(parsed.settings, recorded, plugins).errors];
 
   for (const [name, source] of Object.entries(parsed.settings.sources)) {
     const setupError = templateError(source.setupPrompt);
@@ -316,13 +369,18 @@ export function loadConfig(
 
   const parsed = parseSettings(text);
 
-  const rejected = 'errors' in parsed ? parsed.errors : [...plugins.errors, ...sourcesErrors(parsed.settings, recorded, plugins)];
+  if ('errors' in parsed) {
+    return { ...previous, settingsError: parsed.errors.join(' '), settingsWarnings: [] };
+  }
 
-  if ('errors' in parsed || rejected.length > 0) {
+  const sources = checkSources(parsed.settings, recorded, plugins);
+  const rejected = [...plugins.errors, ...sources.errors];
+
+  if (rejected.length > 0) {
     return { ...previous, settingsError: rejected.join(' '), settingsWarnings: [] };
   }
 
   const { playbooks, errors } = parsePlaybooks((JSON.parse(text) as { playbooks?: unknown }).playbooks, parsed.settings.sessions.provider);
 
-  return { settings: parsed.settings, settingsError: null, settingsWarnings: parsed.warnings, playbooks, playbookErrors: errors };
+  return { settings: sources.settings, settingsError: null, settingsWarnings: parsed.warnings, playbooks, playbookErrors: errors };
 }

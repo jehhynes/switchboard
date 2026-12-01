@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseGithubConfig } from '../src/config.js';
+import { describeGithub, parseGithubConfig } from '../src/config.js';
 import { ghArgs, ghError } from '../src/gh.js';
 
 const VALID = { repo: 'acme/widgets', logins: ['work-login'], project: { owner: 'acme', number: 3 }, assignedStatuses: ['⚒️ Dev'] };
@@ -84,6 +84,22 @@ describe('parseGithubConfig', () => {
 describe('parseGithubConfig for a named source', () => {
   it('names the source in its errors (PRD R3)', () => {
     expect(parseGithubConfig({ repo: 'nope' }, 'widgets-dashboard')).toEqual({ error: 'sources.widgets-dashboard.repo must be set to owner/name.' });
+  });
+});
+
+describe('describeGithub', () => {
+  it('gives the home repository and labels in lowercase with the keys that name them, and claims the project board', () => {
+    expect(describeGithub({ repo: 'Acme/App', labels: { 'Acme/Tools': 'tools', 'acme/web': 7 }, project: { owner: 'Acme', number: 3 } })).toEqual({
+      home: { repository: 'acme/app', setting: 'repo' },
+      labels: [{ repository: 'acme/tools', label: 'tools', setting: 'labels.Acme/Tools' }],
+      claims: [{ name: 'project acme/3', setting: 'project' }],
+    });
+  });
+
+  it('describes the keys that are usable when the others are invalid or missing', () => {
+    expect(describeGithub({})).toEqual({ home: null, labels: [], claims: [] });
+    expect(describeGithub({ repo: 7, labels: 'tools', project: { owner: 'acme', number: '3' } })).toEqual({ home: null, labels: [], claims: [] });
+    expect(describeGithub({ project: { owner: 'acme', number: 3 } }).claims).toEqual([{ name: 'project acme/3', setting: 'project' }]);
   });
 });
 

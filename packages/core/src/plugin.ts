@@ -1,4 +1,4 @@
-import type { SourceSettings } from './settings.js';
+import type { SourceIdentity, SourceSettings } from './settings.js';
 import type { Source, SourceLink } from './source.js';
 
 /** A filled SVG path for a source kind. */
@@ -45,5 +45,7 @@ export interface SourcePlugin {
   fields?: SourceField[];
   /** Null when the source's own keys are valid. */
   optionsError(options: Record<string, unknown>, name: string): string | null;
+  /** The home repository, repository labels and claims these keys give, also when they are invalid; a kind without it gives none. */
+  describe?(options: Record<string, unknown>): SourceIdentity;
   create(name: string, settings: SourceSettings, context: SourcePluginContext): { source: Source } | { error: string };
 }

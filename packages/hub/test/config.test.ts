@@ -280,6 +280,40 @@ describe('labels and home repositories between sources (PRD R27, R44)', () => {
   });
 });
 
+describe("a plugin's describe", () => {
+  it('rejects the file when describe throws or gives a malformed identity, and loads the identity of one that answers', () => {
+    const withDescribe = (describe: NonNullable<SourcePlugin['describe']>) => pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe } }]]);
+    const value = { sources: { forum: { userId: '1', repoRoot: 'D:/git/{name}' } } };
+
+    expect(checkSettings(value, new Set(), {}, withDescribe(() => { throw new Error('no home'); }))).toEqual(["sources.forum: the forum plugin's describe failed: no home"]);
+    expect(checkSettings(value, new Set(), {}, withDescribe(() => ({ home: 'acme/app' }) as never))).toEqual(["sources.forum: the forum plugin's describe must give home, labels and claims."]);
+
+    const identity = { home: { repository: 'acme/app', setting: 'userId' }, labels: [{ repository: 'acme/tools', label: 'tools', setting: 'userId' }], claims: [] };
+
+    write(settingsFile(), JSON.stringify(value));
+    expect(loadConfig(configDir(), undefined, {}, withDescribe(() => identity)).settings.sources['forum']!.identity).toEqual(identity);
+    expect(loadConfig(configDir(), undefined, {}, FORUM_PLUGINS).settings.sources['forum']!.identity).toEqual({ home: null, labels: [], claims: [] });
+  });
+
+  it('loads the one answer it checked, with repositories in lowercase and only the declared fields', () => {
+    const answers = [
+      { home: { repository: 'Acme/App', setting: 'userId', extra: () => null }, labels: [{ repository: 'Acme/Tools', label: 'tools', setting: 'userId' }], claims: [] },
+      { home: { repository: 'acme/other', setting: 'userId' }, labels: [], claims: [] },
+    ];
+    let calls = 0;
+    const plugins = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe: () => answers[Math.min(calls++, 1)] as never } }]]);
+
+    write(settingsFile(), JSON.stringify({ sources: { forum: { userId: '1' } } }));
+
+    expect(loadConfig(configDir(), undefined, { forum: 'acme/app' }, plugins)).toMatchObject({
+      settingsError: null,
+      settings: { sources: { forum: { identity: { home: { repository: 'acme/app', setting: 'userId' }, labels: [{ repository: 'acme/tools', label: 'tools', setting: 'userId' }], claims: [] } } } },
+    });
+    expect(Object.keys(loadConfig(configDir(), undefined, { forum: 'acme/other' }, plugins).settings.sources['forum']!.identity!.home!)).toEqual(['repository', 'setting']);
+    expect(calls).toBe(2);
+  });
+});
+
 describe('loadConfig between sources', () => {
   it('keeps the last valid settings when two GitHub sources read one board (PRD R42)', () => {
     write(settingsFile(), JSON.stringify({ sources: { github: GITHUB } }));

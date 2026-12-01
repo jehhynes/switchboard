@@ -571,6 +571,37 @@ describe('createHubApp', () => {
     expect(((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[] }).sourceKinds).toEqual(['github', 'zoho', 'forum']);
   });
 
+  it("refuses two sources of a plugin that claim one board at check and save, and gives shared code the plugin's home repository and labels (PRD R3, R27, R42)", async () => {
+    const plugins = join(temp.home, 'plugins');
+    mkdirSync(plugins, { recursive: true });
+    writeFileSync(
+      join(plugins, 'board.mjs'),
+      `export default { kind: 'board', label: 'Board', optionsError: () => null, ` +
+        `describe: (options) => ({ home: typeof options.home === 'string' ? { repository: options.home, setting: 'home' } : null, ` +
+        `labels: Object.entries(options.short ?? {}).map(([repository, label]) => ({ repository, label, setting: 'short.' + repository })), ` +
+        `claims: typeof options.board === 'string' ? [{ name: 'board ' + options.board, setting: 'board' }] : [] }), ` +
+        `create: (name) => ({ source: { name, context: async () => ({ context: '' }), poll: async () => ({ tickets: [] }) } }) };`,
+    );
+    const value = { plugins: ['~/plugins/board.mjs'], sessions: { installHooks: false }, sources: { board: { repoRoot: 'D:/git/{name}', home: 'acme/app', board: 'acme/1' } } };
+    writeSettings(value);
+    const app = await start();
+    const check = async (settings: unknown) => ((await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { errors: string[] }).errors;
+    const claimed = { ...value, sources: { ...value.sources, second: { kind: 'board', board: 'acme/1' } } };
+
+    expect(app.runtime.snapshot()).toMatchObject({ repoRoots: ['D:/git/app'], repoKeys: { homes: { board: 'acme/app' } } });
+    expect(await check({ ...value, sources: { ...value.sources, second: { kind: 'board', board: 'acme/2' } } })).toEqual([]);
+    expect(await check(claimed)).toEqual(['sources.second.board: sources.board already reads board acme/1.']);
+    expect(await check({ ...value, sources: { board: { ...value.sources.board, short: { 'acme/tools': 'board' } } } })).toEqual(['sources.board.short.acme/tools: board names a source.']);
+
+    const read = (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string }; configDir: string };
+
+    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value: claimed, version: read.settings.version, configDir: read.configDir })).toEqual({
+      status: 409,
+      body: { errors: ['sources.second.board: sources.board already reads board acme/1.'] },
+    });
+    expect(JSON.parse(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8'))).toEqual(value);
+  });
+
   it("gives a source plugin the hub's link finder, which finds only links of a known kind (PRD R61)", async () => {
     const plugins = join(temp.home, 'plugins');
     mkdirSync(plugins, { recursive: true });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PolledTicket } from '../src/flow.js';
 import { MESSAGES } from '../src/flow.js';
 import { resumesHeld } from '../src/group.js';
-import { Harness, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
+import { Harness, homeIdentity, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
 import { CONTRACT, FINISHING_REPORTS, only } from './flowFixtures.js';
 
 describe('limits and the one-session-in-a-turn rule', () => {
@@ -317,7 +317,7 @@ describe('ad-hoc', () => {
 describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
   function patterned(): Harness {
     const h = new Harness({ playbooks: playbooks(undefined, { 'dev:repo': { description: 'Name the repository', autoStart: true, workdir: 'repoRoot', template: '{{ticket.repo}} {{ticket.number}} {{ticket.ref}} {{ticket.sourceKey}}' } }) });
-    h.settings.sources['github'] = { ...h.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'Acme/Widgets' } };
+    h.settings.sources['github'] = { ...h.settings.sources['github']!, repoRoot: 'D:/git/{name}', options: { repo: 'Acme/Widgets' }, identity: homeIdentity('acme/widgets') };
     return h;
   }
 

@@ -117,12 +117,8 @@ export function repoKeysOf(settings: Settings, stored: Readonly<Record<string, r
   const labels: Record<string, string> = {};
 
   for (const source of Object.values(settings.sources)) {
-    const entries = source.kind === 'github' ? source.options['labels'] : undefined;
-
-    for (const [repo, label] of typeof entries === 'object' && entries !== null ? Object.entries(entries) : []) {
-      if (typeof label === 'string') {
-        labels[repo.toLowerCase()] = label;
-      }
+    for (const { repository, label } of source.identity?.labels ?? []) {
+      labels[repository] = label;
     }
   }
 

@@ -3,7 +3,7 @@ import type { FlowAction, FlowEvent, FlowResult, PolledTicket } from '../src/flo
 import { parsePlaybook } from '../src/playbook.js';
 import type { Playbook } from '../src/playbook.js';
 import { DEFAULT_SETTINGS } from '../src/settings.js';
-import type { Settings } from '../src/settings.js';
+import type { Settings, SourceIdentity } from '../src/settings.js';
 import { Store } from '../src/store.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12, 0, 0);
@@ -34,6 +34,11 @@ export function playbooks(names: string[] = Object.keys(PLAYBOOKS), extra: Recor
   }
 
   return result;
+}
+
+/** The identity a source kind gives a source whose home repository is `repo`, as GitHub's does. */
+export function homeIdentity(repo: string): SourceIdentity {
+  return { home: { repository: repo, setting: 'repo' }, labels: [], claims: [] };
 }
 
 export function settings(patch: { sessions?: Partial<Settings['sessions']>; triage?: Partial<Settings['triage']>; schedules?: Settings['schedules'] } = {}): Settings {

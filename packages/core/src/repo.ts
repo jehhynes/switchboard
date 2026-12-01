@@ -11,11 +11,9 @@ export function samePath(a: string, b: string): boolean {
   return pathKey(a) === pathKey(b);
 }
 
-/** A source's home repository, `owner/name` in lowercase, from its `repo` setting: the one plugin key core reads. Empty when it has none. */
+/** A source's home repository, `owner/name` in lowercase, as its kind describes it. Empty when it has none. */
 export function homeRepo(source: SourceSettings | undefined): string {
-  const repo = source?.options['repo'];
-
-  return typeof repo === 'string' ? repo.toLowerCase() : '';
+  return source?.identity?.home?.repository ?? '';
 }
 
 /** A ticket's repository: its own, or its source's home repository when it records none. */

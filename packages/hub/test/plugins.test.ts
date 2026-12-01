@@ -113,6 +113,7 @@ describe('sourcePlugin', () => {
     expect(pluginError({ kind: 'forum', label: '', optionsError: () => null, create: () => null })).toBe('it needs a label, optionsError and create.');
     expect(pluginError({ kind: 'forum', label: 'Forum', optionsError: () => null })).toBe('it needs a label, optionsError and create.');
     expect(pluginError({ kind: 'forum', label: 'Forum', optionsError: () => null, create: () => null })).toBeNull();
+    expect(pluginError({ kind: 'forum', label: 'Forum', optionsError: () => null, describe: {}, create: () => null })).toBe('its describe must be a function.');
     const withFields = (fields: unknown) => pluginError({ kind: 'forum', label: 'Forum', fields, optionsError: () => null, create: () => null });
     expect(withFields([{ key: 'userId', label: 'User ID', type: 'text', help: 'h', placeholder: '1', advanced: true }])).toBeNull();
     for (const fields of [{}, [{ key: 7, label: 'User', type: 'text' }], [{ key: 'a', label: 'A', type: 'date' }], [{ key: 'a', label: 'A', type: 'text', placeholder: 500 }], [{ key: 'a', label: 'A', type: 'text', advanced: 'yes' }], [null]]) {

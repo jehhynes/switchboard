@@ -66,6 +66,26 @@ export interface SourceSettings {
   /** Folders git ignores that the Changes tree's Explore still shows in this source's worktrees, as plain paths relative to the worktree. */
   explorerFolders?: string[];
   options: Record<string, unknown>;
+  /** What the source's kind says of these keys (`SourcePlugin.describe`), which the hub sets when it loads the file; none means it says nothing. */
+  identity?: SourceIdentity;
+}
+
+/** A setting of a source's `options` that names a repository, such as its home repository or a label for one. */
+export interface SourceRepository {
+  /** `owner/name` in lowercase. */
+  repository: string;
+  /** The option key that names it, with `.` for a nested key, such as `repo` or `labels.acme/app`. */
+  setting: string;
+}
+
+/** What shared code knows of a source from its own keys. */
+export interface SourceIdentity {
+  /** The repository bare keys mean (PRD R44); null when the source has none. */
+  home: SourceRepository | null;
+  /** Each repository's short name on rows (PRD R27). */
+  labels: (SourceRepository & { label: string })[];
+  /** What no other source may read, such as a project board, even while either is off (PRD R3). */
+  claims: { name: string; setting: string }[];
 }
 
 /** Weekday names in `Date.getDay()` order. */
