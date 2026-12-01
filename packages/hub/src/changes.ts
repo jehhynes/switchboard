@@ -1,9 +1,12 @@
 import { createHash } from 'node:crypto';
-import { open, realpath, stat } from 'node:fs/promises';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { realpath, stat } from 'node:fs/promises';
+import type { FileHandle } from 'node:fs/promises';
 import { changesPlan, MAX_ROWS } from '@switchboard/core';
 import type { ChangedPath, ChangeKind, DiffRow } from '@switchboard/core';
 import { hiddenPath, insideFolders } from './explorer.js';
+import { readLimited } from './files/byteLimit.js';
+import { openFile } from './files/openFile.js';
+import { realInside } from './files/realPath.js';
 import { nodeGit } from './git.js';
 import type { Git, GitResult } from './git.js';
 import { outOfScope } from './windows.js';
@@ -224,51 +227,23 @@ export function fileInside(root: string, path: string): Promise<string | null> {
 
 /** A file or folder under `root`, checked as {@link fileInside} checks a file. */
 export async function entryInside(root: string, path: string, kind: 'file' | 'folder'): Promise<string | null> {
-  if (!relativePath(path)) {
-    return null;
-  }
+  const real = relativePath(path) ? await realInside(root, path, { links: false }) : null;
+  const info = real === null ? null : await stat(real).catch(() => null);
 
-  try {
-    const top = await realpath(root);
-    const lexical = join(top, ...path.split('/'));
-    const real = await realpath(lexical);
-    const inside = relative(top, real);
-    const direct = process.platform === 'win32' ? real.toLowerCase() === lexical.toLowerCase() : real === lexical;
-
-    return direct && inside !== '' && inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside) && (kind === 'file' ? (await stat(real)).isFile() : (await stat(real)).isDirectory()) ? real : null;
-  } catch {
-    return null;
-  }
+  return info !== null && (kind === 'file' ? info.isFile() : info.isDirectory()) ? real : null;
 }
 
 /**
- * A file's bytes, at most `cap`: `large` when it holds more, read through one handle, so a file that grows while it is read is still cut at
- * the cap; null when it cannot be read.
+ * A file's bytes by its real path, at most `cap`: `large` when it holds more, read through one handle opened only while the path still names
+ * that file and no link (`openFile`), so a file that grows while it is read is still cut at the cap; null when it cannot be read.
  */
 export async function readCapped(real: string, cap: number): Promise<Buffer | 'large' | null> {
-  let handle: Awaited<ReturnType<typeof open>> | null = null;
+  const opened = await openFile(real);
 
   try {
-    handle = await open(real, 'r');
-
-    const buffer = Buffer.alloc(cap + 1);
-    let length = 0;
-
-    for (;;) {
-      const { bytesRead } = await handle.read(buffer, length, buffer.length - length, length);
-
-      length += bytesRead;
-
-      if (bytesRead === 0 || length > cap) {
-        break;
-      }
-    }
-
-    return length > cap ? 'large' : buffer.subarray(0, length);
-  } catch {
-    return null;
+    return opened === null ? null : await readLimited(opened.handle, cap);
   } finally {
-    await handle?.close();
+    await opened?.handle.close();
   }
 }
 
@@ -819,29 +794,30 @@ async function readAt(root: string, path: string, ref: string | null, git: Git, 
     return null;
   }
 
-  const [read, info] = await Promise.all([readCapped(real, cap), stat(real, { bigint: true }).catch(() => null)]);
+  // The bytes, the leading bytes and the stats all come from the one handle opened on the checked file.
+  const opened = await openFile(real);
 
-  if (read === null || info === null) {
+  if (opened === null) {
     return null;
   }
 
-  const head = read === 'large' ? await headOf(real).catch(() => null) : read.subarray(0, HEAD_BYTES);
+  try {
+    const { handle, info } = opened;
+    const read = await readLimited(handle, cap);
+    const head = read === null ? null : read === 'large' ? await headOf(handle).catch(() => null) : read.subarray(0, HEAD_BYTES);
 
-  return head === null ? null : { bytes: read, size: Number(info.size), head, stamp: `${info.ino} ${info.mtimeNs}` };
+    return read === null || head === null ? null : { bytes: read, size: Number(info.size), head, stamp: `${info.ino} ${info.mtimeNs}` };
+  } finally {
+    await opened.handle.close();
+  }
 }
 
-/** A file's first {@link HEAD_BYTES}, read through one handle. */
-async function headOf(real: string): Promise<Buffer> {
-  const handle = await open(real, 'r');
+/** An open file's first {@link HEAD_BYTES}. */
+async function headOf(handle: FileHandle): Promise<Buffer> {
+  const buffer = Buffer.alloc(HEAD_BYTES);
+  const { bytesRead } = await handle.read(buffer, 0, HEAD_BYTES, 0);
 
-  try {
-    const buffer = Buffer.alloc(HEAD_BYTES);
-    const { bytesRead } = await handle.read(buffer, 0, HEAD_BYTES, 0);
-
-    return buffer.subarray(0, bytesRead);
-  } finally {
-    await handle.close();
-  }
+  return buffer.subarray(0, bytesRead);
 }
 
 function viewOf(path: string, side: 'disk' | 'base', read: { bytes: Buffer | 'large'; size: number; head: Buffer; stamp: string }): FileView {
