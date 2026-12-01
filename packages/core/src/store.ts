@@ -1188,21 +1188,6 @@ export class Store {
       AND e.refused IS NULL ORDER BY e.id DESC LIMIT 1`, ticketId, sessionId)?.key ?? null;
   }
 
-  /** Adds a paste to the work item; a paste with the same label replaces its file and keeps its place. */
-  setPaste(paste: Omit<Paste, 'id'>): void {
-    this.#upsert(
-      'pastes',
-      'INSERT INTO pastes (workItemId, label, file, reportedAt) VALUES (:workItemId, :label, :file, :reportedAt) ' +
-        'ON CONFLICT (workItemId, label) DO UPDATE SET file = excluded.file, reportedAt = excluded.reportedAt',
-      paste as unknown as Row,
-      ['workItemId', 'label'],
-    );
-  }
-
-  pastesFor(workItemId: number): Paste[] {
-    return this.#all('SELECT * FROM pastes WHERE workItemId = ? ORDER BY id', workItemId);
-  }
-
   /** Adds the operator's comment; the comment event logs its text, so the row itself is not logged (PRD R87). */
   addComment(comment: Omit<Comment, 'id'>): void {
     this.#insertRaw('comments', comment as unknown as Record<string, SQLInputValue>);
@@ -1875,6 +1860,15 @@ export class Store {
     return this.work.linksFor(ticketId);
   }
 
+  // The paste methods below pass through to `work`, kept for the tests written against the store until nothing calls them.
+  setPaste(paste: Omit<Paste, 'id'>): void {
+    this.work.setPaste(paste);
+  }
+
+  pastesFor(workItemId: number): Paste[] {
+    return this.work.pastesFor(workItemId);
+  }
+
   #replyRows(sql: string, ...params: Array<SQLInputValue | Record<string, SQLInputValue>>): ConversationReply[] {
     return (this.#db.prepare(sql).all(...(params as SQLInputValue[])) as unknown as Array<Omit<ConversationReply, 'withdrawn'> & { seq: number; withdrawn: number | boolean; apiMessageId?: unknown; blocks?: unknown }>).map(({ seq: _seq, apiMessageId: _api, blocks: _blocks, ...reply }) => ({
       ...reply,
@@ -1952,7 +1946,7 @@ export class Store {
       prompt: ownPrompt({ playbook: item.playbook, taskPrompt }),
       sessions: this.sessionsFor(item.id),
       triages: triages.filter((triage) => triage.workItemId === item.id),
-      pastes: this.pastesFor(item.id),
+      pastes: this.work.pastesFor(item.id),
       // The states the store keeps, oldest first (architecture.md § States).
       states: this.#stateRows('SELECT * FROM states WHERE workItemId = ? ORDER BY seq', item.id),
     }));

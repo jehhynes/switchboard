@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StoredRow } from '../src/columns.js';
 import { MIGRATIONS } from '../src/store.js';
-import { decodeDoneSearchEntry, decodeLink, decodeTicket, decodeTriage, decodeWorkItem, decodeWorktree, WorkQueries } from '../src/work.js';
+import { decodeDoneSearchEntry, decodeLink, decodePaste, decodeTicket, decodeTriage, decodeWorkItem, decodeWorktree, WorkQueries } from '../src/work.js';
 import type { ChangeLog, LoggedColumns, NewTicket, NewWorkItem } from '../src/work.js';
 
 const TICKET_ROW = {
@@ -176,6 +176,14 @@ describe('work row decoders', () => {
     expect(decodeLink(row)).toEqual({ ...row, mentioned: true });
     expect(() => decodeLink({ ...row, target: null })).toThrow("A links row's target is not text.");
     expect(() => decodeLink({ ...row, mentioned: '1' })).toThrow("A links row's mentioned is not 0 or 1.");
+  });
+
+  it('read a paste, and refuse one whose column has the wrong type, naming the column', () => {
+    const row = { id: 6, workItemId: 3, label: 'Customer reply', file: 'D:/acme/reply.md', reportedAt: 9 };
+
+    expect(decodePaste(row)).toEqual(row);
+    expect(() => decodePaste({ ...row, file: 1 })).toThrow("A pastes row's file is not text.");
+    expect(() => decodePaste({ ...row, reportedAt: null })).toThrow("A pastes row's reportedAt is not a number.");
   });
 
   it('read a done search entry with its ticket and link targets', () => {
@@ -354,6 +362,28 @@ describe('WorkQueries', () => {
       ['links', 'update', 'PR'],
       ['links', 'update', 'PR again'],
       ['links', 'insert', 'Issue'],
+    ]);
+  });
+
+  it('keeps pastes in a database given only its connection: a repeated label replaces its file and keeps its place', () => {
+    const log = recordingLog();
+    const work = new WorkQueries(db, log);
+    const ticket = work.insertTicket(NEW_TICKET);
+    const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
+
+    log.writes.length = 0;
+    work.setPaste({ workItemId: item.id, label: 'Customer reply', file: 'D:/acme/reply-1.md', reportedAt: 1 });
+    work.setPaste({ workItemId: item.id, label: 'Note', file: 'D:/acme/note.md', reportedAt: 2 });
+    work.setPaste({ workItemId: item.id, label: 'Customer reply', file: 'D:/acme/reply-2.md', reportedAt: 3 });
+
+    expect(work.pastesFor(item.id).map((one) => [one.label, one.file, one.reportedAt])).toEqual([
+      ['Customer reply', 'D:/acme/reply-2.md', 3],
+      ['Note', 'D:/acme/note.md', 2],
+    ]);
+    expect(log.writes.map((one) => [one.table, one.op])).toEqual([
+      ['pastes', 'insert'],
+      ['pastes', 'insert'],
+      ['pastes', 'update'],
     ]);
   });
 

@@ -2178,7 +2178,7 @@ class Flow {
       case 'paste':
         // Pastes belong to the work item whose draft they are; Copy shows on its approval row (PRD R60).
         if (item !== null) {
-          this.store.setPaste({ workItemId: item.id, label: report.label, file: report.file, reportedAt: this.now });
+          this.store.work.setPaste({ workItemId: item.id, label: report.label, file: report.file, reportedAt: this.now });
         }
 
         return;

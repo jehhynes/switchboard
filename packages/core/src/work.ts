@@ -1,5 +1,5 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
-import type { DoneReason, Immediacy, Link, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from './model.js';
+import type { DoneReason, Immediacy, Link, Paste, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from './model.js';
 import type { Provider } from './settings.js';
 import { pathKey } from './repo.js';
 import { flag, json, number, optional, optionalNumber, optionalText, readRow, text, textAs, writeRow } from './columns.js';
@@ -150,6 +150,19 @@ export function decodeLink(row: StoredRow): Link {
   return readRow('links', LINK, row);
 }
 
+const PASTE: Columns<Paste> = {
+  id: number,
+  workItemId: number,
+  label: text,
+  file: text,
+  reportedAt: number,
+};
+
+/** Reads a `pastes` row; throws naming the column when the row does not hold a paste. */
+export function decodePaste(row: StoredRow): Paste {
+  return readRow('pastes', PASTE, row);
+}
+
 function isTextList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((one) => typeof one === 'string');
 }
@@ -191,7 +204,7 @@ function decodeRepo(row: StoredRow): string {
 }
 
 /**
- * Tickets, work items and what belongs to them (architecture.md § Store): their rows in the `tickets`, `sourceHomes`, `workItems`, `triages`, `worktrees` and `links` tables, each read through
+ * Tickets, work items and what belongs to them (architecture.md § Store): their rows in the `tickets`, `sourceHomes`, `workItems`, `triages`, `worktrees`, `links` and `pastes` tables, each read through
  * its decode function. Writes of logged rows go to the activity log.
  */
 export class WorkQueries {
@@ -228,6 +241,9 @@ export class WorkQueries {
   readonly #poolTriages: StatementSync;
   readonly #runningTriages: StatementSync;
   readonly #deleteTriage: StatementSync;
+  readonly #setPaste: StatementSync;
+  readonly #findPaste: StatementSync;
+  readonly #pastesFor: StatementSync;
   readonly #addLink: StatementSync;
   readonly #findLink: StatementSync;
   readonly #linksFor: StatementSync;
@@ -284,6 +300,12 @@ export class WorkQueries {
     this.#poolTriages = db.prepare('SELECT * FROM triages WHERE ticketId = ? AND workItemId IS NULL ORDER BY id');
     this.#runningTriages = db.prepare('SELECT * FROM triages WHERE endedAt IS NULL ORDER BY id');
     this.#deleteTriage = db.prepare('DELETE FROM triages WHERE id = ?');
+    this.#setPaste = db.prepare(
+      'INSERT INTO pastes (workItemId, label, file, reportedAt) VALUES (:workItemId, :label, :file, :reportedAt) ' +
+        'ON CONFLICT (workItemId, label) DO UPDATE SET file = excluded.file, reportedAt = excluded.reportedAt',
+    );
+    this.#findPaste = db.prepare('SELECT * FROM pastes WHERE workItemId = :workItemId AND label = :label');
+    this.#pastesFor = db.prepare('SELECT * FROM pastes WHERE workItemId = ? ORDER BY id');
     this.#addLink = db.prepare(
       'INSERT INTO links (ticketId, label, target, reportedAt, mentioned) VALUES (:ticketId, :label, :target, :reportedAt, :mentioned) ' +
         'ON CONFLICT (ticketId, target) DO UPDATE SET label = excluded.label, reportedAt = excluded.reportedAt, mentioned = MIN(mentioned, excluded.mentioned)',
@@ -566,6 +588,15 @@ export class WorkQueries {
 
   linksFor(ticketId: number): Link[] {
     return this.#linksFor.all(ticketId).map(decodeLink);
+  }
+
+  /** Adds a paste to the work item; a paste with the same label replaces its file and keeps its place. */
+  setPaste(paste: Omit<Paste, 'id'>): void {
+    this.#upsert('pastes', PASTE, this.#setPaste, this.#findPaste, paste, ['workItemId', 'label']);
+  }
+
+  pastesFor(workItemId: number): Paste[] {
+    return this.#pastesFor.all(workItemId).map(decodePaste);
   }
 
   #oneTicket(statement: StatementSync, ...params: SQLInputValue[]): Ticket | null {
