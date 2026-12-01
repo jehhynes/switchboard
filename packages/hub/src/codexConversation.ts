@@ -193,7 +193,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
   #event(event: Json): void {
     if (!['item/started', 'item/completed', 'serverRequest/resolved', 'turn/completed', 'thread/tokenUsage/updated', 'thread/settings/updated', 'thread/name/updated'].includes(String(event['method'])) && event['id'] === undefined) return;
     const params = object(event['params']);
-    const session = typeof params['threadId'] === 'string' ? this.deps.store.sessionByNativeId(params['threadId']) : null;
+    const session = typeof params['threadId'] === 'string' ? this.deps.store.sessions.sessionByNativeId(params['threadId']) : null;
     if (session === null || !this.supports(session) || session.state === 'ended') return;
     if (event['method'] === 'thread/name/updated' && typeof params['threadName'] === 'string') {
       this.deps.providerTitle?.(session.workItemId, params['threadName'], 'provider-manual');
@@ -262,7 +262,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
 
   send(session: Session, message: ConversationMessage, text: string, done: (outcome: DeliveryOutcome) => void, guard: SendGuard): void {
     // Checked again at dispatch, after any wait for the connection, in which the session can stop or relaunch.
-    const check = (): string | null => guard.check?.() ?? (this.deps.store.session(session.id)?.releasing ? 'This session is being released. Open it again before sending.' : null);
+    const check = (): string | null => guard.check?.() ?? (this.deps.store.sessions.session(session.id)?.releasing ? 'This session is being released. Open it again before sending.' : null);
     void (async () => {
       const why = check();
       if (why !== null) { done({ delivery: 'not-sent', error: why }); return; }
@@ -296,7 +296,7 @@ export class CodexConversationAdapter implements ConversationAdapter {
     void this.#settle(message, done);
   }
   async #settle(message: ConversationMessage, done: (outcome: DeliveryOutcome) => void): Promise<void> {
-    const session = this.deps.store.session(message.sessionId);
+    const session = this.deps.store.sessions.session(message.sessionId);
     try {
       if (session !== null && session.nativeSessionId !== null) {
         await this.#history(session);

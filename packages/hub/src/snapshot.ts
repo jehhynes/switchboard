@@ -151,7 +151,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
   return pids === undefined || latest?.codeMode !== true || latest.state !== 'ended' || (latest.lastTree?.length ?? 0) === 0 ? {} : { leftovers: pids };
 };
   // Returned counts earlier work items with the same playbook, or one it is a return of, that started a session; a failed launch has no shortId.
-  const started = (item: WorkItem) => store.sessionsFor(item.id).some((session) => session.shortId !== null);
+  const started = (item: WorkItem) => store.sessions.sessionsFor(item.id).some((session) => session.shortId !== null);
   const returned = (items: WorkItem[], playbook: string | null, ticket: Ticket) => {
     // A schedule's runs repeat by design, so they are not returns (PRD R82).
     if (playbook === null || ticket.source === SCHEDULE_SOURCE) {
@@ -177,8 +177,8 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
         state: store.workItemState(item.id),
         focus: effectiveFocus(triages, ticket.url),
         // An ended registered session resumes in the terminal holder, so its row opens it as an ended held session (PRD R81, R95).
-        sessions: store.sessionsFor(item.id).map(({ lastTree: _lastTree, ...session }) => (resumesHeld(session) ? { ...session, codeMode: true } : session)),
-        ...leftoversOf(store.sessionsFor(item.id).at(-1)),
+        sessions: store.sessions.sessionsFor(item.id).map(({ lastTree: _lastTree, ...session }) => (resumesHeld(session) ? { ...session, codeMode: true } : session)),
+        ...leftoversOf(store.sessions.sessionsFor(item.id).at(-1)),
         worktree: store.work.worktreeFor(item.ticketId),
         links: store.work.linksFor(item.ticketId),
         pastes: store.work.pastesFor(item.id),
@@ -191,7 +191,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
         reopenable: reopenRefusal(item, store.work.workItemsForTicket(item.ticketId), ticket) === null,
         playbookChoices: item.status === 'unstarted' ? playbookChoices(item.playbook, ticket.source, playbooks) : [],
         providerLabels,
-        latestProvider: store.sessionsFor(item.id).at(-1)?.provider ?? itemProvider(settings, playbooks, item),
+        latestProvider: store.sessions.sessionsFor(item.id).at(-1)?.provider ?? itemProvider(settings, playbooks, item),
       };
     },
   };

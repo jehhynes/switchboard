@@ -1,6 +1,7 @@
 import type { FactLog } from './historyLine.js';
-import type { Session, Ticket, WorkItem } from './model.js';
+import type { Ticket, WorkItem } from './model.js';
 import type { Playbook } from './playbook.js';
+import type { SessionQueries } from './sessions.js';
 import { homeRepo } from './repo.js';
 import type { Settings } from './settings.js';
 import { handledWork, startTriage, triageCancelled, triageFailed, triageSucceeded } from './triage.js';
@@ -13,7 +14,7 @@ import type { WorkQueries } from './work.js';
  */
 export interface TriageStore extends FactLog<TriageFact> {
   work: Pick<WorkQueries, 'ticket' | 'triage' | 'workItem' | 'workItemsForTicket' | 'insertTriage' | 'updateTriage' | 'deleteTriage' | 'addLink' | 'updateWorkItem'>;
-  sessionsFor(workItemId: number): readonly Pick<Session, 'kind' | 'shortId' | 'startedAt'>[];
+  sessions: Pick<SessionQueries, 'sessionsFor'>;
   handledRegistrations(ticketId: number): readonly { at: number; workItemId: number | null; playbook: string | null }[];
   /** Deletes a work item with its triages, sessions and activity, so History does not show it (PRD R10). */
   deleteWorkItem(id: number): void;
@@ -64,7 +65,7 @@ function handled(store: TriageStore, item: WorkItem): HandledWork | null {
     playbook: other.playbook,
     doneAt: other.doneAt,
     doneReason: other.doneReason,
-    taskStarts: store.sessionsFor(other.id).filter((session) => session.kind === 'task' && session.shortId !== null).map((session) => session.startedAt),
+    taskStarts: store.sessions.sessionsFor(other.id).filter((session) => session.kind === 'task' && session.shortId !== null).map((session) => session.startedAt),
   }));
   const registrations = store.handledRegistrations(item.ticketId).map((registration) => ({
     at: registration.at,
@@ -84,7 +85,7 @@ function attempt(store: TriageStore, triageId: number): Attempt {
 function triagedItem(store: TriageStore, attempt: Attempt): TriagedItem | null {
   const item = attempt?.workItemId == null ? null : store.work.workItem(attempt.workItemId)!;
 
-  return item === null ? null : { id: item.id, status: item.status, unassignedAt: item.unassignedAt, hadSession: store.sessionsFor(item.id).length > 0 };
+  return item === null ? null : { id: item.id, status: item.status, unassignedAt: item.unassignedAt, hadSession: store.sessions.sessionsFor(item.id).length > 0 };
 }
 
 /** Loads the attempt the event names and its work item, runs the transition, and writes what it returns. */

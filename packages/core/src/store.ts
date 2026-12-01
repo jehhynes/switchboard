@@ -1,4 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
+import { number, optionalNumber, optionalText, text } from './columns.js';
+import type { StoredRow } from './columns.js';
 import type { HistoryFact } from './facts.js';
 import type { Comment, Link, Paste, Session, Ticket, Triage, WorkItem, WorkItemStatus, Worktree } from './model.js';
 import { ownPrompt } from './group.js';
@@ -8,8 +10,9 @@ import { AccessQueries } from './access.js';
 import type { PageDevice, PageSession } from './access.js';
 import { PageStateQueries } from './pageState.js';
 import type { PageTabs } from './pageState.js';
+import { SessionQueries } from './sessions.js';
 import { WorkQueries } from './work.js';
-import type { LoggedColumns, NewTicket, NewWorkItem, NewWorktree } from './work.js';
+import type { ChangeLog, LoggedColumns, NewTicket, NewWorkItem, NewWorktree } from './work.js';
 
 // Kept for the tests that import it from the store until nothing does.
 export { RECENT_FOLDER_COUNT } from './pageState.js';
@@ -661,33 +664,8 @@ const REPLY_PLACE = "(source = 'screen' AND withdrawn = 0)";
 /** A reply that counts as unread (`countsUnread`) and was not seen. */
 const UNREAD_REPLY = "seenAt IS NULL AND withdrawn = 0 AND rewrittenBy IS NULL AND kind <> 'note' AND opening <> ''";
 
-const BOOLEANS = new Set(['released', 'releasing', 'external', 'codeMode', 'promptless', 'registered', 'withoutCodeMode']);
-/** Stored as comma-separated text. */
-const LISTS = new Set(['reports', 'retiredIds']);
-/** Stored as JSON text. */
-const OBJECTS = new Set(['question', 'lastTree', 'rateLimit']);
-
-type Row = Record<string, unknown>;
-
-function fromRow<T>(row: Row | undefined): T | null {
-  if (row === undefined) {
-    return null;
-  }
-
-  const result: Row = {};
-
-  for (const [key, value] of Object.entries(row)) {
-    result[key] = BOOLEANS.has(key) ? value === 1 : LISTS.has(key) ? String(value).split(',').filter((entry) => entry !== '') : OBJECTS.has(key) && typeof value === 'string' ? JSON.parse(value) : value;
-  }
-
-  return result as T;
-}
-
-/**
- * A row's stored value as the log keeps it: as its model field reads, by the table's `columns` or else by the generic conversion, long text
- * clipped, prompts and contexts as `true`.
- */
-function loggedValue(table: string, key: string, value: unknown, columns: LoggedColumns | null): unknown {
+/** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */
+function loggedValue(table: string, key: string, value: unknown, columns: LoggedColumns): unknown {
   if (value === null || value === undefined) {
     return null;
   }
@@ -696,14 +674,14 @@ function loggedValue(table: string, key: string, value: unknown, columns: Logged
     return true;
   }
 
-  const column = columns?.[key];
-  const converted = columns === null ? Object.values(fromRow<Row>({ [key]: value })!)[0] : column === undefined ? value : column.read(value, table, key);
+  const column = columns[key];
+  const converted = column === undefined ? value : column.read(value, table, key);
 
   return typeof converted === 'string' && converted.length > LOGGED_TEXT ? `${converted.slice(0, LOGGED_TEXT)}…` : converted;
 }
 
 /** Logged fields that differ between two stored rows; `before` null for an insert. */
-function diff(table: string, before: Row | null, after: Row, columns: LoggedColumns | null): Record<string, [unknown, unknown]> {
+function diff(table: string, before: StoredRow | null, after: StoredRow, columns: LoggedColumns): Record<string, [unknown, unknown]> {
   const fields: Record<string, [unknown, unknown]> = {};
 
   for (const [key, value] of Object.entries(after)) {
@@ -729,17 +707,6 @@ function loggedDetail(detail: object | null): string | null {
 
   return JSON.stringify(detail, (_key, value: unknown) => (typeof value === 'string' && value.length > LOGGED_TEXT ? `${value.slice(0, LOGGED_TEXT)}…` : value));
 }
-
-function toParams(values: Row): Record<string, SQLInputValue> {
-  const result: Record<string, SQLInputValue> = {};
-
-  for (const [key, value] of Object.entries(values)) {
-    result[key] = typeof value === 'boolean' ? (value ? 1 : 0) : OBJECTS.has(key) && value !== null ? JSON.stringify(value) : Array.isArray(value) ? value.join(',') : (value as SQLInputValue);
-  }
-
-  return result;
-}
-
 
 /** A triage without its context, which History does not show. */
 export type HistoryTriage = Omit<Triage, 'context'>;
@@ -845,6 +812,8 @@ export class Store {
   readonly pageState: PageStateQueries;
   /** Tickets, work items and what belongs to them. */
   readonly work: WorkQueries;
+  /** Sessions, whose writes go to the activity log. */
+  readonly sessions: SessionQueries;
   /** The event whose writes are logged; its ID is null until it is stored. */
   #event: (EventRecord & { id: number | null }) | null = null;
   /** Each session's conversation revision, which every write to its messages, replies, dismissals or carried questions advances. */
@@ -862,10 +831,13 @@ export class Store {
     this.access = new AccessQueries(db);
     this.pageState = new PageStateQueries(db);
 
-    this.work = new WorkQueries(db, {
+    const log: ChangeLog = {
       logging: () => this.#event !== null,
       write: (table, columns, op, before, after) => this.#log(table, op, before, after, columns),
-    });
+    };
+
+    this.work = new WorkQueries(db, log);
+    this.sessions = new SessionQueries(db, log);
   }
 
   /** Opens or creates the database and applies pending migrations. Use `:memory:` in tests. */
@@ -1036,7 +1008,7 @@ export class Store {
   }
 
   /** The ticket, work item and session a row belongs to. */
-  #owner(table: string, row: Row): { ticketId: number; workItemId: number | null; sessionId: string | null } {
+  #owner(table: string, row: StoredRow): { ticketId: number; workItemId: number | null; sessionId: string | null } {
     const ticketOf = (workItemId: unknown) => this.work.workItem(workItemId as number)!.ticketId;
 
     switch (table) {
@@ -1053,11 +1025,8 @@ export class Store {
     }
   }
 
-  /**
-   * Logs one write of the current event; an update of unlogged fields only is not activity. Rows are as stored, read by the table's `columns`, or
-   * by the generic conversion for a table without them.
-   */
-  #log(table: string, op: HistoryChange['op'], before: Row | null, after: Row | null, columns: LoggedColumns | null = null): void {
+  /** Logs one write of the current event; an update of unlogged fields only is not activity. Rows are as stored, read by the table's `columns`. */
+  #log(table: string, op: HistoryChange['op'], before: StoredRow | null, after: StoredRow | null, columns: LoggedColumns): void {
     if (this.#event === null) {
       return;
     }
@@ -1075,53 +1044,11 @@ export class Store {
     this.#bump(owner.ticketId);
   }
 
-  #raw(table: string, id: number | string): Row | null {
-    return (this.#db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id) as Row | undefined) ?? null;
-  }
-
   #insertRaw(table: string, values: Record<string, SQLInputValue>): number {
     const keys = Object.keys(values);
     const sql = `INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map((key) => `:${key}`).join(', ')})`;
 
     return Number(this.#db.prepare(sql).run(values).lastInsertRowid);
-  }
-
-  #insert(table: string, values: Row): number {
-    const params = toParams(values);
-    const id = this.#insertRaw(table, params);
-
-    this.#log(table, 'insert', null, { ...params, id: params['id'] ?? id });
-
-    return id;
-  }
-
-  #update(table: string, id: number | string, patch: Row): void {
-    const keys = Object.keys(patch);
-
-    if (keys.length === 0) {
-      return;
-    }
-
-    const before = this.#event === null ? null : this.#raw(table, id);
-    const params = toParams(patch);
-    const sql = `UPDATE ${table} SET ${keys.map((key) => `${key} = :${key}`).join(', ')} WHERE id = :id`;
-    const result = this.#db.prepare(sql).run({ ...params, id });
-
-    if (result.changes !== 1) {
-      throw new Error(`No ${table} row with id ${id}.`);
-    }
-
-    if (before !== null) {
-      this.#log(table, 'update', before, { ...before, ...params });
-    }
-  }
-
-  #one<T>(sql: string, ...params: SQLInputValue[]): T | null {
-    return fromRow<T>(this.#db.prepare(sql).get(...params) as Row | undefined);
-  }
-
-  #all<T>(sql: string, ...params: SQLInputValue[]): T[] {
-    return (this.#db.prepare(sql).all(...params) as Row[]).map((row) => fromRow<T>(row)!);
   }
 
   /**
@@ -1151,7 +1078,7 @@ export class Store {
       )
       .run({ id, triageIds });
 
-    if (this.#event?.id != null && this.#raw('events', this.#event.id) === null) {
+    if (this.#event?.id != null && this.#db.prepare('SELECT 1 FROM events WHERE id = ?').get(this.#event.id) === undefined) {
       this.#event.id = null;
     }
 
@@ -1169,78 +1096,46 @@ export class Store {
 
   /** The ticket's handled-assignment registrations in order: when, the key, and the reporting work item, which may since be deleted, and its playbook (PRD R85). */
   handledRegistrations(ticketId: number): { at: number; key: string; workItemId: number | null; playbook: string | null }[] {
-    return this.#all(`SELECT e.at AS at, json_extract(e.detail, '$.key') AS key, json_extract(e.detail, '$.reportedByWorkItemId') AS workItemId,
+    return this.#db
+      .prepare(`SELECT e.at AS at, json_extract(e.detail, '$.key') AS key, json_extract(e.detail, '$.reportedByWorkItemId') AS workItemId,
       json_extract(e.detail, '$.reportedByPlaybook') AS playbook
       FROM events e JOIN changes c ON c.eventId = e.id WHERE c.ticketId = ? AND e.type = 'handled' AND e.refused IS NULL
-      AND json_extract(c.fields, '$.handledAssignmentKey[1]') IS NOT NULL ORDER BY e.id`, ticketId);
+      AND json_extract(c.fields, '$.handledAssignmentKey[1]') IS NOT NULL ORDER BY e.id`)
+      .all(ticketId)
+      .map((row) => ({
+        at: number.read(row['at'], 'events', 'at'),
+        key: text.read(row['key'], 'events', 'key'),
+        workItemId: optionalNumber.read(row['workItemId'], 'events', 'reportedByWorkItemId'),
+        playbook: optionalText.read(row['playbook'], 'events', 'reportedByPlaybook'),
+      }));
   }
 
   assignmentEnded(ticketId: number, key: string): boolean {
-    return this.#one(`SELECT id FROM changes WHERE entity = 'ticket' AND ticketId = ?
+    return (
+      this.#db
+        .prepare(`SELECT id FROM changes WHERE entity = 'ticket' AND ticketId = ?
       AND json_extract(fields, '$.handledAssignmentKey[0]') = ?
-      AND json_type(fields, '$.handledAssignmentKey[1]') = 'null' LIMIT 1`, ticketId, key) !== null;
+      AND json_type(fields, '$.handledAssignmentKey[1]') = 'null' LIMIT 1`)
+        .get(ticketId, key) !== undefined
+    );
   }
 
   registeredAssignment(ticketId: number, sessionId: string): string | null {
-    return this.#one<{ key: string }>(`SELECT json_extract(e.detail, '$.key') AS key FROM events e
+    const row = this.#db
+      .prepare(`SELECT json_extract(e.detail, '$.key') AS key FROM events e
       JOIN changes c ON c.eventId = e.id WHERE c.ticketId = ? AND e.type = 'handled'
       AND json_extract(e.detail, '$.reportedBySessionId') = ? AND json_extract(e.detail, '$.release') = 0
-      AND e.refused IS NULL ORDER BY e.id DESC LIMIT 1`, ticketId, sessionId)?.key ?? null;
-  }
+      AND e.refused IS NULL ORDER BY e.id DESC LIMIT 1`)
+      .get(ticketId, sessionId);
 
-  insertSession(session: Session): void {
-    this.#insert('sessions', session as unknown as Row);
-  }
-
-  /** A session that leaves its turn, by a turn end or its end, ends its states' turn (architecture.md § States). */
-  updateSession(id: string, patch: Partial<Omit<Session, 'id'>>): void {
-    this.#update('sessions', id, patch);
-
-    if (patch.state !== undefined && !TURN_STATES.includes(patch.state)) {
-      this.#db.prepare('UPDATE states SET turnEnded = 1 WHERE sessionId = ? AND turnEnded = 0').run(id);
-    }
-  }
-
-  session(id: string): Session | null {
-    return this.#one('SELECT * FROM sessions WHERE id = ?', id);
-  }
-
-  /** The latest session with this Claude session ID. */
-  sessionByNativeId(nativeSessionId: string): Session | null {
-    return this.#one('SELECT * FROM sessions WHERE nativeSessionId = ? ORDER BY startedAt DESC, rowid DESC LIMIT 1', nativeSessionId);
-  }
-
-  sessionsFor(workItemId: number): Session[] {
-    return this.#all('SELECT * FROM sessions WHERE workItemId = ? ORDER BY startedAt, rowid', workItemId);
-  }
-
-  /** Sessions whose process may be running: every state but `ended`. */
-  activeSessions(): Session[] {
-    return this.#all("SELECT * FROM sessions WHERE state <> 'ended' ORDER BY startedAt, rowid");
-  }
-
-  /** Every Claude session ID or Codex thread ID a stored session has or retired, ended sessions included. */
-  nativeSessionIds(): Set<string> {
-    const rows = this.#db.prepare('SELECT nativeSessionId, retiredIds FROM sessions').all() as { nativeSessionId: string | null; retiredIds: string }[];
-
-    return new Set(rows.flatMap((row) => [...(row.nativeSessionId === null ? [] : [row.nativeSessionId]), ...row.retiredIds.split(',').filter((id) => id !== '')]));
-  }
-
-  /** Sessions a start confirmed: a roster read can end them, or revive one the operator resumed. */
-  startedSessions(): Session[] {
-    return this.#all('SELECT * FROM sessions WHERE shortId IS NOT NULL ORDER BY startedAt, rowid');
-  }
-
-  activeSessionsForTicket(ticketId: number): Session[] {
-    return this.#all(
-      "SELECT s.* FROM sessions s JOIN workItems w ON w.id = s.workItemId WHERE w.ticketId = ? AND s.state <> 'ended' ORDER BY s.startedAt, s.rowid",
-      ticketId,
-    );
+    return row === undefined ? null : optionalText.read(row['key'], 'events', 'key');
   }
 
   /** The ticket's history revision, which every write to its log advances, deletions too; `0` for none. */
   historyRevision(ticketId: number): string {
-    return String(this.#one<{ revision: number }>('SELECT revision FROM historyRevisions WHERE ticketId = ?', ticketId)?.revision ?? 0);
+    const row = this.#db.prepare('SELECT revision FROM historyRevisions WHERE ticketId = ?').get(ticketId);
+
+    return String(row === undefined ? 0 : number.read(row['revision'], 'historyRevisions', 'revision'));
   }
 
   /** The sources the operator turned on; a source with no row is off. */
@@ -1259,7 +1154,9 @@ export class Store {
 
   /** When the activity log began; earlier work shows only as the facts its migration reconstructed. */
   recordedSince(): number | null {
-    return this.#one<{ at: number }>("SELECT at FROM events WHERE type = 'recording' ORDER BY id LIMIT 1")?.at ?? null;
+    const row = this.#db.prepare("SELECT at FROM events WHERE type = 'recording' ORDER BY id LIMIT 1").get();
+
+    return row === undefined ? null : number.read(row['at'], 'events', 'at');
   }
 
   /** The ticket's rows and its activity log; null for an unknown ticket. */
@@ -1542,7 +1439,7 @@ export class Store {
       return;
     }
 
-    const session = state.sessionId === null ? null : this.session(state.sessionId);
+    const session = state.sessionId === null ? null : this.sessions.session(state.sessionId);
     // The body the operator last had to read: a headline-only state between keeps it.
     const previous = state.sessionId === null ? null : (this.#db.prepare('SELECT body FROM states WHERE sessionId = ? AND body IS NOT NULL ORDER BY seq DESC LIMIT 1').get(state.sessionId) as { body: string } | undefined);
     const unread = state.body !== null && state.body !== (previous?.body ?? null);
@@ -1653,6 +1550,39 @@ export class Store {
       .prepare('INSERT INTO externalArtifacts (workItemId, path, title, kind, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (workItemId, path) DO UPDATE SET title = excluded.title, kind = excluded.kind')
       .run(workItemId, path, title, kind, at);
     return true;
+  }
+
+  // The session methods below pass through to `sessions`, kept for the tests written against the store until nothing calls them.
+  insertSession(session: Session): void {
+    this.sessions.insertSession(session);
+  }
+
+  updateSession(id: string, patch: Partial<Omit<Session, 'id'>>): void {
+    this.sessions.updateSession(id, patch);
+  }
+
+  session(id: string): Session | null {
+    return this.sessions.session(id);
+  }
+
+  sessionByNativeId(nativeSessionId: string): Session | null {
+    return this.sessions.sessionByNativeId(nativeSessionId);
+  }
+
+  sessionsFor(workItemId: number): Session[] {
+    return this.sessions.sessionsFor(workItemId);
+  }
+
+  activeSessions(): Session[] {
+    return this.sessions.activeSessions();
+  }
+
+  nativeSessionIds(): Set<string> {
+    return this.sessions.nativeSessionIds();
+  }
+
+  startedSessions(): Session[] {
+    return this.sessions.startedSessions();
   }
 
   // The page-state methods below pass through to `pageState`, kept for the tests written against the store until nothing calls them.
@@ -1939,7 +1869,7 @@ export class Store {
       ...item,
       prompted: taskPrompt !== null,
       prompt: ownPrompt({ playbook: item.playbook, taskPrompt }),
-      sessions: this.sessionsFor(item.id),
+      sessions: this.sessions.sessionsFor(item.id),
       triages: triages.filter((triage) => triage.workItemId === item.id),
       pastes: this.work.pastesFor(item.id),
       // The states the store keeps, oldest first (architecture.md § States).
@@ -1947,7 +1877,7 @@ export class Store {
     }));
     const changes = new Map<number, HistoryChange[]>();
 
-    for (const row of this.#db.prepare('SELECT * FROM changes WHERE ticketId = ? ORDER BY id').all(ticketId) as Row[]) {
+    for (const row of this.#db.prepare('SELECT * FROM changes WHERE ticketId = ? ORDER BY id').all(ticketId) as StoredRow[]) {
       const change: HistoryChange = {
         entity: row['entity'] as ChangeEntity,
         entityId: row['entityId'] as string,
@@ -1963,7 +1893,7 @@ export class Store {
     const events = (
       this.#db
         .prepare('SELECT * FROM events WHERE ticketId = :ticketId OR id IN (SELECT eventId FROM changes WHERE ticketId = :ticketId) ORDER BY at, id')
-        .all({ ticketId }) as Row[]
+        .all({ ticketId }) as StoredRow[]
     ).map(
       (row): HistoryEvent => ({
         id: row['id'] as number,

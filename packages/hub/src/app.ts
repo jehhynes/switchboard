@@ -199,7 +199,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     claudeSettings: claudeSettingsPath(homedir(), process.env),
     // Codex reads CODEX_HOME when the operator set it, else ~/.codex.
     codex: { home: process.env['CODEX_HOME'] || join(homedir(), '.codex'), env: {} },
-    log: (line, level) => options.log(labelSessions(line, (id) => store.session(id)?.workItemId ?? null), level),
+    log: (line, level) => options.log(labelSessions(line, (id) => store.sessions.session(id)?.workItemId ?? null), level),
     activity,
     ...(options.codeModeIdleMs === undefined ? {} : { codeModeIdleMs: options.codeModeIdleMs }),
     ...options.deps,
@@ -370,7 +370,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   });
   // Each window sees only its own work item (architecture.md § Window scope); views are built off the main thread and published whole.
   const scopes = new WindowScopes({
-    store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessionsFor(workItemId) },
+    store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) },
     windows,
   });
   const doneSearch = new DoneSearch();
@@ -493,7 +493,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   const pageConsole = new PageConsole({
     isPage: (key) => scopes.isPage(key),
     scope: (key) => scopes.scope(key),
-    session: (id) => store.session(id),
+    session: (id) => store.sessions.session(id),
     view: (session, handlers) => runtime.viewHeld(session, handlers),
     reserve: (sessionId, launch) => runtime.reserveInput(sessionId, launch),
     write: (session, data) => runtime.writeHeld(session, data, true),
@@ -524,9 +524,9 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     newId: randomUUID,
     resume: (sessionId) => runtime.resumeThread(sessionId),
     newItemSession: (workItemId, prompt, provider) => {
-      const before = store.sessionsFor(workItemId).at(-1)?.id;
+      const before = store.sessions.sessionsFor(workItemId).at(-1)?.id;
       const { refused } = runtime.send({ type: 'item-session', workItemId, prompt, ...(provider === undefined ? {} : { provider }) });
-      const made = store.sessionsFor(workItemId).at(-1);
+      const made = store.sessions.sessionsFor(workItemId).at(-1);
 
       return refused === null && made !== undefined && made.id !== before ? { sessionId: made.id } : { refused: refused ?? 'The session was not started.' };
     },
@@ -611,7 +611,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     // The page's Resume: the attach terminal's resume of a Code Mode session or an ended registered one, without the terminal, or a Codex
     // app-server thread's.
     resumeSession: async (sessionId) => {
-      const session = store.session(sessionId);
+      const session = store.sessions.session(sessionId);
 
       if (session !== null && (session.codeMode === true || resumesHeld(session))) {
         const result = await runtime.attach(sessionId);
@@ -1043,7 +1043,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         const report = row === null ? null : pageReportOf(row);
 
         // A file that is one of the work item's artifacts opens as that artifact's tab on the page.
-        return openPageFile({ ...localRoots(scope, store.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts), files: report === null ? [] : [report], never: [home] }, target, (real) => conversation.pageArtifactAt(key, real));
+        return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts), files: report === null ? [] : [report], never: [home] }, target, (real) => conversation.pageArtifactAt(key, real));
       },
       upload: (key, scopeGen, name, bytes) => conversation.pageUpload(key, scopeGen, name, bytes),
       console: (key, sessionId, send, end) => pageConsole.open(key, sessionId, send, end),

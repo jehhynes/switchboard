@@ -1,20 +1,21 @@
 import type { WorkItem } from './model.js';
 import type { Provider } from './settings.js';
 import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from './starts.js';
-import type { Store } from './store.js';
+import type { SessionQueries } from './sessions.js';
 import type { WorkQueries } from './work.js';
 
 /** What the queue reads: the work queries, the sessions that have not ended, and a work item's sessions. */
-export interface QueueStore extends Pick<Store, 'activeSessions' | 'sessionsFor'> {
+export interface QueueStore {
+  sessions: Pick<SessionQueries, 'activeSessions' | 'sessionsFor'>;
   work: Pick<WorkQueries, 'ticket' | 'workItem' | 'workItemsWithStatus'>;
 }
 
 /** Every session that has not ended, with its work item and ticket. */
 export function liveSessions(store: QueueStore): LiveSession[] {
-  return store.activeSessions().map((session) => {
+  return store.sessions.activeSessions().map((session) => {
     const item = store.work.workItem(session.workItemId)!;
 
-    return { ...session, item: { ...item, latest: store.sessionsFor(item.id).at(-1)! }, ticket: store.work.ticket(item.ticketId)! };
+    return { ...session, item: { ...item, latest: store.sessions.sessionsFor(item.id).at(-1)! }, ticket: store.work.ticket(item.ticketId)! };
   });
 }
 

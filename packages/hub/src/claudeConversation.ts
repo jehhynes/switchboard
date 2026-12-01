@@ -96,7 +96,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     await eachAtMost(live, POLL_READS, (session) => this.#read(session));
     for (const [id, reader] of this.#readers) {
       if (live.some(s => s.id === id)) continue;
-      const ended = this.deps.store.session(id);
+      const ended = this.deps.store.sessions.session(id);
       if (ended !== null) this.#readTranscript(reader, ended);
       reader.conversation.end(); this.#readers.delete(id); this.#commands.delete(id);
     }
@@ -140,14 +140,14 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
   /** Waits until the transcript is read up to the end of the current turn, or gives up after about 2 s, so the turn end's read sees its last reply. */
   async catchUp(session: Session): Promise<void> {
     for (let tries = 0; tries < TURN_END_TRIES; tries++) {
-      const now = this.deps.store.session(session.id);
+      const now = this.deps.store.sessions.session(session.id);
       if (now === null || !this.pending(now)) return;
       await this.#sleep(TURN_END_POLL_MS);
     }
   }
   send(session: Session, _message: ConversationMessage, text: string, done: (outcome: InputOutcome) => void, guard: SendGuard): void { void this.#input(session).send(text, done, guard); }
   resolve(message: ConversationMessage, text: string, done: (outcome: InputOutcome) => void, guard: ResolveGuard): void {
-    const session = this.deps.store.session(message.sessionId);
+    const session = this.deps.store.sessions.session(message.sessionId);
     if (session === null || message.pastedAt === null || message.launch == null) { done({delivery:'not-sent',error:message.pastedAt === null ? RESTARTED_UNTYPED : RESTARTED}); return; }
     void this.#input(session).resolve(text, message.pastedAt, done, RESTARTED, guard);
   }
@@ -289,9 +289,9 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
           return { ...screen, keyAt: screen.keyAt ?? null };
         },
         write: (data) => this.deps.input.write(id, data),
-        transcriptPath: () => transcriptOf(this.#readers.get(id), this.deps.projectsDir, this.deps.store.session(id)),
-        check: () => this.#check(id, this.deps.store.session(id)?.launchId ?? null),
-        reserve: () => this.deps.input.reserve(id, this.deps.store.session(id)?.launchId ?? null),
+        transcriptPath: () => transcriptOf(this.#readers.get(id), this.deps.projectsDir, this.deps.store.sessions.session(id)),
+        check: () => this.#check(id, this.deps.store.sessions.session(id)?.launchId ?? null),
+        reserve: () => this.deps.input.reserve(id, this.deps.store.sessions.session(id)?.launchId ?? null),
         now: this.deps.now,
         sleep: (ms) => this.#sleep(ms),
         log: this.deps.log,
@@ -308,7 +308,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
   }
 
   #check(id: string, launch: string | null): string | null {
-    const session = this.deps.store.session(id);
+    const session = this.deps.store.sessions.session(id);
     return session === null || session.state === 'ended' ? 'The session ended.' : (session.launchId ?? null) !== launch ? 'The session was relaunched.' : null;
   }
 }

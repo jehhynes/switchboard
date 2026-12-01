@@ -2,13 +2,14 @@ import type { FactLog } from './historyLine.js';
 import { keptReport } from './reports.js';
 import type { ReportChanges, ReportFact, ReportReads, ReportTool } from './reports.js';
 import type { Session } from './model.js';
+import type { SessionQueries } from './sessions.js';
 import type { Store } from './store.js';
 import type { WorkQueries } from './work.js';
 
 /** The queries a report transition reads and writes, and History's facts. */
 export interface ReportStore extends FactLog<ReportFact> {
   work: Pick<WorkQueries, 'workItem' | 'linkWorktree' | 'addLink' | 'setPaste'>;
-  sessionsFor: Store['sessionsFor'];
+  sessions: Pick<SessionQueries, 'sessionsFor'>;
   setState: Store['setState'];
 }
 
@@ -28,7 +29,7 @@ export function applyReport(store: ReportStore, kind: string, tool: ReportTool, 
     }
 
     if (reads.includes('latest')) {
-      records.latest = item.status !== 'done' && store.sessionsFor(item.id).at(-1)?.id === session.id ? item : null;
+      records.latest = item.status !== 'done' && store.sessions.sessionsFor(item.id).at(-1)?.id === session.id ? item : null;
     }
   }
 

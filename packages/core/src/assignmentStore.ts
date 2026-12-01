@@ -2,8 +2,8 @@ import { arrival, departure, droppedPoolTriages, pick, poll, retriagePool } from
 import type { DepartingItem, KnownTicket, PickEvent, PollEvent, PoolRecords, RetriagePoolEvent } from './assignment.js';
 import type { AssignmentFact } from './assignmentHistory.js';
 import type { FactLog } from './historyLine.js';
-import type { Session } from './model.js';
 import type { Playbook } from './playbook.js';
+import type { SessionQueries } from './sessions.js';
 import type { WorkQueries } from './work.js';
 
 /** What the assignment transitions read and write: the work queries, a work item's sessions, its deletion with its activity, and History's facts. */
@@ -12,7 +12,7 @@ export interface AssignmentStore extends FactLog<AssignmentFact> {
     WorkQueries,
     'ticket' | 'findTicket' | 'currentTickets' | 'insertTicket' | 'updateTicket' | 'workItemsForTicket' | 'insertWorkItem' | 'updateWorkItem' | 'poolTriages' | 'runningTriages' | 'updateTriage' | 'deleteTriage'
   >;
-  sessionsFor(workItemId: number): readonly Pick<Session, 'kind' | 'state' | 'outcome' | 'outcomeDetail'>[];
+  sessions: Pick<SessionQueries, 'sessionsFor'>;
   /** Deletes a work item with its sessions and activity, so History does not show it (PRD R10). */
   deleteWorkItem(id: number): void;
 }
@@ -97,7 +97,7 @@ function applyDeparture(store: AssignmentStore, ticketId: number, now: number, d
   const items: DepartingItem[] = store.work
     .workItemsForTicket(ticketId)
     .filter((item) => item.status !== 'done')
-    .map((item) => ({ id: item.id, status: item.status, unassignedAt: item.unassignedAt, latest: store.sessionsFor(item.id).at(-1) ?? null, triaging: running.has(item.id) }));
+    .map((item) => ({ id: item.id, status: item.status, unassignedAt: item.unassignedAt, latest: store.sessions.sessionsFor(item.id).at(-1) ?? null, triaging: running.has(item.id) }));
 
   for (const { id, change } of departure(items)) {
     if (change === 'delete') {

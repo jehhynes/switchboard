@@ -425,7 +425,7 @@ function detailOf(store: Store, event: FlowEvent): Record<string, unknown> | nul
     case 'limit-found':
       return { limit: limitDetail(event.limit) };
     case 'limit-attempt':
-      return { attempt: (store.session(event.sessionId)?.rateLimit?.attempts ?? 0) + 1, ...(event.error === null ? {} : { error: event.error }) };
+      return { attempt: (store.sessions.session(event.sessionId)?.rateLimit?.attempts ?? 0) + 1, ...(event.error === null ? {} : { error: event.error }) };
     case 'limit-skipped':
       return { reason: event.reason };
     case 'report':
@@ -483,7 +483,7 @@ function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId'
   };
 
   if ('sessionId' in event) {
-    const session = store.session(event.sessionId);
+    const session = store.sessions.session(event.sessionId);
     return session === null ? none : ofItem(session.workItemId, session.id);
   }
 
@@ -601,7 +601,7 @@ class Flow {
       case 'session-start-pending': {
         const session = this.session(event.sessionId);
         if (session.state === 'starting') {
-          this.store.updateSession(session.id, { stateDetail: event.message });
+          this.store.sessions.updateSession(session.id, { stateDetail: event.message });
           const item = this.latest(session);
           if (item !== null) this.store.work.updateWorkItem(item.id, { warning: event.message });
         }
@@ -636,7 +636,7 @@ class Flow {
       case 'stop-failed':
         return this.stopFailed(event.sessionId, event.reason, event.message, event.shortId, event.leftovers === true);
       case 'release-cancelled':
-        if (this.store.session(event.sessionId) !== null) this.store.updateSession(event.sessionId, { releasing: false });
+        if (this.store.sessions.session(event.sessionId) !== null) this.store.sessions.updateSession(event.sessionId, { releasing: false });
         return;
       case 'worktree-found':
         return this.worktreeFound(event.source, event.sourceKey, event.path, event.branch);
@@ -778,13 +778,13 @@ class Flow {
       throw new Refusal('A new conversation starts only in a work item whose work has started and is not done.');
     }
 
-    const sessions = this.store.work.workItemsForTicket(item.ticketId).flatMap((one) => this.store.sessionsFor(one.id));
+    const sessions = this.store.work.workItemsForTicket(item.ticketId).flatMap((one) => this.store.sessions.sessionsFor(one.id));
 
     if (sessions.some((one) => one.state !== 'ended' && !TURN_ENDED.includes(one.state))) {
       throw new Refusal('A session of this work item is in a turn. Wait for it to end, or stop it, before starting a new conversation.');
     }
 
-    const chosen = provider ?? this.store.sessionsFor(item.id).at(-1)?.provider ?? itemProvider(this.context.settings, this.context.playbooks, item);
+    const chosen = provider ?? this.store.sessions.sessionsFor(item.id).at(-1)?.provider ?? itemProvider(this.context.settings, this.context.playbooks, item);
 
     this.checkInteractiveProvider(chosen);
     this.startSession(item, { prompt: message, provider: chosen });
@@ -825,7 +825,7 @@ class Flow {
       throw new Refusal('The title is empty.');
     }
 
-    const known = this.store.sessionByNativeId(event.nativeSessionId) ?? this.store.startedSessions().find((session) => session.retiredIds.includes(event.nativeSessionId)) ?? null;
+    const known = this.store.sessions.sessionByNativeId(event.nativeSessionId) ?? this.store.sessions.startedSessions().find((session) => session.retiredIds.includes(event.nativeSessionId)) ?? null;
 
     if (known !== null) {
       const ticket = this.store.work.ticket(this.store.work.workItem(known.workItemId)!.ticketId)!;
@@ -835,7 +835,7 @@ class Flow {
 
     const item = this.insertAdhoc(null, title, event.cwd, null, 'running');
 
-    this.store.insertSession({
+    this.store.sessions.insertSession({
       id: this.context.newSessionId(),
       workItemId: item.id,
       kind: 'task',
@@ -887,7 +887,7 @@ class Flow {
       throw new Refusal('The work item is done.');
     }
 
-    if (this.store.sessionsFor(item.id).at(-1)?.id !== session.id) {
+    if (this.store.sessions.sessionsFor(item.id).at(-1)?.id !== session.id) {
       throw new Refusal("Only the work item's latest session can move it to a ticket.");
     }
 
@@ -911,7 +911,7 @@ class Flow {
       this.store.work.updateWorkItem(item.id, { playbook: playbook.name });
 
       if (session.external) {
-        this.store.updateSession(session.id, { reports: sessionReports(this.context.reports, 'task', false, playbook, this.context.instructions(session.provider)?.questionReport === true) });
+        this.store.sessions.updateSession(session.id, { reports: sessionReports(this.context.reports, 'task', false, playbook, this.context.instructions(session.provider)?.questionReport === true) });
       }
     }
   }
@@ -1141,7 +1141,7 @@ class Flow {
   // Sessions
 
   private session(sessionId: string): Session {
-    const session = this.store.session(sessionId);
+    const session = this.store.sessions.session(sessionId);
 
     if (session === null) {
       throw new Refusal(`Unknown session ${sessionId}.`);
@@ -1153,7 +1153,7 @@ class Flow {
   private registerHandled(event: Extract<FlowEvent, { type: 'handled' }>): void {
     const session = this.session(event.sessionId);
     const origin = this.store.work.workItem(session.workItemId)!;
-    if (origin.status === 'done' || this.store.sessionsFor(origin.id).at(-1)?.id !== session.id) throw new Refusal('Only the current session of an open work item can report a handled assignment.');
+    if (origin.status === 'done' || this.store.sessions.sessionsFor(origin.id).at(-1)?.id !== session.id) throw new Refusal('Only the current session of an open work item can report a handled assignment.');
     let ticket = this.store.work.findTicket(event.source, event.sourceKey);
     if (ticket?.id === origin.ticketId) throw new Refusal('The session already works on this ticket.');
     if (event.release) {
@@ -1170,7 +1170,7 @@ class Flow {
     if (registered !== null && registered !== event.key) throw new Refusal('This session registered an earlier assignment; it cannot register the returned work.');
     if (ticket !== null && (ticket.handledAssignmentKey != null || this.store.assignmentEnded(ticket.id, event.key))) throw new Refusal('This assignment was already released or another assignment is registered.');
     const items = ticket === null ? [] : this.store.work.workItemsForTicket(ticket.id).filter((item) => item.status !== 'done');
-    if (items.some((item) => this.store.sessionsFor(item.id).length > 0)) throw new Refusal('This ticket already has started work; resolve it before registering the assignment.');
+    if (items.some((item) => this.store.sessions.sessionsFor(item.id).length > 0)) throw new Refusal('This ticket already has started work; resolve it before registering the assignment.');
     ticket ??= this.store.work.insertTicket({ source: event.source, sourceKey: event.sourceKey, ref: event.ref, repo: event.repo, title: event.title, url: event.url, sourceId: null, assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
     for (const item of items) this.store.deleteWorkItem(item.id);
     this.store.work.updateTicket(ticket.id, { handledAssignmentKey: event.key });
@@ -1184,7 +1184,7 @@ class Flow {
       // A session started with no prompt waits for the operator's first message (mechanics M87).
       const state = startPrompt ? { state: 'waiting' as const, stateDetail: START_PROMPT } : { state: session.promptless === true ? ('idle' as const) : ('running' as const), stateDetail: null };
 
-      this.store.updateSession(sessionId, { nativeSessionId, shortId, ...state, stateAt: this.now, ...(launchId === undefined ? {} : { launchId }) });
+      this.store.sessions.updateSession(sessionId, { nativeSessionId, shortId, ...state, stateAt: this.now, ...(launchId === undefined ? {} : { launchId }) });
       const item = this.store.work.workItem(session.workItemId)!;
       if (session.stateDetail !== null && item.warning === session.stateDetail) this.store.work.updateWorkItem(item.id, { warning: null });
       if ((session.execution === 'app-server' && item.error !== null) || (session.stateDetail !== null && item.error === `Stop failed: ${session.stateDetail}`)) this.store.work.updateWorkItem(item.id, { error: null });
@@ -1203,7 +1203,7 @@ class Flow {
     // A Code Mode start that failed has no session to resume, so its preallocated IDs go (PRD R93); Retry starts a new session.
     const unused = session.codeMode === true ? { nativeSessionId: null, launchId: null } : {};
 
-    this.store.updateSession(sessionId, { state: 'ended', stateDetail: null, stateAt: this.now, endedAt: this.now, outcome: 'failed', outcomeDetail: message, released: true, ...unused });
+    this.store.sessions.updateSession(sessionId, { state: 'ended', stateDetail: null, stateAt: this.now, endedAt: this.now, outcome: 'failed', outcomeDetail: message, released: true, ...unused });
 
     const item = this.latest(session);
 
@@ -1225,16 +1225,16 @@ class Flow {
     const listed = new Map(observed.map((entry) => [entry.sessionId, entry]));
 
     for (const entry of observed) {
-      const session = entry.tree === undefined || entry.tree.length === 0 ? null : this.store.session(entry.sessionId);
+      const session = entry.tree === undefined || entry.tree.length === 0 ? null : this.store.sessions.session(entry.sessionId);
 
       if (session?.codeMode === true && JSON.stringify(session.lastTree ?? null) !== JSON.stringify(entry.tree)) {
-        this.store.updateSession(session.id, { lastTree: entry.tree! });
+        this.store.sessions.updateSession(session.id, { lastTree: entry.tree! });
       }
     }
 
     for (const fork of forks) {
       // A Code Mode session's new ID is the same held process (PRD R93), never the operator's interactive one.
-      const held = this.store.session(fork.sessionId)?.codeMode === true;
+      const held = this.store.sessions.session(fork.sessionId)?.codeMode === true;
       const adopted = this.adoptFork(fork);
 
       if (adopted) {
@@ -1243,16 +1243,16 @@ class Flow {
     }
 
     for (const entry of listed.values()) {
-      let session = this.store.session(entry.sessionId);
+      let session = this.store.sessions.session(entry.sessionId);
       if (session?.execution === 'app-server' && session.state === 'ended' && (entry.state === 'running' || entry.state === 'waiting')) {
-        this.store.updateSession(session.id, { released: false, releasing: false, endedAt: null, launchId: this.context.newUuid() });
-        session = this.store.session(session.id);
+        this.store.sessions.updateSession(session.id, { released: false, releasing: false, endedAt: null, launchId: this.context.newUuid() });
+        session = this.store.sessions.session(session.id);
       }
 
       if (session !== null && session.state !== 'starting') {
         // An interactive session is the operator's, such as a registered one; Switchboard never stops it (PRD R39).
         if (entry.interactive === true && (!session.released || session.releasing || session.question !== null)) {
-          this.store.updateSession(session.id, { released: true, releasing: false, question: null });
+          this.store.sessions.updateSession(session.id, { released: true, releasing: false, question: null });
         }
 
         this.setState({ ...session, released: session.released || entry.interactive === true, releasing: session.releasing && entry.interactive !== true }, entry.state, entry.detail, entry.limit ?? null);
@@ -1261,10 +1261,10 @@ class Flow {
 
     const looked = checked === undefined ? null : new Set(checked);
 
-    for (const session of this.store.activeSessions()) {
+    for (const session of this.store.sessions.activeSessions()) {
       if (session.state !== 'starting' && !listed.has(session.id) && (looked === null || looked.has(session.id))) {
         // Its process is gone, so a later resume is never released (PRD R39).
-        this.store.updateSession(session.id, { state: 'ended', stateAt: this.now, stateDetail: null, endedAt: this.now, released: true, releasing: false, question: null, external: false });
+        this.store.sessions.updateSession(session.id, { state: 'ended', stateAt: this.now, stateDetail: null, endedAt: this.now, released: true, releasing: false, question: null, external: false });
         this.ended({ ...session, state: 'ended' });
       }
     }
@@ -1275,7 +1275,7 @@ class Flow {
    * a registered session in the operator's own window.
    */
   private adoptFork(fork: ObservedFork): boolean {
-    const session = this.store.session(fork.sessionId);
+    const session = this.store.sessions.session(fork.sessionId);
 
     // A held process can resume an ID it left, such as `/resume` back to the ID before a `/clear` (mechanics M73).
     if (session === null || session.state === 'starting' || session.nativeSessionId === null || session.nativeSessionId === fork.nativeSessionId || (session.codeMode !== true && session.retiredIds.includes(fork.nativeSessionId))) {
@@ -1283,11 +1283,11 @@ class Flow {
     }
 
     // A Code Mode session's ID change, by /clear, /branch or /resume in its terminal, is its own held process, so it is followed at once (PRD R93).
-    if (session.codeMode !== true && this.store.sessionsFor(session.workItemId).at(-1)?.id !== session.id) {
+    if (session.codeMode !== true && this.store.sessions.sessionsFor(session.workItemId).at(-1)?.id !== session.id) {
       return false;
     }
 
-    this.store.updateSession(session.id, { nativeSessionId: fork.nativeSessionId, shortId: fork.shortId, retiredIds: [...session.retiredIds.filter((id) => id !== fork.nativeSessionId), session.nativeSessionId] });
+    this.store.sessions.updateSession(session.id, { nativeSessionId: fork.nativeSessionId, shortId: fork.shortId, retiredIds: [...session.retiredIds.filter((id) => id !== fork.nativeSessionId), session.nativeSessionId] });
 
     return true;
   }
@@ -1322,7 +1322,7 @@ class Flow {
     // A new turn after the last one ended, as one the operator typed in the session's terminal.
     const resumed = (state === 'running' || state === 'waiting') && (session.state === 'ended' || TURN_ENDED.includes(session.state));
 
-    this.store.updateSession(session.id, { state, stateAt: this.now, stateDetail: detail, endedAt: null, ...(resumed ? { turnAt: this.now } : {}), ...reopened, ...limited });
+    this.store.sessions.updateSession(session.id, { state, stateAt: this.now, stateDetail: detail, endedAt: null, ...(resumed ? { turnAt: this.now } : {}), ...reopened, ...limited });
 
     const current = { ...session, state, stateDetail: detail, ...reopened, ...limited };
     const atLimit = waitsOnLimit(current);
@@ -1334,7 +1334,7 @@ class Flow {
       }
     } else if (current.codeMode === true && current.releasing && !current.released) {
       // A new turn, such as one typed in an attached terminal, cancels an end that waited for the terminal to detach; its turn end decides again (PRD R95).
-      this.store.updateSession(session.id, { releasing: false });
+      this.store.sessions.updateSession(session.id, { releasing: false });
       current.releasing = false;
     }
 
@@ -1355,7 +1355,7 @@ class Flow {
 
     // Resumed before the recheck of its done report, so that report no longer ends the work item.
     if (resumed && awaitsRecheck(item, current)) {
-      this.store.updateSession(session.id, { outcome: null, outcomeDetail: null });
+      this.store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
     }
 
     if (TURN_ENDED.includes(state) && current.outcome === null && item.status === 'running' && atLimit) {
@@ -1386,19 +1386,19 @@ class Flow {
         this.block(item, cause);
       }
     } else if (resumed && (item.status === 'blocked' || item.status === 'finished')) {
-      this.store.updateSession(session.id, { outcome: null, outcomeDetail: null });
+      this.store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
       this.setStatus(item.id, { status: 'running', error: null });
     } else if (state === 'running' && detail === null && item.status === 'awaiting-approval') {
       // The operator gave the session more work after its approval report; the report waits until the run ends (PRD R34).
       // A turn that ends with background tasks stays `running` with a detail, so the next prompt or tool call still counts.
-      this.store.updateSession(session.id, { outcome: null, outcomeDetail: null });
+      this.store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
       this.setStatus(item.id, { status: 'running', approvalHeld: true, error: null });
     }
   }
 
   /** Settles a done report the first read could not confirm: blocked when the ticket is still assigned, else done (PRD R10). */
   private doneChecked(sessionId: string, token: string, assigned: boolean): void {
-    const session = this.store.session(sessionId);
+    const session = this.store.sessions.session(sessionId);
     const item = session === null ? null : this.latest(session);
 
     // A resume, an approval report or a later done report replaced the token, or the status changed.
@@ -1406,7 +1406,7 @@ class Flow {
       return;
     }
 
-    this.store.updateSession(sessionId, { outcomeDetail: null });
+    this.store.sessions.updateSession(sessionId, { outcomeDetail: null });
 
     if (assigned) {
       this.block(item, MESSAGES.doneStillAssigned);
@@ -1472,7 +1472,7 @@ class Flow {
       return;
     }
 
-    this.store.updateSession(session.id, { outcome: 'done' });
+    this.store.sessions.updateSession(session.id, { outcome: 'done' });
 
     // A snoozed ticket's task waits in the queue until the ticket wakes or is restored (PRD R49), and a blocked one until its blockers close (PRD R90).
     const ticket = this.store.work.ticket(item.ticketId)!;
@@ -1493,7 +1493,7 @@ class Flow {
       return;
     }
 
-    this.store.updateSession(session.id, { releasing: true });
+    this.store.sessions.updateSession(session.id, { releasing: true });
     this.actions.push({ type: 'stop-session', sessionId: session.id, provider: session.provider, shortId: session.shortId, reason: 'release', ...codeModeOf(session) });
   }
 
@@ -1509,8 +1509,8 @@ class Flow {
     }
 
     // Nothing continues a limited session of a done work item or one a newer session replaced, so its wait ends (architecture.md § Rate limits).
-    if (session.rateLimit != null && (item.status === 'done' || this.store.sessionsFor(item.id).at(-1)?.id !== session.id)) {
-      this.store.updateSession(session.id, { rateLimit: null });
+    if (session.rateLimit != null && (item.status === 'done' || this.store.sessions.sessionsFor(item.id).at(-1)?.id !== session.id)) {
+      this.store.sessions.updateSession(session.id, { rateLimit: null });
       session = { ...session, rateLimit: null };
     }
 
@@ -1518,14 +1518,14 @@ class Flow {
       return;
     }
 
-    if (session.kind === 'setup' || item.status === 'done' || this.store.sessionsFor(item.id).at(-1)?.id !== session.id) {
+    if (session.kind === 'setup' || item.status === 'done' || this.store.sessions.sessionsFor(item.id).at(-1)?.id !== session.id) {
       this.release(session);
     }
   }
 
   /** Applies the end rule to the work item's held Code Mode sessions whose turn has ended, as when it becomes done or a newer session starts. */
   private endHeldSessions(workItemId: number): void {
-    for (const session of this.store.sessionsFor(workItemId)) {
+    for (const session of this.store.sessions.sessionsFor(workItemId)) {
       if (persistent(session) && TURN_ENDED.includes(session.state)) {
         this.endHeld(session);
       }
@@ -1537,7 +1537,7 @@ class Flow {
    * roster's end path, whose `finished` rule would read it as a finished run; a session whose turn had ended leaves its work item as it was.
    */
   private holderLost(sessionId: string): void {
-    const session = this.store.session(sessionId);
+    const session = this.store.sessions.session(sessionId);
 
     if (session === null || session.codeMode !== true || session.state === 'ended') {
       return;
@@ -1551,7 +1551,7 @@ class Flow {
     const turnEnded = TURN_ENDED.includes(session.state);
     const card = waitsOnCard(session);
 
-    this.store.updateSession(sessionId, {
+    this.store.sessions.updateSession(sessionId, {
       state: 'ended',
       stateAt: this.now,
       stateDetail: null,
@@ -1589,7 +1589,7 @@ class Flow {
    * thread's subscription after its turn (PRD R107); neither while the session waits on its usage limit.
    */
   private heldIdle(sessionId: string): void {
-    const session = this.store.session(sessionId);
+    const session = this.store.sessions.session(sessionId);
 
     if (session === null || !persistent(session) || session.state === 'starting' || session.state === 'ended') {
       return;
@@ -1609,7 +1609,7 @@ class Flow {
 
   /** A limit read after the turn end's marker: kept like one the marker carried, and a run the turn end settled runs again (architecture.md § Rate limits). */
   private limitFound(sessionId: string, reading: LimitReading): void {
-    const session = this.store.session(sessionId);
+    const session = this.store.sessions.session(sessionId);
 
     if (session === null || !TURN_ENDED.includes(session.state)) {
       return;
@@ -1617,7 +1617,7 @@ class Flow {
 
     const rateLimit = limitFor(reading, session.rateLimit, session.launchId ?? null, this.now);
 
-    this.store.updateSession(sessionId, { rateLimit });
+    this.store.sessions.updateSession(sessionId, { rateLimit });
 
     const item = this.latest(session);
 
@@ -1632,19 +1632,19 @@ class Flow {
 
   /** The hub typed the continue text, or could not: the next attempt waits by the backoff in case no turn starts (architecture.md § Rate limits). */
   private limitAttempt(sessionId: string, _error: string | null): void {
-    const session = this.store.session(sessionId);
+    const session = this.store.sessions.session(sessionId);
     const limit = session?.rateLimit;
 
     if (session == null || limit == null || !waitsOnLimit(session)) {
       return;
     }
 
-    this.store.updateSession(sessionId, { rateLimit: { ...limit, attempts: limit.attempts + 1, attemptedAt: this.now, nextAt: this.now + backoff(limit.attempts) } });
+    this.store.sessions.updateSession(sessionId, { rateLimit: { ...limit, attempts: limit.attempts + 1, attemptedAt: this.now, nextAt: this.now + backoff(limit.attempts) } });
   }
 
   /** The operator acted in the session's terminal during the wait, so the hub leaves the session to them (architecture.md § Rate limits). */
   private limitSkipped(sessionId: string): void {
-    const session = this.store.session(sessionId);
+    const session = this.store.sessions.session(sessionId);
 
     if (session !== null && waitsOnLimit(session)) {
       this.stopWaiting(session, MESSAGES.limitSkipped);
@@ -1653,7 +1653,7 @@ class Flow {
 
   /** Each tick gives up on a session whose attempts did not start a turn (architecture.md § Rate limits). */
   private limitsDue(): void {
-    for (const session of this.store.activeSessions()) {
+    for (const session of this.store.sessions.activeSessions()) {
       if (waitsOnLimit(session) && givesUp(session.rateLimit!, this.now)) {
         this.stopWaiting(session, MESSAGES.limitGaveUp);
       }
@@ -1662,7 +1662,7 @@ class Flow {
 
   /** Ends a session's wait on its limit: its work item, when the session is its latest and still runs, waits on the operator with the cause. */
   private stopWaiting(session: Session, cause: string): void {
-    this.store.updateSession(session.id, { rateLimit: null });
+    this.store.sessions.updateSession(session.id, { rateLimit: null });
 
     const item = this.latest(session);
 
@@ -1672,16 +1672,16 @@ class Flow {
   }
 
   private heldResuming(sessionId: string, launchId: string, adopt?: { codeMode: boolean }): void {
-    let session = this.store.session(sessionId);
+    let session = this.store.sessions.session(sessionId);
 
     // A registered session becomes held as its resume starts; its later resumes keep the mode (PRD R81, mechanics M68).
     if (session !== null && adopt !== undefined && resumesHeld(session)) {
-      this.store.updateSession(sessionId, { codeMode: true, withoutCodeMode: !adopt.codeMode });
-      session = this.store.session(sessionId);
+      this.store.sessions.updateSession(sessionId, { codeMode: true, withoutCodeMode: !adopt.codeMode });
+      session = this.store.sessions.session(sessionId);
     }
 
     if (session?.codeMode === true && session.state === 'ended') {
-      this.store.updateSession(sessionId, { launchId });
+      this.store.sessions.updateSession(sessionId, { launchId });
     }
   }
 
@@ -1690,13 +1690,13 @@ class Flow {
    * outcome and its work item's status stand until a new turn.
    */
   private heldResumed(sessionId: string, launchId: string): void {
-    const session = this.store.session(sessionId);
+    const session = this.store.sessions.session(sessionId);
 
     if (session === null || !persistent(session) || session.state !== 'ended') {
       return;
     }
 
-    this.store.updateSession(sessionId, { state: 'idle', stateAt: this.now, stateDetail: null, endedAt: null, released: false, releasing: false, launchId, lastTree: null });
+    this.store.sessions.updateSession(sessionId, { state: 'idle', stateAt: this.now, stateDetail: null, endedAt: null, released: false, releasing: false, launchId, lastTree: null });
   }
 
   private report(sessionId: string, reported: ReportInput): void {
@@ -1712,7 +1712,7 @@ class Flow {
 
     // A report after Open in Claude or Codex comes from the session the operator resumed, so its question no longer waits (PRD R70).
     if (session.outcome === 'opened') {
-      this.store.updateSession(sessionId, { outcome: null, outcomeDetail: null });
+      this.store.sessions.updateSession(sessionId, { outcome: null, outcomeDetail: null });
     }
 
     const tool = this.context.reports.get(reported.kind);
@@ -1734,12 +1734,12 @@ class Flow {
 
     switch (report.kind) {
       case 'done':
-        this.store.updateSession(sessionId, { outcome: 'done', outcomeDetail: null });
+        this.store.sessions.updateSession(sessionId, { outcome: 'done', outcomeDetail: null });
 
         if (item !== null && session.kind === 'task') {
           // A read that still lists the ticket waits for the hub's recheck (`done-checked`), because issue search lags an unassignment.
           if (report.assigned === true) {
-            this.store.updateSession(sessionId, { outcomeDetail: `${UNCONFIRMED_DONE}; it was still assigned at ${new Date(this.now).toISOString()}.` });
+            this.store.sessions.updateSession(sessionId, { outcomeDetail: `${UNCONFIRMED_DONE}; it was still assigned at ${new Date(this.now).toISOString()}.` });
           } else {
             this.done(item, 'session', null);
           }
@@ -1751,7 +1751,7 @@ class Flow {
         if (item !== null && session.kind === 'task') {
           // An approval after a done report the hub has not confirmed replaces it.
           if (awaitsRecheck(item, session)) {
-            this.store.updateSession(sessionId, { outcomeDetail: null });
+            this.store.sessions.updateSession(sessionId, { outcomeDetail: null });
           }
 
           this.setStatus(item.id, { status: 'awaiting-approval', approvalPrompt: report.prompt, approvalSummary: report.summary, approvalReport: report.report, error: null });
@@ -1770,7 +1770,7 @@ class Flow {
       case 'question':
         // A session the operator resumed elsewhere asks there; only its background run waits on a reported question.
         if (session.state !== 'ended' && (!session.released || session.releasing)) {
-          this.store.updateSession(sessionId, { question: { id: this.context.newSessionId(), text: report.text } });
+          this.store.sessions.updateSession(sessionId, { question: { id: this.context.newSessionId(), text: report.text } });
         }
 
         return;
@@ -1794,7 +1794,7 @@ class Flow {
 
     // An older held session ends as Stop ends one; only the latest session's work item is blocked (stopSucceeded).
     if (sessionId !== null && sessionId !== session?.id) {
-      const older = this.store.session(sessionId);
+      const older = this.store.sessions.session(sessionId);
 
       if (older === null || older.workItemId !== item.id || older.codeMode !== true || older.state === 'ended') {
         throw new Refusal(`Session ${sessionId} is not a running held session of the work item.`);
@@ -1805,7 +1805,7 @@ class Flow {
     }
 
     if (session === null) {
-      const last = this.store.sessionsFor(item.id).at(-1);
+      const last = this.store.sessions.sessionsFor(item.id).at(-1);
 
       // Processes an ended Code Mode session's last run left can block its resume, so Stop ends them (PRD R95).
       if (last?.codeMode === true && (last.lastTree?.length ?? 0) > 0) {
@@ -1842,7 +1842,7 @@ class Flow {
     }
 
     // The holder keeps every Code Mode session of the work item running until it is ended, including older ones whose end waits on a terminal.
-    for (const held of this.store.sessionsFor(item.id)) {
+    for (const held of this.store.sessions.sessionsFor(item.id)) {
       if (held.codeMode === true && held.state !== 'ended') {
         this.actions.push({ type: 'stop-session', sessionId: held.id, provider: held.provider, shortId: held.shortId, reason: 'operator', codeMode: true });
       }
@@ -1867,7 +1867,7 @@ class Flow {
     const session = this.session(sessionId);
 
     if (leftovers) {
-      this.store.updateSession(sessionId, { lastTree: null });
+      this.store.sessions.updateSession(sessionId, { lastTree: null });
       return;
     }
 
@@ -1878,7 +1878,7 @@ class Flow {
     // A session that already reported done ends normally, so a finished setup still starts its task.
     const stopped = reason !== 'release' && session.outcome !== 'done';
 
-    this.store.updateSession(sessionId, {
+    this.store.sessions.updateSession(sessionId, {
       state: 'ended',
       released: true,
       releasing: false,
@@ -1925,7 +1925,7 @@ class Flow {
 
     // A held session whose end failed is still held, so a later turn end or the idle limit can end it.
     if (persistent(session) && reason === 'release') {
-      this.store.updateSession(sessionId, { releasing: false });
+      this.store.sessions.updateSession(sessionId, { releasing: false });
     }
   }
 
@@ -1936,7 +1936,7 @@ class Flow {
    * roster (PRD R81).
    */
   private endLegacy(): void {
-    for (const session of this.store.activeSessions()) {
+    for (const session of this.store.sessions.activeSessions()) {
       // A registered session is the operator's, followed through Claude's roster, also once resumed in their window after it ended (PRD R81).
       if (persistent(session) || session.external || session.registered === true) {
         continue;
@@ -1952,7 +1952,7 @@ class Flow {
       const turnEnded = TURN_ENDED.includes(session.state);
       const card = waitsOnCard(session);
 
-      this.store.updateSession(session.id, {
+      this.store.sessions.updateSession(session.id, {
         state: 'ended',
         stateAt: this.now,
         stateDetail: null,
@@ -2080,11 +2080,11 @@ class Flow {
       throw new Refusal(refusal);
     }
 
-    const latest = this.store.sessionsFor(item.id).at(-1);
+    const latest = this.store.sessions.sessionsFor(item.id).at(-1);
 
     // An outcome such as `stopped` from before the work item was done would keep its next turn end from settling it.
     if (latest !== undefined && latest.outcome !== null && latest.outcome !== 'opened') {
-      this.store.updateSession(latest.id, { outcome: null, outcomeDetail: null });
+      this.store.sessions.updateSession(latest.id, { outcome: null, outcomeDetail: null });
     }
 
     const turnEnded = latest !== undefined && (TURN_ENDED.includes(latest.state) || latest.state === 'ended');
@@ -2125,7 +2125,7 @@ class Flow {
   private done(item: WorkItem, reason: 'session' | 'operator' | 'unassigned', warning: string | null): void {
     const scopeAt = this.store.work.ticket(item.ticketId)!.scopeAt ?? item.createdAt;
     const current = this.store.work.workItem(item.id)!;
-    const latest = this.store.sessionsFor(item.id).at(-1);
+    const latest = this.store.sessions.sessionsFor(item.id).at(-1);
     // A done report, settled now or awaiting its recheck, covers the publication; any other ending keeps a waiting or approved-but-unstarted
     // approval for Reopen (PRD R86).
     const reported = reason === 'session' || (latest !== undefined && awaitsRecheck(current, latest));
@@ -2155,7 +2155,7 @@ class Flow {
   /** The session's work item when the session is its latest and it is not done (PRD R45). */
   private latest(session: Session): WorkItem | null {
     const item = this.store.work.workItem(session.workItemId)!;
-    const sessions = this.store.sessionsFor(item.id);
+    const sessions = this.store.sessions.sessionsFor(item.id);
 
     return item.status !== 'done' && sessions.at(-1)?.id === session.id ? item : null;
   }
@@ -2187,7 +2187,7 @@ class Flow {
   }
 
   private activeSession(item: WorkItem): Session | null {
-    return activeSession({ sessions: this.store.sessionsFor(item.id) });
+    return activeSession({ sessions: this.store.sessions.sessionsFor(item.id) });
   }
 
   // Scheduling
@@ -2310,7 +2310,7 @@ class Flow {
     } else if (playbook === null) {
       // A conversation's first message starts only its first session that takes it: a retry after a failed start sends it again, one after a
       // session ran opens an empty conversation.
-      prompt = this.interactive(item) && this.store.sessionsFor(item.id).some((one) => !startFailed(one)) ? '' : (item.taskPrompt ?? '');
+      prompt = this.interactive(item) && this.store.sessions.sessionsFor(item.id).some((one) => !startFailed(one)) ? '' : (item.taskPrompt ?? '');
     } else {
       const rendered = renderTaskPrompt(playbook.template, values);
 
@@ -2341,7 +2341,7 @@ class Flow {
     }
 
 
-    this.store.insertSession({
+    this.store.sessions.insertSession({
       id,
       workItemId: item.id,
       kind,

@@ -270,10 +270,10 @@ export class Runtime {
     this.providers.add('codex', codexProvider({ exec: deps.exec, server: this.codexServer, home: codex.home, env: codex.env }));
     this.codexAppServer = new AppServerRunner({
       server: this.codexServer,
-      session: id => deps.store.session(id),
-      sessions: () => deps.store.startedSessions(),
-      sessionByNative: id => deps.store.sessionByNativeId(id),
-      canRevive: session => deps.store.work.workItem(session.workItemId)?.status !== 'done' && deps.store.sessionsFor(session.workItemId).at(-1)?.id === session.id,
+      session: id => deps.store.sessions.session(id),
+      sessions: () => deps.store.sessions.startedSessions(),
+      sessionByNative: id => deps.store.sessions.sessionByNativeId(id),
+      canRevive: session => deps.store.work.workItem(session.workItemId)?.status !== 'done' && deps.store.sessions.sessionsFor(session.workItemId).at(-1)?.id === session.id,
       currentInstructions: session => this.contract(session.nativeSessionId!, 'resume') ?? '',
       resumeOptions: session => {
         const item = deps.store.work.workItem(session.workItemId);
@@ -281,9 +281,9 @@ export class Runtime {
         const options = launchOptions(this.config.settings, playbook, session.kind, session.provider);
         return item?.model != null && playbook === null ? { ...options, model: item.model } : options;
       },
-      instructionsDelivered: (id, hash, compactionId) => { if (deps.store.session(id) !== null) deps.store.updateSession(id, { instructionsHash: hash, instructionsCompactionId: compactionId }); },
+      instructionsDelivered: (id, hash, compactionId) => { if (deps.store.sessions.session(id) !== null) deps.store.sessions.updateSession(id, { instructionsHash: hash, instructionsCompactionId: compactionId }); },
       log: deps.log,
-      created: (id, threadId) => { if (deps.store.session(id) !== null) deps.store.updateSession(id, { nativeSessionId: threadId, shortId: threadId }); },
+      created: (id, threadId) => { if (deps.store.sessions.session(id) !== null) deps.store.sessions.updateSession(id, { nativeSessionId: threadId, shortId: threadId }); },
       instructions: action => `${action.contract}\n\n${conversationRules(artifactsDir(action.cwd, action.workItemId), this.providers.get(action.provider)?.instructions.rules)}`,
       state: (sessionId, state, detail, limit) => { this.send({ type: 'marker', sessionId, state, detail, ...(limit === undefined ? {} : { limit }) }); },
       limitFound: (sessionId, limit) => { this.send({ type: 'limit-found', sessionId, limit }); },
@@ -292,7 +292,7 @@ export class Runtime {
 
     this.codexTerminals = new CodexTerminals({
       holder: (start) => this.holder.find(start),
-      session: (id) => deps.store.session(id),
+      session: (id) => deps.store.sessions.session(id),
       label: (session) => {
         const item = deps.store.work.workItem(session.workItemId);
         const ticket = item === null ? null : deps.store.work.ticket(item.ticketId);
@@ -423,7 +423,7 @@ export class Runtime {
 
         for (const one of live) {
           // A Codex terminal ends without its session, and the console starts it again, so it needs no resume.
-          if (!one.orphan && store.session(one.session)?.state !== 'ended' && store.session(one.session)?.execution !== 'app-server' && !keys.has(one.session)) {
+          if (!one.orphan && store.sessions.session(one.session)?.state !== 'ended' && store.sessions.session(one.session)?.execution !== 'app-server' && !keys.has(one.session)) {
             keys.set(one.session, one.key);
           }
         }
@@ -497,7 +497,7 @@ export class Runtime {
    * questions with none left open is idle again, through an idle marker, which the flow reads with `questionCard`.
    */
   questionsSettled(sessionId: string): void {
-    const session = this.deps.store.session(sessionId);
+    const session = this.deps.store.sessions.session(sessionId);
 
     if (session !== null && session.state === 'idle' && session.stateDetail === QUESTION_CARD && !questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now()))) {
       this.send({ type: 'marker', sessionId, state: 'idle', detail: null });
@@ -521,7 +521,7 @@ export class Runtime {
       return false;
     }
 
-    const { state, stateAt } = this.deps.store.session(id!)!;
+    const { state, stateAt } = this.deps.store.sessions.session(id!)!;
 
     this.track('a conversation is being read', () =>
       read
@@ -531,7 +531,7 @@ export class Runtime {
         .then(() => {
           if (this.stopped) return;
 
-          const now = this.deps.store.session(id!);
+          const now = this.deps.store.sessions.session(id!);
 
           if (now !== null && now.state === state && now.stateAt === stateAt) {
             this.apply(event);
@@ -613,7 +613,7 @@ export class Runtime {
 
       return session.execution === 'app-server' && (session.state === 'idle' || session.state === 'failed') && !session.released && !session.releasing && this.deps.now() - Math.max(session.stateAt, typed) >= (this.deps.codeModeIdleMs ?? CODE_MODE_IDLE_MS);
     };
-    const due = this.deps.store.activeSessions().filter(idle);
+    const due = this.deps.store.sessions.activeSessions().filter(idle);
     const release = (session: Session): void => {
       this.send({ type: 'held-idle', sessionId: session.id });
     };
@@ -627,7 +627,7 @@ export class Runtime {
       this.track('the session roster is being read', () =>
         this.readHeld().then(() => {
           for (const session of typedIn) {
-            const now = this.deps.store.session(session.id);
+            const now = this.deps.store.sessions.session(session.id);
 
             if (now !== null && idle(now)) {
               release(now);
@@ -680,7 +680,7 @@ export class Runtime {
 
     this.send({ type: 'end-legacy' });
 
-    await this.reconcile(this.deps.store.activeSessions().filter((entry) => entry.state === 'starting'));
+    await this.reconcile(this.deps.store.sessions.activeSessions().filter((entry) => entry.state === 'starting'));
 
     await this.readRoster();
 
@@ -756,7 +756,7 @@ export class Runtime {
 
       for (const result of own.length === 0 ? [] : await this.runners[key].reconcile(own)) {
         if (this.stopped) return results;
-        if (this.deps.store.session(result.sessionId)?.state !== 'starting') {
+        if (this.deps.store.sessions.session(result.sessionId)?.state !== 'starting') {
           this.unreconciled.delete(result.sessionId);
           this.reconcileMessages.delete(result.sessionId);
           continue;
@@ -815,7 +815,7 @@ export class Runtime {
 
   /** Deletes week-old activity markers of sessions the store does not hold, so the folder the marker reads list stays small (mechanics M165). */
   pruneMarkers(): void {
-    const known = this.deps.store.nativeSessionIds();
+    const known = this.deps.store.sessions.nativeSessionIds();
     // File times come from the wall clock, so the injected clock does not apply.
     const { removed, failed } = pruneMarkers(this.home, (id) => known.has(id), Date.now());
 
@@ -882,7 +882,7 @@ export class Runtime {
 
   /** True while any session may be running, so the hub stays up for its reports (PRD R43). */
   hasActiveSessions(): boolean {
-    return this.deps.store.activeSessions().length > 0;
+    return this.deps.store.sessions.activeSessions().length > 0;
   }
 
   async pollSource(name: string): Promise<void> {
@@ -1004,7 +1004,7 @@ export class Runtime {
    */
   private async stillAssigned(sessionId: string): Promise<boolean> {
     const store = this.deps.store;
-    const session = store.session(sessionId);
+    const session = store.sessions.session(sessionId);
     const item = session === null ? null : store.work.workItem(session.workItemId);
 
     if (session?.kind !== 'task' || item === null || item.status === 'done') {
@@ -1033,7 +1033,7 @@ export class Runtime {
     const store = this.deps.store;
 
     for (const item of store.work.workItems(Number.MAX_SAFE_INTEGER)) {
-      const session = store.sessionsFor(item.id).at(-1);
+      const session = store.sessions.sessionsFor(item.id).at(-1);
 
       const token = session?.outcomeDetail ?? null;
       const key = `${session?.id} ${token}`;
@@ -1076,7 +1076,7 @@ export class Runtime {
    */
   private async linkRefusal(sessionId: string, target: string): Promise<string | null> {
     const store = this.deps.store;
-    const session = store.session(sessionId);
+    const session = store.sessions.session(sessionId);
     const ticket = session === null ? null : store.work.ticket(store.work.workItem(session.workItemId)!.ticketId)!;
     const source = ticket === null ? undefined : this.sources.get(ticket.source);
 
@@ -1124,19 +1124,19 @@ export class Runtime {
 
   private async readSessions(): Promise<void> {
     for (const id of this.unreconciled) {
-      if (this.deps.store.session(id)?.state !== 'starting') {
+      if (this.deps.store.sessions.session(id)?.state !== 'starting') {
         this.unreconciled.delete(id);
         this.reconcileMessages.delete(id);
       }
     }
     if (this.unreconciled.size > 0) {
-      await this.reconcile(this.deps.store.activeSessions().filter((session) => session.state === 'starting' && this.unreconciled.has(session.id)));
+      await this.reconcile(this.deps.store.sessions.activeSessions().filter((session) => session.state === 'starting' && this.unreconciled.has(session.id)));
     }
 
     if (this.stopped) return;
 
     // A session being resumed has no launch the read could tell its new process by, so the read leaves it to the next one (PRD R95).
-    const sessions = this.deps.store.startedSessions().filter((session) => !this.resuming.has(session.id));
+    const sessions = this.deps.store.sessions.startedSessions().filter((session) => !this.resuming.has(session.id));
 
     if (sessions.length === 0) {
       return;
@@ -1191,14 +1191,14 @@ export class Runtime {
       checked.push(...own.filter((session) => !(roster.unobserved ?? []).includes(session.id)).map((session) => session.id));
     }
 
-    const stale = new Set(sessions.filter((session) => marks(this.deps.store.session(session.id)) !== asked.get(session.id)).map((session) => session.id));
+    const stale = new Set(sessions.filter((session) => marks(this.deps.store.sessions.session(session.id)) !== asked.get(session.id)).map((session) => session.id));
 
     if (stale.size > 0) {
       this.rosterAgain = true;
     }
 
     for (const session of sessions) {
-      const now = this.deps.store.session(session.id);
+      const now = this.deps.store.sessions.session(session.id);
 
       // A session that ended during the read, as by Stop, was read live before its end, so the read says nothing about it.
       if (this.resuming.has(session.id) || (now?.launchId ?? null) !== launches.get(session.id) || (now?.state === 'ended' && !endedBefore.has(session.id))) {
@@ -1232,7 +1232,7 @@ export class Runtime {
     }
 
     // An end deferred while a terminal is attached, including one a stopped hub left, is tried again (PRD R95).
-    for (const session of this.deps.store.activeSessions()) {
+    for (const session of this.deps.store.sessions.activeSessions()) {
       if (session.codeMode === true && session.releasing && !session.released && !this.ending.has(session.id)) {
         this.track(ACTION_REASONS['stop-session'], () => this.run({ type: 'stop-session', sessionId: session.id, provider: session.provider, shortId: session.shortId, reason: 'release', codeMode: true }));
       }
@@ -1243,7 +1243,7 @@ export class Runtime {
   private async findSetupWorktrees(): Promise<void> {
     const store = this.deps.store;
     const names = new Set(
-      store
+      store.sessions
         .activeSessions()
         .filter((session) => session.kind === 'setup')
         .map((session) => store.work.ticket(store.work.workItem(session.workItemId)!.ticketId)!.source),
@@ -1264,7 +1264,7 @@ export class Runtime {
   }
 
   private applyMarkers(): void {
-    const started = this.deps.store.startedSessions();
+    const started = this.deps.store.sessions.startedSessions();
     const markers = new Map<string, MarkerReading>();
 
     for (const key of RUNNER_KEYS) {
@@ -1299,7 +1299,7 @@ export class Runtime {
       return true;
     });
 
-    const active = this.deps.store.activeSessions();
+    const active = this.deps.store.sessions.activeSessions();
     // Only a roster read can decide a session whose process may have ended or moved, such as to an interactive process.
     const recheck = active.some((session) => session.nativeSessionId !== null && markers.get(session.nativeSessionId)?.recheck === true);
 
@@ -1368,7 +1368,7 @@ export class Runtime {
    * it as a marker's would be (architecture.md § Rate limits).
    */
   private withLimit(entry: ObservedSession): ObservedSession {
-    const session = this.deps.store.session(entry.sessionId);
+    const session = this.deps.store.sessions.session(entry.sessionId);
     const ends = entry.state === 'idle' || (entry.state === 'failed' && entry.detail === 'rate_limit');
 
     if (entry.limit !== undefined || !ends || session === null || (session.state === entry.state && session.stateDetail === entry.detail)) {
@@ -1398,7 +1398,7 @@ export class Runtime {
   async continueLimited(): Promise<void> {
     const now = this.deps.now();
 
-    for (const session of this.deps.store.activeSessions()) {
+    for (const session of this.deps.store.sessions.activeSessions()) {
       const limit = session.rateLimit;
 
       if (!waitsOnLimit(session) || limit == null || limit.nextAt > now || givesUp(limit, now) || this.continuing.has(session.id) || (session.codeMode !== true && session.execution !== 'app-server')) {
@@ -1461,14 +1461,14 @@ export class Runtime {
    * launch it was found in, as its work item's latest session, with the work item running and its ticket not snoozed.
    */
   private limitStale(sessionId: string, limit: SessionLimit): string | null {
-    const session = this.deps.store.session(sessionId);
+    const session = this.deps.store.sessions.session(sessionId);
     const item = session === null ? null : this.deps.store.work.workItem(session.workItemId);
 
     if (session === null || item === null || !waitsOnLimit(session) || session.rateLimit?.at !== limit.at || session.rateLimit.nextAt !== limit.nextAt || (session.launchId ?? null) !== limit.launchId) {
       return 'The session no longer waits on that usage limit.';
     }
 
-    if ((item.status !== 'running' && item.status !== 'setup') || this.deps.store.sessionsFor(item.id).at(-1)?.id !== session.id || this.deps.store.work.ticket(item.ticketId)?.snoozed === true) {
+    if ((item.status !== 'running' && item.status !== 'setup') || this.deps.store.sessions.sessionsFor(item.id).at(-1)?.id !== session.id || this.deps.store.work.ticket(item.ticketId)?.snoozed === true) {
       return 'The work item no longer runs that session.';
     }
 
@@ -1492,7 +1492,7 @@ export class Runtime {
    * recorded and starts a roster read; one from an unrelated copy is recorded as before.
    */
   private retiredCopy(sessionId: string, nativeSessionId: string): string | null {
-    const session = this.deps.store.session(sessionId);
+    const session = this.deps.store.sessions.session(sessionId);
 
     if (session === null || session.provider !== 'claude' || session.nativeSessionId === null || session.nativeSessionId === nativeSessionId) {
       return null;
@@ -1524,7 +1524,7 @@ export class Runtime {
    * for the hook that restores it after compaction, or null.
    */
   contract(nativeSessionId: string, source: 'compact' | 'resume' = 'compact'): string | null {
-    const session = this.deps.store.sessionByNativeId(nativeSessionId) ?? this.runners.claude.forkOf?.(nativeSessionId, this.deps.store.startedSessions().filter((one) => one.codeMode !== true)) ?? null;
+    const session = this.deps.store.sessions.sessionByNativeId(nativeSessionId) ?? this.runners.claude.forkOf?.(nativeSessionId, this.deps.store.sessions.startedSessions().filter((one) => one.codeMode !== true)) ?? null;
 
     // A resume keeps the prompt the session started with, contract included; only a Code Mode session gets the current conversation rules.
     if (session === null || (source === 'resume' && session.codeMode !== true && session.execution !== 'app-server')) {
@@ -1558,7 +1558,7 @@ export class Runtime {
       return `${ticket.source} ${ticket.sourceKey}`;
     };
     const answer = (session: Session, already: boolean) => ({ key: keyOf(session), contract: sessionContract(session.id, this.reportCommand, session.reports, this.ask(session.provider), this.deps.reports), already });
-    const known = this.deps.store.sessionByNativeId(nativeSessionId);
+    const known = this.deps.store.sessions.sessionByNativeId(nativeSessionId);
 
     if (known !== null) {
       return answer(known, true);
@@ -1567,20 +1567,20 @@ export class Runtime {
     const live = this.runners.claude.live === undefined ? { error: 'The Claude runner cannot register sessions.' } : await this.runners.claude.live(nativeSessionId);
     // The store is read again after the roster read, because another request can register this session or a related one meanwhile, as a retry
     // after a lost reply does.
-    const registered = this.deps.store.sessionByNativeId(nativeSessionId);
+    const registered = this.deps.store.sessions.sessionByNativeId(nativeSessionId);
 
     if (registered !== null) {
       return answer(registered, true);
     }
 
-    const family = this.deps.store.startedSessions().find((session) => session.provider === 'claude' && (session.retiredIds.includes(nativeSessionId) || (session.codeMode !== true && (this.runners.claude.relation?.(nativeSessionId, session) ?? 'unrelated') !== 'unrelated')));
+    const family = this.deps.store.sessions.startedSessions().find((session) => session.provider === 'claude' && (session.retiredIds.includes(nativeSessionId) || (session.codeMode !== true && (this.runners.claude.relation?.(nativeSessionId, session) ?? 'unrelated') !== 'unrelated')));
 
     if (family !== undefined) {
       return { refused: `This session is a copy of ${keyOf(family)}, which Switchboard continues in its latest copy.` };
     }
 
     // After /clear, /branch or /resume in a held session's terminal its new ID is followed there, not registered (PRD R81, R93).
-    const held = this.runners.codeMode.heldBy?.(nativeSessionId, this.deps.store.activeSessions()) ?? null;
+    const held = this.runners.codeMode.heldBy?.(nativeSessionId, this.deps.store.sessions.activeSessions()) ?? null;
 
     if (held !== null) {
       return { refused: `This session already belongs to work item ${keyOf(held)}.` };
@@ -1600,7 +1600,7 @@ export class Runtime {
       return { refused };
     }
 
-    return answer(this.deps.store.sessionByNativeId(nativeSessionId)!, false);
+    return answer(this.deps.store.sessions.sessionByNativeId(nativeSessionId)!, false);
   }
 
   /**
@@ -1622,7 +1622,7 @@ export class Runtime {
       return refuse(early);
     }
 
-    if (this.deps.store.session(sessionId) === null) {
+    if (this.deps.store.sessions.session(sessionId) === null) {
       return refuse(`Unknown session ${sessionId}.`);
     }
 
@@ -1674,7 +1674,7 @@ export class Runtime {
       return { refused };
     }
 
-    const session = this.deps.store.session(sessionId)!;
+    const session = this.deps.store.sessions.session(sessionId)!;
 
     return { key: `${found.source} ${ticket.sourceKey}`, contract: sessionContract(session.id, this.reportCommand, session.reports, this.ask(session.provider), this.deps.reports) };
   }
@@ -1755,10 +1755,10 @@ export class Runtime {
       return { refused: early };
     }
 
-    const recovering = this.deps.store.session(body.sessionId);
+    const recovering = this.deps.store.sessions.session(body.sessionId);
     if (recovering?.state === 'starting' && this.unreconciled.has(recovering.id)) {
       await this.reconcile([recovering]);
-      if (this.deps.store.session(recovering.id)?.state === 'starting') {
+      if (this.deps.store.sessions.session(recovering.id)?.state === 'starting') {
         const refused = 'The session start is still unconfirmed; retry the report after it is identified.';
         const { sessionId, ...fields } = body;
         this.refuseReport(sessionId, fields, refused);
@@ -1819,7 +1819,7 @@ export class Runtime {
    */
   async viewHeld(session: string, handlers: HeldViewHandlers): Promise<{ close(): void }> {
     // A Codex app-server session's terminal starts the first time a console asks for it, or again after it exited.
-    if (this.deps.store.session(session)?.execution === 'app-server') {
+    if (this.deps.store.sessions.session(session)?.execution === 'app-server') {
       await this.codexTerminals.ensure(session);
     }
 
@@ -1906,7 +1906,7 @@ export class Runtime {
       await resume.catch(() => undefined);
     }
 
-    const session = this.deps.store.session(sessionId);
+    const session = this.deps.store.sessions.session(sessionId);
 
     if (session === null || (session.codeMode !== true && session.execution !== 'app-server') || session.state === 'ended') {
       return { refused: SESSION_ENDED };
@@ -2150,7 +2150,7 @@ export class Runtime {
     // A Codex terminal whose end failed, or that a stopped hub left, still keeps its ended session's thread loaded, so it is ended again; a session
     // still releasing is left to its release, which a new turn can cancel.
     for (const entry of entries.filter((one) => one.exitedAt === null && !this.ending.has(one.session))) {
-      const session = this.deps.store.session(entry.session);
+      const session = this.deps.store.sessions.session(entry.session);
 
       if ((session?.execution === 'app-server' && (session.state === 'ended' || session.released)) || (session === null && this.codexTerminals.unended(entry.session))) {
         this.track(ACTION_REASONS['stop-session'], () => this.codexTerminals.end(entry.session));
@@ -2179,7 +2179,7 @@ export class Runtime {
     const store = this.deps.store;
     const joined = this.heldEntries.map((entry): HeldSession => {
       const own = heldFromHolder(entry);
-      const session = store.session(entry.session);
+      const session = store.sessions.session(entry.session);
       const active = session !== null && session.state !== 'ended';
       const orphan = entry.exitedAt === null && !active && !this.resuming.has(entry.session);
 
@@ -2230,7 +2230,7 @@ export class Runtime {
 
     for (;;) {
       await this.readHeld();
-      found = findHeld(this.heldSessions(), id, (entry) => store.session(entry.session)?.retiredIds ?? []);
+      found = findHeld(this.heldSessions(), id, (entry) => store.sessions.session(entry.session)?.retiredIds ?? []);
 
       const resume = 'refused' in found ? undefined : this.attaching.get(found.session);
 
@@ -2250,7 +2250,7 @@ export class Runtime {
       return { refused: `Held session ${found.session} has exited.`, status: 409 };
     }
 
-    const session = store.session(found.session);
+    const session = store.sessions.session(found.session);
 
     // A Codex app-server session's held entry is only its terminal, which ends without stopping the thread's turn.
     if (session?.execution === 'app-server') {
@@ -2271,7 +2271,7 @@ export class Runtime {
         await this.ending.get(session.id);
       }
 
-      const after = store.session(session.id);
+      const after = store.sessions.session(session.id);
 
       if (after === null || after.state === 'ended') {
         return { stopped: session.id };
@@ -2306,7 +2306,7 @@ export class Runtime {
    * read; a session still starting is settled by its own start check.
    */
   private holderGone(): void {
-    for (const session of this.deps.store.activeSessions()) {
+    for (const session of this.deps.store.sessions.activeSessions()) {
       if (session.codeMode === true && session.state !== 'starting') {
         this.deps.log(`session ${session.id} ended: the terminal holder stopped`);
         this.send({ type: 'holder-lost', sessionId: session.id });
@@ -2335,7 +2335,7 @@ export class Runtime {
 
   private async attachOnce(sessionId: string): Promise<AttachResult> {
     const store = this.deps.store;
-    const first = store.session(sessionId);
+    const first = store.sessions.session(sessionId);
 
     if (first === null) {
       return { refused: `No session ${sessionId}.`, status: 404 };
@@ -2404,7 +2404,7 @@ export class Runtime {
         return answer();
       }
 
-      if (store.session(sessionId)?.state !== 'ended') {
+      if (store.sessions.session(sessionId)?.state !== 'ended') {
         await this.readRoster();
 
         if (this.ending.has(sessionId)) {
@@ -2412,7 +2412,7 @@ export class Runtime {
         }
       }
 
-      const session = store.session(sessionId);
+      const session = store.sessions.session(sessionId);
 
       if (session === null) {
         return refuse(`No session ${sessionId}.`, 404);
@@ -2454,7 +2454,7 @@ export class Runtime {
    * the spawn, so the session is held again under it (PRD R95).
    */
   private reviveHeld(sessionId: string): void {
-    const session = this.deps.store.session(sessionId);
+    const session = this.deps.store.sessions.session(sessionId);
 
     if (session?.codeMode === true && session.state === 'ended' && session.launchId != null && !this.resuming.has(sessionId)) {
       this.deps.log(`session ${sessionId} is live in the terminal holder under launch ${session.launchId}; holding it again`);
@@ -2489,7 +2489,7 @@ export class Runtime {
    * resumed its thread in the daemon, so Switchboard resumes the session too.
    */
   threadResumedElsewhere(nativeSessionId: string): void {
-    const session = this.deps.store.sessionByNativeId(nativeSessionId);
+    const session = this.deps.store.sessions.sessionByNativeId(nativeSessionId);
 
     if (session?.execution === 'app-server' && session.state === 'ended' && !this.resuming.has(session.id)) {
       this.track('a session is being attached or resumed', () => this.resumeThread(session.id).then((refused) => {
@@ -2502,7 +2502,7 @@ export class Runtime {
 
   private async joinThread(sessionId: string): Promise<string | null> {
     const store = this.deps.store;
-    const session = store.session(sessionId);
+    const session = store.sessions.session(sessionId);
 
     if (session === null) {
       return `No session ${sessionId}.`;
@@ -2516,7 +2516,7 @@ export class Runtime {
       return null;
     }
 
-    if (store.sessionsFor(session.workItemId).at(-1)?.id !== sessionId) {
+    if (store.sessions.sessionsFor(session.workItemId).at(-1)?.id !== sessionId) {
       return 'A newer session of this work item started; this one cannot resume.';
     }
 
@@ -2535,14 +2535,14 @@ export class Runtime {
         return `Codex could not resume the session: ${String(error)}`;
       }
 
-      const after = store.session(sessionId);
+      const after = store.sessions.session(sessionId);
 
       if (after === null) {
         return `No session ${sessionId}.`;
       }
 
       // A newer session that started meanwhile, as by Approve, continues the work, so this thread is left again.
-      if (store.sessionsFor(after.workItemId).at(-1)?.id !== sessionId) {
+      if (store.sessions.sessionsFor(after.workItemId).at(-1)?.id !== sessionId) {
         if (after.state === 'ended') {
           await this.codexAppServer.stop({ sessionId, shortId: after.nativeSessionId }, 'release');
         }
@@ -2573,7 +2573,7 @@ export class Runtime {
       return { refused: 'The session never started, so it cannot be resumed.' };
     }
 
-    if (this.deps.store.sessionsFor(session.workItemId).at(-1)?.id !== session.id) {
+    if (this.deps.store.sessions.sessionsFor(session.workItemId).at(-1)?.id !== session.id) {
       return { refused: 'A newer session of this work item started; this one cannot resume.' };
     }
 
@@ -2610,7 +2610,7 @@ export class Runtime {
     }
 
     // A newer session may have started during the roster read.
-    if (adopted !== null && store.sessionsFor(session.workItemId).at(-1)?.id !== sessionId) {
+    if (adopted !== null && store.sessions.sessionsFor(session.workItemId).at(-1)?.id !== sessionId) {
       return refuse('A newer session of this work item started; this one cannot resume.');
     }
 
@@ -2631,7 +2631,7 @@ export class Runtime {
       this.send({ type: 'held-resuming', sessionId, launchId, ...(adopted === null || session.codeMode === true ? {} : { adopt: { codeMode: adopted.codeMode } }) });
 
       // A roster read during the adopted session's checks may have found it running again, so the flow did not hold it.
-      const held = store.session(sessionId);
+      const held = store.sessions.session(sessionId);
 
       if (held === null) {
         return refuse(`No session ${sessionId}.`, 404);
@@ -2661,7 +2661,7 @@ export class Runtime {
       }
 
       // Delete during the spawn leaves the new process no session to hold it, so it is ended.
-      const after = store.session(sessionId);
+      const after = store.sessions.session(sessionId);
 
       if (after === null || after.state !== 'ended') {
         const failure = await this.runners.codeMode.stop({ sessionId, shortId: session.shortId }, 'operator');
@@ -2691,7 +2691,7 @@ export class Runtime {
    */
   private async endsNow(action: Extract<FlowAction, { type: 'stop-session' }>): Promise<boolean> {
     const waiting = () => {
-      const session = this.deps.store.session(action.sessionId);
+      const session = this.deps.store.sessions.session(action.sessionId);
 
       return session !== null && session.releasing && !session.released ? session : null;
     };
@@ -2860,7 +2860,7 @@ export class Runtime {
           result = { error: `The session could not start: ${messageOf(error)}` };
         }
 
-        if (!('error' in result) && result.pending !== undefined && this.deps.store.session(action.sessionId) !== null) {
+        if (!('error' in result) && result.pending !== undefined && this.deps.store.sessions.session(action.sessionId) !== null) {
           this.unreconciled.add(action.sessionId);
           this.deps.store.work.updateWorkItem(action.workItemId, { error: result.pending });
           this.changed();
@@ -2868,7 +2868,7 @@ export class Runtime {
         }
 
         // Delete during a Code Mode start removes the row while the holder spawns, so the process is ended here (PRD R120, R95).
-        if (!('error' in result) && (action.codeMode === true || action.execution === 'app-server') && this.deps.store.session(action.sessionId) === null) {
+        if (!('error' in result) && (action.codeMode === true || action.execution === 'app-server') && this.deps.store.sessions.session(action.sessionId) === null) {
           const failure = await runner.stop({ sessionId: action.sessionId, shortId: result.shortId }, 'operator');
 
           this.deps.log(`session ${action.sessionId} started after its work item was deleted; ${failure === null ? 'ended it' : `ending it failed, so it may still be running: ${failure.error}`}`, 'warn');
@@ -2932,11 +2932,11 @@ export class Runtime {
 
   private async stopSession(action: Extract<FlowAction, { type: 'stop-session' }>): Promise<void> {
     const { leftovers, ...target } = action;
-    const failure = await this.runners[runnerKey(action)].stop(leftovers === true ? { ...target, lastTree: this.deps.store.session(action.sessionId)?.lastTree ?? [] } : target, action.reason);
+    const failure = await this.runners[runnerKey(action)].stop(leftovers === true ? { ...target, lastTree: this.deps.store.sessions.session(action.sessionId)?.lastTree ?? [] } : target, action.reason);
 
     // A Codex terminal is a subscriber of the thread, which keeps a released thread loaded in the daemon, so it ends with the session; a cancelled
     // release or a failed Stop leaves the session live, and its terminal with it.
-    if (action.execution === 'app-server' && (failure === null || this.deps.store.session(action.sessionId) === null)) {
+    if (action.execution === 'app-server' && (failure === null || this.deps.store.sessions.session(action.sessionId) === null)) {
       await this.codexTerminals.end(action.sessionId);
     }
 
@@ -2951,7 +2951,7 @@ export class Runtime {
       }
 
       await this.findSetupWorktrees();
-    } else if (this.deps.store.session(action.sessionId) === null) {
+    } else if (this.deps.store.sessions.session(action.sessionId) === null) {
       // Delete removed the session row, so the flow has nowhere to show the failure (PRD R120).
       this.deps.log(`stop of deleted session ${action.sessionId} (${action.shortId}) failed; it may still be running: ${failure.error}`, 'warn');
     }
@@ -3020,7 +3020,7 @@ function turnEnds(store: Store, event: FlowEvent): string[] {
   const idle = event.type === 'marker' ? (event.state === 'idle' ? [event.sessionId] : []) : event.type === 'roster' ? event.sessions.filter((entry) => entry.state === 'idle').map((entry) => entry.sessionId) : [];
 
   return idle.filter((id) => {
-    const session = store.session(id);
+    const session = store.sessions.session(id);
 
     return session !== null && (session.codeMode === true || session.execution === 'app-server') && session.state !== 'idle' && session.state !== 'starting' && session.state !== 'ended';
   });

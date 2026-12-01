@@ -600,9 +600,9 @@ describe('Codex app-server resume (PRD R107)', () => {
     let finish = (): void => undefined;
     const stopping = new Promise<void>((resolve) => { finish = resolve; });
     (h.runtime as unknown as { ending: Map<string, Promise<void>> }).ending.set('s1', stopping);
-    const real = h.store.sessionsFor.bind(h.store);
+    const real = h.store.sessions.sessionsFor.bind(h.store.sessions);
     let newer = false;
-    vi.spyOn(h.store, 'sessionsFor').mockImplementation((id) => (newer ? [...real(id), { ...real(id)[0]!, id: 's9' }] : real(id)));
+    vi.spyOn(h.store.sessions, 'sessionsFor').mockImplementation((id) => (newer ? [...real(id), { ...real(id)[0]!, id: 's9' }] : real(id)));
     const configure = vi.spyOn(h.runtime.codexAppServer, 'configure').mockImplementation(async () => { newer = true; });
     const stop = vi.spyOn(h.runtime.codexAppServer, 'stop').mockResolvedValue(null);
     const resumed = h.runtime.resumeThread('s1');

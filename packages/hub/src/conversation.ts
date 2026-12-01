@@ -471,7 +471,7 @@ export class ConversationService {
    */
   #settleLeftOpen(messages: ConversationMessage[]): void {
     const message = messages[0]!;
-    const session = this.deps.store.session(message.sessionId);
+    const session = this.deps.store.sessions.session(message.sessionId);
     const giveBack = (outcome: DeliveryOutcome): void => {
       for (const one of messages) {
         this.#delivered(one.id, outcome, true);
@@ -545,7 +545,7 @@ export class ConversationService {
       // Each provider's reads fail and recover on their own.
       const key = `conversation-read-${index}`;
       try {
-        await adapter.poll(this.deps.store.activeSessions());
+        await adapter.poll(this.deps.store.sessions.activeSessions());
         this.#repeated.recovered(key, 'sessions: conversations readable again');
       } catch (error) { this.#repeated.warn(key, `sessions: could not read conversations: ${plainError(error)}`); }
       finally { this.#polling.delete(adapter); }
@@ -564,7 +564,7 @@ export class ConversationService {
 
     for (const key of pages) {
       for (const ref of this.deps.windows.scope(key)?.conversations ?? []) {
-        for (const session of this.deps.store.sessionsFor(ref.workItemId)) this.#titles.title(session);
+        for (const session of this.deps.store.sessions.sessionsFor(ref.workItemId)) this.#titles.title(session);
       }
     }
 
@@ -592,7 +592,7 @@ export class ConversationService {
     const read = new Map<string, string>();
     for (const key of this.#streams.keys()) {
       const id = this.deps.windows.scope(key)?.sessionId;
-      const session = id == null ? null : this.deps.store.session(id);
+      const session = id == null ? null : this.deps.store.sessions.session(id);
       if (session === null) continue;
       if (!read.has(session.id)) read.set(session.id, JSON.stringify(this.#adapter(session)?.context?.(session) ?? null));
       if (this.#contexts.get(key) !== read.get(session.id)) changed = true;
@@ -605,7 +605,7 @@ export class ConversationService {
   readNow(sessionIds: readonly string[]): void {
     if (this.#closed) return;
     for (const id of sessionIds) {
-      const session = this.deps.store.session(id);
+      const session = this.deps.store.sessions.session(id);
       if (session !== null) this.#adapter(session)?.readNow?.(session);
     }
   }
@@ -615,7 +615,7 @@ export class ConversationService {
    * imported; null when nothing is held back, so its turn's end can be decided now (PRD R103).
    */
   catchUp(sessionId: string): Promise<void> | null {
-    const session = this.#closed ? null : this.deps.store.session(sessionId);
+    const session = this.#closed ? null : this.deps.store.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
     return session === null || adapter?.pending?.(session) !== true || adapter.catchUp === undefined ? null : adapter.catchUp(session);
   }
@@ -645,7 +645,7 @@ export class ConversationService {
     if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof sessionId !== 'string' || typeof requestId !== 'string') return { status: 400, body: { error: 'Expected {window, scopeGen, sessionId, requestId, answer}.' } };
     const refused = refusal(this.#page(window), scopeGen, sessionId);
     if (refused !== null) return refused;
-    const session = this.deps.store.session(sessionId);
+    const session = this.deps.store.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
     if (session === null || session.state === 'ended' || adapter?.answer === undefined) return { status: 409, body: { error: 'This session has no pending request.' } };
     try {
@@ -721,7 +721,7 @@ export class ConversationService {
    */
   waitingQuestions(item: { status: string; sessions: ReadonlyArray<{ id: string }> }): number {
     const latest = item.sessions.at(-1);
-    const session = item.status === 'done' || latest === undefined ? null : this.deps.store.session(latest.id);
+    const session = item.status === 'done' || latest === undefined ? null : this.deps.store.sessions.session(latest.id);
 
     if (session === null || sessionView(session, true, this.deps.hooks()).conversation !== 'full') {
       return 0;
@@ -1017,9 +1017,9 @@ export class ConversationService {
    */
   #unreadChanged(sessionId: string): void {
     const count = this.deps.store.unreadCount(sessionId);
-    const session = this.deps.store.session(sessionId);
+    const session = this.deps.store.sessions.session(sessionId);
 
-    if (session !== null && this.deps.store.sessionsFor(session.workItemId).at(-1)?.id === sessionId) {
+    if (session !== null && this.deps.store.sessions.sessionsFor(session.workItemId).at(-1)?.id === sessionId) {
       for (const key of this.deps.windows.listing(session.workItemId)) {
         const shown = `${key} ${session.workItemId}`;
 
@@ -1044,7 +1044,7 @@ export class ConversationService {
         return [];
       }
 
-      const all = this.deps.store.sessionsFor(item.id);
+      const all = this.deps.store.sessions.sessionsFor(item.id);
       const session = all.at(-1) ?? null;
       const view = session === null ? null : this.#view(session, true, this.deps.hooks());
       const earlier = all.slice(0, -1).reverse().map((one) => sessionEntry(one, this.#sessionName(one)));
@@ -1425,7 +1425,7 @@ export class ConversationService {
       return refused;
     }
 
-    const session = this.deps.store.session(sessionId);
+    const session = this.deps.store.sessions.session(sessionId);
 
     if (session === null) {
       return this.#outside(window);
@@ -1456,7 +1456,7 @@ export class ConversationService {
       return { refused };
     }
 
-    const session = this.deps.store.session(sessionId);
+    const session = this.deps.store.sessions.session(sessionId);
 
     if (session === null || session.codeMode !== true) {
       return { refused: { status: 409, body: { error: 'Only a Code Mode session shows its prompts on the page.' } } };
@@ -1541,7 +1541,7 @@ export class ConversationService {
   }
 
   async #pressPromptKey(window: string, scopeGen: number, sessionId: string, launch: string | null, id: string, key: PromptKey): Promise<{ status: number; body: unknown }> {
-    if ((this.deps.store.session(sessionId)?.launchId ?? null) !== launch) {
+    if ((this.deps.store.sessions.session(sessionId)?.launchId ?? null) !== launch) {
       return { status: 409, body: { error: SESSION_RELAUNCHED } };
     }
 
@@ -1797,7 +1797,7 @@ export class ConversationService {
    * anything else is logged and dropped.
    */
   #tagged(sessionId: string, tags: ArtifactTag[]): void {
-    const session = this.deps.store.session(sessionId);
+    const session = this.deps.store.sessions.session(sessionId);
 
     if (session?.workItemId == null) {
       return;
@@ -1851,7 +1851,7 @@ export class ConversationService {
       return refused;
     }
 
-    const session = scope!.sessionId === null ? null : this.deps.store.session(scope!.sessionId);
+    const session = scope!.sessionId === null ? null : this.deps.store.sessions.session(scope!.sessionId);
 
     if (session === null) {
       return { status: 409, body: { error: 'No session has started yet.' } };
@@ -1960,7 +1960,7 @@ export class ConversationService {
       this.#leftOpen.delete(showing);
 
       // Only Claude's input types messages as one; another provider's sends each alone, whatever its paste time.
-      const joins = this.deps.store.session(showing)?.codeMode === true;
+      const joins = this.deps.store.sessions.session(showing)?.codeMode === true;
 
       for (const messages of joins ? pastedTogether(left) : left.map((message) => [message])) {
         this.#settleLeftOpen(messages);
@@ -1999,7 +1999,7 @@ export class ConversationService {
       return { protocol: CONVERSATION_PROTOCOL, scope: null, sessions: [], items: [], more: false, state: null, unread: 0, artifactsDir: null, artifacts: [], ...this.#settingsHello(), ...pageHello };
     }
 
-    const current = scope.sessionId === null ? null : this.deps.store.session(scope.sessionId);
+    const current = scope.sessionId === null ? null : this.deps.store.sessions.session(scope.sessionId);
 
     if (current !== null) this.#adapter(current)?.readEnded(current);
 
@@ -2416,7 +2416,7 @@ export class ConversationService {
     const own = scope.sessionId === null ? null : this.deps.store.latestState(scope.sessionId);
     const latest = own ?? (scope.workItemId === null ? null : this.deps.store.workItemState(scope.workItemId));
 
-    return latest === null ? null : stateView(latest, latest.sessionId === null ? null : this.deps.store.session(latest.sessionId), own !== null);
+    return latest === null ? null : stateView(latest, latest.sessionId === null ? null : this.deps.store.sessions.session(latest.sessionId), own !== null);
   }
 
   /** The state each window was last sent, so a `state` event goes only when it changes. */
@@ -2493,7 +2493,7 @@ export class ConversationService {
   #sendSessions(): void {
     for (const key of this.#streams.keys()) {
       const scope = this.deps.windows.scope(key);
-      const session = scope?.sessionId == null ? null : this.deps.store.session(scope.sessionId);
+      const session = scope?.sessionId == null ? null : this.deps.store.sessions.session(scope.sessionId);
 
       if (session === null) {
         continue;
@@ -2564,7 +2564,7 @@ export class ConversationService {
       return { status: 400, body: { error: 'A slash command is one line that starts with /name.' } };
     }
 
-    const session = this.deps.store.session(sessionId);
+    const session = this.deps.store.sessions.session(sessionId);
 
     if (session === null) {
       return this.#outside(window);
@@ -2614,7 +2614,7 @@ export class ConversationService {
    * through the same guarded input, so it waits for an empty input box and is never typed twice. Why not, for a session that cannot take it.
    */
   continueAfterLimit(sessionId: string, text: string, guard: () => string | null = () => null): string | null {
-    const session = this.deps.store.session(sessionId);
+    const session = this.deps.store.sessions.session(sessionId);
 
     if (session === null) {
       return SESSION_ENDED;
@@ -2702,7 +2702,7 @@ export class ConversationService {
           } else {
             // An ended app-server session resumes under a new launch, which the message is then sent to (PRD R107).
             void (this.deps.resume?.(sessionId) ?? Promise.resolve(SESSION_ENDED)).then((refused) => {
-              const resumed = this.deps.store.session(sessionId);
+              const resumed = this.deps.store.sessions.session(sessionId);
 
               if (refused !== null || resumed === null || resumed.state === 'ended') {
                 this.#delivered(message.id, { delivery: 'not-sent', error: refused ?? SESSION_ENDED });
@@ -2724,7 +2724,7 @@ export class ConversationService {
    * Why a message for this session and launch can no longer be typed; null while it can.
    */
   #check(sessionId: string, launch: string | null): string | null {
-    const session = this.deps.store.session(sessionId);
+    const session = this.deps.store.sessions.session(sessionId);
 
     if (session === null || session.state === 'ended') {
       return SESSION_ENDED;
@@ -2734,7 +2734,7 @@ export class ConversationService {
       return SESSION_RELAUNCHED;
     }
 
-    return this.deps.store.sessionsFor(session.workItemId).at(-1)?.id === sessionId ? null : NEWER_SESSION;
+    return this.deps.store.sessions.sessionsFor(session.workItemId).at(-1)?.id === sessionId ? null : NEWER_SESSION;
   }
 
   /**
@@ -2997,7 +2997,7 @@ export class ConversationService {
     }
 
     const page = this.deps.store.states(sessionId, before, Math.min((limit as number | undefined) ?? PAGE_STATES, PAGE_STATES));
-    const session = this.deps.store.session(sessionId);
+    const session = this.deps.store.sessions.session(sessionId);
 
     return { status: 200, body: { states: page.states.map((state) => stateView(state, session)), more: page.more } };
   }
@@ -3023,7 +3023,7 @@ export class ConversationService {
       return refused;
     }
 
-    const session = this.deps.store.session(sessionId);
+    const session = this.deps.store.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
 
     if (session === null || adapter?.details === undefined) {
@@ -3052,7 +3052,7 @@ export class ConversationService {
       return refused;
     }
 
-    const session = this.deps.store.session(sessionId);
+    const session = this.deps.store.sessions.session(sessionId);
     const list = session === null ? [] : this.#adapter(session)?.commands(session) ?? [];
 
     return { status: 200, body: { commands: list } };
