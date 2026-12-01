@@ -1,6 +1,5 @@
 import type { LogLevel } from '@switchboard/core';
-import type { Session } from '@switchboard/core';
-import { resumesHeld } from '@switchboard/core';
+import type { Session, SessionView } from '@switchboard/core';
 import { refusal } from './conversation.js';
 import { SESSION_RELAUNCHED } from './runtime.js';
 import type { HeldViewHandlers } from './runtime.js';
@@ -18,6 +17,8 @@ export interface PageConsoleDeps {
   isPage(key: string): boolean;
   scope(key: string): WindowScope | null;
   session(id: string): Session | null;
+  /** The session as its provider shows it, which says why it has no console. */
+  providerView(session: Session): SessionView;
   view(session: string, handlers: HeldViewHandlers): Promise<{ close(): void }>;
   reserve(sessionId: string, launch: string | null): Promise<{ release(): void } | { refused: string }>;
   /** Types the operator's keys into the held session as keys typed in a terminal. */
@@ -28,22 +29,6 @@ export interface PageConsoleDeps {
 
 /** Writes one SSE event to a console stream; false once the stream has more queued than `CONSOLE_QUEUE_BYTES` (`page.ts`). */
 export type ConsoleSend = (event: string, data: unknown) => boolean;
-
-/**
- * Why a session has no console on the page, or null when the terminal holder holds it: a held session, an ended one that was never held, which
- * resumes there (PRD R81, R93), or Codex's terminal app on a Codex app-server session's thread, which the hub starts in the holder when a console opens.
- */
-export function noConsole(session: Session): string | null {
-  if (session.codeMode === true || resumesHeld(session) || (session.execution === 'app-server' && session.nativeSessionId !== null)) {
-    return null;
-  }
-
-  return session.execution === 'app-server'
-    ? 'This Codex session has no thread yet, so it has no console.'
-    : session.provider === 'claude'
-      ? 'This session runs in your own Claude window, so it has a console here only once it ends there.'
-      : "This session is not a background session, so it has no console here.";
-}
 
 const isSize = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 1000;
 
@@ -76,7 +61,7 @@ export class PageConsole {
     }
 
     const session = this.deps.session(sessionId);
-    const why = session === null ? 'The session is gone.' : noConsole(session);
+    const why = session === null ? 'The session is gone.' : this.deps.providerView(session).noConsole;
     let viewer: { close(): void } | null = null;
     let closed = false;
     const entry = {
@@ -234,7 +219,7 @@ export class PageConsole {
     }
 
     const session = this.deps.session(sessionId);
-    const why = session === null ? 'The session is gone.' : noConsole(session);
+    const why = session === null ? 'The session is gone.' : this.deps.providerView(session).noConsole;
 
     if (why !== null) {
       return { status: 409, body: { error: why } };

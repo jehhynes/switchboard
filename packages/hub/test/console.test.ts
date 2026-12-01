@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { sessionViewOf } from '@switchboard/core';
 import type { Session } from '@switchboard/core';
-import { CONSOLE_INPUT_CHARS, PageConsole, noConsole } from '../src/console.js';
+import { CONSOLE_INPUT_CHARS, PageConsole } from '../src/console.js';
 import type { HeldViewHandlers } from '../src/runtime.js';
-import { SESSION_RELAUNCHED } from '../src/runtime.js';
+import { BUILT_IN_PROVIDERS, SESSION_RELAUNCHED } from '../src/runtime.js';
 import type { WindowScope } from '../src/windows.js';
 
-const held = (patch: Partial<Session> = {}): Session => ({ id: 's1', codeMode: true, launchId: 'L1', execution: null, state: 'idle', ...patch }) as unknown as Session;
+const held = (patch: Partial<Session> = {}): Session => ({ id: 's1', provider: 'claude', nativeSessionId: null, shortId: null, codeMode: true, launchId: 'L1', execution: null, state: 'idle', ...patch }) as unknown as Session;
+/** Why the page has no console for `session`, as its provider says. */
+const noConsole = (session: Session): string | null => sessionViewOf(BUILT_IN_PROVIDERS, session).noConsole;
 
 function setup() {
   const scopes = new Map<string, Partial<WindowScope>>([['page-1', { sessionId: 's1', scopeGen: 3 }]]);
@@ -20,6 +23,7 @@ function setup() {
     isPage: (key) => key.startsWith('page-'),
     scope: (key) => (scopes.get(key) as WindowScope | undefined) ?? null,
     session: (id) => sessions.get(id) ?? null,
+    providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
     view: async (session, handlers) => {
       if (viewError !== null) {
         throw new Error(viewError);
@@ -176,7 +180,7 @@ describe('the page console stream', () => {
     const t = setup();
 
     current = t.pageConsole;
-    t.sessions.set('s1', held({ codeMode: false, execution: 'app-server', nativeSessionId: null } as Partial<Session>));
+    t.sessions.set('s1', held({ provider: 'codex', codeMode: false, execution: 'app-server', nativeSessionId: null } as Partial<Session>));
 
     const codex = t.stream();
 
@@ -184,7 +188,7 @@ describe('the page console stream', () => {
     expect(codex.events).toEqual([['unavailable', { reason: 'This Codex session has no thread yet, so it has no console.' }]]);
     expect(codex.ended()).toBe(1);
     expect(t.views).toEqual([]);
-    expect(noConsole(held({ codeMode: false } as Partial<Session>))).toContain('is not a background session');
+    expect(noConsole(held({ provider: 'codex', codeMode: false } as Partial<Session>))).toContain('is not a background session');
     expect(noConsole(held())).toBeNull();
     // An ended registered session resumes in the holder (PRD R81).
     expect(noConsole(held({ codeMode: false, registered: true, state: 'ended', provider: 'claude', nativeSessionId: 'n1' } as Partial<Session>))).toBeNull();
@@ -193,7 +197,7 @@ describe('the page console stream', () => {
     expect(noConsole(held({ codeMode: false, state: 'ended', provider: 'claude', nativeSessionId: 'n1' } as Partial<Session>))).toBeNull();
 
     // A Codex app-server session with a thread has its console: the view starts its Codex terminal.
-    t.sessions.set('s1', held({ codeMode: false, execution: 'app-server', nativeSessionId: 'thread-1' } as Partial<Session>));
+    t.sessions.set('s1', held({ provider: 'codex', codeMode: false, execution: 'app-server', nativeSessionId: 'thread-1' } as Partial<Session>));
 
     const thread = t.stream();
 
@@ -331,7 +335,7 @@ describe('the page console keys', () => {
     expect(await t.pageConsole.input({ ...keys, opId: 'b', sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
     expect((await t.pageConsole.input({ ...keys, opId: 'c', scopeGen: 2 })).status).toBe(409);
     expect(await t.pageConsole.input({ ...keys, opId: 'd', launch: 'L0' })).toEqual({ status: 409, body: { error: SESSION_RELAUNCHED } });
-    t.sessions.set('s1', held({ codeMode: false, execution: 'app-server', nativeSessionId: null } as Partial<Session>));
+    t.sessions.set('s1', held({ provider: 'codex', codeMode: false, execution: 'app-server', nativeSessionId: null } as Partial<Session>));
     expect((await t.pageConsole.input({ ...keys, opId: 'e' })).status).toBe(409);
     t.sessions.set('s1', held());
     t.refuseReserve('The session has ended.');

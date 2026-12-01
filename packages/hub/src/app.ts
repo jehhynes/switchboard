@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
 import { hostKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, Store, switchboardHome, ticketRoot } from '@switchboard/core';
-import { resumesHeld, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
+import { resumesHeld, sessionViewOf, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import { reportInput, reportTools } from '@switchboard/core';
 import type { FlowEvent, Registry, ReportTool, SourceSettings, ViewSettings } from '@switchboard/core';
 import { linksIn } from '@switchboard/core/linkKinds';
@@ -500,6 +500,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     isPage: (key) => scopes.isPage(key),
     scope: (key) => scopes.scope(key),
     session: (id) => store.sessions.session(id),
+    providerView: (session) => sessionViewOf(runtime.providers.all(), session),
     view: (session, handlers) => runtime.viewHeld(session, handlers),
     reserve: (sessionId, launch) => runtime.reserveInput(sessionId, launch),
     write: (session, data) => runtime.writeHeld(session, data, true),

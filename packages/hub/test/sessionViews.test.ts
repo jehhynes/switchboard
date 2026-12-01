@@ -1,7 +1,6 @@
-import { PERMISSION_PROMPT, START_PROMPT, Store } from '@switchboard/core';
+import { PERMISSION_PROMPT, sessionViewOf, START_PROMPT, Store } from '@switchboard/core';
 import type { HistoryEvent, Session, WorkItemStatus } from '@switchboard/core';
 import { describe, expect, it } from 'vitest';
-import { noConsole } from '../src/console.js';
 import { sessionView, stateView } from '../src/conversation.js';
 import { dockView, openOf } from '../src/dock.js';
 import { historyView, sessionOpen } from '../src/history.js';
@@ -97,7 +96,7 @@ function views(patch: Partial<Session>, status: WorkItemStatus): unknown {
       limit: limitTexts(item, T0),
     },
     dock: { rows: dock.groups.flatMap((group) => group.rows), held: dock.held ?? null, open: openOf(item, 'C:/w') },
-    console: noConsole(session),
+    console: sessionViewOf(BUILT_IN_PROVIDERS, session).noConsole,
     conversation: { hooks: sessionView(session, true, true), withoutHooks: sessionView(session, true, false), state: stateView(state, session) },
     history: {
       open: sessionOpen(session),
