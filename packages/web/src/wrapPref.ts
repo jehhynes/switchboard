@@ -1,26 +1,23 @@
 // This device's Wrap choice for code and diffs, shared by the Changes tab's diffs and file view and by local file tabs: kept in local storage so
 // it holds where Settings cannot be changed, as on a paired phone; without one the views follow `web.diffWrap`.
+import { device } from './deviceStorage.js';
 
 export const WRAP_KEY = 'switchboard.diffWrap';
 
-/** The choice made on a page without local storage, which holds until it reloads. */
+/** The choice made where local storage refused it, which holds until the page reloads. */
 let unkept: 'on' | 'off' | null = null;
 
 /** The Wrap choice this device keeps, or null when it has none. */
 export function storedWrap(): 'on' | 'off' | null {
-  try {
-    const kept = localStorage.getItem(WRAP_KEY);
-
-    return kept === 'on' || kept === 'off' ? kept : null;
-  } catch {
+  if (unkept !== null) {
     return unkept;
   }
+
+  const kept = device.read(WRAP_KEY);
+
+  return kept === 'on' || kept === 'off' ? kept : null;
 }
 
 export function keepWrap(choice: 'on' | 'off'): void {
-  try {
-    localStorage.setItem(WRAP_KEY, choice);
-  } catch {
-    unkept = choice;
-  }
+  unkept = device.write(WRAP_KEY, choice) ? null : choice;
 }

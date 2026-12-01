@@ -3,6 +3,7 @@ import type { ChangesList } from '../src/changes.js';
 import { diffLayout } from '../src/changes.js';
 import type { DiffModule } from '../src/diff/types.js';
 import { startPage } from '../src/main.js';
+import { keepWrap, storedWrap } from '../src/wrapPref.js';
 import type { PageRow } from '@switchboard/protocol';
 import { drawAtOnce } from './frame.js';
 
@@ -1120,6 +1121,27 @@ describe('the Changes list', () => {
     expect(changesMounts[0]!.layouts.at(-1)).toBe('stacked true');
     expect(wrapButton().getAttribute('aria-pressed')).toBe('true');
     expect(localStorage.getItem('switchboard.diffWrap')).toBe('on');
+  });
+
+  it('WrapToggle_StorageRefusesTheWrite_KeepsTheChoiceUntilReload', () => {
+    localStorage.setItem('switchboard.diffWrap', 'on');
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+
+    try {
+      keepWrap('off');
+      expect(storedWrap()).toBe('off');
+      keepWrap('on');
+      expect(storedWrap()).toBe('on');
+    } finally {
+      write.mockRestore();
+      keepWrap('on');
+    }
+
+    // A write that works again ends the page's own choice.
+    localStorage.setItem('switchboard.diffWrap', 'off');
+    expect(storedWrap()).toBe('off');
   });
 
   it("WrapToggle_StoredChoice_StartsTheNextPageWithIt", async () => {
