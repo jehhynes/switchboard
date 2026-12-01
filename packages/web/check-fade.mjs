@@ -5,13 +5,12 @@
 // Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install. --shots <dir> saves each size's
 // conversation folded and opened, the long reply alone, and the newest reply before and after a newer one comes; --linear draws the fade's
 // box with a linear mask instead, to compare; --report prints the measurements.
-import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PAGE_ASSETS } from './dist/index.js';
-import { removeTemp, stopBrowser } from './browserProfile.mjs';
+import { launchBrowser, removeTemp, stopBrowser } from './browserProfile.mjs';
 import { pinArgs, pinPage, settle } from './pin.mjs';
 
 const SIZES = [
@@ -145,9 +144,8 @@ await new Promise((done) => server.listen(0, '127.0.0.1', done));
 
 const base = 'http://127.0.0.1:' + server.address().port + '/page/';
 const dir = mkdtempSync(join(tmpdir(), 'sb-fade-check-'));
-const browser = spawn(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank'], { stdio: 'ignore' });
+const launch = launchBrowser(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank']);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-const exited = new Promise((done) => browser.once('exit', done));
 let failed = 0;
 
 try {
@@ -155,6 +153,7 @@ try {
   let port;
 
   while (port === undefined) {
+    if (launch.ended !== null) throw new Error(launch.ended.message + ' before it opened a DevTools port');
     if (Date.now() > deadline) throw new Error(browsers[0] + ' opened no DevTools port');
     try {
       port = readFileSync(join(dir, 'profile', 'DevToolsActivePort'), 'utf8').split('\n')[0];
@@ -320,7 +319,7 @@ try {
   socket.close();
   if (report) console.log(JSON.stringify(results, null, 1));
 } finally {
-  await stopBrowser(browser, exited);
+  await stopBrowser(launch.browser, launch.exited);
   server.close();
   removeTemp(dir);
 }

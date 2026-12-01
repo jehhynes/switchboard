@@ -1,16 +1,59 @@
-// Ends a check's headless browser and removes its temp folder (check-console.mjs, check-fade.mjs, check-offline.mjs, check-shell.mjs).
-import { spawnSync } from 'node:child_process';
+// Starts and ends a check's headless browser and removes its temp folder (check-console.mjs, check-fade.mjs, check-offline.mjs, check-shell.mjs).
+import { spawn as nodeSpawn, spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 
 /**
- * Kills the browser and waits for it to exit. On Windows, killing the browser alone leaves its child processes holding the profile's files,
- * so taskkill first ends the browser's whole process tree.
+ * Starts the browser. `exited` settles once it exits or closes, or fails to start, which throws or emits `error` and may emit neither; `ended`
+ * is then the error that says so, which a check throws as its failure. `browser` is null when spawning it threw. An `error` from a browser
+ * that started, as a failed kill, is stopBrowser's to report.
  */
-export async function stopBrowser(browser, exited, { platform = process.platform, run = spawnSync } = {}) {
+export function launchBrowser(command, args, { spawn = nodeSpawn } = {}) {
+  let browser;
+
+  try {
+    browser = spawn(command, args, { stdio: 'ignore' });
+  } catch (error) {
+    return { browser: null, ended: new Error(`${command} could not start: ${error.code ?? error.message}`), exited: Promise.resolve() };
+  }
+
+  const launch = { browser, ended: null, exited: null };
+
+  launch.exited = new Promise((done) => {
+    const end = (error) => {
+      launch.ended ??= error;
+      done();
+    };
+
+    browser.once('exit', (code, signal) => end(new Error(`${command} exited with ${code ?? signal}`)));
+    browser.once('close', (code, signal) => end(new Error(`${command} exited with ${code ?? signal}`)));
+    browser.on('error', (error) => {
+      if (browser.pid === undefined) end(new Error(`${command} could not start: ${error.code ?? error.message}`));
+    });
+  });
+
+  return launch;
+}
+
+/**
+ * Kills the browser, if it started, and waits for it to exit. On Windows, killing the browser alone leaves its child processes holding the profile's files,
+ * so taskkill first ends the browser's whole process tree. A kill that fails, which the browser reports with an `error`, is left with a warning
+ * naming its process, since waiting for its exit would never end.
+ */
+export async function stopBrowser(browser, exited, { platform = process.platform, run = spawnSync, warn = console.warn } = {}) {
+  if (browser === null) return;
   if (platform === 'win32' && browser.exitCode === null && browser.signalCode === null && browser.pid !== undefined) {
     run('taskkill', ['/pid', String(browser.pid), '/t', '/f'], { stdio: 'ignore' });
   }
+  let failed = null;
+  const refused = (error) => { failed = error; };
+
+  browser.on?.('error', refused);
   browser.kill();
+  browser.off?.('error', refused);
+  if (failed !== null) {
+    warn(`warning: could not stop the browser, process ${browser.pid} (${failed.code ?? failed.message}); end it by hand.`);
+    return;
+  }
   await exited;
 }
 

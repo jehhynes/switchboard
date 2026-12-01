@@ -30,14 +30,13 @@
 // applied to every width here, and safe-area insets come from the DevTools protocol.
 // Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install. --report prints the measurements;
 // --schemes and --sizes check only some schemes and sizes, so appearance.mjs can run them at once.
-import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PAGE_ASSETS } from './dist/index.js';
-import { removeTemp, stopBrowser } from './browserProfile.mjs';
+import { launchBrowser, removeTemp, stopBrowser } from './browserProfile.mjs';
 import { pinArgs, pinPage, settle } from './pin.mjs';
 
 const DIFF_DIR = fileURLToPath(new URL('./dist/diff/', import.meta.url));
@@ -966,8 +965,8 @@ const OPEN = {
     ['file-explore-' + kind, [openTab('[data-side="files"], .tabs [data-tab="files"]'), '[data-action=tree-flyout], .tree-pinned .tree-search', '[data-action=tree-toggle][data-key="dir:docs"]', '[data-action=tree-disk][data-path="docs/' + name + '"]']],
   ])),
   'file-folder': [replyLink('docs/')],
-  // The issue's embedded link tab, from the strip or from More.
-  links: [openTab('[data-action="iframe-open"][data-url="https://github.com/acme/app/issues/1"], [data-id="link:https://github.com/acme/app/issues/1"]')],
+  // The issue's embedded link tab, by the button that opens it in the strip or in More, not by the strip's tab around that button.
+  links: [openTab('[data-action="iframe-open"][data-url="https://github.com/acme/app/issues/1"]')],
   ...Object.fromEntries(Object.entries(SETTINGS_LISTS).map(([view, keys]) => [view, ['[data-action=list-more]', '[data-action=list-settings]', ...keys.map((key) => '.settings-nav-entry[data-key="' + key + '"]')]])),
 };
 
@@ -1424,6 +1423,8 @@ function failures(view, size, m) {
 
     if (width !== null && width <= 330 && !m.questions.some((one) => one.titleCut)) out.push('no title is cut before its waiting questions at ' + width + ' px');
   }
+  // The issue's link tab, once pressed, is the strip's selected tab.
+  if (view === 'links' && m.selectedTabs.join() !== 'link:https://github.com/acme/app/issues/1') out.push("the issue's link tab, pressed, leaves " + JSON.stringify(m.selectedTabs) + ' selected');
   // History's last entry scrolls clear of the home indicator.
   if (view === 'history' && m.histEnd === null) out.push('History drew no entries');
   // History has no tab until asked for; opened from the Actions menu it is selected, with its close mark; closed, the strip shows Chat, or the
@@ -1607,9 +1608,8 @@ await new Promise((done) => server.listen(0, '127.0.0.1', done));
 
 const base = 'http://127.0.0.1:' + server.address().port + '/page/';
 const dir = mkdtempSync(join(tmpdir(), 'sb-shell-check-'));
-const browser = spawn(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank'], { stdio: 'ignore' });
+const launch = launchBrowser(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank']);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-const exited = new Promise((done) => browser.once('exit', done));
 let failed = 0;
 
 try {
@@ -1617,6 +1617,7 @@ try {
   let port;
 
   while (port === undefined) {
+    if (launch.ended !== null) throw new Error(launch.ended.message + ' before it opened a DevTools port');
     if (Date.now() > deadline) throw new Error(browsers[0] + ' opened no DevTools port');
     try {
       port = readFileSync(join(dir, 'profile', 'DevToolsActivePort'), 'utf8').split('\n')[0];
@@ -2132,7 +2133,7 @@ try {
   socket.close();
   if (report) console.log(JSON.stringify(results, null, 1));
 } finally {
-  await stopBrowser(browser, exited);
+  await stopBrowser(launch.browser, launch.exited);
   server.close();
   removeTemp(dir);
 }

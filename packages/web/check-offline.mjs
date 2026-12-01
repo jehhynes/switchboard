@@ -5,13 +5,12 @@
 // The offline banner, Signed out and Update ready show at each size check-shell.mjs draws, in both schemes (sizes).
 // Each scenario prints ok or FAIL with why; --shots <dir> saves a screenshot of each; --only <a,b> and --skip <a,b> run only those scenarios or
 // all but those; --assets <dist/index.js> runs against another build of the page, as the one before a change. Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install.
-import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { removeTemp, stopBrowser } from './browserProfile.mjs';
+import { launchBrowser, removeTemp, stopBrowser } from './browserProfile.mjs';
 import { pinArgs, pinPage, settle } from './pin.mjs';
 
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
@@ -146,7 +145,7 @@ await new Promise((done) => server.listen(0, '127.0.0.1', done));
 
 const base = 'http://127.0.0.1:' + server.address().port + '/page/';
 const dir = mkdtempSync(join(tmpdir(), 'sb-offline-check-'));
-const browser = spawn(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank'], { stdio: 'ignore' });
+const launch = launchBrowser(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank']);
 const PHONE = { width: 393, height: 793, deviceScaleFactor: 2, mobile: true };
 /** check-shell.mjs's sizes: an iPhone upright and on its side, an iPad on its side and the 1800 and 1920 px desktops with a mouse. */
 const SIZES = {
@@ -157,7 +156,6 @@ const SIZES = {
   'desktop-1920': { width: 1920, height: 1080, deviceScaleFactor: 2, mobile: false },
 };
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-const exited = new Promise((done) => browser.once('exit', done));
 let failed = 0;
 
 try {
@@ -165,6 +163,7 @@ try {
   let port;
 
   while (port === undefined) {
+    if (launch.ended !== null) throw new Error(launch.ended.message + ' before it opened a DevTools port');
     if (Date.now() > deadline) throw new Error(browsers[0] + ' opened no DevTools port');
     try {
       port = readFileSync(join(dir, 'profile', 'DevToolsActivePort'), 'utf8').split('\n')[0];
@@ -691,7 +690,7 @@ try {
 
   socket.close();
 } finally {
-  await stopBrowser(browser, exited);
+  await stopBrowser(launch.browser, launch.exited);
   server.close();
   removeTemp(dir);
 }

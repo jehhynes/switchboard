@@ -214,7 +214,7 @@
     "shell/dark-desktop-landscape-history.png": "c759b45510f2f1977fc79ddc06adff47",
     "shell/dark-desktop-landscape-holder.png": "269955b0cb724566bf26426e5dc473ed",
     "shell/dark-desktop-landscape-limited.png": "dc07b494a3690d12a7c6f9e8f3aba910",
-    "shell/dark-desktop-landscape-links.png": "fe7430f1a477acafbbc825ca61307d78",
+    "shell/dark-desktop-landscape-links.png": "0810d9726219fcf489f3ec39478a2ed1",
     "shell/dark-desktop-landscape-log.png": "4a173b9eb74cbb4634f4ce220c857919",
     "shell/dark-desktop-landscape-mic-max-artifact.png": "aae4c462e48be2439ef0b2d892d6a735",
     "shell/dark-desktop-landscape-mic-max-changes.png": "31e299bea99f48f40bf93e4799796d88",
@@ -587,7 +587,7 @@
     "shell/light-desktop-landscape-history.png": "ceeb72fbfb785b4d52f6efdae607b85a",
     "shell/light-desktop-landscape-holder.png": "ebe63a3ea1ae20a3d7ac6c9c57b66631",
     "shell/light-desktop-landscape-limited.png": "c6d86cc70c0bef0dae6052a96d857e68",
-    "shell/light-desktop-landscape-links.png": "70705ef86ce693f02d31c0af1042b23b",
+    "shell/light-desktop-landscape-links.png": "d291c3802b1e872d8025c2ade438f0df",
     "shell/light-desktop-landscape-log.png": "629938ba2487263714f6a6c8f505c66c",
     "shell/light-desktop-landscape-mic-max-artifact.png": "2b4a15e22f21aa35874022e723169563",
     "shell/light-desktop-landscape-mic-max-changes.png": "a08d3f2a9346c94fc529604d87c13a16",
@@ -917,5 +917,19 @@
     "shell/light-iphone-portrait-tab-menu-open.png": "5f20587216cd7bfea058fce971962cdd",
     "shell/light-iphone-portrait-tab-menu.png": "677866598e7492f580850ac6a968c5e2",
     "shell/light-iphone-portrait-tabs.png": "3f3b5ea05c0aea4a1edc8d8e9c782a35"
-  }
+  },
+  "accepted": [
+    {
+      "shot": "shell/dark-desktop-landscape-links.png",
+      "reason": "The links view now presses the issue's link-tab button, so the issue's tab is selected instead of Changes",
+      "commit": "8a69a80a",
+      "date": "2026-12-01"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-links.png",
+      "reason": "The links view now presses the issue's link-tab button, so the issue's tab is selected instead of Changes",
+      "commit": "8a69a80a",
+      "date": "2026-12-01"
+    }
+  ]
 }

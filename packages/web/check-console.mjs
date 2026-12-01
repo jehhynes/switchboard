@@ -2,13 +2,12 @@
 // scroller, and its screen stays inside the pane, for sessions larger than the pane, drawn there at once or after the pane narrows.
 // --shots <dir> saves a screenshot of the pane with its output in each scenario, dark and light.
 // Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install.
-import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PAGE_ASSETS } from './dist/index.js';
-import { removeTemp, stopBrowser } from './browserProfile.mjs';
+import { launchBrowser, removeTemp, stopBrowser } from './browserProfile.mjs';
 import { pinArgs, pinPage, settle } from './pin.mjs';
 
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
@@ -110,9 +109,7 @@ window.checked = location.hash === '#shots' ? null : (async () => {
  */
 async function inBrowser(url) {
   const profile = join(dir, 'profile');
-  const browser = spawn(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, `--user-data-dir=${profile}`, `--force-device-scale-factor=${SCALE}`, '--window-size=2000,1400', 'about:blank'], { stdio: 'ignore' });
-  let gone = false;
-  const exited = new Promise((done) => browser.once('exit', (code) => ((gone = true), done(code))));
+  const launch = launchBrowser(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, `--user-data-dir=${profile}`, `--force-device-scale-factor=${SCALE}`, '--window-size=2000,1400', 'about:blank']);
 
   try {
     const deadline = Date.now() + (shots === null ? 60_000 : 300_000);
@@ -121,7 +118,7 @@ async function inBrowser(url) {
       let timer;
       const limit = new Promise((_, fail) => {
         timer = setTimeout(() => fail(new Error(`The browser took too long ${what}`)), Math.max(0, deadline - Date.now()));
-        exited.then((code) => fail(new Error(`The browser exited with ${code} while ${what}`)));
+        launch.exited.then(() => fail(new Error(`${launch.ended.message} while ${what}`)));
       });
 
       return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
@@ -129,7 +126,7 @@ async function inBrowser(url) {
     let port = null;
 
     while (port === null) {
-      if (gone) throw new Error(`${browsers[0]} exited before it opened a DevTools port`);
+      if (launch.ended !== null) throw new Error(`${launch.ended.message} before it opened a DevTools port`);
       if (Date.now() > deadline) throw new Error(`${browsers[0]} opened no DevTools port`);
       try {
         port = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0];
@@ -217,7 +214,7 @@ async function inBrowser(url) {
     socket.close();
     return results;
   } finally {
-    await stopBrowser(browser, exited);
+    await stopBrowser(launch.browser, launch.exited);
   }
 }
 

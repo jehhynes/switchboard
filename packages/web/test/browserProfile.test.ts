@@ -1,5 +1,90 @@
+import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
-import { removeTemp, stopBrowser } from '../browserProfile.mjs';
+import { launchBrowser, removeTemp, stopBrowser } from '../browserProfile.mjs';
+
+/** A spawned browser: `pid` is undefined for one that failed to start, as Node leaves it. */
+class FakeBrowser extends EventEmitter {
+  exitCode: number | null = null;
+  signalCode: string | null = null;
+  constructor(readonly pid: number | undefined, readonly kill: () => boolean = () => true) {
+    super();
+  }
+}
+
+/** Launches with `child` as the spawned browser. */
+const launchWith = (child: FakeBrowser) => launchBrowser('chrome', ['--headless=new'], { spawn: () => child as never });
+
+/** Whether `promise` has settled once pending callbacks ran. */
+async function settled(promise: Promise<unknown>): Promise<boolean> {
+  let done = false;
+  void promise.then(() => { done = true; });
+  await new Promise((resolve) => setImmediate(resolve));
+  return done;
+}
+
+describe("starting a check's browser", () => {
+  it('settles when the browser cannot start, with an error naming the command, and stops without taskkill', async () => {
+    const child = new FakeBrowser(undefined);
+    const run = vi.fn();
+    const launch = launchWith(child);
+
+    expect(await settled(launch.exited)).toBe(false);
+    child.emit('error', Object.assign(new Error('spawn chrome ENOENT'), { code: 'ENOENT' }));
+    await launch.exited;
+    expect(launch.ended?.message).toBe('chrome could not start: ENOENT');
+    await stopBrowser(launch.browser, launch.exited, { platform: 'win32', run });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('settles when spawning the browser throws, as for a file that is not a program, and stops at once', async () => {
+    const launch = launchBrowser('notes.txt', [], { spawn: () => { throw Object.assign(new Error('spawn EFTYPE'), { code: 'EFTYPE' }); } });
+
+    await launch.exited;
+    expect(launch.browser).toBeNull();
+    expect(launch.ended?.message).toBe('notes.txt could not start: EFTYPE');
+    await expect(stopBrowser(launch.browser, launch.exited)).resolves.toBeUndefined();
+  });
+
+  it('settles on the browser exiting, with its exit code', async () => {
+    const child = new FakeBrowser(4321);
+    const launch = launchWith(child);
+
+    child.emit('exit', 3, null);
+    await launch.exited;
+    expect(launch.ended?.message).toBe('chrome exited with 3');
+  });
+
+  it('settles on close alone, as when the browser emits no exit', async () => {
+    const child = new FakeBrowser(4321);
+    const launch = launchWith(child);
+
+    expect(await settled(launch.exited)).toBe(false);
+    expect(launch.ended).toBeNull();
+    child.emit('close', null, 'SIGKILL');
+    await launch.exited;
+    expect(launch.ended?.message).toBe('chrome exited with SIGKILL');
+  });
+
+  it('keeps the launch error when exit and close follow it', async () => {
+    const child = new FakeBrowser(undefined);
+    const launch = launchWith(child);
+
+    child.emit('error', Object.assign(new Error('spawn chrome EACCES'), { code: 'EACCES' }));
+    child.emit('exit', -4058, null);
+    child.emit('close', -4058, null);
+    await launch.exited;
+    expect(launch.ended?.message).toBe('chrome could not start: EACCES');
+  });
+
+  it('does not settle on an error from a browser that started, such as a failed kill', async () => {
+    const child = new FakeBrowser(4321);
+    const launch = launchWith(child);
+
+    child.emit('error', Object.assign(new Error('kill EPERM'), { code: 'EPERM' }));
+    expect(await settled(launch.exited)).toBe(false);
+    expect(launch.ended).toBeNull();
+  });
+});
 
 describe("ending a check's browser", () => {
   it('ends the whole process tree on Windows and waits for the browser to exit', async () => {
@@ -18,6 +103,19 @@ describe("ending a check's browser", () => {
     exit();
     await stopping;
     expect(stopped).toBe(true);
+  });
+
+  it('warns naming the process and returns when the kill fails, instead of waiting for an exit that never comes', async () => {
+    const warn = vi.fn();
+    const child: FakeBrowser = new FakeBrowser(4321, () => {
+      child.emit('error', Object.assign(new Error('kill EPERM'), { code: 'EPERM' }));
+      return false;
+    });
+    const launch = launchWith(child);
+
+    expect(await settled(stopBrowser(launch.browser, launch.exited, { platform: 'linux', warn }))).toBe(true);
+    expect(warn).toHaveBeenCalledWith('warning: could not stop the browser, process 4321 (EPERM); end it by hand.');
+    expect(child.listenerCount('error')).toBe(1);
   });
 
   it('kills only the browser elsewhere, and runs no taskkill for a browser that already exited', async () => {
