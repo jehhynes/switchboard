@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { checkSettings, fileVersion, loadConfig, readConfigFile, saveSettings, sourceOptionsError } from '../src/config.js';
 import { pluginSet } from '../src/plugins.js';
+import { BUILT_IN_PROVIDERS } from '../src/runtime.js';
 import type { SourcePlugin } from '@switchboard/core';
 import { tempHome } from './helpers.js';
 
@@ -41,11 +42,11 @@ const TASK = { description: 'Develop it', requiresWorktree: true, template: '/sb
 
 describe('checkSettings', () => {
   it('passes valid settings, and a disabled source whose own keys are incomplete', () => {
-    expect(checkSettings({ sessions: { concurrency: 3 }, sources: { github: GITHUB, zoho: {} } }, new Set(['github']))).toEqual([]);
+    expect(checkSettings({ sessions: { concurrency: 3 }, sources: { github: GITHUB, zoho: {} } }, BUILT_IN_PROVIDERS, new Set(['github']))).toEqual([]);
   });
 
   it('checks a second source of one kind by its kind and names it in errors (PRD R3)', () => {
-    expect(checkSettings({ sources: { github: GITHUB, 'widgets-dashboard': { kind: 'github', repo: 'nope' } } }, new Set(['github', 'widgets-dashboard']))).toEqual([
+    expect(checkSettings({ sources: { github: GITHUB, 'widgets-dashboard': { kind: 'github', repo: 'nope' } } }, BUILT_IN_PROVIDERS, new Set(['github', 'widgets-dashboard']))).toEqual([
       'sources.widgets-dashboard.repo must be set to owner/name.',
     ]);
   });
@@ -63,6 +64,7 @@ describe('checkSettings', () => {
             other: { kind: 'github', project: { owner: 'o', number: 4 } },
           },
         },
+        BUILT_IN_PROVIDERS,
         new Set(),
         {},
         FORUM_PLUGINS,
@@ -75,7 +77,7 @@ describe('checkSettings', () => {
   });
 
   it('reports the file errors that reject it whole', () => {
-    expect(checkSettings({ sessions: { concurrency: 11, extra: 1 } }, new Set())).toEqual(['sessions.extra is not a setting.', 'sessions.concurrency must be a whole number from 1 to 10.']);
+    expect(checkSettings({ sessions: { concurrency: 11, extra: 1 } }, BUILT_IN_PROVIDERS, new Set())).toEqual(['sessions.extra is not a setting.', 'sessions.concurrency must be a whole number from 1 to 10.']);
   });
 
   it("reports an enabled source's own keys, unknown sources and unknown template variables", () => {
@@ -86,7 +88,7 @@ describe('checkSettings', () => {
           forum: { setupPrompt: '{{x}}' },
           jira: {},
         },
-      }, new Set(['github', 'forum', 'jira']), {}, FORUM_PLUGINS),
+      }, BUILT_IN_PROVIDERS, new Set(['github', 'forum', 'jira']), {}, FORUM_PLUGINS),
     ).toEqual([
       'sources.github.setupPrompt: Unknown template variable: ticket.key.',
       'sources.github.repo must be set to owner/name.',
@@ -99,7 +101,7 @@ describe('checkSettings', () => {
   it('reports each plugin that failed to load, and with it the kind it would have given', () => {
     const plugins = pluginSet([['D:/plugins/broken.js', { error: 'it could not be loaded: Cannot find module.' }], ['D:/plugins/forum2.js', { plugin: FORUM }]]);
 
-    expect(checkSettings({ sources: { jira: {} } }, new Set(['jira']), {}, plugins)).toEqual([
+    expect(checkSettings({ sources: { jira: {} } }, BUILT_IN_PROVIDERS, new Set(['jira']), {}, plugins)).toEqual([
       'plugins: D:/plugins/broken.js: it could not be loaded: Cannot find module.',
       'sources.jira: Switchboard has no source kind jira. plugins: D:/plugins/broken.js: it could not be loaded: Cannot find module.',
     ]);
@@ -112,7 +114,7 @@ describe('checkSettings', () => {
       checkSettings({
         schedules: { ok: schedule('ops:cleanup'), gone: schedule('ops:gone'), triage: schedule('triage:github'), worktree: schedule('dev:develop') },
         playbooks: { 'ops:cleanup': { description: 'Clean up', template: '/cleanup-worktrees' }, 'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' }, 'dev:develop': TASK },
-      }, new Set()),
+      }, BUILT_IN_PROVIDERS, new Set()),
     ).toEqual([
       'schedules.gone.playbook names no task playbook: ops:gone.',
       'schedules.triage.playbook names no task playbook: triage:github.',
@@ -132,7 +134,7 @@ describe('checkSettings', () => {
           'dev:z': { ...TASK, template: '{{playbooks}}' },
           'Dev:x': TASK,
         },
-      }, new Set()),
+      }, BUILT_IN_PROVIDERS, new Set()),
     ).toEqual([
       'playbooks.dev:x: description is required.',
       'playbooks.dev:x: Unknown template variable: nope.',
@@ -144,7 +146,7 @@ describe('checkSettings', () => {
   });
 
   it('rejects a playbooks value that is not an object', () => {
-    expect(checkSettings({ playbooks: [TASK] }, new Set())).toEqual(['playbooks must be an object.']);
+    expect(checkSettings({ playbooks: [TASK] }, BUILT_IN_PROVIDERS, new Set())).toEqual(['playbooks must be an object.']);
   });
 });
 
@@ -205,17 +207,17 @@ describe('readConfigFile', () => {
 describe('loadConfig', () => {
   it('rejects unused failed or duplicate plugin modules at startup and preserves the active configuration on reload', () => {
     write(settingsFile(), JSON.stringify({ sessions: { concurrency: 3 }, playbooks: { 'dev:develop': TASK } }));
-    const valid = loadConfig(configDir());
+    const valid = loadConfig(configDir(), BUILT_IN_PROVIDERS);
     const cases = [
       pluginSet([['D:/plugins/missing.js', { error: 'missing module' }]]),
       pluginSet([['D:/plugins/one.js', { plugin: FORUM }], ['D:/plugins/two.js', { plugin: FORUM }]]),
     ];
     for (const plugins of cases) {
       write(settingsFile(), JSON.stringify({ plugins: ['D:/plugins/unavailable.js'], sessions: { concurrency: 4 } }));
-      const initial = loadConfig(configDir(), undefined, {}, plugins);
+      const initial = loadConfig(configDir(), BUILT_IN_PROVIDERS, undefined, {}, plugins);
       expect(initial.settingsError).toBe(plugins.errors.join(' '));
       expect(initial.settings.sessions.concurrency).toBe(2);
-      const reloaded = loadConfig(configDir(), valid, {}, plugins);
+      const reloaded = loadConfig(configDir(), BUILT_IN_PROVIDERS, valid, {}, plugins);
       expect(reloaded.settingsError).toBe(plugins.errors.join(' '));
       expect(reloaded.settings).toBe(valid.settings);
       expect(reloaded.playbooks).toBe(valid.playbooks);
@@ -225,7 +227,7 @@ describe('loadConfig', () => {
   it('reads the playbooks from settings.json and leaves out invalid ones', () => {
     write(settingsFile(), JSON.stringify({ playbooks: { 'dev:develop': TASK, 'dev:bad': { description: 'x' } } }));
 
-    const config = loadConfig(configDir());
+    const config = loadConfig(configDir(), BUILT_IN_PROVIDERS);
 
     expect([...config.playbooks.keys()]).toEqual(['dev:develop']);
     expect(config.playbooks.get('dev:develop')).toMatchObject({ requiresWorktree: true, template: '/sb-plan {{ticket.sourceKey}}' });
@@ -238,37 +240,37 @@ describe('loadConfig', () => {
 
     write(settingsFile(), JSON.stringify(settings));
 
-    const config = loadConfig(configDir());
+    const config = loadConfig(configDir(), BUILT_IN_PROVIDERS);
     const error = 'sessions.provider runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions.';
 
     expect([...config.playbooks.keys()]).toEqual(['dev:claude', 'dev:develop']);
     expect(config.playbookErrors).toEqual([{ name: 'dev:edits', error }]);
-    expect(checkSettings(settings, new Set())).toEqual([`playbooks.dev:edits: ${error}`]);
-    expect(checkSettings({ ...settings, sessions: { provider: 'claude' } }, new Set())).toEqual([]);
+    expect(checkSettings(settings, BUILT_IN_PROVIDERS, new Set())).toEqual([`playbooks.dev:edits: ${error}`]);
+    expect(checkSettings({ ...settings, sessions: { provider: 'claude' } }, BUILT_IN_PROVIDERS, new Set())).toEqual([]);
   });
 
   it('keeps the previous settings and playbooks when the file is invalid, and has none without a file', () => {
     write(settingsFile(), JSON.stringify({ sessions: { concurrency: 3 }, playbooks: { 'dev:develop': TASK } }));
 
-    const valid = loadConfig(configDir());
+    const valid = loadConfig(configDir(), BUILT_IN_PROVIDERS);
 
     write(settingsFile(), JSON.stringify({ sessions: { concurrency: 0 }, playbooks: {} }));
 
-    const invalid = loadConfig(configDir(), valid);
+    const invalid = loadConfig(configDir(), BUILT_IN_PROVIDERS, valid);
 
     expect(invalid.settings.sessions.concurrency).toBe(3);
     expect([...invalid.playbooks.keys()]).toEqual(['dev:develop']);
     expect(invalid.settingsError).toBe('sessions.concurrency must be a whole number from 1 to 10.');
 
     write(settingsFile(), '{ nope');
-    expect([...loadConfig(configDir(), valid).playbooks.keys()]).toEqual(['dev:develop']);
+    expect([...loadConfig(configDir(), BUILT_IN_PROVIDERS, valid).playbooks.keys()]).toEqual(['dev:develop']);
   });
 });
 
 describe('labels and home repositories between sources (PRD R27, R44)', () => {
   it('refuses a label that names a source or repeats for another repository', () => {
     expect(
-      checkSettings({ sources: { github: { ...GITHUB, labels: { 'o/dash': 'dash', 'o/x': 'personal', 'o/y': 'gh' } }, personal: { kind: 'github', labels: { 'o/other': 'dash', 'O/Dash': 'dash' } } } }, new Set()),
+      checkSettings({ sources: { github: { ...GITHUB, labels: { 'o/dash': 'dash', 'o/x': 'personal', 'o/y': 'gh' } }, personal: { kind: 'github', labels: { 'o/other': 'dash', 'O/Dash': 'dash' } } } }, BUILT_IN_PROVIDERS, new Set()),
     ).toEqual(['sources.github.labels.o/x: personal names a source.', 'sources.github.labels.o/y: gh names a source.', 'sources.personal.labels.o/other: dash already labels o/dash.']);
   });
 
@@ -276,15 +278,15 @@ describe('labels and home repositories between sources (PRD R27, R44)', () => {
     const moved = { sources: { github: { ...GITHUB, repo: 'O/Elsewhere' } } };
     const error = 'sources.github.repo cannot change from o/r while the source has tickets; add another source for o/elsewhere.';
 
-    expect(checkSettings(moved, new Set(), { github: 'o/r' })).toEqual([error]);
-    expect(checkSettings({ sources: { github: { ...GITHUB, repo: 'O/R' } } }, new Set(), { github: 'o/r' })).toEqual([]);
-    expect(checkSettings(moved, new Set(), { personal: 'o/r' })).toEqual([]);
+    expect(checkSettings(moved, BUILT_IN_PROVIDERS, new Set(), { github: 'o/r' })).toEqual([error]);
+    expect(checkSettings({ sources: { github: { ...GITHUB, repo: 'O/R' } } }, BUILT_IN_PROVIDERS, new Set(), { github: 'o/r' })).toEqual([]);
+    expect(checkSettings(moved, BUILT_IN_PROVIDERS, new Set(), { personal: 'o/r' })).toEqual([]);
 
     write(settingsFile(), JSON.stringify({ sources: { github: GITHUB } }));
-    const valid = loadConfig(configDir(), undefined, { github: 'o/r' });
+    const valid = loadConfig(configDir(), BUILT_IN_PROVIDERS, undefined, { github: 'o/r' });
     write(settingsFile(), JSON.stringify(moved));
-    expect(loadConfig(configDir(), valid, { github: 'o/r' })).toMatchObject({ settingsError: error, settings: valid.settings });
-    expect(saveSettings(configDir(), moved, fileVersion(readFileSync(settingsFile(), 'utf8')), new Set(), { github: 'o/r' })).toEqual({ errors: [error], version: null });
+    expect(loadConfig(configDir(), BUILT_IN_PROVIDERS, valid, { github: 'o/r' })).toMatchObject({ settingsError: error, settings: valid.settings });
+    expect(saveSettings(configDir(), moved, fileVersion(readFileSync(settingsFile(), 'utf8')), BUILT_IN_PROVIDERS, new Set(), { github: 'o/r' })).toEqual({ errors: [error], version: null });
   });
 });
 
@@ -293,14 +295,14 @@ describe("a plugin's describe", () => {
     const withDescribe = (describe: NonNullable<SourcePlugin['describe']>) => pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, describe } }]]);
     const value = { sources: { forum: { userId: '1', repoRoot: 'D:/git/{name}' } } };
 
-    expect(checkSettings(value, new Set(), {}, withDescribe(() => { throw new Error('no home'); }))).toEqual(["sources.forum: the forum plugin's describe failed: no home"]);
-    expect(checkSettings(value, new Set(), {}, withDescribe(() => ({ home: 'acme/app' }) as never))).toEqual(["sources.forum: the forum plugin's describe must give home, labels and claims."]);
+    expect(checkSettings(value, BUILT_IN_PROVIDERS, new Set(), {}, withDescribe(() => { throw new Error('no home'); }))).toEqual(["sources.forum: the forum plugin's describe failed: no home"]);
+    expect(checkSettings(value, BUILT_IN_PROVIDERS, new Set(), {}, withDescribe(() => ({ home: 'acme/app' }) as never))).toEqual(["sources.forum: the forum plugin's describe must give home, labels and claims."]);
 
     const identity = { home: { repository: 'acme/app', setting: 'userId' }, labels: [{ repository: 'acme/tools', label: 'tools', setting: 'userId' }], claims: [] };
 
     write(settingsFile(), JSON.stringify(value));
-    expect(loadConfig(configDir(), undefined, {}, withDescribe(() => identity)).settings.sources['forum']!.identity).toEqual(identity);
-    expect(loadConfig(configDir(), undefined, {}, FORUM_PLUGINS).settings.sources['forum']!.identity).toEqual({ home: null, labels: [], claims: [] });
+    expect(loadConfig(configDir(), BUILT_IN_PROVIDERS, undefined, {}, withDescribe(() => identity)).settings.sources['forum']!.identity).toEqual(identity);
+    expect(loadConfig(configDir(), BUILT_IN_PROVIDERS, undefined, {}, FORUM_PLUGINS).settings.sources['forum']!.identity).toEqual({ home: null, labels: [], claims: [] });
   });
 
   it('loads the one answer it checked, with repositories in lowercase and only the declared fields', () => {
@@ -313,11 +315,11 @@ describe("a plugin's describe", () => {
 
     write(settingsFile(), JSON.stringify({ sources: { forum: { userId: '1' } } }));
 
-    expect(loadConfig(configDir(), undefined, { forum: 'acme/app' }, plugins)).toMatchObject({
+    expect(loadConfig(configDir(), BUILT_IN_PROVIDERS, undefined, { forum: 'acme/app' }, plugins)).toMatchObject({
       settingsError: null,
       settings: { sources: { forum: { identity: { home: { repository: 'acme/app', setting: 'userId' }, labels: [{ repository: 'acme/tools', label: 'tools', setting: 'userId' }], claims: [] } } } },
     });
-    expect(Object.keys(loadConfig(configDir(), undefined, { forum: 'acme/other' }, plugins).settings.sources['forum']!.identity!.home!)).toEqual(['repository', 'setting']);
+    expect(Object.keys(loadConfig(configDir(), BUILT_IN_PROVIDERS, undefined, { forum: 'acme/other' }, plugins).settings.sources['forum']!.identity!.home!)).toEqual(['repository', 'setting']);
     expect(calls).toBe(2);
   });
 });
@@ -325,9 +327,9 @@ describe("a plugin's describe", () => {
 describe('loadConfig between sources', () => {
   it('keeps the last valid settings when two GitHub sources read one board (PRD R42)', () => {
     write(settingsFile(), JSON.stringify({ sources: { github: GITHUB } }));
-    const valid = loadConfig(configDir());
+    const valid = loadConfig(configDir(), BUILT_IN_PROVIDERS);
     write(settingsFile(), JSON.stringify({ sources: { github: GITHUB, personal: { kind: 'github', project: GITHUB.project } } }));
-    const invalid = loadConfig(configDir(), valid);
+    const invalid = loadConfig(configDir(), BUILT_IN_PROVIDERS, valid);
 
     expect(invalid.settingsError).toBe('sources.personal.project: sources.github already reads project o/3.');
     expect(Object.keys(invalid.settings.sources)).toEqual(['github']);
@@ -336,33 +338,33 @@ describe('loadConfig between sources', () => {
 
 describe('saveSettings', () => {
   it('writes formatted JSON over the version it was read at, and creates a missing file', () => {
-    expect(saveSettings(configDir(), { sessions: { concurrency: 1 } }, null, new Set(['github']))).toEqual({ errors: [], version: readConfigFile(configDir()).version });
+    expect(saveSettings(configDir(), { sessions: { concurrency: 1 } }, null, BUILT_IN_PROVIDERS, new Set(['github']))).toEqual({ errors: [], version: readConfigFile(configDir()).version });
     expect(readFileSync(settingsFile(), 'utf8')).toBe('{\n  "sessions": {\n    "concurrency": 1\n  }\n}\n');
 
     const version = readConfigFile(configDir()).version;
 
-    expect(saveSettings(configDir(), { sources: { github: GITHUB } }, version, new Set(['github']))).toEqual({ errors: [], version: readConfigFile(configDir()).version });
+    expect(saveSettings(configDir(), { sources: { github: GITHUB } }, version, BUILT_IN_PROVIDERS, new Set(['github']))).toEqual({ errors: [], version: readConfigFile(configDir()).version });
     expect(JSON.parse(readFileSync(settingsFile(), 'utf8'))).toEqual({ sources: { github: GITHUB } });
   });
 
   it('refuses a file changed since it was read, and invalid settings, leaving the file alone', () => {
     write(settingsFile(), '{}');
 
-    expect(saveSettings(configDir(), { triage: {} }, fileVersion('{"old": 1}'), new Set(['github']))).toEqual({ errors: ['settings.json changed on disk after the editor read it. Discard your changes and open Settings again to load it.'], version: null });
-    expect(saveSettings(configDir(), { triage: {} }, null, new Set(['github']))).toEqual({ errors: ['settings.json changed on disk after the editor read it. Discard your changes and open Settings again to load it.'], version: null });
-    expect(saveSettings(configDir(), { triage: { timeoutSeconds: 0 } }, fileVersion('{}'), new Set(['github']))).toEqual({ errors: ['triage.timeoutSeconds must be a whole number of at least 1.'], version: null });
+    expect(saveSettings(configDir(), { triage: {} }, fileVersion('{"old": 1}'), BUILT_IN_PROVIDERS, new Set(['github']))).toEqual({ errors: ['settings.json changed on disk after the editor read it. Discard your changes and open Settings again to load it.'], version: null });
+    expect(saveSettings(configDir(), { triage: {} }, null, BUILT_IN_PROVIDERS, new Set(['github']))).toEqual({ errors: ['settings.json changed on disk after the editor read it. Discard your changes and open Settings again to load it.'], version: null });
+    expect(saveSettings(configDir(), { triage: { timeoutSeconds: 0 } }, fileVersion('{}'), BUILT_IN_PROVIDERS, new Set(['github']))).toEqual({ errors: ['triage.timeoutSeconds must be a whole number of at least 1.'], version: null });
     expect(readFileSync(settingsFile(), 'utf8')).toBe('{}');
   });
 
   it('writes valid playbooks, and refuses an invalid one, leaving the file alone', () => {
     write(settingsFile(), '{}');
 
-    expect(saveSettings(configDir(), { playbooks: { 'dev:develop': { ...TASK, template: '{{nope}}' } } }, fileVersion('{}'), new Set(['github']))).toEqual({
+    expect(saveSettings(configDir(), { playbooks: { 'dev:develop': { ...TASK, template: '{{nope}}' } } }, fileVersion('{}'), BUILT_IN_PROVIDERS, new Set(['github']))).toEqual({
       errors: ['playbooks.dev:develop: Unknown template variable: nope.'],
       version: null,
     });
     expect(readFileSync(settingsFile(), 'utf8')).toBe('{}');
-    expect(saveSettings(configDir(), { playbooks: { 'dev:develop': TASK } }, fileVersion('{}'), new Set(['github']))).toEqual({ errors: [], version: readConfigFile(configDir()).version });
+    expect(saveSettings(configDir(), { playbooks: { 'dev:develop': TASK } }, fileVersion('{}'), BUILT_IN_PROVIDERS, new Set(['github']))).toEqual({ errors: [], version: readConfigFile(configDir()).version });
     expect(JSON.parse(readFileSync(settingsFile(), 'utf8'))).toEqual({ playbooks: { 'dev:develop': TASK } });
   });
 });

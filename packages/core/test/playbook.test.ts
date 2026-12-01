@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isPlaybookName, parsePlaybook, parsePlaybooks } from '../src/playbook.js';
+import { PROVIDERS, STUB_PROVIDERS } from './providers.js';
 
 describe('parsePlaybook', () => {
   it('reads every key', () => {
@@ -17,7 +18,7 @@ describe('parsePlaybook', () => {
       template: 'Research {{ticket.sourceKey}}.\n',
     };
 
-    expect(parsePlaybook('support:defect', entry)).toEqual({
+    expect(parsePlaybook('support:defect', entry, PROVIDERS)).toEqual({
       playbook: {
         name: 'support:defect',
         description: 'Defect: research it',
@@ -39,7 +40,7 @@ describe('parsePlaybook', () => {
   });
 
   it('applies defaults, and reads null as unset', () => {
-    expect(parsePlaybook('triage:github', { description: 'Triage', kind: 'triage', model: null, permissionMode: null, template: 'Classify.' })).toEqual({
+    expect(parsePlaybook('triage:github', { description: 'Triage', kind: 'triage', model: null, permissionMode: null, template: 'Classify.' }, PROVIDERS)).toEqual({
       playbook: {
         name: 'triage:github',
         description: 'Triage',
@@ -61,21 +62,21 @@ describe('parsePlaybook', () => {
   });
 
   it('reads an empty model as unset', () => {
-    const result = parsePlaybook('dev:x', { description: 'x', model: '', template: 'body' });
+    const result = parsePlaybook('dev:x', { description: 'x', model: '', template: 'body' }, PROVIDERS);
 
     expect('playbook' in result && result.playbook.model).toBeNull();
   });
 
   it('reads approvalSends beside the approval report, and rates on a triage playbook', () => {
-    const sends = parsePlaybook('dev:review-pr', { description: 'x', reports: ['approval'], approvalSends: true, template: 'body' });
-    const rates = parsePlaybook('triage:zoho', { description: 'x', kind: 'triage', rates: true, template: 'body' });
+    const sends = parsePlaybook('dev:review-pr', { description: 'x', reports: ['approval'], approvalSends: true, template: 'body' }, PROVIDERS);
+    const rates = parsePlaybook('triage:zoho', { description: 'x', kind: 'triage', rates: true, template: 'body' }, PROVIDERS);
 
     expect('playbook' in sends && [sends.playbook.reports, sends.playbook.approvalSends]).toEqual([['approval'], true]);
     expect('playbook' in rates && rates.playbook.rates).toBe(true);
   });
 
   it('reads returnOf as distinct playbook names', () => {
-    const result = parsePlaybook('dev:qa-failure', { description: 'x', returnOf: ['dev:qa-question', 'dev:develop', 'dev:qa-question'], template: 'body' });
+    const result = parsePlaybook('dev:qa-failure', { description: 'x', returnOf: ['dev:qa-question', 'dev:develop', 'dev:qa-question'], template: 'body' }, PROVIDERS);
 
     expect('playbook' in result && result.playbook.returnOf).toEqual(['dev:qa-question', 'dev:develop']);
   });
@@ -116,18 +117,32 @@ describe('parsePlaybook', () => {
     ['a blank template', 'dev:x', { description: 'x', template: '  \n' }, 'The prompt template is empty.'],
     ['a template that is not a string', 'dev:x', { description: 'x', template: ['a'] }, 'template must be a string.'],
   ])('refuses %s', (_case, name, entry, error) => {
-    expect(parsePlaybook(name, entry)).toEqual({ error });
+    expect(parsePlaybook(name, entry, PROVIDERS)).toEqual({ error });
   });
 });
 
 describe('parsePlaybook with sessions.provider', () => {
   it("checks the mode of a playbook that names no agent against sessions.provider's agent, and leaves a triage playbook alone", () => {
-    expect(parsePlaybook('dev:x', { description: 'x', permissionMode: 'acceptEdits', template: 'body' }, 'codex')).toEqual({
+    expect(parsePlaybook('dev:x', { description: 'x', permissionMode: 'acceptEdits', template: 'body' }, PROVIDERS, 'codex')).toEqual({
       error: 'sessions.provider runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions.',
     });
-    expect('playbook' in parsePlaybook('dev:x', { description: 'x', provider: 'claude', permissionMode: 'acceptEdits', template: 'body' }, 'codex')).toBe(true);
-    expect('playbook' in parsePlaybook('dev:x', { description: 'x', permissionMode: 'acceptEdits', template: 'body' }, 'claude')).toBe(true);
-    expect(parsePlaybooks({ 'dev:x': { description: 'x', permissionMode: 'manual', template: 'body' } }, 'codex').errors).toHaveLength(1);
+    expect('playbook' in parsePlaybook('dev:x', { description: 'x', provider: 'claude', permissionMode: 'acceptEdits', template: 'body' }, PROVIDERS, 'codex')).toBe(true);
+    expect('playbook' in parsePlaybook('dev:x', { description: 'x', permissionMode: 'acceptEdits', template: 'body' }, PROVIDERS, 'claude')).toBe(true);
+    expect(parsePlaybooks({ 'dev:x': { description: 'x', permissionMode: 'manual', template: 'body' } }, PROVIDERS, 'codex').errors).toHaveLength(1);
+  });
+});
+
+describe('parsePlaybook with registered providers', () => {
+  it('takes the providers and modes they declare, and checks a task playbook’s mode against the provider it runs in', () => {
+    const parse = (entry: Record<string, unknown>, defaultProvider?: string) => parsePlaybook('dev:x', { description: 'x', template: 'body', ...entry }, STUB_PROVIDERS, defaultProvider);
+
+    expect(parse({ provider: 'claude' })).toEqual({ error: 'provider must be one of acme, beta.' });
+    expect(parse({ permissionMode: 'plan' })).toEqual({ error: 'permissionMode must be one of careful, bold.' });
+    expect(parse({ provider: 'beta', permissionMode: 'bold' })).toEqual({ error: "A Beta playbook's permissionMode must be one of careful." });
+    expect(parse({ permissionMode: 'bold' }, 'beta')).toEqual({ error: 'sessions.provider runs this playbook in Beta, whose permissionMode must be one of careful.' });
+    expect(parse({ permissionMode: 'bold' })).toMatchObject({ playbook: { provider: null, permissionMode: 'bold' } });
+    expect(parse({ kind: 'triage', provider: 'beta', permissionMode: 'bold' })).toMatchObject({ playbook: { provider: 'beta', permissionMode: 'bold' } });
+    expect(parsePlaybooks({ 'dev:x': { description: 'x', permissionMode: 'bold', template: 'body' } }, STUB_PROVIDERS, 'beta').errors).toHaveLength(1);
   });
 });
 
@@ -138,7 +153,7 @@ describe('parsePlaybooks', () => {
       'dev:qa-failure': { description: 'QA failed', autoStart: true, template: '/address-feedback' },
       'dev:broken': { description: 'x' },
       'dev:Upper': { description: 'x', template: 'body' },
-    });
+    }, PROVIDERS);
 
     expect([...playbooks.keys()]).toEqual(['dev:qa-failure', 'support:defect']);
     expect(playbooks.get('dev:qa-failure')?.autoStart).toBe(true);
@@ -149,7 +164,7 @@ describe('parsePlaybooks', () => {
   });
 
   it('treats a missing playbooks key as none', () => {
-    expect(parsePlaybooks(undefined)).toEqual({ playbooks: new Map(), errors: [] });
+    expect(parsePlaybooks(undefined, PROVIDERS)).toEqual({ playbooks: new Map(), errors: [] });
   });
 });
 

@@ -1,4 +1,4 @@
-import type { CodexPermissionMode } from '@switchboard/core';
+import type { CodexPermissionMode } from './settings.js';
 
 /**
  * Each mode as config overrides, which both `exec` and `exec resume` take; resume keeps the sandbox but takes the approval

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { CLAUDE_INSTRUCTIONS, ClaudeRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
-import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, CodexRunner } from '@switchboard/codex';
+import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, CODEX_SETTINGS, CodexRunner } from '@switchboard/codex';
 import type { Json } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store, UNCONFIRMED_DONE } from '@switchboard/core';
@@ -573,7 +573,7 @@ describe('Codex app-server resume (PRD R107)', () => {
     expect(h.store.session('s1')).toMatchObject({ state: 'idle', released: false, endedAt: null });
     expect(h.store.session('s1')!.launchId).not.toBe(h.started.launchId);
     expect(h.logs).toContain('session s1 resumed in the Codex daemon');
-    expect(h.runtime.codexAppServer.deps.resumeOptions?.(h.store.session('s1')!)).toEqual(launchOptions(config({ provider: 'codex' }).settings, null, 'task', 'codex'));
+    expect(h.runtime.codexAppServer.deps.resumeOptions?.(h.store.session('s1')!)).toEqual(launchOptions(config({ provider: 'codex' }).settings, null, 'task', CODEX_SETTINGS));
     // A live session is not resumed again.
     expect(await h.runtime.resumeThread('s1')).toBeNull();
     expect(configure).toHaveBeenCalledTimes(1);

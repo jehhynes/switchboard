@@ -1,7 +1,10 @@
 // The Settings editor's routes (PRD R54): reading, checking and saving settings.json from this computer's web page (architecture.md § Settings).
 import { PAGE_COMMAND_PATH } from './route.js';
+import type { ProviderField, ProviderSettings } from './provider.js';
 import type { Route } from './route.js';
 import type { Schema } from './schema.js';
+
+export type { ProviderField, ProviderSettings };
 
 /** A JSON value as settings.json holds it. */
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -30,11 +33,11 @@ export interface PluginField {
 /** What `page-settings-read` answers. */
 export interface EditorConfig {
   settings: SettingsFile;
-  permissionModes: readonly string[];
-  codexPermissionModes: readonly string[];
   providers: readonly string[];
   /** Each provider's name, by ID; absent from an older hub. */
   providerLabels?: Readonly<Record<string, string>>;
+  /** Each provider's settings, by ID. */
+  providerSettings: Readonly<Record<string, ProviderSettings>>;
   templateVariables: readonly string[];
   sourceKinds: readonly string[];
   sourceLabels?: Readonly<Record<string, string>>;
@@ -78,6 +81,30 @@ export function clone<T extends Json | undefined>(value: T): T {
   return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
 }
 
+const PROVIDER_FIELD_TYPES = ['text', 'path', 'select', 'boolean'];
+const PROVIDER_FIELD_PLACES = ['card', 'programs', 'experiments'];
+
+/** A provider's settings as the hub sent them; a field the editor cannot draw is left out. */
+function providerSettings(value: unknown): ProviderSettings {
+  const entry = isObject(value) ? value : {};
+  const launch = isObject(entry['launch']) ? entry['launch'] : {};
+  const fields = Array.isArray(entry['fields']) ? entry['fields'] : [];
+
+  return {
+    fields: fields.filter(
+      (field): field is ProviderField & JsonObject =>
+        isObject(field) &&
+        typeof field['key'] === 'string' &&
+        typeof field['label'] === 'string' &&
+        PROVIDER_FIELD_TYPES.includes(String(field['type'])) &&
+        PROVIDER_FIELD_PLACES.includes(String(field['place'])) &&
+        (typeof field['default'] === 'string' || typeof field['default'] === 'boolean'),
+    ),
+    permissionModes: strings(entry['permissionModes']),
+    launch: { permissionMode: text(launch['permissionMode']) ?? '', model: text(launch['model']) ?? '' },
+  };
+}
+
 /** Reads the hub's answer to `page-settings-read`, taking a missing or mistyped part as empty. */
 export function parseConfig(body: Record<string, unknown>): EditorConfig {
   const settings = isObject(body['settings']) ? body['settings'] : {};
@@ -85,10 +112,9 @@ export function parseConfig(body: Record<string, unknown>): EditorConfig {
 
   return {
     settings: { path: text(settings['path']) ?? '', version: text(settings['version']), value: settings['value'] === undefined ? undefined : clone(settings['value']), error: text(settings['error']) },
-    permissionModes: strings(body['permissionModes']),
-    codexPermissionModes: strings(body['codexPermissionModes']),
     providers: strings(body['providers']),
     providerLabels: record(body['providerLabels'], (entry) => (typeof entry === 'string' ? entry : '')),
+    providerSettings: record(body['providerSettings'], providerSettings),
     templateVariables: strings(body['templateVariables']),
     sourceKinds: strings(body['sourceKinds']),
     sourceLabels: record(body['sourceLabels'], (entry) => typeof entry === 'string' ? entry : ''),

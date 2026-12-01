@@ -32,10 +32,10 @@
     "extensions/chrome": 0,
     "extensions/firefox": 0,
     "packages/conversation": 1,
-    "packages/core": 50,
+    "packages/core": 45,
     "packages/holder": 0,
-    "packages/hub": 119,
+    "packages/hub": 120,
     "packages/protocol": 1,
-    "packages/web": 7
+    "packages/web": 6
   }
 }

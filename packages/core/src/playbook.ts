@@ -1,5 +1,5 @@
 import { playbookOptions, reportTools } from './reports.js';
-import { CODEX_PERMISSION_MODES, isCodexPermissionMode, PERMISSION_MODES, PROVIDERS } from './settings.js';
+import type { ProviderDeclarations } from './provider.js';
 import type { PermissionMode, Provider } from './settings.js';
 import { SCHEDULE_SOURCE } from './schedule.js';
 
@@ -75,10 +75,10 @@ function list(entry: Json, key: string): string[] | { error: string } {
 }
 
 /**
- * Parses one entry under `playbooks` in settings.json. `name` is its key, `<namespace>:<name>`. `defaultProvider` is `sessions.provider`,
- * the agent of a playbook that names none, whose permission mode must suit it.
+ * Parses one entry under `playbooks` in settings.json. `name` is its key, `<namespace>:<name>`. `providers` are those it may name;
+ * `defaultProvider` is `sessions.provider`, the agent of a playbook that names none, whose permission mode must suit it.
  */
-export function parsePlaybook(name: string, value: unknown, defaultProvider: Provider = 'claude'): PlaybookResult {
+export function parsePlaybook(name: string, value: unknown, providers: ProviderDeclarations, defaultProvider: Provider = providers[0]?.[0] ?? ''): PlaybookResult {
   if (!isPlaybookName(name)) {
     return { error: 'Namespace and name must be lowercase letters, digits and hyphens.' };
   }
@@ -129,20 +129,25 @@ export function parsePlaybook(name: string, value: unknown, defaultProvider: Pro
     return { error: 'rates applies only to a triage playbook.' };
   }
 
-  if (provider !== null && !(PROVIDERS as readonly string[]).includes(provider)) {
-    return { error: `provider must be one of ${PROVIDERS.join(', ')}.` };
+  const ids = providers.map(([id]) => id);
+
+  if (provider !== null && !ids.includes(provider)) {
+    return { error: `provider must be one of ${ids.join(', ')}.` };
   }
 
-  if (permissionMode !== null && !(PERMISSION_MODES as readonly string[]).includes(permissionMode)) {
-    return { error: `permissionMode must be one of ${PERMISSION_MODES.join(', ')}.` };
+  const modes = [...new Set(providers.flatMap(([, declared]) => declared.settings.permissionModes))];
+
+  if (permissionMode !== null && !modes.includes(permissionMode)) {
+    return { error: `permissionMode must be one of ${modes.join(', ')}.` };
   }
 
-  if ((provider ?? defaultProvider) === 'codex' && kind === 'task' && permissionMode !== null && !isCodexPermissionMode(permissionMode)) {
+  const runs = providers.find(([id]) => id === (provider ?? defaultProvider))?.[1];
+
+  if (runs !== undefined && kind === 'task' && permissionMode !== null && !runs.settings.permissionModes.includes(permissionMode)) {
+    const own = runs.settings.permissionModes.join(', ');
+
     return {
-      error:
-        provider === null
-          ? `sessions.provider runs this playbook in Codex, whose permissionMode must be one of ${CODEX_PERMISSION_MODES.join(', ')}.`
-          : `A Codex playbook's permissionMode must be one of ${CODEX_PERMISSION_MODES.join(', ')}.`,
+      error: provider === null ? `sessions.provider runs this playbook in ${runs.label}, whose permissionMode must be one of ${own}.` : `A ${runs.label} playbook's permissionMode must be one of ${own}.`,
     };
   }
 
@@ -221,16 +226,16 @@ export interface PlaybookSet {
 }
 
 /**
- * Parses the `playbooks` object of settings.json; undefined has none. An invalid entry is left out and reported (PRD R42).
+ * Parses the `playbooks` object of settings.json, with the providers its entries may name; undefined has none. An invalid entry is left out and reported (PRD R42).
  * `parseSettings` rejects a `playbooks` value that is not an object.
  */
-export function parsePlaybooks(value: unknown, defaultProvider: Provider = 'claude'): PlaybookSet {
+export function parsePlaybooks(value: unknown, providers: ProviderDeclarations, defaultProvider: Provider = providers[0]?.[0] ?? ''): PlaybookSet {
   const playbooks = new Map<string, Playbook>();
   const errors: PlaybookError[] = [];
 
   // Sorted by name, so the classifier's list does not depend on the order of the keys in the file.
   for (const [name, entry] of Object.entries(isObject(value) ? value : {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-    const result = parsePlaybook(name, entry, defaultProvider);
+    const result = parsePlaybook(name, entry, providers, defaultProvider);
 
     if ('error' in result) {
       errors.push({ name, error: result.error });

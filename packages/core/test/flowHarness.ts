@@ -8,6 +8,7 @@ import type { Playbook } from '../src/playbook.js';
 import { DEFAULT_SETTINGS } from '../src/settings.js';
 import type { Settings, SourceIdentity } from '../src/settings.js';
 import { Store } from '../src/store.js';
+import { PROVIDERS, providerSettings } from './providers.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12, 0, 0);
 export const MINUTE = 60_000;
@@ -27,7 +28,7 @@ export function playbooks(names: string[] = Object.keys(PLAYBOOKS), extra: Recor
   const result = new Map<string, Playbook>();
 
   for (const name of [...names, ...Object.keys(extra)]) {
-    const parsed = parsePlaybook(name, all[name]);
+    const parsed = parsePlaybook(name, all[name], PROVIDERS);
 
     if ('error' in parsed) {
       throw new Error(`${name}: ${parsed.error}`);
@@ -104,7 +105,7 @@ export class Harness {
 
   send(event: FlowEvent): FlowResult {
     return this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, newUuid: () => `uuid-${++this.#uuids}`, prepare: (provider) => this.prepare(provider), instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, newUuid: () => `uuid-${++this.#uuids}`, prepare: (provider) => this.prepare(provider), providerSettings, instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id) }),
     );
   }
 

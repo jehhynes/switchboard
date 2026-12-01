@@ -1,7 +1,7 @@
 // The web page's Settings (architecture.md § Web page, PRD R54): its state, fields and pages, ported from the retired dock's Settings window.
 import { playbookOptions, reportTools } from '@switchboard/core/reports';
 import { clone, parseConfig } from '@switchboard/core/settingsRoutes';
-import type { EditorConfig, Json, JsonObject, PluginField } from '@switchboard/core/settingsRoutes';
+import type { EditorConfig, Json, JsonObject, PluginField, ProviderField } from '@switchboard/core/settingsRoutes';
 
 export { clone, parseConfig };
 export type { EditorConfig, Json, JsonObject };
@@ -126,6 +126,29 @@ export function withCurrent(options: readonly FieldOption[], current: Json | und
 /** A provider's name as the hub gives it, else its ID. */
 const providerName = (state: EditorState, provider: string): string => state.config.providerLabels?.[provider] || provider;
 
+/** The agent sessions run in when `sessions.provider` is unset: the hub's first provider. */
+const defaultProvider = (state: EditorState): string | undefined => state.config.providers[0];
+
+/** A provider's setting as the editor's field: a default shows in an empty field, or is a checkbox's state. */
+function providerField(entry: ProviderField): Field {
+  const field: Field = { path: `sessions.${entry.key}`, label: entry.label, kind: entry.type === 'path' ? 'text' : entry.type, help: entry.help ?? '' };
+
+  if (entry.type === 'boolean') {
+    return { ...field, fallback: entry.default === true };
+  }
+
+  return {
+    ...field,
+    ...(typeof entry.default === 'string' && entry.default !== '' ? { placeholder: entry.default } : {}),
+    ...(entry.hint === undefined ? {} : { hint: entry.hint }),
+    ...(entry.options === undefined ? {} : { options: entry.options.map((option) => ({ value: option, label: option })) }),
+  };
+}
+
+/** The fields the providers place in `place`, in the hub's order of providers. */
+const providerFields = (state: EditorState, place: ProviderField['place'], provider?: string): Field[] =>
+  (provider === undefined ? state.config.providers : [provider]).flatMap((id) => (state.config.providerSettings[id]?.fields ?? []).filter((entry) => entry.place === place).map(providerField));
+
 /**
  * The Settings state: settings.json as read, one unsaved draft of the whole file with the version it started
  * from, the page, and the errors. Pages are `sessions`, the first the navigation offers, and those the later parts of this file add.
@@ -139,7 +162,7 @@ const PAGES: Readonly<Record<string, { title: string; lede: string; sections: (s
   triage: { title: 'Triage', lede: 'How Switchboard chooses a playbook for each new ticket.', sections: () => triageFields() },
   display: { title: 'Alerts and display', lede: 'How the pages tell you that work needs you, and how they show conversations and diffs.', sections: () => displayFields() },
   devices: { title: 'Devices', lede: 'Phones and other computers that open this page through your tailnet.', sections: () => devicesFields() },
-  advanced: { title: 'Advanced', lede: 'Experiments, the programs Switchboard runs, and where settings.json is.', sections: () => advancedFields() },
+  advanced: { title: 'Advanced', lede: 'Experiments, the programs Switchboard runs, and where settings.json is.', sections: (state) => advancedFields(state) },
 };
 
 export class EditorState {
@@ -702,11 +725,14 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
 
     return typeof value === 'string' && value !== '' ? value : null;
   };
-  const defaultProvider = setting('sessions.provider') ?? 'claude';
-  const codex = (playbook.provider ?? defaultProvider) === 'codex';
-  const mode = setting(codex ? 'sessions.codex.permissionMode' : 'sessions.permissionMode') ?? 'auto';
-  const model = setting(codex ? 'sessions.codex.model' : 'sessions.model');
-  const modes = codex ? state.config.codexPermissionModes : state.config.permissionModes;
+  const fallback = setting('sessions.provider') ?? defaultProvider(state) ?? '';
+  const runs = playbook.provider ?? fallback;
+  // The agent's own settings give the mode and model a playbook that sets none runs with; an agent the hub does not offer has none.
+  const declared = state.config.providerSettings[runs];
+  const modeField = declared?.fields.find((entry) => entry.key === declared.launch.permissionMode);
+  const mode = (declared === undefined ? null : setting(`sessions.${declared.launch.permissionMode}`)) ?? (typeof modeField?.default === 'string' ? modeField.default : '');
+  const model = declared === undefined ? null : setting(`sessions.${declared.launch.model}`);
+  const modes = declared?.permissionModes ?? [];
   const fields: Field[] = [
     { path: 'description', label: 'Description', kind: 'text', help: 'Tells triage when to choose this playbook. One line.' },
     {
@@ -750,16 +776,16 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
       label: 'Agent',
       kind: 'select',
       help: 'The agent this playbook’s sessions run in.',
-      options: withCurrent([{ value: '', label: `From Sessions: ${providerName(state, defaultProvider)}` }, ...state.config.providers.map((entry) => ({ value: entry, label: providerName(state, entry) }))], playbook.provider ?? undefined),
+      options: withCurrent([{ value: '', label: `From Sessions: ${providerName(state, fallback)}` }, ...state.config.providers.map((entry) => ({ value: entry, label: providerName(state, entry) }))], playbook.provider ?? undefined),
     });
     fields.push({
       path: 'permissionMode',
       label: 'Permission mode',
       kind: 'select',
-      help: codex ? CODEX_SANDBOX_HELP : '',
+      help: modeField?.help ?? '',
       options: withCurrent([{ value: '', label: `From Sessions: ${mode}` }, ...modes.map((entry) => ({ value: entry, label: entry }))], playbook.permissionMode ?? undefined),
     });
-    fields.push({ path: 'model', label: 'Model', kind: 'text', help: '', hint: `From Sessions: ${model ?? (codex ? 'Codex’s default' : 'Claude’s default')}` });
+    fields.push({ path: 'model', label: 'Model', kind: 'text', help: '', hint: `From Sessions: ${model ?? `${providerName(state, runs)}’s default`}` });
     fields.push({ path: 'returnOf', label: 'Return of', kind: 'list', help: RETURN_OF_HELP });
     fields.push({
       path: 'focus',
@@ -790,43 +816,20 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
   return fields;
 }
 
-/** The permission modes, providers and Codex modes the hub offers, as choices. */
-function sessionChoices(state: EditorState): { modes: FieldOption[]; codexModes: FieldOption[]; providers: FieldOption[] } {
-  return {
-    modes: state.config.permissionModes.map((mode) => ({ value: mode, label: mode })),
-    codexModes: state.config.codexPermissionModes.map((mode) => ({ value: mode, label: mode })),
-    providers: state.config.providers.map((provider) => ({ value: provider, label: providerName(state, provider) })),
-  };
-}
-
-const CODEX_SANDBOX_HELP = 'On Windows, commands in Codex’s sandbox cannot read your stored sign-ins: gh needs GH_TOKEN passed through Codex’s shell environment, and git needs OpenSSL with gh as its credential helper. Use bypassPermissions for a skill that needs more.';
-
 /** The Sessions page: how playbook and ad-hoc sessions run, by default and for each agent. */
 export function sessionsFields(state: EditorState): Section[] {
-  const { modes, codexModes, providers } = sessionChoices(state);
+  const providers = state.config.providers.map((provider) => ({ value: provider, label: providerName(state, provider) }));
+  const fallback = defaultProvider(state);
 
   return [
     {
       heading: 'All agents',
       fields: [
-        { path: 'sessions.provider', label: 'Default agent', kind: 'select', help: 'The agent playbook and ad-hoc sessions run in.', placeholder: 'claude', options: providers },
+        { path: 'sessions.provider', label: 'Default agent', kind: 'select', help: 'The agent playbook and ad-hoc sessions run in.', ...(fallback === undefined ? {} : { placeholder: fallback }), options: providers },
         { path: 'sessions.concurrency', label: 'Sessions at once', kind: 'integer', help: '1 to 10. A start waits as queued while this many sessions run.', placeholder: '2' },
       ],
     },
-    {
-      heading: 'Claude',
-      fields: [
-        { path: 'sessions.model', label: 'Model', kind: 'text', help: '', hint: "Claude's default" },
-        { path: 'sessions.permissionMode', label: 'Permission mode', kind: 'select', help: '', placeholder: 'auto', options: modes },
-      ],
-    },
-    {
-      heading: 'Codex',
-      fields: [
-        { path: 'sessions.codex.model', label: 'Model', kind: 'text', help: '', hint: "Codex's default" },
-        { path: 'sessions.codex.permissionMode', label: 'Permission mode', kind: 'select', help: CODEX_SANDBOX_HELP, placeholder: 'auto', options: codexModes },
-      ],
-    },
+    ...state.config.providers.map((provider) => ({ heading: providerName(state, provider), fields: providerFields(state, 'card', provider) })),
   ];
 }
 
@@ -926,18 +929,12 @@ export function devicesFields(): Section[] {
 }
 
 /** The Advanced page: experiments, the programs Switchboard runs, a developer's setting, and where settings.json is. */
-export function advancedFields(): Section[] {
+export function advancedFields(state: EditorState): Section[] {
   return [
     {
       heading: 'Experiments',
       fields: [
-        {
-          path: 'sessions.codeMode',
-          label: 'Code Mode',
-          kind: 'boolean',
-          help: 'New Claude sessions use Claude Code’s Code Mode, with your subscription sign-in rather than your Claude settings’ gateway. Sessions already started keep their mode.',
-          fallback: false,
-        },
+        ...providerFields(state, 'experiments'),
         {
           path: 'web.iframeBrowser',
           label: 'Embedded browser tabs',
@@ -950,8 +947,7 @@ export function advancedFields(): Section[] {
     {
       heading: 'Programs',
       fields: [
-        { path: 'sessions.claudePath', label: 'Claude Code path', kind: 'text', help: 'Its full path, when Switchboard’s PATH does not include it.', placeholder: 'claude' },
-        { path: 'sessions.codexPath', label: 'Codex path', kind: 'text', help: 'Its full path, when Switchboard’s PATH does not include it, as for a Codex installed through nvm.', placeholder: 'codex' },
+        ...providerFields(state, 'programs'),
         { path: 'sessions.nodePath', label: 'Node.js path', kind: 'text', help: 'The Node.js that hooks and session reports run: its full path, with no spaces, when the agents’ PATH does not include it.', placeholder: 'node' },
         { path: 'sessions.installHooks', label: 'Install hooks', kind: 'boolean', help: 'Add Switchboard’s hooks to your Claude and Codex settings, so the list shows when a session waits for you.', fallback: true },
       ],

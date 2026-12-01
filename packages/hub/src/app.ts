@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
 import { hostKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, Store, switchboardHome, ticketRoot } from '@switchboard/core';
-import { CODEX_PERMISSION_MODES, PERMISSION_MODES, resumesHeld, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
+import { resumesHeld, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import { reportInput, reportTools } from '@switchboard/core';
 import type { FlowEvent, Registry, ReportTool, SourceSettings, ViewSettings } from '@switchboard/core';
 import { linksIn } from '@switchboard/core/linkKinds';
@@ -21,7 +21,7 @@ import type { Config } from './config.js';
 import type { HubApp } from './serve.js';
 import { handleRoute } from './server.js';
 import type { Reply, RouteHandler } from './server.js';
-import { Runtime } from './runtime.js';
+import { BUILT_IN_PROVIDERS, Runtime } from './runtime.js';
 import type { ReportBody, RuntimeDeps } from './runtime.js';
 import { ConversationService, claudePaths } from './conversation.js';
 import { MAX_MESSAGE_CHARS } from '@switchboard/conversation';
@@ -182,8 +182,10 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
   markHubLog(home);
   const plugins = new PluginRegistry(options.home);
-  await plugins.use(filePluginPaths(configDir) ?? []);
-  let config = loadConfig(configDir, undefined, store.work.homeRepos(), plugins.current);
+  // The providers settings.json is checked against: those the runtime registers.
+  const providers = BUILT_IN_PROVIDERS;
+  await plugins.use(filePluginPaths(configDir, providers) ?? []);
+  let config = loadConfig(configDir, providers, undefined, store.work.homeRepos(), plugins.current);
   const deps: RuntimeDeps = {
     home: options.home,
     configDir,
@@ -329,7 +331,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     clearTimeout(pending);
     pending = setTimeout(async () => {
       const generation = ++reloads;
-      const paths = filePluginPaths(configDir);
+      const paths = filePluginPaths(configDir, providers);
       const resolved = paths === null ? plugins.current : await plugins.resolve(paths);
 
       // A later change started its own reload while the plugins were imported; it applies the newer file.
@@ -337,7 +339,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         return;
       }
 
-      const next = loadConfig(configDir, config, store.work.homeRepos(), resolved);
+      const next = loadConfig(configDir, providers, config, store.work.homeRepos(), resolved);
 
       // A rejected file keeps the settings in force, and with them their plugins (PRD R42).
       if (next.settingsError === null) {
@@ -720,10 +722,12 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       body: {
         settings: readConfigFile(configDir),
         configDir,
-        permissionModes: [...PERMISSION_MODES],
-        codexPermissionModes: [...CODEX_PERMISSION_MODES],
+        // The permission modes of all providers, and of the one with ID codex, for a page opened before the hub drew provider settings; until Z0.
+        permissionModes: [...new Set(runtime.providers.all().flatMap(([, provider]) => provider.settings.permissionModes))],
+        codexPermissionModes: [...(runtime.providers.get('codex')?.settings.permissionModes ?? [])],
         providers: runtime.providers.all().map(([id]) => id),
         providerLabels: Object.fromEntries(runtime.providers.all().map(([id, { label }]) => [id, label])),
+        providerSettings: Object.fromEntries(runtime.providers.all().map(([id, { settings }]) => [id, settings])),
         templateVariables: [...TEMPLATE_VARIABLES],
         sourceKinds: plugins.current.all().map((plugin) => plugin.kind),
         sourceLabels: Object.fromEntries(plugins.current.all().map((plugin) => [plugin.kind, plugin.label])),
@@ -733,9 +737,9 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       },
     })),
     handleRoute(SETTINGS_CHECK, async ({ settings }) => {
-      const draft = await plugins.resolve(pluginPaths(settings) ?? []);
+      const draft = await plugins.resolve(pluginPaths(settings, providers) ?? []);
 
-      const errors = checkErrors(settings, runtime.enabledSources(), store.work.homeRepos(), draft);
+      const errors = checkErrors(settings, providers, runtime.enabledSources(), store.work.homeRepos(), draft);
 
       return { status: 200, body: { errors: errors.map((error) => error.message), issues: settingsIssues(errors), warnings: settingsWarnings(settings) } };
     }),
@@ -746,8 +750,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         return { status: 409, body: { errors: [moved] } };
       }
 
-      const draft = await plugins.resolve(pluginPaths(value) ?? []);
-      const result = saveSettings(configDir, value, version, runtime.enabledSources(), store.work.homeRepos(), draft);
+      const draft = await plugins.resolve(pluginPaths(value, providers) ?? []);
+      const result = saveSettings(configDir, value, version, providers, runtime.enabledSources(), store.work.homeRepos(), draft);
 
       return result.errors.length === 0 ? { status: 200, body: { saved: true, version: result.version } } : { status: 409, body: { errors: result.errors } };
     }),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isCodexPermissionMode } from '@switchboard/core';
 import { codexPrompt, modeArgs, tomlString } from '../src/args.js';
+import { isCodexPermissionMode } from '../src/settings.js';
 
 
 describe('modeArgs', () => {

@@ -885,7 +885,7 @@ interface Handlers {
 /** Settings: its header, the navigation and the page side by side (on a phone, one of them), and the bar under both. */
 export function renderSettings(state: EditorState | null, view: View, on: Handlers): VNode {
   const page = state === null ? null : pageView(state);
-  const shown = bar(state ?? new EditorState({ settings: { path: '', version: null, value: {}, error: null }, permissionModes: [], codexPermissionModes: [], providers: [], templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: '' }));
+  const shown = bar(state ?? new EditorState({ settings: { path: '', version: null, value: {}, error: null }, providers: [], providerSettings: {}, templateVariables: [], sourceKinds: [], inUse: {}, enabled: {}, configDir: '' }));
 
   return (
     // A press on the backdrop, not on the dialog, closes Settings as Close does.

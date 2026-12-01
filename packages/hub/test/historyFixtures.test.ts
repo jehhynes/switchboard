@@ -7,7 +7,8 @@ const zone = process.env['TZ'];
 process.env['TZ'] = 'America/New_York';
 
 const { DEFAULT_SETTINGS, Store, handle, parsePlaybook, reportTools } = await import('@switchboard/core');
-const { CLAUDE_INSTRUCTIONS, claudeLaunch } = await import('@switchboard/claude');
+const { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch } = await import('@switchboard/claude');
+const { BUILT_IN_PROVIDERS } = await import('../src/runtime.js');
 const { historyView } = await import('../src/history.js');
 
 afterAll(() => {
@@ -35,7 +36,7 @@ function playbooks(): Map<string, Playbook> {
     'dev:handoff': { description: 'Hand off', reports: ['playbook'], template: 'Hand off {{ticket.title}}.' },
   };
 
-  return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry) as { playbook: Playbook }).playbook]));
+  return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry, BUILT_IN_PROVIDERS) as { playbook: Playbook }).playbook]));
 }
 
 const ISSUE = { sourceKey: '77', ref: '#77', repo: '', sourceId: null, title: 'Inbox badge', url: 'https://example.com/acme/app/issues/77', assigned: true, pool: false, sortAt: null, enteredAt: null as number | null };
@@ -52,7 +53,7 @@ class Run {
 
   send(event: FlowEvent): void {
     this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, newUuid: () => 'uuid', prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
+      handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, newUuid: () => 'uuid', prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), providerSettings: () => CLAUDE_SETTINGS, instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
     );
     this.now += MINUTE;
   }

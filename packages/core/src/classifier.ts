@@ -1,15 +1,12 @@
 import { IMMEDIACIES, SEVERITIES } from './model.js';
 import type { Immediacy, Severity } from './model.js';
 import type { TriageChoice } from './triage.js';
+import type { ProviderDeclarations } from './provider.js';
 import type { Provider } from './settings.js';
 
-export function triageModel(provider: Provider, model: string | null): string | null {
-  if (model === null) return null;
-  const name = model.toLowerCase();
-  const mismatch = provider === 'codex'
-    ? /^(claude(?:-|$)|sonnet(?:\[|$)|opus(?:\[|$)|haiku(?:\[|$))/.test(name)
-    : /^(gpt-|chatgpt-|codex(?:-|$)|o[134](?:-|$))/.test(name);
-  return mismatch ? null : model;
+/** The model triage in `provider` runs with: none when another registered provider owns it, so `provider` takes its own default (PRD R18). */
+export function triageModel(provider: Provider, model: string | null, providers: ProviderDeclarations): string | null {
+  return model === null || providers.some(([id, declared]) => id !== provider && declared.ownsModel(model)) ? null : model;
 }
 
 export interface ClassifyInput {

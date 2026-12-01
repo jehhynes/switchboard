@@ -37,11 +37,50 @@ export interface ProviderInstructions {
   rules: { view: string; ask: string };
 }
 
-/** An agent a session can run in (PRD R22). The hub registers each by its ID; what knows the agent's CLI stays in its package. */
-export interface ProviderKind {
+/**
+ * A provider's setting in settings.json's `sessions` object: checked by its type when the file loads, and drawn as a field on its Sessions card,
+ * or on Advanced under Programs or Experiments (PRD R22, R54).
+ */
+export interface ProviderField {
+  /** Its key under `sessions`, with `.` for a nested key, such as `model` or `codex.permissionMode`. */
+  key: string;
+  label: string;
+  /** `path` is text that cannot be empty, such as an executable. */
+  type: 'text' | 'path' | 'select' | 'boolean';
+  help?: string;
+  /** The value when the key is unset. */
+  default: string | boolean;
+  /** Shown in an empty field in place of the default, such as `Claude's default`. */
+  hint?: string;
+  /** A select's choices. */
+  options?: readonly string[];
+  place: 'card' | 'programs' | 'experiments';
+}
+
+/** What a provider adds to settings.json: its settings, and those of them a session of it starts with. */
+export interface ProviderSettings {
+  fields: readonly ProviderField[];
+  /** The permission modes its sessions can run in, which a playbook run in it may name. */
+  permissionModes: readonly string[];
+  /** The keys of its fields that hold a new session's permission mode and model, which a task playbook's own override (PRD R22). */
+  launch: { permissionMode: string; model: string };
+}
+
+/** What the hub knows of a provider without running it: enough to check settings.json and draw its settings. */
+export interface ProviderDeclaration {
   label: string;
   /** Its mark: SVG path data in a 24 by 24 box. */
   icon: string;
+  settings: ProviderSettings;
+  /** Whether a model name is one of its models, so triage in another provider uses that provider's default model instead (PRD R18). */
+  ownsModel(model: string): boolean;
+}
+
+/** The registered providers' declarations, by ID, in registration order; the first is the default `sessions.provider`. */
+export type ProviderDeclarations = readonly (readonly [string, ProviderDeclaration])[];
+
+/** An agent a session can run in (PRD R22). The hub registers each by its ID; what knows the agent's CLI stays in its package. */
+export interface ProviderKind extends ProviderDeclaration {
   /** Whether the hub finds its CLI. */
   available(settings: Settings): Promise<boolean>;
   /** Its configured model, '' for its CLI's default, and the New session form's choices (PRD R122). */

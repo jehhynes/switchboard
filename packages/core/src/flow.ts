@@ -13,7 +13,7 @@ import type { LimitReading, Session, SessionKind, SessionState, Ticket, WorkItem
 import { UNSNOOZED } from './notes.js';
 import type { NoteEvent } from './notes.js';
 import { applyNote } from './notesStore.js';
-import type { ProviderInstructions, SessionLaunch } from './provider.js';
+import type { ProviderInstructions, ProviderSettings, SessionLaunch } from './provider.js';
 import type { Registry } from './registry.js';
 import { keptReport } from './reports.js';
 import type { ReportTool } from './reports.js';
@@ -233,6 +233,8 @@ export interface FlowContext {
   newUuid(): string;
   /** The choices of `provider` for a new session of it, such as IDs a restarted hub finds it by (ProviderKind.prepare); none for an unknown one. */
   prepare(provider: Provider): SessionLaunch;
+  /** The settings `provider` declares, which give a new session's permission mode and model; none for an unknown one. */
+  providerSettings(provider: Provider): ProviderSettings | undefined;
   /** What sessions of `provider` are told about asking the operator; none for an unknown one. */
   instructions(provider: Provider): Pick<ProviderInstructions, 'questionReport' | 'ask'> | undefined;
   /** Whether the session's conversation holds a question card no message has answered yet (PRD R103); none without it. */
@@ -360,14 +362,21 @@ function retiredStop(session: Session, shortId: string | null | undefined): bool
   return shortId !== undefined && shortId !== session.shortId;
 }
 
-/** The permission mode and model a session of this kind starts with: a task session's playbook's, else the provider's settings. */
-export function launchOptions(settings: Settings, playbook: Playbook | null, kind: SessionKind, provider: Provider): { permissionMode: PermissionMode; model: string | null } {
+/**
+ * The permission mode and model a session of this kind starts with: a task session's playbook's, else its provider's settings, as `provider`
+ * declares their keys under `sessions`; empty for a provider that is not registered.
+ */
+export function launchOptions(settings: Settings, playbook: Playbook | null, kind: SessionKind, provider: ProviderSettings | undefined): { permissionMode: PermissionMode; model: string | null } {
   const own = kind === 'task' ? playbook : null;
-  const sessions = settings.sessions;
+  const setting = (key: string | undefined): string => {
+    const value = key?.split('.').reduce<unknown>((node, part) => (typeof node === 'object' && node !== null ? (node as Record<string, unknown>)[part] : undefined), settings.sessions);
+
+    return typeof value === 'string' ? value : '';
+  };
 
   return {
-    permissionMode: own?.permissionMode ?? (provider === 'codex' ? sessions.codex.permissionMode : sessions.permissionMode),
-    model: own?.model ?? ((provider === 'codex' ? sessions.codex.model : sessions.model) || null),
+    permissionMode: own?.permissionMode ?? setting(provider?.launch.permissionMode),
+    model: own?.model ?? (setting(provider?.launch.model) || null),
   };
 }
 
@@ -2272,7 +2281,7 @@ class Flow {
       prompt: full,
       contract: sessionContract(id, this.context.report, reports, instructions?.ask ?? null, this.context.reports),
       name: this.interactive(item) ? '' : sessionName(kind, item, ticket),
-      ...launchOptions(this.context.settings, launchPlaybook, kind, provider),
+      ...launchOptions(this.context.settings, launchPlaybook, kind, this.context.providerSettings(provider)),
       ...(playbook === null && item.model != null ? { model: item.model } : {}),
       ...launch,
     });

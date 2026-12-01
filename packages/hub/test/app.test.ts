@@ -15,6 +15,7 @@ import type { Snapshot } from '../src/snapshot.js';
 import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../src/report.js';
 import { tempHome, until } from './helpers.js';
 import type { HubApp } from '../src/serve.js';
+import { BUILT_IN_PROVIDERS } from '../src/runtime.js';
 import type { RuntimeDeps } from '../src/runtime.js';
 import { routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
 import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
@@ -247,21 +248,21 @@ describe('session provider metadata', () => {
 
 describe('loadConfig', () => {
   it('uses defaults without a settings file, keeps the previous settings on an invalid file, and lists playbook errors', () => {
-    const fresh = loadConfig(join(temp.home, '.switchboard'));
+    const fresh = loadConfig(join(temp.home, '.switchboard'), BUILT_IN_PROVIDERS);
     expect(fresh.settingsError).toBeNull();
     expect(fresh.settings.sessions.concurrency).toBe(2);
 
     writeSettings({ sessions: { concurrency: 3 } });
-    const valid = loadConfig(join(temp.home, '.switchboard'));
+    const valid = loadConfig(join(temp.home, '.switchboard'), BUILT_IN_PROVIDERS);
     expect(valid.settings.sessions.concurrency).toBe(3);
 
     writeSettings({ sessions: { concurrency: 11 } });
-    const invalid = loadConfig(join(temp.home, '.switchboard'), valid);
+    const invalid = loadConfig(join(temp.home, '.switchboard'), BUILT_IN_PROVIDERS, valid);
     expect(invalid.settings.sessions.concurrency).toBe(3);
     expect(invalid.settingsError).toBe('sessions.concurrency must be a whole number from 1 to 10.');
 
     writeSettings({ playbooks: { 'dev:bad': { description: 'Bad' } } });
-    expect(loadConfig(join(temp.home, '.switchboard')).playbookErrors).toEqual([{ name: 'dev:bad', error: 'The prompt template is empty.' }]);
+    expect(loadConfig(join(temp.home, '.switchboard'), BUILT_IN_PROVIDERS).playbookErrors).toEqual([{ name: 'dev:bad', error: 'The prompt template is empty.' }]);
   });
 });
 
@@ -578,7 +579,7 @@ describe('createHubApp', () => {
     writeFileSync(join(plugins, 'desk.mjs'), module('desk'));
     writeSettings({ plugins: ['~/plugins/forum.mjs'], sessions: { installHooks: false }, sources: { forum: { userId: '1' } } });
     const app = await start();
-    const read = (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[]; sourceLabels: Record<string, string>; sourceFields: Record<string, unknown> };
+    const read = (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[]; sourceLabels: Record<string, string>; sourceFields: Record<string, unknown>; providerSettings: unknown; permissionModes: unknown; codexPermissionModes: unknown };
 
     expect(read.sourceKinds).toEqual(['github', 'zoho', 'forum']);
     expect(read.sourceLabels['forum']).toBe('Forum forum');
@@ -586,6 +587,11 @@ describe('createHubApp', () => {
     const declared = JSON.parse(readFileSync(join(import.meta.dirname, '../../web/test/fixtures/sourceFields.json'), 'utf8')) as Record<string, unknown>;
     expect(read.sourceFields).toEqual({ ...declared, forum: [{ key: 'userId', label: 'User ID', type: 'text' }] });
     expect(Object.keys(declared)).toEqual(['github', 'zoho']);
+    // So are Claude's and Codex's settings; a page opened before the page drew them reads the modes as it did.
+    const providers = JSON.parse(readFileSync(join(import.meta.dirname, '../../web/test/fixtures/providerSettings.json'), 'utf8')) as Record<string, { permissionModes: string[] }>;
+    expect(read.providerSettings).toEqual(providers);
+    expect(read.permissionModes).toEqual(['acceptEdits', 'auto', 'bypassPermissions', 'manual', 'dontAsk', 'plan']);
+    expect(read.codexPermissionModes).toEqual(['auto', 'plan', 'dontAsk', 'bypassPermissions']);
     expect((app.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'forum', kind: 'forum', label: 'Forum forum', icon: { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' }, enabled: false }]);
     const frames: string[] = [];
     app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));

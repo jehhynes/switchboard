@@ -3,6 +3,7 @@ import type { FlowAction } from '../src/flow.js';
 import { launchOptions, MESSAGES } from '../src/flow.js';
 import { resumesHeld } from '../src/group.js';
 import { Harness, issue, playbooks, settings } from './flowHarness.js';
+import { providerSettings, STUB_PROVIDERS } from './providers.js';
 
 function only<T extends FlowAction['type']>(actions: FlowAction[], type: T): Extract<FlowAction, { type: T }> {
   expect(actions.map((action) => action.type)).toEqual([type]);
@@ -511,10 +512,15 @@ describe('launchOptions', () => {
     const own = all.get('dev:question')!;
     const s = settings({ sessions: { permissionMode: 'auto', model: 'haiku', codex: { ...settings().sessions.codex, permissionMode: 'bypassPermissions', model: 'gpt-5' } } });
 
-    expect(launchOptions(s, own, 'task', 'claude')).toEqual({ permissionMode: 'plan', model: 'opus' });
-    expect(launchOptions(s, own, 'setup', 'claude')).toEqual({ permissionMode: 'auto', model: 'haiku' });
-    expect(launchOptions(s, null, 'task', 'codex')).toEqual({ permissionMode: 'bypassPermissions', model: 'gpt-5' });
-    expect(launchOptions(settings({ sessions: { model: '' } }), null, 'task', 'claude').model).toBeNull();
+    expect(launchOptions(s, own, 'task', providerSettings('claude'))).toEqual({ permissionMode: 'plan', model: 'opus' });
+    expect(launchOptions(s, own, 'setup', providerSettings('claude'))).toEqual({ permissionMode: 'auto', model: 'haiku' });
+    expect(launchOptions(s, null, 'task', providerSettings('codex'))).toEqual({ permissionMode: 'bypassPermissions', model: 'gpt-5' });
+    expect(launchOptions(settings({ sessions: { model: '' } }), null, 'task', providerSettings('claude')).model).toBeNull();
+    // A provider's own keys give its defaults; a provider that is not registered has none.
+    const acme = { ...s, sessions: { ...s.sessions, acme: { mode: 'bold', model: 'acme-2' } } };
+    expect(launchOptions(acme, null, 'task', STUB_PROVIDERS[0]![1].settings)).toEqual({ permissionMode: 'bold', model: 'acme-2' });
+    expect(launchOptions(acme, own, 'task', undefined)).toEqual({ permissionMode: 'plan', model: 'opus' });
+    expect(launchOptions(acme, null, 'task', undefined)).toEqual({ permissionMode: '', model: null });
   });
 });
 

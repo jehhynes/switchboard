@@ -1,29 +1,16 @@
 import { ADHOC_SOURCE } from './flow.js';
+import type { ProviderDeclarations, ProviderField } from './provider.js';
 import { SCHEDULE_SOURCE } from './schedule.js';
 
-/** Claude Code's `--permission-mode` choices. */
-export const PERMISSION_MODES = ['acceptEdits', 'auto', 'bypassPermissions', 'manual', 'dontAsk', 'plan'] as const;
-
-export type PermissionMode = (typeof PERMISSION_MODES)[number];
-
-/** The modes a background Codex session can finish in; the others need a person to approve each action (mechanics M31). */
-export const CODEX_PERMISSION_MODES = ['auto', 'plan', 'dontAsk', 'bypassPermissions'] as const satisfies readonly PermissionMode[];
-
-export type CodexPermissionMode = (typeof CODEX_PERMISSION_MODES)[number];
-
-/** The provider IDs settings.json and playbooks accept; the hub's provider registry holds the providers themselves. */
-export const PROVIDERS = ['claude', 'codex'] as const;
+/** A permission mode a provider declares (`ProviderSettings.permissionModes`). */
+export type PermissionMode = string;
 
 /** A provider's ID, which the hub's provider registry resolves (PRD R22). */
 export type Provider = string;
 
-export function isCodexPermissionMode(mode: string): mode is CodexPermissionMode {
-  return (CODEX_PERMISSION_MODES as readonly string[]).includes(mode);
-}
-
 /** Codex's session defaults; `sessions.permissionMode` and `sessions.model` are Claude's. */
 export interface CodexSettings {
-  permissionMode: CodexPermissionMode;
+  permissionMode: PermissionMode;
   /** Empty means Codex's default model. */
   model: string;
 }
@@ -422,8 +409,11 @@ export function settingsWarnings(value: unknown): string[] {
   return warnings;
 }
 
-/** Parses `settings.json`. Any error outside `playbooks` rejects the whole file, so the hub keeps the last valid settings (PRD R42). */
-export function parseSettings(text: string): SettingsResult {
+/**
+ * Parses `settings.json`, with the settings each of `providers` declares under `sessions`. Any error outside `playbooks` rejects the whole
+ * file, so the hub keeps the last valid settings (PRD R42).
+ */
+export function parseSettings(text: string, providers: ProviderDeclarations): SettingsResult {
   let root: unknown;
 
   try {
@@ -444,24 +434,7 @@ export function parseSettings(text: string): SettingsResult {
 
   const sessionsIn = read.section(root, 'sessions', 'sessions');
   const defaults = DEFAULT_SETTINGS;
-  read.unknown(sessionsIn, ['provider', 'concurrency', 'permissionMode', 'model', 'claudePath', 'codexPath', 'nodePath', 'codex', 'installHooks', 'codeMode'], 'sessions');
-  const codexIn = read.section(sessionsIn, 'codex', 'sessions.codex');
-  read.unknown(codexIn, ['permissionMode', 'model'], 'sessions.codex');
-  const sessions: SessionSettings = {
-    provider: read.choice(sessionsIn, 'provider', 'sessions', PROVIDERS, defaults.sessions.provider),
-    concurrency: read.integer(sessionsIn, 'concurrency', 'sessions', defaults.sessions.concurrency, 1, 10),
-    permissionMode: read.choice(sessionsIn, 'permissionMode', 'sessions', PERMISSION_MODES, defaults.sessions.permissionMode),
-    model: read.string(sessionsIn, 'model', 'sessions', defaults.sessions.model),
-    claudePath: read.path(sessionsIn, 'claudePath', 'sessions', defaults.sessions.claudePath),
-    codexPath: read.path(sessionsIn, 'codexPath', 'sessions', defaults.sessions.codexPath),
-    nodePath: read.nodePath(sessionsIn, 'nodePath', 'sessions', defaults.sessions.nodePath),
-    codex: {
-      permissionMode: read.choice(codexIn, 'permissionMode', 'sessions.codex', CODEX_PERMISSION_MODES, defaults.sessions.codex.permissionMode),
-      model: read.string(codexIn, 'model', 'sessions.codex', defaults.sessions.codex.model),
-    },
-    installHooks: read.boolean(sessionsIn, 'installHooks', 'sessions', defaults.sessions.installHooks),
-    codeMode: read.boolean(sessionsIn, 'codeMode', 'sessions', defaults.sessions.codeMode),
-  };
+  const sessions = parseSessions(read, sessionsIn, providers);
 
   const triageIn = read.section(root, 'triage', 'triage');
   read.unknown(triageIn, ['model', 'concurrency', 'timeoutSeconds'], 'triage');
@@ -552,6 +525,70 @@ export function parseSettings(text: string): SettingsResult {
   };
 
   return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, sources, schedules, alerts, voice, web }, warnings: settingsWarnings(root) };
+}
+
+/**
+ * The `sessions` object: the provider, the shared settings, and each key a provider declares, read by its type and set at its key. A key holds
+ * at most one nested object, such as `codex.permissionMode`.
+ */
+function parseSessions(read: Reader, sessionsIn: Json, providers: ProviderDeclarations): SessionSettings {
+  const shared = DEFAULT_SETTINGS.sessions;
+  const ids = providers.map(([id]) => id);
+  const fields = providers.flatMap(([, provider]) => provider.settings.fields);
+  const parents = [...new Set(fields.flatMap((field) => (field.key.includes('.') ? [field.key.slice(0, field.key.indexOf('.'))] : [])))];
+
+  read.unknown(sessionsIn, ['provider', 'concurrency', 'nodePath', 'installHooks', ...new Set(fields.map((field) => field.key.split('.')[0]!))], 'sessions');
+
+  const sections = new Map<string, Json>([['', sessionsIn]]);
+
+  for (const parent of parents) {
+    const section = read.section(sessionsIn, parent, `sessions.${parent}`);
+
+    read.unknown(section, fields.filter((field) => field.key.startsWith(`${parent}.`)).map((field) => field.key.slice(parent.length + 1)), `sessions.${parent}`);
+    sections.set(parent, section);
+  }
+
+  // No registered provider leaves the provider empty, unless the file names one.
+  const provider = ids.length === 0 && sessionsIn['provider'] === undefined ? '' : read.choice(sessionsIn, 'provider', 'sessions', ids, ids[0] ?? '');
+  const concurrency = read.integer(sessionsIn, 'concurrency', 'sessions', shared.concurrency, 1, 10);
+  const declared: Record<string, unknown> = {};
+
+  for (const field of fields) {
+    const dot = field.key.indexOf('.');
+    const parent = dot === -1 ? '' : field.key.slice(0, dot);
+    const key = field.key.slice(dot + 1);
+    const value = providerSetting(read, sections.get(parent)!, key, parent === '' ? 'sessions' : `sessions.${parent}`, field);
+
+    if (parent === '') {
+      declared[key] = value;
+    } else {
+      declared[parent] = { ...(declared[parent] as Record<string, unknown> | undefined), [key]: value };
+    }
+  }
+
+  return {
+    provider,
+    concurrency,
+    ...declared,
+    nodePath: read.nodePath(sessionsIn, 'nodePath', 'sessions', shared.nodePath),
+    installHooks: read.boolean(sessionsIn, 'installHooks', 'sessions', shared.installHooks),
+  } as SessionSettings;
+}
+
+/** A provider's setting, checked by its declared type. */
+function providerSetting(read: Reader, section: Json, key: string, path: string, field: ProviderField): string | boolean {
+  const text = typeof field.default === 'string' ? field.default : '';
+
+  switch (field.type) {
+    case 'boolean':
+      return read.boolean(section, key, path, field.default === true);
+    case 'path':
+      return read.path(section, key, path, text);
+    case 'select':
+      return read.choice(section, key, path, field.options ?? [], text);
+    default:
+      return read.string(section, key, path, text);
+  }
 }
 
 /** A source's `explorerFolders`: distinct plain relative folder paths; a trailing slash is dropped. */

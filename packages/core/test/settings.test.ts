@@ -1,9 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { parseSettings } from '../src/settings.js';
+import { PROVIDERS, STUB_PROVIDERS } from './providers.js';
 
 describe('parseSettings', () => {
+  it('reads the settings each registered provider declares by their type, and takes the first provider as the default agent', () => {
+    const sessions = (value: unknown) => {
+      const result = parseSettings(JSON.stringify({ sessions: value }), STUB_PROVIDERS);
+
+      return 'settings' in result ? result.settings.sessions : result;
+    };
+
+    expect(sessions({})).toEqual({ provider: 'acme', concurrency: 2, acmePath: 'acme', acme: { mode: 'careful', fast: false, model: '' }, betaMode: 'careful', nodePath: 'node', installHooks: true });
+    expect(sessions({ provider: 'beta', acmePath: '/opt/acme', acme: { mode: 'bold', fast: true, model: 'acme-2' } })).toMatchObject({ provider: 'beta', acmePath: '/opt/acme', acme: { mode: 'bold', fast: true, model: 'acme-2' } });
+    // The built-in providers' keys are not settings without them.
+    expect(sessions({ provider: 'claude', model: 'opus', codex: {}, acme: { mode: 'wild', speed: 1, fast: 'yes' }, acmePath: '' })).toEqual({
+      errors: [
+        'sessions.model is not a setting.',
+        'sessions.codex is not a setting.',
+        'sessions.acme.speed is not a setting.',
+        'sessions.provider must be one of acme, beta.',
+        'sessions.acmePath must be a path.',
+        'sessions.acme.mode must be one of careful, bold.',
+        'sessions.acme.fast must be true or false.',
+      ],
+    });
+    expect(sessions({ acme: 'on' })).toEqual({ errors: ['sessions.acme must be an object.'] });
+    expect(parseSettings('{}', [])).toMatchObject({ settings: { sessions: { provider: '', concurrency: 2 } } });
+    expect(parseSettings('{"sessions":{"provider":"acme"}}', [])).toEqual({ errors: ['sessions.provider must be one of .'] });
+  });
+
   it('fills defaults for an empty object', () => {
-    expect(parseSettings('{}')).toEqual({
+    expect(parseSettings('{}', PROVIDERS)).toEqual({
       settings: {
         plugins: [],
         sessions: { provider: 'claude', concurrency: 2, permissionMode: 'auto', model: '', claudePath: 'claude', codexPath: 'codex', nodePath: 'node', codex: { permissionMode: 'auto', model: '' }, installHooks: true, codeMode: false },
@@ -19,12 +46,12 @@ describe('parseSettings', () => {
   });
 
   it('allows all as a source name after volume reporting was removed', () => {
-    expect(parseSettings(JSON.stringify({ sources: { all: { kind: 'zoho' } } }))).toMatchObject({ settings: { sources: { all: { kind: 'zoho' } } } });
+    expect(parseSettings(JSON.stringify({ sources: { all: { kind: 'zoho' } } }), PROVIDERS)).toMatchObject({ settings: { sources: { all: { kind: 'zoho' } } } });
   });
 
   it('refuses plugins that are not a list of absolute or ~ paths', () => {
     for (const plugins of ['D:/plugins/forum.js', [1], ['plugins/forum.js'], ['']]) {
-      expect(parseSettings(JSON.stringify({ plugins }))).toEqual({ errors: ['plugins must list module paths, each absolute or starting with ~.'] });
+      expect(parseSettings(JSON.stringify({ plugins }), PROVIDERS)).toEqual({ errors: ['plugins must list module paths, each absolute or starting with ~.'] });
     }
   });
 
@@ -40,7 +67,7 @@ describe('parseSettings', () => {
         alerts: { surface: 'web' },
         voice: { briefReplies: true, needsYouSound: false },
         web: { port: 0, iframeBrowser: true, remoteHosts: ['PC.tailnet.ts.net', 'pc.tailnet.ts.net '], remoteLogins: ['Alex@Example.com'], tailscale: true, diffLayout: 'stacked', diffWrap: 'off', messageTimes: true },
-      }),
+      }), PROVIDERS
     );
 
     expect(result).toEqual({
@@ -70,7 +97,7 @@ describe('parseSettings', () => {
 
   it('reads voice.briefReplies, off by default, and the voice.expandReplies it replaced as its inverse while briefReplies is absent', () => {
     const brief = (voice: Record<string, unknown>) => {
-      const result = parseSettings(JSON.stringify({ voice }));
+      const result = parseSettings(JSON.stringify({ voice }), PROVIDERS);
 
       return 'settings' in result ? result.settings.voice.briefReplies : result.errors;
     };
@@ -86,32 +113,32 @@ describe('parseSettings', () => {
   });
 
   it('refuses a web port outside 0 to 65535 and other web keys', () => {
-    expect(parseSettings('{"web":{"port":65536,"host":"0.0.0.0"}}')).toEqual({ errors: ['web.host is not a setting.', 'web.port must be a whole number from 0 to 65535.'] });
-    expect(parseSettings('{"web":{"port":1.5}}')).toEqual({ errors: ['web.port must be a whole number from 0 to 65535.'] });
-    expect(parseSettings('{"web":{"iframeBrowser":"yes"}}')).toEqual({ errors: ['web.iframeBrowser must be true or false.'] });
-    expect(parseSettings('{"web":{"diffLayout":"inline","diffWrap":true}}')).toEqual({ errors: ['web.diffLayout must be one of auto, split, stacked.', 'web.diffWrap must be a string.'] });
-    expect(parseSettings('{"web":{"messageTimes":1}}')).toEqual({ errors: ['web.messageTimes must be true or false.'] });
+    expect(parseSettings('{"web":{"port":65536,"host":"0.0.0.0"}}', PROVIDERS)).toEqual({ errors: ['web.host is not a setting.', 'web.port must be a whole number from 0 to 65535.'] });
+    expect(parseSettings('{"web":{"port":1.5}}', PROVIDERS)).toEqual({ errors: ['web.port must be a whole number from 0 to 65535.'] });
+    expect(parseSettings('{"web":{"iframeBrowser":"yes"}}', PROVIDERS)).toEqual({ errors: ['web.iframeBrowser must be true or false.'] });
+    expect(parseSettings('{"web":{"diffLayout":"inline","diffWrap":true}}', PROVIDERS)).toEqual({ errors: ['web.diffLayout must be one of auto, split, stacked.', 'web.diffWrap must be a string.'] });
+    expect(parseSettings('{"web":{"messageTimes":1}}', PROVIDERS)).toEqual({ errors: ['web.messageTimes must be true or false.'] });
   });
 
   it('refuses a remote host with a port, a scheme, an IP address or one label, a login with spaces, and a tailscale that is not true or false', () => {
     const hosts = 'web.remoteHosts must be a list of host names such as pc.tailnet.ts.net, without a port.';
 
     for (const host of ['pc.tailnet.ts.net:443', 'https://pc.tailnet.ts.net', '100.64.0.1', 'localhost', '', '*.ts.net', 'pc..ts.net']) {
-      expect(parseSettings(JSON.stringify({ web: { remoteHosts: [host] } }))).toEqual({ errors: [hosts] });
+      expect(parseSettings(JSON.stringify({ web: { remoteHosts: [host] } }), PROVIDERS)).toEqual({ errors: [hosts] });
     }
 
-    expect(parseSettings('{"web":{"remoteHosts":"pc.tailnet.ts.net"}}')).toEqual({ errors: [hosts] });
-    expect(parseSettings('{"web":{"remoteLogins":["alex example"]}}')).toEqual({ errors: ['web.remoteLogins must be a list of logins without spaces.'] });
-    expect(parseSettings('{"web":{"tailscale":"yes"}}')).toEqual({ errors: ['web.tailscale must be true or false.'] });
+    expect(parseSettings('{"web":{"remoteHosts":"pc.tailnet.ts.net"}}', PROVIDERS)).toEqual({ errors: [hosts] });
+    expect(parseSettings('{"web":{"remoteLogins":["alex example"]}}', PROVIDERS)).toEqual({ errors: ['web.remoteLogins must be a list of logins without spaces.'] });
+    expect(parseSettings('{"web":{"tailscale":"yes"}}', PROVIDERS)).toEqual({ errors: ['web.tailscale must be true or false.'] });
   });
 
   it('refuses voice values that are not true or false, and other voice keys', () => {
-    expect(parseSettings('{"voice":{"needsYouSound":"yes","mic":true}}')).toEqual({ errors: ['voice.mic is not a setting.', 'voice.needsYouSound must be true or false.'] });
+    expect(parseSettings('{"voice":{"needsYouSound":"yes","mic":true}}', PROVIDERS)).toEqual({ errors: ['voice.mic is not a setting.', 'voice.needsYouSound must be true or false.'] });
   });
 
   it('loads each retired setting with a warning and no error, whatever its value, and alerts.surface dock as auto', () => {
     const loaded = (value: unknown) => {
-      const result = parseSettings(JSON.stringify(value));
+      const result = parseSettings(JSON.stringify(value), PROVIDERS);
 
       return 'errors' in result ? result : { warnings: result.warnings, surface: result.settings.alerts.surface, settings: result.settings };
     };
@@ -135,16 +162,16 @@ describe('parseSettings', () => {
     // A retired setting leaves the rest as it would be without it.
     expect((loaded({ dock: { openIn: 'web' }, web: { chromePane: true, port: 0 } }) as { settings: unknown }).settings).toEqual((loaded({ web: { port: 0 } }) as { settings: unknown }).settings);
     // Another file's error still rejects it.
-    expect(parseSettings('{"dock":{"openIn":"web"},"alerts":{"surface":"both"}}')).toEqual({ errors: ['alerts.surface must be one of auto, web, system.'] });
+    expect(parseSettings('{"dock":{"openIn":"web"},"alerts":{"surface":"both"}}', PROVIDERS)).toEqual({ errors: ['alerts.surface must be one of auto, web, system.'] });
   });
 
   it('refuses an alerts.surface outside its choices, and other alerts keys', () => {
-    expect(parseSettings('{"alerts":{"surface":"both","sound":true}}')).toEqual({ errors: ['alerts.sound is not a setting.', 'alerts.surface must be one of auto, web, system.'] });
-    expect(parseSettings('{"alerts":"web"}')).toMatchObject({ errors: [expect.stringContaining('alerts')] });
+    expect(parseSettings('{"alerts":{"surface":"both","sound":true}}', PROVIDERS)).toEqual({ errors: ['alerts.sound is not a setting.', 'alerts.surface must be one of auto, web, system.'] });
+    expect(parseSettings('{"alerts":"web"}', PROVIDERS)).toMatchObject({ errors: [expect.stringContaining('alerts')] });
   });
 
   it('fills defaults for a source that sets nothing', () => {
-    expect(parseSettings('{"sources":{"adhoc":{}}}')).toEqual({
+    expect(parseSettings('{"sources":{"adhoc":{}}}', PROVIDERS)).toEqual({
       settings: expect.objectContaining({
         sources: { adhoc: { kind: 'adhoc', pollIntervalSeconds: 300, repoRoot: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} } },
       }),
@@ -153,20 +180,20 @@ describe('parseSettings', () => {
   });
 
   it('ExplorerFolders_PlainRelativeFolders_KeptWithoutTrailingSlashOrRepeats', () => {
-    const parsed = parseSettings('{"sources":{"github":{"explorerFolders":["out/reports/", "tmp", "tmp"]}}}');
+    const parsed = parseSettings('{"sources":{"github":{"explorerFolders":["out/reports/", "tmp", "tmp"]}}}', PROVIDERS);
 
     expect('settings' in parsed && parsed.settings.sources['github']).toMatchObject({ explorerFolders: ['out/reports', 'tmp'], options: {} });
   });
 
   it('ExplorerFolders_NotPlainOrHidden_Refused', () => {
     for (const folders of ['"out"', '["../x"]', '["/abs"]', '["C:/x"]', '["a\\\\b"]', '["a//b"]', '[".git"]', '["pkg/node_modules"]', '[""]', '[1]']) {
-      expect(parseSettings(`{"sources":{"github":{"explorerFolders":${folders}}}}`)).toEqual({ errors: [expect.stringMatching(/^sources\.github\.explorerFolders must be a list of folders relative to the worktree/)] });
+      expect(parseSettings(`{"sources":{"github":{"explorerFolders":${folders}}}}`, PROVIDERS)).toEqual({ errors: [expect.stringMatching(/^sources\.github\.explorerFolders must be a list of folders relative to the worktree/)] });
     }
   });
 
   it('rejects invalid JSON and a non-object', () => {
-    expect(parseSettings('{')).toEqual({ errors: [expect.stringMatching(/^settings\.json is not valid JSON: /)] });
-    expect(parseSettings('[]')).toEqual({ errors: ['settings.json must contain an object.'] });
+    expect(parseSettings('{', PROVIDERS)).toEqual({ errors: [expect.stringMatching(/^settings\.json is not valid JSON: /)] });
+    expect(parseSettings('[]', PROVIDERS)).toEqual({ errors: ['settings.json must contain an object.'] });
   });
 
   it('lists every invalid value', () => {
@@ -176,7 +203,7 @@ describe('parseSettings', () => {
         sessions: { provider: 'gemini', concurrency: 11, dailyLimit: 20, permissionMode: 'yolo', model: 3, claudePath: 7, codexPath: '', nodePath: '', codex: { permissionMode: 'manual', model: 1, sandbox: 'x' }, installHooks: 'yes', codeMode: 'on', other: true },
         triage: { concurrency: 0, timeoutSeconds: 1.5 },
         sources: { github: { enabled: 'true', pollIntervalSeconds: 5 }, zoho: 'on' },
-      }),
+      }), PROVIDERS
     );
 
     expect(result).toEqual({
@@ -187,15 +214,16 @@ describe('parseSettings', () => {
         'sessions.codex.sandbox is not a setting.',
         'sessions.provider must be one of claude, codex.',
         'sessions.concurrency must be a whole number from 1 to 10.',
-        'sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.',
+        // Each provider's settings, in the order it declares them, follow the provider and concurrency.
         'sessions.model must be a string.',
+        'sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.',
         'sessions.claudePath must be a path.',
-        'sessions.codexPath must be a path.',
-        'sessions.nodePath must be a path.',
-        'sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.',
-        'sessions.codex.model must be a string.',
-        'sessions.installHooks must be true or false.',
         'sessions.codeMode must be true or false.',
+        'sessions.codexPath must be a path.',
+        'sessions.codex.model must be a string.',
+        'sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.',
+        'sessions.nodePath must be a path.',
+        'sessions.installHooks must be true or false.',
         'triage.concurrency must be a whole number of at least 1.',
         'triage.timeoutSeconds must be a whole number of at least 1.',
         "sources.github.enabled is not a setting; turn a source on and off in the list's header.",
@@ -206,7 +234,7 @@ describe('parseSettings', () => {
   });
 
   it('takes a sessions.nodePath with forward slashes, and refuses one a shell would split or that is not node', () => {
-    const nodePath = (value: string) => parseSettings(JSON.stringify({ sessions: { nodePath: value } }));
+    const nodePath = (value: string) => parseSettings(JSON.stringify({ sessions: { nodePath: value } }), PROVIDERS);
     const refused = { errors: ['sessions.nodePath must be a path to node or node.exe with no spaces or shell characters.'] };
 
     expect(nodePath('C:\\nodejs\\node.exe')).toMatchObject({ settings: { sessions: { nodePath: 'C:/nodejs/node.exe' } } });
@@ -219,7 +247,7 @@ describe('parseSettings', () => {
   });
 
   it('takes a source\'s kind from its name unless it sets one, so one plugin can read several sources (PRD R3)', () => {
-    const result = parseSettings(JSON.stringify({ sources: { github: {}, 'widgets-dashboard': { kind: 'github' } } }));
+    const result = parseSettings(JSON.stringify({ sources: { github: {}, 'widgets-dashboard': { kind: 'github' } } }), PROVIDERS);
     const sources = 'settings' in result ? result.settings.sources : {};
 
     expect(sources['github']?.kind).toBe('github');
@@ -227,17 +255,17 @@ describe('parseSettings', () => {
   });
 
   it("takes {name} and {owner} in a source's repo root once each, {owner} only with {name}, and neither in ad-hoc's or a schedule's (PRD R16)", () => {
-    const sources = (repoRoot: string) => parseSettings(JSON.stringify({ sources: { github: { repoRoot } } }));
+    const sources = (repoRoot: string) => parseSettings(JSON.stringify({ sources: { github: { repoRoot } } }), PROVIDERS);
 
     expect(sources('D:/git/{owner}/{name}')).toMatchObject({ settings: { sources: { github: { repoRoot: 'D:/git/{owner}/{name}' } } } });
     expect(sources('D:/{name}/{name}')).toEqual({ errors: ['sources.github.repoRoot may hold {name} and {owner} at most once each.'] });
     expect(sources('D:/git/{owner}')).toEqual({ errors: ['sources.github.repoRoot holds {owner} without {name}.'] });
-    expect(parseSettings(JSON.stringify({ sources: { adhoc: { repoRoot: 'D:/git/{name}' } } }))).toEqual({ errors: ['sources.adhoc.repoRoot names one folder and cannot hold {name} or {owner}.'] });
-    expect(parseSettings(JSON.stringify({ schedules: { nightly: { playbook: 'ops:x', repoRoot: 'D:/{owner}' } } }))).toEqual({ errors: ['schedules.nightly.repoRoot names one folder and cannot hold {name} or {owner}.'] });
+    expect(parseSettings(JSON.stringify({ sources: { adhoc: { repoRoot: 'D:/git/{name}' } } }), PROVIDERS)).toEqual({ errors: ['sources.adhoc.repoRoot names one folder and cannot hold {name} or {owner}.'] });
+    expect(parseSettings(JSON.stringify({ schedules: { nightly: { playbook: 'ops:x', repoRoot: 'D:/{owner}' } } }), PROVIDERS)).toEqual({ errors: ['schedules.nightly.repoRoot names one folder and cannot hold {name} or {owner}.'] });
   });
 
   it('rejects a source name that is not lowercase letters, digits and hyphens, or is schedule, and a kind on adhoc', () => {
-    expect(parseSettings(JSON.stringify({ sources: { 'Widgets Dashboard': {}, schedule: {}, adhoc: { kind: 'github' }, kindless: { kind: 3 } } }))).toEqual({
+    expect(parseSettings(JSON.stringify({ sources: { 'Widgets Dashboard': {}, schedule: {}, adhoc: { kind: 'github' }, kindless: { kind: 3 } } }), PROVIDERS)).toEqual({
       errors: [
         "sources.Widgets Dashboard: a source's name must be lowercase letters, digits and hyphens.",
         'sources.schedule: schedules are set under schedules.',
@@ -248,17 +276,17 @@ describe('parseSettings', () => {
   });
 
   it('rejects a section that is not an object', () => {
-    expect(parseSettings('{"sessions":[]}')).toEqual({ errors: ['sessions must be an object.'] });
-    expect(parseSettings('{"sessions":{"codex":"on"}}')).toEqual({ errors: ['sessions.codex must be an object.'] });
-    expect(parseSettings('{"playbooks":[]}')).toEqual({ errors: ['playbooks must be an object.'] });
+    expect(parseSettings('{"sessions":[]}', PROVIDERS)).toEqual({ errors: ['sessions must be an object.'] });
+    expect(parseSettings('{"sessions":{"codex":"on"}}', PROVIDERS)).toEqual({ errors: ['sessions.codex must be an object.'] });
+    expect(parseSettings('{"playbooks":[]}', PROVIDERS)).toEqual({ errors: ['playbooks must be an object.'] });
   });
 
   it('accepts playbooks without reading them, so an invalid playbook does not reject the file', () => {
-    expect(parseSettings('{"playbooks":{"dev:x":{"reports":"done"}}}')).toEqual(parseSettings('{}'));
+    expect(parseSettings('{"playbooks":{"dev:x":{"reports":"done"}}}', PROVIDERS)).toEqual(parseSettings('{}', PROVIDERS));
   });
 
   describe('schedules (PRD R82)', () => {
-    const schedules = (entries: Record<string, unknown>) => parseSettings(JSON.stringify({ schedules: entries }));
+    const schedules = (entries: Record<string, unknown>) => parseSettings(JSON.stringify({ schedules: entries }), PROVIDERS);
 
     it('reads daily, weekly, monthly and by-hand schedules, with the time in minutes after midnight', () => {
       expect(

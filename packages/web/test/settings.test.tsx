@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CHECK_DELAY_MS, settings } from '../src/settings.js';
-import { bar, EditorState, errorField, errorPages, fieldOfError, getAt, parseConfig, readField, setAt, settingsPage, withCurrent, sourceFields, sourceTitle } from '../src/settingsModel.js';
+import { bar, EditorState, EMPTY_PLAYBOOK, errorField, errorPages, fieldOfError, getAt, pageSections, parseConfig, playbookFields, readField, setAt, settingsPage, withCurrent, sourceFields, sourceTitle } from '../src/settingsModel.js';
+import { providerSettings } from './providerSettings.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
 
@@ -11,8 +12,7 @@ const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, 'fixture
 
 const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
   settings: { path: 'C:/home/.switchboard/settings.json', version: 'v1', value, error: null },
-  permissionModes: ['default', 'auto', 'plan', 'bypassPermissions'],
-  codexPermissionModes: ['default', 'bypassPermissions'],
+  providerSettings: providerSettings({ claude: ['default', 'auto', 'plan', 'bypassPermissions'], codex: ['default', 'bypassPermissions'] }),
   providers: ['claude', 'codex'],
   providerLabels: { claude: 'Claude', codex: 'Codex' },
   templateVariables: ['ticket.title'],
@@ -26,6 +26,46 @@ const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
 });
 
 describe('the Settings model (settingsModel.ts)', () => {
+  it('draws each provider the hub offers from its declared settings: its Sessions card, its Advanced fields, and a playbook’s mode and model', () => {
+    const acme = {
+      fields: [
+        { key: 'acme.model', label: 'Model', type: 'text', default: '', hint: 'Acme’s default', place: 'card' },
+        { key: 'acme.mode', label: 'Permission mode', type: 'select', help: 'How Acme acts.', default: 'careful', options: ['careful', 'bold'], place: 'card' },
+        { key: 'acmePath', label: 'Acme path', type: 'path', default: 'acme', place: 'programs' },
+        { key: 'acme.fast', label: 'Fast Acme', type: 'boolean', default: true, place: 'experiments' },
+      ],
+      permissionModes: ['careful', 'bold'],
+      launch: { permissionMode: 'acme.mode', model: 'acme.model' },
+    };
+    const state = new EditorState(parseConfig(config({ sessions: { acme: { mode: 'bold' } } }, { providers: ['acme'], providerLabels: { acme: 'Acme' }, providerSettings: { acme } })));
+    const modes = [{ value: 'careful', label: 'careful' }, { value: 'bold', label: 'bold' }];
+    const [shared, card, ...rest] = pageSections(state, 'sessions');
+
+    expect(rest).toEqual([]);
+    expect(shared!.fields[0]).toMatchObject({ path: 'sessions.provider', placeholder: 'acme', options: [{ value: 'acme', label: 'Acme' }] });
+    expect(card).toEqual({
+      heading: 'Acme',
+      fields: [
+        { path: 'sessions.acme.model', label: 'Model', kind: 'text', help: '', hint: 'Acme’s default' },
+        { path: 'sessions.acme.mode', label: 'Permission mode', kind: 'select', help: 'How Acme acts.', placeholder: 'careful', options: modes },
+      ],
+    });
+    const [experiments, programs] = pageSections(state, 'advanced');
+    expect(experiments!.fields.map((field) => field.path)).toEqual(['sessions.acme.fast', 'web.iframeBrowser']);
+    expect(experiments!.fields[0]).toEqual({ path: 'sessions.acme.fast', label: 'Fast Acme', kind: 'boolean', help: '', fallback: true });
+    expect(programs!.fields.map((field) => field.path)).toEqual(['sessions.acmePath', 'sessions.nodePath', 'sessions.installHooks']);
+    expect(programs!.fields[0]).toEqual({ path: 'sessions.acmePath', label: 'Acme path', kind: 'text', help: '', placeholder: 'acme' });
+
+    const fields = playbookFields(state, EMPTY_PLAYBOOK);
+    expect(fields.find((field) => field.path === 'provider')?.options).toEqual([{ value: '', label: 'From Sessions: Acme' }, { value: 'acme', label: 'Acme' }]);
+    expect(fields.find((field) => field.path === 'permissionMode')).toMatchObject({ help: 'How Acme acts.', options: [{ value: '', label: 'From Sessions: bold' }, ...modes] });
+    expect(fields.find((field) => field.path === 'model')?.hint).toBe('From Sessions: Acme’s default');
+    // A playbook of an agent the hub does not offer has no modes to choose, and no default of another agent's.
+    const other = playbookFields(state, { ...EMPTY_PLAYBOOK, provider: 'gone' });
+    expect(other.find((field) => field.path === 'permissionMode')?.options).toEqual([{ value: '', label: 'From Sessions: ' }]);
+    expect(other.find((field) => field.path === 'model')?.hint).toBe('From Sessions: gone’s default');
+  });
+
   it('uses a plugin’s declared label and typed fields, skipping malformed descriptions', () => {
     const state = new EditorState(parseConfig(config({ sources: { helpdesk: { kind: 'forum' } } }, {
       sourceLabels: { forum: 'Community' },

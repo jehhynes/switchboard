@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHECK_DELAY_MS, settings } from '../src/settings.js';
 import { getAt } from '../src/settingsModel.js';
+import { providerSettings } from './providerSettings.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
 
 const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
   settings: { path: 'C:/home/.switchboard/settings.json', version: 'v1', value, error: null },
-  permissionModes: ['default', 'auto', 'plan', 'bypassPermissions'],
-  codexPermissionModes: ['default', 'bypassPermissions'],
+  providerSettings: providerSettings({ claude: ['default', 'auto', 'plan', 'bypassPermissions'], codex: ['default', 'bypassPermissions'] }),
   providers: ['claude', 'codex'],
   providerLabels: { claude: 'Claude', codex: 'Codex' },
   templateVariables: ['ticket.title'],

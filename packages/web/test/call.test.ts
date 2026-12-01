@@ -54,8 +54,15 @@ describe('the typed client', () => {
   });
 
   it("reads Settings' configuration leniently, as the editor did before", async () => {
-    const answer = await call(posting({ status: 200, body: { settings: { path: 'C:/c/settings.json', version: 'v1', value: { sessions: {} }, error: null }, providers: ['claude', 7], configDir: 'C:/c' } }).post, SETTINGS_READ, {});
+    const model = { key: 'model', label: 'Model', type: 'text', default: '', place: 'card' };
+    const providerSettings = { acme: { fields: [model, { key: 'x', label: 'X', type: 'map', default: '', place: 'card' }, { key: 'y', label: 'Y', type: 'text', place: 'card' }], permissionModes: ['auto', 3], launch: { model: 'model' } }, other: 'none' };
+    const answer = await call(posting({ status: 200, body: { settings: { path: 'C:/c/settings.json', version: 'v1', value: { sessions: {} }, error: null }, providers: ['claude', 7], providerSettings, configDir: 'C:/c' } }).post, SETTINGS_READ, {});
 
-    expect(answer).toMatchObject({ value: { settings: { path: 'C:/c/settings.json', version: 'v1', value: { sessions: {} }, error: null }, providers: ['claude', ''], permissionModes: [], inUse: {}, configDir: 'C:/c' } });
+    expect(answer).toMatchObject({ value: { settings: { path: 'C:/c/settings.json', version: 'v1', value: { sessions: {} }, error: null }, providers: ['claude', ''], inUse: {}, configDir: 'C:/c' } });
+    // A provider field the editor cannot draw, or without a default, is left out.
+    expect((answer as { value: { providerSettings: unknown } }).value.providerSettings).toEqual({
+      acme: { fields: [model], permissionModes: ['auto', ''], launch: { permissionMode: '', model: 'model' } },
+      other: { fields: [], permissionModes: [], launch: { permissionMode: '', model: '' } },
+    });
   });
 });

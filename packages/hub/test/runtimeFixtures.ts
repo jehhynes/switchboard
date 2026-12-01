@@ -18,7 +18,7 @@ import type { Git } from '../src/git.js';
 import type { HolderConnection } from '../src/holder.js';
 import { ConversationService } from '../src/conversation.js';
 import { WindowScopes } from '../src/windows.js';
-import { ATTACH_RESERVATION_MS, INPUT_SETTLE_MS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, repoKeysOf, Runtime, SESSION_ENDED, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../src/runtime.js';
+import { ATTACH_RESERVATION_MS, INPUT_SETTLE_MS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, BUILT_IN_PROVIDERS, repoKeysOf, Runtime, SESSION_ENDED, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../src/runtime.js';
 import type { RuntimeDeps } from '../src/runtime.js';
 import { Activity } from '../src/activity.js';
 import { controlsOf, doneSince } from '../src/rows.js';
@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 export function playbook(name: string, entry: unknown): [string, Playbook] {
-  const parsed = parsePlaybook(name, entry);
+  const parsed = parsePlaybook(name, entry, BUILT_IN_PROVIDERS);
 
   if ('error' in parsed) {
     throw new Error(parsed.error);

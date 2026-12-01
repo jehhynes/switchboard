@@ -5,13 +5,13 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, statSync, watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { claudeProvider, ClaudeRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, HOOKS_REQUIRED, markerPass, pruneMarkers, readRoster, readTranscriptLaunch, readTranscriptLimit } from '@switchboard/claude';
-import { codexProvider, CodexRunner, AppServer, AppServerRunner } from '@switchboard/codex';
+import { CLAUDE, claudeProvider, ClaudeRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, HOOKS_REQUIRED, markerPass, pruneMarkers, readRoster, readTranscriptLaunch, readTranscriptLimit } from '@switchboard/claude';
+import { CODEX, codexProvider, CodexRunner, AppServer, AppServerRunner } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
 import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, Provider, Session, SessionRunner, Source, StartResult, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
 import { CONTINUE_TEXT, givesUp, keptFields, waitsOnLimit } from '@switchboard/core';
-import type { ProviderKind, Registry, ReportReaders, ReportTool } from '@switchboard/core';
-import { activeSession, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, PROVIDERS, recordRefusal, registry, resumesHeld, sessionName, sessionContract, switchboardHome, triageModel } from '@switchboard/core';
+import type { ProviderDeclarations, ProviderKind, Registry, ReportReaders, ReportTool } from '@switchboard/core';
+import { activeSession, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, recordRefusal, registry, resumesHeld, sessionName, sessionContract, switchboardHome, triageModel } from '@switchboard/core';
 import { ignorePaused } from './activity.js';
 import type { Activity } from './activity.js';
 import type { Config } from './config.js';
@@ -86,7 +86,13 @@ export type AttachResult = { port: number; token: string; session: string } | { 
 
 /** A runner per agent, and the Code Mode runner for Claude sessions held in the terminal holder (PRD R93). */
 export type RunnerKey = BuiltInProvider | 'codeMode' | 'codexAppServer';
+/** The built-in providers' declarations, which settings.json is checked against; the runtime registers each by its ID (PRD R22). */
+export const BUILT_IN_PROVIDERS: ProviderDeclarations = [
+  ['claude', CLAUDE],
+  ['codex', CODEX],
+];
 /** The providers with a runner and hooks here, until the runners and hooks move behind the provider registry. */
+const PROVIDERS = ['claude', 'codex'] as const;
 type BuiltInProvider = (typeof PROVIDERS)[number];
 const RUNNER_KEYS: readonly RunnerKey[] = [...PROVIDERS, 'codeMode', 'codexAppServer'];
 /** Each runner's sessions as the hub log names them. */
@@ -246,7 +252,7 @@ export class Runtime {
     const codexPath = () => this.config.settings.sessions.codexPath;
 
     this.codexServer = new AppServer({ codexPath, codexHome: codex.home, env: codex.env, log: deps.log });
-    this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings }));
+    this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null }));
     this.providers.add('codex', codexProvider({ exec: deps.exec, server: this.codexServer, home: codex.home, env: codex.env }));
     this.codexAppServer = new AppServerRunner({
       server: this.codexServer,
@@ -258,7 +264,7 @@ export class Runtime {
       resumeOptions: session => {
         const item = deps.store.work.workItem(session.workItemId);
         const playbook = item?.playbook == null ? null : (this.config.playbooks.get(item.playbook) ?? null);
-        const options = launchOptions(this.config.settings, playbook, session.kind, session.provider);
+        const options = launchOptions(this.config.settings, playbook, session.kind, this.providers.get(session.provider)?.settings);
         return item?.model != null && playbook === null ? { ...options, model: item.model } : options;
       },
       instructionsDelivered: (id, hash, compactionId) => { if (deps.store.sessions.session(id) !== null) deps.store.sessions.updateSession(id, { instructionsHash: hash, instructionsCompactionId: compactionId }); },
@@ -546,7 +552,7 @@ export class Runtime {
     }
 
     const result = this.deps.store.transaction(() =>
-      handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, newUuid: randomUUID, prepare: (provider) => this.providers.get(provider)?.prepare(settings, randomUUID) ?? {}, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) }),
+      handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, newUuid: randomUUID, prepare: (provider) => this.providers.get(provider)?.prepare(settings, randomUUID) ?? {}, providerSettings: (provider) => this.providers.get(provider)?.settings, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) }),
     );
 
     for (const action of result.actions) {
@@ -2315,7 +2321,7 @@ export class Runtime {
 
     const ticket = store.work.ticket(item.ticketId)!;
     const playbook = item.playbook === null ? null : (this.config.playbooks.get(item.playbook) ?? null);
-    const defaults = launchOptions(this.config.settings, playbook, session.kind, session.provider);
+    const defaults = launchOptions(this.config.settings, playbook, session.kind, this.providers.get(session.provider)?.settings);
     // A session that was never held resumes with its contract, which a registered one's start never had, and is followed from its resume on.
     const adopted = session.codeMode !== true ? await this.adoptedLaunch(session, name) : null;
 
@@ -2505,7 +2511,7 @@ export class Runtime {
 
         const stale = nothingNew(action.handled, context.activityAt);
         const text = triageText(context.context, this.deps.now(), action.handled, stale);
-        const model = triageModel(provider, action.model);
+        const model = triageModel(provider, action.model, this.providers.all());
         if (model !== action.model && !this.triageModelWarned.has(`${provider} ${action.model}`)) {
           // Once per hub start: the setting does not change between triages.
           this.triageModelWarned.add(`${provider} ${action.model}`);

@@ -1,0 +1,1250 @@
+[
+  {
+    "name": "empty file",
+    "value": {},
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "provider": "claude",
+          "concurrency": 2,
+          "permissionMode": "auto",
+          "model": "",
+          "claudePath": "claude",
+          "codexPath": "codex",
+          "nodePath": "node",
+          "codex": {
+            "permissionMode": "auto",
+            "model": ""
+          },
+          "installHooks": true,
+          "codeMode": false
+        },
+        "triage": {
+          "model": "",
+          "concurrency": 2,
+          "timeoutSeconds": 180
+        },
+        "sources": {},
+        "schedules": {},
+        "alerts": {
+          "surface": "auto"
+        },
+        "voice": {
+          "briefReplies": false,
+          "needsYouSound": true
+        },
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "remoteHosts": [],
+          "remoteLogins": [],
+          "tailscale": false,
+          "diffLayout": "auto",
+          "diffWrap": "auto",
+          "messageTimes": false
+        }
+      },
+      "settingsError": null,
+      "settingsWarnings": [],
+      "playbooks": [],
+      "playbookErrors": []
+    },
+    "check": []
+  },
+  {
+    "name": "every session setting",
+    "value": {
+      "sessions": {
+        "provider": "codex",
+        "concurrency": 10,
+        "permissionMode": "acceptEdits",
+        "model": "opus",
+        "claudePath": "/opt/claude/bin/claude",
+        "codexPath": "/opt/codex/bin/codex",
+        "nodePath": "C:\\nodejs\\node.exe",
+        "codex": {
+          "permissionMode": "plan",
+          "model": "gpt-6"
+        },
+        "installHooks": false,
+        "codeMode": true
+      },
+      "triage": {
+        "model": "claude-sonnet-5",
+        "concurrency": 1,
+        "timeoutSeconds": 60
+      }
+    },
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "provider": "codex",
+          "concurrency": 10,
+          "permissionMode": "acceptEdits",
+          "model": "opus",
+          "claudePath": "/opt/claude/bin/claude",
+          "codexPath": "/opt/codex/bin/codex",
+          "nodePath": "C:/nodejs/node.exe",
+          "codex": {
+            "permissionMode": "plan",
+            "model": "gpt-6"
+          },
+          "installHooks": false,
+          "codeMode": true
+        },
+        "triage": {
+          "model": "claude-sonnet-5",
+          "concurrency": 1,
+          "timeoutSeconds": 60
+        },
+        "sources": {},
+        "schedules": {},
+        "alerts": {
+          "surface": "auto"
+        },
+        "voice": {
+          "briefReplies": false,
+          "needsYouSound": true
+        },
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "remoteHosts": [],
+          "remoteLogins": [],
+          "tailscale": false,
+          "diffLayout": "auto",
+          "diffWrap": "auto",
+          "messageTimes": false
+        }
+      },
+      "settingsError": null,
+      "settingsWarnings": [],
+      "playbooks": [],
+      "playbookErrors": []
+    },
+    "check": []
+  },
+  {
+    "name": "claude modes",
+    "value": {
+      "sessions": {
+        "permissionMode": "manual"
+      }
+    },
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "provider": "claude",
+          "concurrency": 2,
+          "permissionMode": "manual",
+          "model": "",
+          "claudePath": "claude",
+          "codexPath": "codex",
+          "nodePath": "node",
+          "codex": {
+            "permissionMode": "auto",
+            "model": ""
+          },
+          "installHooks": true,
+          "codeMode": false
+        },
+        "triage": {
+          "model": "",
+          "concurrency": 2,
+          "timeoutSeconds": 180
+        },
+        "sources": {},
+        "schedules": {},
+        "alerts": {
+          "surface": "auto"
+        },
+        "voice": {
+          "briefReplies": false,
+          "needsYouSound": true
+        },
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "remoteHosts": [],
+          "remoteLogins": [],
+          "tailscale": false,
+          "diffLayout": "auto",
+          "diffWrap": "auto",
+          "messageTimes": false
+        }
+      },
+      "settingsError": null,
+      "settingsWarnings": [],
+      "playbooks": [],
+      "playbookErrors": []
+    },
+    "check": []
+  },
+  {
+    "name": "codex modes",
+    "value": {
+      "sessions": {
+        "provider": "codex",
+        "codex": {
+          "permissionMode": "bypassPermissions"
+        }
+      }
+    },
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "provider": "codex",
+          "concurrency": 2,
+          "permissionMode": "auto",
+          "model": "",
+          "claudePath": "claude",
+          "codexPath": "codex",
+          "nodePath": "node",
+          "codex": {
+            "permissionMode": "bypassPermissions",
+            "model": ""
+          },
+          "installHooks": true,
+          "codeMode": false
+        },
+        "triage": {
+          "model": "",
+          "concurrency": 2,
+          "timeoutSeconds": 180
+        },
+        "sources": {},
+        "schedules": {},
+        "alerts": {
+          "surface": "auto"
+        },
+        "voice": {
+          "briefReplies": false,
+          "needsYouSound": true
+        },
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "remoteHosts": [],
+          "remoteLogins": [],
+          "tailscale": false,
+          "diffLayout": "auto",
+          "diffWrap": "auto",
+          "messageTimes": false
+        }
+      },
+      "settingsError": null,
+      "settingsWarnings": [],
+      "playbooks": [],
+      "playbookErrors": []
+    },
+    "check": []
+  },
+  {
+    "name": "every invalid session value",
+    "value": {
+      "sessions": {
+        "provider": "gemini",
+        "concurrency": 11,
+        "dailyLimit": 20,
+        "permissionMode": "yolo",
+        "model": 3,
+        "claudePath": 7,
+        "codexPath": "",
+        "nodePath": "",
+        "codex": {
+          "permissionMode": "manual",
+          "model": 1,
+          "sandbox": "x"
+        },
+        "installHooks": "yes",
+        "codeMode": "on",
+        "other": true
+      }
+    },
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "provider": "claude",
+          "concurrency": 2,
+          "permissionMode": "auto",
+          "model": "",
+          "claudePath": "claude",
+          "codexPath": "codex",
+          "nodePath": "node",
+          "codex": {
+            "permissionMode": "auto",
+            "model": ""
+          },
+          "installHooks": true,
+          "codeMode": false
+        },
+        "triage": {
+          "model": "",
+          "concurrency": 2,
+          "timeoutSeconds": 180
+        },
+        "sources": {},
+        "schedules": {},
+        "alerts": {
+          "surface": "auto"
+        },
+        "voice": {
+          "briefReplies": false,
+          "needsYouSound": true
+        },
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "remoteHosts": [],
+          "remoteLogins": [],
+          "tailscale": false,
+          "diffLayout": "auto",
+          "diffWrap": "auto",
+          "messageTimes": false
+        }
+      },
+      "settingsError": "sessions.dailyLimit is not a setting. sessions.other is not a setting. sessions.codex.sandbox is not a setting. sessions.provider must be one of claude, codex. sessions.concurrency must be a whole number from 1 to 10. sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan. sessions.model must be a string. sessions.claudePath must be a path. sessions.codexPath must be a path. sessions.nodePath must be a path. sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions. sessions.codex.model must be a string. sessions.installHooks must be true or false. sessions.codeMode must be true or false.",
+      "settingsWarnings": [],
+      "playbooks": [],
+      "playbookErrors": []
+    },
+    "check": [
+      "sessions.dailyLimit is not a setting.",
+      "sessions.other is not a setting.",
+      "sessions.codex.sandbox is not a setting.",
+      "sessions.provider must be one of claude, codex.",
+      "sessions.concurrency must be a whole number from 1 to 10.",
+      "sessions.permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
+      "sessions.model must be a string.",
+      "sessions.claudePath must be a path.",
+      "sessions.codexPath must be a path.",
+      "sessions.nodePath must be a path.",
+      "sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+      "sessions.codex.model must be a string.",
+      "sessions.installHooks must be true or false.",
+      "sessions.codeMode must be true or false."
+    ]
+  },
+  {
+    "name": "unknown provider",
+    "value": {
+      "sessions": {
+        "provider": "acme"
+      }
+    },
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "provider": "claude",
+          "concurrency": 2,
+          "permissionMode": "auto",
+          "model": "",
+          "claudePath": "claude",
+          "codexPath": "codex",
+          "nodePath": "node",
+          "codex": {
+            "permissionMode": "auto",
+            "model": ""
+          },
+          "installHooks": true,
+          "codeMode": false
+        },
+        "triage": {
+          "model": "",
+          "concurrency": 2,
+          "timeoutSeconds": 180
+        },
+        "sources": {},
+        "schedules": {},
+        "alerts": {
+          "surface": "auto"
+        },
+        "voice": {
+          "briefReplies": false,
+          "needsYouSound": true
+        },
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "remoteHosts": [],
+          "remoteLogins": [],
+          "tailscale": false,
+          "diffLayout": "auto",
+          "diffWrap": "auto",
+          "messageTimes": false
+        }
+      },
+      "settingsError": "sessions.provider must be one of claude, codex.",
+      "settingsWarnings": [],
+      "playbooks": [],
+      "playbookErrors": []
+    },
+    "check": [
+      "sessions.provider must be one of claude, codex."
+    ]
+  },
+  {
+    "name": "codex not an object",
+    "value": {
+      "sessions": {
+        "codex": "on"
+      }
+    },
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "provider": "claude",
+          "concurrency": 2,
+          "permissionMode": "auto",
+          "model": "",
+          "claudePath": "claude",
+          "codexPath": "codex",
+          "nodePath": "node",
+          "codex": {
+            "permissionMode": "auto",
+            "model": ""
+          },
+          "installHooks": true,
+          "codeMode": false
+        },
+        "triage": {
+          "model": "",
+          "concurrency": 2,
+          "timeoutSeconds": 180
+        },
+        "sources": {},
+        "schedules": {},
+        "alerts": {
+          "surface": "auto"
+        },
+        "voice": {
+          "briefReplies": false,
+          "needsYouSound": true
+        },
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "remoteHosts": [],
+          "remoteLogins": [],
+          "tailscale": false,
+          "diffLayout": "auto",
+          "diffWrap": "auto",
+          "messageTimes": false
+        }
+      },
+      "settingsError": "sessions.codex must be an object.",
+      "settingsWarnings": [],
+      "playbooks": [],
+      "playbookErrors": []
+    },
+    "check": [
+      "sessions.codex must be an object."
+    ]
+  },
+  {
+    "name": "codex mode Claude only",
+    "value": {
+      "sessions": {
+        "codex": {
+          "permissionMode": "acceptEdits"
+        }
+      }
+    },
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "provider": "claude",
+          "concurrency": 2,
+          "permissionMode": "auto",
+          "model": "",
+          "claudePath": "claude",
+          "codexPath": "codex",
+          "nodePath": "node",
+          "codex": {
+            "permissionMode": "auto",
+            "model": ""
+          },
+          "installHooks": true,
+          "codeMode": false
+        },
+        "triage": {
+          "model": "",
+          "concurrency": 2,
+          "timeoutSeconds": 180
+        },
+        "sources": {},
+        "schedules": {},
+        "alerts": {
+          "surface": "auto"
+        },
+        "voice": {
+          "briefReplies": false,
+          "needsYouSound": true
+        },
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "remoteHosts": [],
+          "remoteLogins": [],
+          "tailscale": false,
+          "diffLayout": "auto",
+          "diffWrap": "auto",
+          "messageTimes": false
+        }
+      },
+      "settingsError": "sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+      "settingsWarnings": [],
+      "playbooks": [],
+      "playbookErrors": []
+    },
+    "check": [
+      "sessions.codex.permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
+    ]
+  },
+  {
+    "name": "empty program paths",
+    "value": {
+      "sessions": {
+        "claudePath": "",
+        "codexPath": ""
+      }
+    },
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "provider": "claude",
+          "concurrency": 2,
+          "permissionMode": "auto",
+          "model": "",
+          "claudePath": "claude",
+          "codexPath": "codex",
+          "nodePath": "node",
+          "codex": {
+            "permissionMode": "auto",
+            "model": ""
+          },
+          "installHooks": true,
+          "codeMode": false
+        },
+        "triage": {
+          "model": "",
+          "concurrency": 2,
+          "timeoutSeconds": 180
+        },
+        "sources": {},
+        "schedules": {},
+        "alerts": {
+          "surface": "auto"
+        },
+        "voice": {
+          "briefReplies": false,
+          "needsYouSound": true
+        },
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "remoteHosts": [],
+          "remoteLogins": [],
+          "tailscale": false,
+          "diffLayout": "auto",
+          "diffWrap": "auto",
+          "messageTimes": false
+        }
+      },
+      "settingsError": "sessions.claudePath must be a path. sessions.codexPath must be a path.",
+      "settingsWarnings": [],
+      "playbooks": [],
+      "playbookErrors": []
+    },
+    "check": [
+      "sessions.claudePath must be a path.",
+      "sessions.codexPath must be a path."
+    ]
+  },
+  {
+    "name": "code mode not a flag",
+    "value": {
+      "sessions": {
+        "codeMode": "yes"
+      }
+    },
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "provider": "claude",
+          "concurrency": 2,
+          "permissionMode": "auto",
+          "model": "",
+          "claudePath": "claude",
+          "codexPath": "codex",
+          "nodePath": "node",
+          "codex": {
+            "permissionMode": "auto",
+            "model": ""
+          },
+          "installHooks": true,
+          "codeMode": false
+        },
+        "triage": {
+          "model": "",
+          "concurrency": 2,
+          "timeoutSeconds": 180
+        },
+        "sources": {},
+        "schedules": {},
+        "alerts": {
+          "surface": "auto"
+        },
+        "voice": {
+          "briefReplies": false,
+          "needsYouSound": true
+        },
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "remoteHosts": [],
+          "remoteLogins": [],
+          "tailscale": false,
+          "diffLayout": "auto",
+          "diffWrap": "auto",
+          "messageTimes": false
+        }
+      },
+      "settingsError": "sessions.codeMode must be true or false.",
+      "settingsWarnings": [],
+      "playbooks": [],
+      "playbookErrors": []
+    },
+    "check": [
+      "sessions.codeMode must be true or false."
+    ]
+  },
+  {
+    "name": "model not text",
+    "value": {
+      "sessions": {
+        "model": 5,
+        "codex": {
+          "model": false
+        }
+      }
+    },
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "provider": "claude",
+          "concurrency": 2,
+          "permissionMode": "auto",
+          "model": "",
+          "claudePath": "claude",
+          "codexPath": "codex",
+          "nodePath": "node",
+          "codex": {
+            "permissionMode": "auto",
+            "model": ""
+          },
+          "installHooks": true,
+          "codeMode": false
+        },
+        "triage": {
+          "model": "",
+          "concurrency": 2,
+          "timeoutSeconds": 180
+        },
+        "sources": {},
+        "schedules": {},
+        "alerts": {
+          "surface": "auto"
+        },
+        "voice": {
+          "briefReplies": false,
+          "needsYouSound": true
+        },
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "remoteHosts": [],
+          "remoteLogins": [],
+          "tailscale": false,
+          "diffLayout": "auto",
+          "diffWrap": "auto",
+          "messageTimes": false
+        }
+      },
+      "settingsError": "sessions.model must be a string. sessions.codex.model must be a string.",
+      "settingsWarnings": [],
+      "playbooks": [],
+      "playbookErrors": []
+    },
+    "check": [
+      "sessions.model must be a string.",
+      "sessions.codex.model must be a string."
+    ]
+  },
+  {
+    "name": "unknown codex key",
+    "value": {
+      "sessions": {
+        "codex": {
+          "sandbox": "workspace-write"
+        }
+      }
+    },
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "provider": "claude",
+          "concurrency": 2,
+          "permissionMode": "auto",
+          "model": "",
+          "claudePath": "claude",
+          "codexPath": "codex",
+          "nodePath": "node",
+          "codex": {
+            "permissionMode": "auto",
+            "model": ""
+          },
+          "installHooks": true,
+          "codeMode": false
+        },
+        "triage": {
+          "model": "",
+          "concurrency": 2,
+          "timeoutSeconds": 180
+        },
+        "sources": {},
+        "schedules": {},
+        "alerts": {
+          "surface": "auto"
+        },
+        "voice": {
+          "briefReplies": false,
+          "needsYouSound": true
+        },
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "remoteHosts": [],
+          "remoteLogins": [],
+          "tailscale": false,
+          "diffLayout": "auto",
+          "diffWrap": "auto",
+          "messageTimes": false
+        }
+      },
+      "settingsError": "sessions.codex.sandbox is not a setting.",
+      "settingsWarnings": [],
+      "playbooks": [],
+      "playbookErrors": []
+    },
+    "check": [
+      "sessions.codex.sandbox is not a setting."
+    ]
+  },
+  {
+    "name": "retired settings",
+    "value": {
+      "dock": {
+        "x": 1
+      },
+      "sessions": {
+        "provider": "claude"
+      }
+    },
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "provider": "claude",
+          "concurrency": 2,
+          "permissionMode": "auto",
+          "model": "",
+          "claudePath": "claude",
+          "codexPath": "codex",
+          "nodePath": "node",
+          "codex": {
+            "permissionMode": "auto",
+            "model": ""
+          },
+          "installHooks": true,
+          "codeMode": false
+        },
+        "triage": {
+          "model": "",
+          "concurrency": 2,
+          "timeoutSeconds": 180
+        },
+        "sources": {},
+        "schedules": {},
+        "alerts": {
+          "surface": "auto"
+        },
+        "voice": {
+          "briefReplies": false,
+          "needsYouSound": true
+        },
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "remoteHosts": [],
+          "remoteLogins": [],
+          "tailscale": false,
+          "diffLayout": "auto",
+          "diffWrap": "auto",
+          "messageTimes": false
+        }
+      },
+      "settingsError": null,
+      "settingsWarnings": [
+        "dock.x is no longer used and can be removed."
+      ],
+      "playbooks": [],
+      "playbookErrors": []
+    },
+    "check": []
+  },
+  {
+    "name": "playbooks",
+    "value": {
+      "playbooks": {
+        "dev:claude-plan": {
+          "description": "Develop it",
+          "template": "Work on {{ticket.title}}",
+          "provider": "claude",
+          "permissionMode": "plan",
+          "model": "opus"
+        },
+        "dev:claude-manual": {
+          "description": "Develop it",
+          "template": "Work on {{ticket.title}}",
+          "permissionMode": "manual"
+        },
+        "dev:codex-auto": {
+          "description": "Develop it",
+          "template": "Work on {{ticket.title}}",
+          "provider": "codex",
+          "permissionMode": "auto",
+          "model": "gpt-6"
+        },
+        "dev:codex-manual": {
+          "description": "Develop it",
+          "template": "Work on {{ticket.title}}",
+          "provider": "codex",
+          "permissionMode": "manual"
+        },
+        "dev:codex-accept": {
+          "description": "Develop it",
+          "template": "Work on {{ticket.title}}",
+          "provider": "codex",
+          "permissionMode": "acceptEdits"
+        },
+        "dev:unknown-provider": {
+          "description": "Develop it",
+          "template": "Work on {{ticket.title}}",
+          "provider": "gemini"
+        },
+        "dev:unknown-mode": {
+          "description": "Develop it",
+          "template": "Work on {{ticket.title}}",
+          "permissionMode": "yolo"
+        },
+        "dev:provider-number": {
+          "description": "Develop it",
+          "template": "Work on {{ticket.title}}",
+          "provider": 3
+        },
+        "dev:triage-codex-manual": {
+          "description": "Triage",
+          "kind": "triage",
+          "provider": "codex",
+          "permissionMode": "manual",
+          "template": "Choose"
+        },
+        "dev:no-provider": {
+          "description": "Develop it",
+          "template": "Work on {{ticket.title}}"
+        }
+      }
+    },
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "provider": "claude",
+          "concurrency": 2,
+          "permissionMode": "auto",
+          "model": "",
+          "claudePath": "claude",
+          "codexPath": "codex",
+          "nodePath": "node",
+          "codex": {
+            "permissionMode": "auto",
+            "model": ""
+          },
+          "installHooks": true,
+          "codeMode": false
+        },
+        "triage": {
+          "model": "",
+          "concurrency": 2,
+          "timeoutSeconds": 180
+        },
+        "sources": {},
+        "schedules": {},
+        "alerts": {
+          "surface": "auto"
+        },
+        "voice": {
+          "briefReplies": false,
+          "needsYouSound": true
+        },
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "remoteHosts": [],
+          "remoteLogins": [],
+          "tailscale": false,
+          "diffLayout": "auto",
+          "diffWrap": "auto",
+          "messageTimes": false
+        }
+      },
+      "settingsError": null,
+      "settingsWarnings": [],
+      "playbooks": [
+        {
+          "name": "dev:claude-manual",
+          "description": "Develop it",
+          "kind": "task",
+          "autoStart": false,
+          "requiresWorktree": false,
+          "provider": null,
+          "permissionMode": "manual",
+          "model": null,
+          "workdir": "worktree",
+          "reports": [],
+          "approvalSends": false,
+          "rates": false,
+          "returnOf": [],
+          "focus": null,
+          "template": "Work on {{ticket.title}}"
+        },
+        {
+          "name": "dev:claude-plan",
+          "description": "Develop it",
+          "kind": "task",
+          "autoStart": false,
+          "requiresWorktree": false,
+          "provider": "claude",
+          "permissionMode": "plan",
+          "model": "opus",
+          "workdir": "worktree",
+          "reports": [],
+          "approvalSends": false,
+          "rates": false,
+          "returnOf": [],
+          "focus": null,
+          "template": "Work on {{ticket.title}}"
+        },
+        {
+          "name": "dev:codex-auto",
+          "description": "Develop it",
+          "kind": "task",
+          "autoStart": false,
+          "requiresWorktree": false,
+          "provider": "codex",
+          "permissionMode": "auto",
+          "model": "gpt-6",
+          "workdir": "worktree",
+          "reports": [],
+          "approvalSends": false,
+          "rates": false,
+          "returnOf": [],
+          "focus": null,
+          "template": "Work on {{ticket.title}}"
+        },
+        {
+          "name": "dev:no-provider",
+          "description": "Develop it",
+          "kind": "task",
+          "autoStart": false,
+          "requiresWorktree": false,
+          "provider": null,
+          "permissionMode": null,
+          "model": null,
+          "workdir": "worktree",
+          "reports": [],
+          "approvalSends": false,
+          "rates": false,
+          "returnOf": [],
+          "focus": null,
+          "template": "Work on {{ticket.title}}"
+        },
+        {
+          "name": "dev:triage-codex-manual",
+          "description": "Triage",
+          "kind": "triage",
+          "autoStart": false,
+          "requiresWorktree": false,
+          "provider": "codex",
+          "permissionMode": "manual",
+          "model": null,
+          "workdir": "worktree",
+          "reports": [],
+          "approvalSends": false,
+          "rates": false,
+          "returnOf": [],
+          "focus": null,
+          "template": "Choose"
+        }
+      ],
+      "playbookErrors": [
+        {
+          "name": "dev:codex-accept",
+          "error": "A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
+        },
+        {
+          "name": "dev:codex-manual",
+          "error": "A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
+        },
+        {
+          "name": "dev:provider-number",
+          "error": "provider must be a string."
+        },
+        {
+          "name": "dev:unknown-mode",
+          "error": "permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan."
+        },
+        {
+          "name": "dev:unknown-provider",
+          "error": "provider must be one of claude, codex."
+        }
+      ]
+    },
+    "check": [
+      "playbooks.dev:codex-manual: A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+      "playbooks.dev:codex-accept: A Codex playbook's permissionMode must be one of auto, plan, dontAsk, bypassPermissions.",
+      "playbooks.dev:unknown-provider: provider must be one of claude, codex.",
+      "playbooks.dev:unknown-mode: permissionMode must be one of acceptEdits, auto, bypassPermissions, manual, dontAsk, plan.",
+      "playbooks.dev:provider-number: provider must be a string."
+    ]
+  },
+  {
+    "name": "playbooks under codex by default",
+    "value": {
+      "sessions": {
+        "provider": "codex"
+      },
+      "playbooks": {
+        "dev:manual": {
+          "description": "Develop it",
+          "template": "Work on {{ticket.title}}",
+          "permissionMode": "manual"
+        },
+        "dev:plan": {
+          "description": "Develop it",
+          "template": "Work on {{ticket.title}}",
+          "permissionMode": "plan"
+        },
+        "dev:claude-manual": {
+          "description": "Develop it",
+          "template": "Work on {{ticket.title}}",
+          "provider": "claude",
+          "permissionMode": "manual"
+        },
+        "dev:triage-manual": {
+          "description": "Triage",
+          "kind": "triage",
+          "permissionMode": "manual",
+          "template": "Choose"
+        }
+      }
+    },
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "provider": "codex",
+          "concurrency": 2,
+          "permissionMode": "auto",
+          "model": "",
+          "claudePath": "claude",
+          "codexPath": "codex",
+          "nodePath": "node",
+          "codex": {
+            "permissionMode": "auto",
+            "model": ""
+          },
+          "installHooks": true,
+          "codeMode": false
+        },
+        "triage": {
+          "model": "",
+          "concurrency": 2,
+          "timeoutSeconds": 180
+        },
+        "sources": {},
+        "schedules": {},
+        "alerts": {
+          "surface": "auto"
+        },
+        "voice": {
+          "briefReplies": false,
+          "needsYouSound": true
+        },
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "remoteHosts": [],
+          "remoteLogins": [],
+          "tailscale": false,
+          "diffLayout": "auto",
+          "diffWrap": "auto",
+          "messageTimes": false
+        }
+      },
+      "settingsError": null,
+      "settingsWarnings": [],
+      "playbooks": [
+        {
+          "name": "dev:claude-manual",
+          "description": "Develop it",
+          "kind": "task",
+          "autoStart": false,
+          "requiresWorktree": false,
+          "provider": "claude",
+          "permissionMode": "manual",
+          "model": null,
+          "workdir": "worktree",
+          "reports": [],
+          "approvalSends": false,
+          "rates": false,
+          "returnOf": [],
+          "focus": null,
+          "template": "Work on {{ticket.title}}"
+        },
+        {
+          "name": "dev:plan",
+          "description": "Develop it",
+          "kind": "task",
+          "autoStart": false,
+          "requiresWorktree": false,
+          "provider": null,
+          "permissionMode": "plan",
+          "model": null,
+          "workdir": "worktree",
+          "reports": [],
+          "approvalSends": false,
+          "rates": false,
+          "returnOf": [],
+          "focus": null,
+          "template": "Work on {{ticket.title}}"
+        },
+        {
+          "name": "dev:triage-manual",
+          "description": "Triage",
+          "kind": "triage",
+          "autoStart": false,
+          "requiresWorktree": false,
+          "provider": null,
+          "permissionMode": "manual",
+          "model": null,
+          "workdir": "worktree",
+          "reports": [],
+          "approvalSends": false,
+          "rates": false,
+          "returnOf": [],
+          "focus": null,
+          "template": "Choose"
+        }
+      ],
+      "playbookErrors": [
+        {
+          "name": "dev:manual",
+          "error": "sessions.provider runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
+        }
+      ]
+    },
+    "check": [
+      "playbooks.dev:manual: sessions.provider runs this playbook in Codex, whose permissionMode must be one of auto, plan, dontAsk, bypassPermissions."
+    ]
+  },
+  {
+    "name": "invalid sessions with playbooks",
+    "value": {
+      "sessions": {
+        "provider": "gemini"
+      },
+      "playbooks": {
+        "dev:plan": {
+          "description": "Develop it",
+          "template": "Work on {{ticket.title}}",
+          "permissionMode": "plan"
+        }
+      }
+    },
+    "load": {
+      "settings": {
+        "plugins": [],
+        "sessions": {
+          "provider": "claude",
+          "concurrency": 2,
+          "permissionMode": "auto",
+          "model": "",
+          "claudePath": "claude",
+          "codexPath": "codex",
+          "nodePath": "node",
+          "codex": {
+            "permissionMode": "auto",
+            "model": ""
+          },
+          "installHooks": true,
+          "codeMode": false
+        },
+        "triage": {
+          "model": "",
+          "concurrency": 2,
+          "timeoutSeconds": 180
+        },
+        "sources": {},
+        "schedules": {},
+        "alerts": {
+          "surface": "auto"
+        },
+        "voice": {
+          "briefReplies": false,
+          "needsYouSound": true
+        },
+        "web": {
+          "port": 47616,
+          "iframeBrowser": false,
+          "remoteHosts": [],
+          "remoteLogins": [],
+          "tailscale": false,
+          "diffLayout": "auto",
+          "diffWrap": "auto",
+          "messageTimes": false
+        }
+      },
+      "settingsError": "sessions.provider must be one of claude, codex.",
+      "settingsWarnings": [],
+      "playbooks": [],
+      "playbookErrors": []
+    },
+    "check": [
+      "sessions.provider must be one of claude, codex."
+    ]
+  }
+]
