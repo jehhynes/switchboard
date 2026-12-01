@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process';
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { MAX_TREE_PATHS, PageTree, SEARCH_MAX_FILES, SEARCH_MAX_LINES } from '../src/tree.js';
+import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { MAX_TREE_PATHS, PageTree, SEARCH_MAX_FILES, SEARCH_MAX_LINES, SEARCH_TIMEOUT_MS } from '../src/tree.js';
 import type { PageTreeDeps, SearchView, TreeView } from '../src/tree.js';
 import { readDiskFile } from '../src/changes.js';
 import { nodeGit } from '../src/git.js';
@@ -28,6 +29,16 @@ function repo() {
   made.write('secret.log', 'alpha in an ignored file\n');
   made.write('new/untracked.ts', 'alpha untracked\n');
   return made;
+}
+
+/** Whether a process with this ID is running. */
+function running(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const search = (tree: PageTree, q: string, more: Record<string, string> = {}, gen = 1) => tree.search('p', new URLSearchParams({ q, gen: String(gen), ...more }));
@@ -136,6 +147,14 @@ describe('PageTree.tree, ignored entries', gitTimeout, () => {
     expect(((await tree.tree('p', '.wip/links')).body as TreeView).ignored).toEqual([]);
     expect((await tree.tree('other', '.wip')).status).toBe(403);
   });
+
+  it("refuses a folder read for a conversation that changed meanwhile, instead of answering for the old worktree's folders", async () => {
+    const made = ignoring();
+    // dist is not shown, so the old scope's answer would be 404.
+    const { tree, move } = page(made.root, { folders: async () => (await Promise.resolve(), move({ scopeGen: 2 }), ['.wip']) });
+
+    expect(await tree.tree('p', 'dist')).toMatchObject({ status: 409, body: { error: "The window's conversation changed." } });
+  });
 });
 
 describe('readDiskFile, ignored files', gitTimeout, () => {
@@ -215,7 +234,7 @@ describe('PageTree.search', gitTimeout, () => {
     const children: ChildProcess[] = [];
     const spawnGit = vi.fn((command: string, args: string[], options: SpawnOptions) => {
       // The first search waits on a git that never answers until it is stopped.
-      const child = children.length === 0 ? spawn('sleep', ['30'], options) : spawn(command, args, options);
+      const child = children.length === 0 ? spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'], options) : spawn(command, args, options);
 
       children.push(child);
       return child;
@@ -237,6 +256,44 @@ describe('PageTree.search', gitTimeout, () => {
     expect(children[0]!.killed).toBe(true);
     expect((await newer).status).toBe(200);
     expect(((await newer).body as SearchView).gen).toBe(6);
+  });
+
+  it(`answers at its ${SEARCH_TIMEOUT_MS} ms limit when a process git started holds the output open after git exits`, async () => {
+    const made = repo();
+    // Stands in for git: starts a process that inherits its output pipes, detached so it outlives git on Windows too, prints its ID and exits.
+    const holder = "const held = require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'inherit', detached: true }); process.stderr.write(String(held.pid), () => process.exit(0));";
+    let exited: Promise<unknown> = Promise.resolve();
+    let pid = 0;
+    const { tree } = page(made.root, {
+      spawnGit: (_command, _args, options) => {
+        const child = spawn(process.execPath, ['-e', holder], options);
+
+        exited = once(child, 'exit');
+        child.stderr!.once('data', (chunk: Buffer) => (pid = Number(chunk.toString('utf8'))));
+        return child;
+      },
+    });
+
+    // Runs on a timeout too, so the held process never outlives the test.
+    onTestFinished(async () => {
+      vi.useRealTimers();
+
+      if (pid > 0) {
+        process.kill(pid);
+
+        while (running(pid)) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+      }
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const reply = search(tree, 'alpha');
+
+    await exited;
+    expect(pid).toBeGreaterThan(0);
+    vi.advanceTimersByTime(SEARCH_TIMEOUT_MS);
+    expect(await reply).toMatchObject({ status: 200, body: { files: [], more: true } });
   });
 
   it('refuses a search for a conversation that changed while git read, and another page', async () => {

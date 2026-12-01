@@ -159,24 +159,31 @@ export class PageTree {
     const git = this.deps.git ?? nodeGit;
     const folders = await this.#folders(scope);
     const real = shownIgnored(folders, `${dir}/`) ? await entryInside(scope.cwd!, dir, 'folder') : null;
-    if (real === null || !(await ignoredByGit(scope.cwd!, `${dir}/`, git))) {
-      return { status: 404, body: { error: `${dir} is not an ignored folder Explore shows in this worktree.` } };
-    }
+    const found = real !== null && (await ignoredByGit(scope.cwd!, `${dir}/`, git));
+    let entries: string[] | Error = [];
 
-    let entries: string[];
-
-    try {
-      entries = (await readdir(real, { withFileTypes: true }))
-        .filter((entry) => (entry.isFile() || entry.isDirectory()) && !HIDDEN_NAMES.has(entry.name.toLowerCase()))
-        .map((entry) => `${dir}/${entry.name}${entry.isDirectory() ? '/' : ''}`)
-        .filter((entry) => shownIgnored(folders, entry))
-        .sort();
-    } catch (error) {
-      return { status: 409, body: { error: `Could not read ${dir}: ${(error as Error).message}` } };
+    if (found) {
+      try {
+        entries = (await readdir(real, { withFileTypes: true }))
+          .filter((entry) => (entry.isFile() || entry.isDirectory()) && !HIDDEN_NAMES.has(entry.name.toLowerCase()))
+          .map((entry) => `${dir}/${entry.name}${entry.isDirectory() ? '/' : ''}`)
+          .filter((entry) => shownIgnored(folders, entry))
+          .sort();
+      } catch (error) {
+        entries = error as Error;
+      }
     }
 
     if (!same(this.deps, key, scope)) {
       return { status: 409, body: { error: "The window's conversation changed." } };
+    }
+
+    if (!found) {
+      return { status: 404, body: { error: `${dir} is not an ignored folder Explore shows in this worktree.` } };
+    }
+
+    if (entries instanceof Error) {
+      return { status: 409, body: { error: `Could not read ${dir}: ${entries.message}` } };
     }
 
     const body = { scopeGen: scope.scopeGen, dir, paths: [], ignored: entries.slice(0, MAX_TREE_PATHS), more: entries.length > MAX_TREE_PATHS };
@@ -228,10 +235,22 @@ export class PageTree {
       let stderr = '';
       let more = false;
       let stopped = false;
+      let settled = false;
+      const settle = (value: { files: SearchFile[]; more: boolean; error?: string; stopped?: true }) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(value);
+        }
+      };
+      // A stopped search answers at once, as nodeGit does, without waiting for a process git started to release the output.
       const stop = (why: 'limit' | 'stopped') => {
         more ||= why === 'limit';
         stopped ||= why === 'stopped';
+        settle(stopped ? { files, more, stopped: true } : { files, more });
         child.kill();
+        child.stdout?.destroy();
+        child.stderr?.destroy();
       };
       const timer = setTimeout(() => stop('limit'), SEARCH_TIMEOUT_MS);
 
@@ -287,15 +306,13 @@ export class PageTree {
         }
       });
       child.stderr!.on('data', (chunk: Buffer) => (stderr = (stderr + chunk.toString('utf8')).slice(0, 2000)));
-      child.on('error', (error) => resolve({ files, more, error: error.message }));
+      child.on('error', (error) => settle({ files, more, error: error.message }));
       child.on('close', (code) => {
-        clearTimeout(timer);
-
         if (!more && !stopped && rest !== '') {
           take(rest);
         }
 
-        resolve(stopped ? { files, more, stopped: true } : code === 0 || code === 1 || more ? { files, more } : { files, more, error: stderr.trim() || `git grep exited with code ${String(code)}.` });
+        settle(stopped ? { files, more, stopped: true } : code === 0 || code === 1 || more ? { files, more } : { files, more, error: stderr.trim() || `git grep exited with code ${String(code)}.` });
       });
     });
 
