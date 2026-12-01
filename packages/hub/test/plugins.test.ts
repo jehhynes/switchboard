@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BUILT_IN_PLUGINS, PluginRegistry, pluginError } from '../src/plugins.js';
+import { BUILT_IN_PLUGINS, PluginRegistry, sourcePlugin } from '../src/plugins.js';
 import { tempHome } from './helpers.js';
 
 let temp: ReturnType<typeof tempHome>;
@@ -89,7 +89,14 @@ describe('PluginRegistry', () => {
   });
 });
 
-describe('pluginError', () => {
+/** Why `value` is not a source plugin, or null. */
+function pluginError(value: unknown): string | null {
+  const parsed = sourcePlugin.parse(value);
+
+  return 'error' in parsed ? parsed.error : null;
+}
+
+describe('sourcePlugin', () => {
   it('accepts filled path icons and rejects malformed icon metadata', () => {
     const check = (icon: unknown) => pluginError({ kind: 'forum', label: 'Forum', icon, optionsError: () => null, create: () => null });
     const icon = { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' };

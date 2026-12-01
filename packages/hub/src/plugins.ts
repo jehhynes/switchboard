@@ -1,7 +1,8 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { SourcePlugin } from '@switchboard/core';
+import { registry } from '@switchboard/core';
+import type { Result, Schema, SourcePlugin } from '@switchboard/core';
 import { githubPlugin } from '@switchboard/github';
 import { zohoPlugin } from '@switchboard/zoho';
 
@@ -12,31 +13,33 @@ const KIND = /^[a-z0-9][a-z0-9-]*$/;
 
 export type Loaded = { plugin: SourcePlugin } | { error: string };
 
-/** Why a module's default export is not a source plugin, or null. */
-export function pluginError(value: unknown): string | null {
+/** A module's default export as a source plugin. */
+export const sourcePlugin: Schema<SourcePlugin> = { parse: parsePlugin };
+
+function parsePlugin(value: unknown): Result<SourcePlugin> {
   const plugin = value as Partial<SourcePlugin> | null;
 
   if (typeof plugin !== 'object' || plugin === null) {
-    return 'its default export is not a source plugin.';
+    return { error: 'its default export is not a source plugin.' };
   }
 
   if (typeof plugin.kind !== 'string' || !KIND.test(plugin.kind)) {
-    return 'its kind must be lowercase letters, digits and hyphens.';
+    return { error: 'its kind must be lowercase letters, digits and hyphens.' };
   }
 
   if (typeof plugin.label !== 'string' || plugin.label === '' || typeof plugin.optionsError !== 'function' || typeof plugin.create !== 'function') {
-    return 'it needs a label, optionsError and create.';
+    return { error: 'it needs a label, optionsError and create.' };
   }
 
   if (plugin.icon !== undefined && !isIcon(plugin.icon)) {
-    return 'its icon needs a numeric viewBox with positive dimensions, a path, and optional hex color, width from 1 to 64 and fillRule of nonzero or evenodd.';
+    return { error: 'its icon needs a numeric viewBox with positive dimensions, a path, and optional hex color, width from 1 to 64 and fillRule of nonzero or evenodd.' };
   }
 
   if (plugin.fields !== undefined && (!Array.isArray(plugin.fields) || !plugin.fields.every(isField))) {
-    return 'its fields must each have a key, a label, a type of text, integer, boolean or list, and optional string help and placeholder and boolean advanced.';
+    return { error: 'its fields must each have a key, a label, a type of text, integer, boolean or list, and optional string help and placeholder and boolean advanced.' };
   }
 
-  return null;
+  return { value: plugin as SourcePlugin };
 }
 
 function isIcon(value: unknown): boolean {
@@ -77,20 +80,23 @@ export interface PluginSet {
 }
 
 export function pluginSet(loaded: ReadonlyArray<[string, Loaded]> = []): PluginSet {
-  const plugins = new Map<string, SourcePlugin>(BUILT_IN_PLUGINS.map((plugin) => [plugin.kind, plugin]));
+  const plugins = registry<SourcePlugin>();
   const errors: string[] = [];
+  for (const plugin of BUILT_IN_PLUGINS) {
+    plugins.add(plugin.kind, plugin);
+  }
 
   for (const [path, entry] of loaded) {
     if ('error' in entry) {
       errors.push(`plugins: ${path}: ${entry.error}`);
-    } else if (plugins.has(entry.plugin.kind)) {
+    } else if (plugins.get(entry.plugin.kind) !== undefined) {
       errors.push(`plugins: ${path}: another plugin has kind ${entry.plugin.kind}.`);
     } else {
-      plugins.set(entry.plugin.kind, entry.plugin);
+      plugins.add(entry.plugin.kind, entry.plugin);
     }
   }
 
-  return { get: (kind) => plugins.get(kind), all: () => [...plugins.values()], errors };
+  return { get: (kind) => plugins.get(kind), all: () => plugins.all().map(([, plugin]) => plugin), errors };
 }
 
 /**
@@ -132,9 +138,9 @@ export class PluginRegistry {
 
     try {
       const module = (await this.importModule(pathToFileURL(file).href)) as { default?: unknown };
-      const error = pluginError(module.default);
+      const parsed = sourcePlugin.parse(module.default);
 
-      return error === null ? { plugin: module.default as SourcePlugin } : { error };
+      return 'error' in parsed ? parsed : { plugin: parsed.value };
     } catch (error) {
       return { error: `it could not be loaded: ${(error as Error).message}` };
     }
