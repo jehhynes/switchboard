@@ -2,17 +2,19 @@ import type { Session, Ticket, Triage } from '@switchboard/core';
 import { describe, expect, it } from 'vitest';
 import { cardsOf } from '../src/cards.js';
 import type { PoolView, Snapshot, WorkItemView } from '../src/runtime.js';
+import type { ShownSession } from '../src/snapshot.js';
+import { session as shown } from './views.js';
 import { PROVIDER_LABELS, PROVIDERS } from './helpers.js';
 
 function ticket(id: number, source: string, url: string, snoozed = false): Ticket {
   return { id, source, sourceKey: String(id), ref: `#${id}`, repo: '', sourceId: null, title: `t${id}`, url, assigned: true, pool: false, snoozed, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '', adhocKey: null, blockers: [] };
 }
 
-function session(state: Session['state']): Session {
-  return { id: 's', workItemId: 0, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: '', state, stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], external: false };
+function session(state: Session['state']): ShownSession {
+  return shown({ id: 's', workItemId: 0, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: '', state, stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [], retiredIds: [], external: false });
 }
 
-function item(id: number, owner: Ticket, status: WorkItemView['status'], playbook: string | null, sessions: Session[] = []): WorkItemView {
+function item(id: number, owner: Ticket, status: WorkItemView['status'], playbook: string | null, sessions: ShownSession[] = []): WorkItemView {
   return {
     id, ticketId: owner.id, playbook, status, taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null,
     approvalPrompt: null, approvalSummary: null, approvalReport: null, approvalHeld: false, createdAt: 0, statusAt: 0, runStartedAt: null, readyAt: status === 'awaiting-approval' || status === 'finished' ? 0 : null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null,

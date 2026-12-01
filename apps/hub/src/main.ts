@@ -4,7 +4,7 @@ import { answers, hubBundlePath, hubLogPath, lockAddress, logLine, reportTools, 
 import type { LogLevel } from '@switchboard/core';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { ATTACH_TIMEOUT_MS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createHubApp, dropColourOverrides, logWriter, findHub, gitBashRoot, handledBody, holdSupervisorLock, HubSupervisor, isSnapshotWorker, pendingHandover, postToHub, readStopped, recordedHubPid, registerTitle, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, serveHub, START_FLAGS, START_WAIT_MS, startDetached, stopHub, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody } from '@switchboard/hub';
+import { ATTACH_TIMEOUT_MS, BUILT_IN_PROVIDERS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createHubApp, dropColourOverrides, logWriter, findHub, gitBashRoot, handledBody, holdSupervisorLock, HubSupervisor, isSnapshotWorker, pendingHandover, postToHub, readStopped, recordedHubPid, registerTitle, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, serveHub, START_FLAGS, START_WAIT_MS, startDetached, stopHub, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody } from '@switchboard/hub';
 
 declare const __SWITCHBOARD_VERSION__: string | undefined;
 
@@ -807,7 +807,7 @@ dropColourOverrides(process.env);
 
 // The hub runs its own bundle again as its snapshot worker (architecture.md § Hub lifecycle).
 if (isSnapshotWorker()) {
-  runSnapshotWorker();
+  runSnapshotWorker(BUILT_IN_PROVIDERS);
 } else {
   void main(process.argv.slice(2))
     .then((code) => {

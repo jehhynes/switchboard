@@ -1,6 +1,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import type { MessagePort } from 'node:worker_threads';
 import { Store } from '@switchboard/core';
+import type { ProviderDeclarations } from '@switchboard/core';
 import { dockView } from './dock.js';
 import { buildSnapshot } from './snapshot.js';
 import type { SnapshotInputs } from './snapshot.js';
@@ -22,8 +23,8 @@ export interface SnapshotRequest {
 /** The snapshot and the list view (`dockView`) as JSON, which the main thread parses once, or why the build failed. */
 export type SnapshotReply = { id: number; snapshot: string; dock: string } | { id: number; error: string };
 
-/** Answers each request on the port with a snapshot built from a read-only store and the inputs it carries. */
-export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, data: SnapshotWorkerData): void {
+/** Answers each request on the port with a snapshot built from a read-only store and the inputs it carries, its sessions shown by `providers`. */
+export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, data: SnapshotWorkerData, providers: ProviderDeclarations): void {
   let store: Store | null = null;
 
   port.on('message', (request: SnapshotRequest) => {
@@ -32,7 +33,7 @@ export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, da
 
       const reader = store;
       // One read transaction, so a commit on the main thread between two queries cannot mix two states.
-      const snapshot = reader.readTransaction(() => buildSnapshot(reader, request.inputs));
+      const snapshot = reader.readTransaction(() => buildSnapshot(reader, request.inputs, providers));
 
       port.postMessage({ id: request.id, snapshot: JSON.stringify(snapshot), dock: JSON.stringify(dockView(snapshot, request.inputs.now, data.windows)) } satisfies SnapshotReply);
     } catch (error) {
@@ -46,7 +47,7 @@ export function isSnapshotWorker(): boolean {
   return parentPort !== null && (workerData as Partial<SnapshotWorkerData> | null)?.kind === 'snapshot';
 }
 
-/** The snapshot worker's entry. */
-export function runSnapshotWorker(): void {
-  serveSnapshots(parentPort!, workerData as SnapshotWorkerData);
+/** The snapshot worker's entry, with the providers the hub registers. */
+export function runSnapshotWorker(providers: ProviderDeclarations): void {
+  serveSnapshots(parentPort!, workerData as SnapshotWorkerData, providers);
 }

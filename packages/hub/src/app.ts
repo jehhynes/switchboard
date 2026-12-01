@@ -379,11 +379,11 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) },
     windows,
   });
-  const doneSearch = new DoneSearch();
+  const doneSearch = new DoneSearch(runtime.providers.all());
   const builder = new SnapshotBuilder({
     inputs: () => runtime.snapshotInputs(),
     inThread: (inputs) => {
-      const snapshot = buildSnapshot(store, inputs);
+      const snapshot = buildSnapshot(store, inputs, runtime.providers.all());
 
       return { snapshot, dock: dockView(snapshot, inputs.now, windows) };
     },

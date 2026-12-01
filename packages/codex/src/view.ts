@@ -1,0 +1,25 @@
+import type { Session, SessionView } from '@switchboard/core';
+
+/**
+ * A Codex session as the hub shows it: a thread of the hub's app-server (PRD R107), whose terminal is Codex's terminal app on the thread once it
+ * has one, or a `codex exec` run an earlier hub started, which only `codex resume` reopens.
+ */
+export function codexView(session: Session): SessionView {
+  const appServer = session.execution === 'app-server';
+  const thread = appServer && session.nativeSessionId !== null;
+
+  return {
+    // A Codex session's short ID is its whole thread ID, so the page shows its last 8 characters.
+    displayId: session.shortId === null ? null : session.shortId.slice(-8),
+    held: appServer,
+    terminal: thread ? 'native' : null,
+    terminalFields: thread ? { execution: 'app-server' } : {},
+    resumeArgs: session.nativeSessionId === null ? null : ['resume', session.nativeSessionId],
+    messageResumes: thread,
+    stopsWhileActive: thread,
+    needsHooks: false,
+    mode: null,
+    noMessages: appServer ? null : 'This session ran as a codex exec run, which Switchboard no longer runs; Open in terminal resumes it with codex resume.',
+    noConsole: thread ? null : appServer ? 'This Codex session has no thread yet, so it has no console.' : 'This session is not a background session, so it has no console here.',
+  };
+}

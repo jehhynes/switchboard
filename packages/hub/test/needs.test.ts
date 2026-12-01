@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { needsMessage, needsReason, newlyNeeding } from '../src/needs.js';
 import type { Snapshot, WorkItemView } from '../src/snapshot.js';
 import { PROVIDER_LABELS, PROVIDERS } from './helpers.js';
+import { session as shown } from './views.js';
 
 const NOW = Date.UTC(2026, 9, 7, 12);
 
 type Session = WorkItemView['sessions'][number];
 
 function session(patch: Partial<Session> = {}): Session {
-  return {
+  return shown({
     id: 's1',
     workItemId: 1,
     kind: 'task',
@@ -26,7 +27,7 @@ function session(patch: Partial<Session> = {}): Session {
     released: false, releasing: false, question: null, retiredIds: [], external: false,
     reports: ['stage', 'done', 'link'],
     ...patch,
-  };
+  });
 }
 
 function item(id: number, status: WorkItemView['status'], patch: Partial<WorkItemView> = {}, snoozed = false): WorkItemView {

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { dockView } from '../src/dock.js';
+import { BUILT_IN_PROVIDERS } from '../src/runtime.js';
 import { buildSnapshot } from '../src/snapshot.js';
 import { SnapshotBuilder } from '../src/snapshotBuilder.js';
 import type { Built } from '../src/snapshotBuilder.js';
@@ -27,11 +28,11 @@ describe('buildSnapshot', () => {
     const codex = { ...inputs(), settings: { ...inputs().settings, sessions: { ...inputs().settings.sessions, provider: 'codex' } } };
 
     try {
-      expect(buildSnapshot(store, inputs()).providers.map((one) => one.id)).toEqual(['claude', 'codex']);
-      expect(buildSnapshot(store, codex).workItems[0]).toMatchObject({ latestProvider: 'codex', providerLabels: { claude: 'Claude', codex: 'Codex' } });
+      expect(buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS).providers.map((one) => one.id)).toEqual(['claude', 'codex']);
+      expect(buildSnapshot(store, codex, BUILT_IN_PROVIDERS).workItems[0]).toMatchObject({ latestProvider: 'codex', providerLabels: { claude: 'Claude', codex: 'Codex' } });
 
       store.insertSession({ id: 's1', workItemId: 1, kind: 'task', provider: 'claude', cwd: '', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: false, releasing: false, question: null, reports: [], retiredIds: [], external: false, nativeSessionId: null, shortId: null });
-      expect(buildSnapshot(store, codex).workItems[0]!.latestProvider).toBe('claude');
+      expect(buildSnapshot(store, codex, BUILT_IN_PROVIDERS).workItems[0]!.latestProvider).toBe('claude');
     } finally {
       store.close();
     }
@@ -45,7 +46,7 @@ describe('SnapshotBuilder', () => {
     let reads = 0;
     const builder = new SnapshotBuilder({
       inputs: () => (reads++, inputs()),
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given), dock: dockView(buildSnapshot(store, given), given.now, 'C:/w') }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), dock: dockView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
       onBuilt: (one) => {
         built.push(one);
 
@@ -77,7 +78,7 @@ describe('SnapshotBuilder', () => {
     const logs: string[] = [];
     const builder = new SnapshotBuilder({
       inputs,
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given), dock: dockView(buildSnapshot(store, given), given.now, 'C:/w') }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), dock: dockView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
       onBuilt: (one) => built.push(one),
       worker: { script: join(dir, 'missing.js'), data: { kind: 'snapshot', db: join(dir, 'missing.db'), windows: 'C:/w' } },
       now: Date.now,
@@ -103,7 +104,7 @@ describe('SnapshotBuilder', () => {
 
     const builder = new SnapshotBuilder({
       inputs,
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given), dock: dockView(buildSnapshot(store, given), given.now, 'C:/w') }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), dock: dockView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
       onBuilt: (one) => built.push(one),
       worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
       now: Date.now,
@@ -135,7 +136,7 @@ describe('SnapshotBuilder', () => {
 
     const builder = new SnapshotBuilder({
       inputs: () => (reads++, inputs()),
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given), dock: dockView(buildSnapshot(store, given), given.now, 'C:/w') }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), dock: dockView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
       onBuilt: (one) => built.push(one),
       worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
       now: Date.now,
@@ -181,7 +182,7 @@ describe('SnapshotBuilder', () => {
 
     const builder = new SnapshotBuilder({
       inputs: () => (reads++, { ...inputs(), fail } as ReturnType<typeof inputs>),
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given), dock: dockView(buildSnapshot(store, given), given.now, 'C:/w') }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), dock: dockView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
       onBuilt: (one) => built.push(one),
       worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
       now: Date.now,

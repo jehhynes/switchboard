@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { dockView } from '../src/dock.js';
+import { BUILT_IN_PROVIDERS } from '../src/runtime.js';
 import { buildSnapshot } from '../src/snapshot.js';
 import { SnapshotBuilder } from '../src/snapshotBuilder.js';
 import type { Built } from '../src/snapshotBuilder.js';
@@ -41,8 +42,8 @@ describe('SnapshotBuilder', () => {
     expect(builder.inThread).toBe(false);
     builder.schedule();
     await until(() => built.length === 1);
-    expect(built[0]!.snapshot).toEqual(JSON.parse(JSON.stringify(buildSnapshot(store, inputs()))));
-    expect(built[0]!.dock).toEqual(JSON.parse(JSON.stringify(dockView(buildSnapshot(store, inputs()), T0, 'C:/w'))));
+    expect(built[0]!.snapshot).toEqual(JSON.parse(JSON.stringify(buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS))));
+    expect(built[0]!.dock).toEqual(JSON.parse(JSON.stringify(dockView(buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS), T0, 'C:/w'))));
     // What the worker read, as the store holds it.
     expect(built[0]!.snapshot.workItems.map((item) => [item.id, item.ticket.title, item.status])).toEqual([[1, 'Built in a worker', 'running']]);
     expect(built[0]!.dock.groups.flatMap((group) => group.rows).map((row) => [row.key, row.title])).toEqual([['item:1', 'Built in a worker']]);
@@ -56,7 +57,7 @@ describe('SnapshotBuilder', () => {
     const logs: string[] = [];
     const builder = new SnapshotBuilder({
       inputs,
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given), dock: dockView(buildSnapshot(store, given), given.now, 'C:/w') }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), dock: dockView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
       onBuilt: () => undefined,
       worker: { script: WORKER, data: { kind: 'snapshot', db: join(dir, 'absent', 'x.db'), windows: 'C:/w' } },
       now: Date.now,

@@ -471,6 +471,16 @@ describe('dockView', () => {
     expect(shown.returned).toBe(3);
   });
 
+  /**
+   * An ended session its provider reopens with its CLI's own resume, not in the terminal holder: as the fixture recorded an ended Claude session,
+   * before an ended Claude session resumed there.
+   */
+  const cliResumed = (patch: Partial<WorkItemView['sessions'][number]>) => {
+    const shown = session(patch);
+
+    return session({ ...patch, view: { ...shown.view, held: false, terminal: null, terminalFields: {} } });
+  };
+
   it("matches the recorded dockView output the page's rows are built from", () => {
     const fixture = new URL('./fixtures/dock-view.json', import.meta.url);
     const recorded = JSON.parse(readFileSync(fixture, 'utf8')) as unknown;
@@ -481,7 +491,7 @@ describe('dockView', () => {
             status: 'finished',
             readyAt: NOW - 3 * 3_600_000,
             worktree,
-            sessions: [session({ state: 'ended', cwd: worktree.path })],
+            sessions: [cliResumed({ state: 'ended', cwd: worktree.path })],
             links: [
               { id: 1, ticketId: 7, label: 'Pull request', target: 'https://github.com/o/r/pull/19002', reportedAt: NOW, mentioned: false },
               { id: 2, ticketId: 7, label: 'Issue #20087', target: 'https://github.com/o/r/issues/20087', reportedAt: NOW, mentioned: true },
@@ -496,7 +506,7 @@ describe('dockView', () => {
             approvalSummary: 'post the reply',
             approvalReport: 'D:/drafts/reply.md',
             pastes: [{ id: 1, workItemId: 10, label: 'Customer reply', file: 'D:/drafts/reply.md', reportedAt: NOW }],
-            sessions: [session({ state: 'ended', cwd: 'D:/git/support' })],
+            sessions: [cliResumed({ state: 'ended', cwd: 'D:/git/support' })],
           }),
           item(13, { status: 'running', readyAt: NOW - 5 * 3_600_000, orderAt: NOW - 6 * 3_600_000, state: workState('posting', NOW - 60_000), sessions: [session({ cwd: 'D:/git/widgets', codeMode: true })] }),
           item(14, { status: 'failed', error: 'Setup ended without a worktree.', statusAt: NOW - 600_000 }),
@@ -699,17 +709,18 @@ describe('dockView holder notice (architecture.md § Restarting the holder)', ()
 
 describe('dockView Open in terminal (PRD R28)', () => {
   const shown = (entry: WorkItemView): DockRow => dockView(snapshot([entry]), NOW, W).groups.flatMap((group) => group.rows)[0]!;
-  const ended = item(7, { status: 'blocked', sessions: [session({ state: 'ended' })] });
+  // An ended Claude session resumes in the holder, so the session the terminal app resumes is a Codex exec run.
+  const ended = item(7, { status: 'blocked', sessions: [session({ provider: 'codex', state: 'ended' })] });
   const base = windowOf(item(7, { sessions: [session()] }), W)!.name;
   const terminalLabels = (row: DockRow) => row.commands.filter((command) => command.command['type'] === 'terminal').map((command) => command.label);
 
   it("opens Open in terminal in the terminal app, never in the item window, and leaves the click and the item window's other commands", () => {
     const app = shown(ended);
 
-    expect(app.terminal).toEqual({ provider: 'claude', sessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', args: ['--resume', 'aaaa1111-native'], name: `${base}-aaaa1111`, title: `Issue <7> · sb:${base}-aaaa1111`, handoff: null, active: false });
+    expect(app.terminal).toEqual({ provider: 'codex', sessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', args: ['resume', 'aaaa1111-native'], name: `${base}-aaaa1111`, title: `Issue <7> · sb:${base}-aaaa1111`, handoff: null, active: false });
     expect(terminalLabels(app)).toEqual([]);
     expect(app.commands.map((command) => command.label)).toContain('History');
-    expect(app.open).toEqual({ type: 'session', sessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', provider: 'claude' });
+    expect(app.open).toEqual({ type: 'session', sessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', provider: 'codex' });
   });
 
   it("keeps a prompt before start's Open in terminal as the main control and attaches in the terminal app", () => {

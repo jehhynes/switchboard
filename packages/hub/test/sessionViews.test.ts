@@ -6,6 +6,7 @@ import { sessionView, stateView } from '../src/conversation.js';
 import { dockView, openOf } from '../src/dock.js';
 import { historyView, sessionOpen } from '../src/history.js';
 import { controlsOf, limitTexts, mainControl, mainTitle, startPromptText, terminalCommand } from '../src/rows.js';
+import { BUILT_IN_PROVIDERS } from '../src/runtime.js';
 import { buildSnapshot } from '../src/snapshot.js';
 import { inputs, T0 } from './snapshotFixtures.js';
 
@@ -79,7 +80,7 @@ function stored(patch: Partial<Session>, status: WorkItemStatus): { store: Store
 function views(patch: Partial<Session>, status: WorkItemStatus): unknown {
   const { store, session } = stored(patch, status);
   const held = [{ session: 's1', label: 'gh 7', workItemId: 1, key: 'gh 7', nativeSessionId: session.nativeSessionId, cwd: 'D:/git/app', state: session.state, idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: false }];
-  const snapshot = buildSnapshot(store, { ...inputs(), held });
+  const snapshot = buildSnapshot(store, { ...inputs(), held }, BUILT_IN_PROVIDERS);
   const item = snapshot.workItems[0]!;
   const dock = dockView(snapshot, T0, 'C:/w');
   const main = mainControl(item);

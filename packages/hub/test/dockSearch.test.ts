@@ -2,6 +2,7 @@ import { DEFAULT_SETTINGS, Store } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DoneSearch, monthBand, SEARCH_LIMIT, searchWords } from '../src/dockSearch.js';
 import { doneSince } from '../src/rows.js';
+import { BUILT_IN_PROVIDERS } from '../src/runtime.js';
 import { buildSnapshot } from '../src/snapshot.js';
 import type { SnapshotInputs } from '../src/snapshot.js';
 import { PROVIDERS } from './helpers.js';
@@ -67,8 +68,8 @@ describe('DoneSearch (PRD R63)', () => {
     ticket('103', 'Quote expiry rounding', start - 60 * DAY);
     ticket('104', 'Quote expiry open', null);
     ticket('105', 'Quote expiry snoozed', start - 2 * DAY, { snoozed: true });
-    const snapshot = buildSnapshot(store, inputs());
-    const search = new DoneSearch();
+    const snapshot = buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS);
+    const search = new DoneSearch(BUILT_IN_PROVIDERS);
 
     const all = search.search(store, snapshot, inputs(), 'quote EXPIRY', 0, 'C:/w');
 
@@ -88,8 +89,8 @@ describe('DoneSearch (PRD R63)', () => {
     store.addLink({ ticketId: id, label: 'PR', target: 'https://github.com/o/r/pull/19002', reportedAt: old, mentioned: false });
     store.linkWorktree({ ticketId: id, path: 'D:/wt/18941', branch: '18941-inbox-badge', linkedBy: 'report' } as never);
     ticket('200', 'Other work', old);
-    const snapshot = buildSnapshot(store, inputs());
-    const titles = (text: string) => new DoneSearch().search(store, snapshot, inputs(), text, 0, 'C:/w').rows.map((row) => row.title);
+    const snapshot = buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS);
+    const titles = (text: string) => new DoneSearch(BUILT_IN_PROVIDERS).search(store, snapshot, inputs(), text, 0, 'C:/w').rows.map((row) => row.title);
 
     expect(titles('gh 18941')).toEqual(['Inbox badge']);
     expect(titles('pr #19002')).toEqual(['Inbox badge']);
@@ -102,7 +103,7 @@ describe('DoneSearch (PRD R63)', () => {
       ticket(String(1000 + index), `Bulk ${index}`, doneSince(T0) - DAY - index);
     }
 
-    const found = new DoneSearch().search(store, buildSnapshot(store, inputs()), inputs(), 'bulk', 0, 'C:/w');
+    const found = new DoneSearch(BUILT_IN_PROVIDERS).search(store, buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS), inputs(), 'bulk', 0, 'C:/w');
 
     expect(found.rows).toHaveLength(SEARCH_LIMIT);
     expect(found.rows[0]!.title).toBe('Bulk 0');
@@ -113,13 +114,13 @@ describe('DoneSearch (PRD R63)', () => {
     const old = doneSince(T0) - DAY;
 
     ticket('1', 'Alpha work', old);
-    const search = new DoneSearch();
-    const first = buildSnapshot(store, inputs());
+    const search = new DoneSearch(BUILT_IN_PROVIDERS);
+    const first = buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS);
 
     expect(search.search(store, first, inputs(), 'work', 0, 'C:/w').rows).toHaveLength(1);
     ticket('2', 'Beta work', old - 1);
     // The same snapshot keeps the texts it read; the store's change builds a new snapshot, which reads them again.
     expect(search.search(store, first, inputs(), 'work', 0, 'C:/w').rows.map((row) => row.title)).toEqual(['Alpha work']);
-    expect(search.search(store, buildSnapshot(store, inputs()), inputs(), 'work', 0, 'C:/w').rows.map((row) => row.title)).toEqual(['Alpha work', 'Beta work']);
+    expect(search.search(store, buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS), inputs(), 'work', 0, 'C:/w').rows.map((row) => row.title)).toEqual(['Alpha work', 'Beta work']);
   });
 });

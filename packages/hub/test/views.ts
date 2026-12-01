@@ -1,3 +1,6 @@
+import { sessionViewOf } from '@switchboard/core';
+import type { Session as StoredSession } from '@switchboard/core';
+import { BUILT_IN_PROVIDERS } from '../src/runtime.js';
 import type { PoolView, Snapshot, WorkItemView } from '../src/runtime.js';
 import { PROVIDER_LABELS, PROVIDERS } from './helpers.js';
 
@@ -9,8 +12,12 @@ export type Session = WorkItemView['sessions'][number];
 export type Triage = NonNullable<WorkItemView['triage']>;
 type ConversationState = NonNullable<WorkItemView['state']>;
 
+/**
+ * A session as rows show it, with its provider's view of it from `patch` too. The view is not enumerable, so a test can store the session as it is
+ * and compare it with a stored one.
+ */
 export function session(patch: Partial<Session> = {}): Session {
-  return {
+  const stored: StoredSession = {
     id: 's1',
     workItemId: 1,
     kind: 'task',
@@ -29,6 +36,8 @@ export function session(patch: Partial<Session> = {}): Session {
     reports: ['stage', 'done', 'link'],
     ...patch,
   };
+
+  return Object.defineProperty(stored, 'view', { value: patch.view ?? sessionViewOf(BUILT_IN_PROVIDERS, stored), enumerable: false }) as Session;
 }
 
 export function item(id: number, patch: Partial<WorkItemView> = {}): WorkItemView {

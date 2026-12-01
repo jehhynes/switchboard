@@ -14,3 +14,4 @@ export * from './usage.js';
 export * from './provider.js';
 export * from './instructions.js';
 export * from './settings.js';
+export * from './view.js';

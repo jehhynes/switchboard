@@ -193,7 +193,8 @@ describe('controlsOf', () => {
     expect(terminal(item(7, { sessions: [session({ codeMode: true, state: 'waiting' })] }))).toEqual({ type: 'terminal', provider: 'claude', sessionId: 's1', cwd: 'D:/git/widgets', name: 'gh 107', shortId: 'aaaa1111', active: false, codeMode: true });
     // Switchboard no longer attaches to a session in Claude's background service (PRD R93).
     expect(terminal(item(7, { sessions: [session({ state: 'waiting' })] }))).toBeNull();
-    expect(terminal(item(7, { sessions: [session({ id: 's0', nativeSessionId: 'old-native', state: 'ended' }), session({ state: 'ended', cwd: 'D:/wt' })] }))).toEqual({ type: 'terminal', provider: 'claude', sessionId: 'aaaa1111-native', cwd: 'D:/wt', name: 'gh 107', shortId: null, active: false });
+    // An ended Claude session resumes in the holder, so a Codex exec run's is the CLI's own resume.
+    expect(terminal(item(7, { sessions: [session({ id: 's0', provider: 'codex', nativeSessionId: 'old-native', state: 'ended' }), session({ provider: 'codex', state: 'ended', cwd: 'D:/wt' })] }))).toEqual({ type: 'terminal', provider: 'codex', sessionId: 'aaaa1111-native', cwd: 'D:/wt', name: 'gh 107', shortId: null, active: false });
     // Released and not ended: the roster lists it as interactive, as for a terminal or a VS Code tab.
     expect(terminal(item(7, { sessions: [session({ state: 'idle', released: true })] }))).toEqual({ type: 'terminal', provider: 'claude', sessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', name: 'gh 107', shortId: null, active: true });
     expect(terminal(item(7, { sessions: [session({ state: 'starting', shortId: null })] }))).toBeNull();
@@ -537,7 +538,7 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
   });
 
   it("shows the hub's next attempt: resumes before the first, retries after one or without a reset time", () => {
-    const held = (patch: object) => limitTexts(item(1, { status: 'running', sessions: [session({ execution: 'app-server', state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...limit, ...patch } })] }), NOW)[0]!.text;
+    const held = (patch: object) => limitTexts(item(1, { status: 'running', sessions: [session({ provider: 'codex', execution: 'app-server', state: 'failed', stateDetail: 'rate_limit', rateLimit: { ...limit, ...patch } })] }), NOW)[0]!.text;
 
     expect(held({ cli: false, nextAt: RESET + 60_000 })).toBe(`Usage limit · resumes ${time(RESET + 60_000)}`);
     expect(held({ cli: false, resetsAt: null, nextAt: NOW + 300_000 })).toBe(`Usage limit · retries ${time(NOW + 300_000)}`);
@@ -554,15 +555,16 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
 
   it('shows when a background session can be continued, and nothing once a turn runs or without a limit', () => {
     expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ state: 'failed', stateDetail: 'rate_limit', rateLimit: limit })] }), NOW)[0]?.text).toBe(`Usage limit · resets ${time(RESET)}`);
-    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ state: 'ended', released: true, rateLimit: limit })] }), NOW)[0]?.text).toBe(`Usage limit · resets ${time(RESET)}`);
-    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ state: 'ended', released: true, rateLimit: limit })] }), RESET)).toEqual([]);
+    // An ended Claude session resumes in the holder, so the background session that ended is a Codex exec run.
+    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ provider: 'codex', state: 'ended', released: true, rateLimit: limit })] }), NOW)[0]?.text).toBe(`Usage limit · resets ${time(RESET)}`);
+    expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ provider: 'codex', state: 'ended', released: true, rateLimit: limit })] }), RESET)).toEqual([]);
     expect(limitTexts(item(1, { status: 'running', sessions: [session({ state: 'running', rateLimit: limit })] }), NOW)).toEqual([]);
     expect(limitTexts(item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'running', rateLimit: limit })] }), NOW)).toEqual([]);
     expect(limitTexts(item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'idle' })] }), NOW)).toEqual([]);
   });
 
   it('tells the operator to retry a setup blocked at a limit after the reset', () => {
-    const setup = item(1, { status: 'blocked', error: SETUP_AT_LIMIT, sessions: [session({ kind: 'setup', state: 'ended', released: true, rateLimit: limit })] });
+    const setup = item(1, { status: 'blocked', error: SETUP_AT_LIMIT, sessions: [session({ kind: 'setup', provider: 'codex', state: 'ended', released: true, rateLimit: limit })] });
 
     expect(limitTexts(setup, NOW)).toEqual([{ text: `Usage limit · resets ${time(RESET)}`, title: `${limit.message}\nRetry setup after the reset.` }]);
   });

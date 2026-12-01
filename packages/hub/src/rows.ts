@@ -139,8 +139,7 @@ export function mainTitle(item: WorkItemView, control: Control): string {
 
   const latest = item.sessions.at(-1);
 
-  // A held session runs without Code Mode when sessions.codeMode was off at its start, or a registered one ran without it (PRD R81, R93).
-  return control.icon === 'terminal' && latest?.codeMode === true ? `${control.label}: attaches to the ${latest.withoutCodeMode === true || latest.registered === true ? 'session in the terminal holder' : 'Code Mode session'}` : control.label;
+  return control.icon === 'terminal' && latest?.view.terminal === 'attach' ? `${control.label}: attaches to the ${latest.view.mode === null || latest.registered === true ? 'session in the terminal holder' : `${latest.view.mode} session`}` : control.label;
 }
 
 /** The controls that apply to a work item (PRD R27). */
@@ -165,7 +164,7 @@ export function controlsOf(item: WorkItemView): Control[] {
   }
 
   // Processes an ended Code Mode session left can keep it from resuming, so Stop session ends them (PRD R95).
-  if (isBackground(session) || (session?.execution === 'app-server' && session.nativeSessionId !== null) || (session === null && (item.leftovers?.length ?? 0) > 0)) {
+  if (isBackground(session) || session?.view.stopsWhileActive === true || (session === null && (item.leftovers?.length ?? 0) > 0)) {
     controls.push({ label: 'Stop session', icon: 'debug-stop', message: action('stop') });
   }
 
@@ -197,8 +196,8 @@ export function controlsOf(item: WorkItemView): Control[] {
     controls.push({ label: 'Open in terminal', icon: 'terminal', message: terminal });
   }
 
-  // A starting session has no short ID to stop yet, except a Code Mode one, which the hub ends in the terminal holder (PRD R120).
-  const heldStart = session?.state === 'starting' && (session.codeMode === true || (session.execution === 'app-server' && session.nativeSessionId !== null));
+  // A starting session has no short ID to stop yet, except one the hub reaches in its terminal, which it ends there (PRD R120).
+  const heldStart = session?.state === 'starting' && session.view.terminal !== null;
 
   if (session?.state !== 'starting' || heldStart) {
     controls.push({ label: 'Delete', icon: 'trash', message: action('delete'), confirm: deleteConfirm(item, heldStart || isBackground(session)) });
@@ -219,20 +218,20 @@ function deleteConfirm(item: WorkItemView, stops: boolean): NonNullable<Control[
 }
 
 /**
- * Open in terminal (PRD R28): a held Claude session's attach terminal, which opens in every state and resumes an ended session in the holder; Codex's
- * terminal app on an app-server thread; else `codex resume` once a Codex exec session has ended, since Codex has no attach (mechanics M31). Null
- * while a registered session lives in the operator's own window (PRD R81).
+ * Open in terminal (PRD R28): the hub's attach terminal, which opens in every state and resumes an ended session in the holder; the session's own
+ * terminal on its native ID, which the hub runs; else its CLI's resume once it has ended (mechanics M31). Null while a registered session lives in
+ * the operator's own window (PRD R81).
  */
 export function terminalCommand(item: WorkItemView): Record<string, unknown> | null {
   const latest = item.sessions.at(-1) ?? null;
   const session = activeSession(item);
   const name = shownKey(item.ticket, undefined);
 
-  if (latest?.codeMode === true) {
-    return codeModeTerminal(item.ticket, latest);
+  if (latest?.view.terminal === 'attach') {
+    return attachTerminal(item.ticket, latest);
   }
-  if (latest?.execution === 'app-server' && latest.nativeSessionId !== null) {
-    return { type: 'terminal', provider: 'codex', sessionId: latest.nativeSessionId, cwd: latest.cwd, name, shortId: null, active: false, execution: 'app-server' };
+  if (latest?.view.terminal === 'native' && latest.nativeSessionId !== null) {
+    return { type: 'terminal', provider: latest.provider, sessionId: latest.nativeSessionId, cwd: latest.cwd, name, shortId: null, active: false, ...latest.view.terminalFields };
   }
 
   if (isBackground(session)) {
@@ -252,8 +251,8 @@ export function terminalCommand(item: WorkItemView): Record<string, unknown> | n
  * A Code Mode session's attach terminal (PRD R95), which runs `hub.js attach <Switchboard session ID>` and resumes an ended session; the
  * Switchboard session ID, unlike the Claude one, survives `/clear`, `/branch` and `/resume`.
  */
-export function codeModeTerminal(ticket: { source: string; sourceKey: string; repoRoot?: string }, session: Pick<SessionView, 'id' | 'cwd' | 'shortId'>): Record<string, unknown> {
-  return { type: 'terminal', provider: 'claude', sessionId: session.id, cwd: session.cwd, name: shownKey(ticket, undefined), shortId: session.shortId, active: false, codeMode: true };
+export function attachTerminal(ticket: { source: string; sourceKey: string; repoRoot?: string }, session: Pick<ShownSession, 'id' | 'provider' | 'cwd' | 'shortId' | 'view'>): Record<string, unknown> {
+  return { type: 'terminal', provider: session.provider, sessionId: session.id, cwd: session.cwd, name: shownKey(ticket, undefined), shortId: session.shortId, active: false, ...session.view.terminalFields };
 }
 
 /**
@@ -305,22 +304,22 @@ function historyControl(ticket: { id: number; source: string; sourceKey: string 
   return { label: 'History', icon: 'history', message: { type: 'history', ticketId: ticket.id, key: ticketKey(ticket) } };
 }
 
-type SessionView = WorkItemView['sessions'][number];
+type ShownSession = WorkItemView['sessions'][number];
 
 /**
  * A session Switchboard runs, held in the terminal holder or on Codex's app-server, including one whose end has not finished or failed, so Stop session
  * stays offered; a released session that is active is a registered one in the operator's own window (PRD R81).
  */
-export function isBackground(session: SessionView | null): session is SessionView & { shortId: string } {
+export function isBackground(session: ShownSession | null): session is ShownSession & { shortId: string } {
   return session !== null && session.state !== 'starting' && session.shortId !== null && (!session.released || session.releasing);
 }
 
 /**
  * A wait the operator answers by attaching to the session in a terminal: a prompt before it starts (PRD R41), a permission prompt (PRD R70), or
- * any wait of a held session or an app-server thread (PRD R95).
+ * any wait of a session the hub holds (PRD R95).
  */
-function waitsInTerminal(session: SessionView | null): boolean {
-  return waitsToStart(session) || waitsOnPermission(session) || ((session?.codeMode === true || session?.execution === 'app-server') && session.state === 'waiting');
+function waitsInTerminal(session: ShownSession | null): boolean {
+  return waitsToStart(session) || waitsOnPermission(session) || (session?.view.held === true && session.state === 'waiting');
 }
 
 /**
@@ -587,17 +586,17 @@ export function shownNumber(ticket: { source: string; sourceKey: string; repoRoo
 /** The prompt a session waits on before it starts (PRD R41), or a background session's permission prompt (PRD R70), for line 3. */
 export function startPromptText(item: WorkItemView): { text: string; title: string }[] {
   const session = activeSession(item);
-  // Tooltips name a Code Mode session, which the row does not show (PRD R22).
-  const codeMode = session?.codeMode === true && session.withoutCodeMode !== true;
+  // Tooltips name the session's mode, such as Code Mode, which the row does not show (PRD R22).
+  const mode = session?.view.mode ?? null;
 
   if (waitsToStart(session)) {
-    const before = codeMode ? 'Claude asks before the Code Mode session starts, such as to trust the folder.' : "Claude asks before the session starts, such as to approve the project's MCP servers.";
+    const before = mode !== null ? `Claude asks before the ${mode} session starts, such as to trust the folder.` : "Claude asks before the session starts, such as to approve the project's MCP servers.";
 
     return [{ text: 'Waits for you in its terminal before starting', title: `${before} Open in terminal to answer it.` }];
   }
 
   return isBackground(session) && waitsOnPermission(session)
-    ? [{ text: 'Waits for your permission in its terminal', title: `Claude asks to approve a tool call${codeMode ? ' in the Code Mode session' : ''}. Open in terminal to answer it; stopping the session would drop the prompt.` }]
+    ? [{ text: 'Waits for your permission in its terminal', title: `Claude asks to approve a tool call${mode !== null ? ` in the ${mode} session` : ''}. Open in terminal to answer it; stopping the session would drop the prompt.` }]
     : [];
 }
 
@@ -644,7 +643,7 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
     return [];
   }
 
-  const held = session.codeMode === true || session.execution === 'app-server';
+  const held = session.view.held;
   const lines = [limit.message ?? (limit.kind === 'throttle' ? 'The provider is limiting requests.' : 'The session stopped at a usage limit.')];
 
   // A background session is released after its turn, so its blocked work item shows the reset until it passes.

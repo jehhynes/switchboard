@@ -3,6 +3,7 @@ import type { Exec, ModelChoice, Playbook, ProviderDeclaration, ProviderKind, Se
 import { classify } from './classifier.js';
 import { CLAUDE_INSTRUCTIONS } from './instructions.js';
 import { CLAUDE_SETTINGS, claudeOwnsModel } from './settings.js';
+import { claudeView } from './view.js';
 
 /** Claude Code's stable model aliases, which follow each new model version (PRD R122). */
 export const CLAUDE_ALIASES = ['opus', 'sonnet', 'haiku', 'opus[1m]', 'sonnet[1m]'];
@@ -37,7 +38,7 @@ export function claudeLaunch(settings: Settings, newUuid: () => string): Session
 }
 
 /** Claude Code as the hub knows it before running it. */
-export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel };
+export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView };
 
 /**
  * Claude Code as a provider; `settingsPath` is Claude's user settings, whose routing variables triage runs get, and `foreign` whether another

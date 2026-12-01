@@ -1650,7 +1650,7 @@ export class Runtime {
   }
 
   snapshot(): Snapshot {
-    return buildSnapshot(this.deps.store, this.snapshotInputs());
+    return buildSnapshot(this.deps.store, this.snapshotInputs(), this.providers.all());
   }
 
   /**

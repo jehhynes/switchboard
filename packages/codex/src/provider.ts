@@ -5,6 +5,7 @@ import type { AppServer } from './appServer.js';
 import { classifyCodex } from './classifier.js';
 import { CODEX_INSTRUCTIONS } from './instructions.js';
 import { CODEX_SETTINGS, codexOwnsModel } from './settings.js';
+import { codexView } from './view.js';
 
 /** How long the New session form waits for Codex's model list before it offers the configured model alone. */
 export const CODEX_MODELS_MS = 5_000;
@@ -52,7 +53,7 @@ export function codexLaunch(newUuid: () => string): SessionLaunch {
 }
 
 /** Codex as the hub knows it before running it. */
-export const CODEX: ProviderDeclaration = { label: 'Codex', icon: ICON, settings: CODEX_SETTINGS, ownsModel: codexOwnsModel };
+export const CODEX: ProviderDeclaration = { label: 'Codex', icon: ICON, settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView };
 
 /**
  * Codex as a provider. `server` is the hub's app-server, `home` Codex's home (`CODEX_HOME` or `~/.codex`) and `env` the variables its runs

@@ -1,4 +1,5 @@
 import type { ClassifyInput, ClassifyResult } from './classifier.js';
+import type { Session } from './model.js';
 import type { Playbook } from './playbook.js';
 import type { Settings } from './settings.js';
 
@@ -66,7 +67,42 @@ export interface ProviderSettings {
   launch: { permissionMode: string; model: string };
 }
 
-/** What the hub knows of a provider without running it: enough to check settings.json and draw its settings. */
+/**
+ * What the hub shows and offers for a session that only its provider knows, from the stored session alone: rows, the list view, the console,
+ * the conversation view and History read it instead of the provider's own fields.
+ */
+export interface SessionView {
+  /** Its short ID as the page shows it (PRD R78). */
+  displayId: string | null;
+  /**
+   * The hub holds its process, or holds it again once a resume starts: its waits are answered in its terminal, Switchboard continues it after a
+   * limit, and the page's composer works with it (PRD R95, R107, R111).
+   */
+  held: boolean;
+  /**
+   * How Open in terminal reaches it through the hub (PRD R28, R95): `attach`, the hub's attach terminal by its Switchboard session ID, in every
+   * state; `native`, its own terminal on its native ID, which the hub runs; null for neither.
+   */
+  terminal: 'attach' | 'native' | null;
+  /** The fields the messages that open its terminal carry, which the terminal they start reads. */
+  terminalFields: Readonly<Record<string, string | boolean>>;
+  /** Its CLI's arguments that resume it by its native ID; null without one. */
+  resumeArgs: readonly string[] | null;
+  /** A message sent to it once it has ended resumes it first (PRD R107). */
+  messageResumes: boolean;
+  /** Stop session ends it in every active state, starting and released included, not only while it runs in the background. */
+  stopsWhileActive: boolean;
+  /** The hub follows its turns through hooks, so its composer is read-only while Install hooks is off. */
+  needsHooks: boolean;
+  /** The mode it runs in, which tooltips name, such as `Code Mode`; null for none. */
+  mode: string | null;
+  /** Why the page never sends it a message, such as one running in the operator's own window; null for a held session. */
+  noMessages: string | null;
+  /** Why the page has no console for it; null when it has one. */
+  noConsole: string | null;
+}
+
+/** What the hub knows of a provider without running it: enough to check settings.json and draw its settings and sessions. */
 export interface ProviderDeclaration {
   label: string;
   /** Its mark: SVG path data in a 24 by 24 box. */
@@ -74,10 +110,25 @@ export interface ProviderDeclaration {
   settings: ProviderSettings;
   /** Whether a model name is one of its models, so triage in another provider uses that provider's default model instead (PRD R18). */
   ownsModel(model: string): boolean;
+  /** A session of it as the hub shows it; it reads the stored session only. */
+  view(session: Session): SessionView;
 }
 
 /** The registered providers' declarations, by ID, in registration order; the first is the default `sessions.provider`. */
 export type ProviderDeclarations = readonly (readonly [string, ProviderDeclaration])[];
+
+/** `session` as its provider shows it; a session of a provider that is not registered is shown with nothing the hub can do with it. */
+export function sessionViewOf(providers: ProviderDeclarations, session: Session): SessionView {
+  const provider = providers.find(([id]) => id === session.provider)?.[1];
+
+  if (provider !== undefined) {
+    return provider.view(session);
+  }
+
+  const unknown = `Switchboard has no provider ${session.provider}, so this session takes no messages here.`;
+
+  return { displayId: session.shortId, held: false, terminal: null, terminalFields: {}, resumeArgs: null, messageResumes: false, stopsWhileActive: false, needsHooks: false, mode: null, noMessages: unknown, noConsole: `Switchboard has no provider ${session.provider}, so this session has no console here.` };
+}
 
 /** An agent a session can run in (PRD R22). The hub registers each by its ID; what knows the agent's CLI stays in its package. */
 export interface ProviderKind extends ProviderDeclaration {

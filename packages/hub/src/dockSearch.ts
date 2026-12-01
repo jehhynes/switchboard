@@ -2,7 +2,7 @@
  * The list's search of work done before its Done list (PRD R63): the page filters the rows it has, and asks the hub only when the operator widens
  * the searched range past them.
  */
-import type { Link, Store, Ticket, WorkItem } from '@switchboard/core';
+import type { Link, ProviderDeclarations, Store, Ticket, WorkItem } from '@switchboard/core';
 import { dockRow, searchText } from './dock.js';
 import type { DockRow } from './dock.js';
 import { doneSince } from './rows.js';
@@ -36,6 +36,9 @@ export function monthBand(doneAt: number): string {
 export class DoneSearch {
   #texts: { snapshot: Snapshot; since: number; until: number; entries: Array<{ id: number; text: string }> } | null = null;
 
+  /** `providers` show each found work item's sessions. */
+  constructor(private readonly providers: ProviderDeclarations) {}
+
   search(store: Store, snapshot: Snapshot, inputs: SnapshotInputs, text: string, since: number, windows: string): DockSearch {
     const words = searchWords(text);
     const until = doneSince(inputs.now);
@@ -56,7 +59,7 @@ export class DoneSearch {
       }
     }
 
-    const { view } = workItemViews(store, inputs);
+    const { view } = workItemViews(store, inputs, this.providers);
     const items = matched.slice(0, SEARCH_LIMIT).flatMap((id) => store.work.workItem(id) ?? []);
 
     return {

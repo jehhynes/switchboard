@@ -1,10 +1,10 @@
-import type { ProviderDescriptor, SourceIcon } from '@switchboard/core';
+import type { ProviderDeclarations, ProviderDescriptor, SessionView, SourceIcon } from '@switchboard/core';
 /**
  * The snapshot every window and the list view are built from (architecture.md § Hub lifecycle): a pure projection of the store and the runtime's
  * inputs, so the hub can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
 import type { Comment, ConversationState, Link, Paste, Playbook, Provider, PullRequestStatus, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
-import { effectiveFocus, homeRepo, itemProvider, playbookChoices, queuedItem, queueRecords, queueWaits, reopenRefusal, repoRoots, resumesHeld, SCHEDULE_SOURCE, ADHOC_SOURCE } from '@switchboard/core';
+import { effectiveFocus, homeRepo, itemProvider, playbookChoices, queuedItem, queueRecords, queueWaits, reopenRefusal, repoRoots, resumesHeld, SCHEDULE_SOURCE, ADHOC_SOURCE, sessionViewOf } from '@switchboard/core';
 import type { HeldSession, HolderState } from './held.js';
 import { doneSince } from './rows.js';
 import type { RepoKeys } from './rows.js';
@@ -37,6 +37,9 @@ export interface SnapshotInputs {
   configDir: string;
 }
 
+/** A session as rows and the list view show it, with its provider's view of it. */
+export type ShownSession = Session & { view: SessionView };
+
 export interface WorkItemView extends WorkItem {
   ticket: Ticket;
   /** The work item's newest state (architecture.md § States), which line 3 of its row shows; null with none. */
@@ -45,7 +48,7 @@ export interface WorkItemView extends WorkItem {
   triage: Triage | null;
   /** The URL an item window opens: the latest successful triage's focus, else the ticket's URL (PRD R79). */
   focus: string | null;
-  sessions: Session[];
+  sessions: ShownSession[];
   worktree: Worktree | null;
   links: Link[];
   /** Drafted texts the operator copies into the source (PRD R60). */
@@ -140,7 +143,7 @@ export function repoKeysOf(settings: Settings, stored: Readonly<Record<string, r
 
 
 /** Builds a work item's view as the snapshot shows it, and counts a ticket's returns (PRD R51); the list's search further back builds older Done rows with it. */
-export function workItemViews(store: Store, inputs: SnapshotInputs): { view: (item: WorkItem) => WorkItemView; returned: (items: WorkItem[], playbook: string | null, ticket: Ticket) => number } {
+export function workItemViews(store: Store, inputs: SnapshotInputs, providers: ProviderDeclarations): { view: (item: WorkItem) => WorkItemView; returned: (items: WorkItem[], playbook: string | null, ticket: Ticket) => number } {
 const { settings } = inputs;
 const playbooks = new Map(inputs.playbooks);
 const guarded = new Map(inputs.guarded);
@@ -177,7 +180,11 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
         state: store.conversations.workItemState(item.id),
         focus: effectiveFocus(triages, ticket.url),
         // An ended registered session resumes in the terminal holder, so its row opens it as an ended held session (PRD R81, R95).
-        sessions: store.sessions.sessionsFor(item.id).map(({ lastTree: _lastTree, ...session }) => (resumesHeld(session) ? { ...session, codeMode: true } : session)),
+        sessions: store.sessions.sessionsFor(item.id).map(({ lastTree: _lastTree, ...session }) => {
+          const shown = resumesHeld(session) ? { ...session, codeMode: true } : session;
+
+          return { ...shown, view: sessionViewOf(providers, shown) };
+        }),
         ...leftoversOf(store.sessions.sessionsFor(item.id).at(-1)),
         worktree: store.work.worktreeFor(item.ticketId),
         links: store.work.linksFor(item.ticketId),
@@ -197,12 +204,13 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
   };
 }
 
-export function buildSnapshot(store: Store, inputs: SnapshotInputs): Snapshot {
+/** The snapshot of `store` and `inputs`, with each session as its provider among `providers` shows it. */
+export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: ProviderDeclarations): Snapshot {
   const { settings, settingsError, playbookErrors } = inputs;
   const playbooks = new Map(inputs.playbooks);
   const enabled = new Set(inputs.enabled);
   const sources = new Set(inputs.sources);
-  const { view, returned } = workItemViews(store, inputs);
+  const { view, returned } = workItemViews(store, inputs, providers);
   const held = inputs.held;
 
   return {
