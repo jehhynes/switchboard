@@ -7,7 +7,7 @@ import type { ArtifactView } from '@switchboard/protocol';
 import { html } from './html.js';
 import { frameLink } from '../src/iframeBrowser.js';
 import { changesTab, newChanges } from '../src/changes.js';
-import { PAGE_ASSETS } from '../dist/index.js';
+import { PAGE_ASSETS } from '@switchboard/web';
 
 const artifact = (index: number): ArtifactView => ({ path: `chat/a${index}.md`, owner: 'chat', kind: 'note', title: `Note ${index}`, ext: 'md', type: 'markdown', updatedAt: 1_000 + index });
 const eight = [0, 1, 2, 3, 4, 5, 6, 7].map(artifact);

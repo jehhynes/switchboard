@@ -5,7 +5,7 @@ import { newChanges } from '../src/changes.js';
 import { EMPTY, stateIcon } from '../src/model.js';
 import type { PageState } from '../src/model.js';
 import { newView, TABS } from '../src/render.js';
-import { PAGE_ASSETS } from '../dist/index.js';
+import { PAGE_ASSETS } from '@switchboard/web';
 import type { TabFit } from '../src/tabs.js';
 import { frameLink } from '../src/iframeBrowser.js';
 import type { ComponentChild } from 'preact';

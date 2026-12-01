@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { PAGE_ASSETS } from '../dist/index.js';
+import { PAGE_ASSETS } from '@switchboard/web';
 import { NAVIGATION_RACE_MS, SHELL, SHELL_CACHE, shellResponse, startWorker } from '../src/sw.js';
 import type { ShellDeps } from '../src/sw.js';
 

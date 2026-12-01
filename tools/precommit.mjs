@@ -4,7 +4,7 @@
 // Builds, then typechecks and runs the unit tests of, the workspaces the staged
 // files touch and the workspaces that depend on them, or only the test files
 // `narrow` lists for a dependent; dependencies of those are built first, because
-// tests run built bundles. It waits for a machine-wide check slot first
+// typechecks read their declarations. It waits for a machine-wide check slot first
 // (tools/check-lock.mjs). A staged file outside every workspace runs `npm run
 // verify`. Markdown and text files need no checks. Integration tests and
 // coverage run in GitHub Actions, not here. Every staged file, these included,

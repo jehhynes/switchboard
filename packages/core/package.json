@@ -9,38 +9,47 @@
   "types": "./dist/index.d.ts",
   "exports": {
     "./time": {
+      "source": "./src/time.ts",
       "types": "./dist/time.d.ts",
       "default": "./dist/time.js"
     },
     "./hubRecord": {
+      "source": "./src/hubRecord.ts",
       "types": "./dist/hubRecord.d.ts",
       "default": "./dist/hubRecord.js"
     },
     ".": {
+      "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./group": {
+      "source": "./src/group.ts",
       "types": "./dist/group.d.ts",
       "default": "./dist/group.js"
     },
     "./snooze": {
+      "source": "./src/snooze.ts",
       "types": "./dist/snooze.d.ts",
       "default": "./dist/snooze.js"
     },
     "./settings": {
+      "source": "./src/settings.ts",
       "types": "./dist/settings.d.ts",
       "default": "./dist/settings.js"
     },
     "./log": {
+      "source": "./src/log.ts",
       "types": "./dist/log.d.ts",
       "default": "./dist/log.js"
     },
     "./limit": {
+      "source": "./src/limit.ts",
       "types": "./dist/limit.d.ts",
       "default": "./dist/limit.js"
     },
     "./icons": {
+      "source": "./src/icons.ts",
       "types": "./dist/icons.d.ts",
       "default": "./dist/icons.js"
     },

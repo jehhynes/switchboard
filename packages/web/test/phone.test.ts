@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAGE_ASSETS } from '../dist/index.js';
+import { PAGE_ASSETS } from '@switchboard/web';
 import { renderMarkdown } from '../src/markdown.js';
 import { menuRows } from '../src/header.js';
 import { html } from './html.js';

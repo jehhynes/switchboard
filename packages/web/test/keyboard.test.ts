@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { PageGroup, PageRow } from '@switchboard/protocol';
 import { startPage } from '../src/main.js';
 import { drawAtOnce } from './frame.js';
-import { PAGE_ASSETS } from '../dist/index.js';
+import { PAGE_ASSETS } from '@switchboard/web';
 
 const css = PAGE_ASSETS['page.css']!.body;
 

@@ -9,18 +9,22 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./rows": {
+      "source": "./src/rows.ts",
       "types": "./dist/rows.d.ts",
       "default": "./dist/rows.js"
     },
     "./history": {
+      "source": "./src/history.ts",
       "types": "./dist/history.d.ts",
       "default": "./dist/history.js"
     },
     "./snapshotWorker": {
+      "source": "./src/snapshotWorkerMain.ts",
       "types": "./dist/snapshotWorkerMain.d.ts",
       "default": "./dist/snapshotWorkerMain.js"
     }

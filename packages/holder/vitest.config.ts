@@ -1,11 +1,13 @@
 import { defineConfig } from 'vitest/config';
 import { lowPriority } from '../../tools/low-priority.mjs';
+import { sourceConditions } from '../../tools/vitest-source.js';
 import { testTemp } from '../../tools/vitest-temp.js';
 import { ciTimeouts } from '../../tools/vitest-timeouts.js';
 
 lowPriority();
 
 export default defineConfig({
+  ...sourceConditions,
   test: {
     env: testTemp(),
     ...ciTimeouts,

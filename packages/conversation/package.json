@@ -9,38 +9,47 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./questions": {
+      "source": "./src/questions.ts",
       "types": "./dist/questions.d.ts",
       "default": "./dist/questions.js"
     },
     "./providerIcons": {
+      "source": "./src/providerIcons.ts",
       "types": "./dist/providerIcons.d.ts",
       "default": "./dist/providerIcons.js"
     },
     "./voiceControls": {
+      "source": "./src/voiceControls.ts",
       "types": "./dist/voiceControls.d.ts",
       "default": "./dist/voiceControls.js"
     },
     "./messageMeta": {
+      "source": "./src/messageMeta.ts",
       "types": "./dist/messageMeta.d.ts",
       "default": "./dist/messageMeta.js"
     },
     "./contextMeter": {
+      "source": "./src/contextMeter.ts",
       "types": "./dist/contextMeter.d.ts",
       "default": "./dist/contextMeter.js"
     },
     "./replyBody": {
+      "source": "./src/replyBody.ts",
       "types": "./dist/replyBody.d.ts",
       "default": "./dist/replyBody.js"
     },
     "./questionCard": {
+      "source": "./src/questionCard.ts",
       "types": "./dist/questionCard.d.ts",
       "default": "./dist/questionCard.js"
     },
     "./menuPlace": {
+      "source": "./src/menuPlace.ts",
       "types": "./dist/menuPlace.d.ts",
       "default": "./dist/menuPlace.js"
     },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contrast, DIM_CONTRAST, dimColor, dimCss, LightColors, lightColor, lightParams, MINIMUM_CONTRAST, paletteRgb, terminalTheme, TERMINAL_VARIABLES } from '../src/consoleColors.js';
-import { PAGE_ASSETS } from '../dist/index.js';
+import { PAGE_ASSETS } from '@switchboard/web';
 
 describe("the console's light colours", () => {
   it("gives each of Claude Code's dark theme colours its light theme colour, in either SGR form", () => {

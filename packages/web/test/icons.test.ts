@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MARK_GLYPHS, MARK_ICONS } from '@switchboard/core/group';
 import { EXTRA_RANGE, ICON_FONT, ICONS_DIR } from '@switchboard/core/icons';
-import { PAGE_ASSETS } from '../dist/index.js';
+import { PAGE_ASSETS } from '@switchboard/web';
 import type { Mark } from '@switchboard/core/group';
 
 const codicons = createRequire(import.meta.url).resolve('@vscode/codicons/dist/codicon.css');

@@ -220,7 +220,7 @@ describe('question cards in replies', () => {
     expect(options.map((one) => [...one.children].map((child) => child.className))).toEqual(Array(2).fill(['qc-mark qc-mark-radio', 'qc-option-body']));
     expect(host.querySelector('.qc-options + .qc-comment-box textarea.qc-comment')).not.toBeNull();
     // The shared styles reach the page's bundle.
-    expect(readFileSync(join(__dirname, '../build.mjs'), 'utf8')).toContain("'@switchboard/conversation/questionCard.css'");
+    expect(readFileSync(join(__dirname, '../assets.mjs'), 'utf8')).toContain("'@switchboard/conversation/questionCard.css'");
   });
 
   it("draws a context's and a description's lists and paragraphs, and no markup a session wrote", () => {

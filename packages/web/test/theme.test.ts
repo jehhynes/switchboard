@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PAGE_ASSETS } from '../dist/index.js';
+import { PAGE_ASSETS } from '@switchboard/web';
 
 /** The theme copy's variables in its default (Dark Modern) block and in its light (Light Modern) block. */
 function blocks(): { dark: Map<string, string>; light: Map<string, string> } {

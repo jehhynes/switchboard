@@ -9,10 +9,12 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./host": {
+      "source": "./src/host.ts",
       "types": "./dist/host.d.ts",
       "default": "./dist/host.js"
     }

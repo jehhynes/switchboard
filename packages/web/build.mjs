@@ -2,12 +2,9 @@
 // serves the page that matches it without files of its own on disk.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import esbuild from 'esbuild';
-import { extraIconCss, ICON_FONT, ICONS_DIR } from '@switchboard/core/icons';
-
-const require = createRequire(import.meta.url);
+import { pageAssets } from './assets.mjs';
 
 /**
  * The diff viewer (architecture.md § Web page): ES modules with code splitting in dist/diff, so each grammar and theme is a chunk of its own
@@ -66,94 +63,12 @@ const bundle = async (entry, define = {}) =>
       define,
     })
   ).outputFiles[0].text;
-const codicons = dirname(require.resolve('@vscode/codicons/dist/codicon.css'));
-const theme = readFileSync('src/theme.css', 'utf8');
-// The installed page's window and splash take the colour of the page's bars and header, the side bar's: 2026 Dark's, the default, and in
-// the pages' theme-color also 2026 Light's while the operating system is set to light. A manifest has no light variant.
-const sideBar = (css) => /--vscode-sideBar-background:\s*(#[0-9a-fA-F]{6})/.exec(css)[1];
-const lightStart = theme.indexOf('@media (prefers-color-scheme: light)');
-const themeColor = sideBar(theme.slice(0, lightStart));
-const themeColorLight = sideBar(theme.slice(lightStart));
-const html = (file) => readFileSync(file, 'utf8').replaceAll('{{themeColorLight}}', themeColorLight).replaceAll('{{themeColor}}', themeColor);
-const text = (mime, body) => ({ mime, body, base64: false });
-const binary = (mime, file) => ({ mime, body: readFileSync(file).toString('base64'), base64: true });
-const manifest = {
-  id: '/page/',
-  name: 'Switchboard',
-  short_name: 'Switchboard',
-  description: "Switchboard's work items and conversations.",
-  start_url: '/page/',
-  scope: '/page/',
-  display: 'standalone',
-  background_color: themeColor,
-  theme_color: themeColor,
-  icons: [
-    { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-    { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-    { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-  ],
-};
-const hashOf = (body) => createHash('sha256').update(body).digest('hex').slice(0, 16);
-/** A shell file's name with its content's hash, as `page-<hash>.js`: the hub serves it gzipped for good under that name (architecture.md § Web page). */
-const hashedName = (name, body) => name.replace(/(\.[a-z]+)$/, `-${hashOf(body)}$1`);
-const ttf = readFileSync(join(codicons, 'codicon.ttf'));
-// Switchboard's extra icons (architecture.md § Web page, Extra icons): their font is a second face of the codicon family, added to codicon.css.
-const extraTtf = readFileSync(join(ICONS_DIR, ICON_FONT));
-const shell = { 'codicon.ttf': hashedName('codicon.ttf', ttf), [ICON_FONT]: hashedName(ICON_FONT, extraTtf) };
-const codiconCss = readFileSync(join(codicons, 'codicon.css'), 'utf8').replace(/url\("\.\/codicon\.ttf(\?[^"]*)?"\)/, `url("./${shell['codicon.ttf']}")`) + extraIconCss(`./${shell[ICON_FONT]}`);
-// The console's script, loaded only when a console first shows, by the hashed name of this build, so a page open across a hub update fails
-// to load it rather than load another build's.
-const consoleJs = await bundle('src/consoleEntry.ts');
-const consoleName = hashedName('console.js', consoleJs);
-// The page imports the diff viewer and the console from the build it was built with (`__DIFF_BUILD__`, `__CONSOLE_JS__`).
-const pageJs = await bundle('src/entry.ts', { __DIFF_BUILD__: JSON.stringify(diffBuild), __CONSOLE_JS__: JSON.stringify(consoleName) });
-// The bubbles' and the composer's styles the Conversation view shares come first, so the page's own rules can build on them.
-const pageCss = ['@switchboard/conversation/bubbles.css', '@switchboard/conversation/composer.css', '@switchboard/conversation/picker.css', '@switchboard/conversation/menu.css', '@switchboard/conversation/questionCard.css'].map((name) => readFileSync(require.resolve(name), 'utf8')).join('') + readFileSync('src/page.css', 'utf8') + readFileSync('src/settings.css', 'utf8') + readFileSync('src/changes.css', 'utf8');
-
-shell['codicon.css'] = hashedName('codicon.css', codiconCss);
-shell['theme.css'] = hashedName('theme.css', theme);
-shell['page.css'] = hashedName('page.css', pageCss);
-shell['page.js'] = hashedName('page.js', pageJs);
-
-// The boot script, inline in index.html so it runs before any file loads, which the page's CSP allows by its hash: it shows Can't reach
-// Switchboard when page.js or a stylesheet fails to load, or the page has not started within 8 s.
-const boot = readFileSync('src/boot.js', 'utf8').trim();
-const indexHtml = Object.entries(shell).reduce((page, [name, hashed]) => page.replaceAll(`{{${name}}}`, hashed), html('src/index.html').replace('{{boot}}', () => boot));
-// What the service worker keeps for each build (src/sw.ts): the page and its shell's files, the icons and the manifest.
-const icons = {
-  'switchboard-small.svg': binary('image/svg+xml', '../../assets/brand/switchboard-small.svg'),
-  'icon-192.png': binary('image/png', 'src/icon-192.png'),
-  'icon-512.png': binary('image/png', 'src/icon-512.png'),
-  'icon-maskable-512.png': binary('image/png', 'src/icon-maskable-512.png'),
-  'apple-touch-icon.png': binary('image/png', 'src/apple-touch-icon.png'),
-};
-const precache = ['/page/', ...[...Object.values(shell), 'manifest.webmanifest', ...Object.keys(icons)].map((name) => `/page/${name}`)];
-const shellVersion = hashOf(indexHtml + JSON.stringify(shell) + JSON.stringify(icons));
-/** A shell file under its plain name, and the hashed name the page loads it by. */
-const shellText = (name, mime, body) => ({ ...text(mime, body), hashed: shell[name] });
-const assets = {
-  'index.html': text('text/html; charset=utf-8', indexHtml),
-  'page.js': shellText('page.js', 'text/javascript; charset=utf-8', pageJs),
-  // The console's script and xterm.js's styles, loaded only when a console first shows.
-  'console.js': { ...text('text/javascript; charset=utf-8', consoleJs), hashed: consoleName },
-  'xterm.css': text('text/css; charset=utf-8', readFileSync(require.resolve('@xterm/xterm/css/xterm.css'), 'utf8')),
-  'page.css': shellText('page.css', 'text/css; charset=utf-8', pageCss),
-  'theme.css': shellText('theme.css', 'text/css; charset=utf-8', theme),
-  'codicon.css': shellText('codicon.css', 'text/css; charset=utf-8', codiconCss),
-  'codicon.ttf': { ...binary('font/ttf', join(codicons, 'codicon.ttf')), hashed: shell['codicon.ttf'] },
-  [ICON_FONT]: { ...binary('font/ttf', join(ICONS_DIR, ICON_FONT)), hashed: shell[ICON_FONT] },
-  // VS Code's Seti file icons (src/seti/LICENSE.txt), which the page loads the first time it draws a file's icon (src/fileIcons.tsx).
-  'file-icons.json': text('application/json', JSON.stringify({ ...JSON.parse(readFileSync('src/seti/file-icons.json', 'utf8')), license: readFileSync('src/seti/LICENSE.txt', 'utf8') })),
-  'seti.woff': binary('font/woff', 'src/seti/seti.woff'),
-  'manifest.webmanifest': text('application/manifest+json', JSON.stringify(manifest)),
-  'sw.js': text('text/javascript; charset=utf-8', await bundle('src/swEntry.ts', { __SHELL__: JSON.stringify(precache), __SHELL_VERSION__: JSON.stringify(shellVersion) })),
-  ...icons,
-};
+const { PAGE_ASSETS, PAGE_SCRIPT_HASHES } = await pageAssets(bundle, diffBuild);
 
 mkdirSync('dist', { recursive: true });
 writeFileSync(
   'dist/index.js',
-  `/** The web page's files, by their name under /page/. Written by build.mjs. */\nexport const PAGE_ASSETS = ${JSON.stringify(assets)};\n/** The CSP sources of the page's inline scripts. */\nexport const PAGE_SCRIPT_HASHES = ${JSON.stringify([`'sha256-${createHash('sha256').update(boot).digest('base64')}'`])};\n`,
+  `/** The web page's files, by their name under /page/. Written by build.mjs. */\nexport const PAGE_ASSETS = ${JSON.stringify(PAGE_ASSETS)};\n/** The CSP sources of the page's inline scripts. */\nexport const PAGE_SCRIPT_HASHES = ${JSON.stringify(PAGE_SCRIPT_HASHES)};\n`,
 );
 writeFileSync(
   'dist/index.d.ts',

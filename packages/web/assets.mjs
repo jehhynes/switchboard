@@ -1,0 +1,104 @@
+// The web page's files (architecture.md § Web page), which build.mjs writes to dist/index.js and source.mjs gives tests without a build.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { extraIconCss, ICON_FONT, ICONS_DIR } from '@switchboard/core/icons';
+
+const require = createRequire(import.meta.url);
+const DIR = dirname(fileURLToPath(import.meta.url));
+/** Reads a file by its path from this package's folder, whatever the working folder. */
+const read = (file, encoding) => readFileSync(resolve(DIR, file), encoding);
+
+/**
+ * The page's files by their name under /page/, and the CSP sources of its inline scripts. `bundle(entry, define)` answers the script an
+ * entry in src bundles to, with `define`'s globals replaced; `diffBuild` names the diff viewer build the page loads.
+ */
+export async function pageAssets(bundle, diffBuild) {
+  const codicons = dirname(require.resolve('@vscode/codicons/dist/codicon.css'));
+  const theme = read('src/theme.css', 'utf8');
+  // The installed page's window and splash take the colour of the page's bars and header, the side bar's: 2026 Dark's, the default, and in
+  // the pages' theme-color also 2026 Light's while the operating system is set to light. A manifest has no light variant.
+  const sideBar = (css) => /--vscode-sideBar-background:\s*(#[0-9a-fA-F]{6})/.exec(css)[1];
+  const lightStart = theme.indexOf('@media (prefers-color-scheme: light)');
+  const themeColor = sideBar(theme.slice(0, lightStart));
+  const themeColorLight = sideBar(theme.slice(lightStart));
+  const html = (file) => read(file, 'utf8').replaceAll('{{themeColorLight}}', themeColorLight).replaceAll('{{themeColor}}', themeColor);
+  const text = (mime, body) => ({ mime, body, base64: false });
+  const binary = (mime, file) => ({ mime, body: read(file).toString('base64'), base64: true });
+  const manifest = {
+    id: '/page/',
+    name: 'Switchboard',
+    short_name: 'Switchboard',
+    description: "Switchboard's work items and conversations.",
+    start_url: '/page/',
+    scope: '/page/',
+    display: 'standalone',
+    background_color: themeColor,
+    theme_color: themeColor,
+    icons: [
+      { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  };
+  const hashOf = (body) => createHash('sha256').update(body).digest('hex').slice(0, 16);
+  /** A shell file's name with its content's hash, as `page-<hash>.js`: the hub serves it gzipped for good under that name (architecture.md § Web page). */
+  const hashedName = (name, body) => name.replace(/(\.[a-z]+)$/, `-${hashOf(body)}$1`);
+  const ttf = read(join(codicons, 'codicon.ttf'));
+  // Switchboard's extra icons (architecture.md § Web page, Extra icons): their font is a second face of the codicon family, added to codicon.css.
+  const extraTtf = read(join(ICONS_DIR, ICON_FONT));
+  const shell = { 'codicon.ttf': hashedName('codicon.ttf', ttf), [ICON_FONT]: hashedName(ICON_FONT, extraTtf) };
+  const codiconCss = read(join(codicons, 'codicon.css'), 'utf8').replace(/url\("\.\/codicon\.ttf(\?[^"]*)?"\)/, `url("./${shell['codicon.ttf']}")`) + extraIconCss(`./${shell[ICON_FONT]}`);
+  // The console's script, loaded only when a console first shows, by the hashed name of this build, so a page open across a hub update fails
+  // to load it rather than load another build's.
+  const consoleJs = await bundle('src/consoleEntry.ts');
+  const consoleName = hashedName('console.js', consoleJs);
+  // The page imports the diff viewer and the console from the build it was built with (`__DIFF_BUILD__`, `__CONSOLE_JS__`).
+  const pageJs = await bundle('src/entry.ts', { __DIFF_BUILD__: JSON.stringify(diffBuild), __CONSOLE_JS__: JSON.stringify(consoleName) });
+  // The bubbles' and the composer's styles the Conversation view shares come first, so the page's own rules can build on them.
+  const pageCss = ['@switchboard/conversation/bubbles.css', '@switchboard/conversation/composer.css', '@switchboard/conversation/picker.css', '@switchboard/conversation/menu.css', '@switchboard/conversation/questionCard.css'].map((name) => read(require.resolve(name), 'utf8')).join('') + read('src/page.css', 'utf8') + read('src/settings.css', 'utf8') + read('src/changes.css', 'utf8');
+
+  shell['codicon.css'] = hashedName('codicon.css', codiconCss);
+  shell['theme.css'] = hashedName('theme.css', theme);
+  shell['page.css'] = hashedName('page.css', pageCss);
+  shell['page.js'] = hashedName('page.js', pageJs);
+
+  // The boot script, inline in index.html so it runs before any file loads, which the page's CSP allows by its hash: it shows Can't reach
+  // Switchboard when page.js or a stylesheet fails to load, or the page has not started within 8 s.
+  const boot = read('src/boot.js', 'utf8').trim();
+  const indexHtml = Object.entries(shell).reduce((page, [name, hashed]) => page.replaceAll(`{{${name}}}`, hashed), html('src/index.html').replace('{{boot}}', () => boot));
+  // What the service worker keeps for each build (src/sw.ts): the page and its shell's files, the icons and the manifest.
+  const icons = {
+    'switchboard-small.svg': binary('image/svg+xml', '../../assets/brand/switchboard-small.svg'),
+    'icon-192.png': binary('image/png', 'src/icon-192.png'),
+    'icon-512.png': binary('image/png', 'src/icon-512.png'),
+    'icon-maskable-512.png': binary('image/png', 'src/icon-maskable-512.png'),
+    'apple-touch-icon.png': binary('image/png', 'src/apple-touch-icon.png'),
+  };
+  const precache = ['/page/', ...[...Object.values(shell), 'manifest.webmanifest', ...Object.keys(icons)].map((name) => `/page/${name}`)];
+  const shellVersion = hashOf(indexHtml + JSON.stringify(shell) + JSON.stringify(icons));
+  /** A shell file under its plain name, and the hashed name the page loads it by. */
+  const shellText = (name, mime, body) => ({ ...text(mime, body), hashed: shell[name] });
+  const assets = {
+    'index.html': text('text/html; charset=utf-8', indexHtml),
+    'page.js': shellText('page.js', 'text/javascript; charset=utf-8', pageJs),
+    // The console's script and xterm.js's styles, loaded only when a console first shows.
+    'console.js': { ...text('text/javascript; charset=utf-8', consoleJs), hashed: consoleName },
+    'xterm.css': text('text/css; charset=utf-8', read(require.resolve('@xterm/xterm/css/xterm.css'), 'utf8')),
+    'page.css': shellText('page.css', 'text/css; charset=utf-8', pageCss),
+    'theme.css': shellText('theme.css', 'text/css; charset=utf-8', theme),
+    'codicon.css': shellText('codicon.css', 'text/css; charset=utf-8', codiconCss),
+    'codicon.ttf': { ...binary('font/ttf', join(codicons, 'codicon.ttf')), hashed: shell['codicon.ttf'] },
+    [ICON_FONT]: { ...binary('font/ttf', join(ICONS_DIR, ICON_FONT)), hashed: shell[ICON_FONT] },
+    // VS Code's Seti file icons (src/seti/LICENSE.txt), which the page loads the first time it draws a file's icon (src/fileIcons.tsx).
+    'file-icons.json': text('application/json', JSON.stringify({ ...JSON.parse(read('src/seti/file-icons.json', 'utf8')), license: read('src/seti/LICENSE.txt', 'utf8') })),
+    'seti.woff': binary('font/woff', 'src/seti/seti.woff'),
+    'manifest.webmanifest': text('application/manifest+json', JSON.stringify(manifest)),
+    'sw.js': text('text/javascript; charset=utf-8', await bundle('src/swEntry.ts', { __SHELL__: JSON.stringify(precache), __SHELL_VERSION__: JSON.stringify(shellVersion) })),
+    ...icons,
+  };
+
+  return { PAGE_ASSETS: assets, PAGE_SCRIPT_HASHES: [`'sha256-${createHash('sha256').update(boot).digest('base64')}'`] };
+}
