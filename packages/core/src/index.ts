@@ -18,6 +18,7 @@ export * from './sessions.js';
 export * from './conversationQueries.js';
 export * from './template.js';
 export * from './source.js';
+export * from './codeHost.js';
 export * from './plugin.js';
 export * from './clip.js';
 export * from './snooze.js';

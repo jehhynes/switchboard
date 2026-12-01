@@ -1,3 +1,4 @@
+import type { PullStack, PullState, StackPull, StackResult } from '@switchboard/core';
 import { isRecord } from './board.js';
 import type { Gh } from './gh.js';
 import { nodesOf, ReadError } from './read.js';
@@ -6,40 +7,6 @@ import { nodesOf, ReadError } from './read.js';
  * Reads a branch's pull request and the native GitHub stack it belongs to, for the Changes tab's stacked bases (PRD R128, mechanics M163).
  * Read-only: one GraphQL query per read.
  */
-
-export type PullState = 'open' | 'merged' | 'closed' | 'queued';
-
-export interface StackPull {
-  number: number;
-  state: PullState;
-  url: string;
-  /** The head branch's name and its commit on GitHub. */
-  head: string;
-  headSha: string;
-  base: string;
-  /** `owner/name` of the head branch's repository, null when GitHub no longer has it. */
-  headRepo: string | null;
-  /** GitHub no longer has the head branch (its `headRef` is null). */
-  branchDeleted: boolean;
-}
-
-export interface PullStack {
-  number: number;
-  /** The branch the stack's lowest member merges into. */
-  trunk: string;
-  /** Members lowest first, by GitHub's position. */
-  members: (StackPull & { position: number })[];
-  /** False when GitHub has more members than one page holds. */
-  complete: boolean;
-}
-
-export type PullStackRead =
-  /** The branch's open pull request, with its stack or null when it is in none. */
-  | { state: 'found'; pr: StackPull; stack: PullStack | null }
-  /** The branch has no open pull request; `closed` names its newest merged or closed one, `several` when more than one open one matches or GitHub has more than one page of them. */
-  | { state: 'absent'; closed?: StackPull; several?: true }
-  /** GitHub could not be read; `stop` when signing in or the rate limit failed, so no other read is tried this time. */
-  | { state: 'unavailable'; reason: string; stop: boolean };
 
 const PULL_FIELDS = 'number state url isInMergeQueue headRefName headRefOid baseRefName headRef { name } headRepository { nameWithOwner }';
 const STACK_FIELDS = `stack { number baseRefName entries(first: 50) { pageInfo { hasNextPage } nodes { position pullRequest { ${PULL_FIELDS} } } } }`;
@@ -159,7 +126,7 @@ function foundPull(raw: RawPull): StackPull {
 }
 
 /** Why gh failed, and whether to stop reading GitHub for this read: signing in or the rate limit. */
-function unavailable(error: string): PullStackRead {
+function unavailable(error: string): StackResult {
   return { state: 'unavailable', reason: error, stop: /not signed in|rate limit|submitted too quickly|HTTP 403/i.test(error) };
 }
 
@@ -178,7 +145,7 @@ function dataOf(json: unknown): { repository: Record<string, unknown> | null } |
  * The open pull request of `head` (a branch of `headRepo`, `owner/name`) in `owner/name`, with its stack. A pull request from another repository
  * with the same branch name is not this branch's.
  */
-export async function readPullStack(gh: Gh, target: { owner: string; name: string; head: string; headRepo: string }, signal?: AbortSignal): Promise<PullStackRead> {
+export async function readPullStack(gh: Gh, target: { owner: string; name: string; head: string; headRepo: string }, signal?: AbortSignal): Promise<StackResult> {
   const answer = await gh(PULL_STACK_QUERY, { owner: target.owner, name: target.name, head: target.head }, signal);
 
   if ('error' in answer) {
@@ -227,7 +194,7 @@ export async function readPullStack(gh: Gh, target: { owner: string; name: strin
 }
 
 /** Pull request `number` of `owner/name`, as a work item's verified link names it, with its stack; absent unless it is open. */
-export async function readPullNumberStack(gh: Gh, target: { owner: string; name: string; number: number }, signal?: AbortSignal): Promise<PullStackRead> {
+export async function readPullNumberStack(gh: Gh, target: { owner: string; name: string; number: number }, signal?: AbortSignal): Promise<StackResult> {
   const answer = await gh(PULL_NUMBER_STACK_QUERY, { owner: target.owner, name: target.name, number: target.number }, signal);
 
   if ('error' in answer) {

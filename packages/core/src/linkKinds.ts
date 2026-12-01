@@ -104,6 +104,19 @@ export function knownLinkView(url: string, context: LinkContext): LinkView | nul
   return kindOf(url)?.view(url, context) ?? null;
 }
 
+/** A link's canonical key, which identifies it (dedup, pull request status): its registered kind's, else the URL as given. */
+export function linkKey(url: string): string {
+  return kindOf(url)?.match(url)?.key ?? url;
+}
+
+/** A context without source labels, for asking what a link is rather than drawing it. */
+const PLAIN: LinkContext = { label: '', repoKey: (repo, number) => ({ key: `${repo}#${number}`, home: false }) };
+
+/** Whether a registered kind shows the URL as a pull request. */
+export function isPullRequest(url: string): boolean {
+  return knownLinkView(url, PLAIN)?.kind === 'pr';
+}
+
 /** The view of any link: its registered kind's, else {@link webLink}'s. */
 export function linkView(url: string, context: LinkContext): LinkView {
   return (kindOf(url) ?? webLink).view(url, context);

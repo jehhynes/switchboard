@@ -27,7 +27,7 @@ export interface SnapshotInputs {
   nodeError: string | null;
   hookErrors: Record<Provider, string | null>;
   sourceErrors: Record<string, string>;
-  /** The pull requests of open work items, by URL, as their sources last read them (PRD R92). */
+  /** The pull requests of open work items, by their link's canonical key, as their code hosts last read them (PRD R92). */
   pullRequests: Record<string, PullRequestStatus>;
   /** Each source kind's plugin label. */
   kinds: Record<string, { label: string; icon?: SourceIcon }>;
@@ -114,7 +114,7 @@ export interface Snapshot {
   errors: { settings: string | null; playbooks: string[]; hooks: string | null; sources: Record<string, string> };
   /** How rows shorten other repositories' keys (PRD R27); absent from an older hub's. */
   repoKeys?: RepoKeys;
-  /** The pull requests of open work items, by URL, as their sources last read them (PRD R92); absent from an older hub. */
+  /** The pull requests of open work items, by their link's canonical key, as their code hosts last read them (PRD R92); absent from an older hub. */
   pullRequests?: Record<string, PullRequestStatus>;
   /** The terminal holder's sessions joined with the store, orphans first (PRD R94); absent when it holds none. */
   held?: HeldSession[];

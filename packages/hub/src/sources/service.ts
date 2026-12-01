@@ -1,4 +1,4 @@
-import type { FlowEvent, LogLevel, PolledTicket, PullRequestStatus, Settings, Source, SourceSettings, Store, WorkItemStatus } from '@switchboard/core';
+import type { FlowEvent, LogLevel, PolledTicket, Settings, Source, SourceSettings, Store } from '@switchboard/core';
 import { ADHOC_SOURCE, homeRepo, repoOf, ticketRoot } from '@switchboard/core';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
@@ -10,18 +10,12 @@ import type { Git } from '../git.js';
 export const POLL_FAILURES_SHOWN = 2;
 /** How long a done, link, ticket or handled report waits for the source read that checks it (PRD R10, R52, R83, R85). */
 export const REPORT_CHECK_MS = 6_000;
-/** How often a window coming to the front reads its pull requests again at most (PRD R92). */
-export const PULL_REQUESTS_FOCUS_MS = 30_000;
-
-/** The work item statuses that are not done. */
-const OPEN_STATUSES: WorkItemStatus[] = ['triaging', 'unstarted', 'queued', 'setup', 'running', 'awaiting-approval', 'finished', 'blocked', 'failed'];
-
 /** The flow events a source read ends in. */
 export type SourceEvent = Extract<FlowEvent, { type: 'poll' | 'poll-failed' | 'worktree-found' }>;
 
-/** What the sources service reads and writes in the store: the on/off states, and the tickets, work items and links its reads concern. */
+/** What the sources service reads and writes in the store: the on/off states, and the tickets and worktrees its reads concern. */
 export type SourceStore = Pick<Store, 'enabledSources' | 'setSourceEnabled' | 'keepSourceStates'> & {
-  work: Pick<Store['work'], 'fillHomeRepo' | 'currentTickets' | 'handledTickets' | 'ticketByUrl' | 'reposBySource' | 'openRepos' | 'findTicket' | 'worktreeFor' | 'workItemsWithStatus' | 'linksFor'>;
+  work: Pick<Store['work'], 'fillHomeRepo' | 'currentTickets' | 'handledTickets' | 'ticketByUrl' | 'reposBySource' | 'openRepos' | 'findTicket' | 'worktreeFor'>;
 };
 
 export interface SourcesDeps {
@@ -35,9 +29,8 @@ export interface SourcesDeps {
   activity: Activity;
   /** Applies a poll, a failed poll or a found worktree to the flow. */
   send(event: SourceEvent): void;
-  /** Something the snapshot shows changed outside the flow: a source error or a pull request status. */
-  changed(): void;
-  now(): number;
+  /** A poll applied its tickets, so the links of open work items may have changed. */
+  polled(): void;
   sleep(ms: number): Promise<void>;
   log(line: string, level?: LogLevel): void;
 }
@@ -53,10 +46,6 @@ export class SourcesService {
   private failures: Record<string, number> = {};
   /** The issues a source left out because another source owns them (PRD R44), each logged once, as `<source> <url>`. */
   private readonly ownersLogged = new Set<string>();
-  /** The pull requests of open work items' tickets, by URL, as their sources last read them (PRD R92). */
-  private readonly pullRequests = new Map<string, PullRequestStatus>();
-  /** When a window's focus last asked for the pull requests again. */
-  private pullRequestsAskedAt = Number.NEGATIVE_INFINITY;
   /** The read in flight per source; reads run one at a time, so their results apply in order. */
   private readonly reads = new Map<string, Promise<void>>();
   /** One poll timer per source while started; `restartPolls` replaces them. */
@@ -119,9 +108,9 @@ export class SourcesService {
     return this.sources.get(name);
   }
 
-  /** What the snapshot shows of the sources: those that read, each one's error, and the pull requests read. */
-  view(): { sources: string[]; sourceErrors: Record<string, string>; pullRequests: Record<string, PullRequestStatus> } {
-    return { sources: [...this.sources.keys()], sourceErrors: { ...this.errors }, pullRequests: Object.fromEntries(this.pullRequests) };
+  /** What the snapshot shows of the sources: those that read and each one's error. */
+  view(): { sources: string[]; sourceErrors: Record<string, string> } {
+    return { sources: [...this.sources.keys()], sourceErrors: { ...this.errors } };
   }
 
   /** Polls the source unless a read of it is in flight. */
@@ -188,23 +177,6 @@ export class SourcesService {
       owner,
       refusal: off ? `${url} belongs to ${owner}, which is off. Turn it on in the header.` : null,
     };
-  }
-
-  /** A page came to the front: the pull requests are read again, at most every `PULL_REQUESTS_FOCUS_MS` (PRD R92). */
-  refreshPullRequests(): void {
-    const now = this.deps.now();
-
-    if (now - this.pullRequestsAskedAt < PULL_REQUESTS_FOCUS_MS || this.stopped) {
-      return;
-    }
-
-    this.pullRequestsAskedAt = now;
-
-    for (const [name, source] of this.sources) {
-      void this.operation(name, () => this.readPullRequests(name, source))
-        .catch(ignorePaused)
-        .catch((error: unknown) => this.deps.log(`action failed: ${String(error)}`, 'error'));
-    }
   }
 
   /** Links worktrees by branch name in the root of each repository with open tickets in the source; a source without `keyOfBranch` has none (PRD R25). */
@@ -304,7 +276,7 @@ export class SourcesService {
     }
   }
 
-  /** A timer's poll; what fails after the poll applied, such as a pull request read, is logged. */
+  /** A timer's poll; what fails after the poll applied, such as linking worktrees, is logged. */
   private pollScheduled(name: string): void {
     void this.poll(name).catch((error: unknown) => this.deps.log(`${name}: poll failed: ${String(error)}`, 'error'));
   }
@@ -377,7 +349,7 @@ export class SourcesService {
     delete this.failures[name];
     this.deps.send({ type: 'poll', source: name, tickets: result.tickets, assignments });
     await this.linkWorktrees(name, source);
-    await this.readPullRequests(name, source);
+    this.deps.polled();
 
     return result.tickets;
   }
@@ -398,39 +370,5 @@ export class SourcesService {
     }
 
     this.deps.send({ type: 'poll-failed', source: name, error });
-  }
-
-  /**
-   * Reads the pull requests linked to tickets that have a work item not done (PRD R92), whatever their source, skipping one it last read as merged or
-   * closed, in the source's poll; a failed read keeps what was read before.
-   */
-  private async readPullRequests(name: string, source: Source): Promise<void> {
-    if (source.pullRequests === undefined) {
-      return;
-    }
-
-    const work = this.deps.store.work;
-    // Every work item not done, of any source, since a Zoho or ad hoc ticket can link a GitHub pull request too.
-    const tickets = new Set(OPEN_STATUSES.flatMap((status) => work.workItemsWithStatus(status)).map((item) => item.ticketId));
-    const urls = [...tickets]
-      .flatMap((ticketId) => work.linksFor(ticketId).map((link) => link.target))
-      .filter((url) => /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+\/?$/i.test(url) && !['merged', 'closed'].includes(this.pullRequests.get(url)?.state ?? ''));
-
-    if (urls.length === 0) {
-      return;
-    }
-
-    const result = await source.pullRequests(urls);
-
-    if ('error' in result) {
-      this.deps.log(`${name}: pull requests not read: ${result.error}`, 'warn');
-      return;
-    }
-
-    for (const [url, status] of Object.entries(result.statuses)) {
-      this.pullRequests.set(url, status);
-    }
-
-    this.deps.changed();
   }
 }

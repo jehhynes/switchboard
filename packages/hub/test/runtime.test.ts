@@ -11,7 +11,7 @@ import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
-import type { ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, PullRequestStatus, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
+import type { CodeHost, ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, PullRequestStatus, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../src/config.js';
 import type { HolderConnection } from '../src/holder.js';
@@ -197,11 +197,13 @@ describe('Runtime', () => {
 
   it('reads the pull requests of open work items in each poll and again when a window comes to the front, and shows them on their links (PRD R92)', async () => {
     let now = T0;
-    const { store, source, runtime, activity } = setup(config(), () => now);
+    let read: CodeHost['pullRequests'] = async () => ({ statuses: {} });
+    const host: CodeHost = { repositoryOf: (url) => (url.startsWith('https://github.com/') ? 'acme/app' : null), pullRequests: (urls) => read(urls), stack: async () => ({ state: 'absent' }) };
+    const { store, source, runtime, activity } = setup(config(), () => now, undefined, undefined, {}, { codeHosts: [host] });
     const asked: string[][] = [];
     const statuses: Record<string, PullRequestStatus> = { 'https://github.com/acme/widgets/pull/12': { state: 'open', review: 'changes-requested', checks: 'failing' } };
 
-    source.pullRequests = async (urls) => {
+    read = async (urls) => {
       asked.push([...urls]);
       return { statuses };
     };
@@ -240,7 +242,7 @@ describe('Runtime', () => {
     source.result = { tickets: [issue('7')] };
     // A failed read keeps what was read.
     store.addLink({ ticketId: 1, label: 'PR 2', target: 'https://github.com/acme/widgets/pull/13', reportedAt: T0, mentioned: false });
-    source.pullRequests = async () => ({ error: 'GitHub did not answer within 30 seconds.' });
+    read = async () => ({ error: 'GitHub did not answer within 30 seconds.' });
     await runtime.pollSource('github');
     await activity.settled();
     expect(runtime.snapshot().pullRequests?.['https://github.com/acme/widgets/pull/12']?.state).toBe('merged');

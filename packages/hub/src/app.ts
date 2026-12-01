@@ -43,11 +43,11 @@ import type { Launcher } from './launch.js';
 import { pageAsset } from './pageAssets.js';
 import { PageChanges, VIEWED_REFUSED } from './changes.js';
 import { nodeGit } from './git.js';
-import { githubGhPath, PageStack, pullLinkOf } from './stack.js';
+import { PageStack, pullLinkOf } from './stack.js';
 import { PageTree } from './tree.js';
 import { explorerFolders, learnExplorerFolder } from './explorer.js';
 import type { ExplorerDeps } from './explorer.js';
-import { spawnGh } from '@switchboard/github';
+import { githubCodeHost } from '@switchboard/github';
 import { needsMessage, needsReason, newlyNeeding, rowFor } from './needs.js';
 import { keptDismissals, Notices } from './notices.js';
 import type { Notice } from './notices.js';
@@ -195,6 +195,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     exec: spawnExec,
     git: nodeGit,
     makeSource: sourceMaker(plugins),
+    // The code hosts, in the order a link or remote is offered to them; GitHub reads with its sources' gh (PRD R92, R128).
+    codeHosts: [githubCodeHost(() => config.settings.sources)],
     kindInfo: (kind) => {
       const plugin = plugins.current.get(kind);
 
@@ -489,11 +491,11 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       }
     },
   });
-  // The Changes tab's stacked bases (PRD R128): git in the page's selected conversation's folder, and GitHub through gh, read-only.
+  // The Changes tab's stacked bases (PRD R128): git in the page's selected conversation's folder, and the code hosts, read-only.
   const pageStack = new PageStack({
     isPage: (key) => scopes.isPage(key),
     scope: (key) => scopes.scope(key),
-    gh: (repo) => spawnGh(githubGhPath(config.settings.sources, repo)),
+    codeHosts: deps.codeHosts ?? [],
     pullLink: (workItemId) => pullLinkOf(store.work, workItemId),
     workItemAt: (path) => store.work.workItemAtWorktree(path),
   });

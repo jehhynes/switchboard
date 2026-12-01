@@ -8,7 +8,7 @@ import { activeSession, MARK_GLYPHS, MARK_TITLES, markOf, turnOf } from '@switch
 import type { Mark } from '@switchboard/core/group';
 import { snoozeChoices, wakeText } from '@switchboard/core/snooze';
 import type { SnoozeChoice } from '@switchboard/core/snooze';
-import { linkView, type LinkView } from '@switchboard/core/linkKinds';
+import { linkKey, linkView, type LinkView } from '@switchboard/core/linkKinds';
 import { heldTexts } from './held.js';
 import type { HeldSession } from './held.js';
 import { noticeHash } from './notices.js';
@@ -531,22 +531,26 @@ function poolRow(entry: PoolView, now: number, namespaces: Record<string, string
   };
 }
 
-/** The ticket's links in the order reported, mentioned ones last, each once, named by its pull request or issue number when it has one (PRD R52, R61). */
+/**
+ * The ticket's links in the order reported, mentioned ones last, each once by its link kind's canonical key, named by its pull request or issue
+ * number when it has one (PRD R52, R61).
+ */
 function linksOf(entry: WorkItemView | PoolView, keys: RepoKeys | undefined, pullRequests: Snapshot['pullRequests'] = {}): DockRow['links'] {
-  const seen = new Set<string>();
+  const seen = new Set<string>([linkKey(entry.ticket.url)]);
   const ordered = [...entry.links.filter((link) => !link.mentioned), ...entry.links.filter((link) => link.mentioned)];
 
   return ordered.flatMap((link): DockRow['links'] => {
     const { mentioned } = link;
+    const key = linkKey(link.target);
 
-    if (link.target === entry.ticket.url || seen.has(link.target)) {
+    if (seen.has(key)) {
       return [];
     }
 
-    seen.add(link.target);
+    seen.add(key);
 
     const view = linkView(link.target, linkContext(entry.ticket, keys, link.label));
-    const pr = view.kind === 'pr' ? pullRequests[link.target] : undefined;
+    const pr = view.kind === 'pr' ? pullRequests[key] : undefined;
 
     return [{ label: view.rowLabel, url: link.target, kind: view.kind, badge: view.badge, glyph: view.glyph, color: view.color, mentioned, ...(pr === undefined ? {} : { pr }) }];
   });

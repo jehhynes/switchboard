@@ -1,8 +1,7 @@
 import { readdir, stat } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import type { Link, SourceSettings } from '@switchboard/core';
-import { readPullNumberStack, readPullStack } from '@switchboard/github';
-import type { Gh, PullStack, PullStackRead, StackPull } from '@switchboard/github';
+import type { CodeHost, Link, PullStack, StackPull, StackQuery, StackResult } from '@switchboard/core';
+import { isPullRequest, linkKey } from '@switchboard/core/linkKinds';
 import { BASE_REFS, etagOf } from './changes.js';
 import type { ChangesReply } from './changes.js';
 import { nodeGit } from './git.js';
@@ -12,7 +11,7 @@ import type { WindowScope } from './windows.js';
 
 /**
  * The Changes tab's stacked bases (PRD R128, architecture.md § Web page, Changes): the branches the current branch was stacked on, found only
- * from what was recorded, in this order: GitHub's native stack, the pull request's base, the local reflog, then the remote default branch.
+ * from what was recorded, in this order: the code host's native stack, the pull request's base, the local reflog, then the remote default branch.
  * Ancestry only measures each recorded link; nothing is fetched.
  */
 
@@ -85,10 +84,10 @@ export interface PageStackDeps {
   isPage(key: string): boolean;
   scope(key: string): WindowScope | null;
   git?: Git;
-  /** gh for a repository (`owner/name`): the `ghPath` of the GitHub source that covers it, else the default sign-in; null for no GitHub reads. */
-  gh?(repo: string): Gh | null;
-  /** The work item's verified pull request link (PRD R52), when it has one. */
-  pullLink?(workItemId: number): { owner: string; name: string; number: number } | null;
+  /** The registered code hosts; a branch's pull request is read from the first that recognises its link or a remote. */
+  codeHosts?: readonly CodeHost[];
+  /** The URL of the work item's verified pull request link (PRD R52), when it has one. */
+  pullLink?(workItemId: number): string | null;
   /** The work item whose linked worktree is at `path`. */
   workItemAt?(path: string): { id: number; title: string } | null;
   now?(): number;
@@ -96,37 +95,14 @@ export interface PageStackDeps {
 
 const out = (result: { stdout: Buffer }) => result.stdout.toString('utf8');
 
-/** `owner/name` of a GitHub remote URL, or null. */
-export function githubRepo(url: string): { owner: string; name: string } | null {
-  const match = /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?$/.exec(url.trim());
-
-  return match === null ? null : { owner: match[1]!, name: match[2]! };
-}
-
-/** The `ghPath` of the GitHub source that reads `repo` (`owner/name`), else the default `gh` and its sign-in. */
-export function githubGhPath(sources: Record<string, SourceSettings>, repo: string): string {
-  // Read from the options as set, so a source whose other settings are incomplete still lends its gh.
-  for (const source of Object.values(sources)) {
-    const { repo: named, ghPath } = source.options;
-
-    if (source.kind === 'github' && typeof named === 'string' && named.toLowerCase() === repo.toLowerCase() && typeof ghPath === 'string' && ghPath !== '') {
-      return ghPath;
-    }
-  }
-
-  return 'gh';
-}
-
-/** The pull request a work item's ticket links to (PRD R52): the newest a session reported, else the newest its text mentions. */
-export function pullLinkOf(store: { workItem(id: number): { ticketId: number } | null; linksFor(ticketId: number): Link[] }, workItemId: number): { owner: string; name: string; number: number } | null {
+/** The canonical URL of the pull request a work item's ticket links to (PRD R52): the newest a session reported, else the newest its text mentions. */
+export function pullLinkOf(store: { workItem(id: number): { ticketId: number } | null; linksFor(ticketId: number): Link[] }, workItemId: number): string | null {
   const ticketId = store.workItem(workItemId)?.ticketId;
   const pulls = (ticketId === undefined ? [] : store.linksFor(ticketId))
-    .map((link) => ({ link, match: /^https:\/\/github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)\/pull\/(\d+)$/.exec(link.target) }))
-    .filter((one) => one.match !== null)
-    .sort((a, b) => Number(a.link.mentioned) - Number(b.link.mentioned) || b.link.reportedAt - a.link.reportedAt);
-  const match = pulls[0]?.match;
+    .filter((link) => isPullRequest(link.target))
+    .sort((a, b) => Number(a.mentioned) - Number(b.mentioned) || b.reportedAt - a.reportedAt);
 
-  return match == null ? null : { owner: match[1]!, name: match[2]!, number: Number(match[3]) };
+  return pulls[0] === undefined ? null : linkKey(pulls[0].target);
 }
 
 interface ReflogEntry {
@@ -379,17 +355,19 @@ async function reflogParent(repo: Repo, name: string, git: Git): Promise<ReflogL
   return { name: parent };
 }
 
-/** One GitHub observation of the current branch, kept apart from the git cache. */
+/** One code host observation of the current branch, kept apart from the git cache. */
 interface GithubSeen {
-  read: PullStackRead;
+  read: StackResult;
   at: number;
 }
 
 /** Where the current branch's pull request is read: the work item's linked one, else by branch in the upstream or origin repository. */
 interface Target {
   key: string;
+  /** The repository (`owner/name`) the pull request is in. */
   repo: string;
-  run: (gh: Gh, signal: AbortSignal) => Promise<PullStackRead>;
+  host: CodeHost;
+  query: StackQuery;
 }
 
 /** The chain of links below the current branch, before it is measured. */
@@ -431,26 +409,33 @@ export class PageStack {
     return this.deps.now?.() ?? Date.now();
   }
 
-  /** The current branch's GitHub target, or null when it has no GitHub remote. */
+  /** The current branch's code host target, or null when no code host recognises its linked pull request or a remote. */
   #target(repo: Pick<Repo, 'remotes' | 'branch'>, workItemId: number | null): Target | null {
+    const hosts = this.deps.codeHosts ?? [];
     const linked = workItemId === null ? null : (this.deps.pullLink?.(workItemId) ?? null);
+    const linkHost = linked === null ? -1 : hosts.findIndex((host) => host.repositoryOf(linked) !== null);
 
-    if (linked !== null) {
-      return { key: `${linked.owner}/${linked.name}#${linked.number}`.toLowerCase(), repo: `${linked.owner}/${linked.name}`, run: (gh, signal) => readPullNumberStack(gh, linked, signal) };
+    // Keys name the host, and keep each host's spelling, which it may compare case-sensitively.
+    if (linked !== null && linkHost >= 0) {
+      return { key: `${linkHost} ${linked}`, repo: hosts[linkHost]!.repositoryOf(linked)!, host: hosts[linkHost]!, query: { pullRequest: linked } };
     }
 
-    const origin = githubRepo(repo.remotes.get('origin') ?? '');
-    const upstream = githubRepo(repo.remotes.get('upstream') ?? '');
-    const into = upstream ?? origin;
-
-    if (into === null || repo.branch === null) {
+    if (repo.branch === null) {
       return null;
     }
 
-    const headRepo = `${(origin ?? into).owner}/${(origin ?? into).name}`;
-    const target = { owner: into.owner, name: into.name, head: repo.branch, headRepo };
+    for (const [index, host] of hosts.entries()) {
+      const origin = host.repositoryOf(repo.remotes.get('origin') ?? '');
+      const into = host.repositoryOf(repo.remotes.get('upstream') ?? '') ?? origin;
 
-    return { key: `${into.owner}/${into.name} ${headRepo} ${repo.branch}`.toLowerCase(), repo: `${into.owner}/${into.name}`, run: (gh, signal) => readPullStack(gh, target, signal) };
+      if (into !== null) {
+        const headRepository = origin ?? into;
+
+        return { key: `${index} ${into} ${headRepository} ${repo.branch}`, repo: into, host, query: { repository: into, headRepository, branch: repo.branch } };
+      }
+    }
+
+    return null;
   }
 
   /**
@@ -475,20 +460,11 @@ export class PageStack {
       return running;
     }
 
-    const gh = this.deps.gh?.(target.repo) ?? null;
-
-    if (gh === null) {
-      const none: GithubSeen = { read: { state: 'unavailable', reason: 'No GitHub sign-in can read this repository.', stop: false }, at: this.#now() };
-
-      this.#failed.set(target.key, none);
-      return none;
-    }
-
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), GITHUB_DEADLINE_MS);
-    const read = target
-      .run(gh, controller.signal)
-      .catch((error: unknown): PullStackRead => ({ state: 'unavailable', reason: (error as Error).message, stop: false }))
+    const read = Promise.resolve()
+      .then(() => target.host.stack(target.query, controller.signal))
+      .catch((error: unknown): StackResult => ({ state: 'unavailable', reason: (error as Error).message, stop: false }))
       .then((answer): GithubSeen => {
         clearTimeout(timer);
         this.#githubReads.delete(target.key);
@@ -597,7 +573,7 @@ export class PageStack {
         return read;
       }
 
-      const built = await this.#build(read, used?.read ?? null, target?.repo ?? null);
+      const built = await this.#build(read, used?.read ?? null, target);
       const after = await stateKey(root, this.#git);
 
       // git moved during the read: read once more, so the answer is never older than the request.
@@ -634,7 +610,7 @@ export class PageStack {
   }
 
   /** The links, from GitHub's stack or pull request base when GitHub found one, else from the reflog, measured against HEAD. */
-  async #build(repo: Repo, github: PullStackRead | null, targetRepo: string | null): Promise<Built> {
+  async #build(repo: Repo, github: StackResult | null, target: Target | null): Promise<Built> {
     const git = this.#git;
     const planned: Planned[] = [];
     let incomplete = false;
@@ -712,11 +688,7 @@ export class PageStack {
     }
 
     // A base this clone has only as a remote branch is read from the remote of the repository the pull request targets first.
-    const remotes = [...repo.remotes].filter(([, url]) => {
-      const named = githubRepo(url);
-
-      return named !== null && targetRepo !== null && `${named.owner}/${named.name}`.toLowerCase() === targetRepo.toLowerCase();
-    }).map(([name]) => name);
+    const remotes = [...repo.remotes].filter(([, url]) => target !== null && target.host.repositoryOf(url)?.toLowerCase() === target.repo.toLowerCase()).map(([name]) => name);
     const order = [...new Set([...remotes, 'origin', 'upstream'])];
     const links = await Promise.all(planned.map((one) => this.#measure(repo, one, order)));
     const below = links.filter((link) => link.relation === 'below');

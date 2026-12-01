@@ -165,7 +165,6 @@ export class FakeSource implements Source {
   checkLink?: NonNullable<Source['checkLink']>;
   ticketAt?: NonNullable<Source['ticketAt']>;
   assignmentAt?: NonNullable<Source['assignmentAt']>;
-  pullRequests?: NonNullable<Source['pullRequests']>;
 
   async poll(current: readonly Ticket[]): Promise<PollResult> {
     this.polls++;

@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import type { CodeHost, StackQuery, StackResult } from '@switchboard/core';
+import { GithubCodeHost } from '@switchboard/github';
 import type { Gh, GhResult } from '@switchboard/github';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { nodeGit } from '../src/git.js';
@@ -49,11 +51,13 @@ function stackRepo() {
 
 const scope = (cwd: string, patch: Partial<WindowScope> = {}): WindowScope => ({ kind: 'page', key: 'p', folder: cwd, title: '', scopeGen: 1, conversations: [], workItemId: 7, cwd, sessionId: null, ...patch });
 
-function page(cwd: string, patch: Partial<PageStackDeps> = {}) {
+/** A page's stack reads; `gh` registers the GitHub code host reading through it. */
+function page(cwd: string, { gh, ...patch }: Partial<PageStackDeps> & { gh?: (repo: string) => Gh } = {}) {
   let current = scope(cwd);
+  const codeHosts = gh === undefined ? [] : [new GithubCodeHost((repo) => repo, gh)];
 
   return {
-    stack: new PageStack({ isPage: (key) => key === 'p', scope: () => current, ...patch }),
+    stack: new PageStack({ isPage: (key) => key === 'p', scope: () => current, codeHosts, ...patch }),
     move: (next: Partial<WindowScope>) => (current = { ...current, ...next }),
   };
 }
@@ -414,7 +418,7 @@ describe('PageStack from GitHub', gitTimeout, () => {
     const repo = github();
     const gh = vi.fn<Gh>(async () => ({ json: { data: { repository: { pullRequest: null } } } }));
 
-    await view(page(repo.root, { gh: () => gh, pullLink: (id) => (id === 7 ? { owner: 'o', name: 'r', number: 12 } : null) }).stack);
+    await view(page(repo.root, { gh: () => gh, pullLink: (id) => (id === 7 ? 'https://github.com/o/r/pull/12' : null) }).stack);
     expect(gh.mock.calls[0]![1]).toEqual({ owner: 'o', name: 'r', number: 12 });
   });
 
@@ -543,6 +547,55 @@ describe('PageStack from GitHub', gitTimeout, () => {
     repo.git('remote', 'add', 'origin', 'https://gitlab.com/o/r.git');
     expect((await view(page(repo.root, { gh: () => gh }).stack)).github.state).toBe('none');
     expect(gh).not.toHaveBeenCalled();
+  });
+});
+
+describe('PageStack from a code host GitHub does not know', gitTimeout, () => {
+  /** A code host on code.example.com whose stack read answers `answer` and records each query. */
+  function acmeHost(answer: StackResult) {
+    const queries: StackQuery[] = [];
+    const host: CodeHost = {
+      repositoryOf: (url) => /^https:\/\/code\.example\.com\/([a-z]+\/[a-z]+?)(?:\.git|\/merge\/\d+)?$/.exec(url)?.[1] ?? null,
+      pullRequests: async () => ({ statuses: {} }),
+      stack: async (query) => (queries.push(query), answer),
+    };
+
+    return { host, queries };
+  }
+
+  it("reads the branch's pull request from the host that recognises origin, or the linked one from the host that recognises its link, before the reflog", async () => {
+    const repo = stackRepo();
+
+    repo.git('remote', 'add', 'origin', 'https://code.example.com/acme/app.git');
+    repo.git('checkout', '-q', '-b', 's1');
+    repo.commit('s1');
+    repo.git('checkout', '-q', '-b', 's2');
+    repo.commit('s2');
+
+    const pr = { number: 2, state: 'open' as const, url: 'https://code.example.com/acme/app/merge/2', head: 's2', headSha: repo.sha('s2'), base: 's1', headRepo: 'acme/app', branchDeleted: false };
+    const { host, queries } = acmeHost({ state: 'found', pr, stack: null });
+    const other: CodeHost = { ...acmeHost({ state: 'absent' }).host, repositoryOf: () => null };
+    const result = await view(page(repo.root, { codeHosts: [other, host] }).stack);
+
+    expect(queries).toEqual([{ repository: 'acme/app', headRepository: 'acme/app', branch: 's2' }]);
+    expect(names(result)[0]).toEqual(['s1', 'below', 'pr-base']);
+    expect(result.github).toMatchObject({ state: 'fresh' });
+
+    await view(page(repo.root, { codeHosts: [other, host], pullLink: () => 'https://code.example.com/acme/app/merge/9' }).stack);
+    expect(queries.at(-1)).toEqual({ pullRequest: 'https://code.example.com/acme/app/merge/9' });
+  });
+
+  it("keeps the host's spelling of a linked pull request, so links differing only in case are read apart", async () => {
+    const repo = stackRepo();
+    const { host, queries } = acmeHost({ state: 'absent' });
+    let linked = 'https://code.example.com/Acme/app/merge/1';
+    const { stack } = page(repo.root, { codeHosts: [{ ...host, repositoryOf: (url) => (url.startsWith('https://code.example.com/') ? 'acme/app' : null) }], pullLink: () => linked });
+
+    await view(stack);
+    linked = 'https://code.example.com/acme/app/merge/1';
+    await view(stack);
+
+    expect(queries).toEqual([{ pullRequest: 'https://code.example.com/Acme/app/merge/1' }, { pullRequest: 'https://code.example.com/acme/app/merge/1' }]);
   });
 });
 

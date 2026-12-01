@@ -1,6 +1,6 @@
 import type { LogLevel } from '@switchboard/core';
 import { RepeatedLog } from '@switchboard/core';
-import type { SourceIcon } from '@switchboard/core';
+import type { CodeHost, SourceIcon } from '@switchboard/core';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, statSync, watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
@@ -30,11 +30,13 @@ import type { HolderLinkDeps } from './holder.js';
 import { buildSnapshot } from './snapshot.js';
 import type { Snapshot, SnapshotInputs } from './snapshot.js';
 import { REPORT_CHECK_MS, SourcesService } from './sources/service.js';
+import { PullRequestStatuses } from './pullRequests.js';
 
 export { buildSnapshot, repoKeysOf } from './snapshot.js';
 export type { PoolView, Snapshot, SnapshotInputs, WorkItemView } from './snapshot.js';
 
-export { POLL_FAILURES_SHOWN, PULL_REQUESTS_FOCUS_MS, REPORT_CHECK_MS } from './sources/service.js';
+export { POLL_FAILURES_SHOWN, REPORT_CHECK_MS } from './sources/service.js';
+export { PULL_REQUESTS_FOCUS_MS } from './pullRequests.js';
 
 export const ROSTER_MS = 30_000;
 export const MARKER_MS = 5_000;
@@ -112,6 +114,8 @@ export interface RuntimeDeps {
   git: Git;
   /** Builds a polling source from its settings, or says why it cannot. Null for a source Switchboard does not know. */
   makeSource(name: string, settings: SourceSettings): { source: Source } | { error: string } | null;
+  /** The registered code hosts, which read the status of linked pull requests (PRD R92) and branches' stacks (PRD R128); none by default. */
+  codeHosts?: readonly CodeHost[];
   /** The source kind's plugin label; undefined for a kind with no plugin. */
   kindInfo?(kind: string): { label: string; icon?: SourceIcon } | undefined;
   now(): number;
@@ -162,6 +166,8 @@ export class Runtime {
   readonly codexTerminals: CodexTerminals;
   /** The sources the operator turned on, their polls and their reads. */
   readonly sources: SourcesService;
+  /** The status of open work items' linked pull requests. */
+  readonly pullRequests: PullRequestStatuses;
   private config: Config;
   /** Each runner's hook error from its last install. */
   private hookErrors: Record<BuiltInProvider, string | null> = { claude: null, codex: null };
@@ -322,6 +328,7 @@ export class Runtime {
           },
         }),
     };
+    this.pullRequests = new PullRequestStatuses({ codeHosts: deps.codeHosts ?? [], store: deps.store, activity: deps.activity, changed: () => this.changed(), now: deps.now, log: deps.log });
     this.sources = new SourcesService({
       config: () => this.config,
       store: deps.store,
@@ -329,8 +336,7 @@ export class Runtime {
       git: deps.git,
       activity: deps.activity,
       send: (event) => this.send(event),
-      changed: () => this.changed(),
-      now: deps.now,
+      polled: () => this.pullRequests.read(),
       sleep: deps.sleep,
       log: deps.log,
     });
@@ -784,6 +790,7 @@ export class Runtime {
   stop(): void {
     this.stopped = true;
     this.sources.stop();
+    this.pullRequests.stop();
 
     for (const timer of this.timers.splice(0)) {
       clearInterval(timer);
@@ -882,7 +889,7 @@ export class Runtime {
 
   /** A page came to the front: the pull requests are read again, at most every `PULL_REQUESTS_FOCUS_MS` (PRD R92). */
   refreshPullRequests(): void {
-    this.sources.refreshPullRequests();
+    this.pullRequests.refresh();
   }
 
   /**
@@ -1808,6 +1815,7 @@ export class Runtime {
       playbookErrors: playbookErrors.map(({ name, error }) => ({ name, error })),
       enabled: [...this.enabledSources()],
       ...this.sources.view(),
+      pullRequests: this.pullRequests.view(),
       held: this.heldSessions(),
       holder: this.holderState(),
       guarded: [...this.guarded],

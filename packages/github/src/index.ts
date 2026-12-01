@@ -5,6 +5,7 @@ import { spawnGh } from './gh.js';
 import { readRolesFile } from './roles.js';
 import { GithubSource } from './source.js';
 
+export * from './codeHost.js';
 export * from './config.js';
 export * from './gh.js';
 export * from './keys.js';

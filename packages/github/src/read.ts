@@ -32,3 +32,8 @@ export function absentOr(value: unknown, type: 'string' | 'boolean' | 'number'):
 export function isActor(value: unknown): boolean {
   return value === null || (isRecord(value) && typeof value.login === 'string' && absentOr(value.__typename, 'string'));
 }
+
+/** A commit's checks: null when it has none, else a rollup with its state. */
+export function isChecks(rollup: unknown): boolean {
+  return rollup === null || (isRecord(rollup) && typeof rollup.state === 'string');
+}
