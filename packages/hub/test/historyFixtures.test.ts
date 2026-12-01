@@ -1,0 +1,170 @@
+import type { FlowEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The recorded times and their words are in the zone the fixture was recorded in, whatever the machine's. The zone is set before the modules
+// load, because their time formatters take it when they are created.
+const zone = process.env['TZ'];
+process.env['TZ'] = 'America/New_York';
+
+const { DEFAULT_SETTINGS, Store, handle, parsePlaybook, reportTools } = await import('@switchboard/core');
+const { claudeLaunch } = await import('@switchboard/claude');
+const { historyView } = await import('../src/history.js');
+
+afterAll(() => {
+  if (zone === undefined) {
+    delete process.env['TZ'];
+  } else {
+    process.env['TZ'] = zone;
+  }
+});
+
+const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
+const MINUTE = 60_000;
+
+const SETTINGS: Settings = {
+  ...DEFAULT_SETTINGS,
+  triage: { ...DEFAULT_SETTINGS.triage, concurrency: 10 },
+  sources: { github: { kind: 'github', pollIntervalSeconds: 300, repoRoot: 'D:/git/app', triagePlaybook: 'triage:github', setupPrompt: '', namespace: '', options: {} } },
+};
+
+function playbooks(): Map<string, Playbook> {
+  const entries: Record<string, unknown> = {
+    'triage:github': { description: 'Triage', kind: 'triage', template: 'Classify.' },
+    'dev:question': { description: 'Answer a question', reports: ['approval', 'worktree', 'paste'], template: 'Answer {{ticket.title}}.' },
+    'dev:fix': { description: 'Fix a bug', autoStart: false, template: 'Fix {{ticket.title}}.' },
+  };
+
+  return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry) as { playbook: Playbook }).playbook]));
+}
+
+const ISSUE = { sourceKey: '77', ref: '#77', repo: '', sourceId: null, title: 'Inbox badge', url: 'https://example.com/acme/app/issues/77', assigned: true, pool: false, sortAt: null, enteredAt: null as number | null };
+const ticket = (key: string, fields: Partial<typeof ISSUE> = {}) => ({ ...ISSUE, sourceKey: key, ref: `#${key}`, title: `Issue ${key}`, url: `https://example.com/acme/app/issues/${key}`, ...fields });
+
+/** Drives a real store through the flow, and returns every ticket's History as the hub sends it. */
+class Run {
+  readonly store = Store.open(':memory:');
+  now = T0;
+  #sessions = 0;
+
+  send(event: FlowEvent): void {
+    this.store.transaction(() =>
+      handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, newUuid: () => 'uuid', prepare: () => claudeLaunch(SETTINGS, () => 'uuid') }),
+    );
+    this.now += MINUTE;
+  }
+
+  views(): unknown[] {
+    const views: unknown[] = [];
+
+    for (let id = 1; this.store.ticketHistory(id) !== null; id++) {
+      // The log began when the store was created, at the real time.
+      views.push({ ...historyView(JSON.parse(JSON.stringify(this.store.ticketHistory(id))) as TicketHistory, this.now), recordedSince: null });
+    }
+
+    return views;
+  }
+}
+
+/** Ticket 77: triage, notes, Ready for review's order, and the session's reports. */
+function workRun(): Run {
+  const run = new Run();
+
+  run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
+  run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:question', immediacy: 'URGENT', severity: 'HIGH', model: 'claude-sonnet-5' });
+  run.send({ type: 'snooze', ticketId: 1, until: run.now + 5 * MINUTE, comment: '  Waiting for the release.  ' });
+  run.send({ type: 'snooze', ticketId: 1, until: run.now - MINUTE });
+  run.send({ type: 'restore', ticketId: 1 });
+  run.send({ type: 'snooze', ticketId: 1, until: null });
+  run.send({ type: 'restore', ticketId: 1 });
+  run.send({ type: 'restore', ticketId: 99 });
+  run.send({ type: 'comment', workItemId: 1, text: '  Waiting on Ada.\nAsk again Monday.\n' });
+  run.send({ type: 'comment', workItemId: 1, text: ' ' });
+  run.send({ type: 'start', workItemId: 1 });
+  run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'stage', stage: '  researching  ' } });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'worktree', path: 'D:/git/app.worktrees/badge', branch: 'badge' } });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'link', label: 'PR 12', target: 'https://example.com/acme/app/pull/12' } });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'paste', label: 'Customer reply', file: 'D:/drafts/reply.md' } });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'paste', label: 'Customer reply', file: 'D:/drafts/reply-2.md' } });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'approval', prompt: '/publish', summary: 'Post the answer', report: 'D:/drafts/reply-2.md' } });
+  run.send({ type: 'move', workItemId: 1, after: null });
+  run.send({ type: 'move', workItemId: 1, after: 1 });
+  run.send({ type: 'reset-position', workItemId: 1 });
+  run.send({ type: 'reset-position', workItemId: 99 });
+  run.send({ type: 'mark-done', workItemId: 1 });
+  // A report after the work item is done stores no state or paste.
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'stage', stage: 'late' } });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'paste', label: 'Late', file: 'D:/drafts/late.md' } });
+
+  return run;
+}
+
+/** Triage results, failures and cancellations for work items. */
+function triageRun(): Run {
+  const run = new Run();
+
+  run.send({ type: 'poll', source: 'github', tickets: [ticket('1'), ticket('2'), ticket('3'), ticket('4')] });
+  // Triage 1 chose an unknown playbook, 2 failed, 3 was cancelled, 4 chose a playbook that waits for Start, with nothing new.
+  run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:gone', immediacy: null, severity: null, model: null });
+  run.send({ type: 'triage-failed', triageId: 2, error: 'Timed out\nafter 60s.', context: null });
+  run.send({ type: 'triage-cancelled', triageId: 3 });
+  run.send({ type: 'triage-succeeded', triageId: 4, context: 'ctx', playbook: 'dev:fix', immediacy: 'NON-BLOCKING', severity: null, model: 'claude-haiku-5', stale: true });
+  // Late results for ended attempts change nothing.
+  run.send({ type: 'triage-succeeded', triageId: 2, context: 'ctx', playbook: 'dev:fix', immediacy: null, severity: null, model: null });
+  run.send({ type: 'triage-failed', triageId: 4, error: 'Late.', context: null });
+
+  return run;
+}
+
+/** Pool tickets: triage, a pick with a choice and guidance, a failed triage tried again, and a cancelled one. */
+function poolRun(): Run {
+  const run = new Run();
+  const pool = (key: string) => ticket(key, { assigned: false, pool: true, enteredAt: T0 });
+
+  run.send({ type: 'poll', source: 'github', tickets: [pool('10'), pool('11'), pool('12'), pool('13')] });
+  run.send({ type: 'pick', ticketId: 1, playbook: 'dev:fix' });
+  run.send({ type: 'retriage-pool', ticketId: 1 });
+  run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:question', immediacy: null, severity: null, model: null });
+  run.send({ type: 'pick', ticketId: 1, playbook: 'dev:fix', guidance: '  Start with the inbox.  ' });
+  run.send({ type: 'pick', ticketId: 1 });
+  run.send({ type: 'triage-cancelled', triageId: 3 });
+  run.send({ type: 'triage-failed', triageId: 2, error: 'No answer.', context: null });
+  run.send({ type: 'retriage-pool', ticketId: 2 });
+  run.send({ type: 'poll', source: 'github', tickets: [pool('10'), pool('11'), pool('12'), pool('13')] });
+  run.send({ type: 'triage-succeeded', triageId: run.store.work.poolTriages(2).at(-1)!.id, context: 'ctx', playbook: 'dev:fix', immediacy: null, severity: 'LOW', model: null });
+  run.send({ type: 'pick', ticketId: 2 });
+  run.send({ type: 'poll', source: 'github', tickets: [pool('11'), pool('12')] });
+  // Ticket 13 left the pool while its triage ran, so the result discards it.
+  run.send({ type: 'triage-succeeded', triageId: 4, context: 'ctx', playbook: 'dev:fix', immediacy: null, severity: null, model: null });
+
+  return run;
+}
+
+/** A handled assignment the poll releases, once unassigned and once assigned again (PRD R85). */
+function handledRun(): Run {
+  const run = new Run();
+
+  run.send({ type: 'register', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/git/app', title: 'Prepare fix' });
+  run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: false });
+  run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '78', ref: '#78', repo: '', title: 'Other', url: ticket('78').url, key: 'I:B', release: false, assigned: false });
+  run.send({ type: 'poll', source: 'github', tickets: [], assignments: [{ ticketId: 2, expectedKey: 'I:A', key: null }, { ticketId: 3, expectedKey: 'I:B', key: 'I:C' }] });
+
+  return run;
+}
+
+describe('History of recorded runs', () => {
+  beforeEach(() => {
+    // History words times against the clock.
+    vi.useFakeTimers({ toFake: ['Date'], now: T0 + 60 * MINUTE });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('reads the same for notes, triage, the pool, reports and handled assignments', async () => {
+    const views = { work: workRun().views(), triage: triageRun().views(), pool: poolRun().views(), handled: handledRun().views() };
+
+    await expect(`${JSON.stringify(views, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-runs.json');
+  });
+});
