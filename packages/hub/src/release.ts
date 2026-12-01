@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import type { Server } from 'node:net';
 import { join } from 'node:path';
 import { hubBundlePath, switchboardHome } from '@switchboard/core';
 import { installBundle } from './bundle.js';
 import { installHolder } from './holderInstall.js';
 import { installBrowserExtension } from './browserExtension.js';
 import { installDiffViewer } from './pageAssets.js';
-import { lockAddress, releaseLock, takeLock } from './processLock.js';
+import { takeLock } from './processLock.js';
+import type { Lock } from './processLock.js';
 
 /** The release manifest a build folder carries, written by apps/hub/carried.cjs. */
 export const RELEASE_FILE = 'release.json';
@@ -131,11 +131,12 @@ export async function installRelease(dist: string, home: string): Promise<{ hub:
   }
 
   const board = switchboardHome(home);
-  let lock: Server | null;
+  let lock: Lock | null;
 
   try {
     mkdirSync(board, { recursive: true });
-    lock = await takeLock(lockAddress(board, 'release-install'), 0);
+    // Older builds lock with a socket file on macOS.
+    lock = await takeLock(board, 'release-install', 0, process.platform === 'darwin' ? join(board, 'release-install.sock') : undefined);
   } catch (error) {
     return { error: `The install lock of ${board} could not be taken: ${(error as Error).message}` };
   }
@@ -147,7 +148,7 @@ export async function installRelease(dist: string, home: string): Promise<{ hub:
   try {
     return await switchRelease(dist, home, files);
   } finally {
-    await releaseLock(lock);
+    await lock.release();
   }
 }
 

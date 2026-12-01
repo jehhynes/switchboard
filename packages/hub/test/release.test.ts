@@ -211,19 +211,23 @@ describe('one install at a time', () => {
     expect(current()).toEqual({ build: HOLDER_B });
   });
 
-  it('locks with an address the system releases when its process ends, a socket file only where there is none', () => {
+  it('locks with an address the system releases when its process ends', () => {
     expect(lockAddress('C:/h', 'release-install', 'win32')).toMatch(/^\\\\\.\\pipe\\switchboard-release-install-[0-9a-f]{16}$/);
     expect(lockAddress('/h', 'release-install', 'linux')).toMatch(/^\0switchboard-release-install-[0-9a-f]{16}$/);
-    expect(lockAddress('/h', 'release-install', 'darwin')).toBe(join(resolve('/h'), 'release-install.sock'));
+    expect(lockAddress('/h', 'release-install', 'darwin')).toBe(join(resolve('/h'), 'release-install.lock'));
   });
 
   it('refuses while another process holds the lock, and installs once that process is killed', async () => {
     build(HOLDER_A, 'hub one');
     mkdirSync(switchboardHome(home), { recursive: true });
 
-    // Hex-encoded, since Linux's abstract socket address starts with a NUL, which a command line cannot carry.
+    // Hex-encoded, since Linux's abstract socket address starts with a NUL, which a command line cannot carry. On macOS the lock is a file
+    // opened with O_EXLOCK (0x20).
     const address = Buffer.from(lockAddress(switchboardHome(home), 'release-install')).toString('hex');
-    const holder = spawn(process.execPath, ['-e', "require('node:net').createServer().listen(Buffer.from(process.argv[1], 'hex').toString(), () => console.log('held'))", address], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const hold = process.platform === 'darwin'
+      ? "const fs = require('node:fs'); fs.openSync(Buffer.from(process.argv[1], 'hex').toString(), fs.constants.O_RDWR | fs.constants.O_CREAT | 0x20); console.log('held'); setInterval(() => {}, 60_000)"
+      : "require('node:net').createServer().listen(Buffer.from(process.argv[1], 'hex').toString(), () => console.log('held'))";
+    const holder = spawn(process.execPath, ['-e', hold, address], { stdio: ['ignore', 'pipe', 'inherit'] });
     const exited = new Promise((done) => holder.on('exit', done));
 
     try {

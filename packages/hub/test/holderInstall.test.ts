@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createServer } from 'node:net';
-import { currentHolderBuild, installHolder, installLockAddress, reserveHolderBuild } from '../src/holderInstall.js';
+import { currentHolderBuild, installHolder, olderInstallLock, reserveHolderBuild } from '../src/holderInstall.js';
+import { lockAddress } from '../src/processLock.js';
 
 const temps: string[] = [];
 
@@ -58,7 +59,7 @@ describe('removing old holder builds', () => {
     expect(existsSync(join(holder, `${old}.123.tmp`))).toBe(false);
     expect(existsSync(join(holder, `${old}.123.456.old`))).toBe(false);
     expect(readFileSync(join(holder, BUILD_A, 'holder.js'), 'utf8')).toBe('holder');
-    expect(installLockAddress('C:/h', 'win32')).toMatch(/switchboard-holder-install-[0-9a-f]{16}$/);
+    expect(lockAddress('C:/h', 'holder-install', 'win32')).toMatch(/^\\\\\.\\pipe\\switchboard-holder-install-[0-9a-f]{16}$/);
   });
 });
 
@@ -128,14 +129,15 @@ describe('installHolder', () => {
     expect(existsSync(join(home, 'holder', BUILD_A, 'node_modules', 'node-pty', 'package.json'))).toBe(true);
   });
 
-  it('waits while another process holds the install lock', async () => {
+  it('waits while an older hub holds the install lock', async () => {
     const home = temp();
 
     mkdirSync(join(home, 'holder'), { recursive: true });
 
     const other = createServer();
 
-    await new Promise<void>((done) => other.listen(installLockAddress(home), () => done()));
+    // An older build locks the same named pipe on Windows and a socket file elsewhere.
+    await new Promise<void>((done) => other.listen(process.platform === 'win32' ? lockAddress(home, 'holder-install') : olderInstallLock(home), () => done()));
 
     let released = false;
 

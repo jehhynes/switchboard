@@ -1,9 +1,8 @@
-import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import type { Server } from 'node:net';
-import { join, resolve, win32 } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseHolderRecord, recordPath } from '@switchboard/holder';
-import { releaseLock, takeLock } from './processLock.js';
+import { takeLock } from './processLock.js';
+import type { Lock } from './processLock.js';
 
 /** The holder's folder in the home, which holds a folder per build. */
 const HOLDER_DIR = 'holder';
@@ -94,24 +93,23 @@ function alive(pid: number): boolean {
   }
 }
 
-/** The install lock of a home: a named pipe on Windows, a socket file elsewhere, which the system releases when its process ends. */
-export function installLockAddress(home: string, platform: NodeJS.Platform = process.platform): string {
-  if (platform === 'win32') {
-    return `\\\\.\\pipe\\switchboard-holder-install-${createHash('sha256').update(win32.resolve(home).toLowerCase()).digest('hex').slice(0, 16)}`;
-  }
-
+/**
+ * The socket file older builds lock a home's holder install with on Linux and macOS. An install takes it too, after the install lock, so it and
+ * an older running hub that reserves a build take turns; on Windows both builds lock the same named pipe.
+ */
+export function olderInstallLock(home: string): string {
   return join(resolve(home), HOLDER_DIR, 'install.sock');
 }
 
 /** Runs `work` while holding the install lock of the home, so windows activating at once and a hub reserving a build take turns. */
 async function withInstallLock<T>(home: string, work: () => T, waitMs = LOCK_WAIT_MS): Promise<T | { error: string }> {
-  let server: Server | null = null;
+  let lock: Lock | null = null;
 
   try {
     mkdirSync(join(home, HOLDER_DIR), { recursive: true });
-    server = await takeLock(installLockAddress(home), waitMs);
+    lock = await takeLock(home, 'holder-install', waitMs, process.platform === 'win32' ? undefined : olderInstallLock(home));
 
-    if (server === null) {
+    if (lock === null) {
       return { error: 'Another window is installing the terminal holder.' };
     }
 
@@ -119,8 +117,8 @@ async function withInstallLock<T>(home: string, work: () => T, waitMs = LOCK_WAI
   } catch (error) {
     return { error: `The install lock of the terminal holder could not be taken: ${(error as Error).message}` };
   } finally {
-    if (server !== null) {
-      await releaseLock(server);
+    if (lock !== null) {
+      await lock.release();
     }
   }
 }
