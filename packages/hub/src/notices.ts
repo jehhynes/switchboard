@@ -1,3 +1,5 @@
+import type { PageStateQueries } from '@switchboard/core';
+
 /**
  * The list header's notices (architecture.md § Web page, List header): one list the hub sends every page, each notice by a stable ID, with the
  * dismissals kept here, so a × applies on every device and outlives a reload; and one-time notices, which go to the pages open as a toast.
@@ -201,8 +203,8 @@ export class Notices {
   }
 }
 
-/** Where the kept dismissals live: the store's `pagePrefs`, as a JSON array; anything else there reads as none. */
-export function keptDismissals(store: { pagePref(name: string): string | null; setPagePref(name: string, value: string): void }): Pick<NoticesDeps, 'load' | 'save'> {
+/** Where the kept dismissals live: a web page choice in the store's page state, as a JSON array; anything else there reads as none. */
+export function keptDismissals(store: Pick<PageStateQueries, 'pagePref' | 'setPagePref'>): Pick<NoticesDeps, 'load' | 'save'> {
   return {
     load: () => {
       try {

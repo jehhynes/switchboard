@@ -500,7 +500,7 @@ export class Runtime {
   questionsSettled(sessionId: string): void {
     const session = this.deps.store.session(sessionId);
 
-    if (session !== null && session.state === 'idle' && session.stateDetail === QUESTION_CARD && !questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store, this.deps.now()))) {
+    if (session !== null && session.state === 'idle' && session.stateDetail === QUESTION_CARD && !questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now()))) {
       this.send({ type: 'marker', sessionId, state: 'idle', detail: null });
     }
   }
@@ -556,7 +556,7 @@ export class Runtime {
     }
 
     const result = this.deps.store.transaction(() =>
-      handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, newSessionId: this.deps.newSessionId, newUuid: randomUUID, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store, this.deps.now())) }),
+      handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, newSessionId: this.deps.newSessionId, newUuid: randomUUID, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) }),
     );
 
     for (const action of result.actions) {

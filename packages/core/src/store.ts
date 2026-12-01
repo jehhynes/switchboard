@@ -6,6 +6,11 @@ import { CONVERSATION_RETENTION, TURN_SLACK_MS, TURN_STATES } from './conversati
 import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, TranscriptCheckpoint } from './conversation.js';
 import { AccessQueries } from './access.js';
 import type { PageDevice, PageSession } from './access.js';
+import { PageStateQueries } from './pageState.js';
+import type { PageTabs } from './pageState.js';
+
+// Kept for the tests that import it from the store until nothing does.
+export { RECENT_FOLDER_COUNT } from './pageState.js';
 
 export const MIGRATIONS = [
   `CREATE TABLE tickets (
@@ -634,15 +639,6 @@ export const MIGRATIONS = [
   ALTER TABLE sessions DROP COLUMN pendingFork;`,
 ];
 
-/**
- * A work item's tabs on the web page: the right column's chosen tab (`status`, `console`, `browser` or `artifact:<path>`, null for the default) and
- * each artifact whose tab the operator closed, with the version it closed, so a newer version opens its tab again.
- */
-export interface PageTabs {
-  tab: string | null;
-  closed: Array<{ path: string; updatedAt: number }>;
-}
-
 /** A file outside a work item's artifact folder that an artifact tag named (architecture.md § Artifacts): `path` is its real path. */
 export interface ExternalArtifact {
   id: number;
@@ -740,11 +736,6 @@ export type NewTicket = Omit<Ticket, 'id' | 'adhocKey' | 'repo'> & { adhocKey?: 
 export type NewWorkItem = Omit<WorkItem, 'id'>;
 export type NewTriage = Omit<Triage, 'id'>;
 export type NewWorktree = Omit<Worktree, 'id'>;
-
-/** The `pagePrefs` entry that keeps the recent folders. */
-const RECENT_FOLDERS = 'recentFolders';
-/** How many folders `Store.recentFolders` keeps. */
-export const RECENT_FOLDER_COUNT = 10;
 
 /** A done work item as the list's search reads it (PRD R63). */
 export interface DoneSearchEntry {
@@ -861,6 +852,8 @@ export class Store {
   readonly #db: DatabaseSync;
   /** The web page's sign-ins and their devices. */
   readonly access: AccessQueries;
+  /** The web page's tabs, viewed ticks, choices, recent folders and learned Explore folders. */
+  readonly pageState: PageStateQueries;
   /** The event whose writes are logged; its ID is null until it is stored. */
   #event: (EventRecord & { id: number | null }) | null = null;
   /** Each session's conversation revision, which every write to its messages, replies, dismissals or carried questions advances. */
@@ -876,6 +869,7 @@ export class Store {
   private constructor(db: DatabaseSync) {
     this.#db = db;
     this.access = new AccessQueries(db);
+    this.pageState = new PageStateQueries(db);
   }
 
   /** Opens or creates the database and applies pending migrations. Use `:memory:` in tests. */
@@ -1265,8 +1259,7 @@ export class Store {
     this.#db.prepare('DELETE FROM sessions WHERE workItemId = ?').run(id);
     this.#db.prepare('DELETE FROM pastes WHERE workItemId = ?').run(id);
     this.#db.prepare('DELETE FROM comments WHERE workItemId = ?').run(id);
-    this.#db.prepare('DELETE FROM pageTabs WHERE workItemId = ?').run(id);
-    this.#db.prepare('DELETE FROM viewedFiles WHERE workItemId = ?').run(id);
+    this.pageState.deleteWorkItem(id);
     this.#db.prepare('DELETE FROM externalArtifacts WHERE workItemId = ?').run(id);
     this.#db.prepare('UPDATE workItems SET parentId = NULL WHERE parentId = ?').run(id);
     this.#db.prepare('DELETE FROM workItems WHERE id = ?').run(id);
@@ -1922,25 +1915,6 @@ export class Store {
     return (this.#db.prepare(sql).all(...params) as unknown as Array<Omit<ConversationState, 'turnEnded'> & { seq: number; turnEnded: number }>).map(({ seq: _seq, turnEnded, ...state }) => ({ ...state, turnEnded: turnEnded === 1 }));
   }
 
-  /**
-   * A work item's viewed ticks on the web page in one scope (architecture.md § Web page): each ticked file's path and the content hash it was
-   * ticked at. The empty scope is the changes to disk.
-   */
-  viewedFiles(workItemId: number, scope = ''): Map<string, string> {
-    const rows = this.#db.prepare('SELECT path, hash FROM viewedFiles WHERE workItemId = ? AND scope = ?').all(workItemId, scope) as Array<{ path: string; hash: string }>;
-
-    return new Map(rows.map((row) => [row.path, row.hash]));
-  }
-
-  /** Ticks a changed file viewed at a content hash in a scope, or clears its tick with null. */
-  setViewedFile(workItemId: number, path: string, hash: string | null, at: number, scope = ''): void {
-    if (hash === null) {
-      this.#db.prepare('DELETE FROM viewedFiles WHERE workItemId = ? AND scope = ? AND path = ?').run(workItemId, scope, path);
-    } else {
-      this.#db.prepare('INSERT INTO viewedFiles (workItemId, scope, path, hash, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (workItemId, scope, path) DO UPDATE SET hash = excluded.hash, at = excluded.at').run(workItemId, scope, path, hash, at);
-    }
-  }
-
   /** A work item's external artifacts (architecture.md § Artifacts), in the order they were first named. */
   externalArtifacts(workItemId: number): ExternalArtifact[] {
     return this.#db.prepare('SELECT id, path, title, kind, at FROM externalArtifacts WHERE workItemId = ? ORDER BY id').all(workItemId) as unknown as ExternalArtifact[];
@@ -1963,74 +1937,45 @@ export class Store {
     return true;
   }
 
-  /** The folders git ignores that Explore shows in the worktree at `root`, a real path, because an artifact tag named a file in them. */
+  // The page-state methods below pass through to `pageState`, kept for the tests written against the store until nothing calls them.
+  viewedFiles(workItemId: number, scope?: string): Map<string, string> {
+    return this.pageState.viewedFiles(workItemId, scope);
+  }
+
+  setViewedFile(workItemId: number, path: string, hash: string | null, at: number, scope?: string): void {
+    this.pageState.setViewedFile(workItemId, path, hash, at, scope);
+  }
+
   explorerFolders(root: string): string[] {
-    return (this.#db.prepare('SELECT path FROM explorerFolders WHERE root = ? ORDER BY path').all(root) as { path: string }[]).map((row) => row.path);
+    return this.pageState.explorerFolders(root);
   }
 
-  /** Keeps a folder of the worktree at `root` for Explore to show; whether it was new. */
   addExplorerFolder(root: string, path: string, at: number): boolean {
-    return this.#db.prepare('INSERT INTO explorerFolders (root, path, at) VALUES (?, ?, ?) ON CONFLICT (root, path) DO NOTHING').run(root, path, at).changes > 0;
+    return this.pageState.addExplorerFolder(root, path, at);
   }
 
-  /** A work item's tabs on the web page, or null before any was chosen (architecture.md § Web page). */
   pageTabs(workItemId: number): PageTabs | null {
-    const row = this.#db.prepare('SELECT tab, closed FROM pageTabs WHERE workItemId = ?').get(workItemId) as { tab: string | null; closed: string } | undefined;
-
-    if (row === undefined) {
-      return null;
-    }
-
-    let closed: PageTabs['closed'] = [];
-
-    try {
-      const read: unknown = JSON.parse(row.closed);
-
-      closed = Array.isArray(read) ? read.filter((one): one is { path: string; updatedAt: number } => typeof one?.path === 'string' && typeof one?.updatedAt === 'number') : [];
-    } catch {
-      // A column no reader wrote counts as none closed.
-    }
-
-    return { tab: row.tab, closed };
+    return this.pageState.pageTabs(workItemId);
   }
 
   setPageTabs(workItemId: number, tabs: PageTabs): void {
-    this.#db
-      .prepare('INSERT INTO pageTabs (workItemId, tab, closed) VALUES (?, ?, ?) ON CONFLICT (workItemId) DO UPDATE SET tab = excluded.tab, closed = excluded.closed')
-      .run(workItemId, tabs.tab, JSON.stringify(tabs.closed));
+    this.pageState.setPageTabs(workItemId, tabs);
   }
 
-  /** A choice of the web page that holds for every work item, or null when none was made. */
   pagePref(name: string): string | null {
-    return (this.#db.prepare('SELECT value FROM pagePrefs WHERE name = ?').get(name) as { value: string } | undefined)?.value ?? null;
-  }
-
-  /** The folders new work was last created in, newest first, which the New session form offers on every page (PRD R122). */
-  recentFolders(): string[] {
-    try {
-      const kept = JSON.parse(this.pagePref(RECENT_FOLDERS) ?? '[]') as unknown;
-
-      return Array.isArray(kept) ? kept.filter((one): one is string => typeof one === 'string' && one !== '') : [];
-    } catch {
-      return [];
-    }
-  }
-
-  /** Puts `folders` first in the recent folders, in order, each once by `same`, keeping `RECENT_FOLDER_COUNT`. */
-  rememberFolders(folders: readonly string[], same: (a: string, b: string) => boolean): void {
-    const kept: string[] = [];
-
-    for (const folder of [...folders, ...this.recentFolders()]) {
-      if (folder !== '' && !kept.some((one) => same(one, folder))) {
-        kept.push(folder);
-      }
-    }
-
-    this.setPagePref(RECENT_FOLDERS, JSON.stringify(kept.slice(0, RECENT_FOLDER_COUNT)));
+    return this.pageState.pagePref(name);
   }
 
   setPagePref(name: string, value: string): void {
-    this.#db.prepare('INSERT INTO pagePrefs (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value').run(name, value);
+    this.pageState.setPagePref(name, value);
+  }
+
+  recentFolders(): string[] {
+    return this.pageState.recentFolders();
+  }
+
+  rememberFolders(folders: readonly string[], same: (a: string, b: string) => boolean): void {
+    this.pageState.rememberFolders(folders, same);
   }
 
   // The sign-in methods below pass through to `access`, for the tests written against the store; production code calls `access`.

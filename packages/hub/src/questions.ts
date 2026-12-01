@@ -4,7 +4,7 @@
  * hub's first start on this version. `questionIndex` keeps one ledger per session and conversation revision, which the runtime and the
  * conversation service share.
  */
-import type { Store } from '@switchboard/core';
+import type { PageStateQueries, Store } from '@switchboard/core';
 import { carriedQuestions, questionKey, questionLedger } from '@switchboard/conversation';
 import type { CarriedQuestion, LedgerItem, LedgerQuestion, QuestionLedger } from '@switchboard/conversation';
 
@@ -18,7 +18,7 @@ export const QUESTION_PAGES_MAX = 50;
 export const QUESTION_INDEX_SESSIONS = 32;
 
 /** The cutover: replies before it keep the rules from before question ids; recorded the first time it is asked for. */
-export function questionsSince(store: Pick<Store, 'pagePref' | 'setPagePref'>, now: number): number {
+export function questionsSince(store: Pick<PageStateQueries, 'pagePref' | 'setPagePref'>, now: number): number {
   const stored = Number(store.pagePref(QUESTIONS_SINCE));
 
   if (Number.isFinite(stored) && stored > 0) {
@@ -66,7 +66,7 @@ export function carriedCards(ledger: QuestionLedger, carried: readonly CarriedQu
   });
 }
 
-type IndexStore = Pick<Store, 'conversation' | 'dismissals' | 'message' | 'reply' | 'questionCarry' | 'setQuestionCarry' | 'conversationRevision' | 'pagePref' | 'setPagePref' | 'beforePrune'>;
+type IndexStore = Pick<Store, 'conversation' | 'dismissals' | 'message' | 'reply' | 'questionCarry' | 'setQuestionCarry' | 'conversationRevision' | 'beforePrune'> & { pageState: Pick<PageStateQueries, 'pagePref' | 'setPagePref'> };
 
 /**
  * Each session's question ledger, built once per conversation revision and cutover, so the reads of one operation (a card draft's check and its
@@ -86,7 +86,7 @@ export class QuestionIndex {
   }
 
   /** A session's ledger as of now; callers read it and never change it. */
-  ledger(sessionId: string, since: number = questionsSince(this.#store, this.#now())): QuestionLedger {
+  ledger(sessionId: string, since: number = questionsSince(this.#store.pageState, this.#now())): QuestionLedger {
     const revision = this.#store.conversationRevision(sessionId);
     const kept = this.#ledgers.get(sessionId);
 
@@ -122,7 +122,7 @@ export class QuestionIndex {
     };
     const untold = new Set(this.#store.dismissals(sessionId).flatMap((one) => (told(one.reportedIn) ? [] : [questionKey(one.replyId, one.slug)])));
     const carried = carriedQuestions(items, {
-      since: questionsSince(this.#store, this.#now()),
+      since: questionsSince(this.#store.pageState, this.#now()),
       dismissed: dismissedAt(this.#store, sessionId),
       carried: this.#store.questionCarry(sessionId) as CarriedQuestion[],
       untold,

@@ -1,7 +1,7 @@
 import { realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, sep } from 'node:path';
 import { artifactsDir } from '@switchboard/core';
-import type { Settings, Store } from '@switchboard/core';
+import type { PageStateQueries, Settings, Store } from '@switchboard/core';
 import { ignoredByGit } from './changes.js';
 import { nodeGit } from './git.js';
 import type { Git } from './git.js';
@@ -50,7 +50,8 @@ function inside(top: string, real: string): string | null {
 }
 
 export interface ExplorerDeps {
-  store: Pick<Store, 'explorerFolders' | 'addExplorerFolder' | 'workItem' | 'ticket'>;
+  /** The work item and ticket a scope names, and the folders learned from artifact tags. */
+  store: Pick<Store, 'workItem' | 'ticket'> & Pick<PageStateQueries, 'explorerFolders' | 'addExplorerFolder'>;
   settings(): Settings;
   git?: Git;
   now(): number;

@@ -661,7 +661,7 @@ export class ConversationService {
 
   /** A session's question ledger, from the store, shared with the runtime until the conversation changes. */
   ledger(sessionId: string): QuestionLedger {
-    return questionIndex(this.deps.store, this.deps.now).ledger(sessionId, questionsSince(this.deps.store, this.deps.now()));
+    return questionIndex(this.deps.store, this.deps.now).ledger(sessionId, questionsSince(this.deps.store.pageState, this.deps.now()));
   }
 
   /**
@@ -685,7 +685,7 @@ export class ConversationService {
    */
   #openCount(sessionId: string): number {
     const revision = this.deps.store.conversationRevision(sessionId);
-    const since = questionsSince(this.deps.store, this.deps.now());
+    const since = questionsSince(this.deps.store.pageState, this.deps.now());
     const kept = this.#openCounts.get(sessionId);
 
     if (kept !== undefined && kept.revision === revision && kept.since === since) {
@@ -751,7 +751,7 @@ export class ConversationService {
 
     return {
       sessionId,
-      since: questionsSince(this.deps.store, this.deps.now()),
+      since: questionsSince(this.deps.store.pageState, this.deps.now()),
       open: ledger.open.length,
       oldest: ledger.open.length === 0 ? null : ledger.questions.get(ledger.open[0]!)!.card,
       drafts: Object.fromEntries(drafts),
@@ -1106,17 +1106,17 @@ export class ConversationService {
     }
 
     const id = workItemId as number;
-    const kept = this.deps.store.pageTabs(id) ?? { tab: null, closed: [] };
+    const kept = this.deps.store.pageState.pageTabs(id) ?? { tab: null, closed: [] };
     const closing = close as { path: string; updatedAt: number } | undefined;
     const touched = closing?.path ?? (reopen as string | undefined);
     // At most 500 closed tabs are kept, the latest.
     const closed = [...kept.closed.filter((one) => one.path !== touched), ...(closing === undefined ? [] : [{ path: closing.path, updatedAt: closing.updatedAt }])].slice(-500);
     const tabs = { tab: tab === undefined ? kept.tab : (tab as string | null), closed };
 
-    this.deps.store.setPageTabs(id, tabs);
+    this.deps.store.pageState.setPageTabs(id, tabs);
 
     if (openOn !== undefined) {
-      this.deps.store.setPagePref('openOn', openOn === 'status' ? 'history' : (openOn as string));
+      this.deps.store.pageState.setPagePref('openOn', openOn === 'status' ? 'history' : (openOn as string));
     }
 
     for (const key of this.pages()) {
@@ -1949,7 +1949,7 @@ export class ConversationService {
       ...this.#settingsHello(),
       ...pageHello,
       // A page's tabs for its work item, kept for every device (architecture.md § Web page).
-      ...(this.deps.windows.isPage(key) && scope.workItemId !== null ? { tabs: this.deps.store.pageTabs(scope.workItemId), openOn: openOnPref(this.deps.store.pagePref('openOn')) } : {}),
+      ...(this.deps.windows.isPage(key) && scope.workItemId !== null ? { tabs: this.deps.store.pageState.pageTabs(scope.workItemId), openOn: openOnPref(this.deps.store.pageState.pagePref('openOn')) } : {}),
     };
   }
 

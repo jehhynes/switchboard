@@ -395,7 +395,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   // The bell's notices' first times and dismissals, and the one-time notices (architecture.md § Web page, List header).
   const notices = new Notices({
     now: deps.now,
-    ...keptDismissals(store),
+    ...keptDismissals(store.pageState),
     pages: () => conversation.pages(),
     signIn: (key) => pageSignIns.get(key) ?? null,
     send: (key, notice) => conversation.notify(key, 'notice', { notice }),
@@ -500,12 +500,21 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   };
   // The web page's Changes list and diffs, read with git in the page's selected conversation's folder (architecture.md § Web page).
   // The ignored folders the Changes tree's Explore shows, and the file view reads (architecture.md § Web page, Changes).
-  const explorer: ExplorerDeps = { store, settings: () => config.settings, now: deps.now };
+  const explorer: ExplorerDeps = {
+    store: {
+      workItem: (id) => store.workItem(id),
+      ticket: (id) => store.ticket(id),
+      explorerFolders: (root) => store.pageState.explorerFolders(root),
+      addExplorerFolder: (root, path, at) => store.pageState.addExplorerFolder(root, path, at),
+    },
+    settings: () => config.settings,
+    now: deps.now,
+  };
   const pageChanges = new PageChanges({
     isPage: (key) => scopes.isPage(key),
     scope: (key) => scopes.scope(key),
     folders: (scope) => explorerFolders(explorer, scope),
-    viewed: { list: (workItemId, scope) => store.viewedFiles(workItemId, scope), set: (workItemId, scope, path, hash) => store.setViewedFile(workItemId, path, hash, deps.now(), scope) },
+    viewed: { list: (workItemId, scope) => store.pageState.viewedFiles(workItemId, scope), set: (workItemId, scope, path, hash) => store.pageState.setViewedFile(workItemId, path, hash, deps.now(), scope) },
     viewedChanged: (workItemId, from, payload) => {
       for (const key of conversation.pages()) {
         if (key !== from && scopes.scope(key)?.workItemId === workItemId) {
@@ -565,11 +574,11 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     newStandalone: (folder, provider, model, prompt) => madeAdhoc({ type: 'new-session', repoRoot: folder, provider, model, ...(prompt === null ? {} : { prompt }) }, 'The session was not made.'),
     newTask: (folder, provider, model, prompt, start) => madeAdhoc({ type: 'adhoc', prompt, repoRoot: folder, start, provider, model }, 'The task was not made.'),
     folderRoots: () => ({
-      recent: store.recentFolders(),
+      recent: store.pageState.recentFolders(),
       repoRoots: views().snapshot.repoRoots,
       worktrees: views().snapshot.workItems.flatMap((item) => (item.status !== 'done' && item.worktree != null ? [item.worktree.path] : [])),
     }),
-    rememberFolder: (folder) => store.rememberFolders([folder], sameFolder),
+    rememberFolder: (folder) => store.pageState.rememberFolders([folder], sameFolder),
     pageList: () => {
       const built = views();
 
