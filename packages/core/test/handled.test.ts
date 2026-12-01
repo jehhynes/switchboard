@@ -157,8 +157,8 @@ describe('handled assignments', () => {
       { ticketId: first.id, expectedKey: event.key, key: null },
       { ticketId: second.id, expectedKey: event.key, key: 'next' },
     ] });
-    expect(h.store.ticketHistory(first.id)!.events.at(-1)?.detail?.['assignmentChanges']).toEqual([
+    expect(h.store.ticketHistory(first.id)!.events.at(-1)?.fact).toEqual({ type: 'handled-released', released: [
       { ticketId: first.id, reason: 'unassigned' }, { ticketId: second.id, reason: 'reassigned' },
-    ]);
+    ] });
   });
 });

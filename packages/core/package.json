@@ -28,6 +28,11 @@
       "types": "./dist/group.d.ts",
       "default": "./dist/group.js"
     },
+    "./facts": {
+      "source": "./src/facts.ts",
+      "types": "./dist/facts.d.ts",
+      "default": "./dist/facts.js"
+    },
     "./snooze": {
       "source": "./src/snooze.ts",
       "types": "./dist/snooze.d.ts",

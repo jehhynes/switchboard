@@ -1,11 +1,13 @@
 import { arrival, departure, droppedPoolTriages, pick, poll, retriagePool } from './assignment.js';
 import type { DepartingItem, KnownTicket, PickEvent, PollEvent, PoolRecords, RetriagePoolEvent } from './assignment.js';
+import type { AssignmentFact } from './assignmentHistory.js';
+import type { FactLog } from './historyLine.js';
 import type { Session } from './model.js';
 import type { Playbook } from './playbook.js';
 import type { WorkQueries } from './work.js';
 
-/** What the assignment transitions read and write: the work queries, a work item's sessions, its deletion with its activity, and the event's detail. */
-export interface AssignmentStore {
+/** What the assignment transitions read and write: the work queries, a work item's sessions, its deletion with its activity, and History's facts. */
+export interface AssignmentStore extends FactLog<AssignmentFact> {
   work: Pick<
     WorkQueries,
     'ticket' | 'findTicket' | 'currentTickets' | 'insertTicket' | 'updateTicket' | 'workItemsForTicket' | 'insertWorkItem' | 'updateWorkItem' | 'poolTriages' | 'runningTriages' | 'updateTriage' | 'deleteTriage'
@@ -13,7 +15,6 @@ export interface AssignmentStore {
   sessionsFor(workItemId: number): readonly Pick<Session, 'kind' | 'state' | 'outcome' | 'outcomeDetail'>[];
   /** Deletes a work item with its sessions and activity, so History does not show it (PRD R10). */
   deleteWorkItem(id: number): void;
-  noteEvent(detail: Record<string, unknown>): void;
 }
 
 /**
@@ -21,14 +22,14 @@ export interface AssignmentStore {
  * item done as unassigned, which the flow owns because it ends the work item's held sessions too.
  */
 export function applyPoll(store: AssignmentStore, event: PollEvent, now: number, done: (workItemId: number) => void): void {
-  const { changes } = poll({ tickets: pollTickets(store, event) }, event, now);
+  const { changes, fact } = poll({ tickets: pollTickets(store, event) }, event, now);
 
   for (const { ticketId } of changes.released) {
     store.work.updateTicket(ticketId, { handledAssignmentKey: null });
   }
 
-  if (changes.released.length > 0) {
-    store.noteEvent({ assignmentChanges: changes.released });
+  if (fact !== null) {
+    store.recordFact(fact);
   }
 
   const inserted = new Map<string, number>();
@@ -133,6 +134,7 @@ export function applyPick(store: AssignmentStore, event: PickEvent, now: number,
     store.work.updateTriage(id, { workItemId: item.id });
   }
 
+  store.recordFact(outcome.fact);
   return null;
 }
 
@@ -148,5 +150,6 @@ export function applyRetriagePool(store: AssignmentStore, event: RetriagePoolEve
     store.work.deleteTriage(id);
   }
 
+  store.recordFact(outcome.fact);
   return null;
 }

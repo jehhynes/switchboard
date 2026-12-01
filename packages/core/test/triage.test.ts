@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Ticket } from '../src/model.js';
 import type { Playbook } from '../src/playbook.js';
-import { handledWork, NO_TASK_PLAYBOOKS, NOTHING_NEW, startTriage, triageCancelled, triageFailed, triageSucceeded } from '../src/triage.js';
-import type { Attempt, EarlierWork, ResultRecords, StartRecords, TriagedItem, TriageSucceededEvent } from '../src/triage.js';
+import { handledWork, NO_TASK_PLAYBOOKS, NOTHING_NEW, startTriage, triageCancelled, triageFailed, triageLine, triageSucceeded } from '../src/triage.js';
+import type { Attempt, EarlierWork, ResultRecords, StartRecords, TriagedItem, TriageFact, TriageSucceededEvent } from '../src/triage.js';
 
 // The transitions run on records built here: no store, no settings, no harness.
 
@@ -63,6 +63,10 @@ function succeeded(change: Partial<TriageSucceededEvent> = {}): TriageSucceededE
 }
 
 const FAILED = { type: 'triage-failed', triageId: 30, error: 'The classifier timed out.', context: 'The context.' } as const;
+
+/** What History records for `succeeded()` and `FAILED`. */
+const TRIAGED: TriageFact = { type: 'triaged', playbook: 'support:case', immediacy: null, severity: null, model: 'haiku', stale: false };
+const FAILED_FACT: TriageFact = { type: 'triage-failed', error: 'The classifier timed out.' };
 
 describe('start (PRD R18, R34)', () => {
   it("runs the source's triage playbook with the task playbooks of its namespace as choices", () => {
@@ -147,8 +151,8 @@ describe('the attempt check', () => {
     const departed = running({ workItemId: null, inPool: false });
     const links = [{ label: 'PR', target: 'https://example.com/acme/app/pull/3' }];
 
-    expect(triageSucceeded(result({ attempt: departed, item: null }), succeeded({ links }), NOW)).toEqual({ deleteTriage: 30 });
-    expect(triageFailed({ attempt: departed, item: null }, FAILED, NOW)).toEqual({ deleteTriage: 30 });
+    expect(triageSucceeded(result({ attempt: departed, item: null }), succeeded({ links }), NOW)).toEqual({ deleteTriage: 30, fact: TRIAGED });
+    expect(triageFailed({ attempt: departed, item: null }, FAILED, NOW)).toEqual({ deleteTriage: 30, fact: FAILED_FACT });
   });
 });
 
@@ -167,6 +171,7 @@ describe('result (PRD R15, R44, R79, R80)', () => {
         { ticketId: 4, label: 'PR', target: 'https://example.com/acme/app/pull/3', reportedAt: NOW, mentioned: false },
       ],
       item: { id: 9, playbook: 'support:case', status: { status: 'queued' } },
+      fact: { ...TRIAGED, immediacy: 'URGENT', severity: 'HIGH' },
     });
   });
 
@@ -177,6 +182,7 @@ describe('result (PRD R15, R44, R79, R80)', () => {
     };
 
     expect(status({}, { stale: true })).toEqual({ status: 'unstarted', error: NOTHING_NEW });
+    expect(triageSucceeded(result(), succeeded({ stale: true }), NOW)).toMatchObject({ fact: { ...TRIAGED, stale: true } });
     expect(status({ repo: 'acme/tools' })).toEqual({ status: 'unstarted', error: 'acme/tools is outside the home repository acme/app, so it waits for Start.' });
     expect(status({ repo: 'acme/tools', home: '' })).toEqual({ status: 'queued' });
     expect(status({ playbook: PLAYBOOKS.get('support:reply')! }, { playbook: 'support:reply' })).toEqual({ status: 'unstarted', error: null });
@@ -191,6 +197,8 @@ describe('result (PRD R15, R44, R79, R80)', () => {
       triage: { id: 30, patch: { endedAt: NOW, error: 'Triage chose an unknown playbook: support:gone.', context: 'The context.' } },
       links: [],
       item: { id: 9, playbook: null, status: { status: 'failed', error: 'Triage chose an unknown playbook: support:gone.' } },
+      // History says what triage chose.
+      fact: { ...TRIAGED, playbook: 'support:gone' },
     });
     expect(triageSucceeded(result({ playbook: PLAYBOOKS.get('support:triage')! }), succeeded({ playbook: 'support:triage' }), NOW)).toMatchObject({ item: { status: { status: 'failed' } } });
   });
@@ -215,17 +223,34 @@ describe('failure and cancellation (PRD R34, R47)', () => {
       triage: { id: 30, patch: { endedAt: NOW, error: 'The classifier timed out.', context: 'The context.' } },
       links: [],
       item: { id: 9, playbook: null, status: { status: 'failed', error: 'The classifier timed out.' } },
+      fact: FAILED_FACT,
     });
     expect(triageFailed({ attempt: running({ workItemId: null }), item: null }, FAILED, NOW)).toMatchObject({ triage: { id: 30 }, item: null });
   });
 
   it('removes a cancelled pool triage, so the ticket is triaged again, and ends a work item\'s while it stays triaging', () => {
-    expect(triageCancelled({ attempt: running({ workItemId: null }), item: null }, NOW)).toEqual({ deleteTriage: 30 });
-    expect(triageCancelled({ attempt: running(), item: triaging() }, NOW)).toEqual({ triage: { id: 30, patch: { endedAt: NOW, error: 'Cancelled.' } }, links: [], item: null });
+    expect(triageCancelled({ attempt: running({ workItemId: null }), item: null }, NOW)).toEqual({ deleteTriage: 30, fact: { type: 'triage-cancelled' } });
+    expect(triageCancelled({ attempt: running(), item: triaging() }, NOW)).toEqual({ triage: { id: 30, patch: { endedAt: NOW, error: 'Cancelled.' } }, links: [], item: null, fact: { type: 'triage-cancelled' } });
   });
 
   it('deletes a work item whose ticket left during the cancelled triage when it never had a session (PRD R10)', () => {
     expect(triageCancelled({ attempt: running(), item: triaging({ unassignedAt: NOW - 5 }) }, NOW)).toMatchObject({ item: { id: 9, delete: true } });
     expect(triageCancelled({ attempt: running(), item: triaging({ unassignedAt: NOW - 5, hadSession: true }) }, NOW)).toMatchObject({ item: null });
+  });
+});
+
+describe('History (PRD R59)', () => {
+  it('words a result with its rating and model, and a stale one with why it waits, saying the fields the line covers', () => {
+    expect(triageLine(TRIAGED)).toEqual({ category: 'triage', icon: 'filter', text: 'Triage chose support:case', detail: 'Model: haiku', says: ['playbook'] });
+    expect(triageLine({ ...TRIAGED, immediacy: 'URGENT', model: null })).toMatchObject({ text: 'Triage chose support:case (URGENT)', detail: null });
+    expect(triageLine({ ...TRIAGED, immediacy: 'URGENT', severity: 'HIGH', stale: true })).toMatchObject({
+      text: 'Triage chose support:case (URGENT · HIGH); it waits for Start, because nothing is newer than the earlier work item',
+      says: ['playbook', 'error'],
+    });
+  });
+
+  it('words a failure with its error, and a cancellation', () => {
+    expect(triageLine(FAILED_FACT)).toEqual({ category: 'triage', icon: 'error', text: 'Triage failed', detail: 'The classifier timed out.', tone: 'error', says: ['error'] });
+    expect(triageLine({ type: 'triage-cancelled' })).toEqual({ category: 'triage', icon: 'circle-slash', text: 'Triage cancelled because the hub stopped', says: ['error'] });
   });
 });

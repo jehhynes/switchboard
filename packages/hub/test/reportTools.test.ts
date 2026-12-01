@@ -15,7 +15,7 @@ const ACME: ReportTool = {
   check: async (input) => (input['note'] === 'Nope' ? { refused: 'acme refuses Nope.' } : { input }),
   reads: ['ticketId'],
   apply: ({ ticketId }, input, now) => ({ changes: { link: { ticketId, label: String(input['note']), target: 'https://example.com/note', reportedAt: now, mentioned: false } } }),
-  history: (detail) => ({ icon: 'note', text: `Noted ${String(detail['note'])}`, says: ['*'] }),
+  history: (detail) => ({ icon: 'note', text: `Noted ${String(detail['note'])} for ${String(detail['kind'])}`, says: ['*'] }),
 };
 
 function withAcme() {
@@ -70,8 +70,8 @@ describe('a report tool added by registration alone (target-architecture.md § 5
 
     // Both reports came at T0, so History may list them in either order.
     expect(entries.filter((entry) => entry.category === 'report').map((entry) => [entry.text, entry.refused, entry.lines]).sort()).toEqual([
-      ['Noted Nope', 'acme refuses Nope.', []],
-      ['Noted Ready', null, []],
+      ['Noted Nope for acme', 'acme refuses Nope.', []],
+      ['Noted Ready for acme', null, []],
     ]);
   });
 });

@@ -1,6 +1,7 @@
 // The report tools (PRD R23): one descriptor per report, from which the CLI's parsing and usage text, the hub's parsing, the session's contract,
 // the playbook editor's report options and History's line derive (target-architecture.md § 5.4). Browser-safe: the web page reads the options.
 import type { ConversationState } from './conversation.js';
+import type { HistoryLine } from './historyLine.js';
 import type { Link, Paste, Session, WorkItem, Worktree } from './model.js';
 import type { Outcome } from './notes.js';
 import { registry } from './registry.js';
@@ -49,6 +50,32 @@ export interface ReportLine {
   folder?: string;
   /** The fields of the event's changes the line already says, or `*` for all, which History does not list again. */
   says?: readonly string[];
+}
+
+/** A report as History keeps it: its kind and fields without its prompt, which the log never stores (PRD R59). */
+export function keptReport<R extends { kind: string; prompt?: unknown }>(report: R): Omit<R, 'prompt'> {
+  const { prompt: _prompt, ...kept } = report;
+
+  return kept;
+}
+
+/** What an applied report records in History (PRD R59): the report as History keeps it, which its tool's `history` words. */
+export interface ReportFact {
+  type: 'report';
+  report: Readonly<Record<string, unknown>> & { kind: string };
+}
+
+/** A report's History entry: its tool's line from the kept report, or `Reported <kind>` for a tool without one. */
+export function reportLine(tool: ReportTool | undefined, report: Readonly<Record<string, unknown>>, ticketId: number): HistoryLine {
+  const line = tool?.history?.(report, ticketId);
+
+  if (line === undefined) {
+    return { category: 'report', icon: 'comment', text: `Reported ${str(report['kind'])}` };
+  }
+
+  const { state, ...rest } = line;
+
+  return state === true ? { ...rest, category: 'state', stage: true } : { ...rest, category: 'report' };
 }
 
 /** The records a report transition can declare it reads, besides its session. */

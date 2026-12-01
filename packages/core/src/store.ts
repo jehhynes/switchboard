@@ -1,4 +1,5 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
+import type { HistoryFact } from './facts.js';
 import type { Comment, Link, Paste, Session, Ticket, Triage, WorkItem, WorkItemStatus, Worktree } from './model.js';
 import { ownPrompt } from './group.js';
 import { CONVERSATION_RETENTION, TURN_SLACK_MS, TURN_STATES } from './conversation.js';
@@ -638,6 +639,8 @@ export const MIGRATIONS = [
   ALTER TABLE sessions DROP COLUMN move;
   ALTER TABLE sessions DROP COLUMN movedAt;
   ALTER TABLE sessions DROP COLUMN pendingFork;`,
+  // An event's typed History fact (target-architecture.md § 4.3); events logged before it have none and History words them as before.
+  `ALTER TABLE events ADD COLUMN fact TEXT;`,
 ];
 
 /** A file outside a work item's artifact folder that an artifact tag named (architecture.md § Artifacts): `path` is its real path. */
@@ -719,7 +722,7 @@ function diff(table: string, before: Row | null, after: Row, columns: LoggedColu
 }
 
 /** Clips the long texts of an event's detail. */
-function loggedDetail(detail: Record<string, unknown> | null): string | null {
+function loggedDetail(detail: object | null): string | null {
   if (detail === null) {
     return null;
   }
@@ -773,6 +776,8 @@ export interface HistoryChange {
 export interface HistoryEvent extends EventRecord {
   id: number;
   refused: string | null;
+  /** The fact the event's transition recorded; null for an event logged before facts, or by a transition that records none yet. */
+  fact: HistoryFact | null;
   /** Only the changes to this ticket's rows. */
   changes: HistoryChange[];
 }
@@ -975,6 +980,25 @@ export class Store {
 
     if (this.#event.id !== null) {
       this.#db.prepare('UPDATE events SET detail = ? WHERE id = ?').run(loggedDetail(this.#event.detail), this.#event.id);
+      this.#bump(this.#event.ticketId);
+    }
+  }
+
+  /** Records the current event's History fact, which a transition returns; an event has at most one. */
+  recordFact(fact: HistoryFact): void {
+    if (this.#event === null) {
+      throw new Error('No event to record the fact with.');
+    }
+
+    // Storing the event advances the revision; a fact added to a stored event advances it again.
+    const stored = this.#event.id !== null;
+    const result = this.#db.prepare('UPDATE events SET fact = ? WHERE id = ? AND fact IS NULL').run(loggedDetail(fact), this.#eventId());
+
+    if (result.changes !== 1) {
+      throw new Error(`The ${this.#event.type} event already has a fact.`);
+    }
+
+    if (stored) {
       this.#bump(this.#event.ticketId);
     }
   }
@@ -1951,6 +1975,7 @@ export class Store {
         sessionId: row['sessionId'] as string | null,
         detail: row['detail'] === null ? null : (JSON.parse(row['detail'] as string) as Record<string, unknown>),
         refused: row['refused'] as string | null,
+        fact: row['fact'] === null ? null : (JSON.parse(row['fact'] as string) as HistoryFact),
         changes: changes.get(row['id'] as number) ?? [],
       }),
     );

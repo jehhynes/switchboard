@@ -1,8 +1,10 @@
 // The History view's model (PRD R59), which the web page's History tab draws. Imports only types and browser-safe modules, so a browser
-// bundle can import it through `@switchboard/hub/history`.
-import type { ConversationState, HistoryChange, HistoryEvent, Session, TicketHistory, WorkItemStatus } from '@switchboard/core';
+// bundle can import it through `@switchboard/hub/history`. Events with a typed fact are worded by the fact's formatter (target-architecture.md
+// § 4.3); the switches below word the others, from their type, detail and changes.
+import type { ConversationState, HistoryCategory, HistoryChange, HistoryEvent, HistoryFact, HistoryLine, Session, TicketHistory, WorkItemStatus } from '@switchboard/core';
+import { factLine } from '@switchboard/core/facts';
 import { adhocLabel, DONE_WORDS, MARK_ICONS, PERMISSION_PROMPT, resumesHeld, START_PROMPT } from '@switchboard/core/group';
-import { reportTools } from '@switchboard/core/reports';
+import { reportLine, reportTools } from '@switchboard/core/reports';
 import type { Registry } from '@switchboard/core/registry';
 import type { ReportTool } from '@switchboard/core/reports';
 import { timeAt } from '@switchboard/core/time';
@@ -17,7 +19,7 @@ export function outcomeText(detail: string): string {
 }
 
 /** The filter chips of History (PRD R59). */
-export type Category = 'state' | 'you' | 'session' | 'report' | 'triage' | 'ticket';
+export type Category = HistoryCategory;
 
 export const CATEGORIES: readonly { key: Category; label: string; icon: string }[] = [
   { key: 'state', label: 'States', icon: 'pulse' },
@@ -447,7 +449,7 @@ class Builder {
     const foreign = other && detail['childTicketId'] !== this.history.ticket.id && !ended;
     const entry = ended
       ? { ...base, ...this.handledEndedHeadline(skip) }
-      : { ...base, ...(foreign ? { refused: null } : this.headline(event, detail, skip, sessionChange, state)) };
+      : { ...base, ...(foreign ? { refused: null } : event.fact !== null ? this.fact(event.fact, skip) : this.headline(event, detail, skip, sessionChange, state)) };
     const lines = changes.flatMap((change) => this.changeLines(change, skip));
 
     for (const change of changes) {
@@ -709,14 +711,21 @@ class Builder {
     }
   }
 
-  /** A report's entry: its tool's History line, or `Reported <kind>` for a report without one. */
+  /** The headline of an event with a fact, from the fact's formatter; none when the fact does not concern this ticket. */
+  fact(fact: HistoryFact, skip: Set<string>): Partial<Entry> {
+    // Against the clock, as `timeText` words the times of events without a fact.
+    const line = factLine(fact, { ticketId: this.history.ticket.id, now: Date.now(), reports: this.reports });
+
+    return line === null ? {} : this.line(line, skip);
+  }
+
+  /** A report's entry from its logged detail: its tool's History line, or `Reported <kind>` for a report without one. */
   report(detail: Record<string, unknown>, skip: Set<string>): Partial<Entry> {
-    const line = this.reports.get(str(detail['kind']))?.history?.(detail, this.history.ticket.id);
+    return this.line(reportLine(this.reports.get(str(detail['kind'])), detail, this.history.ticket.id), skip);
+  }
 
-    if (line === undefined) {
-      return { category: 'report', icon: 'comment', text: `Reported ${str(detail['kind'])}` };
-    }
-
+  /** An entry's headline from a History line; the fields the line says go in `skip`. */
+  line(line: HistoryLine, skip: Set<string>): Partial<Entry> {
     for (const field of line.says ?? []) {
       skip.add(field);
     }
@@ -727,10 +736,10 @@ class Builder {
     ];
 
     return {
-      category: line.state === true ? 'state' : 'report',
+      category: line.category,
       icon: line.icon,
       text: line.text,
-      ...(line.state === true ? { stage: true } : {}),
+      ...(line.stage === true ? { stage: true } : {}),
       ...(line.tone === undefined ? {} : { tone: line.tone }),
       ...(line.detail === undefined ? {} : { detail: line.detail }),
       ...(links.length === 0 ? {} : { links }),

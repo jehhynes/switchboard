@@ -271,7 +271,7 @@ describe('History model', () => {
   it('marks reconstructed entries, and opens a session in Claude unless it runs in its background process', () => {
     const run = approvedRun();
     const history = run.history();
-    const fact: HistoryEvent = { id: 0, at: T0 - MINUTE, type: 'reconstructed', actor: 'hub', ticketId: 1, workItemId: 1, sessionId: null, detail: { fact: 'stage', stage: 'old stage' }, refused: null, changes: [] };
+    const fact: HistoryEvent = { id: 0, at: T0 - MINUTE, type: 'reconstructed', actor: 'hub', ticketId: 1, workItemId: 1, sessionId: null, detail: { fact: 'stage', stage: 'old stage' }, refused: null, fact: null, changes: [] };
     const view = historyView({ ...history, events: [fact, ...history.events] }, run.now);
     const session = history.workItems[0]!.sessions[0]!;
 
@@ -334,7 +334,7 @@ describe('History model', () => {
     const base = approvedRun().history();
     let id = 100;
     const change = (entity: HistoryChange['entity'], op: HistoryChange['op'], fields: HistoryChange['fields'], patch: Partial<HistoryChange> = {}): HistoryChange => ({ entity, entityId: '1', op, workItemId: 1, sessionId: null, fields, ...patch });
-    const event = (type: string, actor: HistoryEvent['actor'], detail: Record<string, unknown> | null, changes: HistoryChange[] = [], sessionId: string | null = 's1'): HistoryEvent => ({ id: ++id, at: T0, type, actor, ticketId: 1, workItemId: 1, sessionId, detail, refused: null, changes });
+    const event = (type: string, actor: HistoryEvent['actor'], detail: Record<string, unknown> | null, changes: HistoryChange[] = [], sessionId: string | null = 's1'): HistoryEvent => ({ id: ++id, at: T0, type, actor, ticketId: 1, workItemId: 1, sessionId, detail, refused: null, fact: null, changes });
     const cases: [HistoryEvent, Partial<Entry>][] = [
       [event('report', 'session', { kind: 'worktree', path: 'D:/wt/77' }, [change('worktree', 'insert', { path: [null, 'D:/wt/77'] }, { workItemId: null })]), { text: 'Reported the worktree D:/wt/77', lines: [] }],
       [event('report', 'session', { kind: 'done', assigned: true }), { text: 'Reported done, but the ticket is still assigned to you', tone: 'warning' }],
@@ -473,6 +473,7 @@ describe('History model', () => {
       sessionId: null,
       detail: { source: 'github' },
       refused: null,
+      fact: null,
       changes: [fields({ pool: [null, true] }, 'insert'), fields({ assigned: [true, false], pool: [false, true], title: ['A', 'B'] }), fields({ snoozed: [false, true], snoozedUntil: [null, null] }), fields({ snoozed: [true, false] }), fields({ pool: [true, false] })],
     };
     const ticket = historyView({ ...base, workItems: [], events: [poll] }, T0).sections[0]!;
@@ -496,6 +497,7 @@ describe('History model', () => {
       sessionId: null,
       detail: { source: 'github' },
       refused: null,
+      fact: null,
       changes: [fields({ assigned: [null, true], blockers: [null, [twelve]] }, 'insert'), fields({ blockers: [[twelve], [twelve, docs]] }), fields({ blockers: [[twelve, docs], []] })],
     };
     const unblocked: HistoryEvent = { ...poll, id: 501, changes: [fields({ assigned: [null, true], blockers: [null, []] }, 'insert')] };
@@ -534,7 +536,7 @@ describe('History model', () => {
 
   it('keeps the waiting state of a session from before the log began when only its question changes', () => {
     const base = approvedRun().history();
-    const started: HistoryEvent = { id: 1, at: T0, type: 'reconstructed', actor: 'hub', ticketId: 1, workItemId: 1, sessionId: 's1', detail: { fact: 'sessionStarted', kind: 'task', state: 'waiting' }, refused: null, changes: [] };
+    const started: HistoryEvent = { id: 1, at: T0, type: 'reconstructed', actor: 'hub', ticketId: 1, workItemId: 1, sessionId: 's1', detail: { fact: 'sessionStarted', kind: 'task', state: 'waiting' }, refused: null, fact: null, changes: [] };
     const asked: HistoryEvent = {
       id: 2,
       at: T0 + MINUTE,
@@ -545,6 +547,7 @@ describe('History model', () => {
       sessionId: null,
       detail: null,
       refused: null,
+      fact: null,
       changes: [{ entity: 'session', entityId: 's1', op: 'update', workItemId: 1, sessionId: 's1', fields: { stateDetail: ['Old?', 'New?'] } }],
     };
     const entries = historyView({ ...base, events: [started, asked] }, T0).sections[0]!.entries;
@@ -564,6 +567,7 @@ describe('History model', () => {
       sessionId: 's9',
       detail: { reason: 'release' },
       refused: null,
+      fact: null,
       changes: [
         { entity: 'workItem', entityId: '1', op: 'update', workItemId: 1, sessionId: null, fields: { status: ['queued', 'running'] } },
         { entity: 'session', entityId: 's5', op: 'insert', workItemId: 1, sessionId: 's5', fields: { kind: [null, 'task'], cwd: [null, 'D:/git/widgets'], state: [null, 'starting'] } },
@@ -601,6 +605,16 @@ describe('History model', () => {
     // Oldest first: the reply state written at the stage report's time comes before the report's log entry.
     expect(entries.indexOf(states[0]!) + 1).toBe(entries.indexOf(states[1]!));
     expect(entries.every((entry, index) => index === 0 || entries[index - 1]!.at <= entry.at)).toBe(true);
+  });
+
+  it("words an event by the fact its transition recorded, and by its type and detail without one (target-architecture.md § 4.3)", () => {
+    const base = approvedRun().history();
+    const triaged = base.events.find((event) => event.type === 'triage-succeeded')!;
+    const entry = (event: HistoryEvent) => historyView({ ...base, events: [event] }, T0).sections[0]!.entries[0]!;
+
+    expect(triaged.fact).toEqual({ type: 'triaged', playbook: 'dev:question', immediacy: null, severity: null, model: 'claude-sonnet-5', stale: false });
+    expect(entry({ ...triaged, fact: { type: 'triage-failed', error: 'Timed out.' } })).toMatchObject({ text: 'Triage failed', detail: 'Timed out.', tone: 'error', category: 'triage' });
+    expect(entry({ ...triaged, detail: null, fact: null })).toMatchObject({ text: 'Triage chose ', detail: null });
   });
 
   it('formats times and durations', () => {

@@ -1,20 +1,22 @@
-import type { ReportChanges, ReportReads, ReportTool } from './reports.js';
+import type { FactLog } from './historyLine.js';
+import { keptReport } from './reports.js';
+import type { ReportChanges, ReportFact, ReportReads, ReportTool } from './reports.js';
 import type { Session } from './model.js';
 import type { Store } from './store.js';
 import type { WorkQueries } from './work.js';
 
-/** The queries a report transition reads and writes. */
-export interface ReportStore {
+/** The queries a report transition reads and writes, and History's facts. */
+export interface ReportStore extends FactLog<ReportFact> {
   work: Pick<WorkQueries, 'workItem' | 'linkWorktree' | 'addLink' | 'setPaste'>;
   sessionsFor: Store['sessionsFor'];
   setState: Store['setState'];
 }
 
 /**
- * Loads the records a report transition declares, runs it, and writes the changes it returns; returns the refusal, or null. The caller has
- * authorized the session's report (target-architecture.md § 5.4).
+ * Loads the records a report transition declares, runs it, and writes the changes it returns with the report's History fact; returns the
+ * refusal, or null. The caller has authorized the session's report (target-architecture.md § 5.4).
  */
-export function applyReport(store: ReportStore, tool: ReportTool, session: Session, input: Record<string, unknown>, now: number): string | null {
+export function applyReport(store: ReportStore, kind: string, tool: ReportTool, session: Session, input: Record<string, unknown>, now: number): string | null {
   const reads = tool.reads ?? [];
   const records: { session: Session } & Partial<ReportReads> = { session };
 
@@ -38,6 +40,7 @@ export function applyReport(store: ReportStore, tool: ReportTool, session: Sessi
   }
 
   write(store, outcome.changes);
+  store.recordFact({ type: 'report', report: keptReport({ kind, ...input }) });
   return null;
 }
 

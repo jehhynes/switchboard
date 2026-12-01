@@ -1,4 +1,5 @@
 import { awaitsRecheck } from './group.js';
+import type { AssignmentFact } from './assignmentHistory.js';
 import type { Playbook } from './playbook.js';
 import { playbookRefusal } from './playbook.js';
 import type { Session, Ticket, Triage, WorkItem } from './model.js';
@@ -134,7 +135,7 @@ function scopeAt(known: Pick<KnownTicket, 'scopeAt'> | null, entry: PolledTicket
  * PRD R7, R47, R85, R88: stores what the poll read, and names each ticket that entered or left the assigned state or the pool. A ticket the
  * source holds as assigned or in the pool that the poll leaves out has left both, since the source confirmed it before the poll completed.
  */
-export function poll({ tickets }: PollRecords, event: PollEvent, now: number): { changes: PollChanges } {
+export function poll({ tickets }: PollRecords, event: PollEvent, now: number): { changes: PollChanges; fact: Extract<AssignmentFact, { type: 'handled-released' }> | null } {
   const released: PollChanges['released'] = [];
   const handled = new Map(tickets.map((ticket) => [ticket.id, ticket.handledAssignmentKey]));
 
@@ -197,7 +198,7 @@ export function poll({ tickets }: PollRecords, event: PollEvent, now: number): {
     }
   }
 
-  return { changes: { released, tickets: writes } };
+  return { changes: { released, tickets: writes }, fact: released.length === 0 ? null : { type: 'handled-released', released } };
 }
 
 /**
@@ -262,7 +263,7 @@ function poolRefusal({ ticket, open }: PoolRecords): string | null {
 }
 
 /** PRD R48: a queued work item with the pool triage's playbook, or the operator's choice (PRD R35); its task session's skill claims the ticket. */
-export function pick(records: PickRecords, event: PickEvent, now: number): Outcome<PickChanges> {
+export function pick(records: PickRecords, event: PickEvent, now: number): Outcome<PickChanges, AssignmentFact> {
   const refused = poolRefusal(records);
 
   if (refused !== null) {
@@ -290,12 +291,13 @@ export function pick(records: PickRecords, event: PickEvent, now: number): Outco
       insert: newWorkItem(ticket.id, now, { playbook: chosen ?? triaged, status: 'queued', guidance, queuedAt: now }),
       triages: records.triages.map((triage) => triage.id),
     },
+    fact: { type: 'picked', playbook: chosen, guidance },
   };
 }
 
 /** PRD R47: drops the pool ticket's triages, so it is triaged again; refused while one runs. */
-export function retriagePool(records: PoolRecords): Outcome<{ deleted: number[] }> {
+export function retriagePool(records: PoolRecords): Outcome<{ deleted: number[] }, AssignmentFact> {
   const refused = poolRefusal(records) ?? (records.triages.some((triage) => triage.endedAt === null) ? 'Triage is already running.' : null);
 
-  return refused === null ? { changes: { deleted: records.triages.map((triage) => triage.id) } } : { refused };
+  return refused === null ? { changes: { deleted: records.triages.map((triage) => triage.id) }, fact: { type: 'pool-retriaged' } } : { refused };
 }

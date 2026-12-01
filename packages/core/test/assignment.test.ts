@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { arrival, departure, droppedPoolTriages, pick, poll, retriagePool } from '../src/assignment.js';
 import type { DepartingItem, KnownTicket, PickRecords, PollEvent } from '../src/assignment.js';
+import { assignmentLine } from '../src/assignmentHistory.js';
+import type { AssignmentFact } from '../src/assignmentHistory.js';
 import type { Playbook } from '../src/playbook.js';
 import type { PolledTicket, PollResult } from '../src/source.js';
 import { UNCONFIRMED_DONE } from '../src/group.js';
@@ -128,7 +130,7 @@ describe('handled assignments in a poll (PRD R85)', () => {
   const handled = known(5, 'neither', { handledAssignmentKey: 'k1' });
 
   it('releases an assignment the poll read as unassigned or reassigned, and a ticket assigned again returns as an arrival', () => {
-    const { changes } = poll({ tickets: [handled, known(6, 'neither', { handledAssignmentKey: 'k2' })] }, pollOf([listed('5', 'assigned')], [
+    const { changes, fact } = poll({ tickets: [handled, known(6, 'neither', { handledAssignmentKey: 'k2' })] }, pollOf([listed('5', 'assigned')], [
       { ticketId: 5, expectedKey: 'k1', key: 'k9' },
       { ticketId: 6, expectedKey: 'k2', key: null },
     ]), NOW);
@@ -138,6 +140,7 @@ describe('handled assignments in a poll (PRD R85)', () => {
       { ticketId: 6, reason: 'unassigned' },
     ]);
     expect(changes.tickets).toMatchObject([{ id: 5, assignment: 'arrived' }]);
+    expect(fact).toEqual({ type: 'handled-released', released: changes.released });
   });
 
   it('releases an assignment once when the poll reads it twice', () => {
@@ -150,7 +153,7 @@ describe('handled assignments in a poll (PRD R85)', () => {
   });
 
   it('keeps an assignment whose key is unchanged, changed since the read, or of another source', () => {
-    const { changes } = poll({ tickets: [handled, known(6, 'neither', { handledAssignmentKey: 'k3', source: 'other' })] }, pollOf([], [
+    const { changes, fact } = poll({ tickets: [handled, known(6, 'neither', { handledAssignmentKey: 'k3', source: 'other' })] }, pollOf([], [
       { ticketId: 5, expectedKey: 'k1', key: 'k1' },
       { ticketId: 5, expectedKey: 'k0', key: null },
       { ticketId: 6, expectedKey: 'k3', key: null },
@@ -158,6 +161,7 @@ describe('handled assignments in a poll (PRD R85)', () => {
     ]), NOW);
 
     expect(changes.released).toEqual([]);
+    expect(fact).toBeNull();
   });
 });
 
@@ -222,7 +226,7 @@ describe('pool triages (PRD R47)', () => {
   });
 
   it('triages a pool ticket again by dropping its triages, refused while one runs', () => {
-    expect(retriagePool(pool({ triages: [{ id: 20, playbook: null, endedAt: NOW - 1 }] }))).toEqual({ changes: { deleted: [20] } });
+    expect(retriagePool(pool({ triages: [{ id: 20, playbook: null, endedAt: NOW - 1 }] }))).toEqual({ changes: { deleted: [20] }, fact: { type: 'pool-retriaged' } });
     expect(retriagePool(pool({ triages: [{ id: 20, playbook: null, endedAt: null }] }))).toEqual({ refused: 'Triage is already running.' });
   });
 });
@@ -239,11 +243,12 @@ describe('pick (PRD R48)', () => {
         insert: expect.objectContaining({ ticketId: 4, playbook: 'support:case', status: 'queued', guidance: 'Read the last note first.', queuedAt: NOW, createdAt: NOW, statusAt: NOW, runStartedAt: NOW }),
         triages: [20, 21],
       },
+      fact: { type: 'picked', playbook: null, guidance: 'Read the last note first.' },
     });
   });
 
   it("takes the operator's task playbook of the triage's namespace, and refuses one outside it (PRD R35)", () => {
-    expect(pick(pool(), { type: 'pick', ticketId: 4, playbook: 'support:defect' }, NOW)).toMatchObject({ changes: { insert: { playbook: 'support:defect', guidance: null } } });
+    expect(pick(pool(), { type: 'pick', ticketId: 4, playbook: 'support:defect' }, NOW)).toMatchObject({ changes: { insert: { playbook: 'support:defect', guidance: null } }, fact: { type: 'picked', playbook: 'support:defect', guidance: null } });
     expect(pick(pool(), { type: 'pick', ticketId: 4, playbook: 'dev:develop' }, NOW)).toEqual({ refused: 'dev:develop is not a task playbook in the support namespace.' });
     expect(pick(pool(), { type: 'pick', ticketId: 4, playbook: 'support:triage' }, NOW)).toEqual({ refused: 'support:triage is not a task playbook in the support namespace.' });
   });
@@ -256,5 +261,27 @@ describe('pick (PRD R48)', () => {
     expect(pick(pool({ open: true, triages: [] }), event, NOW)).toEqual({ refused: 'The ticket already has a work item.' });
     expect(pick(pool({ triages: [{ id: 20, playbook: null, endedAt: null }] }), event, NOW)).toEqual({ refused: 'The ticket has no triage result yet.' });
     expect(retriagePool(pool({ open: true }))).toEqual({ refused: 'The ticket already has a work item.' });
+  });
+});
+
+describe('History (PRD R59)', () => {
+  it("words a pick with the operator's playbook and guidance, and a pool ticket's new triage", () => {
+    expect(assignmentLine({ type: 'picked', playbook: null, guidance: null }, 4)).toEqual({ category: 'you', icon: 'pin', text: 'You picked it from the pool', tone: 'accent' });
+    expect(assignmentLine({ type: 'picked', playbook: 'support:defect', guidance: 'Read the last note first.' }, 4)).toEqual({
+      category: 'you',
+      icon: 'pin',
+      text: 'You picked it from the pool as support:defect with guidance',
+      detail: 'Read the last note first.',
+      tone: 'accent',
+    });
+    expect(assignmentLine({ type: 'pool-retriaged' }, 4)).toEqual({ category: 'you', icon: 'filter', text: 'You asked to triage the pool ticket again', tone: 'accent' });
+  });
+
+  it('words a released handled assignment on its own ticket only, saying the key it cleared (PRD R85)', () => {
+    const fact = { type: 'handled-released', released: [{ ticketId: 5, reason: 'reassigned' }, { ticketId: 6, reason: 'unassigned' }] } as const satisfies AssignmentFact;
+
+    expect(assignmentLine(fact, 5)).toEqual({ category: 'ticket', icon: 'issues', text: 'Handled assignment ended: assigned again', says: ['handledAssignmentKey'] });
+    expect(assignmentLine(fact, 6)).toMatchObject({ text: 'Handled assignment ended: unassigned' });
+    expect(assignmentLine(fact, 7)).toBeNull();
   });
 });

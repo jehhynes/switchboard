@@ -1,5 +1,7 @@
 import { inReview, reviewKey } from './group.js';
+import type { HistoryLine } from './historyLine.js';
 import type { Comment, Ticket, Triage, WorkItem } from './model.js';
+import { timeAt } from './time.js';
 
 /**
  * The operator's local notes on tickets and work items: snooze, restore, comment and Ready for review's order (PRD R49, R73, R87).
@@ -7,8 +9,11 @@ import type { Comment, Ticket, Triage, WorkItem } from './model.js';
  * transaction (target-architecture.md § 4.2).
  */
 
-/** What a transition returns: why it refuses the event, or the changes to write. */
-export type Outcome<Changes> = { refused: string } | { changes: Changes };
+/**
+ * What a transition returns: why it refuses the event, or the changes to write. A transition that records what happened in History returns
+ * its typed `fact` with them, which its area's formatter words (target-architecture.md § 4.3).
+ */
+export type Outcome<Changes, Fact = never> = { refused: string } | ([Fact] extends [never] ? { changes: Changes } : { changes: Changes; fact: Fact });
 
 /** Ends a snooze, so the ticket leaves the Snoozed group (PRD R49). */
 export const UNSNOOZED = { snoozed: false, snoozedUntil: null, snoozeComment: null } as const;
@@ -23,6 +28,32 @@ export type MoveEvent = { type: 'move'; workItemId: number; after: number | null
 /** Returns a moved work item to its place by readyAt (PRD R73). */
 export type ResetPositionEvent = { type: 'reset-position'; workItemId: number };
 export type NoteEvent = SnoozeEvent | RestoreEvent | CommentEvent | MoveEvent | ResetPositionEvent;
+
+/** What a note transition records in History (PRD R59). */
+export type NoteFact =
+  | { type: 'snoozed'; until: number | null; comment: string | null }
+  | { type: 'unsnoozed' }
+  | { type: 'commented'; text: string }
+  | { type: 'moved' }
+  | { type: 'position-reset' };
+
+/** A note's History entry; `now` words the snooze's end. */
+export function noteLine(fact: NoteFact, now: number): HistoryLine {
+  const you = { category: 'you', tone: 'accent' } as const;
+
+  switch (fact.type) {
+    case 'snoozed':
+      return { ...you, icon: 'bell-slash', text: fact.until === null ? 'You snoozed it indefinitely' : `You snoozed it until ${timeAt(fact.until, now)}`, detail: fact.comment, says: ['snoozed'] };
+    case 'unsnoozed':
+      return { ...you, icon: 'bell', text: 'You unsnoozed it', says: ['snoozed'] };
+    case 'commented':
+      return { ...you, icon: 'comment', text: 'You commented', detail: fact.text };
+    case 'moved':
+      return { ...you, icon: 'list-ordered', text: 'You moved it in Ready for review' };
+    case 'position-reset':
+      return { ...you, icon: 'list-ordered', text: 'You reset its place in Ready for review' };
+  }
+}
 
 /** The event's ticket, or null when it does not exist. */
 export interface TicketRecords {
@@ -62,7 +93,7 @@ function unknownTicket(ticketId: number): { refused: string } {
 }
 
 /** PRD R49: local only; a snoozed ticket gets no automatic triage or start until `until` passes, or until restored when `until` is null. */
-export function snooze({ ticket }: TicketRecords, event: SnoozeEvent, now: number): Outcome<TicketChanges> {
+export function snooze({ ticket }: TicketRecords, event: SnoozeEvent, now: number): Outcome<TicketChanges, NoteFact> {
   if (event.until !== null && event.until <= now) {
     return { refused: 'The snooze time has passed.' };
   }
@@ -71,22 +102,24 @@ export function snooze({ ticket }: TicketRecords, event: SnoozeEvent, now: numbe
     return unknownTicket(event.ticketId);
   }
 
-  return { changes: { ticket: { id: ticket.id, patch: { snoozed: true, snoozedUntil: event.until, snoozeComment: text(event.comment) } } } };
+  const comment = text(event.comment);
+
+  return { changes: { ticket: { id: ticket.id, patch: { snoozed: true, snoozedUntil: event.until, snoozeComment: comment } } }, fact: { type: 'snoozed', until: event.until, comment } };
 }
 
-export function restore({ ticket }: TicketRecords, event: RestoreEvent): Outcome<TicketChanges> {
-  return ticket === null ? unknownTicket(event.ticketId) : { changes: { ticket: { id: ticket.id, patch: UNSNOOZED } } };
+export function restore({ ticket }: TicketRecords, event: RestoreEvent): Outcome<TicketChanges, NoteFact> {
+  return ticket === null ? unknownTicket(event.ticketId) : { changes: { ticket: { id: ticket.id, patch: UNSNOOZED } }, fact: { type: 'unsnoozed' } };
 }
 
 /** PRD R87: local only; any work item, open or done, takes a comment. */
-export function comment({ item }: { item: Pick<WorkItem, 'id'> | null }, event: CommentEvent, now: number): Outcome<{ comment: Omit<Comment, 'id'> }> {
+export function comment({ item }: { item: Pick<WorkItem, 'id'> | null }, event: CommentEvent, now: number): Outcome<{ comment: Omit<Comment, 'id'> }, NoteFact> {
   if (item === null) {
     return { refused: `Unknown work item ${event.workItemId}.` };
   }
 
   const body = text(event.text);
 
-  return body === null ? { refused: 'The comment is empty.' } : { changes: { comment: { workItemId: item.id, at: now, text: body } } };
+  return body === null ? { refused: 'The comment is empty.' } : { changes: { comment: { workItemId: item.id, at: now, text: body } }, fact: { type: 'commented', text: body } };
 }
 
 /** Why a work item is not one Ready for review can order: unknown, done, snoozed or in another group (PRD R73). */
@@ -106,7 +139,7 @@ function reviewRefusal(item: ReviewCandidate | null, workItemId: number): string
  * Sets `orderAt` between `after` and the next work item in Ready for review's order, or first when `after` is null. The order holds every
  * ready work item, snoozed ones too, so they return to their places, and stays before now, so a newly ready one comes last.
  */
-export function move({ item, after, ready }: MoveRecords, event: MoveEvent, now: number): Outcome<OrderChanges> {
+export function move({ item, after, ready }: MoveRecords, event: MoveEvent, now: number): Outcome<OrderChanges, NoteFact> {
   const refused =
     reviewRefusal(item, event.workItemId) ??
     (event.after === event.workItemId ? 'A work item cannot move after itself.' : null) ??
@@ -131,11 +164,11 @@ export function move({ item, after, ready }: MoveRecords, event: MoveEvent, now:
 
   writes.push({ id: event.workItemId, orderAt: before === null ? next - 60_000 : Math.floor((before + next) / 2) });
 
-  return { changes: { orderAt: writes } };
+  return { changes: { orderAt: writes }, fact: { type: 'moved' } };
 }
 
-export function resetPosition({ item }: { item: ReviewCandidate | null }, event: ResetPositionEvent): Outcome<OrderChanges> {
+export function resetPosition({ item }: { item: ReviewCandidate | null }, event: ResetPositionEvent): Outcome<OrderChanges, NoteFact> {
   const refused = reviewRefusal(item, event.workItemId);
 
-  return refused === null ? { changes: { orderAt: [{ id: event.workItemId, orderAt: null }] } } : { refused };
+  return refused === null ? { changes: { orderAt: [{ id: event.workItemId, orderAt: null }] }, fact: { type: 'position-reset' } } : { refused };
 }

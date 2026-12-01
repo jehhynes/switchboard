@@ -167,4 +167,44 @@ describe('History of recorded runs', () => {
 
     await expect(`${JSON.stringify(views, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-runs.json');
   });
+
+  it('words those runs from the facts their transitions recorded, and a refusal or a late result from its event', () => {
+    const facts = (run: Run, ticketId: number) => run.store.ticketHistory(ticketId)!.events.filter((event) => event.type !== 'wake').map((event) => `${event.type}: ${event.fact?.type ?? '-'}`);
+
+    expect(facts(workRun(), 1)).toEqual([
+      'poll: -',
+      'triage-succeeded: triaged',
+      'snooze: snoozed',
+      'snooze: -',
+      'restore: unsnoozed',
+      'snooze: snoozed',
+      'restore: unsnoozed',
+      'comment: commented',
+      'comment: -',
+      'start: -',
+      'session-started: -',
+      'report: report',
+      'report: report',
+      'report: report',
+      'report: report',
+      'report: report',
+      // The approval report records no fact yet.
+      'report: -',
+      'move: moved',
+      'move: -',
+      'reset-position: position-reset',
+      'mark-done: -',
+      'report: report',
+      'report: report',
+    ]);
+    expect(facts(triageRun(), 1)).toEqual(['poll: -', 'triage-succeeded: triaged']);
+    // The late success and failure for ended attempts add no event.
+    expect(facts(triageRun(), 2)).toEqual(['poll: -', 'triage-failed: triage-failed']);
+    expect(facts(triageRun(), 3)).toEqual(['poll: -', 'triage-cancelled: triage-cancelled']);
+    expect(facts(triageRun(), 4)).toEqual(['poll: -', 'triage-succeeded: triaged']);
+    expect(facts(poolRun(), 1)).toEqual(['poll: -', 'pick: -', 'retriage-pool: -', 'triage-succeeded: triaged', 'pick: picked', 'pick: -', 'poll: -']);
+    expect(facts(poolRun(), 2)).toEqual(['poll: -', 'triage-failed: triage-failed', 'retriage-pool: pool-retriaged', 'triage-succeeded: triaged', 'pick: picked']);
+    expect(facts(poolRun(), 4).at(-1)).toBe('triage-succeeded: triaged');
+    expect(facts(handledRun(), 2).at(-1)).toBe('poll: handled-released');
+  });
 });

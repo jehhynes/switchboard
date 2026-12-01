@@ -15,6 +15,7 @@ import type { NoteEvent } from './notes.js';
 import { applyNote } from './notesStore.js';
 import type { SessionLaunch } from './provider.js';
 import type { Registry } from './registry.js';
+import { keptReport } from './reports.js';
 import type { ReportTool } from './reports.js';
 import { applyReport } from './reportsStore.js';
 import type { Actor, EventRecord, Store } from './store.js';
@@ -426,10 +427,8 @@ function detailOf(store: Store, event: FlowEvent): Record<string, unknown> | nul
       return { attempt: (store.session(event.sessionId)?.rateLimit?.attempts ?? 0) + 1, ...(event.error === null ? {} : { error: event.error }) };
     case 'limit-skipped':
       return { reason: event.reason };
-    case 'report': {
-      const { prompt: _prompt, ...report } = event.report;
-      return report;
-    }
+    case 'report':
+      return keptReport(event.report);
     case 'done-checked':
       return { assigned: event.assigned };
     case 'stop-succeeded':
@@ -681,7 +680,7 @@ class Flow {
       case 'restore':
       case 'move':
       case 'reset-position': {
-        const refused = applyNote(this.store.work, event, this.now);
+        const refused = applyNote(this.store.work, this.store, event, this.now);
         if (refused !== null) throw new Refusal(refused);
         return;
       }
@@ -1719,7 +1718,7 @@ class Flow {
 
     if (tool?.apply !== undefined) {
       const { kind: _kind, ...input } = reported;
-      const refused = applyReport(this.store, tool, session, input, this.now);
+      const refused = applyReport(this.store, reported.kind, tool, session, input, this.now);
 
       if (refused !== null) {
         throw new Refusal(refused);

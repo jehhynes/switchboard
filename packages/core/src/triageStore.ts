@@ -1,13 +1,17 @@
+import type { FactLog } from './historyLine.js';
 import type { Session, Ticket, WorkItem } from './model.js';
 import type { Playbook } from './playbook.js';
 import { homeRepo } from './repo.js';
 import type { Settings } from './settings.js';
 import { handledWork, startTriage, triageCancelled, triageFailed, triageSucceeded } from './triage.js';
-import type { Attempt, EndChanges, HandledWork, TriageAction, TriagedItem, TriagedStatus, TriageEvent } from './triage.js';
+import type { Attempt, EndChanges, HandledWork, TriageAction, TriagedItem, TriagedStatus, TriageEvent, TriageFact } from './triage.js';
 import type { WorkQueries } from './work.js';
 
-/** What the triage transitions read and write: the work queries, a work item's sessions, the ticket's handled assignments, and a work item's deletion with its activity. */
-export interface TriageStore {
+/**
+ * What the triage transitions read and write: the work queries, a work item's sessions, the ticket's handled assignments, a work item's
+ * deletion with its activity, and History's facts.
+ */
+export interface TriageStore extends FactLog<TriageFact> {
   work: Pick<WorkQueries, 'ticket' | 'triage' | 'workItem' | 'workItemsForTicket' | 'insertTriage' | 'updateTriage' | 'deleteTriage' | 'addLink' | 'updateWorkItem'>;
   sessionsFor(workItemId: number): readonly Pick<Session, 'kind' | 'shortId' | 'startedAt'>[];
   handledRegistrations(ticketId: number): readonly { at: number; workItemId: number | null; playbook: string | null }[];
@@ -107,6 +111,8 @@ function write(store: TriageStore, changes: EndChanges, status: StatusWrite): vo
   if ('dropped' in changes) {
     return;
   }
+
+  store.recordFact(changes.fact);
 
   if ('deleteTriage' in changes) {
     store.work.deleteTriage(changes.deleteTriage);

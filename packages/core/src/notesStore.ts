@@ -1,12 +1,26 @@
+import type { FactLog } from './historyLine.js';
 import { comment, move, resetPosition, restore, snooze } from './notes.js';
-import type { NoteEvent, OrderChanges, Outcome, ReviewCandidate, TicketChanges } from './notes.js';
+import type { NoteEvent, NoteFact, OrderChanges, Outcome, ReviewCandidate, TicketChanges } from './notes.js';
 import type { WorkQueries } from './work.js';
 
 /** The work queries a note reads and writes. */
 type NoteStore = Pick<WorkQueries, 'ticket' | 'updateTicket' | 'workItem' | 'updateWorkItem' | 'readyWorkItems' | 'triagesFor' | 'addComment'>;
 
-/** Loads the records a note transition declares, runs it, and writes the changes it returns; returns the refusal, or null. */
-export function applyNote(store: NoteStore, event: NoteEvent, now: number): string | null {
+/**
+ * Loads the records a note transition declares, runs it, and writes the changes and the History fact it returns; returns the refusal, or
+ * null.
+ */
+export function applyNote(store: NoteStore, log: FactLog<NoteFact>, event: NoteEvent, now: number): string | null {
+  const write = <Changes>(outcome: Outcome<Changes, NoteFact>, apply: (changes: Changes) => void): string | null => {
+    if ('refused' in outcome) {
+      return outcome.refused;
+    }
+
+    apply(outcome.changes);
+    log.recordFact(outcome.fact);
+    return null;
+  };
+
   switch (event.type) {
     case 'snooze':
       return write(snooze({ ticket: store.ticket(event.ticketId) }, event, now), (changes) => writeTicket(store, changes));
@@ -21,15 +35,6 @@ export function applyNote(store: NoteStore, event: NoteEvent, now: number): stri
     case 'reset-position':
       return write(resetPosition({ item: candidate(store, event.workItemId) }, event), (changes) => writeOrder(store, changes));
   }
-}
-
-function write<Changes>(outcome: Outcome<Changes>, apply: (changes: Changes) => void): string | null {
-  if ('refused' in outcome) {
-    return outcome.refused;
-  }
-
-  apply(outcome.changes);
-  return null;
 }
 
 function writeTicket(store: NoteStore, { ticket }: TicketChanges): void {

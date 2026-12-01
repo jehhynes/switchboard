@@ -1,4 +1,5 @@
 import { focusUrl } from './focus.js';
+import type { HistoryLine } from './historyLine.js';
 import type { Immediacy, Link, Severity, Ticket, Triage, WorkItem } from './model.js';
 import type { Playbook } from './playbook.js';
 import type { Anchor, SourceLink } from './source.js';
@@ -34,6 +35,35 @@ export type TriageFailedEvent = { type: 'triage-failed'; triageId: number; error
 /** The hub stopped during triage. Nothing failed, so the work item is triaged again. */
 export type TriageCancelledEvent = { type: 'triage-cancelled'; triageId: number };
 export type TriageEvent = TriageSucceededEvent | TriageFailedEvent | TriageCancelledEvent;
+
+/** What a triage's result, failure or cancellation records in History (PRD R59). `triaged` is what the classifier chose, even a playbook the result fails on. */
+export type TriageFact =
+  | { type: 'triaged'; playbook: string; immediacy: Immediacy | null; severity: Severity | null; model: string | null; stale: boolean }
+  | { type: 'triage-failed'; error: string }
+  | { type: 'triage-cancelled' };
+
+/** A triage fact's History entry. */
+export function triageLine(fact: TriageFact): HistoryLine {
+  switch (fact.type) {
+    case 'triaged': {
+      const rating = [fact.immediacy, fact.severity].filter((part) => part !== null).join(' · ');
+      const stale = fact.stale ? '; it waits for Start, because nothing is newer than the earlier work item' : '';
+
+      return {
+        category: 'triage',
+        icon: 'filter',
+        text: `Triage chose ${fact.playbook}${rating === '' ? '' : ` (${rating})`}${stale}`,
+        detail: fact.model ? `Model: ${fact.model}` : null,
+        // A stale result's headline says why it waits; the row's note is the same text.
+        says: fact.stale ? ['playbook', 'error'] : ['playbook'],
+      };
+    }
+    case 'triage-failed':
+      return { category: 'triage', icon: 'error', text: 'Triage failed', detail: fact.error, tone: 'error', says: ['error'] };
+    case 'triage-cancelled':
+      return { category: 'triage', icon: 'circle-slash', text: 'Triage cancelled because the hub stopped', says: ['error'] };
+  }
+}
 
 /** When an earlier work item of the ticket took in its activity, and that work item's playbook (PRD R80). */
 export interface HandledWork {
@@ -199,27 +229,28 @@ export type ItemChange =
   | { id: number; playbook: string | null; status: TriagedStatus };
 
 export type EndChanges =
-  /** The attempt is not current: deleted or ended already, so nothing changes. */
+  /** The attempt is not current: deleted or ended already, so nothing changes and History records nothing. */
   | { dropped: true }
   /** A pool triage whose ticket left the pool: deleted, so its result touches nothing. */
-  | { deleteTriage: number }
+  | { deleteTriage: number; fact: TriageFact }
   | {
       triage: { id: number; patch: Partial<NewTriage> };
       links: Omit<Link, 'id'>[];
       /** Null for a pool triage, or a work item that no longer waits on triage. */
       item: ItemChange | null;
+      fact: TriageFact;
     };
 
 /**
  * The attempt check every result and failure runs first: a result applies only to a running attempt, and a pool triage's only while its ticket
  * is in the pool. Returns the changes for a stale result, or null when the attempt is current.
  */
-function staleAttempt(attempt: Attempt): EndChanges | null {
+function staleAttempt(attempt: Attempt, fact: TriageFact): EndChanges | null {
   if (attempt === null || attempt.endedAt !== null) {
     return { dropped: true };
   }
 
-  return attempt.workItemId === null && !attempt.inPool ? { deleteTriage: attempt.id } : null;
+  return attempt.workItemId === null && !attempt.inPool ? { deleteTriage: attempt.id, fact } : null;
 }
 
 /** The work item's change once its triage ended, or null when it no longer waits on triage. */
@@ -236,7 +267,8 @@ function itemAfter(item: TriagedItem | null, next: (item: TriagedItem) => ItemCh
  * by itself, nothing new held and the ticket is in its source's home repository; otherwise it waits for Start with the reason.
  */
 export function triageSucceeded(records: ResultRecords, event: TriageSucceededEvent, now: number): EndChanges {
-  const stale = staleAttempt(records.attempt);
+  const fact: TriageFact = { type: 'triaged', playbook: event.playbook, immediacy: event.immediacy, severity: event.severity, model: event.model, stale: event.stale === true };
+  const stale = staleAttempt(records.attempt, fact);
 
   if (stale !== null) {
     return stale;
@@ -245,7 +277,9 @@ export function triageSucceeded(records: ResultRecords, event: TriageSucceededEv
   const { playbook } = records;
 
   if (playbook === null || playbook.kind !== 'task') {
-    return triageFailed(records, { type: 'triage-failed', triageId: event.triageId, error: `Triage chose an unknown playbook: ${event.playbook}.`, context: event.context }, now);
+    const failed = triageFailed(records, { type: 'triage-failed', triageId: event.triageId, error: `Triage chose an unknown playbook: ${event.playbook}.`, context: event.context }, now);
+
+    return 'dropped' in failed ? failed : { ...failed, fact };
   }
 
   const attempt = records.attempt!;
@@ -269,12 +303,14 @@ export function triageSucceeded(records: ResultRecords, event: TriageSucceededEv
     },
     links: (event.links ?? []).map((link) => ({ ticketId: attempt.ticketId, label: link.label, target: link.target, reportedAt: now, mentioned: link.mentioned === true })),
     item: itemAfter(records.item, (item) => ({ id: item.id, playbook: playbook.name, status: status() })),
+    fact,
   };
 }
 
 /** PRD R34: the work item fails at triage with the error, so Retry triages it again; a pool ticket shows the error (PRD R47). */
 export function triageFailed(records: FailureRecords, event: TriageFailedEvent, now: number): EndChanges {
-  const stale = staleAttempt(records.attempt);
+  const fact: TriageFact = { type: 'triage-failed', error: event.error };
+  const stale = staleAttempt(records.attempt, fact);
 
   if (stale !== null) {
     return stale;
@@ -284,6 +320,7 @@ export function triageFailed(records: FailureRecords, event: TriageFailedEvent, 
     triage: { id: records.attempt!.id, patch: { endedAt: now, error: event.error, context: event.context } },
     links: [],
     item: itemAfter(records.item, (item) => ({ id: item.id, playbook: null, status: { status: 'failed', error: event.error } })),
+    fact,
   };
 }
 
@@ -296,13 +333,16 @@ export function triageCancelled({ attempt, item }: { attempt: Attempt; item: Omi
     return { dropped: true };
   }
 
+  const fact: TriageFact = { type: 'triage-cancelled' };
+
   if (attempt.workItemId === null) {
-    return { deleteTriage: attempt.id };
+    return { deleteTriage: attempt.id, fact };
   }
 
   return {
     triage: { id: attempt.id, patch: { endedAt: now, error: 'Cancelled.' } },
     links: [],
     item: item !== null && item.unassignedAt !== null && !item.hadSession ? { id: item.id, delete: true } : null,
+    fact,
   };
 }

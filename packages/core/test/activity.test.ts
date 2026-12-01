@@ -236,3 +236,84 @@ describe('activity log', () => {
 });
 
 const HOUR_LATER = 60 * MINUTE;
+
+describe('History facts', () => {
+  const record = { at: T0, type: 'move', actor: 'operator', ticketId: 1, workItemId: null, sessionId: null, detail: null } as const;
+
+  it("stores the fact a transition returns with its event, and none for the event's refusal", () => {
+    const h = new Harness();
+
+    h.poll(issue('1'));
+    h.act({ type: 'snooze', ticketId: 1, until: null, comment: ' Waiting. ' });
+    h.send({ type: 'snooze', ticketId: 1, until: T0 - MINUTE });
+
+    expect(history(h).events.slice(-2).map((event) => [event.type, event.fact, event.refused])).toEqual([
+      ['snooze', { type: 'snoozed', until: null, comment: 'Waiting.' }, null],
+      ['snooze', null, 'The snooze time has passed.'],
+    ]);
+  });
+
+  it('stores an event for its fact alone, advances the revision for a fact added later, and refuses a second fact or one outside an event', () => {
+    const h = new Harness();
+
+    h.poll(issue('1'));
+    h.store.transaction(() => {
+      h.store.beginEvent(record);
+      h.store.recordFact({ type: 'moved' });
+      expect(() => h.store.recordFact({ type: 'position-reset' })).toThrow('The move event already has a fact.');
+      h.store.endEvent();
+    });
+
+    expect(history(h).events.at(-1)).toMatchObject({ type: 'move', fact: { type: 'moved' }, changes: [] });
+
+    const before = history(h).revision;
+
+    h.store.transaction(() => {
+      h.store.beginEvent({ ...record, type: 'reset-position' }, true);
+      const stored = history(h).revision;
+      h.store.recordFact({ type: 'position-reset' });
+      expect(history(h).revision).not.toBe(stored);
+      h.store.endEvent();
+    });
+
+    expect(history(h).revision).not.toBe(before);
+    expect(() => h.store.recordFact({ type: 'moved' })).toThrow('No event to record the fact with.');
+  });
+
+  it('opens a database logged before facts, whose events have none, and records facts on new events', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'switchboard-facts-'));
+    let store: Store | null = null;
+
+    try {
+      const path = join(dir, 'old.db');
+      const raw = legacyDb(path);
+      const facts = MIGRATIONS.findIndex((migration) => migration.includes('ADD COLUMN fact'));
+
+      try {
+        raw.exec(MIGRATIONS.slice(0, facts).join(';'));
+        raw.exec(`PRAGMA user_version = ${facts}`);
+        raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, snoozed, repoRoot) VALUES (1, 'github', '1', 'One', 'u', 1, 0, 1, '')");
+        raw.exec(`INSERT INTO events (at, type, actor, ticketId, workItemId, sessionId, detail, refused) VALUES (${T0}, 'snooze', 'operator', 1, NULL, NULL, '{"until":null,"comment":"Waiting."}', NULL)`);
+      } finally {
+        raw.close();
+      }
+
+      store = Store.open(path);
+
+      expect(store.ticketHistory(1)!.events).toMatchObject([{ type: 'snooze', detail: { until: null, comment: 'Waiting.' }, fact: null }]);
+
+      const open = store;
+
+      open.transaction(() => {
+        open.beginEvent({ ...record, type: 'restore' });
+        open.recordFact({ type: 'unsnoozed' });
+        open.endEvent();
+      });
+
+      expect(open.ticketHistory(1)!.events.map((event) => event.fact)).toEqual([null, { type: 'unsnoozed' }]);
+    } finally {
+      store?.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
