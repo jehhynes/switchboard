@@ -180,14 +180,14 @@ export function localTarget(target: string, cwd: string | null): string | null {
 
 /** Whether `real` is one of the roots' single files: a regular file, by real path, outside every `never` folder. */
 async function singleFile(roots: LocalRoots, real: string): Promise<boolean> {
-  const named = await Promise.all((roots.files ?? []).map((one) => realpath(one).catch(() => null)));
+  const named = await Promise.all((roots.files ?? []).map((one) => realPath(one)));
 
   if (!named.includes(real) || !(await stat(real).catch(() => null))?.isFile()) {
     return false;
   }
 
   for (const folder of roots.never ?? []) {
-    const top = await realpath(folder).catch(() => null);
+    const top = await realPath(folder);
 
     // A folder that cannot be resolved may still hold the file under another spelling, so it refuses.
     if (top === null || under(top, real)) {
