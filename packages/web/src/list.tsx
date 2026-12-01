@@ -11,17 +11,15 @@ import { kept } from './island.js';
 
 /** The codicon Returned's pill shows. */
 const RETURNED_GLYPH = '\u{eae2}';
-/** A link pill's codicon when the hub sends none: git-pull-request, github or link. */
-const LINK_GLYPHS: Record<PageRow['links'][number]['kind'], string> = { pr: '\u{ea64}', issue: '\u{ea84}', url: '\u{eb15}' };
 /**
  * A pill on line 2: its icon, a codicon glyph or `logo`, then its text, the full name in its tooltip; a `label`, such as a key's or an issue
  * link's `gh `, before its number is hidden from view, as its icon stands for it, but read with it; where line 2 is narrow the page's CSS
  * hides the text from view only, so it stays the pill's accessible name. `opens` makes a pill with a link open it; without it the pill is a
  * label, a click on it the row's, while the browser pane shows the links.
  */
-function Pill({ classes, glyph, logo, label, text, title, opens }: { classes: string; glyph?: string; logo?: VNode; label?: string; text: string; title: string; opens?: Record<string, string> }) {
+function Pill({ classes, glyph, logo, label, text, title, opens, style }: { classes: string; glyph?: string; logo?: VNode; label?: string; text: string; title: string; opens?: Record<string, string>; style?: Record<string, string> | undefined }) {
   return (
-    <span class={`pill ${classes}`} title={title} role={opens?.['data-action'] ? 'link' : undefined} tabIndex={opens?.['data-action'] ? 0 : undefined} {...opens}>
+    <span class={`pill ${classes}`} style={style} title={title} role={opens?.['data-action'] ? 'link' : undefined} tabIndex={opens?.['data-action'] ? 0 : undefined} {...opens}>
       {logo ?? (glyph === undefined ? null : <span class="codicon" aria-hidden="true">{glyph}</span>)}
       <span class="pill-text">
         {label === undefined ? null : <span class="key-label">{label}</span>}
@@ -29,6 +27,11 @@ function Pill({ classes, glyph, logo, label, text, title, opens }: { classes: st
       </span>
     </span>
   );
+}
+
+/** The style that gives a pill or link tab icon its link's colour in each theme (page.css, `.link-color`); undefined for none. */
+export function linkColor(color: { dark: string; light: string } | null): Record<string, string> | undefined {
+  return color === null ? undefined : { '--link-dark': color.dark, '--link-light': color.light };
 }
 
 /**
@@ -71,8 +74,8 @@ function Row({ row, selected, menu, menuPoint, pillsOpen, movable, drag, index, 
   const number = (icon !== undefined || hasSourceLogo(row.sourceKind)) && row.ticketNumber !== undefined && row.ticket.endsWith(row.ticketNumber) ? row.ticketNumber : null;
   // The link pills and Returned, each with an icon it shrinks to where line 2 is narrow.
   // A link's name before its badge and a space, such as `gh ` of `gh 18941`, is read with it but hidden from view, as the link's icon stands for it.
-  const pills: { classes: string; glyph: string; label?: string; text: string; title: string; opens?: Record<string, string> }[] = [
-    ...row.links.map((link, index) => ({ classes: `link ${link.kind}${link.mentioned ? ' mentioned' : ''}`, glyph: link.glyph ?? LINK_GLYPHS[link.kind], ...(link.label.endsWith(` ${link.badge}`) ? { label: link.label.slice(0, -link.badge.length) } : {}), text: link.badge, title: `${link.label}${link.mentioned ? ', named in the ticket' : ''}\n${link.url}`, opens: opens(String(index)) })),
+  const pills: { classes: string; glyph: string; label?: string; text: string; title: string; opens?: Record<string, string>; style?: Record<string, string> | undefined }[] = [
+    ...row.links.map((link, index) => ({ classes: `link ${link.kind}${link.color === null ? '' : ' link-color'}${link.mentioned ? ' mentioned' : ''}`, glyph: link.glyph, style: linkColor(link.color), ...(link.label.endsWith(` ${link.badge}`) ? { label: link.label.slice(0, -link.badge.length) } : {}), text: link.badge, title: `${link.label}${link.mentioned ? ', named in the ticket' : ''}\n${link.url}`, opens: opens(String(index)) })),
     ...(row.returned > 0 ? [{ classes: 'returned', glyph: RETURNED_GLYPH, text: String(row.returned), title: `Returned ${row.returned} ${row.returned === 1 ? 'time' : 'times'}: this ticket's work with this playbook was done before` }] : []),
   ];
   const details = row.details.map((detail, index) => [

@@ -1,5 +1,6 @@
 import type { PageRow } from '@switchboard/protocol';
 import { BROWSER_EXTENSION_ID, BROWSER_PORT } from '@switchboard/core/hubRecord';
+import { knownLinkView, type LinkContext, type LinkView } from '@switchboard/core/linkKinds';
 import type { Store } from './store.js';
 
 /** Must match the key-derived ID verified by extensions/chrome/test/manifest.test.ts. */
@@ -51,31 +52,22 @@ export function canInstallExtension(browser: BrowserIdentity): boolean {
 
 /**
  * A link tab: its URL; its label, which names the item rather than its kind; its full name, for its tooltip; and what its icon shows (`LinkIcon`
- * in header.tsx): GitHub's mark for a GitHub issue, the pull request icon for a pull request, the ticket's source's mark (`source`), else the
- * globe for any other web page.
+ * in header.tsx): its link kind's glyph in its colour, the ticket's source's mark (`source`), else (null) the globe for any other web page.
  */
 export interface FrameLink {
   url: string;
   label: string;
   name: string;
-  icon: 'issue' | 'pr' | 'source' | 'web';
-  source?: string;
+  icon: Pick<LinkView, 'glyph' | 'color'> | { source: string } | null;
 }
 
-/** A GitHub issue's or pull request's number, from its URL as `https://github.com/<owner>/<repo>/issues/<n>`; null for any other URL. */
-export function githubItem(url: string): { kind: 'issue' | 'pr'; number: string } | null {
-  try {
-    const value = new URL(url);
-    const match = /^\/[^/]+\/[^/]+\/(issues|pull)\/(\d+)(?:\/|$)/.exec(value.pathname);
-    return value.hostname === 'github.com' && match !== null ? { kind: match[1] === 'pull' ? 'pr' : 'issue', number: match[2]! } : null;
-  } catch {
-    return null;
-  }
-}
+/** A tab reads only its link view's label, glyph and colour, which no row's repository key changes. */
+const tabContext = (label: string): LinkContext => ({ label, repoKey: (repo, number) => ({ key: `${repo}#${number}`, home: false }) });
 
 /**
- * A link's tab from its URL and its own name, the site's host without one: a GitHub issue or pull request is labelled `#<n>`, as its icon says
- * which; a ticket of another `source` its key without the source's prefix, `4521` for `zoho 4521`; any other link its name.
+ * A link's tab from its URL and its own name, the site's host without one: a link of a registered kind is labelled as its view says, such as
+ * `#<n>` for a GitHub issue or pull request; a ticket of another `source` its key without the source's prefix, `4521` for `zoho 4521`; any
+ * other link its name.
  */
 export function frameLink(url: string, name: string, source?: { kind: string; ticket: string }): FrameLink {
   let named = name.trim();
@@ -88,13 +80,20 @@ export function frameLink(url: string, name: string, source?: { kind: string; ti
     }
   }
 
-  const item = githubItem(url);
+  // Matched in the URL's parsed form, so a host's case or a default port does not hide its kind.
+  let parsed = url;
+  try {
+    parsed = new URL(url).href;
+  } catch {
+    // An unparsable URL matches as written.
+  }
+  const view = knownLinkView(parsed, tabContext(named));
 
-  if (item !== null) {
-    return { url, label: `#${item.number}`, name: named, icon: item.kind };
+  if (view !== null) {
+    return { url, label: view.tabLabel, name: named, icon: { glyph: view.glyph, color: view.color } };
   }
 
-  return source === undefined ? { url, label: named, name: named, icon: 'web' } : { url, label: source.ticket.replace(/^\S+ (?=\S)/, ''), name: named, icon: 'source', source: source.kind };
+  return source === undefined ? { url, label: named, name: named, icon: null } : { url, label: source.ticket.replace(/^\S+ (?=\S)/, ''), name: named, icon: { source: source.kind } };
 }
 
 /** The work item's link tabs: its ticket's, then each attached web link's, once each. */

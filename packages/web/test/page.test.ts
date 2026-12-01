@@ -678,8 +678,8 @@ describe('drawing', () => {
   it("draws a row's three lines from the hub's dock row: priority, title and time; comment, playbook, ticket, links and Returned; mark and details", () => {
     const root = document.createElement('div');
     const links: PageRow['links'] = [
-      { label: 'PR #19002', url: 'https://github.com/o/r/pull/19002', kind: 'pr', badge: '19002', glyph: '\u{ea64}', mentioned: false },
-      { label: 'gh 18800', url: 'https://github.com/o/r/issues/18800', kind: 'issue', badge: '18800', glyph: null, mentioned: true },
+      { label: 'PR #19002', url: 'https://github.com/o/r/pull/19002', kind: 'pr', badge: '19002', glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' }, mentioned: false },
+      { label: 'gh 18800', url: 'https://github.com/o/r/issues/18800', kind: 'issue', badge: '18800', glyph: '\u{ea84}', color: null, mentioned: true },
     ];
     const details: PageRow['details'] = [
       { text: 'Usage limit · resumes 1:20 PM', title: 'Resets at 1:20 PM', tone: 'warning' },
@@ -700,7 +700,12 @@ describe('drawing', () => {
     expect(head!.querySelector('.row-time')!.getAttribute('title')).toBe('In queue since 11:40');
     // Line 2 in the row's order, each pill's whole name and URL in its tooltip.
     expect([...line2!.children].map((child) => child.className)).toEqual(['codicon comment', 'playbook', 'pill ticket source-github', 'row-links']);
-    expect([...line2!.querySelectorAll('.row-links > .pill')].map((child) => child.className)).toEqual(['pill link pr', 'pill link issue mentioned', 'pill returned']);
+    expect([...line2!.querySelectorAll('.row-links > .pill')].map((child) => child.className)).toEqual(['pill link pr link-color', 'pill link issue mentioned', 'pill returned']);
+    // A link's colour for each scheme comes with its view; a link without one keeps the plain pill.
+    expect([...line2!.querySelectorAll<HTMLElement>('.row-links .link')].map((pill) => [pill.style.getPropertyValue('--link-dark'), pill.style.getPropertyValue('--link-light')])).toEqual([
+      ['#a371f7', '#8250df'],
+      ['', ''],
+    ]);
     expect(line2!.querySelector('.comment')!.getAttribute('title')).toBe('Nov 20\nWaits on Sam');
     expect(line2!.querySelector('.ticket')!.getAttribute('title')).toBe('gh 1\nhttps://github.com/o/r/issues/1');
     expect(line2!.querySelector('.pr')!.textContent).toBe('\u{ea64}19002');
@@ -710,12 +715,12 @@ describe('drawing', () => {
       ['gh ', 'gh 18800'],
     ]);
     expect(line2!.querySelector('.pr')!.getAttribute('title')).toBe('PR #19002\nhttps://github.com/o/r/pull/19002');
-    // Every link pill has an icon to shrink to: an issue the hub sends no glyph for shows GitHub's mark.
+    // Every link pill has an icon to shrink to, its view's glyph.
     expect([...line2!.querySelectorAll('.row-links .pill')].map((pill) => pill.querySelector('.codicon')?.textContent)).toEqual(['\u{ea64}', '\u{ea84}', '\u{eae2}']);
     expect(line2!.querySelector('.issue')!.getAttribute('title')).toBe('gh 18800, named in the ticket\nhttps://github.com/o/r/issues/18800');
     expect(line2!.querySelector('.returned .pill-text')!.textContent).toBe('2');
     // The link pills sit straight in their box, with no unseen copies to measure them by.
-    expect([...line2!.querySelector('.row-links')!.children].map((child) => child.className)).toEqual(['pill link pr', 'pill link issue mentioned', 'pill returned']);
+    expect([...line2!.querySelector('.row-links')!.children].map((child) => child.className)).toEqual(['pill link pr link-color', 'pill link issue mentioned', 'pill returned']);
     // Line 3: the mark, then each detail in its tone with a muted separator between them, never before the first.
     expect(line3!.className).toBe('row-line row-details');
     expect(line3!.firstElementChild!.className).toBe('codicon codicon-sb-hourglass mark');

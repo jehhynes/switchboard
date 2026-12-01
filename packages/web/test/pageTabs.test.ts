@@ -882,9 +882,9 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("gives every pill on line 2 an icon to shrink to: a link the hub sends no glyph for the link icon, a key its source's logo in place of its label, and a source without a logo the plug (page.css, Line 2)", () => {
+  it("gives every pill on line 2 an icon to shrink to: a link its view's glyph, a key its source's logo in place of its label, and a source without a logo the plug (page.css, Line 2)", () => {
     const root = document.createElement('div');
-    const links = Array.from({ length: 18 }, (_, i) => ({ label: `L${i}`, url: `https://x/${i}`, kind: 'url' as const, badge: `L${i}`, glyph: null, mentioned: false }));
+    const links = Array.from({ length: 18 }, (_, i) => ({ label: `L${i}`, url: `https://x/${i}`, kind: 'url' as const, badge: `L${i}`, glyph: '\u{eb15}', color: null, mentioned: false }));
 
     const dpaf = { viewBox: '0 0 20 16', path: 'M0 0h20v16H0z', color: '#d33', width: 20 };
 
@@ -928,7 +928,7 @@ describe('the page in use', () => {
         return widths(this);
       });
     }
-    const groups = [listGroup('progress', [listRow(1, { links: [{ kind: 'pr', badge: '21510', label: 'PR #21510', url: 'https://x/21510', glyph: '\u{ea64}', mentioned: false }, { kind: 'url', badge: 'Design notes', label: 'Design notes', url: 'https://x/notes', glyph: '\u{eb15}', mentioned: false }], returned: 2 })])];
+    const groups = [listGroup('progress', [listRow(1, { links: [{ kind: 'pr', badge: '21510', label: 'PR #21510', url: 'https://x/21510', glyph: '\u{ea64}', color: null, mentioned: false }, { kind: 'url', badge: 'Design notes', label: 'Design notes', url: 'https://x/notes', glyph: '\u{eb15}', color: null, mentioned: false }], returned: 2 })])];
 
     hello(source, { groups });
     await flush();

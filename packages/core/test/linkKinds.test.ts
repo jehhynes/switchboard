@@ -47,17 +47,17 @@ describe('linkView', () => {
   const context: LinkContext = { label: 'Reported', repoKey: (repo, number) => (homes[repo] === undefined ? { key: `${repo}#${number}`, home: false } : { key: `${homes[repo]} ${number}`, home: true }) };
 
   it('shows a pull request by its number, whatever follows it', () => {
-    expect(linkView('https://github.com/acme/app/pull/63/files', context)).toEqual({ kind: 'pr', rowLabel: 'PR #63', badge: '63', glyph: '\u{ea64}' });
+    expect(linkView('https://github.com/acme/app/pull/63/files', context)).toEqual({ kind: 'pr', rowLabel: 'PR #63', badge: '63', glyph: '\u{ea64}', tabLabel: '#63', color: { dark: '#a371f7', light: '#8250df' } });
   });
 
   it("names an issue by the row's repository key, its badge the number in a home repository and the key elsewhere", () => {
-    expect(linkView('https://github.com/Acme/App/issues/12#issuecomment-3', context)).toEqual({ kind: 'issue', rowLabel: 'gh 12', badge: '12', glyph: '\u{ea84}' });
-    expect(linkView('https://github.com/acme/tools/issues/7', context)).toEqual({ kind: 'issue', rowLabel: 'acme/tools#7', badge: 'acme/tools#7', glyph: '\u{ea84}' });
+    expect(linkView('https://github.com/Acme/App/issues/12#issuecomment-3', context)).toEqual({ kind: 'issue', rowLabel: 'gh 12', badge: '12', glyph: '\u{ea84}', tabLabel: '#12', color: { dark: '#f0f6fc', light: '#1f2328' } });
+    expect(linkView('https://github.com/acme/tools/issues/7', context)).toEqual({ kind: 'issue', rowLabel: 'acme/tools#7', badge: 'acme/tools#7', glyph: '\u{ea84}', tabLabel: '#7', color: { dark: '#f0f6fc', light: '#1f2328' } });
   });
 
   it('shows any other URL by its label, and knows no kind for it', () => {
     for (const url of ['https://example.com/a', 'http://github.com/acme/app/pull/1', 'https://github.com/acme/app/issues/new', 'https://github.com/acme/app/pull/5abc', 'https://gist.github.com/acme/app/issues/6']) {
-      expect(linkView(url, context)).toEqual({ kind: 'url', rowLabel: 'Reported', badge: 'Reported', glyph: '\u{eb15}' });
+      expect(linkView(url, context)).toEqual({ kind: 'url', rowLabel: 'Reported', badge: 'Reported', glyph: '\u{eb15}', tabLabel: 'Reported', color: null });
       expect(knownLinkView(url, context)).toBeNull();
     }
   });

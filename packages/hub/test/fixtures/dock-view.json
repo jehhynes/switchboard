@@ -346,6 +346,10 @@
               "kind": "pr",
               "badge": "19002",
               "glyph": "",
+              "color": {
+                "dark": "#a371f7",
+                "light": "#8250df"
+              },
               "mentioned": false
             },
             {
@@ -354,6 +358,10 @@
               "kind": "issue",
               "badge": "20087",
               "glyph": "",
+              "color": {
+                "dark": "#f0f6fc",
+                "light": "#1f2328"
+              },
               "mentioned": true
             }
           ],

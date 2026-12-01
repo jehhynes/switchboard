@@ -8,7 +8,7 @@ import { activeSession, MARK_GLYPHS, MARK_TITLES, markOf, turnOf } from '@switch
 import type { Mark } from '@switchboard/core/group';
 import { snoozeChoices, wakeText } from '@switchboard/core/snooze';
 import type { SnoozeChoice } from '@switchboard/core/snooze';
-import { linkView } from '@switchboard/core/linkKinds';
+import { linkView, type LinkView } from '@switchboard/core/linkKinds';
 import { heldTexts } from './held.js';
 import type { HeldSession } from './held.js';
 import { noticeHash } from './notices.js';
@@ -235,12 +235,12 @@ export interface DockRow {
   search: string;
   /**
    * The ticket's links (PRD R52), a link to the ticket itself left out: `label` names it in the right-click menu (`PR #19002`, `gh 18941` or its
-   * label); `badge` and `glyph` draw it as a badge on line 2, a pull request as its number after the pull request icon, an issue after GitHub's mark as its number, which `label`
+   * label); `badge`, `glyph` and `color` draw it as a badge on line 2, a pull request as its number after the pull request icon, an issue after GitHub's mark as its number, which `label`
    * names with a GitHub source's label (`gh 18941`), or as its key where a repository's prefix starts it. A `mentioned` link,
    * found in the ticket's text (PRD R61), follows the others and is drawn muted. A pull request its source has read carries `pr`, its state,
    * review decision and checks (PRD R92).
    */
-  links: { label: string; url: string; kind: 'pr' | 'issue' | 'url'; badge: string; glyph: string | null; mentioned: boolean; pr?: PullRequestStatus }[];
+  links: { label: string; url: string; kind: 'pr' | 'issue' | 'url'; badge: string; glyph: string; color: LinkView['color']; mentioned: boolean; pr?: PullRequestStatus }[];
   /** How many earlier work items with the same playbook, or one it is a return of, were done, for the return icon and count on line 2 (PRD R51); 0 when it is not marked. */
   returned: number;
   /** The comment icon on line 2, with the work item's comments, oldest first, as its tooltip (PRD R87); null without comments. */
@@ -548,7 +548,7 @@ function linksOf(entry: WorkItemView | PoolView, keys: RepoKeys | undefined, pul
     const view = linkView(link.target, linkContext(entry.ticket, keys, link.label));
     const pr = view.kind === 'pr' ? pullRequests[link.target] : undefined;
 
-    return [{ label: view.rowLabel, url: link.target, kind: view.kind, badge: view.badge, glyph: view.glyph, mentioned, ...(pr === undefined ? {} : { pr }) }];
+    return [{ label: view.rowLabel, url: link.target, kind: view.kind, badge: view.badge, glyph: view.glyph, color: view.color, mentioned, ...(pr === undefined ? {} : { pr }) }];
   });
 }
 

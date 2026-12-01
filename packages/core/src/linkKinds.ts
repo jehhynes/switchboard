@@ -19,8 +19,12 @@ export interface LinkView {
   rowLabel: string;
   /** The pill's text on line 2, after its glyph. */
   badge: string;
-  /** The pill's codicon glyph. */
+  /** The pill's and link tab's codicon glyph. */
   glyph: string;
+  /** The link tab's label, such as `#63`. */
+  tabLabel: string;
+  /** The pill's and link tab icon's colour in the dark and light themes; null for the page's plain pill and icon. */
+  color: { dark: string; light: string } | null;
 }
 
 export interface LinkKind {
@@ -32,6 +36,9 @@ export interface LinkKind {
 const PULL_REQUEST_GLYPH = '\u{ea64}';
 const LINK_GLYPH = '\u{eb15}';
 const GITHUB_GLYPH = '\u{ea84}';
+// GitHub's mark colour and its open pull request purple, for each theme.
+const GITHUB_COLOR = { dark: '#f0f6fc', light: '#1f2328' };
+const PULL_REQUEST_COLOR = { dark: '#a371f7', light: '#8250df' };
 
 const GITHUB_URL = /^https:\/\/github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)\/(issues|pull)\/(\d+)(?![\w-])/;
 
@@ -57,7 +64,7 @@ const githubPullRequest: LinkKind = {
   view(url) {
     const { number } = githubItem(url, 'pull')!;
 
-    return { kind: 'pr', rowLabel: `PR #${number}`, badge: number, glyph: PULL_REQUEST_GLYPH };
+    return { kind: 'pr', rowLabel: `PR #${number}`, badge: number, glyph: PULL_REQUEST_GLYPH, tabLabel: `#${number}`, color: PULL_REQUEST_COLOR };
   },
 };
 
@@ -72,14 +79,14 @@ const githubIssue: LinkKind = {
     const { key, home } = context.repoKey(repo, number);
 
     // GitHub's mark stands for a source's label, such as `gh`, as on the ticket key; a repository's prefix stays.
-    return { kind: 'issue', rowLabel: key, badge: home ? number : key, glyph: GITHUB_GLYPH };
+    return { kind: 'issue', rowLabel: key, badge: home ? number : key, glyph: GITHUB_GLYPH, tabLabel: `#${number}`, color: GITHUB_COLOR };
   },
 };
 
 /** Any other URL, named by the label it was reported with. */
 export const webLink: LinkKind = {
   match: (url) => ({ key: url, name: url }),
-  view: (_url, context) => ({ kind: 'url', rowLabel: context.label, badge: context.label, glyph: LINK_GLYPH }),
+  view: (_url, context) => ({ kind: 'url', rowLabel: context.label, badge: context.label, glyph: LINK_GLYPH, tabLabel: context.label, color: null }),
 };
 
 /** The link kinds a URL is tried against, in order; a URL none matches is a {@link webLink}. */

@@ -465,7 +465,7 @@ describe('the page in use', () => {
     window.innerWidth = 1920;
 
     const issue = 'https://github.com/o/r/issues/1';
-    const pr = { label: 'PR #7', url: 'https://github.com/o/r/pull/7', kind: 'pr' as const, badge: '7', glyph: null, mentioned: false };
+    const pr = { label: 'PR #7', url: 'https://github.com/o/r/pull/7', kind: 'pr' as const, badge: '7', glyph: '\u{ea64}', color: null, mentioned: false };
     const docs = 'https://docs.example.com/guide';
     const groups = [listGroup('progress', [listRow(1, { title: 'Fix it', url: issue, links: [pr] }), listRow(2, { title: 'Side', url: 'https://github.com/o/r/issues/2' })])];
     const selected = (): string | null | undefined => root.querySelector('#detail [data-action="iframe-open"][aria-selected="true"]')?.getAttribute('data-url');

@@ -197,11 +197,14 @@ describe('the theme copy', () => {
     const css = PAGE_ASSETS['page.css']!.body;
     const light = /@media \(prefers-color-scheme: light\) \{\s*:root \{([^}]*)\}/.exec(css)?.[1] ?? '';
 
-    for (const name of ['--sb-github', '--sb-pull-request', '--sb-source-off', '--sb-composer-background', '--sb-chat-background', '--sb-bar-background']) {
+    for (const name of ['--sb-github', '--sb-source-off', '--sb-composer-background', '--sb-chat-background', '--sb-bar-background']) {
       expect(light, name).toContain(`${name}:`);
     }
 
     expect(css).not.toMatch(/#f0f6fc;\s*\}|#a371f7 18%/);
+    // A link's colour comes with its view for each scheme.
+    expect(css).toContain('.link-color { --link-color: var(--link-dark); }');
+    expect(css).toContain('@media (prefers-color-scheme: light) { .link-color { --link-color: var(--link-light); } }');
     expect(css).toMatch(/\.main \{[^}]*background: var\(--sb-chat-background\)/);
     expect(css).toMatch(/\.row\.selected \{[^}]*background: var\(--sb-row-selected\)/);
     expect(css).toMatch(/\.header \{[^}]*background: var\(--sb-bar-background\)/);

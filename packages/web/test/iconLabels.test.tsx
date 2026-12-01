@@ -90,20 +90,22 @@ describe('the tab strips', () => {
       const tabs = [...strip.querySelectorAll<HTMLElement>('.link-tab .tab-open')];
 
       // A source without a logo of its own in the list, as a plugin's, shows the globe.
-      expect(tabs.map((tab) => [tab.querySelector('.codicon, .source-logo')?.getAttribute('class'), tab.querySelector('.tab-label')!.textContent])).toEqual([
-        ['codicon codicon-github link-icon issue', '#21602'],
-        ['codicon codicon-git-pull-request link-icon pr', '#22234'],
-        ['source-logo zoho link-icon', '4521'],
-        ['codicon codicon-globe', '9'],
-        ['codicon codicon-globe', 'Docs'],
+      // A link kind's glyph and its colour in each theme come from its view.
+      const icon = (tab: HTMLElement) => tab.querySelector<HTMLElement>('.codicon, .source-logo')!;
+      expect(tabs.map((tab) => [icon(tab).getAttribute('class'), icon(tab).dataset['glyph'] ?? null, icon(tab).style.getPropertyValue('--link-dark') || null, icon(tab).style.getPropertyValue('--link-light') || null, tab.querySelector('.tab-label')!.textContent])).toEqual([
+        ['codicon link-icon link-color', '\u{ea84}', '#f0f6fc', '#1f2328', '#21602'],
+        ['codicon link-icon link-color', '\u{ea64}', '#a371f7', '#8250df', '#22234'],
+        ['source-logo zoho link-icon', null, null, null, '4521'],
+        ['codicon codicon-globe', null, null, null, '9'],
+        ['codicon codicon-globe', null, null, null, 'Docs'],
       ]);
       expect(tabs.map((tab) => tab.title)).toEqual(['gh 21602', 'PR #22234', 'zoho 4521', 'plug 9', 'Docs'].map((name, index) => `${name} · ${links[index]!.url}`));
       expect(tabs[0]!.querySelector('.tab-label')!.matches(labelSelector())).toBe(true);
     }
-    // In the colours of the list's issue and pull request pills.
-    expect(css).toContain('.link-icon.issue { color: var(--sb-github); }');
-    expect(css).toContain('.link-icon.pr { color: var(--sb-pull-request); }');
-    expect(css).toContain('.row-line .pill.link.pr { border-color: var(--sb-pull-request);');
+    // In the colours of the list's pills, which the links' views give both.
+    expect(css).toContain('.link-icon[data-glyph]::before { content: attr(data-glyph); }');
+    expect(css).toContain('.link-icon.link-color { color: var(--link-color); }');
+    expect(css).toContain('.row-line .pill.link.link-color { border-color: var(--link-color);');
   });
 
   it('ConversationDropdown_EarlierSessions_ShareTheRowEdgeAndTheMenuWidens', () => {

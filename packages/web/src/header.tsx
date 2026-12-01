@@ -18,6 +18,7 @@ import type { DocTab, StripLayout, TabFit } from './tabs.js';
 import { ConnectionDot } from './connectionView.js';
 import { trusted } from './trusted.js';
 import { hasSourceLogo, SourceLogo } from './listHeader.js';
+import { linkColor } from './list.js';
 import type { FrameLink } from './iframeBrowser.js';
 import type { ArtifactView, PageAction, PageRow } from '@switchboard/protocol';
 
@@ -469,16 +470,15 @@ function MoreMenu({ hidden, closed, strip, attr }: { hidden: DocTab[]; closed: A
   );
 }
 
-/**
- * A link tab's icon: GitHub's mark for an issue and the pull request icon for a pull request, in the colours of the list's pills (page.css), the
- * ticket's source's mark where the list has one, else the globe.
- */
+/** A link tab's icon: its link kind's glyph in its pill's colour, the ticket's source's mark where the list has one, else the globe. */
 function LinkIcon({ link }: { link: FrameLink }) {
-  if (link.icon === 'issue' || link.icon === 'pr') {
-    return <span class={`codicon codicon-${link.icon === 'pr' ? 'git-pull-request' : 'github'} link-icon ${link.icon}`} aria-hidden="true" />;
+  const { icon } = link;
+
+  if (icon !== null && 'glyph' in icon) {
+    return <span class={`codicon link-icon${icon.color === null ? '' : ' link-color'}`} style={linkColor(icon.color)} data-glyph={icon.glyph} aria-hidden="true" />;
   }
 
-  return link.icon === 'source' && link.source !== undefined && hasSourceLogo(link.source) ? <SourceLogo kind={link.source} enabled extra="link-icon" /> : <span class="codicon codicon-globe" aria-hidden="true" />;
+  return icon !== null && hasSourceLogo(icon.source) ? <SourceLogo kind={icon.source} enabled extra="link-icon" /> : <span class="codicon codicon-globe" aria-hidden="true" />;
 }
 
 /** An embedded link's tab, a tab of the strip itself, so the strip counts and sizes it as any other (page.css); its tooltip is its full name and URL. */

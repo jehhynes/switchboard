@@ -65,7 +65,7 @@ describe('the artifact tabs', () => {
   const parse = (markup: string): Document => new DOMParser().parseFromString(markup, 'text/html');
 
   it('puts only the chosen tab and its close mark in the tab order, a link tab, an artifact tab or History alike', () => {
-    const links = [1, 2].map((n) => ({ url: `https://x/${n}`, label: `Link ${n}`, name: `Link ${n}`, icon: 'web' as const }));
+    const links = [1, 2].map((n) => ({ url: `https://x/${n}`, label: `Link ${n}`, name: `Link ${n}`, icon: null }));
     const stops = (markup: string) => [...parse(markup).querySelectorAll<HTMLElement>('button:not([tabindex="-1"])')].map((button) => button.getAttribute('aria-label') ?? button.dataset['url'] ?? button.textContent);
     const strip = (side: 'browser' | 'artifacts' | 'history', link?: string, open: string | null = null) => html(renderSideSwitch(side, { ...state, artifacts: eight.slice(0, 2) }, true, { links, history: true, ...(link === undefined ? {} : { link }), open, menu: false, now: 2_000 }, false));
 

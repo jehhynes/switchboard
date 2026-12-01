@@ -172,7 +172,7 @@ it('RowMenuControl_Drawer_StaysOpenAndShowsARefusalInTheToast', async () => {
 });
 
 it('keeps clipped link pills out of Tab order and restores them when they fit', () => {
-  const links = [{ label: 'Notes', url: 'https://example.test/notes', kind: 'url' as const, badge: 'Notes', glyph: null, mentioned: false }];
+  const links = [{ label: 'Notes', url: 'https://example.test/notes', kind: 'url' as const, badge: 'Notes', glyph: '\u{eb15}', color: null, mentioned: false }];
   start([group('review', [row(1, { links })])]);
   el('.row').focus();
   let top = 30;
@@ -187,7 +187,7 @@ it('keeps clipped link pills out of Tab order and restores them when they fit', 
 });
 
 it('makes the list one Tab stop, the row or heading last focused, with only that row\'s pills as stops, kept over redraws', () => {
-  const links = [{ label: 'Notes', url: 'https://example.test/notes', kind: 'url' as const, badge: 'Notes', glyph: null, mentioned: false }];
+  const links = [{ label: 'Notes', url: 'https://example.test/notes', kind: 'url' as const, badge: 'Notes', glyph: '\u{eb15}', color: null, mentioned: false }];
   const groups = [group('review', [row(1, { url: 'https://example.test/1', links }), row(2, { url: 'https://example.test/2', links })]), group('done', [row(3, { band: 'Today' })])];
   const source = start(groups);
   const stops = (): string[] => [...root.querySelectorAll<HTMLElement>('.row, .group-head, .band-head')].filter((one) => one.tabIndex === 0).map((one) => one.dataset['row'] ?? one.dataset['group'] ?? one.dataset['band'] ?? '');

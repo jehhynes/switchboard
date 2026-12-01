@@ -255,7 +255,7 @@ describe('the list header (architecture.md § Web page)', () => {
   const searchHello = (source: FakeSource) =>
     hello(source, {
       groups: [
-        listGroup('progress', [listRow(1, { title: 'Fix the inbox', search: 'Fix the inbox · gh 1 · dev:build · In progress' }), listRow(2, { title: 'Quotes', search: 'Quotes · gh 2 · PR #19002 · dev:plan · In progress', links: [{ label: 'PR #19002', url: 'u', kind: 'pr', badge: '19002', glyph: null, mentioned: false }] })]),
+        listGroup('progress', [listRow(1, { title: 'Fix the inbox', search: 'Fix the inbox · gh 1 · dev:build · In progress' }), listRow(2, { title: 'Quotes', search: 'Quotes · gh 2 · PR #19002 · dev:plan · In progress', links: [{ label: 'PR #19002', url: 'u', kind: 'pr', badge: '19002', glyph: '\u{ea64}', color: null, mentioned: false }] })]),
         listGroup('done', [listRow(3, { title: 'Old inbox fix', search: 'Old inbox fix · gh 3 · Done' })]),
       ],
     });
@@ -264,7 +264,7 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(bareKey('gh 18941')).toBe('18941');
     expect(bareKey('PR #19002')).toBe('19002');
     expect(bareKey('#107')).toBe('107');
-    const groups = [listGroup('progress', [listRow(1, { search: 'Fix the inbox · gh 1', links: [{ label: 'PR #5', url: 'u', kind: 'pr', badge: '5', glyph: null, mentioned: false }] })]), listGroup('done', [listRow(3, { search: 'Old · gh 3' })])];
+    const groups = [listGroup('progress', [listRow(1, { search: 'Fix the inbox · gh 1', links: [{ label: 'PR #5', url: 'u', kind: 'pr', badge: '5', glyph: '\u{ea64}', color: null, mentioned: false }] })]), listGroup('done', [listRow(3, { search: 'Old · gh 3' })])];
 
     expect(isKey('#107', groups)).toBe(true);
     expect(isKey('pr #5', groups)).toBe(true);

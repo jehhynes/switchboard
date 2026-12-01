@@ -726,7 +726,7 @@ export function pageRow(row: DockRow, workItemId: number | null, host: string | 
     sourceKind: row.sourceKind,
     url: row.url,
     playbook: row.playbook,
-    links: row.links.map(({ label, url, kind, badge, glyph, mentioned }) => ({ label, url, kind, badge, glyph, mentioned })),
+    links: row.links.map(({ label, url, kind, badge, glyph, color, mentioned }) => ({ label, url, kind, badge, glyph, color, mentioned })),
     returned: row.returned,
     comment: row.comment,
     mark: row.mark,
