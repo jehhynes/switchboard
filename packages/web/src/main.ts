@@ -6545,7 +6545,13 @@ function conversationEntry(state: unknown): boolean {
   return typeof state === 'object' && state !== null && (state as Record<string, unknown>)[CONVERSATION_ENTRY] === true;
 }
 
-/** Loads the console's script and xterm.js's styles from the hub, the first time a console shows; null when the script cannot load. */
+/** The console script's hashed name in the build this page was built with (`packages/web/build.mjs`). */
+declare const __CONSOLE_JS__: string | undefined;
+
+/**
+ * Loads the console's script, of the build this page was built with, and xterm.js's styles from the hub, the first time a console shows;
+ * null when the script cannot load, as after a hub update.
+ */
 export function loadConsole(): Promise<ConsoleModule | null> {
   return new Promise((resolve) => {
     const styles = document.createElement('link');
@@ -6553,7 +6559,7 @@ export function loadConsole(): Promise<ConsoleModule | null> {
 
     styles.rel = 'stylesheet';
     styles.href = '/page/xterm.css';
-    script.src = '/page/console.js';
+    script.src = `/page/${typeof __CONSOLE_JS__ === 'string' ? __CONSOLE_JS__ : 'console.js'}`;
     script.onload = () => resolve((globalThis as { switchboardConsole?: ConsoleModule }).switchboardConsole ?? null);
     script.onerror = () => resolve(null);
     document.head.append(styles, script);

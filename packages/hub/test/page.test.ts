@@ -719,6 +719,11 @@ describe('pageAsset', () => {
       }
     }
 
+    // The console's script, loaded only when a console first shows, is served for good under its hashed name too.
+    const console = pageAsset(PAGE_ASSETS['console.js']!.hashed!, dir)!;
+
+    expect(console.immutable).toBe(true);
+    expect(console.body).toBe(PAGE_ASSETS['console.js']!.body);
     expect(String(pageAsset(PAGE_ASSETS['codicon.css']!.hashed!, dir)?.body)).toContain(`url("./${PAGE_ASSETS['codicon.ttf']!.hashed!}")`);
 
     const boot = /<script>([\s\S]*?)<\/script>/.exec(page)![1]!;

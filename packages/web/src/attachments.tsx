@@ -83,7 +83,12 @@ export function attachments(deps: AttachmentDeps): Attachments {
       all[workItemId] = ready;
     }
 
-    localStorage.setItem(ATTACHMENTS, JSON.stringify(all));
+    // Best effort: a device that cannot store them, such as one out of space, still sends the files; they are only lost on a reload.
+    try {
+      localStorage.setItem(ATTACHMENTS, JSON.stringify(all));
+    } catch {
+      // Nothing to recover: the files stay attached for this page.
+    }
   };
   /** Sends one file to the hub for the work item it was attached to, and puts its path on its chip, or drops the chip and says why. */
   const upload = async (workItemId: number, key: string, scopeGen: number, file: File, entry: Attached): Promise<void> => {

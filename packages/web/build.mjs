@@ -101,8 +101,12 @@ const ttf = readFileSync(join(codicons, 'codicon.ttf'));
 const extraTtf = readFileSync(join(ICONS_DIR, ICON_FONT));
 const shell = { 'codicon.ttf': hashedName('codicon.ttf', ttf), [ICON_FONT]: hashedName(ICON_FONT, extraTtf) };
 const codiconCss = readFileSync(join(codicons, 'codicon.css'), 'utf8').replace(/url\("\.\/codicon\.ttf(\?[^"]*)?"\)/, `url("./${shell['codicon.ttf']}")`) + extraIconCss(`./${shell[ICON_FONT]}`);
-// The page imports the diff viewer from the build it was built with (`__DIFF_BUILD__`).
-const pageJs = await bundle('src/entry.ts', { __DIFF_BUILD__: JSON.stringify(diffBuild) });
+// The console's script, loaded only when a console first shows, by the hashed name of this build, so a page open across a hub update fails
+// to load it rather than load another build's.
+const consoleJs = await bundle('src/consoleEntry.ts');
+const consoleName = hashedName('console.js', consoleJs);
+// The page imports the diff viewer and the console from the build it was built with (`__DIFF_BUILD__`, `__CONSOLE_JS__`).
+const pageJs = await bundle('src/entry.ts', { __DIFF_BUILD__: JSON.stringify(diffBuild), __CONSOLE_JS__: JSON.stringify(consoleName) });
 // The bubbles' and the composer's styles the Conversation view shares come first, so the page's own rules can build on them.
 const pageCss = ['@switchboard/conversation/bubbles.css', '@switchboard/conversation/composer.css', '@switchboard/conversation/picker.css', '@switchboard/conversation/menu.css', '@switchboard/conversation/questionCard.css'].map((name) => readFileSync(require.resolve(name), 'utf8')).join('') + readFileSync('src/page.css', 'utf8') + readFileSync('src/settings.css', 'utf8') + readFileSync('src/changes.css', 'utf8');
 
@@ -131,7 +135,7 @@ const assets = {
   'index.html': text('text/html; charset=utf-8', indexHtml),
   'page.js': shellText('page.js', 'text/javascript; charset=utf-8', pageJs),
   // The console's script and xterm.js's styles, loaded only when a console first shows.
-  'console.js': text('text/javascript; charset=utf-8', await bundle('src/consoleEntry.ts')),
+  'console.js': { ...text('text/javascript; charset=utf-8', consoleJs), hashed: consoleName },
   'xterm.css': text('text/css; charset=utf-8', readFileSync(require.resolve('@xterm/xterm/css/xterm.css'), 'utf8')),
   'page.css': shellText('page.css', 'text/css; charset=utf-8', pageCss),
   'theme.css': shellText('theme.css', 'text/css; charset=utf-8', theme),
@@ -153,5 +157,5 @@ writeFileSync(
 );
 writeFileSync(
   'dist/index.d.ts',
-  "/** The web page's files, by their name under /page/; a binary file's body is base64, an immutable one never changes under its name, and a shell file is also served for good under its `hashed` name. */\nexport declare const PAGE_ASSETS: Record<string, { mime: string; body: string; base64: boolean; immutable?: boolean; hashed?: string }>;\n/** The CSP sources of the page's inline scripts. */\nexport declare const PAGE_SCRIPT_HASHES: string[];\n",
+  "/** The web page's files, by their name under /page/; a binary file's body is base64, an immutable one never changes under its name, and a shell file or the console's script is also served for good under its `hashed` name. */\nexport declare const PAGE_ASSETS: Record<string, { mime: string; body: string; base64: boolean; immutable?: boolean; hashed?: string }>;\n/** The CSP sources of the page's inline scripts. */\nexport declare const PAGE_SCRIPT_HASHES: string[];\n",
 );

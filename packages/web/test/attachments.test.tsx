@@ -89,6 +89,30 @@ describe('attachment uploads', () => {
     expect(files.of(1)).toEqual([]);
   });
 
+  it('keeps the attached file when the device cannot store it', async () => {
+    localStorage.clear();
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+    });
+
+    try {
+      const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ path: 'C:/Temp/shot.png', image: true }), { status: 200 }));
+      const refused = vi.fn();
+      const changed = vi.fn();
+      const files = attachments({ fetch, shown: () => 1, refused, changed, expired: vi.fn() });
+
+      files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+      await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce());
+      expect(setItem).toHaveBeenCalled();
+      expect(files.of(1)).toMatchObject([{ name: 'shot.png', path: 'C:/Temp/shot.png', image: true }]);
+      expect(refused).not.toHaveBeenCalled();
+      expect(files.remove(1, files.of(1)[0]!.id)).toBe(true);
+      expect(files.of(1)).toEqual([]);
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
   it('does not retry a request after its chip was removed', async () => {
     localStorage.clear();
     let fail!: (error: TypeError) => void;

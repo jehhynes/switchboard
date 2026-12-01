@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'preact';
 import { CONSOLE_FONT_PX, CONSOLE_INPUT_CHARS, CONSOLE_KEYS, CONSOLE_MIN_FONT_PX, fittedFont, fittedSize, keptModes, LIGHT_SCHEME, mountConsole, withCtrl, XTERM_SCROLLBAR_PX } from '../src/console.js';
@@ -1057,5 +1058,13 @@ describe('the console assets', () => {
     expect(PAGE_ASSETS['console.js']!.body).toContain('xterm-helper-textarea');
     expect(PAGE_ASSETS['page.js']!.body).not.toContain('xterm-helper-textarea');
     expect(PAGE_ASSETS['xterm.css']!.body).toContain('.xterm');
+  });
+
+  it('loads the console script by the hashed name of the build the page came with', () => {
+    const hashed = PAGE_ASSETS['console.js']!.hashed!;
+
+    expect(hashed).toBe(`console-${createHash('sha256').update(PAGE_ASSETS['console.js']!.body).digest('hex').slice(0, 16)}.js`);
+    expect(PAGE_ASSETS['page.js']!.body).toContain(`/page/${hashed}`);
+    expect(PAGE_ASSETS['page.js']!.body).not.toContain('/page/console.js');
   });
 });
