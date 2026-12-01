@@ -176,7 +176,7 @@
     "shell/dark-desktop-landscape-mic-max-artifact.png": "aae4c462e48be2439ef0b2d892d6a735",
     "shell/dark-desktop-landscape-mic-max-changes.png": "31e299bea99f48f40bf93e4799796d88",
     "shell/dark-desktop-landscape-mic-max-history.png": "0b6f34c0b95bf9653713cc65ca0a3044",
-    "shell/dark-desktop-landscape-new-session.png": "fa4deef7ce7f98dbb973f6b15a84ea37",
+    "shell/dark-desktop-landscape-new-session.png": "a15fb23b845e287321e7b6b585aecf9c",
     "shell/dark-desktop-landscape-notice-toast.png": "4b6f818324fe7450f4b49627538b6028",
     "shell/dark-desktop-landscape-notices-1.png": "7b71e75127728e614a369c3f70d5cca6",
     "shell/dark-desktop-landscape-notices-3.png": "6af2877056ffc9a8c92ee186946a749a",
@@ -265,7 +265,7 @@
     "shell/dark-ipad-landscape-narrow-330.png": "30866919ddbfc03ae7f0e71b5c76a427",
     "shell/dark-ipad-landscape-narrow-420.png": "3947e8ffd21961cbcd4fa77c6fa39e1d",
     "shell/dark-ipad-landscape-narrow.png": "759b4132577083c9ac6abf394a72982e",
-    "shell/dark-ipad-landscape-new-session.png": "c992085b94f639ddf84629c83d2ef654",
+    "shell/dark-ipad-landscape-new-session.png": "7b86bcf2fe5d1531e474575b438bec17",
     "shell/dark-ipad-landscape-notice-toast.png": "b0d489dc66dbd56215382aeef76d941a",
     "shell/dark-ipad-landscape-notices-1.png": "f7ad2ca53ed46843e67f549aebaeea0d",
     "shell/dark-ipad-landscape-notices-3.png": "5c3a385ace4d62ef5daeedf979f09b20",
@@ -448,7 +448,7 @@
     "shell/dark-iphone-portrait-narrow-300.png": "a4ead0b48c47ab3610d44e39c35ed80d",
     "shell/dark-iphone-portrait-narrow-330.png": "db9f34f7bd0bb3ab6414bf7f8fb675e5",
     "shell/dark-iphone-portrait-narrow.png": "4218d842789db72eedd8bddd6c4b9e38",
-    "shell/dark-iphone-portrait-new-session.png": "dfa86c6879ff66f16402413c4bbfe015",
+    "shell/dark-iphone-portrait-new-session.png": "696e597c800eded0a13be3053d1acb6b",
     "shell/dark-iphone-portrait-notice-toast.png": "29a9053632605247015504db94dc5d2d",
     "shell/dark-iphone-portrait-notices-1.png": "0fad5ccf0642160ded4728c13a5303d3",
     "shell/dark-iphone-portrait-notices-3.png": "8ebc91f20a7d07664f6c0f4767b97e26",
@@ -528,7 +528,7 @@
     "shell/light-desktop-landscape-mic-max-artifact.png": "2b4a15e22f21aa35874022e723169563",
     "shell/light-desktop-landscape-mic-max-changes.png": "a08d3f2a9346c94fc529604d87c13a16",
     "shell/light-desktop-landscape-mic-max-history.png": "0aee3454cc74ddeebaf046bdd8f12856",
-    "shell/light-desktop-landscape-new-session.png": "a904501b26c779dc007e4086c15c20fb",
+    "shell/light-desktop-landscape-new-session.png": "2fa7b0ca10ae07a35a9929f45089a113",
     "shell/light-desktop-landscape-notice-toast.png": "d72de95c8f90b80818b06a8740afb1ef",
     "shell/light-desktop-landscape-notices-1.png": "b828680fb5cabd68af24505d2e466101",
     "shell/light-desktop-landscape-notices-3.png": "3c94ad4a75a926bdb35f650d13ef6639",
@@ -617,7 +617,7 @@
     "shell/light-ipad-landscape-narrow-330.png": "dd4501e23d4bf308b011576c021fd7ac",
     "shell/light-ipad-landscape-narrow-420.png": "3a4f4007dd78bf991e1f8230035107a2",
     "shell/light-ipad-landscape-narrow.png": "88c718c5228967eee3625048be0d2b48",
-    "shell/light-ipad-landscape-new-session.png": "e5e07884c2b6dff224b008fd9226990b",
+    "shell/light-ipad-landscape-new-session.png": "a5f7a4d3d936431952b3fac6d29c70b7",
     "shell/light-ipad-landscape-notice-toast.png": "485e825e669ee790b9b2bb32e9661569",
     "shell/light-ipad-landscape-notices-1.png": "a512b19e455ddc1a2c21f1f06d8678e4",
     "shell/light-ipad-landscape-notices-3.png": "e4d366f5d6571c6836761c81ef926bc8",
@@ -800,7 +800,7 @@
     "shell/light-iphone-portrait-narrow-300.png": "e80f7ae64cc050db5e85cc14f28e6fdd",
     "shell/light-iphone-portrait-narrow-330.png": "1f16e833e7c25454a5387125b4f68ca1",
     "shell/light-iphone-portrait-narrow.png": "879d05e7d00497718891f8ab96032300",
-    "shell/light-iphone-portrait-new-session.png": "09c38908785ff83034ffdf1bd6fbff2a",
+    "shell/light-iphone-portrait-new-session.png": "e3cc95af286338fc8f50fd883fe92260",
     "shell/light-iphone-portrait-notice-toast.png": "e97e470ad10f42bb123ffb47bf3bb5d4",
     "shell/light-iphone-portrait-notices-1.png": "fbcd89eb134d17fb0938c2119512aa3d",
     "shell/light-iphone-portrait-notices-3.png": "87e8498a6235fdc302bac8c3cabf4b60",
@@ -833,5 +833,43 @@
     "shell/light-iphone-portrait-tab-menu-open.png": "5f20587216cd7bfea058fce971962cdd",
     "shell/light-iphone-portrait-tab-menu.png": "677866598e7492f580850ac6a968c5e2",
     "shell/light-iphone-portrait-tabs.png": "3f3b5ea05c0aea4a1edc8d8e9c782a35"
-  }
+  },
+  "accepted": [
+    {
+      "shot": "shell/dark-desktop-landscape-new-session.png",
+      "reason": "P1: with no provider installed, the New session form's Model field reads Default; it named Claude's default only through the page's fallback to Claude, which P1 removes",
+      "commit": "954d511e",
+      "date": "2026-12-01"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-new-session.png",
+      "reason": "P1: with no provider installed, the New session form's Model field reads Default; it named Claude's default only through the page's fallback to Claude, which P1 removes",
+      "commit": "954d511e",
+      "date": "2026-12-01"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-new-session.png",
+      "reason": "P1: with no provider installed, the New session form's Model field reads Default; it named Claude's default only through the page's fallback to Claude, which P1 removes",
+      "commit": "954d511e",
+      "date": "2026-12-01"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-new-session.png",
+      "reason": "P1: with no provider installed, the New session form's Model field reads Default; it named Claude's default only through the page's fallback to Claude, which P1 removes",
+      "commit": "954d511e",
+      "date": "2026-12-01"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-new-session.png",
+      "reason": "P1: with no provider installed, the New session form's Model field reads Default; it named Claude's default only through the page's fallback to Claude, which P1 removes",
+      "commit": "954d511e",
+      "date": "2026-12-01"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-new-session.png",
+      "reason": "P1: with no provider installed, the New session form's Model field reads Default; it named Claude's default only through the page's fallback to Claude, which P1 removes",
+      "commit": "954d511e",
+      "date": "2026-12-01"
+    }
+  ]
 }
