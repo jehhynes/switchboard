@@ -1,5 +1,5 @@
 import type { Playbook } from './playbook.js';
-import { activeSession, failedAtTriage, groupOf, retries, ownPrompt, QUESTION_CARD, resumesHeld, reviewKey, START_PROMPT, waitsOnCard, waitsOnPermission, waitsToStart } from './group.js';
+import { activeSession, failedAtTriage, retries, ownPrompt, QUESTION_CARD, resumesHeld, START_PROMPT, waitsOnCard, waitsOnPermission, waitsToStart } from './group.js';
 import { heldSlots, queueWaits } from './queue.js';
 import { backoff, givesUp, limitFor, MAX_ATTEMPTS, providerLimitUntil, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
 import { latestDue, SCHEDULE_SOURCE, scheduleText } from './schedule.js';
@@ -8,6 +8,9 @@ import type { PermissionMode, Provider, ScheduleSettings, Settings } from './set
 import { REPORT_KINDS } from './model.js';
 import type { Immediacy, LimitReading, ReportKind, Session, SessionKind, SessionState, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus } from './model.js';
 import { focusUrl } from './focus.js';
+import { UNSNOOZED } from './notes.js';
+import type { NoteEvent } from './notes.js';
+import { applyNote } from './notesStore.js';
 import type { Anchor, SourceLink } from './source.js';
 import type { Actor, EventRecord, NewWorkItem, Store } from './store.js';
 import { renderTaskPrompt, sessionContract, sessionPrompt, triagePrompt } from './template.js';
@@ -24,9 +27,6 @@ const RUN_STATUSES: ReadonlySet<WorkItemStatus> = new Set(['setup', 'running']);
 
 /** The statuses that put a work item in Ready for review for good (PRD R27). */
 const READY_STATUSES: ReadonlySet<WorkItemStatus> = new Set(['awaiting-approval', 'finished']);
-
-/** A ticket that leaves the source's scope stops being snoozed, so it leaves the Snoozed group (PRD R49). */
-const UNSNOOZED = { snoozed: false, snoozedUntil: null, snoozeComment: null } as const;
 
 const EMPTY_TRIAGE = { context: null, playbook: null, immediacy: null, severity: null, focus: null, model: null } as const;
 
@@ -257,15 +257,8 @@ export type FlowEvent =
    * observes them now (PRD R93, R107).
    */
   | { type: 'end-legacy' }
-  | { type: 'retriage-pool' | 'restore'; ticketId: number }
-  /** Snoozes the ticket until `until`, or indefinitely when null, with the operator's comment (PRD R49). */
-  | { type: 'snooze'; ticketId: number; until: number | null; comment?: string | null }
-  /** Adds the operator's comment to a work item (PRD R87). */
-  | { type: 'comment'; workItemId: number; text: string }
-  /** Places a Ready for review work item after `after`, or first when null (PRD R73). */
-  | { type: 'move'; workItemId: number; after: number | null }
-  /** Returns a moved work item to its place by readyAt (PRD R73). */
-  | { type: 'reset-position'; workItemId: number }
+  | { type: 'retriage-pool'; ticketId: number }
+  | NoteEvent
   | { type: 'tick' };
 
 export type TriageChoice = PlaybookChoice;
@@ -760,15 +753,14 @@ class Flow {
       case 'retriage-pool':
         return this.retriagePool(this.poolTicket(event.ticketId));
       case 'snooze':
-        return this.snooze(event.ticketId, event.until, textOf(event.comment));
       case 'comment':
-        return this.comment(this.knownItem(event.workItemId), textOf(event.text));
       case 'restore':
-        return this.restore(event.ticketId);
       case 'move':
-        return this.move(this.reviewItem(event.workItemId), event.after);
-      case 'reset-position':
-        return this.store.updateWorkItem(this.reviewItem(event.workItemId).id, { orderAt: null });
+      case 'reset-position': {
+        const refused = applyNote(this.store, event, this.now);
+        if (refused !== null) throw new Refusal(refused);
+        return;
+      }
     }
   }
 
@@ -2440,83 +2432,6 @@ class Flow {
     }
 
     return item;
-  }
-
-  /** A work item in Ready for review: open, ready and not snoozed (PRD R73). */
-  private reviewItem(workItemId: number): WorkItem {
-    const item = this.openItem(workItemId);
-
-    if (this.store.ticket(item.ticketId)!.snoozed || groupOf({ ...item, sessions: this.store.sessionsFor(item.id), triage: this.store.triagesFor(item.id).at(-1) ?? null }) !== 'review') {
-      throw new Refusal('The work item is not in Ready for review.');
-    }
-
-    return item;
-  }
-
-  /**
-   * Sets `orderAt` between `after` and the next work item in Ready for review's order, or first when `after` is null. The order holds every
-   * ready work item, snoozed ones too, so they return to their places, and stays before now, so a newly ready one comes last.
-   */
-  private move(item: WorkItem, after: number | null): void {
-    if (after === item.id) {
-      throw new Refusal('A work item cannot move after itself.');
-    }
-
-    if (after !== null) {
-      this.reviewItem(after);
-    }
-
-    let order = this.store.readyWorkItems().filter((entry) => entry.id !== item.id);
-    let index = after === null ? 0 : order.findIndex((entry) => entry.id === after) + 1;
-    const gap = () => {
-      const before = index === 0 ? null : reviewKey(order[index - 1]!);
-      const next = index === order.length ? this.now : reviewKey(order[index]!);
-
-      return { before, next };
-    };
-    let { before, next } = gap();
-
-    if (before !== null && next - before < 2) {
-      // Too close to place between: respace the whole order 1s apart, ending before now, which keeps every work item's place.
-      order.forEach((entry, position) => this.store.updateWorkItem(entry.id, { orderAt: this.now - (order.length - position) * 1000 }));
-      order = this.store.readyWorkItems().filter((entry) => entry.id !== item.id);
-      index = after === null ? 0 : order.findIndex((entry) => entry.id === after) + 1;
-      ({ before, next } = gap());
-    }
-
-    this.store.updateWorkItem(item.id, { orderAt: before === null ? next - 60_000 : Math.floor((before + next) / 2) });
-  }
-
-  /** PRD R49: local only; a snoozed ticket gets no automatic triage or start until `until` passes, or until restored when `until` is null. */
-  private snooze(ticketId: number, until: number | null, comment: string | null): void {
-    if (until !== null && until <= this.now) {
-      throw new Refusal('The snooze time has passed.');
-    }
-
-    this.store.updateTicket(this.knownTicket(ticketId).id, { snoozed: true, snoozedUntil: until, snoozeComment: comment });
-  }
-
-  private restore(ticketId: number): void {
-    this.store.updateTicket(this.knownTicket(ticketId).id, UNSNOOZED);
-  }
-
-  /** PRD R87: local only; any work item, open or done, takes a comment. */
-  private comment(item: WorkItem, text: string | null): void {
-    if (text === null) {
-      throw new Refusal('The comment is empty.');
-    }
-
-    this.store.addComment({ workItemId: item.id, at: this.now, text });
-  }
-
-  private knownTicket(ticketId: number): Ticket {
-    const ticket = this.store.ticket(ticketId);
-
-    if (ticket === null) {
-      throw new Refusal(`Unknown ticket ${ticketId}.`);
-    }
-
-    return ticket;
   }
 
   private poolTicket(ticketId: number): Ticket {
