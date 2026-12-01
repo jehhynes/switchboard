@@ -8,6 +8,8 @@ import { AccessQueries } from './access.js';
 import type { PageDevice, PageSession } from './access.js';
 import { PageStateQueries } from './pageState.js';
 import type { PageTabs } from './pageState.js';
+import { WorkQueries } from './work.js';
+import type { LoggedColumns, NewTicket } from './work.js';
 
 // Kept for the tests that import it from the store until nothing does.
 export { RECENT_FOLDER_COUNT } from './pageState.js';
@@ -657,11 +659,11 @@ const REPLY_PLACE = "(source = 'screen' AND withdrawn = 0)";
 /** A reply that counts as unread (`countsUnread`) and was not seen. */
 const UNREAD_REPLY = "seenAt IS NULL AND withdrawn = 0 AND rewrittenBy IS NULL AND kind <> 'note' AND opening <> ''";
 
-const BOOLEANS = new Set(['assigned', 'pool', 'snoozed', 'released', 'releasing', 'approvalHeld', 'external', 'mentioned', 'codeMode', 'promptless', 'registered', 'withoutCodeMode', 'interactive']);
+const BOOLEANS = new Set(['released', 'releasing', 'approvalHeld', 'external', 'mentioned', 'codeMode', 'promptless', 'registered', 'withoutCodeMode', 'interactive']);
 /** Stored as comma-separated text. */
 const LISTS = new Set(['reports', 'retiredIds']);
 /** Stored as JSON text. */
-const OBJECTS = new Set(['question', 'blockers', 'lastTree', 'rateLimit']);
+const OBJECTS = new Set(['question', 'lastTree', 'rateLimit']);
 
 type Row = Record<string, unknown>;
 
@@ -679,8 +681,11 @@ function fromRow<T>(row: Row | undefined): T | null {
   return result as T;
 }
 
-/** A row's stored value as the log keeps it: booleans and lists as in the model, long text clipped, prompts and contexts as `true`. */
-function loggedValue(key: string, value: unknown): unknown {
+/**
+ * A row's stored value as the log keeps it: as its model field reads, by the table's `columns` or else by the generic conversion, long text
+ * clipped, prompts and contexts as `true`.
+ */
+function loggedValue(table: string, key: string, value: unknown, columns: LoggedColumns | null): unknown {
   if (value === null || value === undefined) {
     return null;
   }
@@ -689,13 +694,14 @@ function loggedValue(key: string, value: unknown): unknown {
     return true;
   }
 
-  const [converted] = Object.values(fromRow<Row>({ [key]: value })!);
+  const column = columns?.[key];
+  const converted = columns === null ? Object.values(fromRow<Row>({ [key]: value })!)[0] : column === undefined ? value : column.read(value, table, key);
 
   return typeof converted === 'string' && converted.length > LOGGED_TEXT ? `${converted.slice(0, LOGGED_TEXT)}…` : converted;
 }
 
 /** Logged fields that differ between two stored rows; `before` null for an insert. */
-function diff(table: string, before: Row | null, after: Row): Record<string, [unknown, unknown]> {
+function diff(table: string, before: Row | null, after: Row, columns: LoggedColumns | null): Record<string, [unknown, unknown]> {
   const fields: Record<string, [unknown, unknown]> = {};
 
   for (const [key, value] of Object.entries(after)) {
@@ -706,7 +712,7 @@ function diff(table: string, before: Row | null, after: Row): Record<string, [un
     const old = before === null ? null : (before[key] ?? null);
 
     if (old !== (value ?? null)) {
-      fields[key] = [loggedValue(key, old), loggedValue(key, value)];
+      fields[key] = [loggedValue(table, key, old, columns), loggedValue(table, key, value, columns)];
     }
   }
 
@@ -732,7 +738,6 @@ function toParams(values: Row): Record<string, SQLInputValue> {
   return result;
 }
 
-export type NewTicket = Omit<Ticket, 'id' | 'adhocKey' | 'repo'> & { adhocKey?: string | null; repo?: string };
 export type NewWorkItem = Omit<WorkItem, 'id'>;
 export type NewTriage = Omit<Triage, 'id'>;
 export type NewWorktree = Omit<Worktree, 'id'>;
@@ -854,6 +859,8 @@ export class Store {
   readonly access: AccessQueries;
   /** The web page's tabs, viewed ticks, choices, recent folders and learned Explore folders. */
   readonly pageState: PageStateQueries;
+  /** Tickets, work items and what belongs to them. */
+  readonly work: WorkQueries;
   /** The event whose writes are logged; its ID is null until it is stored. */
   #event: (EventRecord & { id: number | null }) | null = null;
   /** Each session's conversation revision, which every write to its messages, replies, dismissals or carried questions advances. */
@@ -870,6 +877,11 @@ export class Store {
     this.#db = db;
     this.access = new AccessQueries(db);
     this.pageState = new PageStateQueries(db);
+
+    this.work = new WorkQueries(db, {
+      logging: () => this.#event !== null,
+      write: (table, columns, op, before, after) => this.#log(table, op, before, after, columns),
+    });
   }
 
   /** Opens or creates the database and applies pending migrations. Use `:memory:` in tests. */
@@ -1038,13 +1050,16 @@ export class Store {
     }
   }
 
-  /** Logs one write of the current event; an update of unlogged fields only is not activity. Rows are as stored. */
-  #log(table: string, op: HistoryChange['op'], before: Row | null, after: Row | null): void {
+  /**
+   * Logs one write of the current event; an update of unlogged fields only is not activity. Rows are as stored, read by the table's `columns`, or
+   * by the generic conversion for a table without them.
+   */
+  #log(table: string, op: HistoryChange['op'], before: Row | null, after: Row | null, columns: LoggedColumns | null = null): void {
     if (this.#event === null) {
       return;
     }
 
-    const fields = after === null ? {} : diff(table, before, after);
+    const fields = after === null ? {} : diff(table, before, after, columns);
 
     if (op === 'update' && Object.keys(fields).length === 0) {
       return;
@@ -1117,18 +1132,12 @@ export class Store {
     return (this.#db.prepare(sql).all(...params) as Row[]).map((row) => fromRow<T>(row)!);
   }
 
-  insertTicket(ticket: NewTicket): Ticket {
-    const row = { adhocKey: null, hostWindow: null, repo: '', handledAssignmentKey: null, snoozeComment: null, blockers: [], ...ticket };
-
-    return { id: this.#insert('tickets', row as unknown as Row), ...row };
-  }
-
   /**
    * Deletes a ticket that has no work item, triage, worktree or link, with its activity, such as one a poll stored before a ticket report
    * moved an ad-hoc ticket to the same key (PRD R83).
    */
   deleteBareTicket(id: number): void {
-    if (this.ticket(id)?.handledAssignmentKey != null) throw new Error(`Ticket ${id} has a handled assignment.`);
+    if (this.work.ticket(id)?.handledAssignmentKey != null) throw new Error(`Ticket ${id} has a handled assignment.`);
     const held = this.#db
       .prepare('SELECT (SELECT COUNT(*) FROM workItems WHERE ticketId = :id) + (SELECT COUNT(*) FROM triages WHERE ticketId = :id) + (SELECT COUNT(*) FROM worktrees WHERE ticketId = :id) + (SELECT COUNT(*) FROM links WHERE ticketId = :id) AS n')
       .get({ id }) as { n: number };
@@ -1141,80 +1150,6 @@ export class Store {
     this.#db.prepare('DELETE FROM events WHERE ticketId = ?').run(id);
     this.#db.prepare('DELETE FROM historyRevisions WHERE ticketId = ?').run(id);
     this.#db.prepare('DELETE FROM tickets WHERE id = ?').run(id);
-  }
-
-  /** Every ad-hoc key in use, including those of tickets a ticket report moved to a source (PRD R83). */
-  adhocKeys(): string[] {
-    return (this.#db.prepare("SELECT sourceKey AS key FROM tickets WHERE source = 'adhoc' UNION SELECT adhocKey FROM tickets WHERE adhocKey IS NOT NULL").all() as { key: string }[]).map((row) => row.key);
-  }
-
-  /** The repositories each source's tickets record, without the empty home repository (PRD R44). */
-  reposBySource(): Record<string, string[]> {
-    const rows = this.#db.prepare("SELECT DISTINCT source, repo FROM tickets WHERE repo != '' ORDER BY source, repo").all() as { source: string; repo: string }[];
-    const repos: Record<string, string[]> = {};
-
-    for (const row of rows) {
-      (repos[row.source] ??= []).push(row.repo);
-    }
-
-    return repos;
-  }
-
-  updateTicket(id: number, patch: Partial<NewTicket>): void {
-    this.#update('tickets', id, patch);
-  }
-
-  ticket(id: number): Ticket | null {
-    return this.#one('SELECT * FROM tickets WHERE id = ?', id);
-  }
-
-  findTicket(source: string, sourceKey: string): Ticket | null {
-    return this.#one('SELECT * FROM tickets WHERE source = ? AND sourceKey = ?', source, sourceKey);
-  }
-
-  /** The assigned or pool ticket with this URL, ignoring case, as a GitHub URL's owner and repository do. */
-  ticketInScopeByUrl(url: string): Ticket | null {
-    return this.#one("SELECT * FROM tickets WHERE url <> '' AND url = ? COLLATE NOCASE AND (assigned = 1 OR pool = 1) ORDER BY id LIMIT 1", url);
-  }
-
-  /**
-   * The home repository each source's tickets record: the repository of a ticket with a bare key, which only the home repository's issues
-   * have (PRD R44). A source whose tickets record none is absent.
-   */
-  homeRepos(): Record<string, string> {
-    const rows = this.#db
-      .prepare("SELECT source, repo FROM sourceHomes UNION SELECT source, MIN(repo) FROM tickets WHERE repo != '' AND instr(sourceKey, '#') = 0 AND source NOT IN (SELECT source FROM sourceHomes) GROUP BY source")
-      .all() as { source: string; repo: string }[];
-
-    return Object.fromEntries(rows.map((row) => [row.source, row.repo]));
-  }
-
-  /**
-   * Records `repo` as the source's home repository once it has tickets, and on its bare-key tickets that record none, as tickets stored before
-   * migration 38 do. A home already recorded is kept.
-   */
-  fillHomeRepo(source: string, repo: string): void {
-    this.#db.prepare("UPDATE tickets SET repo = ? WHERE source = ? AND repo = '' AND instr(sourceKey, '#') = 0").run(repo, source);
-    this.#db.prepare('INSERT OR IGNORE INTO sourceHomes (source, repo) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM tickets WHERE source = ?)').run(source, repo, source);
-  }
-
-  /** The ticket with this URL in any source, ignoring case, as a GitHub URL's owner and repository do; the oldest when several. */
-  ticketByUrl(url: string): Ticket | null {
-    return this.#one("SELECT * FROM tickets WHERE url <> '' AND url = ? COLLATE NOCASE ORDER BY id LIMIT 1", url);
-  }
-
-  /** Each source's repositories with a ticket that is assigned, in the pool or registered, for worktree linking (PRD R25). */
-  openRepos(source: string): string[] {
-    return (this.#db.prepare('SELECT DISTINCT repo FROM tickets WHERE source = ? AND (assigned = 1 OR pool = 1 OR handledAssignmentKey IS NOT NULL) ORDER BY repo').all(source) as { repo: string }[]).map((row) => row.repo);
-  }
-
-  tickets(source: string): Ticket[] {
-    return this.#all('SELECT * FROM tickets WHERE source = ? ORDER BY id', source);
-  }
-
-  /** The source's tickets in the assigned state or the pool, which a poll that misses them takes out of both. */
-  currentTickets(source: string): Ticket[] {
-    return this.#all('SELECT * FROM tickets WHERE source = ? AND (assigned = 1 OR pool = 1) ORDER BY id', source);
   }
 
   insertWorkItem(item: NewWorkItem): WorkItem {
@@ -1267,11 +1202,6 @@ export class Store {
 
   workItemsForTicket(ticketId: number): WorkItem[] {
     return this.#all('SELECT * FROM workItems WHERE ticketId = ? ORDER BY id', ticketId);
-  }
-
-  /** Tickets with a handled assignment, of one source or of all. */
-  handledTickets(source: string | null = null): Ticket[] {
-    return this.#all('SELECT * FROM tickets WHERE (? IS NULL OR source = ?) AND handledAssignmentKey IS NOT NULL ORDER BY id', source, source);
   }
 
   /** The ticket's handled-assignment registrations in order: when, the key, and the reporting work item, which may since be deleted, and its playbook (PRD R85). */
@@ -1351,16 +1281,6 @@ export class Store {
     }));
   }
 
-  /** Tickets snoozed at `now`: indefinitely, or until a later time. */
-  snoozedTickets(now: number): Ticket[] {
-    return this.#all('SELECT * FROM tickets WHERE snoozed = 1 AND (snoozedUntil IS NULL OR snoozedUntil > ?) ORDER BY id', now);
-  }
-
-  /** Snoozed tickets whose wake time has passed. */
-  dueSnoozes(now: number): Ticket[] {
-    return this.#all('SELECT * FROM tickets WHERE snoozed = 1 AND snoozedUntil IS NOT NULL AND snoozedUntil <= ? ORDER BY id', now);
-  }
-
   insertTriage(triage: NewTriage): Triage {
     return { id: this.#insert('triages', triage as unknown as Row), ...triage };
   }
@@ -1390,11 +1310,6 @@ export class Store {
     if (before !== null) {
       this.#log('triages', 'delete', before, null);
     }
-  }
-
-  /** Tickets in the pool, the longest-waiting customer first. */
-  poolTickets(): Ticket[] {
-    return this.#all('SELECT * FROM tickets WHERE pool = 1 ORDER BY sortAt IS NULL, sortAt, id');
   }
 
   runningTriages(): Triage[] {
@@ -2003,6 +1918,63 @@ export class Store {
     this.access.trimPageSessions(usedBefore, keep);
   }
 
+  // The ticket methods below pass through to `work`, kept for the tests written against the store until nothing calls them.
+  insertTicket(ticket: NewTicket): Ticket {
+    return this.work.insertTicket(ticket);
+  }
+
+  updateTicket(id: number, patch: Partial<NewTicket>): void {
+    this.work.updateTicket(id, patch);
+  }
+
+  ticket(id: number): Ticket | null {
+    return this.work.ticket(id);
+  }
+
+  findTicket(source: string, sourceKey: string): Ticket | null {
+    return this.work.findTicket(source, sourceKey);
+  }
+
+  ticketInScopeByUrl(url: string): Ticket | null {
+    return this.work.ticketInScopeByUrl(url);
+  }
+
+  ticketByUrl(url: string): Ticket | null {
+    return this.work.ticketByUrl(url);
+  }
+
+  tickets(source: string): Ticket[] {
+    return this.work.tickets(source);
+  }
+
+  snoozedTickets(now: number): Ticket[] {
+    return this.work.snoozedTickets(now);
+  }
+
+  dueSnoozes(now: number): Ticket[] {
+    return this.work.dueSnoozes(now);
+  }
+
+  poolTickets(): Ticket[] {
+    return this.work.poolTickets();
+  }
+
+  adhocKeys(): string[] {
+    return this.work.adhocKeys();
+  }
+
+  reposBySource(): Record<string, string[]> {
+    return this.work.reposBySource();
+  }
+
+  homeRepos(): Record<string, string> {
+    return this.work.homeRepos();
+  }
+
+  fillHomeRepo(source: string, repo: string): void {
+    this.work.fillHomeRepo(source, repo);
+  }
+
   #replyRows(sql: string, ...params: Array<SQLInputValue | Record<string, SQLInputValue>>): ConversationReply[] {
     return (this.#db.prepare(sql).all(...(params as SQLInputValue[])) as unknown as Array<Omit<ConversationReply, 'withdrawn'> & { seq: number; withdrawn: number | boolean; apiMessageId?: unknown; blocks?: unknown }>).map(({ seq: _seq, apiMessageId: _api, blocks: _blocks, ...reply }) => ({
       ...reply,
@@ -2067,7 +2039,7 @@ export class Store {
   }
 
   ticketHistory(ticketId: number): TicketHistory | null {
-    const ticket = this.ticket(ticketId);
+    const ticket = this.work.ticket(ticketId);
 
     if (ticket === null) {
       return null;

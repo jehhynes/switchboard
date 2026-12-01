@@ -295,7 +295,7 @@ export class Runtime {
       session: (id) => deps.store.session(id),
       label: (session) => {
         const item = deps.store.workItem(session.workItemId);
-        const ticket = item === null ? null : deps.store.ticket(item.ticketId);
+        const ticket = item === null ? null : deps.store.work.ticket(item.ticketId);
 
         return `${item === null || ticket === null ? 'switchboard' : sessionName(session.kind, item, ticket)} ${session.nativeSessionId ?? ''}`;
       },
@@ -925,10 +925,10 @@ export class Runtime {
       return null;
     }
 
-    const result = await source.poll(this.deps.store.currentTickets(name));
+    const result = await source.poll(this.deps.store.work.currentTickets(name));
     const assignments: NonNullable<Extract<FlowEvent, { type: 'poll' }>['assignments']> = [];
     if (!('error' in result)) {
-      for (const ticket of this.deps.store.handledTickets(name)) {
+      for (const ticket of this.deps.store.work.handledTickets(name)) {
         const assignment = await this.assignmentRead(source, ticket.url, true);
         if (assignment === null || 'error' in assignment) {
           const error = assignment === null ? `The ${name} source cannot read the assignment of ${ticket.ref}.` : assignment.error;
@@ -957,7 +957,7 @@ export class Runtime {
     // An issue on two boards belongs to the source that stored it first (PRD R44). Checked after the last await, so another source's poll
     // cannot store the issue between this check and this poll's event. It is logged once per issue, not shown, since nothing needs doing.
     result.tickets = result.tickets.filter((entry) => {
-      const owner = entry.url === '' ? null : this.deps.store.ticketByUrl(entry.url);
+      const owner = entry.url === '' ? null : this.deps.store.work.ticketByUrl(entry.url);
 
       if (owner !== null && owner.source !== name) {
         if (!this.ownersLogged.has(`${name} ${entry.url}`)) {
@@ -1011,7 +1011,7 @@ export class Runtime {
       return false;
     }
 
-    const ticket = store.ticket(item.ticketId)!;
+    const ticket = store.work.ticket(item.ticketId)!;
     const source = this.sources.get(ticket.source);
 
     if (source === undefined) {
@@ -1040,7 +1040,7 @@ export class Runtime {
 
       if (session !== undefined && token !== null && awaitsRecheck(item, session) && !this.rechecks.has(key)) {
         this.rechecks.add(key);
-        void this.recheck(session.id, token, store.ticket(item.ticketId)!).finally(() => this.rechecks.delete(key));
+        void this.recheck(session.id, token, store.work.ticket(item.ticketId)!).finally(() => this.rechecks.delete(key));
       }
     }
   }
@@ -1077,7 +1077,7 @@ export class Runtime {
   private async linkRefusal(sessionId: string, target: string): Promise<string | null> {
     const store = this.deps.store;
     const session = store.session(sessionId);
-    const ticket = session === null ? null : store.ticket(store.workItem(session.workItemId)!.ticketId)!;
+    const ticket = session === null ? null : store.work.ticket(store.workItem(session.workItemId)!.ticketId)!;
     const source = ticket === null ? undefined : this.sources.get(ticket.source);
 
     if (ticket === null || source?.checkLink === undefined) {
@@ -1246,7 +1246,7 @@ export class Runtime {
       store
         .activeSessions()
         .filter((session) => session.kind === 'setup')
-        .map((session) => store.ticket(store.workItem(session.workItemId)!.ticketId)!.source),
+        .map((session) => store.work.ticket(store.workItem(session.workItemId)!.ticketId)!.source),
     );
 
     for (const name of names) {
@@ -1468,7 +1468,7 @@ export class Runtime {
       return 'The session no longer waits on that usage limit.';
     }
 
-    if ((item.status !== 'running' && item.status !== 'setup') || this.deps.store.sessionsFor(item.id).at(-1)?.id !== session.id || this.deps.store.ticket(item.ticketId)?.snoozed === true) {
+    if ((item.status !== 'running' && item.status !== 'setup') || this.deps.store.sessionsFor(item.id).at(-1)?.id !== session.id || this.deps.store.work.ticket(item.ticketId)?.snoozed === true) {
       return 'The work item no longer runs that session.';
     }
 
@@ -1548,7 +1548,7 @@ export class Runtime {
    */
   async register(nativeSessionId: string, title: string): Promise<{ key: string; contract: string; already: boolean } | { refused: string }> {
     const keyOf = (session: Session) => {
-      const ticket = this.deps.store.ticket(this.deps.store.workItem(session.workItemId)!.ticketId)!;
+      const ticket = this.deps.store.work.ticket(this.deps.store.workItem(session.workItemId)!.ticketId)!;
 
       return `${ticket.source} ${ticket.sourceKey}`;
     };
@@ -1713,7 +1713,7 @@ export class Runtime {
    * why none may answer: the owner is configured but off, and another source would store the issue a second time.
    */
   private byOwner(url: string): { sources: [string, Source][]; owner: string | undefined; refusal: string | null } {
-    const owner = this.deps.store.ticketByUrl(url)?.source;
+    const owner = this.deps.store.work.ticketByUrl(url)?.source;
     const off = owner !== undefined && this.config.settings.sources[owner] !== undefined && !this.sources.has(owner);
 
     return {
@@ -2012,7 +2012,7 @@ export class Runtime {
         const home = homeRepo(source);
 
         if (home !== '' && source.kind === 'github') {
-          this.deps.store.fillHomeRepo(name, home);
+          this.deps.store.work.fillHomeRepo(name, home);
         }
       }
     }
@@ -2111,8 +2111,8 @@ export class Runtime {
     }
 
     const settings = this.config.settings;
-    const stored = this.deps.store.reposBySource();
-    const repos = [...new Set([homeRepo(settings.sources[name]), ...this.deps.store.openRepos(name).map((repo) => repoOf(settings, { source: name, repo }))])];
+    const stored = this.deps.store.work.reposBySource();
+    const repos = [...new Set([homeRepo(settings.sources[name]), ...this.deps.store.work.openRepos(name).map((repo) => repoOf(settings, { source: name, repo }))])];
 
     for (const repo of repos) {
       await this.findWorktreesIn(name, keyOfBranch, repo, stored);
@@ -2125,7 +2125,7 @@ export class Runtime {
 
     for (const worktree of worktrees ?? []) {
       const key = worktree.branch === null ? null : keyOfBranch(worktree.branch, repo);
-      const ticket = key === null ? null : this.deps.store.findTicket(name, key);
+      const ticket = key === null ? null : this.deps.store.work.findTicket(name, key);
 
       // The flow links only a ticket without a worktree, and each event rebuilds the views, so a linked ticket gets none.
       if (key !== null && ticket !== null && this.deps.store.worktreeFor(ticket.id) === null) {
@@ -2208,7 +2208,7 @@ export class Runtime {
       }
 
       const item = store.workItem(session.workItemId);
-      const ticket = item === null ? null : store.ticket(item.ticketId);
+      const ticket = item === null ? null : store.work.ticket(item.ticketId);
 
       return {
         ...own,
@@ -2227,7 +2227,7 @@ export class Runtime {
   /** A work item's key, `<source> <source key>`, as the holder lists it with a session it holds; null for a work item or ticket that is gone. */
   private workItemKey(workItemId: number): string | null {
     const item = this.deps.store.workItem(workItemId);
-    const ticket = item === null ? null : this.deps.store.ticket(item.ticketId);
+    const ticket = item === null ? null : this.deps.store.work.ticket(item.ticketId);
 
     return ticket === null ? null : `${ticket.source} ${ticket.sourceKey}`;
   }
@@ -2619,7 +2619,7 @@ export class Runtime {
       return refuse(`No work item holds session ${name}.`, 404);
     }
 
-    const ticket = store.ticket(item.ticketId)!;
+    const ticket = store.work.ticket(item.ticketId)!;
     const playbook = item.playbook === null ? null : (this.config.playbooks.get(item.playbook) ?? null);
     const defaults = launchOptions(this.config.settings, playbook, session.kind, session.provider);
     // A session that was never held resumes with its contract, which a registered one's start never had, and is followed from its resume on.

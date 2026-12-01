@@ -552,7 +552,7 @@ function detailOf(store: Store, event: FlowEvent): Record<string, unknown> | nul
 /** The ticket, work item and session an event names, when it names one that exists. */
 function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId' | 'workItemId' | 'sessionId'> {
   const none = { ticketId: null, workItemId: null, sessionId: null };
-  if (event.type === 'handled') return { ...none, ticketId: store.findTicket(event.source, event.sourceKey)?.id ?? null };
+  if (event.type === 'handled') return { ...none, ticketId: store.work.findTicket(event.source, event.sourceKey)?.id ?? null };
   const ofItem = (workItemId: number | null, sessionId: string | null = null) => {
     const item = workItemId === null ? null : store.workItem(workItemId);
     return item === null ? none : { ticketId: item.ticketId, workItemId: item.id, sessionId };
@@ -578,15 +578,15 @@ function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId'
   }
 
   if ('ticketId' in event) {
-    return { ...none, ticketId: store.ticket(event.ticketId)?.id ?? null };
+    return { ...none, ticketId: store.work.ticket(event.ticketId)?.id ?? null };
   }
 
   if (event.type === 'worktree-found') {
-    return { ...none, ticketId: store.findTicket(event.source, event.sourceKey)?.id ?? null };
+    return { ...none, ticketId: store.work.findTicket(event.source, event.sourceKey)?.id ?? null };
   }
 
   if (event.type === 'run-schedule') {
-    return { ...none, ticketId: store.findTicket(SCHEDULE_SOURCE, event.name)?.id ?? null };
+    return { ...none, ticketId: store.work.findTicket(SCHEDULE_SOURCE, event.name)?.id ?? null };
   }
 
   return none;
@@ -766,8 +766,8 @@ class Flow {
 
   /** Ends every snooze whose wake time has passed, so the ticket returns to its group on the next event (PRD R49). */
   wake(): void {
-    for (const ticket of this.store.dueSnoozes(this.now)) {
-      this.store.updateTicket(ticket.id, UNSNOOZED);
+    for (const ticket of this.store.work.dueSnoozes(this.now)) {
+      this.store.work.updateTicket(ticket.id, UNSNOOZED);
     }
   }
 
@@ -778,7 +778,7 @@ class Flow {
   endUnownedHandling(): void {
     const ended: number[] = [];
 
-    for (const ticket of this.store.handledTickets()) {
+    for (const ticket of this.store.work.handledTickets()) {
       const registration = this.store.handledRegistrations(ticket.id).filter((entry) => entry.key === ticket.handledAssignmentKey).at(-1);
       const reporter = registration?.workItemId == null ? null : this.store.workItem(registration.workItemId);
 
@@ -786,7 +786,7 @@ class Flow {
         continue;
       }
 
-      this.store.updateTicket(ticket.id, { handledAssignmentKey: null });
+      this.store.work.updateTicket(ticket.id, { handledAssignmentKey: null });
       ended.push(ticket.id);
 
       if (ticket.assigned) {
@@ -805,9 +805,9 @@ class Flow {
     const returned = new Set<number>();
     const assignmentChanges: { ticketId: number; reason: string }[] = [];
     for (const assignment of assignments) {
-      const ticket = this.store.ticket(assignment.ticketId);
+      const ticket = this.store.work.ticket(assignment.ticketId);
       if (ticket?.source !== source || ticket.handledAssignmentKey !== assignment.expectedKey || assignment.key === assignment.expectedKey) continue;
-      this.store.updateTicket(ticket.id, { handledAssignmentKey: null });
+      this.store.work.updateTicket(ticket.id, { handledAssignmentKey: null });
       assignmentChanges.push({ ticketId: ticket.id, reason: assignment.key === null ? 'unassigned' : 'reassigned' });
       returned.add(ticket.id);
     }
@@ -817,7 +817,7 @@ class Flow {
     for (const entry of polled) {
       seen.add(entry.sourceKey);
 
-      const known = this.store.findTicket(source, entry.sourceKey);
+      const known = this.store.work.findTicket(source, entry.sourceKey);
       const fields = {
         ref: entry.ref,
         repo: entry.repo,
@@ -835,7 +835,7 @@ class Flow {
       };
 
       if (known === null) {
-        const ticket = this.store.insertTicket({ source, sourceKey: entry.sourceKey, repoRoot: '', snoozed: false, snoozedUntil: null, ...fields });
+        const ticket = this.store.work.insertTicket({ source, sourceKey: entry.sourceKey, repoRoot: '', snoozed: false, snoozedUntil: null, ...fields });
 
         if (entry.assigned) {
           this.createWorkItem(ticket.id);
@@ -844,7 +844,7 @@ class Flow {
         continue;
       }
 
-      this.store.updateTicket(known.id, fields);
+      this.store.work.updateTicket(known.id, fields);
 
       if (known.pool && !entry.pool) {
         this.leftPool(known.id);
@@ -859,9 +859,9 @@ class Flow {
       }
     }
 
-    for (const ticket of this.store.currentTickets(source)) {
+    for (const ticket of this.store.work.currentTickets(source)) {
       if (!seen.has(ticket.sourceKey)) {
-        this.store.updateTicket(ticket.id, { assigned: false, pool: false, lastPolledAt: this.now, ...UNSNOOZED });
+        this.store.work.updateTicket(ticket.id, { assigned: false, pool: false, lastPolledAt: this.now, ...UNSNOOZED });
 
         if (ticket.pool) {
           this.leftPool(ticket.id);
@@ -884,7 +884,7 @@ class Flow {
 
   /** A ticket that entered the assigned state gets a work item, unless it already has an open one, such as a picked pool ticket's (PRD R48). */
   private createWorkItem(ticketId: number): void {
-    if (this.store.ticket(ticketId)?.handledAssignmentKey != null) return;
+    if (this.store.work.ticket(ticketId)?.handledAssignmentKey != null) return;
     const open = this.store.workItemsForTicket(ticketId).filter((item) => item.status !== 'done');
 
     if (open.length > 0) {
@@ -942,7 +942,7 @@ class Flow {
 
   /** Drops a pool triage that ends after its ticket left the pool, before its result touches the ticket; true when it did. */
   private leftPoolTriage(triage: Triage): boolean {
-    if (triage.workItemId !== null || this.store.ticket(triage.ticketId)!.pool) {
+    if (triage.workItemId !== null || this.store.work.ticket(triage.ticketId)!.pool) {
       return false;
     }
 
@@ -990,7 +990,7 @@ class Flow {
   }
 
   private worktreeFound(source: string, sourceKey: string, path: string, branch: string): void {
-    const ticket = this.store.findTicket(source, sourceKey);
+    const ticket = this.store.work.findTicket(source, sourceKey);
 
     if (ticket !== null && this.store.worktreeFor(ticket.id) === null) {
       this.store.linkWorktree({ ticketId: ticket.id, path, branch, linkedBy: 'convention' });
@@ -1068,13 +1068,13 @@ class Flow {
   /** Keeps an interactive work item's label current with the provider, preferring a manually chosen provider name. */
   private conversationTitle(workItemId: number, text: string, origin?: 'provider-manual' | 'provider-auto'): void {
     const item = this.store.workItem(workItemId);
-    const ticket = item === null ? null : this.store.ticket(item.ticketId);
+    const ticket = item === null ? null : this.store.work.ticket(item.ticketId);
     if (item === null || ticket?.source !== 'adhoc' || !this.interactive(item)) return;
     const title = origin === undefined ? summarizeMessage(text) : text.trim();
     if (title === '' || (title === item.lastProviderName && origin === item.titleOrigin) || (origin !== undefined && title === sessionName('task', item, ticket)) || (origin === undefined && ticket.title !== NEW_CONVERSATION_TITLE)) return;
     if (origin === 'provider-auto' && item.titleOrigin === 'provider-manual') return;
     if (origin === undefined && item.titleOrigin?.startsWith('provider')) return;
-    this.store.updateTicket(ticket.id, { title });
+    this.store.work.updateTicket(ticket.id, { title });
     this.store.updateWorkItem(item.id, { titleOrigin: origin ?? 'generated', ...(origin === undefined ? {} : { lastProviderName: title }) });
   }
 
@@ -1092,7 +1092,7 @@ class Flow {
     const known = this.store.sessionByNativeId(event.nativeSessionId) ?? this.store.startedSessions().find((session) => session.retiredIds.includes(event.nativeSessionId)) ?? null;
 
     if (known !== null) {
-      const ticket = this.store.ticket(this.store.workItem(known.workItemId)!.ticketId)!;
+      const ticket = this.store.work.ticket(this.store.workItem(known.workItemId)!.ticketId)!;
 
       throw new Refusal(`This session is already in Switchboard as ${ticket.source} ${ticket.sourceKey}.`);
     }
@@ -1137,7 +1137,7 @@ class Flow {
   private moveToTicket(event: Extract<FlowEvent, { type: 'ticket' }>): void {
     const session = this.session(event.sessionId);
     const item = this.store.workItem(session.workItemId)!;
-    const ticket = this.store.ticket(item.ticketId)!;
+    const ticket = this.store.work.ticket(item.ticketId)!;
     // A retry after a lost reply.
     if (ticket.source === event.source && ticket.sourceKey === event.sourceKey) {
       return;
@@ -1156,7 +1156,7 @@ class Flow {
     }
 
     const playbook = event.playbook === null ? null : this.ticketPlaybook(event.source, event.playbook);
-    const existing = this.store.findTicket(event.source, event.sourceKey);
+    const existing = this.store.work.findTicket(event.source, event.sourceKey);
 
     if (existing !== null) {
       const bare = existing.handledAssignmentKey == null && this.store.workItemsForTicket(existing.id).length === 0 && this.store.worktreeFor(existing.id) === null && this.store.linksFor(existing.id).length === 0 && this.store.poolTriages(existing.id).length === 0;
@@ -1168,7 +1168,7 @@ class Flow {
       this.store.deleteBareTicket(existing.id);
     }
 
-    this.store.updateTicket(ticket.id, { source: event.source, sourceKey: event.sourceKey, ref: event.ref, repo: event.repo, sourceId: null, title: event.title, url: event.url, assigned: false, pool: false, adhocKey: ticket.sourceKey });
+    this.store.work.updateTicket(ticket.id, { source: event.source, sourceKey: event.sourceKey, ref: event.ref, repo: event.repo, sourceId: null, title: event.title, url: event.url, assigned: false, pool: false, adhocKey: ticket.sourceKey });
     this.store.noteEvent({ adhocKey: ticket.sourceKey });
 
     if (playbook !== null) {
@@ -1204,10 +1204,10 @@ class Flow {
     }
 
     const parent = this.store.workItem(session.workItemId)!;
-    const ticket = this.store.ticket(parent.ticketId)!;
-    const own = ticketRoot(this.context.settings, ticket, this.store.reposBySource());
+    const ticket = this.store.work.ticket(parent.ticketId)!;
+    const own = ticketRoot(this.context.settings, ticket, this.store.work.reposBySource());
     const wanted = report.repo ?? ('root' in own ? own.root : '');
-    const roots = repoRoots(this.context.settings, this.store.reposBySource());
+    const roots = repoRoots(this.context.settings, this.store.work.reposBySource());
     const repoRoot = roots.find((root) => samePath(root, wanted));
 
     if (repoRoot === undefined) {
@@ -1226,10 +1226,10 @@ class Flow {
    * prompt, for a registered session (PRD R6, R68, R81).
    */
   private insertAdhoc(prompt: string | null, title: string, repoRoot: string, parentId: number | null, status: 'queued' | 'unstarted' | 'running', provider?: Provider, interactive = false): WorkItem {
-    const keys = this.store.adhocKeys().map(Number);
+    const keys = this.store.work.adhocKeys().map(Number);
     const sourceKey = String(Math.max(0, ...keys) + 1);
     // A follow-up keeps its origin when Delete clears its parentId (PRD R27, R120).
-    const ticket = this.store.insertTicket({ source: ADHOC_SOURCE, sourceKey, ref: `#${sourceKey}`, sourceId: parentId === null ? null : 'task', title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: this.now, lastPolledAt: null, repoRoot });
+    const ticket = this.store.work.insertTicket({ source: ADHOC_SOURCE, sourceKey, ref: `#${sourceKey}`, sourceId: parentId === null ? null : 'task', title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: this.now, lastPolledAt: null, repoRoot });
     const queued = status === 'queued';
 
     if (parentId !== null) {
@@ -1276,15 +1276,15 @@ class Flow {
   runSchedules(): void {
     const configured = this.context.settings.schedules;
 
-    for (const ticket of this.store.tickets(SCHEDULE_SOURCE)) {
+    for (const ticket of this.store.work.tickets(SCHEDULE_SOURCE)) {
       if (configured[ticket.sourceKey] === undefined && ticket.sourceId !== null) {
         this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: ticket.id, workItemId: null, sessionId: null, detail: { name: ticket.sourceKey } });
-        this.store.updateTicket(ticket.id, { sourceId: null });
+        this.store.work.updateTicket(ticket.id, { sourceId: null });
       }
     }
 
     for (const [name, schedule] of Object.entries(configured)) {
-      this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: this.store.findTicket(SCHEDULE_SOURCE, name)?.id ?? null, workItemId: null, sessionId: null, detail: { name } });
+      this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: this.store.work.findTicket(SCHEDULE_SOURCE, name)?.id ?? null, workItemId: null, sessionId: null, detail: { name } });
 
       const ticket = this.scheduleTicket(name, schedule);
       const due = latestDue(schedule, this.now);
@@ -1292,10 +1292,10 @@ class Flow {
       const checked = ticket.sourceId === when ? ticket.lastPolledAt : null;
 
       if (ticket.sourceId !== when) {
-        this.store.updateTicket(ticket.id, { sourceId: when });
+        this.store.work.updateTicket(ticket.id, { sourceId: when });
       }
 
-      this.store.updateTicket(ticket.id, { lastPolledAt: this.now });
+      this.store.work.updateTicket(ticket.id, { lastPolledAt: this.now });
 
       if (due === null || checked === null || due <= checked) {
         continue;
@@ -1330,14 +1330,14 @@ class Flow {
   /** The schedule's ticket, titled by its playbook's description, made when first seen. */
   private scheduleTicket(name: string, schedule: ScheduleSettings): Ticket {
     const title = this.context.playbooks.get(schedule.playbook)?.description || name;
-    const known = this.store.findTicket(SCHEDULE_SOURCE, name);
+    const known = this.store.work.findTicket(SCHEDULE_SOURCE, name);
 
     if (known === null) {
-      return this.store.insertTicket({ source: SCHEDULE_SOURCE, sourceKey: name, ref: name, sourceId: scheduleText(schedule), title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: this.now, lastPolledAt: this.now, repoRoot: schedule.repoRoot });
+      return this.store.work.insertTicket({ source: SCHEDULE_SOURCE, sourceKey: name, ref: name, sourceId: scheduleText(schedule), title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: this.now, lastPolledAt: this.now, repoRoot: schedule.repoRoot });
     }
 
     if (known.title !== title || known.repoRoot !== schedule.repoRoot) {
-      this.store.updateTicket(known.id, { title, repoRoot: schedule.repoRoot });
+      this.store.work.updateTicket(known.id, { title, repoRoot: schedule.repoRoot });
     }
 
     return { ...known, title, repoRoot: schedule.repoRoot };
@@ -1350,7 +1350,7 @@ class Flow {
     const status: WorkItemStatus = error !== null ? 'failed' : start || playbook!.autoStart ? 'queued' : 'unstarted';
 
     // The in-queue time counts from the run's start, not the schedule's first one (PRD R27).
-    this.store.updateTicket(ticket.id, { scopeAt: this.now });
+    this.store.work.updateTicket(ticket.id, { scopeAt: this.now });
     this.store.insertWorkItem({
       ticketId: ticket.id,
       playbook: schedule.playbook,
@@ -1416,7 +1416,7 @@ class Flow {
 
     this.store.updateWorkItem(item.id, { playbook: playbook.name, taskPrompt: null, error: null });
 
-    const outside = this.outsideHome(this.store.ticket(item.ticketId)!);
+    const outside = this.outsideHome(this.store.work.ticket(item.ticketId)!);
 
     if (playbook.autoStart && !event.stale && outside === null) {
       this.queue(item);
@@ -1564,13 +1564,13 @@ class Flow {
     const session = this.session(event.sessionId);
     const origin = this.store.workItem(session.workItemId)!;
     if (origin.status === 'done' || this.store.sessionsFor(origin.id).at(-1)?.id !== session.id) throw new Refusal('Only the current session of an open work item can report a handled assignment.');
-    let ticket = this.store.findTicket(event.source, event.sourceKey);
+    let ticket = this.store.work.findTicket(event.source, event.sourceKey);
     if (ticket?.id === origin.ticketId) throw new Refusal('The session already works on this ticket.');
     if (event.release) {
       if (ticket === null) throw new Refusal('No handled assignment was registered for this ticket.');
       if (ticket.handledAssignmentKey == null && this.store.assignmentEnded(ticket.id, event.key)) return;
       if (ticket.handledAssignmentKey !== event.key) throw new Refusal('The handled assignment changed; the release was not applied.');
-      this.store.updateTicket(ticket.id, { handledAssignmentKey: null, assigned: event.assigned });
+      this.store.work.updateTicket(ticket.id, { handledAssignmentKey: null, assigned: event.assigned });
       this.store.noteEvent({ assignmentReason: 'released' });
       if (event.assigned) this.createWorkItem(ticket.id);
       return;
@@ -1581,9 +1581,9 @@ class Flow {
     if (ticket !== null && (ticket.handledAssignmentKey != null || this.store.assignmentEnded(ticket.id, event.key))) throw new Refusal('This assignment was already released or another assignment is registered.');
     const items = ticket === null ? [] : this.store.workItemsForTicket(ticket.id).filter((item) => item.status !== 'done');
     if (items.some((item) => this.store.sessionsFor(item.id).length > 0)) throw new Refusal('This ticket already has started work; resolve it before registering the assignment.');
-    ticket ??= this.store.insertTicket({ source: event.source, sourceKey: event.sourceKey, ref: event.ref, repo: event.repo, title: event.title, url: event.url, sourceId: null, assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+    ticket ??= this.store.work.insertTicket({ source: event.source, sourceKey: event.sourceKey, ref: event.ref, repo: event.repo, title: event.title, url: event.url, sourceId: null, assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
     for (const item of items) this.store.deleteWorkItem(item.id);
-    this.store.updateTicket(ticket.id, { handledAssignmentKey: event.key });
+    this.store.work.updateTicket(ticket.id, { handledAssignmentKey: event.key });
     this.store.noteEvent({ reportedByWorkItemId: origin.id, reportedByPlaybook: origin.playbook });
   }
 
@@ -1885,7 +1885,7 @@ class Flow {
     this.store.updateSession(session.id, { outcome: 'done' });
 
     // A snoozed ticket's task waits in the queue until the ticket wakes or is restored (PRD R49), and a blocked one until its blockers close (PRD R90).
-    const ticket = this.store.ticket(item.ticketId)!;
+    const ticket = this.store.work.ticket(item.ticketId)!;
 
     if (ticket.snoozed || (ticket.blockers?.length ?? 0) > 0) {
       this.queue(item);
@@ -2267,16 +2267,16 @@ class Flow {
 
     // Its follow-ups lose their parentId, so their tickets keep the origin, as tickets made before it was stored did not (PRD R27).
     for (const child of this.store.workItemsWithParent(item.id)) {
-      this.store.updateTicket(child.ticketId, { sourceId: 'task' });
+      this.store.work.updateTicket(child.ticketId, { sourceId: 'task' });
     }
 
     this.store.deleteWorkItem(item.id);
 
     // A snoozed ticket with no row left would stay hidden on GitHub boards (PRD R56) until it left scope.
-    const ticket = this.store.ticket(item.ticketId)!;
+    const ticket = this.store.work.ticket(item.ticketId)!;
 
     if (ticket.snoozed && !ticket.pool && this.store.workItemsForTicket(ticket.id).length === 0) {
-      this.store.updateTicket(ticket.id, UNSNOOZED);
+      this.store.work.updateTicket(ticket.id, UNSNOOZED);
     }
   }
 
@@ -2430,7 +2430,7 @@ class Flow {
   }
 
   private poolTicket(ticketId: number): Ticket {
-    const ticket = this.store.ticket(ticketId);
+    const ticket = this.store.work.ticket(ticketId);
 
     if (ticket === null || !ticket.pool) {
       throw new Refusal('The ticket is not in the pool.');
@@ -2514,7 +2514,7 @@ class Flow {
     }
 
     // The focus stays as triage set it (PRD R79).
-    this.store.updateWorkItem(item.id, { guidance, playbook: this.chosenPlaybook(item.playbook, this.store.ticket(item.ticketId)!, playbook), ...(prompt === null ? {} : { taskPrompt: prompt }) });
+    this.store.updateWorkItem(item.id, { guidance, playbook: this.chosenPlaybook(item.playbook, this.store.work.ticket(item.ticketId)!, playbook), ...(prompt === null ? {} : { taskPrompt: prompt }) });
     this.queue(item);
   }
 
@@ -2559,7 +2559,7 @@ class Flow {
    * that waited when it became done, else `finished`; without a task session it waits for Start, or for triage. A turn holds that approval.
    */
   private reopen(item: WorkItem): void {
-    const refusal = reopenRefusal(item, this.store.workItemsForTicket(item.ticketId), this.store.ticket(item.ticketId)!);
+    const refusal = reopenRefusal(item, this.store.workItemsForTicket(item.ticketId), this.store.work.ticket(item.ticketId)!);
 
     if (refusal !== null) {
       throw new Refusal(refusal);
@@ -2608,7 +2608,7 @@ class Flow {
   }
 
   private done(item: WorkItem, reason: 'session' | 'operator' | 'unassigned', warning: string | null): void {
-    const scopeAt = this.store.ticket(item.ticketId)!.scopeAt ?? item.createdAt;
+    const scopeAt = this.store.work.ticket(item.ticketId)!.scopeAt ?? item.createdAt;
     const current = this.store.workItem(item.id)!;
     const latest = this.store.sessionsFor(item.id).at(-1);
     // A done report, settled now or awaiting its recheck, covers the publication; any other ending keeps a waiting or approved-but-unstarted
@@ -2668,7 +2668,7 @@ class Flow {
 
   /** Whether the work item is a hosted conversation, which offers no done report and stays open when a turn or its session ends. */
   private interactive(item: WorkItem): boolean {
-    return item.interactive === true || this.store.ticket(item.ticketId)?.hostWindow != null;
+    return item.interactive === true || this.store.work.ticket(item.ticketId)?.hostWindow != null;
   }
 
   private activeSession(item: WorkItem): Session | null {
@@ -2700,14 +2700,14 @@ class Flow {
         return;
       }
 
-      const ticket = this.store.ticket(item.ticketId)!;
+      const ticket = this.store.work.ticket(item.ticketId)!;
 
       if (!busy.has(item.id) && !busyTickets.has(ticket.id) && !ticket.snoozed && ticket.handledAssignmentKey == null) {
         start(ticket, item);
       }
     }
 
-    for (const ticket of this.store.poolTickets()) {
+    for (const ticket of this.store.work.poolTickets()) {
       if (free <= 0) {
         return;
       }
@@ -2736,7 +2736,7 @@ class Flow {
         return;
       }
 
-      if (this.store.ticket(item.ticketId)?.handledAssignmentKey == null && queueWaits(this.store, item, limit, used, itemProvider(this.context.settings, this.context.playbooks, item), this.now).length === 0) {
+      if (this.store.work.ticket(item.ticketId)?.handledAssignmentKey == null && queueWaits(this.store, item, limit, used, itemProvider(this.context.settings, this.context.playbooks, item), this.now).length === 0) {
         this.startSession(item);
         used = heldSlots(this.store);
       }
@@ -2748,7 +2748,7 @@ class Flow {
    * conversation… (`itemSession`), starts a task session with the operator's message as its prompt in that provider instead, never a setup.
    */
   private startSession(item: WorkItem, fresh: { prompt: string; provider: Provider } | null = null): void {
-    const ticket = this.store.ticket(item.ticketId)!;
+    const ticket = this.store.work.ticket(item.ticketId)!;
     const source = this.context.settings.sources[ticket.source];
     const sessions = this.context.settings.sessions;
     const playbook = item.playbook === null ? null : (this.context.playbooks.get(item.playbook) ?? null);
@@ -2764,7 +2764,7 @@ class Flow {
     }
 
     const worktree = this.store.worktreeFor(ticket.id);
-    const resolved = ticketRoot(this.context.settings, ticket, this.store.reposBySource());
+    const resolved = ticketRoot(this.context.settings, ticket, this.store.work.reposBySource());
     const repoRoot = 'root' in resolved ? resolved.root : '';
     const approved = item.approvalPrompt !== null;
     const kind: SessionKind = fresh === null && !approved && playbook?.requiresWorktree === true && worktree === null ? 'setup' : 'task';

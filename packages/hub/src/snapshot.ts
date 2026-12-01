@@ -162,7 +162,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
   return {
     returned,
     view: (item) => {
-      const ticket = store.ticket(item.ticketId)!;
+      const ticket = store.work.ticket(item.ticketId)!;
       const triages = store.triagesFor(item.id);
 
       return {
@@ -179,7 +179,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
         pastes: store.pastesFor(item.id),
         comments: store.commentsFor(item.id),
         returned: returned(store.workItemsForTicket(item.ticketId).filter((other) => other.id < item.id), item.playbook, ticket),
-        parent: item.parentId === null ? null : store.ticket(store.workItem(item.parentId)!.ticketId),
+        parent: item.parentId === null ? null : store.work.ticket(store.workItem(item.parentId)!.ticketId),
         moved: ticket.adhocKey !== null && store.workItemsForTicket(item.ticketId)[0]?.id === item.id,
         approvalSends: item.playbook !== null && playbooks.get(item.playbook)?.approvalSends === true,
         waits: item.status === 'queued' ? queueWaits(store, item, settings.sessions.concurrency, used, itemProvider(settings, playbooks, item), inputs.now) : [],
@@ -200,7 +200,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs): Snapshot {
 
   return {
     workItems: store.workItems(doneSince(inputs.now)).map(view),
-    pool: store
+    pool: store.work
       .poolTickets()
       .map((ticket) => ({ ticket, items: store.workItemsForTicket(ticket.id) }))
       // A disabled source's pool is not read, so its tickets are not shown.
@@ -212,7 +212,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs): Snapshot {
         return { ticket, triage, focus: effectiveFocus(triages, ticket.url), links: store.linksFor(ticket.id), returned: returned(items, triage?.playbook ?? null, ticket), playbookChoices: playbookChoices(triage?.playbook ?? null, ticket.source, playbooks) };
       }),
     playbooks: [...playbooks.values()].filter((playbook) => playbook.kind === 'task').map(({ name, description }) => ({ name, description })),
-    repoRoots: repoRoots(settings, store.reposBySource()),
+    repoRoots: repoRoots(settings, store.work.reposBySource()),
     schedules: Object.entries(settings.schedules).map(([name, schedule]) => ({ name, playbook: schedule.playbook })),
     sources: [...sources],
     sourceStates: Object.entries(settings.sources)
@@ -226,7 +226,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs): Snapshot {
       hooks: [inputs.nodeError, ...PROVIDERS.map((provider) => inputs.hookErrors[provider])].filter((error) => error !== null).join(' ') || null,
       sources: { ...inputs.sourceErrors },
     },
-    repoKeys: repoKeysOf(settings, store.reposBySource()),
+    repoKeys: repoKeysOf(settings, store.work.reposBySource()),
     pullRequests: { ...inputs.pullRequests },
     ...(held.length > 0 ? { held } : {}),
     ...(inputs.holder === null ? {} : { holder: inputs.holder }),

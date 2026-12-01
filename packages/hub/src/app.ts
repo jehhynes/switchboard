@@ -217,7 +217,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   markHubLog(home);
   const plugins = new PluginRegistry(options.home);
   await plugins.use(filePluginPaths(configDir) ?? []);
-  let config = loadConfig(configDir, undefined, store.homeRepos(), plugins.current);
+  let config = loadConfig(configDir, undefined, store.work.homeRepos(), plugins.current);
   const deps: RuntimeDeps = {
     home: options.home,
     configDir,
@@ -370,7 +370,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         return;
       }
 
-      const next = loadConfig(configDir, config, store.homeRepos(), resolved);
+      const next = loadConfig(configDir, config, store.work.homeRepos(), resolved);
 
       // A rejected file keeps the settings in force, and with them their plugins (PRD R42).
       if (next.settingsError === null) {
@@ -406,7 +406,10 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     send: (key, notice) => conversation.notify(key, 'notice', { notice }),
   });
   // Each window sees only its own work item (architecture.md § Window scope); views are built off the main thread and published whole.
-  const scopes = new WindowScopes({ store, windows });
+  const scopes = new WindowScopes({
+    store: { workItem: (id) => store.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessionsFor(workItemId) },
+    windows,
+  });
   const doneSearch = new DoneSearch();
   const builder = new SnapshotBuilder({
     inputs: () => runtime.snapshotInputs(),
@@ -424,15 +427,15 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   const viewSettings = (): ViewSettings => ({ briefReplies: config.settings.voice.briefReplies, expandReplies: !config.settings.voice.briefReplies, diffLayout: config.settings.web.diffLayout, diffWrap: config.settings.web.diffWrap, messageTimes: config.settings.web.messageTimes, iframeBrowser: config.settings.web.iframeBrowser });
   // The ad-hoc work item an operator event made, found as the one new ad-hoc ticket's.
   const madeAdhoc = (event: FlowEvent, failed: string): { workItemId: number } | { refused: string } => {
-    const before = new Set(store.adhocKeys());
+    const before = new Set(store.work.adhocKeys());
     const { refused } = runtime.send(event);
 
     if (refused !== null) {
       return { refused };
     }
 
-    const key = store.adhocKeys().find((one) => !before.has(one));
-    const ticket = key === undefined ? null : store.findTicket('adhoc', key);
+    const key = store.work.adhocKeys().find((one) => !before.has(one));
+    const ticket = key === undefined ? null : store.work.findTicket('adhoc', key);
     const item = ticket === null ? undefined : store.workItemsForTicket(ticket.id)[0];
 
     return item === undefined ? { refused: failed } : { workItemId: item.id };
@@ -508,7 +511,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   const explorer: ExplorerDeps = {
     store: {
       workItem: (id) => store.workItem(id),
-      ticket: (id) => store.ticket(id),
+      ticket: (id) => store.work.ticket(id),
       explorerFolders: (root) => store.pageState.explorerFolders(root),
       addExplorerFolder: (root, path, at) => store.pageState.addExplorerFolder(root, path, at),
     },
@@ -613,7 +616,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         return { refused };
       }
 
-      const ticket = store.findTicket(SCHEDULE_SOURCE, name);
+      const ticket = store.work.findTicket(SCHEDULE_SOURCE, name);
       const newest = ticket === null ? undefined : store.workItemsForTicket(ticket.id).reduce<{ id: number } | undefined>((latest, item) => (latest === undefined || item.id > latest.id ? item : latest), undefined);
 
       return newest === undefined ? { refused: 'The run was not made.' } : { workItemId: newest.id };
@@ -623,7 +626,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       const found = doneSearch.search(store, views().snapshot, runtime.snapshotInputs(), text, since, windows);
       const rows = found.rows.flatMap((row) => {
         const item = store.workItem(Number(/^item:(\d+)$/.exec(row.key)?.[1]));
-        const ticket = item === null ? null : store.ticket(item.ticketId);
+        const ticket = item === null ? null : store.work.ticket(item.ticketId);
 
         return item === null ? [] : [pageRow(row, item.id, ticket?.hostWindow ?? null)];
       });
@@ -730,7 +733,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     // Give an unnamed interactive conversation a short label until its provider names it.
     messageAdded: (workItemId, text) => {
       const item = store.workItem(workItemId);
-      const ticket = item === null ? null : store.ticket(item.ticketId);
+      const ticket = item === null ? null : store.work.ticket(item.ticketId);
 
       if (ticket?.source === 'adhoc' && ticket.title === NEW_CONVERSATION_TITLE && (item?.interactive || ticket.hostWindow != null)) {
         runtime.send({ type: 'conversation-title', workItemId, text });
@@ -824,7 +827,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     handleRoute(SETTINGS_CHECK, async ({ settings }) => {
       const draft = await plugins.resolve(pluginPaths(settings) ?? []);
 
-      return { status: 200, body: { errors: checkSettings(settings, runtime.enabledSources(), store.homeRepos(), draft), warnings: settingsWarnings(settings) } };
+      return { status: 200, body: { errors: checkSettings(settings, runtime.enabledSources(), store.work.homeRepos(), draft), warnings: settingsWarnings(settings) } };
     }),
     handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read }) => {
       const moved = movedFrom(read);
@@ -834,7 +837,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       }
 
       const draft = await plugins.resolve(pluginPaths(value) ?? []);
-      const result = saveSettings(configDir, value, version, runtime.enabledSources(), store.homeRepos(), draft);
+      const result = saveSettings(configDir, value, version, runtime.enabledSources(), store.work.homeRepos(), draft);
 
       return result.errors.length === 0 ? { status: 200, body: { saved: true, version: result.version } } : { status: 409, body: { errors: result.errors } };
     }),
@@ -846,15 +849,15 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   // What the browser extension reads and posts, on the browser endpoint and through the web page's origin (architecture.md § Browser extension).
   const browser: PageBrowser = {
     iframeEnabled: () => config.settings.web.iframeBrowser,
-    snoozed: () => store.snoozedTickets(deps.now()).flatMap((ticket) => (ticket.url === '' ? [] : [ticket.url])),
+    snoozed: () => store.work.snoozedTickets(deps.now()).flatMap((ticket) => (ticket.url === '' ? [] : [ticket.url])),
     cards: () => cardsOf(views().snapshot),
     snooze: (url, until) => {
-      const ticket = store.ticketInScopeByUrl(url);
+      const ticket = store.work.ticketInScopeByUrl(url);
 
       return ticket === null ? null : { refused: runtime.send({ type: 'snooze', ticketId: ticket.id, until }).refused };
     },
     unsnooze: (url) => {
-      const ticket = store.ticketInScopeByUrl(url);
+      const ticket = store.work.ticketInScopeByUrl(url);
 
       return ticket === null ? null : { refused: runtime.send({ type: 'restore', ticketId: ticket.id }).refused };
     },
@@ -1070,8 +1073,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         // repository root (architecture.md § Web page); for a paired device, only the current session's working folder and those checkouts
         // (architecture.md § Remote access).
         const ticketId = store.workItem(scope.workItemId)?.ticketId;
-        const ticket = ticketId === undefined ? null : store.ticket(ticketId);
-        const root = ticket === null ? null : ticketRoot(config.settings, ticket, store.reposBySource());
+        const ticket = ticketId === undefined ? null : store.work.ticket(ticketId);
+        const root = ticket === null ? null : ticketRoot(config.settings, ticket, store.work.reposBySource());
         const worktree = ticketId === undefined ? null : (store.worktreeFor(ticketId)?.path ?? null);
         // A reported worktree may belong to another repository than the ticket's root names, so its own main checkout counts too.
         const checkouts = [worktree, worktree === null ? null : await mainCheckout(worktree), root !== null && 'root' in root ? root.root : null];

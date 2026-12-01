@@ -12,6 +12,7 @@ export * from './settings.js';
 export * from './store.js';
 export * from './access.js';
 export * from './pageState.js';
+export * from './work.js';
 export * from './template.js';
 export * from './source.js';
 export * from './plugin.js';

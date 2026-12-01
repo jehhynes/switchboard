@@ -220,7 +220,7 @@ export class ClaudeConversationAdapter implements ConversationAdapter {
     }
     if (path === null || this.deps.providerTitle === undefined) return;
     const item = this.deps.store.workItem(session.workItemId);
-    const ticket = item === null ? null : this.deps.store.ticket(item.ticketId);
+    const ticket = item === null ? null : this.deps.store.work.ticket(item.ticketId);
     if (item === null || ticket?.source !== 'adhoc' || !(item.interactive || ticket.hostWindow != null)) return;
     try {
       const stat = statSync(path);
