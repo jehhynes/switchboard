@@ -250,7 +250,7 @@ it.each(['Escape', 'reconnect'])('cancels a deferred control on %s before a matc
   el('.row-menu [data-label="Mark done"]').click();
   if (cancel === 'Escape') key(root, 'Escape');
   else source.emit('hello', { key: 'new-page-key', scope: null, sessions: [], items: [] });
-  source.emit('scope', { scope: { kind: 'page', key: 'k', scopeGen: 1, workItemId: 1, conversations: [] } });
+  source.emit('scope', { scope: { kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: 1, workItemId: 1, conversations: [], cwd: 'D:/scratch', sessionId: null } });
   await flush();
   expect(posts.filter((post) => post.url.endsWith('/row-action'))).toEqual([]);
 });

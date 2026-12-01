@@ -56,6 +56,7 @@ import { spawnEnvironment } from './spawn.js';
 import { PageTargets } from './pageTargets.js';
 import type { PageBrowser } from './server.js';
 import { browserExtensionZip } from './browserExtension.js';
+import { CONFIG, NOTICE, SETTINGS, VIEWED } from '@switchboard/protocol/events';
 
 const RELOAD_DEBOUNCE_MS = 300;
 
@@ -287,7 +288,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   /** settings.json or a source's state changed: every page's Settings reads the file again (PRD R54). */
   const configChanged = (): void => {
     for (const key of conversation.pages()) {
-      conversation.notify(key, 'config', {});
+      conversation.notify(key, CONFIG, {});
     }
   };
   /**
@@ -346,7 +347,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
       // Every window's view reads the settings again.
       for (const key of scopes.keys()) {
-        conversation.notify(key, 'settings', { settings: viewSettings() });
+        conversation.notify(key, SETTINGS, { settings: viewSettings() });
       }
 
       // Every page's Settings reads the file again (PRD R54).
@@ -365,7 +366,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     ...keptDismissals(store.pageState),
     pages: () => conversation.pages(),
     signIn: (key) => pageSignIns.get(key) ?? null,
-    send: (key, notice) => conversation.notify(key, 'notice', { notice }),
+    send: (key, notice) => conversation.notify(key, NOTICE, { notice }),
   });
   // Each window sees only its own work item (architecture.md § Window scope); views are built off the main thread and published whole.
   const scopes = new WindowScopes({
@@ -475,7 +476,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     viewedChanged: (workItemId, from, payload) => {
       for (const key of conversation.pages()) {
         if (key !== from && scopes.scope(key)?.workItemId === workItemId) {
-          conversation.notify(key, 'viewed', { workItemId, ...payload });
+          conversation.notify(key, VIEWED, { workItemId, ...payload });
         }
       }
     },

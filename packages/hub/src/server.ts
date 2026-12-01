@@ -23,6 +23,7 @@ import type { LogName, LogTail } from './hubLog.js';
 import { LOG_FILES } from './hubLog.js';
 import { appShortcut, linuxAppShortcut } from './appShortcut.js';
 import { zip } from './browserExtension.js';
+import { TICK } from '@switchboard/protocol/events';
 
 export interface Reply {
   status: number;
@@ -1132,7 +1133,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
   // Each page stream gets a `tick` event, which its watchdog sees, rather than a comment, since a browser shows a page no comment.
   const heartbeat = setInterval(() => {
     for (const stream of streams) {
-      stream.write('event: tick\ndata: {}\n\n');
+      stream.write(`event: ${TICK.name}\ndata: {}\n\n`);
     }
   }, options.heartbeatMs ?? HEARTBEAT_MS);
 

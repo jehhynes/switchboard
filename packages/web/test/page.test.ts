@@ -523,7 +523,7 @@ describe('drawing', () => {
   it('shows no Thinking for an unconfirmed message, which may never have reached the session, and no Send again on an answer message', () => {
     const draw = (items: Array<MessageView | ReplyView>): HTMLElement => {
       const host = document.createElement('div');
-      const state = applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session({ state: 'running', background: { agents: 1, shells: 0, other: 0 } })], items, more: false, status: null, artifacts: [] });
+      const state = applyEvent(EMPTY, { type: 'hello', key: 'k', groups: [], scope, sessions: [session({ state: 'running', background: { agents: 1, shells: 0, other: 0 } })], items, more: false, state: null, artifacts: [] });
 
       host.innerHTML = html(renderTimeline(state, newView()));
       return host;

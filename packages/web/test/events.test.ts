@@ -1,0 +1,78 @@
+// The page stream's events (architecture.md § Web page): each is declared once, and the page decodes every frame by its declaration.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { decodePageEvent, PAGE_EVENTS } from '@switchboard/protocol/events';
+import { startPage } from '../src/main.js';
+import { drawAtOnce } from './frame.js';
+import { artifact, FakeSource, listGroup, listRow, message, scope, session } from './pageFixtures.js';
+
+describe('the page stream events', () => {
+  it('decodes a declared event without the frame fields, refuses a malformed one by the field that failed, and knows no undeclared event', () => {
+    expect(decodePageEvent('unread', JSON.stringify({ v: 1, seq: 4, type: 'unread', at: 9, workItemId: 1, count: 2 }))).toEqual({ value: { type: 'unread', workItemId: 1, count: 2 } });
+    expect(decodePageEvent('unread', JSON.stringify({ workItemId: '1', count: 2 }))).toEqual({ error: 'unread: workItemId: Expected a number.' });
+    expect(decodePageEvent('unread', JSON.stringify({ count: 2 }))).toEqual({ error: 'unread: workItemId: Expected a number.' });
+    expect(decodePageEvent('message', JSON.stringify({ message: { ...message('m1', 1), id: 7 } }))).toEqual({ error: 'message: message: id: Expected text.' });
+    expect(decodePageEvent('hello', JSON.stringify({ items: [message('m1', 1), { ...message('m2', 2), ord: 'x' }] }))).toEqual({ error: 'hello: items: [1] ord: Expected a number.' });
+    expect(decodePageEvent('state', JSON.stringify({}))).toEqual({ error: 'state: state: Expected an object.' });
+    expect(decodePageEvent('list', JSON.stringify({ groups: [listGroup('progress', [{ ...listRow(1), details: 'none' as unknown as [] }])] }))).toEqual({ error: 'list: groups: [0] rows: [0] details: Expected a list.' });
+    expect(decodePageEvent('hello', 'not JSON')).toEqual({ error: 'hello: Expected JSON.' });
+    expect(decodePageEvent('hello', '[]')).toEqual({ error: 'hello: Expected an object.' });
+    // A removed artifact names only its path; a changed one is a whole artifact.
+    expect(decodePageEvent('artifact', JSON.stringify({ artifact: { path: 'chat/a.md' }, removed: true }))).toEqual({ value: { type: 'artifact', artifact: { path: 'chat/a.md' }, removed: true } });
+    expect(decodePageEvent('artifact', JSON.stringify({ artifact: { path: 'chat/a.md' } }))).toEqual({ error: 'artifact: artifact: title: Expected text.' });
+    expect(decodePageEvent('artifact', JSON.stringify({ artifact: artifact('chat/a.md', 'markdown', 'md') }))).toEqual({ value: { type: 'artifact', artifact: artifact('chat/a.md', 'markdown', 'md') } });
+    expect(decodePageEvent('later', JSON.stringify({ anything: true }))).toBeNull();
+  });
+
+  describe('on the page', () => {
+    let root: HTMLElement;
+
+    beforeEach(() => {
+      root = document.createElement('div');
+      document.body.replaceChildren(root);
+      localStorage.clear();
+      history.replaceState(null, '', '#w=1');
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const start = () => {
+      const fetch = vi.fn(async () => ({ status: 200, ok: true, json: async () => ({}), text: async () => '' }) as unknown as Response);
+      const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
+
+      return { page, source: FakeSource.last! };
+    };
+    const shown = (): string[] => [...root.querySelectorAll<HTMLElement>('#panel li[data-id]')].map((one) => one.dataset['id']!);
+
+    it('drops a malformed known event with a protocol warning, keeping what it shows, and goes on with the next event', () => {
+      const { page, source } = start();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope, sessions: [session()], items: [message('m1', 1)], more: false, state: null, artifacts: [] });
+      expect(shown()).toEqual(['m1']);
+
+      source.emit('message', { message: { ...message('m2', 2), ord: 'second' } });
+      source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 7 as unknown as string })])] });
+      expect(warn.mock.calls).toEqual([['Switchboard: the hub sent an event in another form: message: message: ord: Expected a number.'], ['Switchboard: the hub sent an event in another form: list: groups: [0] rows: [0] title: Expected text.']]);
+      expect(shown()).toEqual(['m1']);
+      expect(root.querySelector('#list')!.textContent).toContain('Fix it');
+
+      source.emit('message', { message: message('m3', 3) });
+      expect(shown()).toEqual(['m1', 'm3']);
+      page.close();
+    });
+
+    it('listens only to the declared events, so an event it does not know is ignored', () => {
+      const { page, source } = start();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      expect([...source.listeners.keys()].sort()).toEqual([...PAGE_EVENTS.map((event) => event.name), 'error'].sort());
+      source.emit('hello', { key: 'pk', groups: [], scope, sessions: [session()], items: [message('m1', 1)], more: false, state: null, artifacts: [] });
+      source.emit('later', { message: message('m2', 2) });
+      expect(shown()).toEqual(['m1']);
+      expect(warn).not.toHaveBeenCalled();
+      page.close();
+    });
+  });
+});

@@ -2,6 +2,7 @@ import { SESSION_ICONS, SESSION_TONES, sessionIcon } from '@switchboard/core/gro
 import type { IconTone, SessionIcon } from '@switchboard/core/group';
 import { timeAt } from '@switchboard/core/time';
 import type { ArtifactView, ConversationEntry, ItemView, PageGroup, PageHeader, PageRow, QuestionsView, ReplyView, ScopeView, SessionView, StateView } from '@switchboard/protocol';
+import type { PageEvent, PageSettings } from '@switchboard/protocol/events';
 
 /** What the page shows, kept from its conversation stream (architecture.md § Web page). */
 export interface PageState {
@@ -36,18 +37,15 @@ export interface PageState {
 export const EMPTY: PageState = { key: null, connected: false, groups: [], header: null, scope: null, session: null, items: [], more: false, state: null, artifacts: [], unread: 0, questions: null, briefReplies: false, messageTimes: false, diffLayout: 'auto', diffWrap: 'auto' };
 
 /** The diff viewer's settings an event carries, each kept as it was when the event lacks it or names a value the page does not know. */
-function diffSettings(settings: Record<string, unknown> | undefined, state: PageState): Pick<PageState, 'diffLayout' | 'diffWrap'> {
-  const layout = settings?.['diffLayout'];
-  const wrap = settings?.['diffWrap'];
+function diffSettings(settings: PageSettings | undefined, state: PageState): Pick<PageState, 'diffLayout' | 'diffWrap'> {
+  const layout = settings?.diffLayout;
+  const wrap = settings?.diffWrap;
 
   return {
     diffLayout: layout === 'auto' || layout === 'split' || layout === 'stacked' ? layout : state.diffLayout,
     diffWrap: wrap === 'auto' || wrap === 'on' || wrap === 'off' ? wrap : state.diffWrap,
   };
 }
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Event = { type: string } & Record<string, any>;
 
 /** In the transcript first, in its line order; then what is not in it yet, in the order first seen. */
 function place(item: ItemView): [number, number] {
@@ -82,61 +80,61 @@ export function withoutVsCode(groups: PageGroup[]): PageGroup[] {
 }
 
 /** The state after one event of the stream; `hello` starts the conversation from empty. A paired device's page (`local` false) keeps no Open in VS Code. */
-export function applyEvent(state: PageState, event: Event, local = true): PageState {
+export function applyEvent(state: PageState, event: PageEvent, local = true): PageState {
   const groups = (listed: PageGroup[] | undefined): PageGroup[] => (listed === undefined ? state.groups : local ? listed : withoutVsCode(listed));
 
   switch (event.type) {
     case 'hello':
       return {
         ...state,
-        key: event['key'] ?? state.key,
+        key: event.key ?? state.key,
         connected: true,
-        groups: groups(event['groups']),
-        header: event['header'] ?? state.header,
-        scope: event['scope'] ?? null,
-        session: (event['sessions'] as SessionView[] | undefined)?.find((one) => one.current) ?? null,
-        items: ((event['items'] as ItemView[] | undefined) ?? []).filter((item) => !notSent(item)),
-        more: event['more'] === true,
-        state: event['state'] ?? null,
-        artifacts: newestFirst(event['artifacts'] ?? []),
-        artifactsDir: event['artifactsDir'] ?? null,
-        unread: event['unread'] ?? 0,
-        questions: event['questions'] ?? null,
-        briefReplies: event['settings']?.briefReplies ?? state.briefReplies,
-        messageTimes: event['settings']?.messageTimes ?? state.messageTimes,
-        iframeBrowser: event['settings']?.iframeBrowser === true,
-        ...diffSettings(event['settings'], state),
+        groups: groups(event.groups),
+        header: event.header ?? state.header,
+        scope: event.scope ?? null,
+        session: event.sessions?.find((one) => one.current) ?? null,
+        items: (event.items ?? []).filter((item) => !notSent(item)),
+        more: event.more === true,
+        state: event.state ?? null,
+        artifacts: newestFirst(event.artifacts ?? []),
+        artifactsDir: event.artifactsDir ?? null,
+        unread: event.unread ?? 0,
+        questions: event.questions ?? null,
+        briefReplies: event.settings?.briefReplies ?? state.briefReplies,
+        messageTimes: event.settings?.messageTimes ?? state.messageTimes,
+        iframeBrowser: event.settings?.iframeBrowser === true,
+        ...diffSettings(event.settings, state),
       };
     case 'list':
-      return { ...state, groups: groups(event['groups']), header: event['header'] ?? state.header };
+      return { ...state, groups: groups(event.groups), header: event.header ?? state.header };
     case 'scope':
-      return { ...state, scope: event['scope'] ?? null };
+      return { ...state, scope: event.scope ?? null };
     case 'conversations':
-      return state.scope === null ? state : { ...state, scope: { ...state.scope, conversations: event['conversations'] as ConversationEntry[] } };
+      return state.scope === null ? state : { ...state, scope: { ...state.scope, conversations: event.conversations } };
     case 'session':
-      return event['session'].id === state.scope?.sessionId ? { ...state, session: event['session'] } : state;
+      return event.session.id === state.scope?.sessionId ? { ...state, session: event.session } : state;
     case 'message':
-      return { ...state, items: notSent(event['message']) ? state.items.filter((item) => item.id !== event['message'].id) : upsert(state.items, event['message']) };
+      return { ...state, items: notSent(event.message) ? state.items.filter((item) => item.id !== event.message.id) : upsert(state.items, event.message) };
     case 'reply':
-      return { ...state, items: upsert(state.items, event['reply']) };
+      return { ...state, items: upsert(state.items, event.reply) };
     case 'state':
       // The hub sends each window the state of its own scope, and a new scope with a new `hello`.
-      return { ...state, state: event['state'] as StateView | null };
+      return { ...state, state: event.state };
     case 'artifact': {
-      const rest = state.artifacts.filter((one) => one.path !== event['artifact'].path);
+      const rest = state.artifacts.filter((one) => one.path !== event.artifact.path);
 
-      return { ...state, artifacts: event['removed'] === true ? rest : newestFirst([...rest, event['artifact']]) };
+      return { ...state, artifacts: event.removed === true ? rest : newestFirst([...rest, event.artifact]) };
     }
     case 'unread': {
-      const scope = state.scope === null ? null : { ...state.scope, conversations: state.scope.conversations.map((entry) => (entry.workItemId === event['workItemId'] ? { ...entry, unread: event['count'] } : entry)) };
+      const scope = state.scope === null ? null : { ...state.scope, conversations: state.scope.conversations.map((entry) => (entry.workItemId === event.workItemId ? { ...entry, unread: event.count } : entry)) };
 
       // The count is the current session's, so it does not change the shown count of an earlier session.
-      return { ...state, scope, unread: event['workItemId'] === state.scope?.workItemId && state.scope?.earlier !== true ? event['count'] : state.unread };
+      return { ...state, scope, unread: event.workItemId === state.scope?.workItemId && state.scope?.earlier !== true ? event.count : state.unread };
     }
     case 'questions':
-      return event['questions']?.sessionId === state.scope?.sessionId ? { ...state, questions: event['questions'] } : state;
+      return event.questions.sessionId === state.scope?.sessionId ? { ...state, questions: event.questions } : state;
     case 'settings':
-      return { ...state, briefReplies: event['settings']?.briefReplies === true, messageTimes: event['settings']?.messageTimes === true, iframeBrowser: event['settings']?.iframeBrowser === true, ...diffSettings(event['settings'], state) };
+      return { ...state, briefReplies: event.settings?.briefReplies === true, messageTimes: event.settings?.messageTimes === true, iframeBrowser: event.settings?.iframeBrowser === true, ...diffSettings(event.settings, state) };
     default:
       return state;
   }

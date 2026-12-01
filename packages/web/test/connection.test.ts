@@ -40,7 +40,11 @@ function harness(pings: Ping[] = [], build: string | null = 'b1', random = 0.5) 
       return stream;
     },
     events: ['hello', 'list'],
-    event: (type, data) => events.push(`${type} ${data}`),
+    event: (type, data) => {
+      events.push(`${type} ${data}`);
+      // The page cannot read an event that says so.
+      return !data.includes('unreadable');
+    },
     fetch: (url, init) => {
       asked.push(url);
 
@@ -116,6 +120,18 @@ describe('the page connection', () => {
     await never.advance(1);
     expect(never.connection.state).toBe('offline');
     expect(never.connection.lastLiveAt).toBeNull();
+  });
+
+  it('is not live on a hello the page could not read, and is once a readable one comes', async () => {
+    const live = harness();
+
+    live.connection.start();
+    live.last().emit('hello', { type: 'hello', unreadable: true });
+    expect(live.connection.state).toBe('connecting');
+    await live.advance(GRACE_MS);
+    expect(live.connection.state).toBe('offline');
+    live.last().emit('hello', { type: 'hello' });
+    expect(live.connection.state).toBe('live');
   });
 
   it('closes a failed stream itself and opens a new one after asking the hub, the same for a refused connection and a closed one, never reloading', async () => {

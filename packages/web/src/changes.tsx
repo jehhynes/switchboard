@@ -17,6 +17,7 @@ import { ChangesTreeView, ignoredSet, isIgnored, newTree, PEEKS_KEPT } from './c
 import type { TreeMode, TreeState } from './changesTree.js';
 import type { LineRange } from './diff/types.js';
 import type { ChangeRow, ChangesList, ChangeStage, ChangeStatus, CommitInfo, DiffData, FileData, SearchData, StackData, TreeData } from '@switchboard/protocol';
+import type { Viewed } from '@switchboard/protocol/events';
 import type { ChangesMount, DiffModule, DiffMount, RowContent } from './diff/types.js';
 
 export type { ChangeRow, ChangesList, ChangeStage, ChangeStatus, CommitInfo } from '@switchboard/protocol';
@@ -2336,7 +2337,7 @@ export class ChangesController {
   readonly #ticking = new WeakSet<ChangeRow>();
 
   /** Another device ticked a file or cleared its tick: the list follows it while the file's content is the one ticked. */
-  viewedEvent(data: Record<string, unknown>): void {
+  viewedEvent(data: Viewed): void {
     const mirror = data['workItemId'] === this.deps.workItemId() && (data['scope'] ?? '') === '' ? this.tree.uncommitted?.rows.find((one) => one.path === data['path'] && one.hash === data['hash']) : undefined;
 
     if (mirror !== undefined && typeof data['viewed'] === 'boolean') {

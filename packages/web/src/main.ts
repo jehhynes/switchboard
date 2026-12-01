@@ -8,7 +8,8 @@ import { ARTIFACTS_SEEN, artifactShow, artifactUrl, openArtifactsSeen, parseArti
 import type { CardDraft, NewDraft, SideTab, Tab, View } from './render.js';
 import type { ConsoleOptions, MountedConsole } from './console.js';
 import { LIGHT_SCHEME } from './console.js';
-import type { ArtifactView, InfoNotice, ItemView, PageRow, ReplyView, ScreenPrompt } from '@switchboard/protocol';
+import type { ArtifactView, ItemView, PageRow, ReplyView, ScreenPrompt } from '@switchboard/protocol';
+import { decodePageEvent, PAGE_EVENTS, TICK } from '@switchboard/protocol/events';
 import { mount, unmount } from './island.js';
 import { device, tabStorage } from './deviceStorage.js';
 import { h } from 'preact';
@@ -65,7 +66,6 @@ import { keepWrap, storedWrap } from './wrapPref.js';
 import { artifactTarget, decodedTarget, fileTabLink, localFileUrl, watchPictures } from './localLinks.js';
 import type { DiffModule } from './diff/types.js';
 import { useFileIcons } from './fileIcons.js';
-import type { NeedsItem } from './alerts.js';
 import { IframeBrowser, canInstallExtension, frameCover, frameUrl, frameLinks, IFRAME_EXTENSION_ID, IFRAME_RENEW_MS } from './iframeBrowser.js';
 import type { FrameCover } from './iframeBrowser.js';
 import type { BrowserIdentity } from './iframeBrowser.js';
@@ -78,7 +78,8 @@ import type { Answered, Target } from './selection.js';
 /** How long typing in a card's Comment field pauses before the hub hears it. */
 export const COMMENT_SETTLE_MS = 400;
 
-export const EVENTS = ['tabs', 'hello', 'list', 'scope', 'conversations', 'session', 'message', 'reply', 'state', 'artifact', 'unread', 'settings', 'questions', 'needs', 'notice', 'config', 'viewed'];
+/** The events of the page's stream the page reads; the connection hears `tick` itself. */
+export const EVENTS = PAGE_EVENTS.map((event) => event.name).filter((name) => name !== TICK.name);
 /** How long an unread reply or state must be visible on a focused page before it counts as seen (architecture.md § Unread). */
 export const SEEN_MS = 1_000;
 const SEEN_CHECK_MS = 250;
@@ -6074,12 +6075,24 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** A new stream since the work item was last shown on one, whose Changes tab reads again once it shows it. */
   let rebound = false;
   // Every event of the page's stream, which the connection opens and opens again (connection.ts).
-  const onEvent = (type: string, raw: string): void => {
-      const data = JSON.parse(raw) as { type: string } & Record<string, unknown>;
+  const onEvent = (type: string, raw: string): boolean => {
+      const decoded = decodePageEvent(type, raw);
+
+      // The connection listens only to the declared events; one that does not parse is a protocol failure, reported and dropped.
+      if (decoded === null) {
+        return true;
+      }
+
+      if ('error' in decoded) {
+        console.warn(`Switchboard: the hub sent an event in another form: ${decoded.error}`);
+        return false;
+      }
+
+      const data = decoded.value;
       const keyBefore = state.key;
       // A new stream's hello, before the page has selected its work item again on it, keeps what the page shows, so a reconnect within the grace
       // period changes nothing the operator sees.
-      const keep = type === 'hello' && typeof data['key'] === 'string' && data['key'] !== keyBefore && data['scope'] == null && wanted() !== null && state.scope?.workItemId === wanted();
+      const keep = data.type === 'hello' && typeof data.key === 'string' && data.key !== keyBefore && data.scope == null && wanted() !== null && state.scope?.workItemId === wanted();
       const before = state;
 
       state = applyEvent(state, data, localPage());
@@ -6164,7 +6177,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
 
       // Another device ticked a changed file viewed, or cleared its tick (architecture.md § Web page).
-      if (type === 'viewed') {
+      if (data.type === 'viewed') {
         changes.viewedEvent(data);
       }
 
@@ -6180,33 +6193,33 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       // The hub chose this page to raise needs-you alerts (alerts.surface, PRD R65): the last message in the toast, a
       // notification per work item, and the chime when nothing else sounds.
-      if (type === 'needs' && Array.isArray(data['items'])) {
-        const last = (data['items'] as NeedsItem[]).at(-1);
+      if (data.type === 'needs') {
+        const last = data.items.at(-1);
 
         if (last !== undefined) {
           toastBox.show(last.message, 'info', last.workItemId);
         }
 
-        notifyNeeds(data['items'] as NeedsItem[], (workItemId) => void select(workItemId));
+        notifyNeeds(data.items, (workItemId) => void select(workItemId));
 
-        if (data['sound'] === true) {
+        if (data.sound === true) {
           playChime();
         }
       }
 
       // A one-time notice, such as a holder restart that went well (architecture.md § Web page, List header): a toast, kept nowhere.
-      if (type === 'notice' && typeof (data['notice'] as InfoNotice | undefined)?.text === 'string') {
-        toastBox.show((data['notice'] as InfoNotice).text, 'info');
+      if (data.type === 'notice') {
+        toastBox.show(data.notice.text, 'info');
       }
 
       // The hub's drafts hold what this page changed once they carry the draft it sent last.
-      if (type === 'questions' || (type === 'hello' && data['questions'] != null)) {
-        takeDrafts(data['questions']);
+      if (data.type === 'questions' || (data.type === 'hello' && data.questions != null)) {
+        takeDrafts(data.questions);
       }
 
       // A message this page sent that was not sent: a card's answer goes back to its card, any other text to its own work item's draft.
-      if (type === 'message' && (data['message'] as { delivery?: string }).delivery === 'not-sent') {
-        const message = data['message'] as Extract<ItemView, { type: 'message' }>;
+      if (data.type === 'message' && data.message.delivery === 'not-sent') {
+        const message = data.message;
         const error = message.error ?? 'Your message was not sent. Try again.';
         const card = [...view.cards.values()].find((one) => one.sentId === message.id);
 
@@ -6216,7 +6229,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         } else if (isAnswerMessage(message.text)) {
           // An answer message's questions reopen with their picks; its text never goes into the composer.
           mine.delete(message.id);
-        } else if (mine.delete(message.id) || data['giveBack'] === true) {
+        } else if (mine.delete(message.id) || data.giveBack === true) {
           giveBack(message.workItemId, message.text, error, message.origin === 'voice');
         } else {
           // Its send may not have answered yet.
@@ -6233,17 +6246,15 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
           }
 
       // The hub's tabs for the work item: in each `hello`, which is the hub's whole state, and in `tabs`, from another device or this one's echo.
-      if (type === 'hello' && state.scope?.workItemId != null && !keep) {
-        const tabs = data['tabs'] as { tab: string | null; closed: Array<{ path: string; updatedAt: number }> } | null | undefined;
+      if (data.type === 'hello' && state.scope?.workItemId != null && !keep) {
+        const tabs = data.tabs;
 
         unechoed.clear();
         savedTabs = tabs == null ? null : { workItemId: state.scope.workItemId, tab: tabs.tab, closed: tabs.closed };
         // `status`, kept before History took the Status tab's place, is History.
-        openOn = data['openOn'] === 'history' || data['openOn'] === 'status' ? 'history' : data['openOn'] === 'browser' ? 'browser' : null;
-      } else if (type === 'tabs' && data['workItemId'] === state.scope?.workItemId) {
-        const tabs = data['tabs'] as { tab: string | null; closed: Array<{ path: string; updatedAt: number }> };
-
-        savedTabs = { workItemId: data['workItemId'] as number, tab: tabs.tab, closed: withUnechoed(tabs.closed, data['opId']) };
+        openOn = data.openOn === 'history' || data.openOn === 'status' ? 'history' : data.openOn === 'browser' ? 'browser' : null;
+      } else if (data.type === 'tabs' && data.workItemId === state.scope?.workItemId) {
+        savedTabs = { workItemId: data.workItemId, tab: data.tabs.tab, closed: withUnechoed(data.tabs.closed, data.opId) };
       }
 
       // The artifact shown here closed on another device, as a `tabs` event or a new `hello` tells: History shows in its place, or the conversation
@@ -6321,6 +6332,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       if (type === 'session' || type === 'hello') {
         void readPrompt();
       }
+
+      return true;
   };
 
   // Brought back to the front, online again or out of the back-forward cache, the page checks its stream at once rather than wait for the watchdog.

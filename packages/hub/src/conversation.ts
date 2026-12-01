@@ -11,6 +11,9 @@ import type { MessageAnswer } from '@switchboard/core';
 import { carriedCards, dismissedAt, questionIndex, questionsSince } from './questions.js';
 import { promptInput, readPrompt, samePrompt, screenRows, stepsText, TYPING_PAUSE_MS } from '@switchboard/conversation';
 import type { QuestionsView } from '@switchboard/protocol';
+import { ARTIFACT, CONVERSATIONS, HELLO, LIST, MESSAGE, NEEDS, QUESTIONS, REPLY, SCOPE, SESSION, STATE, TABS, UNREAD } from '@switchboard/protocol/events';
+import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
+import type { StreamEvent } from '@switchboard/core/event';
 import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationChange, InputOutcome, InputSteps, PromptKey, ScreenPrompt, SlashCommand } from '@switchboard/conversation';
 import { SESSION_ENDED, SESSION_RELAUNCHED } from './runtime.js';
 import { ignorePaused } from './activity.js';
@@ -181,6 +184,11 @@ export function sessionView(session: Session, current: boolean, hooks: boolean):
   };
 }
 
+/** The `artifact` event of an artifact added, changed or removed. */
+function artifactChange(change: { artifact: Artifact } | { path: string; removed: true }): ArtifactChange {
+  return 'artifact' in change ? { artifact: change.artifact } : { artifact: { path: change.path }, removed: true };
+}
+
 /** When a held session waiting on its limit resumes: Claude Code's own reset when it waits itself, else the hub's next attempt. */
 function limitOf(session: Session): { until: number; retry: boolean; throttle?: boolean } | null {
   const limit = session.rateLimit;
@@ -194,6 +202,9 @@ function limitOf(session: Session): { until: number; retry: boolean; throttle?: 
   return limit.cli && limit.resetsAt !== null && limit.attempts === 0 ? { until: limit.resetsAt, retry: false, ...throttle } : { until: limit.nextAt, retry: limit.resetsAt === null || limit.attempts > 0, ...throttle };
 }
 
+export function itemView(item: { type: 'message' } & ConversationMessage): MessageView;
+export function itemView(item: { type: 'reply' } & ConversationReply): ReplyView;
+export function itemView(item: ({ type: 'message' } & ConversationMessage) | ({ type: 'reply' } & ConversationReply)): ItemView;
 export function itemView(item: ({ type: 'message' } & ConversationMessage) | ({ type: 'reply' } & ConversationReply)): ItemView {
   const { transcriptUuid: _transcriptUuid, ...view } = item;
 
@@ -389,7 +400,8 @@ export function sentLine(steps: InputSteps, now: number): { line: string; level:
   return { line: `message sent in ${seconds(total)}`, level: 'debug' };
 }
 
-type Send = (type: string, payload: Record<string, unknown>) => void;
+/** Sends an event of the page's stream, through its declaration. */
+type Send = <N extends string, T>(event: StreamEvent<N, T>, payload: NoInfer<T>) => void;
 
 /**
  * The conversation layer in the hub (architecture.md § Conversation): it follows every live Code Mode session's transcript, and its screen while it
@@ -644,7 +656,7 @@ export class ConversationService {
   }
 
   /** Sends a change to the windows showing its session, and to `also`, a window that must hear it wherever its scope moved, with `extra` fields. */
-  #changed(sessionId: string, change: ConversationChange, also?: string, extra: Record<string, unknown> = {}): void {
+  #changed(sessionId: string, change: ConversationChange, also?: string, extra: { giveBack?: true } = {}): void {
     if (this.#closed) return;
     if (change.type === 'state') {
       this.#stateChanged(this.deps.windows.showing(sessionId));
@@ -671,7 +683,11 @@ export class ConversationService {
     }
 
     for (const key of keys) {
-      this.#send(key, change.type, change.type === 'message' ? { message: item, ...extra } : { reply: item, ...extra });
+      if (item.type === 'message') {
+        this.#send(key, MESSAGE, { message: item, ...extra });
+      } else {
+        this.#send(key, REPLY, { reply: item });
+      }
     }
 
     // A new message can push an unread reply past the retention limit, so every change counts again.
@@ -847,7 +863,7 @@ export class ConversationService {
     for (const key of keys) {
       if (this.#questionsShown.get(key) !== text) {
         this.#questionsShown.set(key, text);
-        this.#send(key, 'questions', { questions: view });
+        this.#send(key, QUESTIONS, { questions: view });
       }
     }
   }
@@ -1009,7 +1025,7 @@ export class ConversationService {
 
         if (this.#streams.has(key) && this.#unreadShown.get(shown) !== count) {
           this.#unreadShown.set(shown, count);
-          this.#send(key, 'unread', { workItemId: session.workItemId, count });
+          this.#send(key, UNREAD, { workItemId: session.workItemId, count });
         }
       }
     }
@@ -1091,7 +1107,7 @@ export class ConversationService {
     for (const key of pages) {
       if (this.#listShown.get(key) !== text) {
         this.#listShown.set(key, text);
-        this.#send(key, 'list', event);
+        this.#send(key, LIST, event);
       }
     }
   }
@@ -1158,7 +1174,7 @@ export class ConversationService {
       // The sender too, with its request's opId, so it knows which `tabs` first carries its change: the stream's order makes the last `tabs`
       // the hub's latest, whichever device's request came first.
       if (this.deps.windows.scope(key)?.workItemId === id) {
-        this.#send(key, 'tabs', { workItemId: id, tabs, ...(key === window && typeof opId === 'string' ? { opId } : {}) });
+        this.#send(key, TABS, { workItemId: id, tabs, ...(key === window && typeof opId === 'string' ? { opId } : {}) });
       }
     }
 
@@ -1860,7 +1876,7 @@ export class ConversationService {
 
       if (this.#conversationsShown.get(key) !== text) {
         this.#conversationsShown.set(key, text);
-        this.#send(key, 'conversations', { conversations });
+        this.#send(key, CONVERSATIONS, { conversations });
       }
     }
 
@@ -1873,7 +1889,7 @@ export class ConversationService {
    */
   pageNeeds(key: string, items: Array<{ workItemId: number; message: string }>, sound: boolean): void {
     if (this.deps.windows.isPage(key)) {
-      this.#send(key, 'needs', { items, sound });
+      this.#send(key, NEEDS, { items, sound });
     }
   }
 
@@ -1883,21 +1899,21 @@ export class ConversationService {
   }
 
   /** Sends an event to a window's conversation streams, such as `settings`. */
-  notify(key: string, type: string, payload: Record<string, unknown>): void {
-    this.#send(key, type, payload);
+  notify<N extends string, T>(key: string, event: StreamEvent<N, T>, payload: NoInfer<T>): void {
+    this.#send(key, event, payload);
   }
 
-  #send(key: string, type: string, payload: Record<string, unknown>): void {
+  #send<N extends string, T>(key: string, event: StreamEvent<N, T>, payload: NoInfer<T>): void {
     for (const send of this.#streams.get(key) ?? []) {
-      send(type, payload);
+      send(event, payload);
     }
   }
 
   /** The SSE frame of an event, with its sequence number and time. */
-  frame(type: string, payload: Record<string, unknown>): string {
+  frame<N extends string, T>(event: StreamEvent<N, T>, payload: NoInfer<T>): string {
     const seq = ++this.#seq;
 
-    return `id: ${seq}\nevent: ${type}\ndata: ${JSON.stringify({ v: CONVERSATION_PROTOCOL, seq, type, at: this.deps.now(), ...payload })}\n\n`;
+    return `id: ${seq}\nevent: ${event.name}\ndata: ${JSON.stringify({ v: CONVERSATION_PROTOCOL, seq, type: event.name, at: this.deps.now(), ...payload })}\n\n`;
   }
 
   /** Opens a window's conversation stream with its `hello`; null for a key no connected window holds. */
@@ -1906,13 +1922,13 @@ export class ConversationService {
       return null;
     }
 
-    const send: Send = (type, payload) => write(this.frame(type, payload));
+    const send: Send = (event, payload) => write(this.frame(event, payload));
     const hello = this.hello(key);
     const streams = this.#streams.get(key) ?? new Set<Send>();
 
     streams.add(send);
     this.#streams.set(key, streams);
-    send('hello', hello);
+    send(HELLO, hello);
 
     const showing = this.deps.windows.scope(key)?.sessionId ?? null;
     const left = showing === null ? undefined : this.#leftOpen.get(showing);
@@ -1922,7 +1938,7 @@ export class ConversationService {
       this.#toGiveBack.delete(showing);
 
       for (const message of owed) {
-        send('message', { message: itemView({ type: 'message', ...message }), giveBack: true });
+        send(MESSAGE, { message: itemView({ type: 'message', ...message }), giveBack: true });
       }
     }
 
@@ -1958,7 +1974,7 @@ export class ConversationService {
   }
 
   /** The window's scope, its work item's sessions, and its current session's newest items. */
-  hello(key: string): Record<string, unknown> {
+  hello(key: string): Hello {
     const scope = this.deps.windows.scope(key);
     // A page learns its key, which its commands name, and its list from its own stream (architecture.md § Web page).
     const pageHello = this.deps.windows.isPage(key) ? this.#pageHello(key) : {};
@@ -2358,7 +2374,7 @@ export class ConversationService {
   #externalChanged(workItemId: number, change: { artifact: Artifact } | { path: string; removed: true }): void {
     for (const key of this.#streams.keys()) {
       if (this.deps.windows.isPage(key) && this.deps.windows.scope(key)?.workItemId === workItemId) {
-        this.#send(key, 'artifact', 'artifact' in change ? { artifact: change.artifact } : { artifact: { path: change.path }, removed: true });
+        this.#send(key, ARTIFACT, artifactChange(change));
       }
     }
   }
@@ -2373,7 +2389,7 @@ export class ConversationService {
       const scope = this.deps.windows.scope(key);
 
       if (scope?.workItemId === workItemId && scope.cwd !== null && artifactsDir(scope.cwd, workItemId) === dir) {
-        this.#send(key, 'artifact', 'artifact' in change ? { artifact: change.artifact } : { artifact: { path: change.path }, removed: true });
+        this.#send(key, ARTIFACT, artifactChange(change));
       }
     }
   }
@@ -2406,7 +2422,7 @@ export class ConversationService {
 
       if (this.#stateShown.get(key) !== text) {
         this.#stateShown.set(key, text);
-        this.#send(key, 'state', { state });
+        this.#send(key, STATE, { state });
       }
     }
   }
@@ -2424,8 +2440,8 @@ export class ConversationService {
   /** Tells each window whose work item or current session changed, which then starts from empty with a fresh `hello`. */
   scopesChanged(keys: string[]): void {
     for (const key of keys) {
-      this.#send(key, 'scope', { scope: this.scopeView(this.deps.windows.scope(key)) });
-      this.#send(key, 'hello', this.hello(key));
+      this.#send(key, SCOPE, { scope: this.scopeView(this.deps.windows.scope(key)) });
+      this.#send(key, HELLO, this.hello(key));
     }
 
     if (keys.length > 0) {
@@ -2476,7 +2492,7 @@ export class ConversationService {
 
       if (this.#shown.get(key) !== text) {
         this.#shown.set(key, text);
-        this.#send(key, 'session', { session: view });
+        this.#send(key, SESSION, { session: view });
       }
     }
   }

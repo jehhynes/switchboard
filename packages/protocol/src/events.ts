@@ -1,0 +1,227 @@
+// The events of the page's conversation stream (`/v1/conversation/events`), each declared once with its payload: the hub emits through the
+// declaration and the web page decodes each frame by it (architecture.md § Web page). A field the page defaults when it is left out is optional.
+import { decodeEvent } from '@switchboard/core/event';
+import type { Decoded, StreamEvent } from '@switchboard/core/event';
+import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from '@switchboard/core/schema';
+import type { Result, Schema } from '@switchboard/core/schema';
+import type { ArtifactView, ConversationEntry, InfoNotice, ItemView, MessageView, PageAction, PageGroup, PageHeader, PageNotice, PageRow, QuestionsView, ReplyView, ScopeView, SessionEntry, SessionState, SessionView, SourceGroup, StateView } from './index.js';
+
+const SESSION_STATES: SessionState[] = ['starting', 'running', 'waiting', 'idle', 'ended'];
+
+const row = viewOf<PageRow>({
+  workItemId: nullOr(numberSchema),
+  ticketId: nullOr(numberSchema),
+  title: stringSchema,
+  sourceKind: stringSchema,
+  url: stringSchema,
+  links: arrayOf(viewOf<PageRow['links'][number]>({ label: stringSchema, url: stringSchema })),
+  actions: arrayOf(viewOf<PageAction>({ label: stringSchema, action: stringSchema })),
+  opens: arrayOf(viewOf<PageRow['opens'][number]>({ label: stringSchema })),
+  details: arrayOf(viewOf<PageRow['details'][number]>({ text: stringSchema })),
+  pastes: arrayOf(stringSchema),
+  search: stringSchema,
+});
+const group = viewOf<PageGroup>({ key: stringSchema, title: stringSchema, rows: arrayOf(row) });
+const header = viewOf<PageHeader>({
+  notices: arrayOf(viewOf<PageNotice>({ id: stringSchema, text: stringSchema })),
+  sources: arrayOf(viewOf<SourceGroup>({ kind: stringSchema, enabled: booleanSchema })),
+  repoRoots: arrayOf(stringSchema),
+  schedules: arrayOf(viewOf<PageHeader['schedules'][number]>({ name: stringSchema, playbook: stringSchema })),
+});
+const conversationEntry = viewOf<ConversationEntry>({
+  workItemId: numberSchema,
+  title: stringSchema,
+  sessionId: nullOr(stringSchema),
+  unread: numberSchema,
+  sessions: absentOr(arrayOf(viewOf<SessionEntry>({ sessionId: stringSchema, startedAt: numberSchema }))),
+});
+const scope = viewOf<ScopeView>({
+  key: stringSchema,
+  scopeGen: numberSchema,
+  conversations: arrayOf(conversationEntry),
+  workItemId: nullOr(numberSchema),
+  sessionId: nullOr(stringSchema),
+});
+const session = viewOf<SessionView>({ id: stringSchema, state: oneOf(...SESSION_STATES), current: booleanSchema });
+const message = viewOf<MessageView>({
+  type: oneOf('message'),
+  id: stringSchema,
+  sessionId: stringSchema,
+  workItemId: nullOr(numberSchema),
+  at: numberSchema,
+  ord: numberSchema,
+  provisional: booleanSchema,
+  text: stringSchema,
+  delivery: nullOr(oneOf('open', 'sent', 'uncertain', 'unconfirmed', 'not-sent', 'refused')),
+  error: nullOr(stringSchema),
+});
+const reply = viewOf<ReplyView>({ type: oneOf('reply'), id: stringSchema, sessionId: stringSchema, at: numberSchema, ord: numberSchema, provisional: booleanSchema, opening: stringSchema });
+/** A message or a reply, by its `type`. */
+const item: Schema<ItemView> = {
+  parse: (value) => ((value as { type?: unknown } | null)?.type === 'reply' ? reply.parse(value) : message.parse(value)),
+};
+const state = viewOf<StateView>({ id: stringSchema, at: numberSchema, headline: stringSchema, unread: booleanSchema });
+const artifact = viewOf<ArtifactView>({ path: stringSchema, title: stringSchema, updatedAt: numberSchema, type: oneOf('markdown', 'html', 'image', 'audio', 'video', 'file') });
+const questions = viewOf<QuestionsView>({ sessionId: stringSchema, open: numberSchema, oldest: nullOr(stringSchema), dismissed: arrayOf(viewOf<QuestionsView['dismissed'][number]>({ key: stringSchema })) });
+
+/**
+ * The settings the page's view reads (`ViewSettings` in core's settings.ts). A layout or wrap the page does not know is kept as text, and the
+ * page keeps its own.
+ */
+export interface PageSettings {
+  briefReplies?: boolean;
+  messageTimes?: boolean;
+  iframeBrowser?: boolean;
+  expandReplies?: boolean;
+  diffLayout?: string;
+  diffWrap?: string;
+}
+
+const settings = objectOf<PageSettings>({
+  briefReplies: absentOr(booleanSchema),
+  messageTimes: absentOr(booleanSchema),
+  iframeBrowser: absentOr(booleanSchema),
+  expandReplies: absentOr(booleanSchema),
+  diffLayout: absentOr(stringSchema),
+  diffWrap: absentOr(stringSchema),
+});
+
+/** A work item's tabs, which the hub keeps for every device: the tab shown and the artifacts closed, each at the version closed. */
+export interface PageTabs {
+  tab: string | null;
+  closed: Array<{ path: string; updatedAt: number }>;
+}
+
+const tabs = objectOf<PageTabs>({ tab: nullOr(stringSchema), closed: arrayOf(objectOf<PageTabs['closed'][number]>({ path: stringSchema, updatedAt: numberSchema })) });
+
+/** The hub's whole state for the stream's window: on each new stream, and again when its scope changes. */
+export interface Hello {
+  protocol?: number;
+  /** The page key, which every command names; only a page's stream has one, with its list. */
+  key?: string;
+  groups?: PageGroup[];
+  header?: PageHeader;
+  scope?: ScopeView | null;
+  sessions?: SessionView[];
+  items?: ItemView[];
+  more?: boolean;
+  state?: StateView | null;
+  unread?: number;
+  artifactsDir?: string | null;
+  artifacts?: ArtifactView[];
+  questions?: QuestionsView | null;
+  settings?: PageSettings;
+  tabs?: PageTabs | null;
+  openOn?: string | null;
+}
+
+export const HELLO: StreamEvent<'hello', Hello> = {
+  name: 'hello',
+  payload: objectOf<Hello>({
+    protocol: absentOr(numberSchema),
+    key: absentOr(stringSchema),
+    groups: absentOr(arrayOf(group)),
+    header: absentOr(header),
+    scope: absentOr(nullOr(scope)),
+    sessions: absentOr(arrayOf(session)),
+    items: absentOr(arrayOf(item)),
+    more: absentOr(booleanSchema),
+    state: absentOr(nullOr(state)),
+    unread: absentOr(numberSchema),
+    artifactsDir: absentOr(nullOr(stringSchema)),
+    artifacts: absentOr(arrayOf(artifact)),
+    questions: absentOr(nullOr(questions)),
+    settings: absentOr(settings),
+    tabs: absentOr(nullOr(tabs)),
+    openOn: absentOr(nullOr(stringSchema)),
+  }),
+};
+
+/** The page's list, with its header when the hub has one. */
+export const LIST: StreamEvent<'list', { groups?: PageGroup[]; header?: PageHeader }> = {
+  name: 'list',
+  payload: objectOf<{ groups?: PageGroup[]; header?: PageHeader }>({ groups: absentOr(arrayOf(group)), header: absentOr(header) }),
+};
+
+export const SCOPE: StreamEvent<'scope', { scope?: ScopeView | null }> = { name: 'scope', payload: objectOf<{ scope?: ScopeView | null }>({ scope: absentOr(nullOr(scope)) }) };
+
+/** The selected work item's conversations, when they changed. */
+export const CONVERSATIONS: StreamEvent<'conversations', { conversations: ConversationEntry[] }> = { name: 'conversations', payload: objectOf({ conversations: arrayOf(conversationEntry) }) };
+
+export const SESSION: StreamEvent<'session', { session: SessionView }> = { name: 'session', payload: objectOf({ session }) };
+
+/** A message added or changed; `giveBack` for one the page gives back to its draft though another page sent it. */
+export const MESSAGE: StreamEvent<'message', { message: MessageView; giveBack?: boolean }> = { name: 'message', payload: objectOf<{ message: MessageView; giveBack?: boolean }>({ message, giveBack: absentOr(booleanSchema) }) };
+
+export const REPLY: StreamEvent<'reply', { reply: ReplyView }> = { name: 'reply', payload: objectOf({ reply }) };
+
+/** The state History shows at its top, or null for none. */
+export const STATE: StreamEvent<'state', { state: StateView | null }> = { name: 'state', payload: objectOf({ state: nullOr(state) }) };
+
+/** An artifact added or changed, or one removed, which names only its path. */
+export type ArtifactChange = { artifact: ArtifactView; removed?: false } | { artifact: { path: string }; removed: true };
+
+const removedArtifact = objectOf<{ artifact: { path: string }; removed: true }>({ artifact: objectOf({ path: stringSchema }), removed: { parse: () => ({ value: true }) } });
+const changedArtifact = objectOf<{ artifact: ArtifactView; removed?: false }>({ artifact, removed: absentOr({ parse: (value) => (value === false ? { value } : { error: 'Expected false.' }) }) });
+
+export const ARTIFACT: StreamEvent<'artifact', ArtifactChange> = {
+  name: 'artifact',
+  payload: { parse: (value): Result<ArtifactChange> => ((value as { removed?: unknown } | null)?.removed === true ? removedArtifact.parse(value) : changedArtifact.parse(value)) },
+};
+
+/** A work item's unread count, while it is its current session's. */
+export const UNREAD: StreamEvent<'unread', { workItemId: number; count: number }> = { name: 'unread', payload: objectOf({ workItemId: numberSchema, count: numberSchema }) };
+
+export const QUESTIONS: StreamEvent<'questions', { questions: QuestionsView }> = { name: 'questions', payload: objectOf({ questions }) };
+
+/** The view's settings changed in settings.json. */
+export const SETTINGS: StreamEvent<'settings', { settings?: PageSettings }> = { name: 'settings', payload: objectOf<{ settings?: PageSettings }>({ settings: absentOr(settings) }) };
+
+/** A needs-you message for the page that raises alerts (`alerts.surface`, PRD R65). */
+export interface NeedsItem {
+  workItemId: number;
+  message: string;
+}
+
+/** The work items that started needing the operator, for the page that raises alerts, and whether it plays the needs-you sound. */
+export const NEEDS: StreamEvent<'needs', { items: NeedsItem[]; sound?: boolean }> = {
+  name: 'needs',
+  payload: objectOf<{ items: NeedsItem[]; sound?: boolean }>({ items: arrayOf(objectOf<NeedsItem>({ workItemId: numberSchema, message: stringSchema })), sound: absentOr(booleanSchema) }),
+};
+
+/** A one-time notice, which the page shows as a toast. */
+export const NOTICE: StreamEvent<'notice', { notice: InfoNotice }> = { name: 'notice', payload: objectOf({ notice: objectOf<InfoNotice>({ id: stringSchema, text: stringSchema, at: numberSchema }) }) };
+
+/** settings.json changed on disk. */
+export const CONFIG: StreamEvent<'config', Record<string, never>> = { name: 'config', payload: objectOf({}) };
+
+/** Another device ticked a changed file viewed at its content hash, or cleared its tick, in a Changes scope (`''` for uncommitted). */
+export interface Viewed {
+  workItemId: number;
+  path: string;
+  hash: string;
+  viewed: boolean;
+  scope?: string;
+}
+
+export const VIEWED: StreamEvent<'viewed', Viewed> = {
+  name: 'viewed',
+  payload: objectOf<Viewed>({ workItemId: numberSchema, path: stringSchema, hash: stringSchema, viewed: booleanSchema, scope: absentOr(stringSchema) }),
+};
+
+/** A work item's tabs changed; `opId` goes to the page whose request changed them. */
+export const TABS: StreamEvent<'tabs', { workItemId: number; tabs: PageTabs; opId?: string }> = { name: 'tabs', payload: objectOf<{ workItemId: number; tabs: PageTabs; opId?: string }>({ workItemId: numberSchema, tabs, opId: absentOr(stringSchema) }) };
+
+/** The hub's keep-alive, which the page's watchdog sees. */
+export const TICK: StreamEvent<'tick', Record<string, never>> = { name: 'tick', payload: objectOf({}) };
+
+/** Every event of the page's stream. */
+export const PAGE_EVENTS = [HELLO, LIST, SCOPE, CONVERSATIONS, SESSION, MESSAGE, REPLY, STATE, ARTIFACT, UNREAD, QUESTIONS, SETTINGS, NEEDS, NOTICE, CONFIG, VIEWED, TABS, TICK] as const;
+
+/** An event of the page's stream, as the page reads it. */
+export type PageEvent = Decoded<(typeof PAGE_EVENTS)[number]>;
+
+/** Decodes a frame of the page's stream: the event, why it does not parse, or null for an event the page does not know. */
+export function decodePageEvent(name: string, data: string): Result<PageEvent> | null {
+  return decodeEvent(PAGE_EVENTS, name, data);
+}

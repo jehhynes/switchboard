@@ -23,6 +23,7 @@ import { NOW, item, session, snapshot } from './views.js';
 import { openPageFile } from '../src/localFiles.js';
 import { dir, stored, pageOn, FakeHeld, settled, setupSend } from './conversationFixtures.js';
 import { busyWith } from './helpers.js';
+import { decodePageEvent, SETTINGS } from '@switchboard/protocol/events';
 
 describe('ConversationService send', { timeout: 20_000 }, () => {
 
@@ -196,9 +197,27 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     // A page of an earlier build, still open across the upgrade, reads the same reply from the fields it knows.
     expect(mine.frames.filter((frame) => frame.type === 'reply').at(-1)).toMatchObject({ reply: { speak: 'Done.', tone: null, spoken: { state: 'none', atMs: null, saidChars: null } } });
     // An event goes to the one window named.
-    service.notify(mine.key, 'settings', { settings: { briefReplies: true } });
+    service.notify(mine.key, SETTINGS, { settings: { briefReplies: true } });
     expect(mine.frames.at(-1)).toMatchObject({ type: 'settings' });
     expect(theirs.frames.some((frame) => frame.type === 'settings') || theirs.frames.some((frame) => JSON.stringify(frame).includes('Done.'))).toBe(false);
+  });
+
+  it("emits each event in the form the page stream's declarations decode", async () => {
+    const { service, store, body, scopes, view } = setupSend();
+    const key = pageOn(scopes, view.view, 2);
+    const frames: Array<{ name: string; data: string }> = [];
+
+    service.open(key, (frame) => frames.push({ name: /^event: (.*)$/m.exec(frame)![1]!, data: /^data: (.*)$/m.exec(frame)![1]! }));
+    service.send(body(key));
+    await settled(() => expect(store.message('m-1')?.delivery).toBe('sent'));
+    writeFileSync(join(dir, 'projects', projectSlug('D:/w12'), 'n2.jsonl'), `${JSON.stringify({ type: 'assistant', uuid: 'a1', timestamp: new Date(NOW).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] } })}\n`);
+    await service.poll();
+    service.notify(key, SETTINGS, { settings: { briefReplies: true } });
+
+    const decoded = frames.map((frame) => decodePageEvent(frame.name, frame.data));
+
+    expect(decoded.filter((one) => one === null || 'error' in one)).toEqual([]);
+    expect(frames.map((frame) => frame.name)).toEqual(expect.arrayContaining(['hello', 'message', 'reply', 'settings']));
   });
 
   it('refuses a malformed command, another window, a forged session, a stale scope, an empty or long text, and a session that cannot take it', async () => {

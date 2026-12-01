@@ -91,7 +91,7 @@ describe('the page in use', () => {
     expect(root.querySelector<HTMLElement>('.artifact-doc')!.scrollTop).toBe(40);
 
     // The same version is not fetched again on a redraw.
-    source.emit('unread', { unread: 0 });
+    source.emit('unread', { workItemId: 1, count: 0 });
     await flush();
     expect(posts.filter((post) => post.url.includes('/artifact/')).length).toBe(fetches + 1);
 

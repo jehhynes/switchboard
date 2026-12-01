@@ -1,8 +1,4 @@
-/** A needs-you message the hub sends the page that raises alerts (`alerts.surface`, architecture.md § Web page). */
-export interface NeedsItem {
-  workItemId: number;
-  message: string;
-}
+import type { NeedsItem } from '@switchboard/protocol/events';
 
 /** The two tones of the needs-you chime, in hertz and seconds. */
 const CHIME = [

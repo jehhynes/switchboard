@@ -36,9 +36,9 @@ export interface Stream {
 export interface ConnectionDeps {
   /** Opens the page's conversation stream. */
   open(): Stream;
-  /** The stream's event types the page reads; each event goes to `event`. */
+  /** The stream's event types the page reads; each event goes to `event`, which answers false for one it could not read. */
   events: readonly string[];
-  event(type: string, data: string): void;
+  event(type: string, data: string): boolean | void;
   fetch(url: string, init: RequestInit): Promise<{ ok: boolean; json(): Promise<unknown> }>;
   now(): number;
   setTimeout(run: () => void, ms: number): unknown;
@@ -176,11 +176,10 @@ export class Connection {
 
         this.lastEventAt = this.deps.now();
 
-        if (type !== 'tick') {
-          this.deps.event(type, String(event.data));
-        }
+        // A `hello` the page could not read gives it no state, so the stream is not live on it.
+        const read = type === 'tick' || this.deps.event(type, String(event.data)) !== false;
 
-        if (type === 'hello') {
+        if (type === 'hello' && read) {
           this.#live();
         }
       });

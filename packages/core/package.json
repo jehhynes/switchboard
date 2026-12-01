@@ -73,6 +73,11 @@
       "types": "./dist/schema.d.ts",
       "default": "./dist/schema.js"
     },
+    "./event": {
+      "source": "./src/event.ts",
+      "types": "./dist/event.d.ts",
+      "default": "./dist/event.js"
+    },
     "./route": {
       "source": "./src/route.ts",
       "types": "./dist/route.d.ts",
