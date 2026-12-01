@@ -101,18 +101,18 @@ describe('parseZohoConfig', () => {
     expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', scopeHistoryField: 'Queue', historyFields: ['Status'], contextFields: [] })).toMatchObject({
       config: { scopeHistoryField: 'Queue', historyFields: ['Queue', 'Status'], contextFields: [] },
     });
-    expect(parseZohoConfig({ ...REQUIRED, agentId: '1' })).toEqual({ error: 'sources.zoho.orgId must be set to the Desk organization ID, as a string.' });
-    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: 8000000000000000001 })).toEqual({ error: 'sources.zoho.agentId must be set to your Zoho agent ID, as a string.' });
-    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', credentialsPath: 'x' })).toEqual({ error: 'sources.zoho.credentialsPath is not a setting.' });
-    expect(parseZohoConfig({ orgId: '1', agentId: '1', escalationValue: 'x' }, 'desk')).toEqual({ error: 'sources.desk.escalationValue is now scopeValue.' });
+    expect(parseZohoConfig({ ...REQUIRED, agentId: '1' })).toEqual({ error: 'sources.zoho.orgId must be set to the Desk organization ID, as a string.', key: 'orgId' });
+    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: 8000000000000000001 })).toEqual({ error: 'sources.zoho.agentId must be set to your Zoho agent ID, as a string.', key: 'agentId' });
+    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', credentialsPath: 'x' })).toEqual({ error: 'sources.zoho.credentialsPath is not a setting.', key: 'credentialsPath' });
+    expect(parseZohoConfig({ orgId: '1', agentId: '1', escalationValue: 'x' }, 'desk')).toEqual({ error: 'sources.desk.escalationValue is now scopeValue.', key: 'escalationValue' });
     for (const key of ['tokenCommand', 'scopeField', 'scopeValue'] as const) {
-      expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', [key]: undefined })).toEqual({ error: `sources.zoho.${key} must be a non-empty string.` });
+      expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', [key]: undefined })).toEqual({ error: `sources.zoho.${key} must be a non-empty string.`, key });
     }
-    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', tokenCommand: '' })).toEqual({ error: 'sources.zoho.tokenCommand must be a non-empty string.' });
-    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', scopeHistoryField: 1 })).toEqual({ error: 'sources.zoho.scopeHistoryField must be a string.' });
-    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', automationAgentIds: [1] })).toEqual({ error: 'sources.zoho.automationAgentIds must list agent IDs as strings.' });
-    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', poolTeams: [''] })).toEqual({ error: 'sources.zoho.poolTeams must list names as non-empty strings.' });
-    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', contextFields: 'cf_queue' })).toEqual({ error: 'sources.zoho.contextFields must list names as non-empty strings.' });
-    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', maxPages: 0 })).toEqual({ error: 'sources.zoho.maxPages must be a whole number of at least 1.' });
+    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', tokenCommand: '' })).toEqual({ error: 'sources.zoho.tokenCommand must be a non-empty string.', key: 'tokenCommand' });
+    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', scopeHistoryField: 1 })).toEqual({ error: 'sources.zoho.scopeHistoryField must be a string.', key: 'scopeHistoryField' });
+    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', automationAgentIds: [1] })).toEqual({ error: 'sources.zoho.automationAgentIds must list agent IDs as strings.', key: 'automationAgentIds' });
+    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', poolTeams: [''] })).toEqual({ error: 'sources.zoho.poolTeams must list names as non-empty strings.', key: 'poolTeams' });
+    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', contextFields: 'cf_queue' })).toEqual({ error: 'sources.zoho.contextFields must list names as non-empty strings.', key: 'contextFields' });
+    expect(parseZohoConfig({ ...REQUIRED, orgId: '1', agentId: '1', maxPages: 0 })).toEqual({ error: 'sources.zoho.maxPages must be a whole number of at least 1.', key: 'maxPages' });
   });
 });

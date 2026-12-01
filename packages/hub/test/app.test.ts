@@ -399,8 +399,8 @@ describe('createHubApp', () => {
     // One line for the settings no longer used, so a start says it once; others keep their own line.
     expect(logs.filter((line) => line.startsWith('settings: '))).toEqual(['settings: settings.json has settings no longer used: dock.openVSCode, dock.openTerminal, dock.openIn, web.chromePane. Remove them.', `settings: settings.json: ${warnings[4]}`]);
     expect((app.runtime.snapshot() as { errors: { settings: string | null } }).errors.settings).toBeNull();
-    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: retired })).toEqual({ status: 200, body: { errors: [], warnings } });
-    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { sessions: { installHooks: false } } })).toEqual({ status: 200, body: { errors: [], warnings: [] } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: retired })).toEqual({ status: 200, body: { errors: [], warnings, issues: [] } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { sessions: { installHooks: false } } })).toEqual({ status: 200, body: { errors: [], warnings: [], issues: [] } });
   });
 
   it('has no route for VS Code windows or the dock, which no longer connect: no claim, open, window command, background session, Open in Switchboard, window History, Expand replies, action, source toggle or poll', async () => {
@@ -531,6 +531,29 @@ describe('createHubApp', () => {
     expect(configs()).toBe(1);
   });
 
+  it('gives each source error with the settings path it names: a GitHub or Zoho key, a claimed board and a setup prompt', async () => {
+    writeSettings({ sessions: { installHooks: false }, sources: { github: { repoRoot: 'D:/git/app' }, zoho: { repoRoot: 'D:/support' } } });
+    const app = await start();
+    expect(await toggleSource(app, { name: 'github', kind: 'github', enabled: true })).toEqual({ status: 200, body: { done: true } });
+    expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
+    const check = async (settings: unknown) => (await routeOf(app, '/v1/conversation/page-settings-check')({ settings })).body as { errors: string[]; issues: unknown[] };
+    const board = { repo: 'acme/app', logins: ['ada'], project: { owner: 'acme', number: 1 } };
+
+    const keys = await check({ sources: { github: { repo: 'acme/app', logins: ['ada'], project: { owner: 'acme' }, labels: { 'acme/tools': 'Tools' } }, zoho: { orgId: '1' } } });
+    expect(keys.issues).toEqual([
+      { path: 'sources.github.labels.acme/tools', message: 'sources.github.labels.acme/tools must be lowercase letters, digits and hyphens.' },
+      { path: 'sources.zoho.agentId', message: 'sources.zoho.agentId must be set to your Zoho agent ID, as a string.' },
+    ]);
+    expect(keys.errors).toEqual(keys.issues.map((issue) => (issue as { message: string }).message));
+
+    const shared = await check({ sources: { github: { ...board, setupPrompt: '{{nope}}' }, second: { kind: 'github', ...board } } });
+    expect(shared.issues).toEqual([
+      { path: 'sources.second.project', message: 'sources.second.project: sources.github already reads project acme/1.' },
+      { path: 'sources.github.setupPrompt', message: 'sources.github.setupPrompt: Unknown template variable: nope.' },
+    ]);
+    expect(shared.errors).toEqual(shared.issues.map((issue) => (issue as { message: string }).message));
+  });
+
   it('checks an enabled source\'s own keys only while it is on, and refuses an enabled key in settings.json', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support' } } });
     const app = await start();
@@ -558,7 +581,10 @@ describe('createHubApp', () => {
 
     expect(read.sourceKinds).toEqual(['github', 'zoho', 'forum']);
     expect(read.sourceLabels['forum']).toBe('Forum forum');
-    expect(read.sourceFields).toEqual({ forum: [{ key: 'userId', label: 'User ID', type: 'text' }] });
+    // GitHub's and Zoho's declarations are the ones the page's tests and its browser checks draw.
+    const declared = JSON.parse(readFileSync(join(import.meta.dirname, '../../web/test/fixtures/sourceFields.json'), 'utf8')) as Record<string, unknown>;
+    expect(read.sourceFields).toEqual({ ...declared, forum: [{ key: 'userId', label: 'User ID', type: 'text' }] });
+    expect(Object.keys(declared)).toEqual(['github', 'zoho']);
     expect((app.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'forum', kind: 'forum', label: 'Forum forum', icon: { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' }, enabled: false }]);
     const frames: string[] = [];
     app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));
@@ -573,6 +599,8 @@ describe('createHubApp', () => {
 
     expect(await check({ plugins: ['~/plugins/forum.mjs', '~/plugins/desk.mjs'], sources: { forum: { userId: '1' }, desk: {} } })).toEqual([]);
     expect(await check({ plugins: ['~/plugins/forum.mjs', '~/plugins/desk.mjs'], sources: { forum: {} } })).toEqual(['sources.forum.userId must be set.']);
+    // A plugin that answers with a message alone names no path, so the page places it by its text.
+    expect((await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { plugins: ['~/plugins/forum.mjs'], sources: { forum: {} } } })).body).toMatchObject({ issues: [] });
     expect(await check({ plugins: ['~/plugins/gone.mjs'], sources: { forum: {} } })).toEqual([
       expect.stringMatching(/^plugins: ~\/plugins\/gone\.mjs: it could not be loaded: /),
       expect.stringMatching(/^sources\.forum: Switchboard has no source kind forum\. plugins: ~\/plugins\/gone\.mjs: /),

@@ -149,11 +149,19 @@ describe('checkSettings', () => {
 });
 
 describe('sourceOptionsError', () => {
-  it('uses each source’s own check', () => {
+  it('uses each source’s own check, with the path of the key it names', () => {
     expect(sourceOptionsError('github', 'github', GITHUB)).toBeNull();
-    expect(sourceOptionsError('zoho', 'zoho', { orgId: '1' })).toBe('sources.zoho.agentId must be set to your Zoho agent ID, as a string.');
+    expect(sourceOptionsError('zoho', 'zoho', { orgId: '1' })).toEqual({ message: 'sources.zoho.agentId must be set to your Zoho agent ID, as a string.', path: 'sources.zoho.agentId' });
+    expect(sourceOptionsError('tools', 'github', { ...GITHUB, project: {} })).toEqual({ message: 'sources.tools.project must give owner and number.', path: 'sources.tools.project' });
     expect(sourceOptionsError('forum', 'forum', { userId: '7' }, FORUM_PLUGINS)).toBeNull();
-    expect(sourceOptionsError('forum', 'forum', { userId: '7' })).toBe('sources.forum: Switchboard has no source kind forum.');
+    expect(sourceOptionsError('forum', 'forum', {}, FORUM_PLUGINS)).toEqual({ message: 'sources.forum.userId must be set.', path: null });
+    expect(sourceOptionsError('forum', 'forum', { userId: '7' })).toEqual({ message: 'sources.forum: Switchboard has no source kind forum.', path: 'sources.forum' });
+  });
+
+  it("refuses a plugin's answer that is neither text nor a key and message", () => {
+    const odd = pluginSet([['D:/plugins/forum.js', { plugin: { ...FORUM, optionsError: () => ({ key: 7 }) as never } }]]);
+
+    expect(sourceOptionsError('forum', 'forum', {}, odd)).toEqual({ message: "sources.forum: the forum plugin's optionsError must give text or {key, message}.", path: 'sources.forum' });
   });
 });
 

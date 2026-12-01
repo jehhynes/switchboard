@@ -116,7 +116,10 @@ describe('sourcePlugin', () => {
     expect(pluginError({ kind: 'forum', label: 'Forum', optionsError: () => null, describe: {}, create: () => null })).toBe('its describe must be a function.');
     const withFields = (fields: unknown) => pluginError({ kind: 'forum', label: 'Forum', fields, optionsError: () => null, create: () => null });
     expect(withFields([{ key: 'userId', label: 'User ID', type: 'text', help: 'h', placeholder: '1', advanced: true }])).toBeNull();
-    for (const fields of [{}, [{ key: 7, label: 'User', type: 'text' }], [{ key: 'a', label: 'A', type: 'date' }], [{ key: 'a', label: 'A', type: 'text', placeholder: 500 }], [{ key: 'a', label: 'A', type: 'text', advanced: 'yes' }], [null]]) {
+    // The declaration GitHub and Zoho use: a default of the field's type, a hint, and a map only settings.json sets.
+    expect(withFields([{ key: 'host', label: 'Host', type: 'text', default: 'example.com', hint: 'e.g. example.com' }, { key: 'pages', label: 'Pages', type: 'integer', default: 5 }, { key: 'closed', label: 'Closed', type: 'boolean', default: false }, { key: 'teams', label: 'Teams', type: 'list', default: ['Ada'] }, { key: 'labels', label: 'Labels', type: 'map' }])).toBeNull();
+    const mistyped = [{ type: 'text', default: 5 }, { type: 'integer', default: '5' }, { type: 'integer', default: 1.5 }, { type: 'boolean', default: 'true' }, { type: 'list', default: [1] }, { type: 'map', default: {} }, { type: 'text', hint: 3 }];
+    for (const fields of [{}, [{ key: 7, label: 'User', type: 'text' }], [{ key: 'a', label: 'A', type: 'date' }], [{ key: 'a', label: 'A', type: 'text', placeholder: 500 }], [{ key: 'a', label: 'A', type: 'text', advanced: 'yes' }], [null], ...mistyped.map((field) => [{ key: 'a', label: 'A', ...field }])]) {
       expect(withFields(fields)).toMatch(/^its fields must each have a key/);
     }
   });

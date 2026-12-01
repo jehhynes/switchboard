@@ -1,7 +1,7 @@
 // The web page's Settings (architecture.md § Web page, PRD R54): its state, fields and pages, ported from the retired dock's Settings window.
 import { playbookOptions, reportTools } from '@switchboard/core/reports';
 import { clone, parseConfig } from '@switchboard/core/settingsRoutes';
-import type { EditorConfig, Json, JsonObject } from '@switchboard/core/settingsRoutes';
+import type { EditorConfig, Json, JsonObject, PluginField } from '@switchboard/core/settingsRoutes';
 
 export { clone, parseConfig };
 export type { EditorConfig, Json, JsonObject };
@@ -150,6 +150,8 @@ export class EditorState {
   draftVersion: string | null = null;
   /** The last check's errors for the whole draft. */
   errors: string[] = [];
+  /** The settings path each of `errors` names, where the hub gave one. */
+  errorPaths: ReadonlyMap<string, string> = new Map();
   /** The last check's warnings, one for each retired setting the draft still holds. */
   warnings: string[] = [];
   /** A refused save's errors, or the check errors that stopped a save; shown in the bar until the next edit, discard or successful save. */
@@ -979,39 +981,25 @@ export function sourceTitle(state: EditorState, name: string): string {
   return kind === name ? sourceLabel(name, state.config) : `${name} (${sourceLabel(kind, state.config)})`;
 }
 
-type OptionField = { key: string; field: Omit<Field, 'path'>; advanced: boolean };
+/** A declared source setting as the editor's field; an older plugin's `placeholder` is both its default and what an empty field shows. */
+function declaredField(entry: PluginField, path: string): Field {
+  const field: Field = { path, label: entry.label, kind: entry.type, help: typeof entry.help === 'string' ? entry.help : '' };
+  const given = entry.default;
 
-const OPTION_FIELDS: Readonly<Record<string, readonly OptionField[]>> = {
-  github: [
-    { key: 'repo', field: { label: 'Repository', kind: 'text', help: '', hint: 'e.g. owner/name' }, advanced: false },
-    { key: 'logins', field: { label: 'Logins', kind: 'list', help: 'One per line. Your GitHub logins: comments and commits by them are yours, and with Require assignee on, an issue assigned to any of them is yours.' }, advanced: false },
-    { key: 'requireAssignee', field: { label: 'Require assignee', kind: 'boolean', help: 'An issue in an assigned status is yours only while one of your logins is assigned. When off, its status alone decides, whoever is assigned.', fallback: true }, advanced: false },
-    { key: 'waitForBlockers', field: { label: 'Wait for blockers', kind: 'boolean', help: "An issue's work starts only once the issues blocking it close. Leave it off to start stacked work from a blocker's branch.", fallback: false }, advanced: false },
-    { key: 'includeClosed', field: { label: 'Include closed issues', kind: 'boolean', help: 'A closed issue in an assigned status is still yours, for a team that closes issues before they merge.', fallback: false }, advanced: false },
-    { key: 'project.owner', field: { label: 'Project owner', kind: 'text', help: '' }, advanced: false },
-    { key: 'project.number', field: { label: 'Project number', kind: 'integer', help: '' }, advanced: false },
-    { key: 'project.statusField', field: { label: 'Status field', kind: 'text', help: '', placeholder: 'Status' }, advanced: false },
-    { key: 'assignedStatuses', field: { label: 'Assigned statuses', kind: 'list', help: 'One per line. An issue in one of these project statuses is yours. Empty, an issue in any status, or none, is yours.' }, advanced: false },
-    { key: 'rolesFile', field: { label: 'Roles file', kind: 'text', help: 'A JSON file of {"login": {"roles": ["tester"]}}. Triage shows each comment author\'s roles. Starts with ~ or is absolute.' }, advanced: true },
-    { key: 'branchPattern', field: { label: 'Branch pattern', kind: 'text', help: 'A regular expression whose first group is the issue number a worktree branch names.', placeholder: '^(\\d+)-' }, advanced: true },
-    { key: 'ghPath', field: { label: 'gh path', kind: 'text', help: '', placeholder: 'gh' }, advanced: true },
-    { key: 'maxPages', field: { label: 'Page limit', kind: 'integer', help: 'A poll that needs more pages of 100 issues fails.', placeholder: '5' }, advanced: true },
-  ],
-  zoho: [
-    { key: 'orgId', field: { label: 'Organization ID', kind: 'text', help: '' }, advanced: false },
-    { key: 'agentId', field: { label: 'Agent ID', kind: 'text', help: 'Your Zoho agent ID.' }, advanced: false },
-    { key: 'tokenCommand', field: { label: 'Token command', kind: 'text', help: 'Prints a Desk access token. Runs in Git Bash.' }, advanced: false },
-    { key: 'scopeField', field: { label: 'Scope field', kind: 'text', help: 'The custom field whose value puts an Open ticket in scope.' }, advanced: false },
-    { key: 'scopeValue', field: { label: 'Scope value', kind: 'text', help: 'The value that puts a ticket in scope.' }, advanced: false },
-    { key: 'poolTeams', field: { label: 'Pool teams', kind: 'list', help: 'One per line. A ticket held by a member of one of these teams stays in the pool.' }, advanced: false },
-    { key: 'scopeHistoryField', field: { label: 'Scope history field', kind: 'text', help: 'The scope field’s name in ticket history. Empty, only a change to Open counts.' }, advanced: true },
-    { key: 'automationAgentIds', field: { label: 'Automation agent IDs', kind: 'list', help: 'One per line. Agents whose hold on a ticket is not a claim.' }, advanced: true },
-    { key: 'contextFields', field: { label: 'Context fields', kind: 'list', help: 'One per line. Custom fields triage sees. Empty, the scope field.' }, advanced: true },
-    { key: 'historyFields', field: { label: 'History fields', kind: 'list', help: 'One per line. History fields whose changes triage sees.', listDefault: ['Status', 'Case Owner', 'Team'] }, advanced: true },
-    { key: 'apiBase', field: { label: 'API base', kind: 'text', help: '', placeholder: 'https://desk.zoho.com/api/v1' }, advanced: true },
-    { key: 'maxPages', field: { label: 'Page limit', kind: 'integer', help: 'A poll that needs more pages fails.', placeholder: '20' }, advanced: true },
-  ],
-};
+  if (entry.type === 'boolean') {
+    return { ...field, fallback: typeof given === 'boolean' ? given : entry.placeholder === 'true' };
+  }
+
+  const shown = typeof given === 'string' || typeof given === 'number' ? String(given) : entry.placeholder;
+  const hint = entry.hint ?? entry.placeholder;
+
+  return {
+    ...field,
+    ...(Array.isArray(given) ? { listDefault: given.filter((line): line is string => typeof line === 'string') } : {}),
+    ...(typeof shown === 'string' ? { placeholder: shown } : {}),
+    ...(typeof hint === 'string' ? { hint } : {}),
+  };
+}
 
 export function sourceFields(state: EditorState, name: string): Section[] {
   const path = `sources.${name}`;
@@ -1044,8 +1032,7 @@ export function sourceFields(state: EditorState, name: string): Section[] {
   }
 
   const kind = sourceKind(value, name);
-  const declared: OptionField[] = (state.config.sourceFields?.[kind] ?? []).map((entry) => ({ key: entry.key, field: { label: entry.label, kind: entry.type, help: typeof entry.help === 'string' ? entry.help : '', ...(entry.type === 'boolean' ? { fallback: entry.placeholder === 'true' } : typeof entry.placeholder === 'string' ? { placeholder: entry.placeholder, hint: entry.placeholder } : {}) }, advanced: entry.advanced === true }));
-  const options = (OPTION_FIELDS[kind] ?? declared).map((entry) => ({ field: { ...entry.field, path: `${path}.${entry.key}` } as Field, advanced: entry.advanced }));
+  const options = (state.config.sourceFields?.[kind] ?? []).map((entry) => ({ field: declaredField(entry, `${path}.${entry.key}`), advanced: entry.advanced === true }));
   const plain = options.filter((entry) => !entry.advanced).map((entry) => entry.field);
   // The kind is rarely changed once the source works, so it waits under Advanced with the plugin's own rare fields.
   const advanced = [...common.filter((field) => field.path.endsWith('.kind')), ...options.filter((entry) => entry.advanced).map((entry) => entry.field)];
@@ -1131,6 +1118,16 @@ export function settingsPaths(state: EditorState): Array<{ path: string; page: s
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/**
+ * The field that shows an error: the one at the path the hub gave, or the first under it, as a source's own path names its first field;
+ * none for a key no field edits, such as GitHub's labels. Without a path from the hub, the field whose path the error's text names.
+ */
+export function errorField(state: EditorState, error: string, paths: readonly string[]): string | null {
+  const path = state.errorPaths.get(error);
+
+  return path === undefined ? fieldOfError(error, paths) : (paths.find((entry) => entry === path || entry.startsWith(`${path}.`)) ?? null);
+}
+
 /** The field an error names, by the longest path it contains. Under `sources` and `schedules`, a parent path such as `sources.github` names its first field. */
 export function fieldOfError(error: string, paths: readonly string[]): string | null {
   // The path stands alone: not part of a longer path, though a sentence's final period may follow it.
@@ -1166,7 +1163,7 @@ export function errorPages(state: EditorState): Map<string, string | null> {
   const offered = new Set(settingsPages(state));
 
   for (const error of state.settingsErrors) {
-    const path = fieldOfError(error, paths);
+    const path = errorField(state, error, paths);
 
     // An error that names no field, such as the voice section holding no object, shows on its section's page.
     const page = path !== null ? (entries.find((entry) => entry.path === path)?.page ?? null) : sectionPage(error);
@@ -1656,7 +1653,7 @@ export function settingsPage(state: EditorState, title: string, sections: readon
     .filter((error) => {
       const on = pages.get(error) ?? null;
 
-      return on === null || (on === state.page && fieldOfError(error, paths) === null);
+      return on === null || (on === state.page && errorField(state, error, paths) === null);
     })
     .map((error) => `${error} Fix it in settings.json: ${settings.path}`);
   const views = sections.map((section) => ({
@@ -1664,7 +1661,7 @@ export function settingsPage(state: EditorState, title: string, sections: readon
     advanced: section.advanced === true,
     summary: section.summary ?? section.fields.map((field) => field.label).join(', '),
     ...(section.block === undefined ? {} : { block: section.block }),
-    fields: section.fields.map((field) => fieldView(field, getAt(value, field.path), errors.filter((error) => fieldOfError(error, paths) === field.path))),
+    fields: section.fields.map((field) => fieldView(field, getAt(value, field.path), errors.filter((error) => errorField(state, error, paths) === field.path))),
   }));
 
   return { title, lede, buttons, notes, errors: loose, message: null, sections: views };

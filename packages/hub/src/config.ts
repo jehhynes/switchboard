@@ -12,7 +12,7 @@ import {
   templateError,
   TRIAGE_VARIABLES,
 } from '@switchboard/core';
-import type { Playbook, PlaybookError, Provider, Result, Settings, SourceIdentity, SourceSettings } from '@switchboard/core';
+import type { Playbook, PlaybookError, Provider, Result, SettingsIssue, Settings, SourceIdentity, SourceSettings } from '@switchboard/core';
 import { pluginSet } from './plugins.js';
 import type { PluginSet } from './plugins.js';
 
@@ -32,11 +32,28 @@ export function settingsPath(configDir: string): string {
   return join(configDir, 'settings.json');
 }
 
+/** An error and the settings path it names, or null for an error the hub cannot place, such as a plugin's message alone. */
+export interface CheckError {
+  message: string;
+  path: string | null;
+}
+
 /** Why a source's own keys are invalid, or null. */
-export function sourceOptionsError(name: string, kind: string, options: Record<string, unknown>, plugins: PluginSet = pluginSet()): string | null {
+export function sourceOptionsError(name: string, kind: string, options: Record<string, unknown>, plugins: PluginSet = pluginSet()): CheckError | null {
   const plugin = plugins.get(kind);
 
-  return plugin === undefined ? `sources.${name}: ${noKind(kind, plugins)}` : plugin.optionsError(options, name);
+  if (plugin === undefined) {
+    return { message: `sources.${name}: ${noKind(kind, plugins)}`, path: `sources.${name}` };
+  }
+
+  const error = plugin.optionsError(options, name);
+
+  if (error === null || typeof error === 'string') {
+    return error === null ? null : { message: error, path: null };
+  }
+
+  // A plugin module is outside code, so its answer is read as far as it holds text.
+  return typeof error.message === 'string' && typeof error.key === 'string' ? { message: error.message, path: `sources.${name}.${error.key}` } : { message: `sources.${name}: the ${kind} plugin's optionsError must give text or {key, message}.`, path: `sources.${name}` };
 }
 
 const NO_IDENTITY: SourceIdentity = { home: null, labels: [], claims: [] };
@@ -96,8 +113,9 @@ function parseIdentity(value: unknown): { value: SourceIdentity } | null {
  * including a source that is off, because an issue would then belong to both. Also gives the settings with each source's identity, which shared
  * code reads in place of the kind's own keys: the one description checked, so a plugin's later answer cannot differ from it.
  */
-export function checkSources(settings: Settings, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): { errors: string[]; settings: Settings } {
-  const errors: string[] = [];
+export function checkSources(settings: Settings, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): { errors: CheckError[]; settings: Settings } {
+  const errors: CheckError[] = [];
+  const add = (path: string, message: string): number => errors.push({ message, path });
   const sources: Record<string, SourceSettings> = {};
   const claims = new Map<string, string>();
   const labels = new Map<string, string>();
@@ -107,13 +125,13 @@ export function checkSources(settings: Settings, recorded: Readonly<Record<strin
     const path = `sources.${name}`;
 
     if (source.kind !== name && plugins.get(name) !== undefined) {
-      errors.push(`${path}: ${name} is a source kind, so a source of kind ${source.kind} needs another name.`);
+      add(path, `${path}: ${name} is a source kind, so a source of kind ${source.kind} needs another name.`);
     }
 
     const described = identityOf(source, plugins);
 
     if ('error' in described) {
-      errors.push(`${path}: ${described.error}`);
+      add(path, `${path}: ${described.error}`);
       continue;
     }
 
@@ -123,14 +141,14 @@ export function checkSources(settings: Settings, recorded: Readonly<Record<strin
 
     // Bare keys mean the home repository, so it cannot change under stored tickets (PRD R44).
     if (recorded[name] !== undefined && home !== null && home.repository !== recorded[name]) {
-      errors.push(`${path}.${home.setting} cannot change from ${recorded[name]} while the source has tickets; add another source for ${home.repository}.`);
+      add(`${path}.${home.setting}`, `${path}.${home.setting} cannot change from ${recorded[name]} while the source has tickets; add another source for ${home.repository}.`);
     }
 
     for (const { repository, label, setting } of identity.labels) {
       if (names.has(label)) {
-        errors.push(`${path}.${setting}: ${label} names a source.`);
+        add(`${path}.${setting}`, `${path}.${setting}: ${label} names a source.`);
       } else if (labels.has(label) && labels.get(label) !== repository) {
-        errors.push(`${path}.${setting}: ${label} already labels ${labels.get(label)}.`);
+        add(`${path}.${setting}`, `${path}.${setting}: ${label} already labels ${labels.get(label)}.`);
       } else {
         labels.set(label, repository);
       }
@@ -142,7 +160,7 @@ export function checkSources(settings: Settings, recorded: Readonly<Record<strin
       if (other === undefined) {
         claims.set(claim.name, name);
       } else {
-        errors.push(`${path}.${claim.setting}: sources.${other} already reads ${claim.name}.`);
+        add(`${path}.${claim.setting}`, `${path}.${claim.setting}: sources.${other} already reads ${claim.name}.`);
       }
     }
   }
@@ -181,25 +199,37 @@ function writeAtomic(path: string, text: string): void {
 
 const changed = (file: string) => `${file} changed on disk after the editor read it. Discard your changes and open Settings again to load it.`;
 
+/** The messages of {@link checkErrors}. */
+export function checkSettings(value: unknown, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): string[] {
+  return checkErrors(value, enabled, recorded, plugins).map((error) => error.message);
+}
+
+/** The errors of {@link checkErrors} that name a settings path, as the Settings editor places them on fields. */
+export function settingsIssues(errors: readonly CheckError[]): SettingsIssue[] {
+  return errors.flatMap((error) => (error.path === null ? [] : [{ path: error.path, message: error.message }]));
+}
+
 /**
  * Every error the hub would report for these settings: the file's own, which reject it whole (PRD R42), then the keys of each source
  * in `enabled`, which disable that source, unknown variables in `setupPrompt`, and each playbook's, as `playbooks.<name>: <error>`,
- * which leave that playbook out. Unknown template variables are included because the hub finds them only when rendering fails.
+ * which leave that playbook out. Unknown template variables are included because the hub finds them only when rendering fails. Only the
+ * sources' errors name their path so far; the others' messages do.
  */
-export function checkSettings(value: unknown, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): string[] {
+export function checkErrors(value: unknown, enabled: ReadonlySet<string>, recorded: Readonly<Record<string, string>> = {}, plugins: PluginSet = pluginSet()): CheckError[] {
   const parsed = parseSettings(JSON.stringify(value));
+  const unplaced = (message: string): CheckError => ({ message, path: null });
 
   if ('errors' in parsed) {
-    return parsed.errors;
+    return parsed.errors.map(unplaced);
   }
 
-  const errors = [...plugins.errors, ...checkSources(parsed.settings, recorded, plugins).errors];
+  const errors = [...plugins.errors.map(unplaced), ...checkSources(parsed.settings, recorded, plugins).errors];
 
   for (const [name, source] of Object.entries(parsed.settings.sources)) {
     const setupError = templateError(source.setupPrompt);
 
     if (setupError !== null) {
-      errors.push(`sources.${name}.setupPrompt: ${setupError}`);
+      errors.push({ message: `sources.${name}.setupPrompt: ${setupError}`, path: `sources.${name}.setupPrompt` });
     }
 
     const error = enabled.has(name) && name !== ADHOC_SOURCE ? sourceOptionsError(name, source.kind, source.options, plugins) : null;
@@ -212,7 +242,7 @@ export function checkSettings(value: unknown, enabled: ReadonlySet<string>, reco
   const playbooks = (value as { playbooks?: Record<string, unknown> }).playbooks ?? {};
 
   for (const [name, entry] of Object.entries(playbooks)) {
-    errors.push(...playbookErrors(name, entry, parsed.settings.sessions.provider).map((error) => `playbooks.${name}: ${error}`));
+    errors.push(...playbookErrors(name, entry, parsed.settings.sessions.provider).map((error) => unplaced(`playbooks.${name}: ${error}`)));
   }
 
   const loaded = parsePlaybooks(playbooks, parsed.settings.sessions.provider).playbooks;
@@ -222,9 +252,9 @@ export function checkSettings(value: unknown, enabled: ReadonlySet<string>, reco
     const playbook = loaded.get(schedule.playbook);
 
     if (playbook?.kind !== 'task') {
-      errors.push(`schedules.${name}.playbook names no task playbook: ${schedule.playbook}.`);
+      errors.push(unplaced(`schedules.${name}.playbook names no task playbook: ${schedule.playbook}.`));
     } else if (playbook.requiresWorktree) {
-      errors.push(`schedules.${name}.playbook names ${schedule.playbook}, which needs a worktree that a schedule cannot set up.`);
+      errors.push(unplaced(`schedules.${name}.playbook names ${schedule.playbook}, which needs a worktree that a schedule cannot set up.`));
     }
   }
 
@@ -374,7 +404,7 @@ export function loadConfig(
   }
 
   const sources = checkSources(parsed.settings, recorded, plugins);
-  const rejected = [...plugins.errors, ...sources.errors];
+  const rejected = [...plugins.errors, ...sources.errors.map((error) => error.message)];
 
   if (rejected.length > 0) {
     return { ...previous, settingsError: rejected.join(' '), settingsWarnings: [] };

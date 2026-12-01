@@ -1,0 +1,179 @@
+{
+  "github": [
+    {
+      "key": "repo",
+      "label": "Repository",
+      "type": "text",
+      "hint": "e.g. owner/name"
+    },
+    {
+      "key": "labels",
+      "label": "Labels",
+      "type": "map"
+    },
+    {
+      "key": "logins",
+      "label": "Logins",
+      "type": "list",
+      "help": "One per line. Your GitHub logins: comments and commits by them are yours, and with Require assignee on, an issue assigned to any of them is yours."
+    },
+    {
+      "key": "requireAssignee",
+      "label": "Require assignee",
+      "type": "boolean",
+      "help": "An issue in an assigned status is yours only while one of your logins is assigned. When off, its status alone decides, whoever is assigned.",
+      "default": true
+    },
+    {
+      "key": "waitForBlockers",
+      "label": "Wait for blockers",
+      "type": "boolean",
+      "help": "An issue's work starts only once the issues blocking it close. Leave it off to start stacked work from a blocker's branch.",
+      "default": false
+    },
+    {
+      "key": "includeClosed",
+      "label": "Include closed issues",
+      "type": "boolean",
+      "help": "A closed issue in an assigned status is still yours, for a team that closes issues before they merge.",
+      "default": false
+    },
+    {
+      "key": "project.owner",
+      "label": "Project owner",
+      "type": "text"
+    },
+    {
+      "key": "project.number",
+      "label": "Project number",
+      "type": "integer"
+    },
+    {
+      "key": "project.statusField",
+      "label": "Status field",
+      "type": "text",
+      "default": "Status"
+    },
+    {
+      "key": "assignedStatuses",
+      "label": "Assigned statuses",
+      "type": "list",
+      "help": "One per line. An issue in one of these project statuses is yours. Empty, an issue in any status, or none, is yours."
+    },
+    {
+      "key": "rolesFile",
+      "label": "Roles file",
+      "type": "text",
+      "help": "A JSON file of {\"login\": {\"roles\": [\"tester\"]}}. Triage shows each comment author's roles. Starts with ~ or is absolute.",
+      "advanced": true
+    },
+    {
+      "key": "branchPattern",
+      "label": "Branch pattern",
+      "type": "text",
+      "help": "A regular expression whose first group is the issue number a worktree branch names.",
+      "default": "^(\\d+)-",
+      "advanced": true
+    },
+    {
+      "key": "ghPath",
+      "label": "gh path",
+      "type": "text",
+      "default": "gh",
+      "advanced": true
+    },
+    {
+      "key": "maxPages",
+      "label": "Page limit",
+      "type": "integer",
+      "help": "A poll that needs more pages of 100 issues fails.",
+      "default": 5,
+      "advanced": true
+    }
+  ],
+  "zoho": [
+    {
+      "key": "orgId",
+      "label": "Organization ID",
+      "type": "text"
+    },
+    {
+      "key": "agentId",
+      "label": "Agent ID",
+      "type": "text",
+      "help": "Your Zoho agent ID."
+    },
+    {
+      "key": "tokenCommand",
+      "label": "Token command",
+      "type": "text",
+      "help": "Prints a Desk access token. Runs in Git Bash."
+    },
+    {
+      "key": "scopeField",
+      "label": "Scope field",
+      "type": "text",
+      "help": "The custom field whose value puts an Open ticket in scope."
+    },
+    {
+      "key": "scopeValue",
+      "label": "Scope value",
+      "type": "text",
+      "help": "The value that puts a ticket in scope."
+    },
+    {
+      "key": "poolTeams",
+      "label": "Pool teams",
+      "type": "list",
+      "help": "One per line. A ticket held by a member of one of these teams stays in the pool."
+    },
+    {
+      "key": "scopeHistoryField",
+      "label": "Scope history field",
+      "type": "text",
+      "help": "The scope field’s name in ticket history. Empty, only a change to Open counts.",
+      "advanced": true
+    },
+    {
+      "key": "automationAgentIds",
+      "label": "Automation agent IDs",
+      "type": "list",
+      "help": "One per line. Agents whose hold on a ticket is not a claim.",
+      "advanced": true
+    },
+    {
+      "key": "contextFields",
+      "label": "Context fields",
+      "type": "list",
+      "help": "One per line. Custom fields triage sees. Empty, the scope field.",
+      "advanced": true
+    },
+    {
+      "key": "historyFields",
+      "label": "History fields",
+      "type": "list",
+      "help": "One per line. History fields whose changes triage sees.",
+      "default": [
+        "Status",
+        "Case Owner",
+        "Team"
+      ],
+      "advanced": true
+    },
+    {
+      "key": "apiBase",
+      "label": "API base",
+      "type": "text",
+      "default": "https://desk.zoho.com/api/v1",
+      "advanced": true
+    },
+    {
+      "key": "maxPages",
+      "label": "Page limit",
+      "type": "integer",
+      "help": "A poll that needs more pages fails.",
+      "default": 20,
+      "advanced": true
+    }
+  ]
+}

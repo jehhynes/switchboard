@@ -1,8 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CHECK_DELAY_MS, settings } from '../src/settings.js';
-import { bar, EditorState, errorPages, fieldOfError, getAt, parseConfig, readField, setAt, withCurrent, sourceFields, sourceTitle } from '../src/settingsModel.js';
+import { bar, EditorState, errorField, errorPages, fieldOfError, getAt, parseConfig, readField, setAt, settingsPage, withCurrent, sourceFields, sourceTitle } from '../src/settingsModel.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
+
+/** GitHub's and Zoho's settings as the hub sends them from their plugins' declarations; the hub's tests check it. */
+const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/sourceFields.json'), 'utf8')) as Record<string, unknown[]>;
 
 const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
   settings: { path: 'C:/home/.switchboard/settings.json', version: 'v1', value, error: null },
@@ -13,6 +18,7 @@ const config = (value: unknown, patch: Record<string, unknown> = {}) => ({
   templateVariables: ['ticket.title'],
   sourceKinds: ['github', 'zoho', 'forum'],
   sourceLabels: { github: 'GitHub', zoho: 'Zoho Desk', forum: 'Forum' },
+  sourceFields: SOURCE_FIELDS,
   inUse: {},
   enabled: {},
   configDir: 'C:/home/.switchboard',
@@ -33,6 +39,51 @@ describe('the Settings model (settingsModel.ts)', () => {
     // Advanced holds the rarely changed kind, then the plugin's advanced fields.
     expect(sections[2]!.fields.map(field => field.path)).toEqual(['sources.helpdesk.kind', 'sources.helpdesk.limit']);
     expect(sections[2]!.fields[1]).toMatchObject({ path: 'sources.helpdesk.limit', kind: 'integer', placeholder: '20' });
+  });
+
+  it("draws GitHub's and Zoho's fields from the declarations the hub sends, with no table of its own", () => {
+    const state = new EditorState(parseConfig(config({ sources: { github: {}, zoho: {} } })));
+    const github = sourceFields(state, 'github').flatMap(section => section.fields);
+    const zoho = sourceFields(state, 'zoho').flatMap(section => section.fields);
+    const field = (fields: typeof github, path: string) => fields.find(one => one.path === path);
+
+    // A hint stands in for the default; a declared default shows as Default: <value>, a checkbox's state or a list's lines.
+    expect(field(github, 'sources.github.repo')).toMatchObject({ kind: 'text', hint: 'e.g. owner/name' });
+    expect(field(github, 'sources.github.repo')!.placeholder).toBeUndefined();
+    expect(field(github, 'sources.github.maxPages')).toMatchObject({ kind: 'integer', placeholder: '5' });
+    expect(field(github, 'sources.github.maxPages')!.hint).toBeUndefined();
+    expect(field(github, 'sources.github.requireAssignee')!.fallback).toBe(true);
+    expect(field(github, 'sources.github.includeClosed')!.fallback).toBe(false);
+    expect(field(zoho, 'sources.zoho.historyFields')!.listDefault).toEqual(['Status', 'Case Owner', 'Team']);
+    // GitHub's labels are a map, which only settings.json sets.
+    expect(github.some(one => one.path.startsWith('sources.github.labels'))).toBe(false);
+
+    const bare = new EditorState(parseConfig(config({ sources: { github: {} } }, { sourceFields: {} })));
+
+    expect(sourceFields(bare, 'github').map(section => section.heading)).toEqual(['Work', 'Advanced']);
+  });
+
+  it('places an error at the path the hub gives or the first field under it, over the path its text names, and none for a key no field edits', () => {
+    const state = new EditorState(parseConfig(config({ sources: { github: {} } })));
+    const paths = sourceFields(state, 'github').flatMap(section => section.fields.map(field => field.path));
+    const at = (message: string, path: string) => {
+      state.errorPaths = new Map([[message, path]]);
+
+      return errorField(state, message, paths);
+    };
+
+    expect(at('sources.github.repo names no login.', 'sources.github.logins')).toBe('sources.github.logins');
+    expect(at('The board needs an owner.', 'sources.github.project')).toBe('sources.github.project.owner');
+    expect(at('The source is broken.', 'sources.github')).toBe('sources.github.repo');
+    expect(at('sources.github.labels.acme/app must be lowercase.', 'sources.github.labels.acme/app')).toBeNull();
+    // An error on no field shows in the page's list, with where settings.json is.
+    state.page = 'source:github';
+    state.errors = ['sources.github.labels.acme/app must be lowercase.'];
+    expect(settingsPage(state, 'GitHub', sourceFields(state, 'github'), [], []).errors).toEqual(['sources.github.labels.acme/app must be lowercase. Fix it in settings.json: C:/home/.switchboard/settings.json']);
+    expect(at('Nothing here.', 'sources.gone.repo')).toBeNull();
+    // Without a path from the hub, the text decides.
+    state.errorPaths = new Map();
+    expect(errorField(state, 'sources.github.maxPages must be a whole number.', paths)).toBe('sources.github.maxPages');
   });
 
   it('offers configurable Zoho scope and pool fields with no organization defaults', () => {
@@ -1027,6 +1078,17 @@ describe('Settings sources (architecture.md § Web page)', () => {
     await settle();
     expect(host.querySelector('.settings-nav-entry[data-key="sources"] .settings-dirty')).not.toBeNull();
     expect(host.querySelector('.settings-status')?.textContent).toBe('Unsaved changes');
+  });
+
+  it("shows a source error on the field at the path the check gives, though its text names another", async () => {
+    answers['page-settings-check'] = { status: 200, body: { errors: ['sources.github.repo has no such login.'], issues: [{ path: 'sources.github.logins', message: 'sources.github.repo has no such login.' }] } };
+    await open();
+
+    entry('GitHub').click();
+    await vi.advanceTimersByTimeAsync(CHECK_DELAY_MS);
+    expect(host.querySelector('[data-path="sources.github.logins"] .settings-field-error')?.textContent).toBe('sources.github.repo has no such login.');
+    expect(host.querySelector('[data-path="sources.github.repo"] .settings-field-error')).toBeNull();
+    expect(entry('GitHub').querySelector('.settings-errors')).not.toBeNull();
   });
 
   it('New source asks for a kind and a name, refuses an invalid or taken name on Create, and adds an entry of that kind', async () => {

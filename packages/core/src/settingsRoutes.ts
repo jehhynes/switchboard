@@ -15,11 +15,14 @@ export interface SettingsFile {
   error: string | null;
 }
 
+/** A source setting the editor draws, as plugin.ts's `SourceField` describes it. */
 export interface PluginField {
   key: string;
   label: string;
   type: 'text' | 'integer' | 'boolean' | 'list';
   help?: string;
+  default?: string | number | boolean | readonly string[];
+  hint?: string;
   placeholder?: string;
   advanced?: boolean;
 }
@@ -41,9 +44,17 @@ export interface EditorConfig {
   configDir: string;
 }
 
+/** A check error and the settings path it names, such as `sources.acme.repo`. */
+export interface SettingsIssue {
+  path: string;
+  message: string;
+}
+
+/** `issues` are the errors whose path the hub knows, each also in `errors`; an older hub sends none. */
 export interface SettingsCheck {
   errors: string[];
   warnings: string[];
+  issues: SettingsIssue[];
 }
 
 /** `version` is the written file's, so the editor's next save names it. */
@@ -81,6 +92,7 @@ export function parseConfig(body: Record<string, unknown>): EditorConfig {
     templateVariables: strings(body['templateVariables']),
     sourceKinds: strings(body['sourceKinds']),
     sourceLabels: record(body['sourceLabels'], (entry) => typeof entry === 'string' ? entry : ''),
+    // A field of a type the editor does not draw, such as a map, is left out.
     sourceFields: record(body['sourceFields'], (entry) => Array.isArray(entry) ? entry.filter((field): field is PluginField => isObject(field) && typeof field['key'] === 'string' && typeof field['label'] === 'string' && ['text', 'integer', 'boolean', 'list'].includes(String(field['type']))) : []),
     inUse: record(body['inUse'], (entry) => (typeof entry === 'number' ? entry : 0)),
     enabled: record(body['enabled'], (entry) => entry === true),
@@ -117,7 +129,13 @@ export const SETTINGS_CHECK: Route<{ settings: unknown }, SettingsCheck> = {
   path: `${PAGE_COMMAND_PATH}page-settings-check`,
   input: object('Expected {settings}.', (body) => ('settings' in body ? { settings: body['settings'] } : null)),
   response: object('Expected {errors, warnings}.', (body) =>
-    Array.isArray(body['errors']) ? { errors: body['errors'].map(String), warnings: Array.isArray(body['warnings']) ? body['warnings'].map(String) : [] } : null,
+    Array.isArray(body['errors'])
+      ? {
+          errors: body['errors'].map(String),
+          warnings: Array.isArray(body['warnings']) ? body['warnings'].map(String) : [],
+          issues: Array.isArray(body['issues']) ? body['issues'].filter((issue): issue is SettingsIssue => isObject(issue) && typeof issue['path'] === 'string' && typeof issue['message'] === 'string') : [],
+        }
+      : null,
   ),
   access: { localOnly: true },
   timeoutMs: SETTINGS_MS,

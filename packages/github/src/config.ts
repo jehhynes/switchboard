@@ -1,5 +1,5 @@
 import { isAbsolute } from 'node:path';
-import type { SourceIdentity } from '@switchboard/core';
+import type { SourceField, SourceIdentity } from '@switchboard/core';
 
 export interface GithubConfig {
   ghPath: string;
@@ -26,9 +26,29 @@ export interface GithubConfig {
 
 const REPO = /^[\w.-]+\/[\w.-]+$/;
 
-export type ConfigResult = { config: GithubConfig } | { error: string };
+/** The `key` is the setting an error names, under `sources.<name>`. */
+export type ConfigResult = { config: GithubConfig } | { error: string; key: string };
 
-const KEYS = ['ghPath', 'repo', 'labels', 'logins', 'requireAssignee', 'waitForBlockers', 'includeClosed', 'project', 'assignedStatuses', 'branchPattern', 'maxPages', 'rolesFile'];
+/** A GitHub source's settings, in the order the Settings editor shows them. */
+export const GITHUB_FIELDS: readonly SourceField[] = [
+  { key: 'repo', label: 'Repository', type: 'text', hint: 'e.g. owner/name' },
+  { key: 'labels', label: 'Labels', type: 'map' },
+  { key: 'logins', label: 'Logins', type: 'list', help: 'One per line. Your GitHub logins: comments and commits by them are yours, and with Require assignee on, an issue assigned to any of them is yours.' },
+  { key: 'requireAssignee', label: 'Require assignee', type: 'boolean', help: 'An issue in an assigned status is yours only while one of your logins is assigned. When off, its status alone decides, whoever is assigned.', default: true },
+  { key: 'waitForBlockers', label: 'Wait for blockers', type: 'boolean', help: "An issue's work starts only once the issues blocking it close. Leave it off to start stacked work from a blocker's branch.", default: false },
+  { key: 'includeClosed', label: 'Include closed issues', type: 'boolean', help: 'A closed issue in an assigned status is still yours, for a team that closes issues before they merge.', default: false },
+  { key: 'project.owner', label: 'Project owner', type: 'text' },
+  { key: 'project.number', label: 'Project number', type: 'integer' },
+  { key: 'project.statusField', label: 'Status field', type: 'text', default: 'Status' },
+  { key: 'assignedStatuses', label: 'Assigned statuses', type: 'list', help: 'One per line. An issue in one of these project statuses is yours. Empty, an issue in any status, or none, is yours.' },
+  { key: 'rolesFile', label: 'Roles file', type: 'text', help: 'A JSON file of {"login": {"roles": ["tester"]}}. Triage shows each comment author\'s roles. Starts with ~ or is absolute.', advanced: true },
+  { key: 'branchPattern', label: 'Branch pattern', type: 'text', help: 'A regular expression whose first group is the issue number a worktree branch names.', default: '^(\\d+)-', advanced: true },
+  { key: 'ghPath', label: 'gh path', type: 'text', default: 'gh', advanced: true },
+  { key: 'maxPages', label: 'Page limit', type: 'integer', help: 'A poll that needs more pages of 100 issues fails.', default: 5, advanced: true },
+];
+
+const KEYS = new Set(GITHUB_FIELDS.map((field) => field.key.split('.')[0]!));
+const DEFAULTS: Readonly<Record<string, unknown>> = Object.fromEntries(GITHUB_FIELDS.flatMap((field) => (field.default === undefined ? [] : [[field.key, field.default]])));
 
 function strings(value: unknown): string[] | null {
   return Array.isArray(value) && value.every((entry) => typeof entry === 'string' && entry !== '') ? (value as string[]) : null;
@@ -59,74 +79,88 @@ export function describeGithub(options: Record<string, unknown>): SourceIdentity
 /** Reads the GitHub keys of the source `name`. The source refuses to poll until repo, logins and project are set. */
 export function parseGithubConfig(options: Record<string, unknown>, name = 'github'): ConfigResult {
   const path = `sources.${name}`;
-  const unknown = Object.keys(options).filter((key) => !KEYS.includes(key));
+  const unknown = Object.keys(options).filter((key) => !KEYS.has(key));
+  const issue = (key: string, message: string): ConfigResult => ({ error: `${path}.${message}`, key });
 
   if (unknown.length > 0) {
-    return { error: `${path}.${unknown[0]} is not a setting.` };
+    return issue(unknown[0]!, `${unknown[0]} is not a setting.`);
   }
 
-  const { ghPath = 'gh', repo, labels = {}, logins, requireAssignee = true, waitForBlockers = false, includeClosed = false, project, assignedStatuses = [], branchPattern = '^(\\d+)-', maxPages = 5, rolesFile = '' } = options;
+  const {
+    ghPath = DEFAULTS['ghPath'],
+    repo,
+    labels = {},
+    logins,
+    requireAssignee = DEFAULTS['requireAssignee'],
+    waitForBlockers = DEFAULTS['waitForBlockers'],
+    includeClosed = DEFAULTS['includeClosed'],
+    project,
+    assignedStatuses = [],
+    branchPattern = DEFAULTS['branchPattern'],
+    maxPages = DEFAULTS['maxPages'],
+    rolesFile = '',
+  } = options;
 
   if (typeof repo !== 'string' || !REPO.test(repo)) {
-    return { error: `${path}.repo must be set to owner/name.` };
+    return issue('repo', 'repo must be set to owner/name.');
   }
 
   if (typeof labels !== 'object' || labels === null || Array.isArray(labels)) {
-    return { error: `${path}.labels must map owner/name to a label.` };
+    return issue('labels', 'labels must map owner/name to a label.');
   }
 
   for (const [key, label] of Object.entries(labels)) {
     if (!REPO.test(key)) {
-      return { error: `${path}.labels.${key}: the key must be owner/name.` };
+      return issue(`labels.${key}`, `labels.${key}: the key must be owner/name.`);
     }
 
     if (typeof label !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(label)) {
-      return { error: `${path}.labels.${key} must be lowercase letters, digits and hyphens.` };
+      return issue(`labels.${key}`, `labels.${key} must be lowercase letters, digits and hyphens.`);
     }
   }
 
   const loginList = strings(logins);
 
   if (loginList === null || loginList.length === 0) {
-    return { error: `${path}.logins must list at least one login.` };
+    return issue('logins', 'logins must list at least one login.');
   }
 
   if (typeof requireAssignee !== 'boolean') {
-    return { error: `${path}.requireAssignee must be true or false.` };
+    return issue('requireAssignee', 'requireAssignee must be true or false.');
   }
 
   if (typeof waitForBlockers !== 'boolean') {
-    return { error: `${path}.waitForBlockers must be true or false.` };
+    return issue('waitForBlockers', 'waitForBlockers must be true or false.');
   }
 
   if (typeof includeClosed !== 'boolean') {
-    return { error: `${path}.includeClosed must be true or false.` };
+    return issue('includeClosed', 'includeClosed must be true or false.');
   }
 
   const p = project as { owner?: unknown; number?: unknown; statusField?: unknown } | undefined;
 
   if (typeof p?.owner !== 'string' || p.owner === '' || typeof p.number !== 'number' || !Number.isInteger(p.number)) {
-    return { error: `${path}.project must give owner and number.` };
+    return issue('project', 'project must give owner and number.');
   }
 
   const statuses = strings(assignedStatuses);
 
   if (statuses === null) {
-    return { error: `${path}.assignedStatuses must list statuses.` };
+    return issue('assignedStatuses', 'assignedStatuses must list statuses.');
   }
 
   if (typeof ghPath !== 'string' || ghPath === '') {
-    return { error: `${path}.ghPath must be a path.` };
+    return issue('ghPath', 'ghPath must be a path.');
   }
 
   if (typeof maxPages !== 'number' || !Number.isInteger(maxPages) || maxPages < 1) {
-    return { error: `${path}.maxPages must be a whole number of at least 1.` };
+    return issue('maxPages', 'maxPages must be a whole number of at least 1.');
   }
 
   const rolesPath = typeof rolesFile === 'string' ? rolesFile.trim() : null;
 
   if (rolesPath === null || (rolesPath !== '' && !isAbsolute(rolesPath) && !/^~([\\/]|$)/.test(rolesPath))) {
-    return { error: `${path}.rolesFile must be an absolute path or start with ~.` };
+    return issue('rolesFile', 'rolesFile must be an absolute path or start with ~.');
   }
 
   let pattern: RegExp;
@@ -134,7 +168,7 @@ export function parseGithubConfig(options: Record<string, unknown>, name = 'gith
   try {
     pattern = new RegExp(String(branchPattern));
   } catch {
-    return { error: `${path}.branchPattern is not a valid regular expression.` };
+    return issue('branchPattern', 'branchPattern is not a valid regular expression.');
   }
 
   return {
@@ -146,7 +180,7 @@ export function parseGithubConfig(options: Record<string, unknown>, name = 'gith
       requireAssignee,
       waitForBlockers,
       includeClosed,
-      project: { owner: p.owner, number: p.number, statusField: typeof p.statusField === 'string' && p.statusField !== '' ? p.statusField : 'Status' },
+      project: { owner: p.owner, number: p.number, statusField: typeof p.statusField === 'string' && p.statusField !== '' ? p.statusField : (DEFAULTS['project.statusField'] as string) },
       assignedStatuses: statuses,
       branchPattern: pattern,
       maxPages,

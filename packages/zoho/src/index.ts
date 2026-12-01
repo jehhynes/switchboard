@@ -1,5 +1,5 @@
 import type { Source, SourcePlugin, SourcePluginContext, SourceSettings } from '@switchboard/core';
-import { parseZohoConfig } from './config.js';
+import { parseZohoConfig, ZOHO_FIELDS } from './config.js';
 import { commandToken, deskClient } from './desk.js';
 import { ZohoSource } from './source.js';
 
@@ -18,10 +18,11 @@ export function zohoSource(name: string, settings: SourceSettings, context: Sour
 export const zohoPlugin: SourcePlugin = {
   kind: 'zoho',
   label: 'Zoho Desk',
+  fields: ZOHO_FIELDS,
   optionsError: (options, name) => {
     const parsed = parseZohoConfig(options, name);
 
-    return 'error' in parsed ? parsed.error : null;
+    return 'error' in parsed ? { key: parsed.key, message: parsed.error } : null;
   },
   create: zohoSource,
 };

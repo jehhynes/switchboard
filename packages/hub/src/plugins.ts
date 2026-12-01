@@ -40,7 +40,7 @@ function parsePlugin(value: unknown): Result<SourcePlugin> {
   }
 
   if (plugin.fields !== undefined && (!Array.isArray(plugin.fields) || !plugin.fields.every(isField))) {
-    return { error: 'its fields must each have a key, a label, a type of text, integer, boolean or list, and optional string help and placeholder and boolean advanced.' };
+    return { error: 'its fields must each have a key, a label, a type of text, integer, boolean, list or map, and optional string help, hint and placeholder, a default of the field\'s type and boolean advanced.' };
   }
 
   return { value: plugin as SourcePlugin };
@@ -59,7 +59,23 @@ function isIcon(value: unknown): boolean {
     (icon['fillRule'] === undefined || icon['fillRule'] === 'nonzero' || icon['fillRule'] === 'evenodd');
 }
 
-const FIELD_TYPES = new Set(['text', 'integer', 'boolean', 'list']);
+const FIELD_TYPES = new Set(['text', 'integer', 'boolean', 'list', 'map']);
+
+/** Whether `value` can be a field's default: text for a text field, a whole number for an integer, and so on; a map has none. */
+function isDefault(type: unknown, value: unknown): boolean {
+  switch (type) {
+    case 'text':
+      return typeof value === 'string';
+    case 'integer':
+      return Number.isInteger(value);
+    case 'boolean':
+      return typeof value === 'boolean';
+    case 'list':
+      return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+    default:
+      return false;
+  }
+}
 
 function isField(value: unknown): boolean {
   const field = value as Record<string, unknown> | null;
@@ -71,7 +87,8 @@ function isField(value: unknown): boolean {
     field['key'] !== '' &&
     typeof field['label'] === 'string' &&
     FIELD_TYPES.has(field['type'] as string) &&
-    ['help', 'placeholder'].every((key) => field[key] === undefined || typeof field[key] === 'string') &&
+    ['help', 'hint', 'placeholder'].every((key) => field[key] === undefined || typeof field[key] === 'string') &&
+    (field['default'] === undefined || isDefault(field['type'], field['default'])) &&
     (field['advanced'] === undefined || typeof field['advanced'] === 'boolean')
   );
 }

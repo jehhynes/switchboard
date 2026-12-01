@@ -15,7 +15,7 @@ import { findBash } from './bash.js';
 import { cardsOf } from './cards.js';
 import { DoneSearch } from './dockSearch.js';
 import { dockView, windowsDir, writeWorkspaceFile } from './dock.js';
-import { checkSettings, filePluginPaths, loadConfig, noKind, pluginPaths, readConfigFile, saveSettings } from './config.js';
+import { checkErrors, filePluginPaths, loadConfig, noKind, pluginPaths, readConfigFile, saveSettings, settingsIssues } from './config.js';
 import { PluginRegistry } from './plugins.js';
 import type { Config } from './config.js';
 import type { HubApp } from './serve.js';
@@ -753,7 +753,9 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     handleRoute(SETTINGS_CHECK, async ({ settings }) => {
       const draft = await plugins.resolve(pluginPaths(settings) ?? []);
 
-      return { status: 200, body: { errors: checkSettings(settings, runtime.enabledSources(), store.work.homeRepos(), draft), warnings: settingsWarnings(settings) } };
+      const errors = checkErrors(settings, runtime.enabledSources(), store.work.homeRepos(), draft);
+
+      return { status: 200, body: { errors: errors.map((error) => error.message), issues: settingsIssues(errors), warnings: settingsWarnings(settings) } };
     }),
     handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read }) => {
       const moved = movedFrom(read);

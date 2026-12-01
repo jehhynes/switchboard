@@ -19,9 +19,17 @@ describe('the typed client', () => {
   it("posts a route's input under its command name with its deadline and answers the parsed value", async () => {
     const { post, sent } = posting({ status: 200, body: { errors: ['sessions.concurrency: too high', 3], warnings: ['voice is retired'] } });
 
-    expect(await call(post, SETTINGS_CHECK, { settings: { sessions: {} } })).toEqual({ value: { errors: ['sessions.concurrency: too high', '3'], warnings: ['voice is retired'] } });
+    // An older hub sends no issues.
+    expect(await call(post, SETTINGS_CHECK, { settings: { sessions: {} } })).toEqual({ value: { errors: ['sessions.concurrency: too high', '3'], warnings: ['voice is retired'], issues: [] } });
     expect(sent).toEqual([{ name: 'page-settings-check', body: { settings: { sessions: {} } }, timeout: SETTINGS_CHECK.timeoutMs }]);
     expect(SETTINGS_CHECK.timeoutMs).toBeGreaterThan(0);
+  });
+
+  it("keeps the check's issues that give a path and a message, and drops the rest", async () => {
+    const issue = { path: 'sources.acme.repo', message: 'sources.acme.repo must be set.' };
+    const answer = { status: 200, body: { errors: [issue.message], warnings: [], issues: [issue, { path: 3, message: 'x' }, { path: 'sources.acme' }, null] } };
+
+    expect(await call(posting(answer).post, SETTINGS_CHECK, { settings: {} })).toEqual({ value: { errors: [issue.message], warnings: [], issues: [issue] } });
   });
 
   it("passes a refusal through with the hub's reasons", async () => {

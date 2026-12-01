@@ -192,6 +192,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
 
     if (value === null) {
       current.errors = [];
+      current.errorPaths = new Map();
       current.warnings = [];
       checkedEdits = covered;
       return;
@@ -205,6 +206,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     }
 
     current.errors = answer.value.errors;
+    current.errorPaths = new Map(answer.value.issues.map((issue) => [issue.message, issue.path]));
     current.warnings = answer.value.warnings;
     checkedEdits = covered;
     draw();
