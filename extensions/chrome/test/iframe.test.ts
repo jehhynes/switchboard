@@ -4,7 +4,7 @@ import { HUB_CHECK_MS, IframeRules, iframePage, iframeRule, iframePageRule, ifra
 import type { IframeLease, IframeRule, IframeSender } from '../src/iframe.js';
 
 const sender: IframeSender = { origin: 'https://pc.tail.ts.net', url: 'https://pc.tail.ts.net/page/', frameId: 1, tab: { id: 7 } };
-function rig(remote: string | null = 'https://pc.tail.ts.net') {
+function rig(remote: string | null = 'https://pc.tail.ts.net', check?: (origin: string) => Promise<boolean>) {
   const state = {
     now: 1000,
     url: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije/iframeHost.html?origin=https%3A%2F%2Fpc.tail.ts.net' as string | undefined,
@@ -30,6 +30,7 @@ function rig(remote: string | null = 'https://pc.tail.ts.net') {
     },
     enabled: async (origin) => {
       state.checks.push(origin);
+      if (check !== undefined) return check(origin);
       if (state.hang) return new Promise<boolean>((answer) => state.answers.push(answer));
       if (state.fail) throw new Error('offline');
       return state.enabled;
@@ -323,6 +324,18 @@ describe('iframe hub checks', () => {
     expect(r.state.rules).toEqual([]);
     expect(r.state.leases).toEqual({});
   });
+  it('says the hub did not answer when the real hub check reaches its deadline', async () => {
+    vi.useFakeTimers();
+    try {
+      const unanswered = (_url: string, signal: AbortSignal) => new Promise<Response>((_, fail) => signal.addEventListener('abort', () => fail(signal.reason)));
+      const r = rig('https://pc.tail.ts.net', (origin) => iframeEnabled(unanswered, origin, 'https://pc.tail.ts.net'));
+      const enabling = r.enable();
+      await vi.advanceTimersByTimeAsync(HUB_CHECK_MS);
+      expect(await enabling).toEqual({ error: 'Switchboard did not answer. Check that the hub is running, then retry.' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('removes an existing exception when its renewal check fails or misses its deadline', async () => {
     vi.useFakeTimers();
     const r = rig();
@@ -424,6 +437,34 @@ describe('iframe host authentication', () => {
       ),
     ).toBe(false);
     expect(await iframeEnabled(async () => reply({ enabled: false }), 'https://pc.tail.ts.net', 'https://pc.tail.ts.net')).toBe(false);
+  });
+  it('rejects a local hub check at HUB_CHECK_MS across both addresses, and aborts the address still asked', async () => {
+    vi.useFakeTimers();
+    try {
+      const asked: string[] = [];
+      const aborted: string[] = [];
+      // Each address answers enabled after 4 s, so the two together take 8 s.
+      const slow = (url: string, signal?: AbortSignal) => {
+        asked.push(url);
+        return new Promise<Response>((done, fail) => {
+          const body = url.includes('/v1/') ? { enabled: true } : { enabled: true, origins: ['http://127.0.0.1:4000'] };
+          const answer = (): void => { signal?.removeEventListener('abort', abort); done(new Response(JSON.stringify(body))); };
+          const abort = (): void => { clearTimeout(timer); aborted.push(url); fail(signal?.reason); };
+          const timer = setTimeout(answer, HUB_CHECK_MS - 1_000);
+          signal?.addEventListener('abort', abort);
+        });
+      };
+      let result: unknown;
+      void iframeEnabled(slow, 'http://127.0.0.1:4000', null).then((enabled) => { result = enabled; }, (error: unknown) => { result = error; });
+      await vi.advanceTimersByTimeAsync(HUB_CHECK_MS - 1);
+      expect(result).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(result).toEqual(new Error('The hub did not answer.'));
+      expect(asked).toEqual(['http://127.0.0.1:47615/iframe', 'http://127.0.0.1:4000/v1/browser/iframe']);
+      expect(aborted).toEqual(['http://127.0.0.1:4000/v1/browser/iframe']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('accepts only the fixed extension host page and its verified Switchboard child', async () => {
     const host = 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije/iframeHost.html?origin=https%3A%2F%2Fpc.tail.ts.net';

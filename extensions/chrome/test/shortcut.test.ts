@@ -82,4 +82,10 @@ describe('shortcut request authorization', () => {
     expect(save).toHaveBeenCalledOnce();
     expect(enabled).toHaveBeenLastCalledWith(sender.origin);
   });
+  it('refuses without downloading when the hub check misses its deadline', async () => {
+    const sender = { origin: 'http://127.0.0.1:64926', url: 'http://127.0.0.1:64926/page/' };
+    const save = vi.fn(async () => 'icon');
+    expect(await shortcutRequest(sender, null, async () => { throw new Error('The hub did not answer.'); }, save)).toEqual({ error: 'Open the signed-in Switchboard page with Embedded browser tabs enabled.' });
+    expect(save).not.toHaveBeenCalled();
+  });
 });

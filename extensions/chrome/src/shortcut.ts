@@ -4,7 +4,7 @@ import type { IframeSender } from './iframe.js';
 /** Only a configured, signed-in page with embedding enabled may ask for a local icon download. */
 export async function shortcutRequest(sender: IframeSender, remote: string | null, enabled: (origin: string) => Promise<boolean>, save: () => Promise<string>): Promise<{ icon: string } | { error: string }> {
   const origin = iframePage(sender.url, remote);
-  if (origin === null || sender.origin !== origin || !await enabled(origin)) return { error: 'Open the signed-in Switchboard page with Embedded browser tabs enabled.' };
+  if (origin === null || sender.origin !== origin || !await enabled(origin).catch(() => false)) return { error: 'Open the signed-in Switchboard page with Embedded browser tabs enabled.' };
   return { icon: await save() };
 }
 

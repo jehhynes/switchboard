@@ -5,7 +5,7 @@ import { postSnooze, postUnsnooze, snoozeMessage, unsnoozeMessage } from './snoo
 import { GROUP_TITLE, answerLink, linkOpener, linkRequest, placedKinds } from './tabs.js';
 import type { Tabs } from './tabs.js';
 import { IframeLauncher } from './iframeLaunch.js';
-import { HUB_CHECK_MS, IframeRules, iframeEnabled } from './iframe.js';
+import { IframeRules, iframeEnabled } from './iframe.js';
 import type { IframeLease } from './iframe.js';
 
 // The hub on this computer, or the one whose web page gave this copy (architecture.md § Browser extension).
@@ -74,7 +74,7 @@ if (!FIREFOX) {
     if ((message as { type?: unknown } | null)?.type !== 'iframe-shortcut') return false;
     void routes.then(async (hub) => {
       sendResponse(await shortcutRequest(sender, hub.origin,
-        (origin) => iframeEnabled((url) => fetch(url, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(HUB_CHECK_MS) }), origin, hub.origin),
+        (origin) => iframeEnabled((url, signal) => fetch(url, { credentials: 'include', cache: 'no-store', signal }), origin, hub.origin),
         async () => {
           const icon = shortcutIconFile(message);
           const bytes = new Uint8Array(await (await fetch(chrome.runtime.getURL(icon.asset))).arrayBuffer());
@@ -88,7 +88,7 @@ if (!FIREFOX) {
     origin: hub.origin,
     now: () => Date.now(),
     tab: (id) => chrome.tabs.get(id).then((tab) => tab.url, () => undefined),
-    enabled: (origin) => iframeEnabled((url) => fetch(url, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(HUB_CHECK_MS) }), origin, hub.origin),
+    enabled: (origin) => iframeEnabled((url, signal) => fetch(url, { credentials: 'include', cache: 'no-store', signal }), origin, hub.origin),
     leases: async () => (await chrome.storage.session.get('iframeLeases'))['iframeLeases'] as Record<string, IframeLease> | undefined ?? {},
     save: (leases) => chrome.storage.session.set({ iframeLeases: leases }),
     rules: () => chrome.declarativeNetRequest.getSessionRules(),

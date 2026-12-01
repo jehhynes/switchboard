@@ -77,8 +77,21 @@ export async function iframeAccess(fetchUrl: (url: string) => Promise<Response>,
   return typeof probed === 'string' ? probed : 'refused';
 }
 
-export async function iframeEnabled(fetchUrl: (url: string) => Promise<Response>, origin: string, remote: string | null): Promise<boolean> {
-  return await iframeAccess(fetchUrl, origin, remote) === 'enabled';
+/**
+ * Whether the hub enables this origin, within one HUB_CHECK_MS deadline across every address it asks. At the deadline it rejects and aborts
+ * the fetch in flight.
+ */
+export async function iframeEnabled(fetchUrl: (url: string, signal: AbortSignal) => Promise<Response>, origin: string, remote: string | null): Promise<boolean> {
+  const deadline = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      iframeAccess((url) => fetchUrl(url, deadline.signal), origin, remote),
+      new Promise<never>((_, fail) => { timer = setTimeout(() => { fail(new Error('The hub did not answer.')); deadline.abort(); }, HUB_CHECK_MS); }),
+    ]) === 'enabled';
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Header changes stay inside a verified extension host, except the service-worker rule for IFRAME_WORKER_HOSTS; its Switchboard child keeps its CSP. */
@@ -110,7 +123,7 @@ export interface IframeRulesDeps {
   update(removeRuleIds: number[], addRules: IframeRule[]): Promise<void>;
 }
 export const IFRAME_LEASE_MS = 90_000;
-/** The deadline for each hub check of the setting and sign-in. */
+/** The deadline for a hub check of the setting and sign-in. */
 export const HUB_CHECK_MS = 5_000;
 
 export function iframeRule(tabId: number, host: string, id: number): IframeRule {
