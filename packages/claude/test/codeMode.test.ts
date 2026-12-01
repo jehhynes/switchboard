@@ -339,7 +339,7 @@ function session(overrides: Partial<Session> = {}): Session {
   return {
     id: 'sb-1', workItemId: 1, kind: 'task', provider: 'claude', nativeSessionId: NATIVE, shortId: NATIVE.slice(0, 8), cwd: 'D:/work', state: 'running', stateAt: 0,
     stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false, question: null, reports: [],
-    retiredIds: [], pendingFork: null, external: false, move: null, movedAt: null, codeMode: true, launchId: LAUNCH, ...overrides,
+    retiredIds: [], external: false, codeMode: true, launchId: LAUNCH, ...overrides,
   };
 }
 

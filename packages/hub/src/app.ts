@@ -1030,7 +1030,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       '/v1/conversation/page-settings-save': settingsRoutes.save,
       // Collapse details, from this computer's page's view options menu.
     },
-    snapshot: () => runtime.snapshot(),
     windowClosed: (key) => {
       pageSignIns.delete(key);
       pageTargets.closed(key);

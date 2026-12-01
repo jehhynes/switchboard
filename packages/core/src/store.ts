@@ -618,6 +618,18 @@ export const MIGRATIONS = [
   `ALTER TABLE messages DROP COLUMN pieces;
   ALTER TABLE messages DROP COLUMN partial;
   ALTER TABLE pageSessions DROP COLUMN voice;`,
+  // Continue in Background (PRD R89) and a fork waiting for its background process were removed, with their History lines.
+  `INSERT INTO historyRevisions (ticketId, revision)
+     SELECT DISTINCT ticketId, 1 FROM changes WHERE entity = 'session' AND (json_type(fields, '$.pendingFork') IS NOT NULL OR json_type(fields, '$.move') IS NOT NULL OR json_type(fields, '$.movedAt') IS NOT NULL) AND true
+     ON CONFLICT (ticketId) DO UPDATE SET revision = revision + 1;
+  UPDATE changes SET fields = json_remove(fields, '$.pendingFork', '$.move', '$.movedAt')
+    WHERE entity = 'session' AND (json_type(fields, '$.pendingFork') IS NOT NULL OR json_type(fields, '$.move') IS NOT NULL OR json_type(fields, '$.movedAt') IS NOT NULL);
+  DELETE FROM events WHERE id IN (SELECT eventId FROM changes WHERE entity = 'session' AND op = 'update' AND fields = '{}')
+    AND id NOT IN (SELECT eventId FROM changes WHERE NOT (entity = 'session' AND op = 'update' AND fields = '{}'));
+  DELETE FROM changes WHERE entity = 'session' AND op = 'update' AND fields = '{}';
+  ALTER TABLE sessions DROP COLUMN move;
+  ALTER TABLE sessions DROP COLUMN movedAt;
+  ALTER TABLE sessions DROP COLUMN pendingFork;`,
 ];
 
 /**
@@ -665,7 +677,7 @@ const BOOLEANS = new Set(['assigned', 'pool', 'snoozed', 'released', 'releasing'
 /** Stored as comma-separated text. */
 const LISTS = new Set(['reports', 'retiredIds']);
 /** Stored as JSON text. */
-const OBJECTS = new Set(['question', 'move', 'blockers', 'lastTree', 'rateLimit']);
+const OBJECTS = new Set(['question', 'blockers', 'lastTree', 'rateLimit']);
 
 type Row = Record<string, unknown>;
 
@@ -831,10 +843,9 @@ const UNLOGGED: Record<string, ReadonlySet<string>> = {
   workItems: new Set(['statusAt', 'runStartedAt', 'scopeAt', 'queuedAt', 'readyAt', 'orderAt', 'guidance', 'reportedPrompt']),
   // The question report's event names the question; its ID and its clearing are bookkeeping. A fork's nativeSessionId change names what it retired.
   // The register event names an external session, and its end already shows when it was cleared.
-  // The background event and its result name a move (PRD R89); its fields are bookkeeping.
   // The session-started event names a Code Mode session; its launch and last process tree are bookkeeping (PRD R93, R95).
   // The register event names a registered session, and the resume that holds it says whether it runs without Code Mode (PRD R81).
-  sessions: new Set(['stateAt', 'turnAt', 'releasing', 'question', 'retiredIds', 'external', 'move', 'movedAt', 'codeMode', 'launchId', 'lastTree', 'promptless', 'instructionsHash', 'instructionsCompactionId', 'rateLimit', 'registered', 'withoutCodeMode']),
+  sessions: new Set(['stateAt', 'turnAt', 'releasing', 'question', 'retiredIds', 'external', 'codeMode', 'launchId', 'lastTree', 'promptless', 'instructionsHash', 'instructionsCompactionId', 'rateLimit', 'registered', 'withoutCodeMode']),
   triages: new Set(),
   worktrees: new Set(),
   links: new Set(['reportedAt']),
@@ -1504,11 +1515,6 @@ export class Store {
   /** Sessions whose process may be running: every state but `ended`. */
   activeSessions(): Session[] {
     return this.#all("SELECT * FROM sessions WHERE state <> 'ended' ORDER BY startedAt, rowid");
-  }
-
-  /** Sessions moving to their background process, whatever their state, since a move can begin before the roster revives an ended one (PRD R89). */
-  movingSessions(): Session[] {
-    return this.#all('SELECT * FROM sessions WHERE move IS NOT NULL ORDER BY startedAt, rowid');
   }
 
   /** Every Claude session ID or Codex thread ID a stored session has or retired, ended sessions included. */

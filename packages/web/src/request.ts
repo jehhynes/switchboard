@@ -123,7 +123,6 @@ export interface RequestOptions {
   /** Waits for the connection to be usable before an attempt, up to the time given; true when it is. */
   ready?(ms: number): Promise<boolean>;
   now(): number;
-  keepalive?: boolean;
 }
 
 /** Sends one request, built afresh by `init` for each attempt, and answers its status, its JSON body and why it failed. */

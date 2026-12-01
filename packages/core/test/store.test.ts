@@ -244,6 +244,47 @@ describe('Store', () => {
     store.close();
   });
 
+  it('drops Continue in Background and the waiting fork when upgrading, keeping the session and the rest of its History', () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('DROP COLUMN movedAt'));
+    const path = join(dir, 'move.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', 'u', 1, ''), (2, 'github', '2', 'Two', 'u', 1, '');
+      INSERT INTO workItems (id, ticketId, status, createdAt, statusAt) VALUES (1, 1, 'running', 1, 1), (2, 2, 'running', 1, 1);
+      INSERT INTO sessions (id, workItemId, kind, provider, nativeSessionId, shortId, cwd, state, stateAt, startedAt, released, retiredIds, move, movedAt, pendingFork)
+        VALUES ('s1', 1, 'task', 'claude', 'n1', 'n1', 'D:/a', 'running', 1, 1, 1, 'n0', '{"id":"m1","pid":42,"phase":"waiting","at":5,"deadline":null}', 4, 'n2'),
+               ('s2', 2, 'task', 'claude', 'n3', 'n3', 'D:/b', 'idle', 1, 1, 0, '', NULL, NULL, NULL);
+      INSERT INTO events (id, at, type, actor, ticketId, workItemId, sessionId) VALUES (101, 5, 'fork', 'session', 1, 1, 's1'), (102, 6, 'session-state', 'session', 1, 1, 's1'), (103, 7, 'session-state', 'session', 2, 2, 's2');
+      INSERT INTO changes (eventId, ticketId, workItemId, sessionId, entity, entityId, op, fields) VALUES
+        (101, 1, 1, 's1', 'session', 's1', 'update', '{"pendingFork":[null,"n2"]}'),
+        (102, 1, 1, 's1', 'session', 's1', 'update', '{"state":["running","idle"],"pendingFork":["n2",null]}'),
+        (103, 2, 2, 's2', 'session', 's2', 'update', '{"state":["running","idle"]}');
+      INSERT INTO historyRevisions (ticketId, revision) VALUES (1, 3), (2, 1);`);
+    raw.close();
+
+    expect(version).toBeGreaterThan(0);
+    const store = Store.open(path);
+
+    expect(store.session('s1')).toMatchObject({ nativeSessionId: 'n1', state: 'running', released: true, retiredIds: ['n0'] });
+    for (const key of ['move', 'movedAt', 'pendingFork']) {
+      expect(store.session('s1')).not.toHaveProperty(key);
+    }
+    expect(store.session('s2')).toMatchObject({ nativeSessionId: 'n3', state: 'idle' });
+    // A page holding ticket 1's History reads it again; ticket 2's did not change.
+    expect([store.historyRevision(1), store.historyRevision(2)]).toEqual(['4', '1']);
+    store.close();
+
+    const migrated = new DatabaseSync(path);
+    expect(migrated.prepare('SELECT eventId, fields FROM changes WHERE eventId > 100 ORDER BY id').all()).toEqual([
+      { eventId: 102, fields: '{"state":["running","idle"]}' },
+      { eventId: 103, fields: '{"state":["running","idle"]}' },
+    ]);
+    // The event whose only change was the waiting fork goes with it, so History shows no empty entry.
+    expect(migrated.prepare('SELECT id FROM events WHERE id > 100 ORDER BY id').all()).toEqual([{ id: 102 }, { id: 103 }]);
+    migrated.close();
+  });
+
   it('migrates a new file to the current version, in WAL mode, and reopens it without migrating again', () => {
     const path = join(dir, 'switchboard.db');
     const store = Store.open(path);
@@ -464,7 +505,7 @@ describe('Store', () => {
     store.close();
   });
 
-  it('gives a version 25 session no retired copies, no waiting fork and no external flag, and keeps them across a reopen (PRD R78, R81)', () => {
+  it('gives a version 25 session no retired copies and no external flag, and keeps them across a reopen (PRD R78, R81)', () => {
     const path = join(dir, 'v25.db');
     const raw = legacyDb(path);
     raw.exec(MIGRATIONS.slice(0, 25).join(';'));
@@ -476,12 +517,12 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect(store.session('s1')).toMatchObject({ retiredIds: [], pendingFork: null, external: false });
-    store.updateSession('s1', { nativeSessionId: 'n3', shortId: 'n3', retiredIds: ['n1', 'n2'], pendingFork: 'n4', external: true });
+    expect(store.session('s1')).toMatchObject({ retiredIds: [], external: false });
+    store.updateSession('s1', { nativeSessionId: 'n3', shortId: 'n3', retiredIds: ['n1', 'n2'], external: true });
     store.close();
 
     const reopened = Store.open(path);
-    expect(reopened.session('s1')).toMatchObject({ nativeSessionId: 'n3', retiredIds: ['n1', 'n2'], pendingFork: 'n4', external: true });
+    expect(reopened.session('s1')).toMatchObject({ nativeSessionId: 'n3', retiredIds: ['n1', 'n2'], external: true });
     reopened.close();
   });
 

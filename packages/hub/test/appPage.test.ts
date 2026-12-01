@@ -53,7 +53,7 @@ describe('createHubApp', () => {
     // The page's New session form makes a task that waits for Start.
     expect(await app.post['/v1/conversation/page-new-session']!({ window: page, opId: 'p1', folder: temp.home, provider: 'claude', prompt: 'From the page', run: 'wait' })).toMatchObject({ status: 200, body: { run: 'wait' } });
     await app.runtime.settled();
-    expect((app.snapshot() as { workItems: { ticket: { title: string } }[] }).workItems.map((one) => one.ticket.title)).toContain('From the page');
+    expect((app.runtime.snapshot() as { workItems: { ticket: { title: string } }[] }).workItems.map((one) => one.ticket.title)).toContain('From the page');
   });
 
   it('creates one standalone session or task from the page and keeps its recent folders, the newest first (PRD R122)', async () => {
@@ -115,7 +115,7 @@ describe('createHubApp', () => {
     app.runtime.send({ type: 'adhoc', prompt: 'Fix the badge', repoRoot: 'D:/scratch', start: false });
     await app.runtime.settled();
 
-    const ticketId = (app.snapshot() as { workItems: { ticket: { id: number } }[] }).workItems[0]!.ticket.id;
+    const ticketId = (app.runtime.snapshot() as { workItems: { ticket: { id: number } }[] }).workItems[0]!.ticket.id;
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     writer.addLink({ ticketId, label: 'PR #5', target: 'https://github.com/o/r/pull/5', reportedAt: 1, mentioned: false });
@@ -168,7 +168,7 @@ describe('createHubApp', () => {
     writeFileSync(report, '# Reply\n');
     writeFileSync(join(drafts, 'other.md'), 'not the report');
 
-    const ticketId = (app.snapshot() as { workItems: { ticket: { id: number } }[] }).workItems[0]!.ticket.id;
+    const ticketId = (app.runtime.snapshot() as { workItems: { ticket: { id: number } }[] }).workItems[0]!.ticket.id;
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     writer.linkWorktree({ ticketId, path: worktree, branch: '101', linkedBy: 'report' });
@@ -266,14 +266,14 @@ describe('createHubApp', () => {
     mkdirSync(aside, { recursive: true });
 
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
-    const hostTicket = (app.snapshot() as Snapshot).workItems[0]!.ticket.id;
+    const hostTicket = (app.runtime.snapshot() as Snapshot).workItems[0]!.ticket.id;
 
     writer.linkWorktree({ ticketId: hostTicket, path: worktree, branch: 'host', linkedBy: 'report' });
     writer.close();
     app.runtime.send({ type: 'adhoc', prompt: 'Rebuild', repoRoot: 'D:/scratch', start: false });
     await app.runtime.settled();
 
-    const hostFile = windowOf((app.snapshot() as Snapshot).workItems.find((one) => one.ticket.id === hostTicket)!, windowsDir(temp.home))!.file!;
+    const hostFile = windowOf((app.runtime.snapshot() as Snapshot).workItems.find((one) => one.ticket.id === hostTicket)!, windowsDir(temp.home))!.file!;
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
     const hosted = store.insertTicket({ source: 'adhoc', sourceKey: '90', ref: '#90', repo: '', sourceId: null, title: 'Aside', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: aside, hostWindow: hostFile });
     const gone = store.insertTicket({ source: 'adhoc', sourceKey: '91', ref: '#91', repo: '', sourceId: null, title: 'Orphan', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: aside, hostWindow: join(temp.home, 'gone.code-workspace') });

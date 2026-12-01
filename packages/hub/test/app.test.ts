@@ -266,7 +266,7 @@ describe('createHubApp', () => {
     expect(await app.post['/contract']!({ nativeSessionId: 'n', source: 'startup' })).toEqual({ status: 400, body: { error: 'Expected {nativeSessionId, source?} with source compact or resume.' } });
     expect(await app.post['/contract']!({ nativeSessionId: 'n', source: 'resume' })).toEqual({ status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } });
     expect(app.busy()).toBe(false);
-    expect((app.snapshot() as { repoRoots: string[] }).repoRoots).toEqual(['D:/scratch']);
+    expect((app.runtime.snapshot() as { repoRoots: string[] }).repoRoots).toEqual(['D:/scratch']);
   });
 
   it('handles session reports as operations a restart waits for, and refuses each while the hub is paused', async () => {
@@ -388,7 +388,7 @@ describe('createHubApp', () => {
 
     // One line for the settings no longer used, so a start says it once; others keep their own line.
     expect(logs.filter((line) => line.startsWith('settings: '))).toEqual(['settings: settings.json has settings no longer used: dock.openVSCode, dock.openTerminal, dock.openIn, web.chromePane. Remove them.', `settings: settings.json: ${warnings[4]}`]);
-    expect((app.snapshot() as { errors: { settings: string | null } }).errors.settings).toBeNull();
+    expect((app.runtime.snapshot() as { errors: { settings: string | null } }).errors.settings).toBeNull();
     expect(await app.post['/v1/conversation/page-settings-check']!({ settings: retired })).toEqual({ status: 200, body: { errors: [], warnings } });
     expect(await app.post['/v1/conversation/page-settings-check']!({ settings: { sessions: { installHooks: false } } })).toEqual({ status: 200, body: { errors: [], warnings: [] } });
   });
@@ -459,10 +459,10 @@ describe('createHubApp', () => {
 
     writeSettings({ sessions: { installHooks: false }, playbooks: { 'dev:develop': { description: 'Build it', template: 'Build.' } } });
 
-    await until(() => ((app.snapshot() as { playbooks: unknown[] }).playbooks.length === 1 ? true : null));
+    await until(() => ((app.runtime.snapshot() as { playbooks: unknown[] }).playbooks.length === 1 ? true : null));
 
     writeSettings('{ broken');
-    await until(() => ((app.snapshot() as { errors: { settings: string | null } }).errors.settings?.startsWith('settings.json is not valid JSON') ? true : null));
+    await until(() => ((app.runtime.snapshot() as { errors: { settings: string | null } }).errors.settings?.startsWith('settings.json is not valid JSON') ? true : null));
   });
 
   it("polls the sources that are on at the page's Refresh sources, and refuses when none is", async () => {
@@ -488,7 +488,7 @@ describe('createHubApp', () => {
     writeSettings({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support', orgId: '1' }, adhoc: { repoRoot: 'D:/scratch' } } });
     const text = readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8');
     const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
-    const states = () => (app.snapshot() as { sourceStates: unknown }).sourceStates;
+    const states = () => (app.runtime.snapshot() as { sourceStates: unknown }).sourceStates;
     const enabled = async () => ((await app.post['/v1/conversation/page-settings-read']!({})).body as { enabled: Record<string, boolean> }).enabled;
 
     expect(states()).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: false }]);
@@ -505,7 +505,7 @@ describe('createHubApp', () => {
     // The state is kept in the store, so a new hub starts the source again.
     const again = await start();
 
-    expect((again.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: true }]);
+    expect((again.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: true }]);
   });
 
   it("tells an open page's Settings to read again after a toggle, and not after a refused one", async () => {
@@ -549,15 +549,15 @@ describe('createHubApp', () => {
     expect(read.sourceKinds).toEqual(['github', 'zoho', 'forum']);
     expect(read.sourceLabels['forum']).toBe('Forum forum');
     expect(read.sourceFields).toEqual({ forum: [{ key: 'userId', label: 'User ID', type: 'text' }] });
-    expect((app.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'forum', kind: 'forum', label: 'Forum forum', icon: { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' }, enabled: false }]);
+    expect((app.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'forum', kind: 'forum', label: 'Forum forum', icon: { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' }, enabled: false }]);
     const frames: string[] = [];
     app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));
     const hello = frames.find((frame) => frame.includes('event: hello\n'))!;
     expect(JSON.parse(hello.slice(hello.indexOf('data: ') + 6)).header.sources[0].icon).toEqual({ viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' });
 
     expect(await toggleSource(app, { name: 'forum', enabled: true })).toEqual({ status: 200, body: { done: true } });
-    await until(() => ((app.snapshot() as { pool: { ticket: { title: string } }[] }).pool.find((entry) => entry.ticket.title === 'Topic 7') ?? null));
-    expect((app.snapshot() as { pool: { ticket: { source: string; pool: boolean } }[] }).pool[0]!.ticket).toMatchObject({ source: 'forum', pool: true });
+    await until(() => ((app.runtime.snapshot() as { pool: { ticket: { title: string } }[] }).pool.find((entry) => entry.ticket.title === 'Topic 7') ?? null));
+    expect((app.runtime.snapshot() as { pool: { ticket: { source: string; pool: boolean } }[] }).pool[0]!.ticket).toMatchObject({ source: 'forum', pool: true });
 
     const check = async (settings: unknown) => ((await app.post['/v1/conversation/page-settings-check']!({ settings })).body as { errors: string[] }).errors;
 

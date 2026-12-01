@@ -24,7 +24,7 @@ describe('forks (PRD R78)', () => {
 
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'idle', detail: null, interactive: true }] });
     expect(h.act({ type: 'roster', sessions: [], forks: [fork(session)] })).toEqual([]);
-    expect(h.store.session(session)).toMatchObject({ ...FORK, retiredIds: [ORIGINAL], pendingFork: null, external: true, state: 'running', released: true, endedAt: null });
+    expect(h.store.session(session)).toMatchObject({ ...FORK, retiredIds: [ORIGINAL], external: true, state: 'running', released: true, endedAt: null });
     expect(h.store.sessionByNativeId(FORK.nativeSessionId)?.id).toBe(session);
     expect(h.item(item)).toMatchObject({ status: 'running', error: null });
 

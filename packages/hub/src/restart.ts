@@ -284,29 +284,12 @@ export function handoverPath(home: string): string {
   return join(switchboardHome(home), 'hub-handover.json');
 }
 
-/**
- * Names the successor before the old hub lets go of the lock, with what the app hands it (`carried`) (architecture.md § Hub
- * lifecycle).
- */
-export function writeHandover(home: string, pid: number, now: number = Date.now(), carried?: Record<string, unknown>): void {
+/** Names the successor before the old hub lets go of the lock (architecture.md § Hub lifecycle). */
+export function writeHandover(home: string, pid: number, now: number = Date.now()): void {
   const path = handoverPath(home);
 
-  writeFileSync(`${path}.${process.pid}.tmp`, JSON.stringify({ pid, at: now, ...(carried === undefined ? {} : { carried }) }));
+  writeFileSync(`${path}.${process.pid}.tmp`, JSON.stringify({ pid, at: now }));
   renameSync(`${path}.${process.pid}.tmp`, path);
-}
-
-/** What the hub that handed over to `pid` carried to it, from a handover under `TAKEOVER_WAIT_MS` old that names it; null otherwise. */
-export function handedOver(home: string, pid: number, now: number = Date.now()): Record<string, unknown> | null {
-  try {
-    const raw = JSON.parse(readFileSync(handoverPath(home), 'utf8')) as { pid?: unknown; at?: unknown; carried?: unknown };
-    const carried = raw.carried;
-
-    return raw.pid === pid && typeof raw.at === 'number' && now - raw.at < TAKEOVER_WAIT_MS && now >= raw.at && typeof carried === 'object' && carried !== null && !Array.isArray(carried)
-      ? (carried as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
 }
 
 /** Removes the handover once the successor it names holds the lock. */

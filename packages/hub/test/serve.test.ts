@@ -123,7 +123,7 @@ describe('serveHub', () => {
   it('refuses new requests once stopping and closes the app only after the requests it is answering', async () => {
     const events: string[] = [];
     let release: (() => void) | null = null;
-    const app: HubApp = { post: { '/slow': () => new Promise((done) => (release = () => (events.push('answered'), done({ status: 200, body: {} })))), '/fast': async () => ({ status: 200, body: {} }) }, snapshot: () => ({}), snoozedUrls: () => [], cards: () => [], snoozeUrl: () => null, unsnoozeUrl: () => null, busy: () => false, close: () => void events.push('app closed') };
+    const app: HubApp = { post: { '/slow': () => new Promise((done) => (release = () => (events.push('answered'), done({ status: 200, body: {} })))), '/fast': async () => ({ status: 200, body: {} }) }, snoozedUrls: () => [], cards: () => [], snoozeUrl: () => null, unsnoozeUrl: () => null, busy: () => false, close: () => void events.push('app closed') };
     const hub = served(await serve({ app: async () => app, browserPort: null }));
     const slow = call(hub.record.port, 'POST', '/slow', hub.record.token, 5000, {});
 
@@ -234,7 +234,7 @@ describe('serveHub', () => {
 
   describe('browser endpoint', () => {
     const cards: Card[] = [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:qa-failure', group: 'blocked', snoozed: false }];
-    const app = (urls: string[], snoozeUrl: HubApp['snoozeUrl'] = () => null, unsnoozeUrl: HubApp['unsnoozeUrl'] = () => null): HubApp => ({ post: {}, snapshot: () => ({}), snoozedUrls: () => urls, cards: () => cards, snoozeUrl, unsnoozeUrl, busy: () => false, close: () => {} });
+    const app = (urls: string[], snoozeUrl: HubApp['snoozeUrl'] = () => null, unsnoozeUrl: HubApp['unsnoozeUrl'] = () => null): HubApp => ({ post: {}, snoozedUrls: () => urls, cards: () => cards, snoozeUrl, unsnoozeUrl, busy: () => false, close: () => {} });
 
     async function freePort(): Promise<number> {
       const probe = createServer();

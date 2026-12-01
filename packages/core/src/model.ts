@@ -221,14 +221,8 @@ export interface Session {
   reports: ReportKind[];
   /** Native IDs of the copies a fork replaced; they no longer change the session (PRD R78). */
   retiredIds: string[];
-  /** The short ID of a fork that waits for the session's background process to be released (PRD R78). */
-  pendingFork: string | null;
   /** Registered from a window Switchboard did not open, until it ends, so no item window opens it as a copy (PRD R81). */
   external: boolean;
-  /** Continue in Background under way: the tab's process must exit before the session resumes in its background process (PRD R89). */
-  move: SessionMove | null;
-  /** When the last move ended, so a roster read that started before it does not change the session. */
-  movedAt: number | null;
   /**
    * Held in the terminal holder, in Claude Code's Code Mode as `sessions.codeMode` said at its start, unless `withoutCodeMode`; its resumes keep it
    * (PRD R93, R95). Absent reads as false.
@@ -282,18 +276,6 @@ export interface SessionLimit extends LimitReading {
   nextAt: number;
   /** When the hub last typed the continue text; absent before its first attempt. */
   attemptedAt?: number;
-}
-
-/**
- * A move to the background (PRD R89). `waiting`: for the tab's process `pid` to exit; `launching`: `claude --bg --resume` ran, and a roster read
- * that lists the session in its background process before `deadline` confirms it. `id` names the attempt, so a result of another is not applied.
- */
-export interface SessionMove {
-  id: string;
-  pid: number;
-  phase: 'waiting' | 'launching';
-  at: number;
-  deadline: number | null;
 }
 
 export interface SessionQuestionReport {

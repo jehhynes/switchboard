@@ -35,8 +35,8 @@ export interface HubServerOptions {
   log?(line: string, level?: LogLevel): void;
   /** `POST /restart`, from `hub.js restart`: restarts the hub onto the installed build once it is quiet (architecture.md § Hub lifecycle). */
   onRestart?(): Reply;
-  /** Handlers for authorized `POST` paths, given the parsed JSON body and what only the server knows. */
-  post?: Record<string, (body: unknown, context?: PostContext) => Promise<Reply>>;
+  /** Handlers for authorized `POST` paths, given the parsed JSON body. */
+  post?: Record<string, (body: unknown) => Promise<Reply>>;
   /** A page's conversation stream closed, so its page key dies. */
   windowClosed?: (key: string) => void;
   /** Opens a page's conversation stream for its page key, writing each SSE frame; null for a key no page holds. */
@@ -47,12 +47,6 @@ export interface HubServerOptions {
   build?: string;
   heartbeatMs?: number;
   now?: () => number;
-}
-
-/** What a `POST` handler may ask the server. */
-export interface PostContext {
-  /** The web page's address, `http://127.0.0.1:<port>/page/`, on its fixed port once it is known whether the page listens there, else the hub's. */
-  pageUrl(): Promise<string>;
 }
 
 /** What the web page's routes read (architecture.md § Web page). */
@@ -1056,7 +1050,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
 
       readJson(request).then(
         (body) =>
-          handler(body, { pageUrl: () => pageReady.then(() => `http://127.0.0.1:${pagePort ?? ownPort}/page/`) }).then(
+          handler(body).then(
             (reply) => json(response, reply.status, reply.body),
             (error: unknown) => failed(response, error),
           ),

@@ -109,8 +109,6 @@ export interface Snapshot {
   held?: HeldSession[];
   /** The terminal holder's build against the installed one, and its last restart (architecture.md § Restarting the holder); absent with no holder connected and no restart. */
   holder?: HolderState;
-  /** In a window's scoped snapshot only: how many work items need the operator, without naming them (architecture.md § Window scope). */
-  needsCount?: number;
 }
 
 

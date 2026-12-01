@@ -44,7 +44,6 @@ afterEach(async () => {
 export function pageApp(overrides: Partial<HubApp> = {}): HubApp {
   return {
     post: {},
-    snapshot: () => ({}),
     snoozedUrls: () => [],
     cards: () => [],
     snoozeUrl: () => null,

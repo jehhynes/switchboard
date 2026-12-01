@@ -93,7 +93,7 @@ export const needingIn = (app: Awaited<ReturnType<typeof start>>) => async (titl
   await app.runtime.settled();
   await published();
 
-  const id = (app.snapshot() as { workItems: { id: number; ticket: { title: string } }[] }).workItems.find((one) => one.ticket.title === title)!.id;
+  const id = (app.runtime.snapshot() as { workItems: { id: number; ticket: { title: string } }[] }).workItems.find((one) => one.ticket.title === title)!.id;
   const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
   writer.updateWorkItem(id, { status: 'awaiting-approval' });

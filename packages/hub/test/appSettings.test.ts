@@ -62,7 +62,7 @@ describe('createHubApp', () => {
     }
 
     const kinds = async (app: Awaited<ReturnType<typeof createHubApp>>) => ((await app.post['/v1/conversation/page-settings-read']!({})).body as { sourceKinds: string[] }).sourceKinds;
-    const settingsError = (app: Awaited<ReturnType<typeof createHubApp>>) => (app.snapshot() as { errors: { settings: string | null } }).errors.settings;
+    const settingsError = (app: Awaited<ReturnType<typeof createHubApp>>) => (app.runtime.snapshot() as { errors: { settings: string | null } }).errors.settings;
 
     it('accepts settings after a plugin missing at startup has been built', async () => {
       const value = { plugins: ['~/plugins/later.mjs'], sessions: { installHooks: false }, sources: { later: { userId: '1' } } };
@@ -112,7 +112,7 @@ describe('createHubApp', () => {
       await new Promise((done) => setTimeout(done, 50));
 
       expect(await kinds(app)).toEqual(['github', 'zoho', 'fast']);
-      expect((app.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name)).toEqual(['fast']);
+      expect((app.runtime.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name)).toEqual(['fast']);
     });
 
     it('checks a save against the sources that are on once the draft plugin has imported', async () => {
@@ -140,17 +140,17 @@ describe('createHubApp', () => {
     const app = await createHubApp({ home: temp.home, configDir, log: () => {}, deps: { exec: noCli } });
     closers.push(() => app.close());
 
-    expect((app.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: false }]);
-    expect((app.snapshot() as { configDir: string }).configDir).toBe(configDir);
+    expect((app.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: false }]);
+    expect((app.runtime.snapshot() as { configDir: string }).configDir).toBe(configDir);
 
     writeFileSync(
       join(configDir, 'settings.json'),
       JSON.stringify({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support', orgId: '1' } }, playbooks: { 'dev:develop': { description: 'Build it', template: 'Build.' } } }),
     );
-    await until(() => ((app.snapshot() as { playbooks: unknown[] }).playbooks.length === 1 ? true : null));
+    await until(() => ((app.runtime.snapshot() as { playbooks: unknown[] }).playbooks.length === 1 ? true : null));
 
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
-    expect((app.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: true }]);
+    expect((app.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: true }]);
     expect(JSON.parse(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8'))).toEqual({ sessions: { installHooks: false } });
   });
 
@@ -247,7 +247,7 @@ describe('createHubApp', () => {
     expect(file()).toEqual({ sessions: { installHooks: false } });
     expect(await app.post['/v1/conversation/page-settings-save']!({ value, version: first.settings.version })).toEqual({ status: 200, body: { saved: true, version: (await read()).settings.version ?? 'unread' } });
     expect(file()).toEqual(value);
-    await until(() => ((app.snapshot() as { playbooks: { name: string }[] }).playbooks.some((entry) => entry.name === 'dev:develop') ? true : null));
+    await until(() => ((app.runtime.snapshot() as { playbooks: { name: string }[] }).playbooks.some((entry) => entry.name === 'dev:develop') ? true : null));
 
     expect(await app.post['/v1/conversation/page-settings-save']!({ version: null })).toEqual({ status: 400, body: { error: 'Expected {value, version}.' } });
     expect(await app.post['/v1/conversation/page-settings-save']!({ value: {}, version: null, configDir: 'D:/old' })).toEqual({

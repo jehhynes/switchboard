@@ -1120,10 +1120,7 @@ class Flow {
       question: null,
       reports: sessionReports('task', false, null, 'claude'),
       retiredIds: [],
-      pendingFork: null,
       external: true,
-      move: null,
-      movedAt: null,
       codeMode: false,
       launchId: null,
       registered: true,
@@ -1700,7 +1697,7 @@ class Flow {
       return false;
     }
 
-    this.store.updateSession(session.id, { nativeSessionId: fork.nativeSessionId, shortId: fork.shortId, retiredIds: [...session.retiredIds.filter((id) => id !== fork.nativeSessionId), session.nativeSessionId], pendingFork: null });
+    this.store.updateSession(session.id, { nativeSessionId: fork.nativeSessionId, shortId: fork.shortId, retiredIds: [...session.retiredIds.filter((id) => id !== fork.nativeSessionId), session.nativeSessionId] });
 
     return true;
   }
@@ -2380,8 +2377,6 @@ class Flow {
         released: true,
         releasing: false,
         question: null,
-        move: null,
-        pendingFork: null,
         ...(turnEnded || session.outcome !== null ? {} : { outcome: 'stopped' as const, outcomeDetail: cause }),
       });
 
@@ -2862,10 +2857,7 @@ class Flow {
       question: null,
       reports,
       retiredIds: [],
-      pendingFork: null,
       external: false,
-      move: null,
-      movedAt: null,
       codeMode: held !== null,
       ...(held?.withoutCodeMode === true ? { withoutCodeMode: true } : {}),
       ...(appServer ? { execution: 'app-server' as const } : {}),

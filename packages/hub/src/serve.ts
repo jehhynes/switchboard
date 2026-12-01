@@ -12,16 +12,15 @@ import type { BrowserServer } from './browser.js';
 import type { SnoozeByUrl, UnsnoozeByUrl } from './browserSnooze.js';
 import { findHub, readHubRecord } from './discover.js';
 import { holdLock, releaseLock } from './lock.js';
-import { clearHandover, handedOver, HubRestart, installedBuild, pendingHandover, RESTART_CHECK_MS, TAKEOVER_WAIT_MS, writeHandover } from './restart.js';
+import { clearHandover, HubRestart, installedBuild, pendingHandover, RESTART_CHECK_MS, TAKEOVER_WAIT_MS, writeHandover } from './restart.js';
 import type { Successor } from './restart.js';
 import { listenHub } from './server.js';
 import { clearStopped, writeStopped } from './supervise.js';
-import type { PageRoutes, PostContext, Reply } from './server.js';
+import type { PageRoutes, Reply } from './server.js';
 
-/** What the hub serves beyond its lifecycle: the snapshot, requests, the web page, and the sessions that keep it running. */
+/** What the hub serves beyond its lifecycle: requests, the web page, and the sessions that keep it running. */
 export interface HubApp {
-  post: Record<string, (body: unknown, context?: PostContext) => Promise<Reply>>;
-  snapshot(): unknown;
+  post: Record<string, (body: unknown) => Promise<Reply>>;
   /** A page's conversation stream closed, so its page key dies. */
   windowClosed?(key: string): void;
   /** Opens a page's conversation stream; null for a key no page holds. */
@@ -49,13 +48,6 @@ export interface HubApp {
    * lifecycle).
    */
   pause?(): { busy: readonly string[]; resume(): void };
-  /**
-   * What the app carries to its successor's app as the hub hands over, written to `hub-handover.json`;
-   * it changes nothing (architecture.md § Hub lifecycle).
-   */
-  handover?(): Record<string, unknown>;
-  /** The handover file is written: the app stops acting on what it handed over. */
-  handedOver?(): void;
   close(): void;
 }
 
@@ -75,8 +67,8 @@ export interface ServeOptions {
   waitMs?: number;
   exit?: (code: number) => void;
   log?: (line: string, level?: LogLevel) => void;
-  /** Built once this process holds the hub lock, so a losing start never opens the store; a successor's gets what the hub before it carried. */
-  app?: (carried: Record<string, unknown> | null) => Promise<HubApp>;
+  /** Built once this process holds the hub lock, so a losing start never opens the store. */
+  app?: () => Promise<HubApp>;
   /** The pid of the hub this one takes over from, whose lock it waits for (`--takeover`). */
   takeover?: number;
   /** Restarts onto the installed bundle when that is another build (architecture.md § Hub lifecycle). */
@@ -209,7 +201,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
 
   let stopping: Promise<void> | undefined;
 
-  const app = options.app === undefined ? undefined : await options.app(options.takeover === undefined ? null : handedOver(home, process.pid));
+  const app = options.app === undefined ? undefined : await options.app();
   const server = await listenHub({
     identity: { hub: HUB_NAME, protocol: PROTOCOL, version, pid: process.pid },
     build,
@@ -317,13 +309,12 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
           successor: () => restartOptions.successor(),
           handOver: async (started) => {
             try {
-              writeHandover(home, started.pid, Date.now(), app?.handover?.());
+              writeHandover(home, started.pid);
             } catch (error) {
               started.cancel();
               return { error: `the handover could not be written: ${(error as Error).message}` };
             }
 
-            app?.handedOver?.();
             server.hold(PAUSED);
             await stop('restarting onto the installed build', false);
 
