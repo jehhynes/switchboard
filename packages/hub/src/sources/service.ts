@@ -299,9 +299,14 @@ export class SourcesService {
     for (const name of this.sources.keys()) {
       const seconds = this.deps.config().settings.sources[name]!.pollIntervalSeconds;
 
-      this.timers.push(setInterval(() => void this.poll(name), seconds * 1000));
-      void this.poll(name);
+      this.timers.push(setInterval(() => this.pollScheduled(name), seconds * 1000));
+      this.pollScheduled(name);
     }
+  }
+
+  /** A timer's poll; what fails after the poll applied, such as a pull request read, is logged. */
+  private pollScheduled(name: string): void {
+    void this.poll(name).catch((error: unknown) => this.deps.log(`${name}: poll failed: ${String(error)}`, 'error'));
   }
 
   private readAfter(name: string, source: Source): Promise<PolledTicket[] | null> {
@@ -316,7 +321,13 @@ export class SourcesService {
     }
 
     const store = this.deps.store;
-    const result = await source.poll(store.work.currentTickets(name));
+    let result: Awaited<ReturnType<Source['poll']>>;
+    // A poll that throws fails like one that returns an error.
+    try {
+      result = await source.poll(store.work.currentTickets(name));
+    } catch (error) {
+      result = { error: error instanceof Error ? error.message : String(error) };
+    }
     const assignments: NonNullable<Extract<SourceEvent, { type: 'poll' }>['assignments']> = [];
     if (!('error' in result)) {
       for (const ticket of store.work.handledTickets(name)) {

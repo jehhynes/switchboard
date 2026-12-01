@@ -1,5 +1,5 @@
 import { Store } from '@switchboard/core';
-import type { NewTicket } from '@switchboard/core';
+import type { LogLevel, NewTicket } from '@switchboard/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Activity } from '../src/activity.js';
 import type { Config } from '../src/config.js';
@@ -28,6 +28,7 @@ function setup(cfg: Config = config(), named: Record<string, FakeSource> = {}) {
   const activity = new Activity();
   const events: SourceEvent[] = [];
   const logs: string[] = [];
+  const levels: (LogLevel | undefined)[] = [];
   let changes = 0;
   const late = deferred();
   const service = new SourcesService({
@@ -40,10 +41,13 @@ function setup(cfg: Config = config(), named: Record<string, FakeSource> = {}) {
     changed: () => changes++,
     now: () => 0,
     sleep: (ms) => (ms === REPORT_CHECK_MS ? late.promise : Promise.resolve()),
-    log: (line) => logs.push(line),
+    log: (line, level) => {
+      logs.push(line);
+      levels.push(level);
+    },
   });
 
-  return { store, source, cli, activity, service, events, logs, late, changes: () => changes };
+  return { store, source, cli, activity, service, events, logs, levels, late, changes: () => changes };
 }
 
 function ticket(source: string, sourceKey: string, patch: Partial<NewTicket> = {}): NewTicket {
@@ -96,6 +100,72 @@ describe('SourcesService', () => {
     source.result = { tickets: [] };
     await service.poll('github');
     expect(service.view().sourceErrors).toEqual({});
+  });
+
+  it('records a poll that throws as a failed poll with the error\'s message, and ends its read', async () => {
+    const { source, activity, service, events, logs } = setup();
+    vi.spyOn(source, 'poll').mockRejectedValue(new Error('socket hang up'));
+
+    await expect(service.poll('github')).resolves.toBeUndefined();
+    expect(events).toEqual([{ type: 'poll-failed', source: 'github', error: 'socket hang up' }]);
+    expect(logs).toEqual(['github: poll failed; shown if the next poll fails too: socket hang up']);
+    expect(busyWith(activity)).toEqual([]);
+
+    // A poll that throws before returning a promise fails too; a caller waiting for the read gets null, and the second failure in a row shows.
+    vi.mocked(source.poll).mockImplementation(() => {
+      throw new Error('socket hang up');
+    });
+    expect(await service.read('github')).toBeNull();
+    expect(service.view().sourceErrors).toEqual({ github: 'socket hang up' });
+  });
+
+  it('leaves no unhandled rejection when a scheduled poll throws', async () => {
+    const { source, activity, service, events } = setup();
+    const poll = vi.spyOn(source, 'poll').mockRejectedValue(new Error('socket hang up'));
+    const rejections: unknown[] = [];
+    const listener = (reason: unknown) => rejections.push(reason);
+    process.on('unhandledRejection', listener);
+
+    try {
+      service.start();
+      await vi.waitFor(() => expect(poll).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(busyWith(activity)).toEqual([]));
+      // Node reports an unhandled rejection once the microtasks of the turn that left it have run.
+      await new Promise((resolve) => setImmediate(resolve));
+    } finally {
+      service.stop();
+      process.off('unhandledRejection', listener);
+    }
+
+    expect(rejections).toEqual([]);
+    expect(events).toEqual([{ type: 'poll-failed', source: 'github', error: 'socket hang up' }]);
+  });
+
+  it('logs a scheduled poll that throws after it applied its tickets, with no unhandled rejection', async () => {
+    const { store, source, service, events, logs, levels } = setup();
+    store.work.insertTicket(ticket('github', '7'));
+    source.result = { tickets: [issue('7')] };
+    const keyOfBranch = vi.spyOn(source, 'keyOfBranch').mockImplementation(() => {
+      throw new Error('bad branch');
+    });
+    const rejections: unknown[] = [];
+    const listener = (reason: unknown) => rejections.push(reason);
+    process.on('unhandledRejection', listener);
+
+    try {
+      service.start();
+      await vi.waitFor(() => expect(keyOfBranch).toHaveBeenCalled());
+      await vi.waitFor(() => expect(logs).toHaveLength(1));
+      await new Promise((resolve) => setImmediate(resolve));
+    } finally {
+      service.stop();
+      process.off('unhandledRejection', listener);
+    }
+
+    expect(rejections).toEqual([]);
+    expect(events.map((event) => event.type)).toEqual(['poll']);
+    expect(logs).toEqual(['github: poll failed: Error: bad branch']);
+    expect(levels).toEqual(['error']);
   });
 
   it('fails the poll and sends no tickets when a handled ticket\'s assignment cannot be read', async () => {
