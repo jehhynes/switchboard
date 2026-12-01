@@ -1,3 +1,5 @@
+import { UNSNOOZED } from './domain.js';
+import type { Outcome } from './domain.js';
 import { inReview, reviewKey } from './group.js';
 import type { HistoryLine } from './historyLine.js';
 import type { Comment, Ticket, Triage, WorkItem } from './model.js';
@@ -8,15 +10,6 @@ import { timeAt } from './time.js';
  * Each transition takes the records it declares and the event, and returns a refusal or the changes the caller writes in the event's
  * transaction (target-architecture.md § 4.2).
  */
-
-/**
- * What a transition returns: why it refuses the event, or the changes to write. A transition that records what happened in History returns
- * its typed `fact` with them, which its area's formatter words (target-architecture.md § 4.3).
- */
-export type Outcome<Changes, Fact = never> = { refused: string } | ([Fact] extends [never] ? { changes: Changes } : { changes: Changes; fact: Fact });
-
-/** Ends a snooze, so the ticket leaves the Snoozed group (PRD R49). */
-export const UNSNOOZED = { snoozed: false, snoozedUntil: null, snoozeComment: null } as const;
 
 /** Snoozes the ticket until `until`, or indefinitely when null, with the operator's comment (PRD R49). */
 export type SnoozeEvent = { type: 'snooze'; ticketId: number; until: number | null; comment?: string | null };

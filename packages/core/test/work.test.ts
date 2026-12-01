@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StoredRow } from '../src/columns.js';
 import { MIGRATIONS } from '../src/store.js';
 import { decodeComment, decodeDoneSearchEntry, decodeLink, decodePaste, decodeTicket, decodeTriage, decodeWorkItem, decodeWorktree, WorkQueries } from '../src/work.js';
-import type { ChangeLog, LoggedColumns, NewTicket, NewWorkItem } from '../src/work.js';
+import type { NewTicket, NewWorkItem } from '../src/domain.js';
+import type { ChangeLog, LoggedColumns } from '../src/work.js';
 
 const TICKET_ROW = {
   id: 1,

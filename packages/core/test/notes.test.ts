@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { comment, move, noteLine, resetPosition, restore, snooze, UNSNOOZED } from '../src/notes.js';
+import { UNSNOOZED } from '../src/domain.js';
+import { comment, move, noteLine, resetPosition, restore, snooze } from '../src/notes.js';
 import type { ReadyEntry, ReviewCandidate } from '../src/notes.js';
 import { timeAt } from '../src/time.js';
 

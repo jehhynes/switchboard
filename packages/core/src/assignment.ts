@@ -3,10 +3,9 @@ import type { AssignmentFact } from './assignmentHistory.js';
 import type { Playbook } from './playbook.js';
 import { playbookRefusal } from './playbook.js';
 import type { Session, Ticket, Triage, WorkItem } from './model.js';
-import { UNSNOOZED } from './notes.js';
-import type { Outcome } from './notes.js';
+import { UNSNOOZED } from './domain.js';
+import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
 import type { PolledTicket } from './source.js';
-import type { NewTicket, NewWorkItem } from './work.js';
 
 /**
  * Assignment and the pool: what a source's poll changes, and the operator's pick of a pool ticket (PRD R7, R10, R47, R48, R85, R88). Each

@@ -14,7 +14,8 @@ import { PageStateQueries } from './pageState.js';
 import type { PageTabs } from './pageState.js';
 import { SessionQueries } from './sessions.js';
 import { WorkQueries } from './work.js';
-import type { ChangeLog, LoggedColumns, NewTicket, NewWorkItem, NewWorktree } from './work.js';
+import type { NewTicket, NewWorkItem } from './domain.js';
+import type { ChangeLog, LoggedColumns, NewWorktree } from './work.js';
 
 // Kept for the tests that import it from the store until nothing does.
 export { RECENT_FOLDER_COUNT } from './pageState.js';

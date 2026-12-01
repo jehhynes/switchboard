@@ -2,9 +2,9 @@
 // the playbook editor's report options and History's line derive (target-architecture.md § 5.4). Browser-safe: the web page reads the options.
 import { firstLine } from './adhoc.js';
 import type { ConversationState } from './conversation.js';
+import type { Outcome } from './domain.js';
 import type { HistoryLine } from './historyLine.js';
 import type { Link, Paste, Session, SessionQuestionReport, WorkItem, Worktree } from './model.js';
-import type { Outcome } from './notes.js';
 import type { Playbook } from './playbook.js';
 import { registry } from './registry.js';
 import { samePath } from './repo.js';

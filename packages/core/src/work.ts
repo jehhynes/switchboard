@@ -1,6 +1,7 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
 import type { Comment, DoneReason, Immediacy, Link, Paste, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from './model.js';
 import type { Provider } from './settings.js';
+import type { NewTicket, NewTriage, NewWorkItem } from './domain.js';
 import { pathKey } from './repo.js';
 import { flag, json, number, optional, optionalNumber, optionalText, readRow, Statements, text, textAs, writeRow } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
@@ -16,9 +17,6 @@ export interface ChangeLog {
   write(table: string, columns: LoggedColumns, op: 'insert' | 'update' | 'delete', before: StoredRow | null, after: StoredRow | null): void;
 }
 
-export type NewTicket = Omit<Ticket, 'id' | 'adhocKey' | 'repo'> & { adhocKey?: string | null; repo?: string };
-export type NewWorkItem = Omit<WorkItem, 'id'>;
-export type NewTriage = Omit<Triage, 'id'>;
 export type NewWorktree = Omit<Worktree, 'id'>;
 
 /** A done work item as the list's search reads it (PRD R63). */

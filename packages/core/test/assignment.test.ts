@@ -6,7 +6,7 @@ import type { AssignmentFact } from '../src/assignmentHistory.js';
 import type { Playbook } from '../src/playbook.js';
 import type { PolledTicket, PollResult } from '../src/source.js';
 import { UNCONFIRMED_DONE } from '../src/group.js';
-import { UNSNOOZED } from '../src/notes.js';
+import { UNSNOOZED } from '../src/domain.js';
 
 // The transitions run on records built here: no store, no settings, no harness.
 

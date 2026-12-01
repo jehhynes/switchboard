@@ -1,3 +1,4 @@
+import type { NewTriage } from './domain.js';
 import { focusUrl } from './focus.js';
 import type { HistoryLine } from './historyLine.js';
 import type { Immediacy, Link, Severity, Ticket, Triage, WorkItem } from './model.js';
@@ -5,7 +6,6 @@ import type { Playbook } from './playbook.js';
 import type { Anchor, SourceLink } from './source.js';
 import { triagePrompt } from './template.js';
 import type { PlaybookChoice } from './template.js';
-import type { NewTriage } from './work.js';
 
 /**
  * Triage: its start, and its result, failure and cancellation, each keyed by its attempt, the triage row the start inserted (PRD R18, R34, R47,

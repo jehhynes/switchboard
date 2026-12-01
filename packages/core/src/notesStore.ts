@@ -1,6 +1,7 @@
 import type { FactLog } from './historyLine.js';
 import { comment, move, resetPosition, restore, snooze } from './notes.js';
-import type { NoteEvent, NoteFact, OrderChanges, Outcome, ReviewCandidate, TicketChanges } from './notes.js';
+import type { Outcome } from './domain.js';
+import type { NoteEvent, NoteFact, OrderChanges, ReviewCandidate, TicketChanges } from './notes.js';
 import type { WorkQueries } from './work.js';
 
 /** The work queries a note reads and writes. */

@@ -13,6 +13,7 @@ export * from './store.js';
 export * from './access.js';
 export * from './pageState.js';
 export * from './work.js';
+export type { NewTicket, NewTriage, NewWorkItem } from './domain.js';
 export * from './sessions.js';
 export * from './conversationQueries.js';
 export * from './template.js';
