@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StoredRow } from '../src/columns.js';
 import { MIGRATIONS } from '../src/store.js';
-import { decodeDoneSearchEntry, decodeLink, decodePaste, decodeTicket, decodeTriage, decodeWorkItem, decodeWorktree, WorkQueries } from '../src/work.js';
+import { decodeComment, decodeDoneSearchEntry, decodeLink, decodePaste, decodeTicket, decodeTriage, decodeWorkItem, decodeWorktree, WorkQueries } from '../src/work.js';
 import type { ChangeLog, LoggedColumns, NewTicket, NewWorkItem } from '../src/work.js';
 
 const TICKET_ROW = {
@@ -184,6 +184,14 @@ describe('work row decoders', () => {
     expect(decodePaste(row)).toEqual(row);
     expect(() => decodePaste({ ...row, file: 1 })).toThrow("A pastes row's file is not text.");
     expect(() => decodePaste({ ...row, reportedAt: null })).toThrow("A pastes row's reportedAt is not a number.");
+  });
+
+  it('read a comment, and refuse one whose column has the wrong type, naming the column', () => {
+    const row = { id: 7, workItemId: 3, at: 9, text: 'Ask Ada first.' };
+
+    expect(decodeComment(row)).toEqual(row);
+    expect(() => decodeComment({ ...row, text: null })).toThrow("A comments row's text is not text.");
+    expect(() => decodeComment({ ...row, at: '9' })).toThrow("A comments row's at is not a number.");
   });
 
   it('read a done search entry with its ticket and link targets', () => {
@@ -385,6 +393,67 @@ describe('WorkQueries', () => {
       ['pastes', 'insert'],
       ['pastes', 'update'],
     ]);
+  });
+
+  it('keeps comments in a database given only its connection, oldest first and outside the log', () => {
+    const log = recordingLog();
+    const work = new WorkQueries(db, log);
+    const ticket = work.insertTicket(NEW_TICKET);
+    const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
+
+    log.writes.length = 0;
+    work.addComment({ workItemId: item.id, at: 5, text: 'Ask Ada first.' });
+    work.addComment({ workItemId: item.id, at: 6, text: 'Ben agreed.' });
+
+    expect(work.commentsFor(item.id)).toEqual([
+      { id: expect.any(Number), workItemId: item.id, at: 5, text: 'Ask Ada first.' },
+      { id: expect.any(Number), workItemId: item.id, at: 6, text: 'Ben agreed.' },
+    ]);
+    expect(work.commentsFor(99)).toEqual([]);
+    expect(log.writes).toEqual([]);
+  });
+
+  it('deletes a work item with its triages, pastes and comments, leaving its children no parent, and nothing else of the ticket', () => {
+    const log = recordingLog();
+    const work = new WorkQueries(db, log);
+    const ticket = work.insertTicket(NEW_TICKET);
+    const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
+    const child = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, parentId: item.id });
+    const base = { ticketId: ticket.id, context: null, playbook: null, model: null, startedAt: 1, endedAt: null, error: null, immediacy: null, severity: null, focus: null };
+
+    work.insertTriage({ ...base, workItemId: item.id });
+    const pool = work.insertTriage({ ...base, workItemId: null });
+    work.setPaste({ workItemId: item.id, label: 'Customer reply', file: 'D:/acme/reply.md', reportedAt: 1 });
+    work.addComment({ workItemId: item.id, at: 2, text: 'Ask Ada first.' });
+    work.addLink({ ticketId: ticket.id, label: 'PR', target: 'https://example.com/acme/app/pull/8', reportedAt: 3, mentioned: false });
+    log.writes.length = 0;
+
+    work.deleteWorkItem(item.id);
+
+    expect(work.workItem(item.id)).toBeNull();
+    expect(work.workItem(child.id)!.parentId).toBeNull();
+    expect(work.triagesFor(item.id)).toEqual([]);
+    expect(work.pastesFor(item.id)).toEqual([]);
+    expect(work.commentsFor(item.id)).toEqual([]);
+    expect(work.poolTriages(ticket.id).map((one) => one.id)).toEqual([pool.id]);
+    expect(work.linksFor(ticket.id)).toHaveLength(1);
+    expect(log.writes).toEqual([]);
+  });
+
+  it('deletes a bare ticket, and refuses one with a work item, triage, worktree, link or handled assignment, deleting nothing', () => {
+    const work = new WorkQueries(db, recordingLog());
+    const bare = work.insertTicket(NEW_TICKET);
+    const handled = work.insertTicket({ ...NEW_TICKET, sourceKey: '8', handledAssignmentKey: 'a1' });
+    const linked = work.insertTicket({ ...NEW_TICKET, sourceKey: '9' });
+
+    work.addLink({ ticketId: linked.id, label: 'PR', target: 'https://example.com/acme/app/pull/8', reportedAt: 3, mentioned: false });
+
+    expect(() => work.deleteBareTicket(handled.id)).toThrow(`Ticket ${handled.id} has a handled assignment.`);
+    expect(() => work.deleteBareTicket(linked.id)).toThrow(`Ticket ${linked.id} has work items, triages, a worktree or links.`);
+    expect(work.ticket(handled.id)).not.toBeNull();
+    expect(work.ticket(linked.id)).not.toBeNull();
+    work.deleteBareTicket(bare.id);
+    expect(work.ticket(bare.id)).toBeNull();
   });
 
   it('logs each ticket write with its stored row and the columns that read it, and an update only while logging', () => {

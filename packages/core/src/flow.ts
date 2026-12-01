@@ -758,7 +758,7 @@ class Flow {
       case 'restore':
       case 'move':
       case 'reset-position': {
-        const refused = applyNote(this.store, event, this.now);
+        const refused = applyNote(this.store.work, event, this.now);
         if (refused !== null) throw new Refusal(refused);
         return;
       }

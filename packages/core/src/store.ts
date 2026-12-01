@@ -1013,7 +1013,7 @@ export class Store {
 
   /** The ticket, work item and session a row belongs to. */
   #owner(table: string, row: Row): { ticketId: number; workItemId: number | null; sessionId: string | null } {
-    const ticketOf = (workItemId: unknown) => (this.#db.prepare('SELECT ticketId FROM workItems WHERE id = ?').get(workItemId as number) as { ticketId: number }).ticketId;
+    const ticketOf = (workItemId: unknown) => this.work.workItem(workItemId as number)!.ticketId;
 
     switch (table) {
       case 'tickets':
@@ -1092,17 +1092,6 @@ export class Store {
     }
   }
 
-  /** Runs an upsert on a row found by `key`, and logs it as an insert or an update. */
-  #upsert(table: string, sql: string, values: Row, key: string[]): void {
-    const where = key.map((column) => `${column} = :${column}`).join(' AND ');
-    const params = toParams(values);
-    const find = () => (this.#db.prepare(`SELECT * FROM ${table} WHERE ${where}`).get(Object.fromEntries(key.map((column) => [column, params[column]!]))) as Row | undefined) ?? null;
-    const before = find();
-
-    this.#db.prepare(sql).run(params);
-    this.#log(table, before === null ? 'insert' : 'update', before, find());
-  }
-
   #one<T>(sql: string, ...params: SQLInputValue[]): T | null {
     return fromRow<T>(this.#db.prepare(sql).get(...params) as Row | undefined);
   }
@@ -1116,19 +1105,10 @@ export class Store {
    * moved an ad-hoc ticket to the same key (PRD R83).
    */
   deleteBareTicket(id: number): void {
-    if (this.work.ticket(id)?.handledAssignmentKey != null) throw new Error(`Ticket ${id} has a handled assignment.`);
-    const held = this.#db
-      .prepare('SELECT (SELECT COUNT(*) FROM workItems WHERE ticketId = :id) + (SELECT COUNT(*) FROM triages WHERE ticketId = :id) + (SELECT COUNT(*) FROM worktrees WHERE ticketId = :id) + (SELECT COUNT(*) FROM links WHERE ticketId = :id) AS n')
-      .get({ id }) as { n: number };
-
-    if (held.n > 0) {
-      throw new Error(`Ticket ${id} has work items, triages, a worktree or links.`);
-    }
-
+    this.work.deleteBareTicket(id);
     this.#db.prepare('DELETE FROM changes WHERE ticketId = ?').run(id);
     this.#db.prepare('DELETE FROM events WHERE ticketId = ?').run(id);
     this.#db.prepare('DELETE FROM historyRevisions WHERE ticketId = ?').run(id);
-    this.#db.prepare('DELETE FROM tickets WHERE id = ?').run(id);
   }
 
   /** Deletes a work item with its triages, sessions, pastes, comments and activity, so History does not show it (PRD R10, R120); its children keep no parent. */
@@ -1151,7 +1131,6 @@ export class Store {
       this.#event.id = null;
     }
 
-    this.#db.prepare('DELETE FROM triages WHERE workItemId = ?').run(id);
     this.#db.prepare('DELETE FROM checkpoints WHERE sessionId IN (SELECT id FROM sessions WHERE workItemId = ?)').run(id);
     this.#db.prepare('DELETE FROM questionCarry WHERE sessionId IN (SELECT id FROM sessions WHERE workItemId = ?)').run(id);
     this.#db.prepare('DELETE FROM messages WHERE workItemId = ?').run(id);
@@ -1159,12 +1138,9 @@ export class Store {
     this.#revisionEpoch++;
     this.#db.prepare('DELETE FROM states WHERE workItemId = ?').run(id);
     this.#db.prepare('DELETE FROM sessions WHERE workItemId = ?').run(id);
-    this.#db.prepare('DELETE FROM pastes WHERE workItemId = ?').run(id);
-    this.#db.prepare('DELETE FROM comments WHERE workItemId = ?').run(id);
     this.pageState.deleteWorkItem(id);
     this.#db.prepare('DELETE FROM externalArtifacts WHERE workItemId = ?').run(id);
-    this.#db.prepare('UPDATE workItems SET parentId = NULL WHERE parentId = ?').run(id);
-    this.#db.prepare('DELETE FROM workItems WHERE id = ?').run(id);
+    this.work.deleteWorkItem(id);
   }
 
   /** The ticket's handled-assignment registrations in order: when, the key, and the reporting work item, which may since be deleted, and its playbook (PRD R85). */
@@ -1186,16 +1162,6 @@ export class Store {
       JOIN changes c ON c.eventId = e.id WHERE c.ticketId = ? AND e.type = 'handled'
       AND json_extract(e.detail, '$.reportedBySessionId') = ? AND json_extract(e.detail, '$.release') = 0
       AND e.refused IS NULL ORDER BY e.id DESC LIMIT 1`, ticketId, sessionId)?.key ?? null;
-  }
-
-  /** Adds the operator's comment; the comment event logs its text, so the row itself is not logged (PRD R87). */
-  addComment(comment: Omit<Comment, 'id'>): void {
-    this.#insertRaw('comments', comment as unknown as Record<string, SQLInputValue>);
-  }
-
-  /** Oldest first. */
-  commentsFor(workItemId: number): Comment[] {
-    return this.#all('SELECT * FROM comments WHERE workItemId = ? ORDER BY id', workItemId);
   }
 
   insertSession(session: Session): void {
@@ -1867,6 +1833,11 @@ export class Store {
 
   pastesFor(workItemId: number): Paste[] {
     return this.work.pastesFor(workItemId);
+  }
+
+  // The comment method below passes through to `work`, kept for the tests written against the store until nothing calls it.
+  commentsFor(workItemId: number): Comment[] {
+    return this.work.commentsFor(workItemId);
   }
 
   #replyRows(sql: string, ...params: Array<SQLInputValue | Record<string, SQLInputValue>>): ConversationReply[] {

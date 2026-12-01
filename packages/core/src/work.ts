@@ -1,5 +1,5 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
-import type { DoneReason, Immediacy, Link, Paste, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from './model.js';
+import type { Comment, DoneReason, Immediacy, Link, Paste, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from './model.js';
 import type { Provider } from './settings.js';
 import { pathKey } from './repo.js';
 import { flag, json, number, optional, optionalNumber, optionalText, readRow, text, textAs, writeRow } from './columns.js';
@@ -163,6 +163,18 @@ export function decodePaste(row: StoredRow): Paste {
   return readRow('pastes', PASTE, row);
 }
 
+const COMMENT: Columns<Comment> = {
+  id: number,
+  workItemId: number,
+  at: number,
+  text,
+};
+
+/** Reads a `comments` row; throws naming the column when the row does not hold a comment. */
+export function decodeComment(row: StoredRow): Comment {
+  return readRow('comments', COMMENT, row);
+}
+
 function isTextList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((one) => typeof one === 'string');
 }
@@ -204,8 +216,9 @@ function decodeRepo(row: StoredRow): string {
 }
 
 /**
- * Tickets, work items and what belongs to them (architecture.md § Store): their rows in the `tickets`, `sourceHomes`, `workItems`, `triages`, `worktrees`, `links` and `pastes` tables, each read through
- * its decode function. Writes of logged rows go to the activity log.
+ * Tickets, work items and what belongs to them (architecture.md § Store), in the `tickets`, `sourceHomes`, `workItems`, `triages`, `worktrees`,
+ * `links`, `pastes` and `comments` tables, each row read through its decode function. Writes of logged rows go to the activity log; comments are
+ * not logged, because the comment event logs their text (PRD R87).
  */
 export class WorkQueries {
   readonly #db: DatabaseSync;
@@ -241,6 +254,11 @@ export class WorkQueries {
   readonly #poolTriages: StatementSync;
   readonly #runningTriages: StatementSync;
   readonly #deleteTriage: StatementSync;
+  readonly #ticketHeld: StatementSync;
+  readonly #deleteTicket: StatementSync;
+  readonly #deleteWorkItemRows: StatementSync[];
+  readonly #addComment: StatementSync;
+  readonly #commentsFor: StatementSync;
   readonly #setPaste: StatementSync;
   readonly #findPaste: StatementSync;
   readonly #pastesFor: StatementSync;
@@ -300,6 +318,19 @@ export class WorkQueries {
     this.#poolTriages = db.prepare('SELECT * FROM triages WHERE ticketId = ? AND workItemId IS NULL ORDER BY id');
     this.#runningTriages = db.prepare('SELECT * FROM triages WHERE endedAt IS NULL ORDER BY id');
     this.#deleteTriage = db.prepare('DELETE FROM triages WHERE id = ?');
+    this.#ticketHeld = db.prepare(
+      'SELECT (SELECT COUNT(*) FROM workItems WHERE ticketId = :id) + (SELECT COUNT(*) FROM triages WHERE ticketId = :id) + (SELECT COUNT(*) FROM worktrees WHERE ticketId = :id) + (SELECT COUNT(*) FROM links WHERE ticketId = :id) AS n',
+    );
+    this.#deleteTicket = db.prepare('DELETE FROM tickets WHERE id = ?');
+    this.#deleteWorkItemRows = [
+      db.prepare('DELETE FROM triages WHERE workItemId = ?'),
+      db.prepare('DELETE FROM pastes WHERE workItemId = ?'),
+      db.prepare('DELETE FROM comments WHERE workItemId = ?'),
+      db.prepare('UPDATE workItems SET parentId = NULL WHERE parentId = ?'),
+      db.prepare('DELETE FROM workItems WHERE id = ?'),
+    ];
+    this.#addComment = db.prepare('INSERT INTO comments (workItemId, at, text) VALUES (?, ?, ?)');
+    this.#commentsFor = db.prepare('SELECT * FROM comments WHERE workItemId = ? ORDER BY id');
     this.#setPaste = db.prepare(
       'INSERT INTO pastes (workItemId, label, file, reportedAt) VALUES (:workItemId, :label, :file, :reportedAt) ' +
         'ON CONFLICT (workItemId, label) DO UPDATE SET file = excluded.file, reportedAt = excluded.reportedAt',
@@ -597,6 +628,42 @@ export class WorkQueries {
 
   pastesFor(workItemId: number): Paste[] {
     return this.#pastesFor.all(workItemId).map(decodePaste);
+  }
+
+  /** Adds the operator's comment; the comment event logs its text, so the row itself is not logged (PRD R87). */
+  addComment(comment: Omit<Comment, 'id'>): void {
+    this.#addComment.run(comment.workItemId, comment.at, comment.text);
+  }
+
+  /** Oldest first. */
+  commentsFor(workItemId: number): Comment[] {
+    return this.#commentsFor.all(workItemId).map(decodeComment);
+  }
+
+  /**
+   * Deletes a ticket that has no work item, triage, worktree, link or handled assignment, outside the activity log; throws, deleting nothing,
+   * when it has one.
+   */
+  deleteBareTicket(id: number): void {
+    if (this.ticket(id)?.handledAssignmentKey != null) {
+      throw new Error(`Ticket ${id} has a handled assignment.`);
+    }
+
+    if (number.read(this.#ticketHeld.get({ id })?.['n'], 'tickets', 'n') > 0) {
+      throw new Error(`Ticket ${id} has work items, triages, a worktree or links.`);
+    }
+
+    this.#deleteTicket.run(id);
+  }
+
+  /**
+   * Deletes a work item with its triages, pastes and comments, outside the activity log; its children keep no parent. Its sessions must be gone
+   * first.
+   */
+  deleteWorkItem(id: number): void {
+    for (const statement of this.#deleteWorkItemRows) {
+      statement.run(id);
+    }
   }
 
   #oneTicket(statement: StatementSync, ...params: SQLInputValue[]): Ticket | null {

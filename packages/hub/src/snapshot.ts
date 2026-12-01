@@ -177,7 +177,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
         worktree: store.work.worktreeFor(item.ticketId),
         links: store.work.linksFor(item.ticketId),
         pastes: store.work.pastesFor(item.id),
-        comments: store.commentsFor(item.id),
+        comments: store.work.commentsFor(item.id),
         returned: returned(store.work.workItemsForTicket(item.ticketId).filter((other) => other.id < item.id), item.playbook, ticket),
         parent: item.parentId === null ? null : store.work.ticket(store.work.workItem(item.parentId)!.ticketId),
         moved: ticket.adhocKey !== null && store.work.workItemsForTicket(item.ticketId)[0]?.id === item.id,
