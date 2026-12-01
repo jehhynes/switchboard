@@ -23,6 +23,7 @@ import { controlsOf, doneSince } from '../src/rows.js';
 import { dockView } from '../src/dock.js';
 import { questionIndex, QUESTIONS_SINCE } from '../src/questions.js';
 import { T0, home, playbook, PLAYBOOKS, config, fail, issue, deferred, setup, appServerRunner, fakeRunner, FakeCodex, busyWith } from './runtimeFixtures.js';
+import { until } from './helpers.js';
 
 describe('handled assignment reports', () => {
   const url = 'https://github.com/acme/widgets/issues/7';
@@ -393,21 +394,41 @@ describe('Runtime', () => {
     expect(source.polls).toBe(1);
   });
 
-  it('names what a hub restart waits for: a session the holder is starting, and nothing once settled', async () => {
-    const { store, source, runtime } = setup();
+  it('names the triage and the start a hub restart waits for while they run, and nothing once settled', async () => {
+    const read = deferred();
+    const started = deferred();
+    const codeMode = fakeRunner({ start: async (action) => (await started.promise, { shortId: 'short', nativeSessionId: action.nativeSessionId!, launchId: action.launchId! }) });
+    const { store, source, runtime, activity } = setup(config(), () => T0, { codeMode });
 
-    expect(runtime.restartBlocker()).toBeNull();
+    expect(busyWith(activity)).toEqual([]);
 
     source.result = { tickets: [issue('8')] };
+    source.context = async (ticket) => (await read.promise, { context: `Issue ${ticket.sourceKey} text` });
     await runtime.pollSource('github');
-    expect(runtime.restartBlocker()).toBe('a session is starting');
+    expect(busyWith(activity)).toEqual(['a triage is running']);
 
+    read.resolve();
+    await until(() => (store.session('s1') !== null ? true : null));
+    expect(busyWith(activity)).toEqual(['a session is starting']);
+
+    started.resolve();
     await runtime.settled();
     expect(store.session('s1')?.state).not.toBe('starting');
-    expect(runtime.restartBlocker()).toBeNull();
+    expect(busyWith(activity)).toEqual([]);
+  });
 
-    store.updateSession('s1', { state: 'starting' });
-    expect(runtime.restartBlocker()).toBe('a session is starting');
+  it('skips a flow action the paused hub refuses, without logging a failure', async () => {
+    const { store, runtime, activity, logs } = setup();
+    const paused = activity.pause();
+
+    // A poll is refused too, so the flow sees the ticket through an event, as one a marker or a report sends while paused.
+    runtime.send({ type: 'poll', source: 'github', tickets: [issue('8')] });
+    await runtime.settled();
+    paused.resume();
+
+    expect(store.workItem(1)?.status).toBe('triaging');
+    expect(store.runningTriages()).toHaveLength(1);
+    expect(logs.filter((line) => line.startsWith('action failed'))).toEqual([]);
   });
 
   it("fails a start with Claude's message", async () => {
@@ -423,7 +444,7 @@ describe('Runtime', () => {
 
   it('fails a start whose runner throws, so the session does not stay starting and block a restart', async () => {
     const codeMode = fakeRunner({ start: () => Promise.reject(new Error('The holder record is unreadable.')) });
-    const { store, source, runtime } = setup(config(), () => T0, { codeMode });
+    const { store, source, runtime, activity } = setup(config(), () => T0, { codeMode });
     source.result = { tickets: [issue('8')] };
 
     await runtime.pollSource('github');
@@ -431,7 +452,7 @@ describe('Runtime', () => {
 
     expect(store.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: 'The session could not start: The holder record is unreadable.' });
     expect(store.workItem(1)).toMatchObject({ status: 'failed', error: 'The session could not start: The holder record is unreadable.' });
-    expect(runtime.restartBlocker()).toBeNull();
+    expect(busyWith(activity)).toEqual([]);
   });
 
   it('keeps a start the runner reports unconfirmed starting, and settles it at the next check with the runner', async () => {
@@ -443,7 +464,7 @@ describe('Runtime', () => {
         return sessions.map((session) => ({ sessionId: session.id, failed: 'Switchboard stopped while the session was starting.' }));
       },
     });
-    const { store, source, runtime } = setup(config(), () => T0, { codeMode });
+    const { store, source, runtime, activity } = setup(config(), () => T0, { codeMode });
     source.result = { tickets: [issue('8')] };
 
     await runtime.pollSource('github');
@@ -451,7 +472,8 @@ describe('Runtime', () => {
 
     expect(store.session('s1')?.state).toBe('starting');
     expect(store.workItem(1)).toMatchObject({ status: 'running', error: 'The terminal holder did not confirm the start: The connection closed.' });
-    expect(runtime.restartBlocker()).toBe('a session is starting');
+    // A restart does not wait for it: the next hub settles it when it starts, as this one does at its next check.
+    expect(busyWith(activity)).toEqual([]);
 
     await runtime.readRoster();
     await runtime.settled();
@@ -461,7 +483,7 @@ describe('Runtime', () => {
   });
 
   it('fails a triage whose context read throws, so it does not stay running and block a restart', async () => {
-    const { store, cli, source, runtime } = setup();
+    const { store, cli, source, runtime, activity } = setup();
     source.result = { tickets: [issue('7')] };
     source.context = () => Promise.reject(new Error('socket hang up'));
 
@@ -472,12 +494,12 @@ describe('Runtime', () => {
     expect(store.triage(1)?.endedAt).not.toBeNull();
     expect(store.workItem(1)).toMatchObject({ status: 'failed', error: 'Reading #7 failed: socket hang up' });
     expect(cli.calls.filter((call) => call[1] === '-p')).toEqual([]);
-    expect(runtime.restartBlocker()).toBeNull();
+    expect(busyWith(activity)).toEqual([]);
   });
 
   it('fails a triage whose classifier throws', async () => {
     const fake: { exec?: Exec } = {};
-    const { store, cli, source, runtime } = setup(config(), () => T0, undefined, new FakeCodex(), {}, {
+    const { store, cli, source, runtime, activity } = setup(config(), () => T0, undefined, new FakeCodex(), {}, {
       exec: (file, args, options) => (args[0] === '-p' ? Promise.reject(new Error('spawn EPERM')) : fake.exec!(file, args, options)),
     });
     fake.exec = cli.exec;
@@ -487,7 +509,7 @@ describe('Runtime', () => {
     await runtime.settled();
 
     expect(store.workItem(1)).toMatchObject({ status: 'failed', error: 'Triage failed: spawn EPERM' });
-    expect(runtime.restartBlocker()).toBeNull();
+    expect(busyWith(activity)).toEqual([]);
   });
 
   it('fails a triage whose context read outlasts the triage timeout', async () => {
@@ -495,7 +517,7 @@ describe('Runtime', () => {
     try {
       const cfg = config();
       cfg.settings = { ...cfg.settings, triage: { ...cfg.settings.triage, timeoutSeconds: 5 } };
-      const { store, cli, source, runtime } = setup(cfg);
+      const { store, cli, source, runtime, activity } = setup(cfg);
       source.result = { tickets: [issue('7')] };
       source.context = () => new Promise(() => {});
 
@@ -508,7 +530,7 @@ describe('Runtime', () => {
 
       expect(store.workItem(1)).toMatchObject({ status: 'failed', error: 'The github source did not return #7 within 5 seconds.' });
       expect(cli.calls.filter((call) => call[1] === '-p')).toEqual([]);
-      expect(runtime.restartBlocker()).toBeNull();
+      expect(busyWith(activity)).toEqual([]);
     } finally {
       vi.useRealTimers();
     }

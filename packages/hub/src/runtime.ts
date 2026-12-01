@@ -66,6 +66,8 @@ export const LIMIT_READ_MS = 120_000;
 /** Why a message cannot be typed into a session (architecture.md § Typing a message). */
 export const SESSION_ENDED = 'The session has ended.';
 export const SESSION_RELAUNCHED = 'The session restarted while you typed. Send the message again.';
+/** What each flow action is doing, as a restart onto a new build names it while it waits (architecture.md § Hub lifecycle). */
+const ACTION_REASONS: Record<FlowAction['type'], string> = { triage: 'a triage is running', 'start-session': 'a session is starting', 'stop-session': 'a session is being ended' };
 /** Why a held session cannot be typed into: its holder is from an older build; `stopAll` is the command that replaces it (`hub.js holder stop --all`). */
 export function holderCannotType(stopAll: string): string {
   return `The terminal holder is from an older build and cannot accept messages from Switchboard. Open the session in a terminal to type there. To update it, run ${stopAll}, review the sessions listed, then run it again with --yes; those sessions will stop.`;
@@ -391,10 +393,13 @@ export class Runtime {
       return 'The terminal holder already runs the installed build.';
     }
 
-    this.holderRestart = { state: 'running', at: this.deps.now() };
-    this.deps.log(`restarting the terminal holder ${welcome.build} to start the installed build`);
-    this.changed();
-    this.track(this.runHolderRestart());
+    this.track('the terminal holder is restarting', () => {
+      this.holderRestart = { state: 'running', at: this.deps.now() };
+      this.deps.log(`restarting the terminal holder ${welcome.build} to start the installed build`);
+      this.changed();
+
+      return this.runHolderRestart();
+    });
 
     return null;
   }
@@ -517,7 +522,7 @@ export class Runtime {
 
     const { state, stateAt } = this.deps.store.session(id!)!;
 
-    this.track(
+    this.track('a conversation is being read', () =>
       read
         .catch((error: unknown) => {
           if (!this.stopped) this.deps.log(`conversation read before a turn end failed: ${String(error)}`, 'warn');
@@ -553,7 +558,7 @@ export class Runtime {
     );
 
     for (const action of result.actions) {
-      this.track(this.run(action));
+      this.track(ACTION_REASONS[action.type], () => this.run(action));
     }
 
     this.changed();
@@ -576,18 +581,18 @@ export class Runtime {
 
     // Hook commands name the Node.js, and Codex's trust needs its CLI; each change, and turning hooks on or off, applies without a hub restart.
     if (after.nodePath !== before.nodePath || after.claudePath !== before.claudePath || after.codexPath !== before.codexPath) {
-      this.track(this.checkNode());
+      this.track('Node.js is being checked', () => this.checkNode());
     }
 
     if (after.installHooks) {
       const providers = !before.installHooks || after.nodePath !== before.nodePath ? PROVIDERS : after.codexPath !== before.codexPath ? (['codex'] as const) : [];
 
       if (providers.length > 0) {
-        this.track(this.installHooks(providers));
+        this.track('hooks are being installed', () => this.installHooks(providers));
       }
     } else if (before.installHooks) {
       // The hooks stay installed but their markers are no longer read, so an install error no longer applies.
-      this.track(this.clearHookErrors());
+      this.track('hooks are being installed', () => this.clearHookErrors());
     }
 
     this.buildSources();
@@ -599,7 +604,7 @@ export class Runtime {
   wake(): void {
     this.send({ type: 'tick' });
     this.endIdleThreads();
-    this.track(this.continueLimited());
+    this.track('a session is being continued after its usage limit', () => this.continueLimited());
   }
 
   /**
@@ -625,7 +630,7 @@ export class Runtime {
 
     // The holder's last list can be 30 seconds old, so one with a terminal is released only once a fresh list still finds it idle.
     if (typedIn.length > 0) {
-      this.track(
+      this.track('the session roster is being read', () =>
         this.readHeld().then(() => {
           for (const session of typedIn) {
             const now = this.deps.store.session(session.id);
@@ -881,10 +886,6 @@ export class Runtime {
    * message being typed, a session's start, resume or end, a triage, or an action the flow started.
    */
   restartBlocker(): string | null {
-    if (this.holderRestart?.state === 'running') {
-      return 'the terminal holder is restarting';
-    }
-
     if (this.inputs.size > 0) {
       return 'a message is being typed into a session';
     }
@@ -893,15 +894,7 @@ export class Runtime {
       return 'a session is being resumed or ended';
     }
 
-    if (this.deps.store.activeSessions().some((session) => session.state === 'starting')) {
-      return 'a session is starting';
-    }
-
-    if (this.deps.store.runningTriages().length > 0) {
-      return 'a triage is running';
-    }
-
-    return this.pending.size > 0 ? 'an action is running' : null;
+    return null;
   }
 
   /** True while any session may be running, so the hub stays up for its reports (PRD R43). */
@@ -1258,7 +1251,7 @@ export class Runtime {
     // An end deferred while a terminal is attached, including one a stopped hub left, is tried again (PRD R95).
     for (const session of this.deps.store.activeSessions()) {
       if (session.codeMode === true && session.releasing && !session.released && !this.ending.has(session.id)) {
-        this.track(this.run({ type: 'stop-session', sessionId: session.id, provider: session.provider, shortId: session.shortId, reason: 'release', codeMode: true }));
+        this.track(ACTION_REASONS['stop-session'], () => this.run({ type: 'stop-session', sessionId: session.id, provider: session.provider, shortId: session.shortId, reason: 'release', codeMode: true }));
       }
     }
   }
@@ -2005,8 +1998,13 @@ export class Runtime {
     };
   }
 
-  private track(work: Promise<void>): void {
-    const tracked = work.catch((error: unknown) => this.deps.log(`action failed: ${String(error)}`, 'error')).finally(() => this.pending.delete(tracked));
+  /** Runs `work` as an operation the restart waits for, and `settled` too; a failure is logged, and one the paused hub refused is skipped. */
+  private track(reason: string, work: () => Promise<void>): void {
+    const tracked = this.deps.activity
+      .run(reason, work)
+      .catch(ignorePaused)
+      .catch((error: unknown) => this.deps.log(`action failed: ${String(error)}`, 'error'))
+      .finally(() => this.pending.delete(tracked));
 
     this.pending.add(tracked);
   }
@@ -2117,7 +2115,7 @@ export class Runtime {
     this.pullRequestsAskedAt = now;
 
     for (const [name, source] of this.sources) {
-      this.track(this.sourceOperation(name, () => this.readPullRequests(name, source)));
+      this.track('a source is being read', () => this.sourceOperation(name, () => this.readPullRequests(name, source)));
     }
   }
 
@@ -2192,7 +2190,7 @@ export class Runtime {
       const session = this.deps.store.session(entry.session);
 
       if ((session?.execution === 'app-server' && (session.state === 'ended' || session.released)) || (session === null && this.codexTerminals.unended(entry.session))) {
-        this.track(this.codexTerminals.end(entry.session));
+        this.track(ACTION_REASONS['stop-session'], () => this.codexTerminals.end(entry.session));
       }
     }
 
@@ -2523,7 +2521,7 @@ export class Runtime {
     const session = this.deps.store.sessionByNativeId(nativeSessionId);
 
     if (session?.execution === 'app-server' && session.state === 'ended' && !this.resuming.has(session.id)) {
-      this.track(this.resumeThread(session.id).then((refused) => {
+      this.track('a session is being resumed', () => this.resumeThread(session.id).then((refused) => {
         if (refused !== null) {
           this.deps.log(`session ${session.id} was resumed in Codex, but Switchboard could not follow it: ${refused}`, 'warn');
         }
