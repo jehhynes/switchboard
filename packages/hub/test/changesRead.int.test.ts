@@ -2,8 +2,10 @@ import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { fileInside, nodeGit, parseNameStatus, parseNumstat, parseStatusWorking, readChanges, relativePath } from '../src/changes.js';
-import type { ChangesView, Git, WorktreeChanges } from '../src/changes.js';
+import { fileInside, parseNameStatus, parseNumstat, parseStatusWorking, readChanges, relativePath } from '../src/changes.js';
+import type { ChangesView, WorktreeChanges } from '../src/changes.js';
+import { nodeGit } from '../src/git.js';
+import type { Git } from '../src/git.js';
 import { busyRepo, isolateGit, lines, makeRepo, removeRepos } from './gitFixture.js';
 
 beforeAll(() => isolateGit());

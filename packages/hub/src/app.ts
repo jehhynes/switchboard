@@ -37,6 +37,7 @@ import { launcher } from './launch.js';
 import type { Launcher } from './launch.js';
 import { pageAsset } from './pageAssets.js';
 import { PageChanges, VIEWED_REFUSED } from './changes.js';
+import { nodeGit } from './git.js';
 import { githubGhPath, PageStack, pullLinkOf } from './stack.js';
 import { PageTree } from './tree.js';
 import { explorerFolders, learnExplorerFolder } from './explorer.js';
@@ -216,6 +217,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     configDir,
     store,
     exec: spawnExec,
+    git: nodeGit,
     makeSource: sourceMaker(plugins),
     kindInfo: (kind) => {
       const plugin = plugins.current.get(kind);

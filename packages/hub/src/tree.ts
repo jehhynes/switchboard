@@ -1,8 +1,8 @@
-import { spawn } from 'node:child_process';
-import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
-import { entryInside, etagOf, fields, gitEnv, ignoredByGit, nodeGit, relativePath, same, unscoped } from './changes.js';
-import type { ChangesReply, Git, PageChangesDeps } from './changes.js';
+import { entryInside, etagOf, fields, ignoredByGit, relativePath, same, unscoped } from './changes.js';
+import type { ChangesReply, PageChangesDeps } from './changes.js';
+import { nodeGit, startGit } from './git.js';
+import type { Git, SpawnGit } from './git.js';
 import type { WindowScope } from './windows.js';
 import { DEFAULT_EXPLORER_FOLDERS, HIDDEN_NAMES, hiddenPath, shownIgnored } from './explorer.js';
 
@@ -97,7 +97,7 @@ export interface PageTreeDeps extends Pick<PageChangesDeps, 'isPage' | 'scope'> 
   /** The ignored folders Explore shows for the scope (`explorerFolders`); without it, the defaults. */
   folders?: (scope: WindowScope) => Promise<string[]>;
   /** Starts `git grep`; tests replace it. */
-  spawnGit?: (command: string, args: string[], options: SpawnOptions) => ChildProcess;
+  spawnGit?: SpawnGit;
 }
 
 export class PageTree {
@@ -218,9 +218,9 @@ export class PageTree {
     this.#searches.set(key, own);
 
     const pattern = globPattern(glob);
-    const args = ['-c', 'core.quotepath=off', 'grep', '-z', '-n', '-I', '--untracked', '--exclude-standard', '--no-color', flag('regex') === '1' ? '-E' : '-F', ...(flag('case') === '1' ? [] : ['-i']), ...(flag('word') === '1' ? ['-w'] : []), '-e', q, '--'];
+    const args = ['grep', '-z', '-n', '-I', '--untracked', '--exclude-standard', '--no-color', flag('regex') === '1' ? '-E' : '-F', ...(flag('case') === '1' ? [] : ['-i']), ...(flag('word') === '1' ? ['-w'] : []), '-e', q, '--'];
     const result = await new Promise<{ files: SearchFile[]; more: boolean; error?: string; stopped?: true }>((resolve) => {
-      const child = (this.deps.spawnGit ?? spawn)('git', args, { cwd: scope.cwd!, env: gitEnv(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      const child = startGit(args, scope.cwd!, {}, this.deps.spawnGit);
       const files: SearchFile[] = [];
       let lines = 0;
       let bytes = 0;

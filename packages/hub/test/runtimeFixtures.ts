@@ -14,6 +14,7 @@ import { markOf } from '@switchboard/core/group';
 import type { ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, PullRequestStatus, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../src/config.js';
+import type { Git } from '../src/git.js';
 import type { HolderConnection } from '../src/holder.js';
 import { ConversationService } from '../src/conversation.js';
 import { WindowScopes } from '../src/windows.js';
@@ -94,6 +95,13 @@ export class FakeCli {
   heldStarts: StartAction[] = [];
   /** The folder of each git call. */
   gitCwds: string[] = [];
+
+  /** git, answered by {@link exec} as `git <args>` in `cwd`. */
+  git: Git = async (args, cwd) => {
+    const result = await this.exec('git', args, { cwd, timeoutMs: 1 });
+
+    return { code: result.code, stdout: Buffer.from(result.stdout), stderr: result.stderr, tooLarge: false };
+  };
 
   exec: Exec = async (file, args, options) => {
     this.calls.push([file, ...args]);
@@ -308,6 +316,7 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
       home,
       store,
       exec: cli.exec,
+      git: cli.git,
       makeSource: (name, settings) => (named[name] !== undefined ? { source: named[name] } : settings.kind === 'github' ? { source } : null),
       now,
       sleep: (ms) => (ms === REPORT_CHECK_MS ? late.promise : ms === RECHECK_MS ? recheck.promise : Promise.resolve()),

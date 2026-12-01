@@ -14,6 +14,7 @@ import { activeSession, ADHOC_SOURCE, artifactsDir, awaitsRecheck, QUESTION_CARD
 import { noKind } from './config.js';
 import type { Config } from './config.js';
 import { listWorktrees, reportedWorktree } from './git.js';
+import type { Git } from './git.js';
 import { HolderError, Viewer, recordPath } from '@switchboard/holder';
 import { NotWritten, transcriptEnd } from '@switchboard/conversation';
 import { questionIndex, questionsSince } from './questions.js';
@@ -106,6 +107,7 @@ export interface RuntimeDeps {
   configDir: string;
   store: Store;
   exec: Exec;
+  git: Git;
   /** Builds a polling source from its settings, or says why it cannot. Null for a source Switchboard does not know. */
   makeSource(name: string, settings: SourceSettings): { source: Source } | { error: string } | null;
   /** The source kind's plugin label; undefined for a kind with no plugin. */
@@ -1775,7 +1777,7 @@ export class Runtime {
     }
 
     if (body.kind === 'worktree') {
-      const worktree = await reportedWorktree(body.path, this.deps.exec);
+      const worktree = await reportedWorktree(body.path, this.deps.git);
 
       if (worktree === null) {
         const refused = `${body.path} is not a git worktree.`;
@@ -2134,7 +2136,7 @@ export class Runtime {
 
   private async findWorktreesIn(name: string, keyOfBranch: NonNullable<Source['keyOfBranch']>, repo: string, stored: Record<string, string[]>): Promise<void> {
     const root = ticketRoot(this.config.settings, { source: name, repo, repoRoot: '' }, stored);
-    const worktrees = 'error' in root ? null : await listWorktrees(root.root, this.deps.exec);
+    const worktrees = 'error' in root ? null : await listWorktrees(root.root, this.deps.git);
 
     for (const worktree of worktrees ?? []) {
       const key = worktree.branch === null ? null : keyOfBranch(worktree.branch, repo);

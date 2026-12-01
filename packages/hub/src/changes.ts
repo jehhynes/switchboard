@@ -1,10 +1,11 @@
-import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { open, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { changesPlan, MAX_ROWS } from '@switchboard/core';
 import type { ChangedPath, ChangeKind, DiffRow } from '@switchboard/core';
 import { hiddenPath, insideFolders } from './explorer.js';
+import { nodeGit } from './git.js';
+import type { Git, GitResult } from './git.js';
 import { outOfScope } from './windows.js';
 import type { WindowScope } from './windows.js';
 
@@ -100,54 +101,8 @@ export interface WorktreeChanges {
   working: Map<string, ChangeKind | 'untracked'>;
 }
 
-export interface GitResult {
-  code: number | null;
-  stdout: Buffer;
-  stderr: string;
-  /** The output passed `maxBytes`, so git was stopped. */
-  tooLarge: boolean;
-}
-
-/** Runs git in a folder; `maxBytes` caps its output, and `magic` lets it read pathspec magic, for `check-ignore`, which refuses literal pathspecs. */
-export type Git = (args: string[], cwd: string, options?: { maxBytes?: number; stdin?: string; magic?: true }) => Promise<GitResult>;
-
-const GIT_TIMEOUT_MS = 30_000;
-const GIT_MAX_BYTES = 64 * 1024 * 1024;
 /** Refs tried in order for the merge base. Nothing is fetched. */
 export const BASE_REFS = ['origin/HEAD', 'origin/main', 'origin/master'];
-
-/** The `GIT_*` variables git reads from the hub's environment; any other, such as `GIT_DIR` or `GIT_EXTERNAL_DIFF`, could point it elsewhere or change its output. */
-const GIT_KEPT = new Set(['GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_NOSYSTEM']);
-
-/**
- * git without a shell, never taking the index lock a session's own git commands need (`GIT_OPTIONAL_LOCKS=0`), with paths as literal pathspecs,
- * paths printed unquoted, and no prompt. The hub's other `GIT_*` variables are left out.
- */
-export function gitEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith('GIT_') || GIT_KEPT.has(name.toUpperCase())));
-
-  return Object.assign(env, { GIT_OPTIONAL_LOCKS: '0', GIT_LITERAL_PATHSPECS: '1', GIT_TERMINAL_PROMPT: '0' });
-}
-
-/** Runs git with {@link gitEnv}, without a shell. */
-export const nodeGit: Git = (args, cwd, options = {}) =>
-  new Promise((resolve) => {
-    const env = options.magic ? { ...gitEnv(), GIT_LITERAL_PATHSPECS: '0' } : gitEnv();
-
-    const child = execFile(
-      'git',
-      ['-c', 'core.quotepath=off', ...args],
-      { cwd, env, encoding: 'buffer', maxBuffer: options.maxBytes ?? GIT_MAX_BYTES, timeout: GIT_TIMEOUT_MS, windowsHide: true },
-      (error, stdout, stderr) => {
-        const code = error === null ? 0 : typeof (error as { code?: unknown }).code === 'number' ? ((error as { code: number }).code) : null;
-
-        resolve({ code, stdout, stderr: stderr.toString('utf8') || (error?.message ?? ''), tooLarge: (error as { code?: unknown } | null)?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' });
-      },
-    );
-
-    child.stdin?.on('error', () => {});
-    child.stdin?.end(options.stdin ?? '');
-  });
 
 /** The fields of git's `-z` output. */
 export function fields(output: Buffer): string[] {

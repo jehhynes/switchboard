@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { COMMIT_GONE, MAX_COMMITS, nodeGit, PageChanges, parseRange, readChanges, readDiff, readFileView } from '../src/changes.js';
+import { COMMIT_GONE, MAX_COMMITS, PageChanges, parseRange, readChanges, readDiff, readFileView } from '../src/changes.js';
+import { nodeGit } from '../src/git.js';
 import type { ChangesView, WorktreeChanges } from '../src/changes.js';
 import type { WindowScope } from '../src/windows.js';
 import { busyRepo, isolateGit, lines, makeRepo, removeRepos, twoCommits } from './gitFixture.js';

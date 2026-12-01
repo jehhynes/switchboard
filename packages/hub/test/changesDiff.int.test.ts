@@ -2,8 +2,10 @@ import { mkdtempSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { nodeGit, PageChanges, readCapped, readChanges, readDiff, readFileView, SIDE_MAX_BYTES } from '../src/changes.js';
-import type { Git, WorktreeChanges } from '../src/changes.js';
+import { PageChanges, readCapped, readChanges, readDiff, readFileView, SIDE_MAX_BYTES } from '../src/changes.js';
+import type { WorktreeChanges } from '../src/changes.js';
+import { nodeGit } from '../src/git.js';
+import type { Git } from '../src/git.js';
 import type { WindowScope } from '../src/windows.js';
 import { busyRepo, isolateGit, lines, makeRepo, removeRepos } from './gitFixture.js';
 

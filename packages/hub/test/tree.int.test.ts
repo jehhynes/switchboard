@@ -6,8 +6,9 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { MAX_TREE_PATHS, PageTree, SEARCH_MAX_FILES, SEARCH_MAX_LINES } from '../src/tree.js';
 import type { PageTreeDeps, SearchView, TreeView } from '../src/tree.js';
-import type { Git } from '../src/changes.js';
-import { nodeGit, readDiskFile } from '../src/changes.js';
+import { readDiskFile } from '../src/changes.js';
+import { nodeGit } from '../src/git.js';
+import type { Git } from '../src/git.js';
 import type { WindowScope } from '../src/windows.js';
 import { isolateGit, makeRepo } from './gitFixture.js';
 

@@ -2,8 +2,9 @@ import { realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, sep } from 'node:path';
 import { artifactsDir } from '@switchboard/core';
 import type { Settings, Store } from '@switchboard/core';
-import { ignoredByGit, nodeGit } from './changes.js';
-import type { Git } from './changes.js';
+import { ignoredByGit } from './changes.js';
+import { nodeGit } from './git.js';
+import type { Git } from './git.js';
 import type { WindowScope } from './windows.js';
 
 /**

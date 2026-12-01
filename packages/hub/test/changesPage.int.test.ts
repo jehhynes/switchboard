@@ -1,8 +1,10 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { COMMIT_GONE, nodeGit, PageChanges } from '../src/changes.js';
-import type { ChangesView, Git } from '../src/changes.js';
+import { COMMIT_GONE, PageChanges } from '../src/changes.js';
+import type { ChangesView } from '../src/changes.js';
+import { nodeGit } from '../src/git.js';
+import type { Git } from '../src/git.js';
 import type { WindowScope } from '../src/windows.js';
 import { busyRepo, isolateGit, lines, removeRepos, twoCommits } from './gitFixture.js';
 

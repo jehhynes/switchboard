@@ -28,10 +28,10 @@ describe('parseWorktrees', () => {
 });
 
 describe('reportedWorktree', () => {
-  const exec = async () => ({ code: 0, stdout: PRUNABLE, stderr: '', missing: false, timedOut: false });
+  const git = async () => ({ code: 0, stdout: Buffer.from(PRUNABLE), stderr: '', tooLarge: false });
 
   it('refuses a reported path whose registration is prunable', async () => {
-    expect(await reportedWorktree('D:\\git\\widgets-wt\\7-gone', exec)).toBeNull();
-    expect(await reportedWorktree('D:\\git\\widgets-wt\\8-live\\', exec)).toEqual({ path: 'D:/git/widgets-wt/8-live', branch: null });
+    expect(await reportedWorktree('D:\\git\\widgets-wt\\7-gone', git)).toBeNull();
+    expect(await reportedWorktree('D:\\git\\widgets-wt\\8-live\\', git)).toEqual({ path: 'D:/git/widgets-wt/8-live', branch: null });
   });
 });

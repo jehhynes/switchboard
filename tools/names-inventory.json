@@ -13,9 +13,6 @@
     "packages/hub/src/codexTerminal.ts": [
       "@switchboard/claude"
     ],
-    "packages/hub/src/git.ts": [
-      "@switchboard/claude"
-    ],
     "packages/hub/src/models.ts": [
       "@switchboard/codex"
     ],

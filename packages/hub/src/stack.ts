@@ -3,8 +3,10 @@ import { basename, dirname, join } from 'node:path';
 import type { Link, SourceSettings } from '@switchboard/core';
 import { readPullNumberStack, readPullStack } from '@switchboard/github';
 import type { Gh, PullStack, PullStackRead, StackPull } from '@switchboard/github';
-import { BASE_REFS, etagOf, nodeGit } from './changes.js';
-import type { ChangesReply, Git } from './changes.js';
+import { BASE_REFS, etagOf } from './changes.js';
+import type { ChangesReply } from './changes.js';
+import { nodeGit } from './git.js';
+import type { Git } from './git.js';
 import { outOfScope } from './windows.js';
 import type { WindowScope } from './windows.js';
 
