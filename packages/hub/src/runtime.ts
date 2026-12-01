@@ -11,6 +11,8 @@ import type { Exec } from '@switchboard/claude';
 import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, PolledTicket, Provider, PullRequestStatus, WorkItemStatus, Session, SessionRunner, Source, StartResult, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
 import { CONTINUE_TEXT, givesUp, waitsOnLimit } from '@switchboard/core';
 import { activeSession, ADHOC_SOURCE, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, PROVIDERS, recordRefusal, homeRepo, repoOf, resumesHeld, sessionName, ticketRoot, sessionContract, switchboardHome, triageModel } from '@switchboard/core';
+import { ignorePaused } from './activity.js';
+import type { Activity } from './activity.js';
 import { noKind } from './config.js';
 import type { Config } from './config.js';
 import { listWorktrees, reportedWorktree } from './git.js';
@@ -130,6 +132,8 @@ export interface RuntimeDeps {
   markerPruneMs?: number;
   /** Stand-ins for the holder link's connection, lock check and start, for tests. */
   holder?: Partial<Pick<HolderLinkDeps, 'connect' | 'lockHeld' | 'launch' | 'killTree'>>;
+  /** The hub's running operations, which the restart onto a new build waits for; each operation the runtime starts runs under it. */
+  activity: Activity;
 }
 
 /** `kill(pid, 0)` sends nothing; EPERM means the process exists but belongs to someone else. */
@@ -897,10 +901,6 @@ export class Runtime {
       return 'a triage is running';
     }
 
-    if (this.reads.size > 0 || this.rosterRead !== null) {
-      return 'a source or the session roster is being read';
-    }
-
     return this.pending.size > 0 ? 'an action is running' : null;
   }
 
@@ -916,7 +916,7 @@ export class Runtime {
       return;
     }
 
-    await this.readAfter(name, source);
+    await this.readAfter(name, source).catch(ignorePaused);
   }
 
   /** Reads the source once any read in flight has finished. */
@@ -925,7 +925,8 @@ export class Runtime {
   }
 
   private sourceOperation<T>(name: string, operation: () => Promise<T>): Promise<T> {
-    const read = (this.reads.get(name) ?? Promise.resolve()).then(operation);
+    const queued = this.reads.get(name) ?? Promise.resolve();
+    const read = this.deps.activity.run('a source is being read', () => queued.then(operation));
     const settled: Promise<void> = read.then(
       () => undefined,
       () => undefined,
@@ -1125,14 +1126,17 @@ export class Runtime {
       return this.rosterRead;
     }
 
-    this.rosterRead = (async () => {
-      do {
-        this.rosterAgain = false;
-        await this.readRosterOnce();
-      } while (this.rosterAgain);
-    })().finally(() => {
-      this.rosterRead = null;
-    });
+    this.rosterRead = this.deps.activity
+      .run('the session roster is being read', async () => {
+        do {
+          this.rosterAgain = false;
+          await this.readRosterOnce();
+        } while (this.rosterAgain);
+      })
+      .catch(ignorePaused)
+      .finally(() => {
+        this.rosterRead = null;
+      });
 
     return this.rosterRead;
   }

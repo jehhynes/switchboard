@@ -234,6 +234,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     // Codex reads CODEX_HOME when the operator set it, else ~/.codex.
     codex: { home: process.env['CODEX_HOME'] || join(homedir(), '.codex'), env: {} },
     log: (line, level) => options.log(labelSessions(line, (id) => store.session(id)?.workItemId ?? null), level),
+    activity,
     ...(options.codeModeIdleMs === undefined ? {} : { codeModeIdleMs: options.codeModeIdleMs }),
     ...options.deps,
   };

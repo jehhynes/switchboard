@@ -8,6 +8,15 @@ export class Paused extends Error {
   }
 }
 
+/** A rejection handler for background work, which skips an operation the paused hub refused and rethrows any other failure. */
+export function ignorePaused(error: unknown): undefined {
+  if (error instanceof Paused) {
+    return undefined;
+  }
+
+  throw error;
+}
+
 /**
  * The hub's running operations, each with why it runs, so the quiet restart (PRD R116) can stop admitting new ones and name what still runs
  * (architecture.md § Hub lifecycle).

@@ -20,6 +20,7 @@ import { ConversationService } from '../src/conversation.js';
 import { WindowScopes } from '../src/windows.js';
 import { ATTACH_RESERVATION_MS, INPUT_SETTLE_MS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, repoKeysOf, Runtime, SESSION_ENDED, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../src/runtime.js';
 import type { RuntimeDeps } from '../src/runtime.js';
+import { Activity } from '../src/activity.js';
 import { controlsOf, doneSince } from '../src/rows.js';
 import { dockView } from '../src/dock.js';
 import { questionIndex, QUESTIONS_SINCE } from '../src/questions.js';
@@ -188,6 +189,15 @@ export class FakeSource implements Source {
 
 export const issue = (key: string): PolledTicket => ({ sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title: `Issue ${key}`, url: `u/${key}`, assigned: true, pool: false, sortAt: null, enteredAt: null });
 
+/** What the activity names as running, from a pause ended at once. */
+export function busyWith(activity: Activity): readonly string[] {
+  const paused = activity.pause();
+
+  paused.resume();
+
+  return paused.busy;
+}
+
 export function deferred(): { promise: Promise<void>; resolve: () => void } {
   let resolve = () => {};
   const promise = new Promise<void>((done) => {
@@ -311,6 +321,7 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
   const late = deferred();
   // The re-read after a blocked done report runs only when a test releases it.
   const recheck = deferred();
+  const activity = extra.activity ?? new Activity();
   const runtime = new Runtime(
     {
       home,
@@ -325,12 +336,13 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
       configDir: join(home, 'cfg'),
       log: (line) => logs.push(line),
       runners: { codeMode: heldRunner(cli, () => cfg.settings.sessions.installHooks), codexAppServer: appServerRunner(), ...(codex === null ? {} : { codex: codex.runner() }), ...runners },
+      activity,
       ...extra,
     },
     cfg,
   );
 
-  return { store, cli, source, runtime, logs, late, recheck, codex };
+  return { store, cli, source, runtime, logs, late, recheck, codex, activity };
 }
 
 

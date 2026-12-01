@@ -22,7 +22,7 @@ import type { RuntimeDeps } from '../src/runtime.js';
 import { controlsOf, doneSince } from '../src/rows.js';
 import { dockView } from '../src/dock.js';
 import { questionIndex, QUESTIONS_SINCE } from '../src/questions.js';
-import { T0, home, playbook, PLAYBOOKS, config, fail, issue, deferred, setup, appServerRunner, fakeRunner, FakeCodex } from './runtimeFixtures.js';
+import { T0, home, playbook, PLAYBOOKS, config, fail, issue, deferred, setup, appServerRunner, fakeRunner, FakeCodex, busyWith } from './runtimeFixtures.js';
 
 describe('handled assignment reports', () => {
   const url = 'https://github.com/acme/widgets/issues/7';
@@ -367,6 +367,30 @@ describe('Runtime', () => {
     runtime.send({ type: 'retry', workItemId: 1 });
     await runtime.settled();
     expect(store.workItem(1)).toMatchObject({ status: 'failed', error: 'Issue 7 was not found in acme/widgets.' });
+  });
+
+  it('runs source and roster reads as operations a restart waits for, and skips each the paused hub refuses', async () => {
+    const { source, runtime, activity } = setup();
+    const gate = deferred();
+
+    source.gate = gate.promise;
+    const poll = runtime.pollSource('github');
+    const roster = runtime.readRoster();
+
+    expect(busyWith(activity)).toEqual(['a source is being read', 'the session roster is being read']);
+
+    gate.resolve();
+    await Promise.all([poll, roster]);
+    expect(busyWith(activity)).toEqual([]);
+    expect(source.polls).toBe(1);
+
+    const paused = activity.pause();
+
+    await runtime.pollSource('github');
+    await runtime.readRoster();
+    paused.resume();
+
+    expect(source.polls).toBe(1);
   });
 
   it('names what a hub restart waits for: a session the holder is starting, and nothing once settled', async () => {
