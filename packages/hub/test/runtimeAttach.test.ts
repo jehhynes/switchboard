@@ -22,7 +22,8 @@ import type { RuntimeDeps } from '../src/runtime.js';
 import { controlsOf, doneSince } from '../src/rows.js';
 import { dockView } from '../src/dock.js';
 import { questionIndex, QUESTIONS_SINCE } from '../src/questions.js';
-import { T0, home, config, fail, deferred, FakeCodex, setup, fakeRunner, busyWith } from './runtimeFixtures.js';
+import { T0, home, config, fail, deferred, FakeCodex, setup, fakeRunner } from './runtimeFixtures.js';
+import { busyWith } from './helpers.js';
 import { Paused } from '../src/activity.js';
 
 describe('Code Mode sessions (PRD R93-R95)', () => {

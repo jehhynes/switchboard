@@ -6,6 +6,7 @@ import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, Store } fr
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
 import { ConversationService, refusal, sessionView, typedText } from '../src/conversation.js';
+import { Activity } from '../src/activity.js';
 import type { ConversationServiceDeps } from '../src/conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '../src/conversationAdapter.js';
 import { SessionConversation } from '@switchboard/conversation';
@@ -34,6 +35,7 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
     let id = 0;
     const titles: Array<{ workItemId: number; title: string; origin: string }> = [];
     const service = new ConversationService({
+      activity: new Activity(),
       store,
       windows: scopes,
       projectsDir: projects,
@@ -232,6 +234,7 @@ describe('ConversationService', () => {
     const logs: string[] = [];
     let id = 0;
     const service = new ConversationService({
+      activity: new Activity(),
       store,
       windows: scopes,
       projectsDir: projects,
@@ -691,7 +694,7 @@ describe('the Claude conversation poll (mechanics M165)', () => {
       });
     };
     const scopes = new WindowScopes({ store, windows: WINDOWS, newKey: () => 'k1' });
-    const service = new ConversationService({ store, windows: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), hooks: () => true, now: () => NOW, newId: () => '1', log: () => {} });
+    const service = new ConversationService({ activity: new Activity(), store, windows: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), hooks: () => true, now: () => NOW, newId: () => '1', log: () => {} });
     const ticket = store.insertTicket({ source: 'adhoc', sourceKey: 'busy', ref: '#busy', sourceId: null, title: 'Busy', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' } as never);
     const workItem = store.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: NOW } as never);
 

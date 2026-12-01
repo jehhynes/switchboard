@@ -189,15 +189,6 @@ export class FakeSource implements Source {
 
 export const issue = (key: string): PolledTicket => ({ sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title: `Issue ${key}`, url: `u/${key}`, assigned: true, pool: false, sortAt: null, enteredAt: null });
 
-/** What the activity names as running, from a pause ended at once. */
-export function busyWith(activity: Activity): readonly string[] {
-  const paused = activity.pause();
-
-  paused.resume();
-
-  return paused.busy;
-}
-
 export function deferred(): { promise: Promise<void>; resolve: () => void } {
   let resolve = () => {};
   const promise = new Promise<void>((done) => {
@@ -391,6 +382,7 @@ export async function transcriptSession() {
   const { runtime, store } = context;
   const sleeps: number[] = [];
   const service = new ConversationService({
+    activity: context.activity,
     store,
     windows: new WindowScopes({ store, windows: join(home, 'windows'), newKey: () => 'k' }),
     projectsDir: join(home, 'projects'),

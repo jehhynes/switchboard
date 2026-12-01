@@ -6,6 +6,7 @@ import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, START_PROM
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
 import { ConversationService, refusal, sessionView, typedText } from '../src/conversation.js';
+import { Activity } from '../src/activity.js';
 import type { ConversationServiceDeps } from '../src/conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '../src/conversationAdapter.js';
 import type { InputOutcome } from '@switchboard/conversation';
@@ -39,6 +40,7 @@ describe('ConversationService artifacts', () => {
     const tagged: Array<[string, string]> = [];
     let changed: ConversationChanged | null = null;
     const service = new ConversationService({
+      activity: new Activity(),
       adapters: (one) => {
         changed = one;
         return [];
@@ -295,6 +297,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const focus: Array<[string, boolean]> = [];
     let id = 0;
     const service = new ConversationService({
+      activity: new Activity(),
       store,
       windows: scopes,
       projectsDir: join(dir, 'projects'),
@@ -1020,6 +1023,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const view = world();
     const scopes = new WindowScopes({ store, windows: WINDOWS, newKey: () => 'pk' });
     const service = new ConversationService({
+      activity: new Activity(),
       store,
       windows: scopes,
       projectsDir: join(dir, 'projects'),

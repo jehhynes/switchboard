@@ -534,6 +534,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     log: deps.log,
   });
   const conversation: ConversationService = new ConversationService({
+    activity,
     adapters: changed => [new CodexConversationAdapter({ server: runtime.codexServer, runner: runtime.codexAppServer, store, now: deps.now, newId: randomUUID, log: deps.log, requestsChanged: () => conversation.sessionsChanged(), providerTitle: (workItemId, title, origin) => runtime.send({ type: 'conversation-title', workItemId, text: title, origin }) }, changed)],
     store,
     windows: scopes,
@@ -1110,13 +1111,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     snoozeUrl: (url, until) => browser.snooze(url, until),
     unsnoozeUrl: (url) => browser.unsnooze(url),
     busy: () => runtime.hasActiveSessions(),
-    pause: () => {
-      const paused = activity.pause();
-      // The families not yet run under `activity`; H1a's later commits remove this.
-      const left = runtime.restartBlocker() ?? (conversation.sending() ? 'a message is being sent' : null);
-
-      return { busy: left === null ? paused.busy : [...paused.busy, left], resume: paused.resume };
-    },
+    pause: () => activity.pause(),
     close: () => {
       clearTimeout(pending);
       pageConsole.close();

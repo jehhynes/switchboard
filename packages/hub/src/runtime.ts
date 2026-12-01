@@ -881,18 +881,6 @@ export class Runtime {
     }
   }
 
-  /**
-   * Why the hub should not restart onto a new build now, or null (architecture.md § Hub lifecycle): a restart would interrupt a holder restart, a
-   * message being typed, a session's start, resume or end, a triage, or an action the flow started.
-   */
-  restartBlocker(): string | null {
-    if (this.inputs.size > 0) {
-      return 'a message is being typed into a session';
-    }
-
-    return null;
-  }
-
   /** True while any session may be running, so the hub stays up for its reports (PRD R43). */
   hasActiveSessions(): boolean {
     return this.deps.store.activeSessions().length > 0;

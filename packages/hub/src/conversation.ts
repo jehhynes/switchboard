@@ -13,6 +13,8 @@ import { promptInput, readPrompt, samePrompt, screenRows, stepsText, TYPING_PAUS
 import type { QuestionsView } from '@switchboard/protocol';
 import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationChange, InputOutcome, InputSteps, PromptKey, ScreenPrompt, SlashCommand } from '@switchboard/conversation';
 import { SESSION_ENDED, SESSION_RELAUNCHED } from './runtime.js';
+import { ignorePaused } from './activity.js';
+import type { Activity } from './activity.js';
 import { artifactFile, artifactMime, findFiles, MAX_INPUT_CHARS } from './page.js';
 import { LOCAL_RAW_MAX_BYTES, localTarget } from './localFiles.js';
 import { closeSync, fstatSync, lstatSync, openSync, realpathSync, statSync } from 'node:fs';
@@ -257,6 +259,8 @@ const RESTARTED_UNTYPED = 'Switchboard restarted before typing the message. Send
 export interface ConversationServiceDeps {
   adapters?(changed: ConversationChanged): ConversationAdapter[];
   store: Store;
+  /** The hub's running operations: each typed message runs under it from when it is stored until its outcome (architecture.md § Hub lifecycle). */
+  activity: Activity;
   windows: WindowScopes;
   /** Claude's `projects` folder, under `CLAUDE_CONFIG_DIR` or `~/.claude`. */
   projectsDir: string;
@@ -410,12 +414,8 @@ export class ConversationService {
 
     for (const message of deps.store.openMessages()) {
       this.#leftOpen.set(message.sessionId, [...(this.#leftOpen.get(message.sessionId) ?? []), message]);
-      this.#inherited.add(message.id);
     }
   }
-
-  /** The messages a stopped hub left open, which wait for a window rather than for this hub. */
-  readonly #inherited = new Set<string>();
 
   /** Whether the key is a connected page's, and its scope, for `refusal`. */
   #page(window: string): { known: boolean; scope: WindowScope | null } {
@@ -429,11 +429,6 @@ export class ConversationService {
     const known = typeof window === 'string' && this.deps.windows.isPage(window);
 
     return outOfScope(known, known ? this.deps.windows.scope(window as string) : null);
-  }
-
-  /** Whether a message this hub stored is still being sent, so a hub restart waits for it (architecture.md § Hub lifecycle). */
-  sending(): boolean {
-    return this.deps.store.openMessages().some((message) => !this.#inherited.has(message.id));
   }
 
   /**
@@ -469,10 +464,23 @@ export class ConversationService {
     if (session === null) { giveBack({delivery:'not-sent',error:RESTARTED_UNTYPED}); return; }
     // The input box holds the message as it was typed, with its tags; messages typed as one, joined.
     const typed = messages.length === 1 ? typedText(message, session.codeMode === true) : joinMessages(messages.map((one) => typedText(one, session.codeMode === true)));
-    this.#adapter(session)?.resolve(message, typed, giveBack, {
-      check: () => this.#check(message.sessionId, message.launch ?? null),
-      reserve: () => this.deps.input.reserve(message.sessionId, message.launch ?? null),
-    });
+    const adapter = this.#adapter(session);
+
+    if (adapter === undefined) return;
+    // The settling can clear the input box, so a hub restart waits for it until each message has its outcome; one the paused hub refuses stays
+    // open for the next hub.
+    void this.deps.activity
+      .run('a message is being sent', () => {
+        const outcomes = Promise.all(messages.map((one) => new Promise<void>((done) => this.#sending.set(one.id, done))));
+
+        adapter.resolve(message, typed, giveBack, {
+          check: () => this.#check(message.sessionId, message.launch ?? null),
+          reserve: () => this.deps.input.reserve(message.sessionId, message.launch ?? null),
+        });
+
+        return outcomes;
+      })
+      .catch(ignorePaused);
   }
 
   stop(): void {
@@ -2600,21 +2608,32 @@ export class ConversationService {
       ...(options.guard === undefined ? { combine: toLaunch ?? '' } : {}),
     });
 
-    if (session.state !== 'ended') {
-      deliver(session, launch);
-    } else {
-      // An ended app-server session resumes under a new launch, which the message is then sent to (PRD R107).
-      void (this.deps.resume?.(sessionId) ?? Promise.resolve(SESSION_ENDED)).then((refused) => {
-        const resumed = this.deps.store.session(sessionId);
+    // The send runs until its outcome, so a hub restart waits for it; one the paused hub refuses is not sent.
+    const sending = this.deps.activity.run(
+      'a message is being sent',
+      () =>
+        new Promise<void>((done) => {
+          this.#sending.set(message.id, done);
 
-        if (refused !== null || resumed === null || resumed.state === 'ended') {
-          this.#delivered(message.id, { delivery: 'not-sent', error: refused ?? SESSION_ENDED });
-          return;
-        }
+          if (session.state !== 'ended') {
+            deliver(session, launch);
+          } else {
+            // An ended app-server session resumes under a new launch, which the message is then sent to (PRD R107).
+            void (this.deps.resume?.(sessionId) ?? Promise.resolve(SESSION_ENDED)).then((refused) => {
+              const resumed = this.deps.store.session(sessionId);
 
-        deliver(resumed, resumed.launchId ?? null);
-      }, (error: unknown) => this.#delivered(message.id, { delivery: 'not-sent', error: String(error) }));
-    }
+              if (refused !== null || resumed === null || resumed.state === 'ended') {
+                this.#delivered(message.id, { delivery: 'not-sent', error: refused ?? SESSION_ENDED });
+                return;
+              }
+
+              deliver(resumed, resumed.launchId ?? null);
+            }, (error: unknown) => this.#delivered(message.id, { delivery: 'not-sent', error: String(error) }));
+          }
+        }),
+    );
+
+    sending.catch((error: unknown) => this.#delivered(message.id, { delivery: 'not-sent', error: (error as Error).message }));
 
     return message;
   }
@@ -2641,6 +2660,9 @@ export class ConversationService {
    * put a message that was not sent back in its composer, for one whose sender this hub does not know.
    */
   #delivered(id: string, outcome: DeliveryOutcome, giveBack = false): void {
+    this.#sending.get(id)?.();
+    this.#sending.delete(id);
+
     if (this.#closed) return;
     const message = this.deps.store.message(id);
 
@@ -2696,6 +2718,8 @@ export class ConversationService {
     this.#changed(message.sessionId, { type: 'message', message: this.deps.store.message(id)! });
   }
 
+  /** Ends the send of each typed message this hub is sending, by message ID, once its outcome is in. */
+  readonly #sending = new Map<string, () => void>();
   /** Each typed message's input steps, from its typing's end until its outcome is logged. */
   readonly #steps = new Map<string, InputSteps>();
   readonly #repeated = new RepeatedLog((line, level) => this.deps.log(line, level), () => this.deps.now());

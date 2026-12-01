@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Activity } from '../src/activity.js';
 
 export function tempHome(): { home: string; remove(): void } {
   const home = mkdtempSync(join(tmpdir(), 'switchboard-home-'));
@@ -79,4 +80,13 @@ export function openStream(port: number, path: string, headers: Record<string, s
     outbound.on('error', () => resolve(null));
     outbound.end();
   });
+}
+
+/** What the activity names as running, from a pause ended at once. */
+export function busyWith(activity: Activity): readonly string[] {
+  const paused = activity.pause();
+
+  paused.resume();
+
+  return paused.busy;
 }

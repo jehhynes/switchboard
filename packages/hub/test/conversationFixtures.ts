@@ -6,6 +6,7 @@ import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, Store } fr
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
 import { ConversationService, refusal, sessionView, typedText } from '../src/conversation.js';
+import { Activity } from '../src/activity.js';
 import type { ConversationServiceDeps } from '../src/conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '../src/conversationAdapter.js';
 import type { InputOutcome } from '@switchboard/conversation';
@@ -143,8 +144,10 @@ export function setupSend(held = new FakeHeld(), holderAnswerMs?: number, extra:
   const logs: string[] = [];
   let id = 0;
   let hooks = true;
+  const activity = new Activity();
   const make = () =>
     new ConversationService({
+      activity,
       store,
       windows: scopes,
       projectsDir: projects,
@@ -181,6 +184,6 @@ export function setupSend(held = new FakeHeld(), holderAnswerMs?: number, extra:
   };
   const body = (key: string, patch: Record<string, unknown> = {}) => ({ window: key, scopeGen: 1, opId: 'op-1', sessionId: 's2', launch: 'launch-1', text: 'Fix the build', ...patch });
 
-  return { store, view, service, held, logs, open, body, make, scopes, setHooks: (on: boolean) => (hooks = on) };
+  return { store, view, service, held, logs, open, body, make, scopes, activity, setHooks: (on: boolean) => (hooks = on) };
 }
 

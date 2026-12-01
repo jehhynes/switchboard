@@ -21,6 +21,7 @@ import type { PageHeader } from '../src/page.js';
 import { NOW, item, session, snapshot } from './views.js';
 import { openPageFile } from '../src/localFiles.js';
 import { dir, stored, pageOn, FakeHeld, settled, setupSend } from './conversationFixtures.js';
+import { busyWith } from './helpers.js';
 
 describe('ConversationService send', { timeout: 20_000 }, () => {
 
@@ -64,6 +65,25 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(held.writes).toHaveLength(2);
     expect(store.message('m-1')?.pastedAt).toEqual(expect.any(Number));
     expect(JSON.stringify(mine.frames)).not.toContain('pastedAt');
+  });
+
+  it('runs a typed message as an operation a hub restart waits for until its outcome, and sends none the paused hub refuses', async () => {
+    const { service, open, body, store, held, activity } = setupSend();
+    const mine = open(2);
+
+    service.send(body(mine.key));
+    expect(busyWith(activity)).toEqual(['a message is being sent']);
+    await settled(() => expect(store.message('m-1')?.delivery).toBe('sent'));
+    expect(busyWith(activity)).toEqual([]);
+
+    const paused = activity.pause();
+
+    expect(service.send(body(mine.key, { opId: 'op-2', text: 'Later' }))).toMatchObject({ status: 200, body: { message: { id: 'm-2', delivery: 'open' } } });
+    await settled(() => expect(store.message('m-2')).toBeNull());
+    paused.resume();
+
+    expect(held.writes).toEqual(['\u001b[200~Fix the build\u001b[201~', '\r']);
+    expect(mine.frames.filter((frame) => frame.type === 'message').at(-1)).toMatchObject({ message: { id: 'm-2', delivery: 'not-sent', error: 'Switchboard is restarting onto a new build; try again in a few seconds.' } });
   });
 
   it("types the hub's continue text after a usage limit through the same guarded input, with no window, and refuses a session it cannot type into (architecture.md § Rate limits)", async () => {
@@ -329,7 +349,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   });
 
   it('settles messages a stopped hub left open once a window shows their session: never typed again, cleared only in their launch, and given back to its composer', async () => {
-    const { store, make, held, logs, scopes, view } = setupSend();
+    const { store, make, held, logs, scopes, view, activity } = setupSend();
     const typed = { sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null };
     const stream = (service: ConversationService) => {
       const frames: Array<{ type: string; [field: string]: unknown }> = [];
@@ -352,16 +372,15 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(store.message('m-held')?.delivery).toBe('open');
 
-    // Messages a stopped hub left wait for a window, not for this hub, so they do not hold off a hub restart; one this hub stores does until sent.
-    expect(service.sending()).toBe(false);
-    store.addMessage({ ...typed, id: 'm-new', text: 'new', opId: 'op-n', pastedAt: null, launch: 'launch-1' });
-    expect(service.sending()).toBe(true);
-    store.updateMessage('m-new', { delivery: 'sent' });
-    expect(service.sending()).toBe(false);
+    // Messages a stopped hub left wait for a window, not for this hub, so they do not hold off a hub restart.
+    expect(busyWith(activity)).toEqual([]);
 
     const frames = stream(service);
 
+    // Settling them can clear the input box, so a restart waits for it.
+    expect(busyWith(activity)).toEqual(['a message is being sent']);
     await settled(() => expect(store.message('m-held')).toBeNull());
+    expect(busyWith(activity)).toEqual([]);
     service.stop();
     expect(store.message('m-untyped')).toBeNull();
     expect(held.writes).toEqual(['\u0015']);
@@ -417,7 +436,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   });
 
   it('settles messages a stopped hub left pasted together as the one text they were typed as', async () => {
-    const { store, make, held, logs, scopes, view } = setupSend();
+    const { store, make, held, logs, scopes, view, activity } = setupSend();
     const typed = { sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null, pastedAt: NOW, launch: 'launch-1' };
 
     store.addMessage({ ...typed, id: 'm-first', text: 'first half', opId: 'op-a' });

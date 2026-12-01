@@ -22,8 +22,8 @@ import type { RuntimeDeps } from '../src/runtime.js';
 import { controlsOf, doneSince } from '../src/rows.js';
 import { dockView } from '../src/dock.js';
 import { questionIndex, QUESTIONS_SINCE } from '../src/questions.js';
-import { T0, home, playbook, PLAYBOOKS, config, fail, issue, deferred, setup, appServerRunner, fakeRunner, FakeCodex, busyWith } from './runtimeFixtures.js';
-import { until } from './helpers.js';
+import { T0, home, playbook, PLAYBOOKS, config, fail, issue, deferred, setup, appServerRunner, fakeRunner, FakeCodex } from './runtimeFixtures.js';
+import { busyWith, until } from './helpers.js';
 
 describe('handled assignment reports', () => {
   const url = 'https://github.com/acme/widgets/issues/7';
