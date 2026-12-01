@@ -715,11 +715,13 @@ describe('pageAsset', () => {
       }
     }
 
-    // The console's script, loaded only when a console first shows, is served for good under its hashed name too.
-    const console = pageAsset(PAGE_ASSETS['console.js']!.hashed!, dir)!;
+    // The console's script and xterm.js's styles, loaded only when a console first shows, are served for good under their hashed names too.
+    for (const name of ['console.js', 'xterm.css']) {
+      const asset = pageAsset(PAGE_ASSETS[name]!.hashed!, dir)!;
 
-    expect(console.immutable).toBe(true);
-    expect(console.body).toBe(PAGE_ASSETS['console.js']!.body);
+      expect(asset.immutable).toBe(true);
+      expect(asset.body).toBe(PAGE_ASSETS[name]!.body);
+    }
     expect(String(pageAsset(PAGE_ASSETS['codicon.css']!.hashed!, dir)?.body)).toContain(`url("./${PAGE_ASSETS['codicon.ttf']!.hashed!}")`);
 
     const boot = /<script>([\s\S]*?)<\/script>/.exec(page)![1]!;

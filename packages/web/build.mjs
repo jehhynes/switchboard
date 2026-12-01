@@ -72,5 +72,5 @@ writeFileSync(
 );
 writeFileSync(
   'dist/index.d.ts',
-  "/** The web page's files, by their name under /page/; a binary file's body is base64, an immutable one never changes under its name, and a shell file or the console's script is also served for good under its `hashed` name. */\nexport declare const PAGE_ASSETS: Record<string, { mime: string; body: string; base64: boolean; immutable?: boolean; hashed?: string }>;\n/** The CSP sources of the page's inline scripts. */\nexport declare const PAGE_SCRIPT_HASHES: string[];\n",
+  "/** The web page's files, by their name under /page/; a binary file's body is base64, an immutable one never changes under its name, and a shell file, the console's script or xterm.js's styles is also served for good under its `hashed` name. */\nexport declare const PAGE_ASSETS: Record<string, { mime: string; body: string; base64: boolean; immutable?: boolean; hashed?: string }>;\n/** The CSP sources of the page's inline scripts. */\nexport declare const PAGE_SCRIPT_HASHES: string[];\n",
 );

@@ -51,12 +51,14 @@ export async function pageAssets(bundle, diffBuild) {
   const extraTtf = read(join(ICONS_DIR, ICON_FONT));
   const shell = { 'codicon.ttf': hashedName('codicon.ttf', ttf), [ICON_FONT]: hashedName(ICON_FONT, extraTtf) };
   const codiconCss = read(join(codicons, 'codicon.css'), 'utf8').replace(/url\("\.\/codicon\.ttf(\?[^"]*)?"\)/, `url("./${shell['codicon.ttf']}")`) + extraIconCss(`./${shell[ICON_FONT]}`);
-  // The console's script, loaded only when a console first shows, by the hashed name of this build, so a page open across a hub update fails
-  // to load it rather than load another build's.
+  // The console's script and xterm.js's styles, loaded only when a console first shows, by the hashed names of this build, so a page open
+  // across a hub update fails to load them rather than load another build's.
   const consoleJs = await bundle('src/consoleEntry.ts');
   const consoleName = hashedName('console.js', consoleJs);
-  // The page imports the diff viewer and the console from the build it was built with (`__DIFF_BUILD__`, `__CONSOLE_JS__`).
-  const pageJs = await bundle('src/entry.ts', { __DIFF_BUILD__: JSON.stringify(diffBuild), __CONSOLE_JS__: JSON.stringify(consoleName) });
+  const xtermCss = read(require.resolve('@xterm/xterm/css/xterm.css'), 'utf8');
+  const xtermName = hashedName('xterm.css', xtermCss);
+  // The page imports the diff viewer and the console from the build it was built with (`__DIFF_BUILD__`, `__CONSOLE_JS__`, `__XTERM_CSS__`).
+  const pageJs = await bundle('src/entry.ts', { __DIFF_BUILD__: JSON.stringify(diffBuild), __CONSOLE_JS__: JSON.stringify(consoleName), __XTERM_CSS__: JSON.stringify(xtermName) });
   // The bubbles' and the composer's styles the Conversation view shares come first, so the page's own rules can build on them.
   const pageCss = ['@switchboard/conversation/bubbles.css', '@switchboard/conversation/composer.css', '@switchboard/conversation/picker.css', '@switchboard/conversation/menu.css', '@switchboard/conversation/questionCard.css'].map((name) => read(require.resolve(name), 'utf8')).join('') + read('src/page.css', 'utf8') + read('src/settings.css', 'utf8') + read('src/changes.css', 'utf8');
 
@@ -86,7 +88,7 @@ export async function pageAssets(bundle, diffBuild) {
     'page.js': shellText('page.js', 'text/javascript; charset=utf-8', pageJs),
     // The console's script and xterm.js's styles, loaded only when a console first shows.
     'console.js': { ...text('text/javascript; charset=utf-8', consoleJs), hashed: consoleName },
-    'xterm.css': text('text/css; charset=utf-8', read(require.resolve('@xterm/xterm/css/xterm.css'), 'utf8')),
+    'xterm.css': { ...text('text/css; charset=utf-8', xtermCss), hashed: xtermName },
     'page.css': shellText('page.css', 'text/css; charset=utf-8', pageCss),
     'theme.css': shellText('theme.css', 'text/css; charset=utf-8', theme),
     'codicon.css': shellText('codicon.css', 'text/css; charset=utf-8', codiconCss),

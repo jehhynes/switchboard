@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'preact';
 import { CONSOLE_FONT_PX, CONSOLE_INPUT_CHARS, CONSOLE_KEYS, CONSOLE_MIN_FONT_PX, fittedFont, fittedSize, keptModes, LIGHT_SCHEME, mountConsole, withCtrl, XTERM_SCROLLBAR_PX } from '../src/console.js';
 import type { ConsoleOptions, ConsoleTerm, MountedConsole, TermOptions } from '../src/console.js';
-import { startPage } from '../src/main.js';
+import { loadConsole, startPage } from '../src/main.js';
 import type { ConsoleModule } from '../src/main.js';
 import { consoleNote, newView } from '../src/render.js';
 import { renderSideSwitch, renderTabs } from '../src/header.js';
@@ -1066,5 +1066,45 @@ describe('the console assets', () => {
     expect(hashed).toBe(`console-${createHash('sha256').update(PAGE_ASSETS['console.js']!.body).digest('hex').slice(0, 16)}.js`);
     expect(PAGE_ASSETS['page.js']!.body).toContain(`/page/${hashed}`);
     expect(PAGE_ASSETS['page.js']!.body).not.toContain('/page/console.js');
+  });
+
+  it("loads xterm.js's styles by the hashed name of the build the page came with", () => {
+    const hashed = PAGE_ASSETS['xterm.css']!.hashed!;
+
+    expect(hashed).toBe(`xterm-${createHash('sha256').update(PAGE_ASSETS['xterm.css']!.body).digest('hex').slice(0, 16)}.css`);
+    expect(PAGE_ASSETS['page.js']!.body).toContain(`/page/${hashed}`);
+    expect(PAGE_ASSETS['page.js']!.body).not.toContain('/page/xterm.css');
+  });
+});
+
+describe('loading the console', () => {
+  afterEach(() => {
+    document.head.replaceChildren();
+    delete (globalThis as { switchboardConsole?: ConsoleModule }).switchboardConsole;
+  });
+
+  /** Starts a load and settles its stylesheet and script with these events, in this order. */
+  const load = (styles: 'load' | 'error', script: 'load' | 'error', scriptFirst: boolean) => {
+    const loading = loadConsole();
+    const link = document.head.querySelector('link[rel="stylesheet"]')!;
+    const tag = document.head.querySelector('script')!;
+
+    for (const [node, type] of scriptFirst ? [[tag, script], [link, styles]] as const : [[link, styles], [tag, script]] as const) node.dispatchEvent(new Event(type));
+    return loading;
+  };
+
+  it('gives the console once both its script and its styles load, and none when either fails, as after a hub update', async () => {
+    const module = { mountConsole: () => null } as unknown as ConsoleModule;
+
+    (globalThis as { switchboardConsole?: ConsoleModule }).switchboardConsole = module;
+    expect(await load('load', 'load', true)).toBe(module);
+    document.head.replaceChildren();
+    expect(await load('load', 'load', false)).toBe(module);
+    document.head.replaceChildren();
+    expect(await load('error', 'load', true)).toBeNull();
+    document.head.replaceChildren();
+    expect(await load('error', 'load', false)).toBeNull();
+    document.head.replaceChildren();
+    expect(await load('load', 'error', false)).toBeNull();
   });
 });

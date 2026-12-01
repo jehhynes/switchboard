@@ -23,7 +23,7 @@ describe('the built page', () => {
     expect(html).not.toMatch(/\{\{(?!build)[^}]*\}\}/);
   });
 
-  it('bundles each script, and names the diff viewer, the console and the shell files the build made', () => {
+  it('bundles each script, and names the diff viewer, the console, its styles and the shell files the build made', () => {
     const asset = (name: string) => built.PAGE_ASSETS[name]!;
     const diff = JSON.parse(readFileSync(join(__dirname, '../dist/diff/manifest.json'), 'utf8')) as { build: string; files: string[] };
 
@@ -35,16 +35,19 @@ describe('the built page', () => {
     expect(diff.files).toContain('diff.js');
     expect(asset('page.js').body).toContain(`/page/diff/${diff.build}/diff.js`);
     expect(asset('page.js').body).toContain(asset('console.js').hashed);
+    expect(asset('page.js').body).toContain(asset('xterm.css').hashed);
     expect(asset('index.html').body).toContain(asset('page.js').hashed);
 
     // The service worker keeps the page, every shell file by its hashed name, the manifest and the icons.
     const worker = asset('sw.js').body;
     const kept = [
       '/page/',
-      ...Object.entries(built.PAGE_ASSETS).filter(([name, one]) => one.hashed !== undefined && name !== 'console.js').map(([, one]) => `/page/${one.hashed}`),
+      ...Object.entries(built.PAGE_ASSETS).filter(([name, one]) => one.hashed !== undefined && name !== 'console.js' && name !== 'xterm.css').map(([, one]) => `/page/${one.hashed}`),
       ...['manifest.webmanifest', 'switchboard-small.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'].map((name) => `/page/${name}`),
     ];
 
     for (const path of kept) expect(worker, path).toContain(JSON.stringify(path));
+    // The console's script and styles load only when a console first shows, so the worker keeps neither.
+    for (const name of ['console.js', 'xterm.css']) expect(worker, name).not.toContain(asset(name).hashed);
   });
 });

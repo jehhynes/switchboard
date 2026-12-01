@@ -6435,23 +6435,32 @@ function conversationEntry(state: unknown): boolean {
   return typeof state === 'object' && state !== null && (state as Record<string, unknown>)[CONVERSATION_ENTRY] === true;
 }
 
-/** The console script's hashed name in the build this page was built with (`packages/web/build.mjs`). */
+/** The console script's and xterm.js styles' hashed names in the build this page was built with (`packages/web/assets.mjs`). */
 declare const __CONSOLE_JS__: string | undefined;
+declare const __XTERM_CSS__: string | undefined;
 
 /**
- * Loads the console's script, of the build this page was built with, and xterm.js's styles from the hub, the first time a console shows;
- * null when the script cannot load, as after a hub update.
+ * Loads the console's script and xterm.js's styles, of the build this page was built with, from the hub, the first time a console shows;
+ * null when either cannot load, as after a hub update.
  */
 export function loadConsole(): Promise<ConsoleModule | null> {
   return new Promise((resolve) => {
     const styles = document.createElement('link');
     const script = document.createElement('script');
+    let waiting = 2;
+    let failed = false;
+    const settle = (loaded: boolean) => {
+      failed ||= !loaded;
+      if (--waiting === 0) resolve(failed ? null : (globalThis as { switchboardConsole?: ConsoleModule }).switchboardConsole ?? null);
+    };
 
     styles.rel = 'stylesheet';
-    styles.href = '/page/xterm.css';
+    styles.href = `/page/${typeof __XTERM_CSS__ === 'string' ? __XTERM_CSS__ : 'xterm.css'}`;
+    styles.onload = () => settle(true);
+    styles.onerror = () => settle(false);
     script.src = `/page/${typeof __CONSOLE_JS__ === 'string' ? __CONSOLE_JS__ : 'console.js'}`;
-    script.onload = () => resolve((globalThis as { switchboardConsole?: ConsoleModule }).switchboardConsole ?? null);
-    script.onerror = () => resolve(null);
+    script.onload = () => settle(true);
+    script.onerror = () => settle(false);
     document.head.append(styles, script);
   });
 }
