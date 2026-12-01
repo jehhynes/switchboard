@@ -340,11 +340,6 @@ export class ZohoSource implements Source {
     }
   }
 
-  /** Zoho worktrees are not named by ticket, so none is linked by branch name. */
-  keyOfBranch(): string | null {
-    return null;
-  }
-
   /** Who holds the ticket: you, nobody, a pool team member or automation, or somebody else. */
   classify(assigneeId: string | null, teamOf: Map<string, string[]>): AssigneeClass {
     if (assigneeId === null || assigneeId === '') {

@@ -56,8 +56,11 @@ export interface Source {
   poll(current: readonly Ticket[]): Promise<PollResult>;
   /** The triage context: the ticket's text, clipped and formatted for the classifier. */
   context(ticket: Ticket): Promise<ContextResult>;
-  /** The ticket key a worktree's branch in `repo`, `owner/name` in lowercase or empty, names by convention, or null (PRD R25). */
-  keyOfBranch(branch: string, repo: string): string | null;
+  /**
+   * The ticket key a worktree's branch in `repo`, `owner/name` in lowercase or empty, names by convention, or null (PRD R25). A source
+   * without it has no worktrees linked by branch name.
+   */
+  keyOfBranch?(branch: string, repo: string): string | null;
   /** Checks a link a session reports for the ticket; a source without it accepts every link (PRD R52). */
   checkLink?(ticket: Ticket, target: string): Promise<LinkCheck>;
   /** Reads the ticket at `url`, or answers null when the URL is not one of this source's tickets, such as an issue on another board (PRD R83). */

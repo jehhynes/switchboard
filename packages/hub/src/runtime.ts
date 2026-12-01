@@ -2115,23 +2115,29 @@ export class Runtime {
     }
   }
 
-  /** Links worktrees by branch name in the root of each repository with open tickets in the source (PRD R25). */
+  /** Links worktrees by branch name in the root of each repository with open tickets in the source; a source without `keyOfBranch` has none (PRD R25). */
   private async findWorktrees(name: string, source: Source): Promise<void> {
+    const keyOfBranch = source.keyOfBranch?.bind(source);
+
+    if (keyOfBranch === undefined) {
+      return;
+    }
+
     const settings = this.config.settings;
     const stored = this.deps.store.reposBySource();
     const repos = [...new Set([homeRepo(settings.sources[name]), ...this.deps.store.openRepos(name).map((repo) => repoOf(settings, { source: name, repo }))])];
 
     for (const repo of repos) {
-      await this.findWorktreesIn(name, source, repo, stored);
+      await this.findWorktreesIn(name, keyOfBranch, repo, stored);
     }
   }
 
-  private async findWorktreesIn(name: string, source: Source, repo: string, stored: Record<string, string[]>): Promise<void> {
+  private async findWorktreesIn(name: string, keyOfBranch: NonNullable<Source['keyOfBranch']>, repo: string, stored: Record<string, string[]>): Promise<void> {
     const root = ticketRoot(this.config.settings, { source: name, repo, repoRoot: '' }, stored);
     const worktrees = 'error' in root ? null : await listWorktrees(root.root, this.deps.exec);
 
     for (const worktree of worktrees ?? []) {
-      const key = worktree.branch === null ? null : source.keyOfBranch(worktree.branch, repo);
+      const key = worktree.branch === null ? null : keyOfBranch(worktree.branch, repo);
       const ticket = key === null ? null : this.deps.store.findTicket(name, key);
 
       // The flow links only a ticket without a worktree, and each event rebuilds the views, so a linked ticket gets none.
