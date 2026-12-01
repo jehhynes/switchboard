@@ -161,4 +161,61 @@ describe('SnapshotBuilder', () => {
     expect(builder.latest()).toBe(built[1]);
     await builder.close();
   });
+
+  it('gives the windows a build made on demand when the worker build that began before it answers with an error', async () => {
+    const store = storeWithItem(':memory:');
+    const script = join(dir, 'fails.cjs');
+    const built: Built[] = [];
+    const logs: string[] = [];
+    let reads = 0;
+    let fail = true;
+
+    const go = join(dir, 'go');
+
+    // A worker that answers each request once the test writes `go`: with an error while `fail` is set at the request, else with a snapshot that says it came from the worker.
+    writeFileSync(
+      script,
+      "const { existsSync } = require('node:fs');\nconst { parentPort } = require('node:worker_threads');\n" +
+        `parentPort.on('message', ({ id, inputs }) => { const answer = () => existsSync(${JSON.stringify(go)}) ? parentPort.postMessage(inputs.fail ? { id, error: 'unreadable' } : { id, snapshot: JSON.stringify({ from: 'worker' }), dock: '{}' }) : setTimeout(answer, 10); answer(); });`,
+    );
+
+    const builder = new SnapshotBuilder({
+      inputs: () => (reads++, { ...inputs(), fail } as ReturnType<typeof inputs>),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given), dock: dockView(buildSnapshot(store, given), given.now, 'C:/w') }),
+      onBuilt: (one) => built.push(one),
+      worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
+      now: Date.now,
+      log: (line, level) => logs.push(`${level}: ${line}`),
+    });
+
+    builder.schedule();
+    await until(() => reads === 1);
+
+    const now = builder.buildNow();
+
+    writeFileSync(go, '');
+    // The builder logs a failed build and notifies in the same turn, so each check below runs once the log lands.
+    await until(() => logs.length === 1);
+    expect(logs).toEqual(['warn: snapshot build failed: Error: unreadable']);
+    expect(builder.latest()).toBe(now);
+    // The windows get the build on demand once, though the worker build failed.
+    expect(built).toEqual([now]);
+
+    // A failed build with no newer build on demand gives the windows nothing.
+    builder.schedule();
+    await until(() => logs.length === 2);
+    expect(built).toEqual([now]);
+
+    // A successful build after them is published once, as before: the next build's notification follows it directly.
+    fail = false;
+    builder.schedule();
+    await until(() => built.length === 2);
+    builder.schedule();
+    await until(() => built.length === 3);
+    expect(built[1]!.snapshot).toEqual({ from: 'worker' });
+    expect(built[2]).not.toBe(built[1]);
+    expect(builder.latest()).toBe(built[2]);
+    expect(logs).toHaveLength(2);
+    await builder.close();
+  });
 });

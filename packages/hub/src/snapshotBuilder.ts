@@ -121,6 +121,12 @@ export class SnapshotBuilder {
         built = await this.#build(this.options.inputs());
       } catch (error) {
         this.options.log(`snapshot build failed: ${String(error)}`, 'warn');
+
+        // A build on demand published meanwhile still reaches the windows, which get no build on demand otherwise.
+        if (generation < this.#published && !this.#closed) {
+          this.options.onBuilt(this.#latest!);
+        }
+
         continue;
       }
 
