@@ -47,7 +47,7 @@ Read the document that covers the decision:
 | [prd.md](docs/prd.md) | Product scope, goals, design rules, terms and requirements (R IDs) |
 | [architecture.md](docs/architecture.md) | Components, their responsibilities, boundaries, data ownership, protocols and the rationale for core decisions |
 | [mechanics.md](docs/mechanics.md) | Dated experiments and source inspections (M IDs) |
-| [target-architecture.md](docs/target-architecture.md) | Proposal, not adopted: the target architecture for a from-scratch rebuild that keeps the PRD's behavior and the page's appearance |
+| [target-architecture.md](docs/target-architecture.md) | The adopted target architecture, which Switchboard migrates to in small steps, keeping the PRD's behavior and the page's appearance |
 | [testing.md](docs/testing.md) | Required checks, test layers, fixture rules, isolation and live acceptance |
 | [install-linux.md](docs/install-linux.md) | Installing Switchboard on Linux |
 | [install-browser-extension.md](docs/install-browser-extension.md) | Installing the browser extension on another computer from the web page |
