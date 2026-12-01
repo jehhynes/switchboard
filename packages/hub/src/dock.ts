@@ -328,8 +328,8 @@ function heldRow(snapshot: Snapshot, one: HeldSession, now: number, windows: str
   const { item, nativeSessionId, idle, memory } = heldTexts(one, now);
   const owner = one.workItemId === null ? undefined : snapshot.workItems.find((entry) => entry.id === one.workItemId);
   const session = owner?.sessions.find((entry) => entry.id === one.session);
-  // A Codex terminal has no attach command yet, since `hub.js attach` takes only Code Mode sessions.
-  const terminal = owner === undefined || session === undefined || one.orphan || session.execution === 'app-server' ? null : codeModeDockTerminal(owner, session, windows);
+  // Only a session the hub attaches to has an attach command: `hub.js attach` takes no session in its own terminal.
+  const terminal = owner === undefined || session === undefined || one.orphan || session.view.terminal !== 'attach' ? null : attachDockTerminal(owner, session, windows);
 
   // The page names the work item by its key and title; `hub.js holder list` keeps the key alone.
   return { session: one.session, item: owner === undefined ? item : `${item} · ${owner.ticket.title}`, nativeSessionId, cwd: one.cwd, state: one.state, idle, memory, clients: one.clients, orphan: one.orphan, exited: one.exitedAt !== null, terminal };
@@ -677,13 +677,14 @@ export function openOf(item: WorkItemView, windows: string): DockOpen | null {
   const latest = item.sessions.at(-1) ?? null;
   const active = activeSession(item);
 
-  if (latest?.execution === 'app-server' && latest.nativeSessionId !== null) return { type: 'session', sessionId: latest.id, cwd: latest.cwd, provider: 'codex' };
-
-  // A Code Mode session opens its attach terminal, which the hub sends the item window for this open, except during a turn that does not wait
-  // on the operator (PRD R28, R95).
-  if (latest?.codeMode === true) {
+  // A session the hub attaches to opens its attach terminal, which the hub sends the item window for this open, except during a turn that does
+  // not wait on the operator (PRD R28, R95).
+  if (latest?.view.terminal === 'attach') {
     return active?.state === 'starting' || active?.state === 'running' ? null : { type: 'session', sessionId: latest.id, cwd: latest.cwd, provider: latest.provider };
   }
+
+  // A session with its own terminal opens it in every state.
+  if (latest?.view.terminal === 'native' && latest.nativeSessionId !== null) return { type: 'session', sessionId: latest.id, cwd: latest.cwd, provider: latest.provider };
 
   // A session whose end has not finished may still run.
   if (latest?.nativeSessionId != null && (active === null || (active.released && !active.releasing))) {
@@ -702,24 +703,37 @@ function menuTerminal(item: WorkItemView, windows: string): DockTerminal | null 
     return null;
   }
 
-  if (command['codeMode'] === true && latest !== undefined) {
-    return codeModeDockTerminal(item, latest, windows);
+  if (latest === undefined) {
+    return null;
+  }
+
+  if (latest.view.terminal === 'attach') {
+    return attachDockTerminal(item, latest, windows);
   }
 
   const provider = command['provider'] as Provider;
   const sessionId = String(command['sessionId']);
   const shortId = command['shortId'] as string | null;
-  const args = shortId !== null ? ['attach', shortId] : provider === 'codex' ? ['resume', sessionId] : ['--resume', sessionId];
+  const args = shortId !== null ? ['attach', shortId] : latest.view.resumeArgs;
 
-  return { provider, sessionId, cwd: String(command['cwd']), args, ...terminalName(item, windows, sessionId.slice(0, 8)), handoff: null, active: command['active'] === true, ...(command['execution'] === 'app-server' ? { execution: 'app-server' as const } : {}) };
+  if (args === null) {
+    return null;
+  }
+
+  return { provider, sessionId, cwd: String(command['cwd']), args: [...args], ...terminalName(item, windows, sessionId.slice(0, 8)), handoff: null, active: command['active'] === true, ...terminalFields(latest) };
 }
 
-/** A Code Mode session's attach terminal, named by its Switchboard session ID (PRD R95). */
-function codeModeDockTerminal(item: WorkItemView, session: WorkItemView['sessions'][number], windows: string): DockTerminal {
+/** A session's attach terminal, named by its Switchboard session ID (PRD R95). */
+function attachDockTerminal(item: WorkItemView, session: WorkItemView['sessions'][number], windows: string): DockTerminal {
   // Named from the window of this session's folder, so an older held session keeps its terminal after a newer session starts elsewhere.
   const own = { ...item, sessions: item.sessions.slice(0, item.sessions.indexOf(session) + 1) };
 
-  return { provider: 'claude', sessionId: session.id, cwd: session.cwd, args: ['attach', session.id], ...terminalName(own, windows, session.id), handoff: null, active: false, codeMode: true };
+  return { provider: session.provider, sessionId: session.id, cwd: session.cwd, args: ['attach', session.id], ...terminalName(own, windows, session.id), handoff: null, active: false, ...terminalFields(session) };
+}
+
+/** The fields the session's provider adds to the messages that open its terminal, which the terminal they start reads. */
+function terminalFields(session: WorkItemView['sessions'][number]): Pick<DockTerminal, 'codeMode' | 'execution'> {
+  return session.view.terminalFields as Pick<DockTerminal, 'codeMode' | 'execution'>;
 }
 
 /**

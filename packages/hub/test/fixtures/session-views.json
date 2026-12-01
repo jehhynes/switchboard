@@ -3857,20 +3857,7 @@
           "clients": 0,
           "orphan": false,
           "exited": false,
-          "terminal": {
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "args": [
-              "attach",
-              "s1"
-            ],
-            "name": "gh-7-s1",
-            "title": "Inbox badge · sb:gh-7-s1",
-            "handoff": null,
-            "active": false,
-            "codeMode": true
-          }
+          "terminal": null
         }
       ],
       "open": {
@@ -4454,20 +4441,7 @@
           "clients": 0,
           "orphan": false,
           "exited": false,
-          "terminal": {
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "args": [
-              "attach",
-              "s1"
-            ],
-            "name": "gh-7-app-4beedd-s1",
-            "title": "Inbox badge · sb:gh-7-app-4beedd-s1",
-            "handoff": null,
-            "active": false,
-            "codeMode": true
-          }
+          "terminal": null
         }
       ],
       "open": null
@@ -7693,20 +7667,7 @@
           "clients": 0,
           "orphan": false,
           "exited": false,
-          "terminal": {
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "args": [
-              "attach",
-              "s1"
-            ],
-            "name": "gh-7-app-4beedd-s1",
-            "title": "Inbox badge · sb:gh-7-app-4beedd-s1",
-            "handoff": null,
-            "active": false,
-            "codeMode": true
-          }
+          "terminal": null
         }
       ],
       "open": null
@@ -7984,20 +7945,7 @@
           "clients": 0,
           "orphan": false,
           "exited": false,
-          "terminal": {
-            "provider": "claude",
-            "sessionId": "s1",
-            "cwd": "D:/git/app",
-            "args": [
-              "attach",
-              "s1"
-            ],
-            "name": "gh-7-app-4beedd-s1",
-            "title": "Inbox badge · sb:gh-7-app-4beedd-s1",
-            "handoff": null,
-            "active": false,
-            "codeMode": true
-          }
+          "terminal": null
         }
       ],
       "open": {

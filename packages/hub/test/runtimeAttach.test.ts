@@ -141,7 +141,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         transcript([{ type: 'user', message: { role: 'user', content: 'hi' }, permissionMode: 'bypassPermissions', sessionId: 's1-native' }, assistant('claude-sonnet-5')]);
 
         // Until then its row and its page offer it as an ended held session.
-        expect(context.runtime.snapshot().workItems[0]!.sessions[0]).toMatchObject({ codeMode: true, registered: true });
+        expect(context.runtime.snapshot().workItems[0]!.sessions[0]).toMatchObject({ registered: true, view: { held: true, terminal: 'attach' } });
 
         expect(await context.runtime.attach('s1')).toEqual(HOLDER);
         expect(context.calls).toEqual([{ withoutCodeMode: true, permissionMode: 'bypassPermissions', model: 'claude-sonnet-5', contract: expect.stringMatching(/^Report to Switchboard with these commands:\n/) }]);

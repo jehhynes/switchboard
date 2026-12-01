@@ -4,7 +4,7 @@ import type { ProviderDeclarations, ProviderDescriptor, SessionView, SourceIcon 
  * inputs, so the hub can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
 import type { Comment, ConversationState, Link, Paste, Playbook, Provider, PullRequestStatus, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
-import { effectiveFocus, homeRepo, itemProvider, playbookChoices, queuedItem, queueRecords, queueWaits, reopenRefusal, repoRoots, resumesHeld, SCHEDULE_SOURCE, ADHOC_SOURCE, sessionViewOf } from '@switchboard/core';
+import { effectiveFocus, homeRepo, itemProvider, playbookChoices, queuedItem, queueRecords, queueWaits, reopenRefusal, repoRoots, SCHEDULE_SOURCE, ADHOC_SOURCE, sessionViewOf } from '@switchboard/core';
 import type { HeldSession, HolderState } from './held.js';
 import { doneSince } from './rows.js';
 import type { RepoKeys } from './rows.js';
@@ -179,12 +179,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
         triage: triages.at(-1) ?? null,
         state: store.conversations.workItemState(item.id),
         focus: effectiveFocus(triages, ticket.url),
-        // An ended registered session resumes in the terminal holder, so its row opens it as an ended held session (PRD R81, R95).
-        sessions: store.sessions.sessionsFor(item.id).map(({ lastTree: _lastTree, ...session }) => {
-          const shown = resumesHeld(session) ? { ...session, codeMode: true } : session;
-
-          return { ...shown, view: sessionViewOf(providers, shown) };
-        }),
+        sessions: store.sessions.sessionsFor(item.id).map(({ lastTree: _lastTree, ...session }) => ({ ...session, view: sessionViewOf(providers, session) })),
         ...leftoversOf(store.sessions.sessionsFor(item.id).at(-1)),
         worktree: store.work.worktreeFor(item.ticketId),
         links: store.work.linksFor(item.ticketId),

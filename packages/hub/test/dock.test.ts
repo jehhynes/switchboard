@@ -304,7 +304,8 @@ describe('dockView', () => {
   it('opens the latest session when it is not running, and nothing while it runs', () => {
     expect(row(item(7, { sessions: [session({ codeMode: true, state: 'waiting' })] })).open).toEqual({ type: 'session', sessionId: 's1', cwd: 'D:/git/widgets', provider: 'claude' });
     expect(row(item(7, { sessions: [session({ state: 'waiting' })] })).open).toBeNull();
-    expect(row(item(7, { status: 'blocked', sessions: [session({ state: 'ended' })] })).open).toEqual({ type: 'session', sessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', provider: 'claude' });
+    // An ended Claude session resumes in the holder, so it opens by its Switchboard session ID (PRD R81, R93).
+    expect(row(item(7, { status: 'blocked', sessions: [session({ state: 'ended' })] })).open).toEqual({ type: 'session', sessionId: 's1', cwd: 'D:/git/widgets', provider: 'claude' });
     expect(row(item(7, { sessions: [session({ state: 'idle', released: true })] })).open).toEqual({ type: 'session', sessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', provider: 'claude' });
     expect(row(item(7, { sessions: [session({ provider: 'codex', nativeSessionId: 'thread-1', state: 'ended' })] })).open).toEqual({ type: 'session', sessionId: 'thread-1', cwd: 'D:/git/widgets', provider: 'codex' });
     expect(row(item(7, { sessions: [session({ state: 'idle', released: true, releasing: true })] })).open).toBeNull();
@@ -847,7 +848,8 @@ describe('windowOf', () => {
     expect(row(live)).toMatchObject({ window: null, open: null });
     expect(terminal(live)).toBe(false);
     expect(windowOf(ended, W)).toMatchObject({ folders: ['D:/git/widgets'] });
-    expect(row(ended).open).toMatchObject({ type: 'session', sessionId: 'aaaa1111-native' });
+    // Once ended it resumes in the holder, so it opens by its Switchboard session ID.
+    expect(row(ended).open).toMatchObject({ type: 'session', sessionId: 's1' });
     expect(terminal(ended)).toBe(true);
   });
 
