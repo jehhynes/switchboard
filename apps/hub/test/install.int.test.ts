@@ -100,6 +100,48 @@ describe('the standalone build (npm run install-local)', () => {
     expect(readFileSync(hubBundlePath(home)).equals(readFileSync(join(BUILD, 'hub.js')))).toBe(true);
     expect(readdirSync(join(switchboardHome(home), 'holder')).filter((entry) => /^[0-9a-f]{16}$/.test(entry))).toEqual([manifestBuild(join(BUILD, 'holder'))]);
   }, 60_000);
+  it('lets one of two installs started together run, leaving a hub and holder from one release', async () => {
+    const home = join(root, 'home-race');
+    const first = join(root, 'race-first');
+    const second = join(root, 'race-second');
+
+    mkdirSync(home);
+    cpSync(BUILD, first, { recursive: true });
+    cpSync(BUILD, second, { recursive: true });
+
+    // A second release, with its own hub bundle and holder build.
+    const secondHolder = manifestBuild(join(BUILD, 'holder')) === 'ffffffffffffffff' ? 'eeeeeeeeeeeeeeee' : 'ffffffffffffffff';
+    const holderManifest = JSON.parse(readFileSync(join(second, 'holder', 'manifest.json'), 'utf8')) as { build: string; files: string[] };
+
+    writeFileSync(join(second, 'hub.js'), `${readFileSync(join(second, 'hub.js'), 'utf8')}\n// second\n`);
+    writeFileSync(join(second, 'holder', 'holder.js'), `${readFileSync(join(second, 'holder', 'holder.js'), 'utf8')}\n// second\n`);
+    writeFileSync(join(second, 'holder', 'manifest.json'), JSON.stringify({ ...holderManifest, build: secondHolder }));
+
+    const release = JSON.parse(readFileSync(join(second, 'release.json'), 'utf8')) as { parts: Record<string, Record<string, string>> };
+
+    for (const part of Object.values(release.parts)) {
+      for (const file of Object.keys(part)) {
+        part[file] = createHash('sha256').update(readFileSync(join(second, file))).digest('hex');
+      }
+    }
+
+    writeFileSync(join(second, 'release.json'), JSON.stringify(release));
+
+    const results = await Promise.all([run([join(first, 'hub.js'), 'install', `--home=${home}`]), run([join(second, 'hub.js'), 'install', `--home=${home}`])]);
+
+    for (const result of results) {
+      if (result.code !== 0) {
+        expect(result).toEqual({ code: 3, stdout: '', stderr: `Another install into ${switchboardHome(home)} is running. Run this one again when it ends.\nThe installed hub bundle is unchanged.\n` });
+      }
+    }
+
+    expect(results.some((result) => result.code === 0)).toBe(true);
+
+    const hubIsSecond = readFileSync(hubBundlePath(home)).equals(readFileSync(join(second, 'hub.js')));
+
+    expect(hubIsSecond || readFileSync(hubBundlePath(home)).equals(readFileSync(join(first, 'hub.js')))).toBe(true);
+    expect(JSON.parse(readFileSync(join(switchboardHome(home), 'holder', 'current.json'), 'utf8'))).toEqual({ build: hubIsSecond ? secondHolder : manifestBuild(join(BUILD, 'holder')) });
+  }, 60_000);
 });
 
 describeBuiltPrograms(() => copy, () => root);

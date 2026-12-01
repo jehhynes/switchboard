@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import type { Server } from 'node:net';
 import { join } from 'node:path';
 import { hubBundlePath, switchboardHome } from '@switchboard/core';
 import { installBundle } from './bundle.js';
 import { installHolder } from './holderInstall.js';
 import { installBrowserExtension } from './browserExtension.js';
 import { installDiffViewer } from './pageAssets.js';
+import { lockAddress, releaseLock, takeLock } from './processLock.js';
 
 /** The release manifest a build folder carries, written by apps/hub/carried.cjs. */
 export const RELEASE_FILE = 'release.json';
@@ -118,7 +120,8 @@ function alive(pid: number): boolean {
  * staging folder of the home and checks each against its hash, so an incomplete or changed release fails before anything installed changes.
  * Then it switches: the holder build first, since its install lock can refuse, then Mermaid, the diff viewer and the browser extension, and
  * the hub bundle last, which a running hub restarts onto. A running holder keeps running from its own build folder. Answers whether the hub
- * bundle changed, or the error; after an error the installed hub bundle is the one before.
+ * bundle changed, or the error; after an error the installed hub bundle is the one before. One install runs at a time in a home, so two cannot
+ * leave a hub and holder from different releases: another is refused while it runs.
  */
 export async function installRelease(dist: string, home: string): Promise<{ hub: boolean } | { error: string }> {
   const files = readRelease(dist);
@@ -127,6 +130,29 @@ export async function installRelease(dist: string, home: string): Promise<{ hub:
     return files;
   }
 
+  const board = switchboardHome(home);
+  let lock: Server | null;
+
+  try {
+    mkdirSync(board, { recursive: true });
+    lock = await takeLock(lockAddress(board, 'release-install'), 0);
+  } catch (error) {
+    return { error: `The install lock of ${board} could not be taken: ${(error as Error).message}` };
+  }
+
+  if (lock === null) {
+    return { error: `Another install into ${board} is running. Run this one again when it ends.` };
+  }
+
+  try {
+    return await switchRelease(dist, home, files);
+  } finally {
+    await releaseLock(lock);
+  }
+}
+
+/** Stages, checks and switches a release while its install holds the lock. */
+async function switchRelease(dist: string, home: string, files: ReleaseFiles): Promise<{ hub: boolean } | { error: string }> {
   const stagingRoot = join(switchboardHome(home), 'staging');
   const staged = join(stagingRoot, String(process.pid));
 

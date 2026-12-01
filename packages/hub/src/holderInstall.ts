@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import { createConnection, createServer } from 'node:net';
 import type { Server } from 'node:net';
 import { join, resolve, win32 } from 'node:path';
 import { parseHolderRecord, recordPath } from '@switchboard/holder';
+import { releaseLock, takeLock } from './processLock.js';
 
 /** The holder's folder in the home, which holds a folder per build. */
 const HOLDER_DIR = 'holder';
@@ -103,61 +103,24 @@ export function installLockAddress(home: string, platform: NodeJS.Platform = pro
   return join(resolve(home), HOLDER_DIR, 'install.sock');
 }
 
-function listen(address: string): Promise<Server | null> {
-  return new Promise((done, fail) => {
-    const server = createServer((socket) => socket.destroy());
-
-    server.once('error', (error: NodeJS.ErrnoException) => (error.code === 'EADDRINUSE' ? done(null) : fail(error)));
-    server.listen(address, () => done(server));
-  });
-}
-
-function answers(address: string): Promise<boolean> {
-  return new Promise((done) => {
-    const socket = createConnection(address, () => {
-      socket.destroy();
-      done(true);
-    });
-
-    socket.on('error', () => done(false));
-  });
-}
-
 /** Runs `work` while holding the install lock of the home, so windows activating at once and a hub reserving a build take turns. */
 async function withInstallLock<T>(home: string, work: () => T, waitMs = LOCK_WAIT_MS): Promise<T | { error: string }> {
-  const address = installLockAddress(home);
-  const deadline = Date.now() + waitMs;
   let server: Server | null = null;
 
   try {
     mkdirSync(join(home, HOLDER_DIR), { recursive: true });
+    server = await takeLock(installLockAddress(home), waitMs);
 
-    while (server === null) {
-      server = await listen(address);
-
-      // A socket file outlives a crashed process; it is removed only when nothing answers on it.
-      if (server === null && process.platform !== 'win32' && !(await answers(address))) {
-        rmSync(address, { force: true });
-        continue;
-      }
-
-      if (server === null) {
-        if (Date.now() > deadline) {
-          return { error: 'Another window is installing the terminal holder.' };
-        }
-
-        await new Promise((done) => setTimeout(done, 50));
-      }
+    if (server === null) {
+      return { error: 'Another window is installing the terminal holder.' };
     }
 
     return work();
   } catch (error) {
     return { error: `The install lock of the terminal holder could not be taken: ${(error as Error).message}` };
   } finally {
-    const held = server;
-
-    if (held !== null) {
-      await new Promise<void>((done) => held.close(() => done()));
+    if (server !== null) {
+      await releaseLock(server);
     }
   }
 }

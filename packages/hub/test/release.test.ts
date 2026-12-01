@@ -1,9 +1,11 @@
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { hubBundlePath, switchboardHome } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { lockAddress } from '../src/processLock.js';
 import { installRelease, isBuildFolder } from '../src/release.js';
 import { tempHome } from './helpers.js';
 
@@ -184,6 +186,57 @@ describe('installRelease', () => {
 
     expect(await installRelease(dist, home)).toEqual({ hub: true });
     expect(readdirSync(join(switchboardHome(home), 'staging'))).toEqual([]);
+  });
+});
+
+describe('one install at a time', () => {
+  const refused = (): string => `Another install into ${switchboardHome(home)} is running. Run this one again when it ends.`;
+
+  it('refuses a second install started while one runs, leaving a hub and holder from one release', async () => {
+    const first = join(root, 'first');
+
+    build(HOLDER_A, 'hub one');
+    cpSync(dist, first, { recursive: true });
+    build(HOLDER_B, 'hub two');
+
+    const results = await Promise.all([installRelease(first, home), installRelease(dist, home)]);
+
+    expect(results).toEqual([{ hub: true }, { error: refused() }]);
+    expectFirstRelease();
+    expect(existsSync(join(switchboardHome(home), 'holder', HOLDER_B))).toBe(false);
+
+    // Once the first has ended, the lock is free.
+    expect(await installRelease(dist, home)).toEqual({ hub: true });
+    expect(readFileSync(hubBundlePath(home), 'utf8')).toBe('hub two');
+    expect(current()).toEqual({ build: HOLDER_B });
+  });
+
+  it('locks with an address the system releases when its process ends, a socket file only where there is none', () => {
+    expect(lockAddress('C:/h', 'release-install', 'win32')).toMatch(/^\\\\\.\\pipe\\switchboard-release-install-[0-9a-f]{16}$/);
+    expect(lockAddress('/h', 'release-install', 'linux')).toMatch(/^\0switchboard-release-install-[0-9a-f]{16}$/);
+    expect(lockAddress('/h', 'release-install', 'darwin')).toBe(join(resolve('/h'), 'release-install.sock'));
+  });
+
+  it('refuses while another process holds the lock, and installs once that process is killed', async () => {
+    build(HOLDER_A, 'hub one');
+    mkdirSync(switchboardHome(home), { recursive: true });
+
+    // Hex-encoded, since Linux's abstract socket address starts with a NUL, which a command line cannot carry.
+    const address = Buffer.from(lockAddress(switchboardHome(home), 'release-install')).toString('hex');
+    const holder = spawn(process.execPath, ['-e', "require('node:net').createServer().listen(Buffer.from(process.argv[1], 'hex').toString(), () => console.log('held'))", address], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const exited = new Promise((done) => holder.on('exit', done));
+
+    try {
+      await new Promise<void>((done) => holder.stdout.once('data', () => done()));
+      expect(await installRelease(dist, home)).toEqual({ error: refused() });
+      expect(existsSync(hubBundlePath(home))).toBe(false);
+    } finally {
+      holder.kill('SIGKILL');
+      await exited;
+    }
+
+    expect(await installRelease(dist, home)).toEqual({ hub: true });
+    expect(readFileSync(hubBundlePath(home), 'utf8')).toBe('hub one');
   });
 });
 
