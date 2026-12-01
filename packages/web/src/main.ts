@@ -783,14 +783,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const dropFileIcons = useFileIcons({ fetch: (...args) => readFetch(...args), loaded: () => draw() });
 
   // The groups the operator opened or closed on an earlier load.
-  view.collapsed = collapsedGroups(localStorage.getItem(GROUPS_KEY));
+  view.collapsed = collapsedGroups(device.read(GROUPS_KEY));
 
-  try {
-    for (const key of [OLD_TEXT_SCALE, ...OLD_VIEW_KEYS]) {
-      localStorage.removeItem(key);
-    }
-  } catch {
-    // Off without local storage.
+  for (const key of [OLD_TEXT_SCALE, ...OLD_VIEW_KEYS]) {
+    device.remove(key);
   }
 
   /** A drag of a Ready for review row under way (reorder.ts), which the list draws. */
@@ -3582,21 +3578,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   /** Keeps a group's open or closed choice for the next load; a page whose storage refuses keeps it until it reloads. */
   const keepGroup = (group: string, open: boolean): void => {
-    let kept: Record<string, boolean> = {};
+    const read = device.readJson(GROUPS_KEY);
+    const kept = read !== null && typeof read === 'object' && !Array.isArray(read) ? (read as Record<string, boolean>) : {};
 
-    try {
-      const read: unknown = JSON.parse(localStorage.getItem(GROUPS_KEY) ?? '{}');
-
-      kept = read !== null && typeof read === 'object' && !Array.isArray(read) ? (read as Record<string, boolean>) : {};
-    } catch {
-      kept = {};
-    }
-
-    try {
-      localStorage.setItem(GROUPS_KEY, JSON.stringify({ ...kept, [group]: open }));
-    } catch {
-      // Storage full or refused: the choice lasts this load.
-    }
+    // Storage full or refused: the choice lasts this load.
+    device.writeJson(GROUPS_KEY, { ...kept, [group]: open });
   };
 
   // ---- History ----
