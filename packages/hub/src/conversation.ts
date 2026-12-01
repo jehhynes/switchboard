@@ -4,7 +4,7 @@ import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switc
 import type { ConversationMessage, ConversationReply, ConversationState, Provider, Session, Store } from '@switchboard/core';
 import { artifactsDir, backgroundCounts, PERMISSION_PROMPT, resumesHeld, START_PROMPT, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts, ViewSettings } from '@switchboard/core';
-import { ArtifactFolder, realInside, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, MAX_MESSAGE_CHARS, NotWritten, answerMessage, cardSteps, currentStep, messageTags, pasteText, questionKey, resolveAnswers, SLUG } from '@switchboard/conversation';
+import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, MAX_MESSAGE_CHARS, NotWritten, answerMessage, cardSteps, currentStep, messageTags, pasteText, questionKey, resolveAnswers, SLUG } from '@switchboard/conversation';
 import type { UsageWindow } from '@switchboard/conversation';
 import type { CardDraft, CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
 import type { MessageAnswer } from '@switchboard/core';
@@ -17,8 +17,10 @@ import { ignorePaused } from './activity.js';
 import type { Activity } from './activity.js';
 import { artifactFile, artifactMime, findFiles, MAX_INPUT_CHARS } from './page.js';
 import { LOCAL_RAW_MAX_BYTES, localTarget } from './localFiles.js';
-import { closeSync, fstatSync, lstatSync, openSync, realpathSync, statSync } from 'node:fs';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { closeSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { openFileSync } from './files/openFile.js';
+import { realInsideSync, realPathSync, under } from './files/realPath.js';
 import { allowedFolder, folderPlaces, listFolder, rootList } from './folders.js';
 import type { FolderRoots } from './folders.js';
 import { writeUpload } from './uploads.js';
@@ -1663,16 +1665,16 @@ export class ConversationService {
       return null;
     }
 
-    const named = folder.list().map((artifact) => artifact.path).filter((path) => realInside(folder.dir, path) === real);
+    const named = folder.list().map((artifact) => artifact.path).filter((path) => realInsideSync(folder.dir, path) === real);
 
     if (named.length < 2) {
       return named[0] ?? null;
     }
 
     // Of two artifacts with one file, a link and the file it links to, the file is the one whose name is where it is.
-    const top = realpathSync.native(folder.dir);
+    const top = realPathSync(folder.dir);
 
-    return named.find((path) => join(top, ...path.split('/')) === real) ?? named[0]!;
+    return named.find((path) => top !== null && join(top, ...path.split('/')) === real) ?? named[0]!;
   }
 
   /**
@@ -1688,29 +1690,17 @@ export class ConversationService {
       return null;
     }
 
-    let fd: number | null = null;
+    const opened = openFileSync(real);
 
-    try {
-      // The file the path names before it is opened, not a link, must be the file opened, and still the real path's after.
-      const named = lstatSync(real, { bigint: true });
-
-      fd = openSync(real, 'r');
-
-      const opened = fstatSync(fd, { bigint: true });
-
-      if (!named.isFile() || !opened.isFile() || opened.ino !== named.ino || opened.dev !== named.dev || realpathSync.native(real) !== real || opened.size > BigInt(LOCAL_RAW_MAX_BYTES)) {
-        closeSync(fd);
-        return null;
-      }
-
-      return { path: real, ...artifactMime(real), fd, size: Number(opened.size) };
-    } catch {
-      if (fd !== null) {
-        closeSync(fd);
+    if (opened === null || opened.info.size > BigInt(LOCAL_RAW_MAX_BYTES)) {
+      if (opened !== null) {
+        closeSync(opened.fd);
       }
 
       return null;
     }
+
+    return { path: real, ...artifactMime(real), fd: opened.fd, size: Number(opened.info.size) };
   }
 
   /**
@@ -3104,20 +3094,26 @@ function parseAnswers(value: unknown): Array<{ card: string; slug: string; lette
 /** The real path of the file an artifact tag names (architecture.md § Artifacts), or why it is no artifact: none, not a file, in a `.git` folder, or in one of `refused`. */
 export function taggedFile(path: string, cwd: string | null, refused: ReadonlyArray<{ dir: string | undefined; why: string }>): { real: string } | { why: string } {
   const wanted = localTarget(path, cwd);
-  let real: string;
+
+  if (wanted === null) {
+    return { why: 'not a local path' };
+  }
+
+  const real = realPathSync(wanted);
+  let file: boolean | null = null;
 
   try {
-    real = wanted === null ? '' : realpathSync.native(wanted);
-
-    if (real === '') {
-      return { why: 'not a local path' };
-    }
-
-    if (!statSync(real).isFile()) {
-      return { why: 'not a file' };
-    }
+    file = real === null ? null : statSync(real).isFile();
   } catch {
+    // Gone since it was resolved.
+  }
+
+  if (real === null || file === null) {
     return { why: 'no such file' };
+  }
+
+  if (!file) {
+    return { why: 'not a file' };
   }
 
   if (inGit(real)) {
@@ -3125,17 +3121,10 @@ export function taggedFile(path: string, cwd: string | null, refused: ReadonlyAr
   }
 
   for (const { dir, why } of refused) {
-    let top: string | null = null;
+    // A folder that does not exist holds nothing.
+    const top = dir === undefined ? null : realPathSync(dir);
 
-    try {
-      top = dir === undefined ? null : realpathSync.native(dir);
-    } catch {
-      // A folder that does not exist holds nothing.
-    }
-
-    const inside = top === null ? null : relative(top, real);
-
-    if (inside !== null && inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside)) {
+    if (top !== null && under(top, real)) {
       return { why };
     }
   }

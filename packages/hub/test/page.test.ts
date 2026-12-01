@@ -1,7 +1,7 @@
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
-import { mkdirSync, mkdtempSync, openSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, openSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -855,6 +855,17 @@ describe('the web page routes', () => {
         if (key === 'page-1' && (name === '@1/report.md' || name === '@1/empty.md')) {
           writeFileSync(external, '# Report grown later');
           return { path: external, mime: 'text/markdown; charset=utf-8', sandboxed: false, fd: openSync(external, 'r'), size: name === '@1/empty.md' ? 0 : 8 };
+        }
+
+        // A file checked, then its folder swapped for a junction out of the artifact folder before the route opens it.
+        if (key === 'page-1' && name === 'chat/swapped.html') {
+          const checked = artifactFile(folder, 'chat/page.html');
+
+          mkdirSync(join(dir, 'outside'), { recursive: true });
+          writeFileSync(join(dir, 'outside', 'page.html'), 'secret');
+          renameSync(join(folder, 'chat'), join(folder, 'chat-old'));
+          symlinkSync(join(dir, 'outside'), join(folder, 'chat'), 'junction');
+          return checked;
         }
 
         return key === 'page-1' ? artifactFile(folder, name) : null;
@@ -1826,6 +1837,18 @@ describe('the web page routes', () => {
     stream.destroy();
     await until(() => (server.clients() === 0 ? true : null));
     expect((await send(server.port, 'GET', '/v1/conversation/artifact/page-1/chat/page.html', {})).status).toBe(404);
+  });
+
+  it("serves no artifact file whose path was swapped for a junction out of its folder after the check", async () => {
+    const { url } = await serve();
+    const cookie = String((await send(server.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, Cookie: cookie } }, (response) => response.resume());
+
+    stream.on('error', () => {});
+    stream.end();
+    await until(() => (server.clients() === 1 ? true : null));
+    expect(await send(server.port, 'GET', '/v1/conversation/artifact/page-1/chat/swapped.html', {})).toMatchObject({ status: 404 });
+    stream.destroy();
   });
 
   it("serves a local file a link names to the page of its own page key, with the cookie, nothing outside its folders, and a paired device only files", async () => {

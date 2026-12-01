@@ -16,6 +16,8 @@ import { MAX_UPLOAD_BYTES } from './uploads.js';
 import { LOCAL_FILES_PAIRED_ONLY, rawMime } from './localFiles.js';
 import type { LocalOpened } from './localFiles.js';
 import { OTHER_SIGN_IN, PAGE_GONE } from './windows.js';
+import { openFileSync } from './files/openFile.js';
+import type { OpenedFd } from './files/openFile.js';
 import { HUB_LOG_LINES, HUB_LOG_MAX_LINES } from './hubLog.js';
 import type { LogName, LogTail } from './hubLog.js';
 import { LOG_FILES } from './hubLog.js';
@@ -468,21 +470,24 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
       }
 
       const file = page.isPage(key) && pageKeyOrigins.get(key) === originOf(origin) ? page.artifact(key, name) : null;
+      // An external artifact's file comes open, checked as the file listed; a folder's is opened here only while its checked real path still
+      // names it. Either is read from that handle, at most its checked size.
+      const opened = file === null ? null : file.fd !== undefined ? { fd: file.fd, size: file.size! } : openedSize(openFileSync(file.path));
 
-      if (file === null) {
+      if (file === null || opened === null) {
         json(response, 404, { error: 'No such artifact here.' });
         return true;
       }
 
       response.writeHead(200, { 'Content-Type': file.mime, 'Cache-Control': 'no-cache', ...(file.sandboxed ? { 'Content-Security-Policy': ARTIFACT_CSP } : {}) });
-      // An external artifact's file comes open, checked as the file listed, and is read from that handle, at most its checked size.
-      if (file.fd !== undefined && !(file.size! > 0)) {
-        closeSync(file.fd);
+
+      if (!(opened.size > 0)) {
+        closeSync(opened.fd);
         response.end();
         return true;
       }
 
-      pipeline(file.fd === undefined ? createReadStream(file.path) : createReadStream('', { fd: file.fd, start: 0, end: file.size! - 1 }), response, () => {});
+      pipeline(createReadStream('', { fd: opened.fd, start: 0, end: opened.size - 1 }), response, () => {});
       return true;
     }
 
@@ -1163,4 +1168,9 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
       });
     });
   });
+}
+
+/** An opened file's descriptor and size, as a route streams it. */
+function openedSize(opened: OpenedFd | null): { fd: number; size: number } | null {
+  return opened === null ? null : { fd: opened.fd, size: Number(opened.info.size) };
 }

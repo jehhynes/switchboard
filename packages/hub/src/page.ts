@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
-import { realpathSync, statSync } from 'node:fs';
-import { basename, isAbsolute, join, relative, sep } from 'node:path';
+import { statSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { hostKey, isFolderHost } from '@switchboard/core';
 import type { PageDevice, Store } from '@switchboard/core';
 import type { IncomingHttpHeaders } from 'node:http';
@@ -9,6 +9,7 @@ import { ARTIFACT_SEGMENT, artifactType } from '@switchboard/conversation';
 import { PAGE_SCRIPT_HASHES } from '@switchboard/web';
 import { hostIsPath, windowOf } from './dock.js';
 import type { DockRow, DockSourceGroup, DockView } from './dock.js';
+import { realInsideSync } from './files/realPath.js';
 import type { PageNotice } from './notices.js';
 import { CONTROL_GLYPHS } from './rows.js';
 import type { RowGroup } from './rows.js';
@@ -834,16 +835,10 @@ export function artifactFile(dir: string, name: string): { path: string; mime: s
     return null;
   }
 
+  const real = realInsideSync(dir, name);
+
   try {
-    const root = realpathSync.native(dir);
-    const real = realpathSync.native(join(dir, ...name.split('/')));
-    const inside = relative(root, real);
-
-    if (inside === '' || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside) || !statSync(real).isFile()) {
-      return null;
-    }
-
-    return { path: real, ...artifactMime(name) };
+    return real !== null && statSync(real).isFile() ? { path: real, ...artifactMime(name) } : null;
   } catch {
     return null;
   }
