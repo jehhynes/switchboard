@@ -493,7 +493,7 @@ export function questionSegments(markdown: string): Array<{ questions: number; t
 
 /**
  * The Markdown without the run of questions that ends it, which the card alone shows (`questionSegments`); unchanged when no run ends it, as
- * questions written mid-message stay in the text, folded. Focused mode reads it to tell whether Show more would show anything the card does not.
+ * questions written mid-message stay in the text, folded. Focused mode reads it to tell whether a reply's folded details hold anything the card does not.
  */
 export function withoutEndingQuestions(markdown: string): string {
   const segments = questionSegments(markdown);

@@ -155,7 +155,7 @@ export const REMOTE_HOST = /^(?=.{1,253}$)(?!\d+(\.\d+)*$)[a-z0-9]([a-z0-9-]{0,6
 /** The `voice` section, which keeps two page settings from when it held dictation's. */
 export interface VoiceSettings {
   /**
-   * Collapse details, the key kept from its earlier name Brief replies: show a reply's primary response first, its details folded behind Show more
+   * Collapse details, the key kept from its earlier name Brief replies: show a reply's primary response first, its details folded under it
    * (focused mode), but the newest reply whole until a newer one comes; off, every reply shows whole.
    */
   briefReplies: boolean;
