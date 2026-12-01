@@ -1,5 +1,6 @@
 import { handle } from '../src/flow.js';
 import type { FlowAction, FlowEvent, FlowResult } from '../src/flow.js';
+import type { SessionLaunch } from '../src/provider.js';
 import type { PolledTicket } from '../src/source.js';
 import { parsePlaybook } from '../src/playbook.js';
 import { reportTools } from '../src/reports.js';
@@ -81,9 +82,20 @@ export class Harness {
     this.playbooks = options.playbooks ?? playbooks();
   }
 
+  /** The built-in providers' choices for a new session, as `claudeLaunch` and `codexLaunch` make them, with this harness's UUIDs. */
+  prepare(provider: string): SessionLaunch {
+    const uuid = () => `uuid-${++this.#uuids}`;
+
+    if (provider === 'claude') {
+      return { codeMode: true, nativeSessionId: uuid(), launchId: uuid(), ...(this.settings.sessions.codeMode ? {} : { withoutCodeMode: true }) };
+    }
+
+    return provider === 'codex' ? { execution: 'app-server', launchId: uuid() } : {};
+  }
+
   send(event: FlowEvent): FlowResult {
     return this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, newUuid: () => `uuid-${++this.#uuids}`, questionCard: (id) => this.questionCards.has(id) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, newUuid: () => `uuid-${++this.#uuids}`, prepare: (provider) => this.prepare(provider), questionCard: (id) => this.questionCards.has(id) }),
     );
   }
 

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { onPath } from '@switchboard/core';
-import type { Exec, ModelChoice, ProviderKind } from '@switchboard/core';
+import type { Exec, ModelChoice, ProviderKind, SessionLaunch } from '@switchboard/core';
 import type { AppServer } from './appServer.js';
 import { classifyCodex } from './classifier.js';
 
@@ -44,6 +44,11 @@ export function withConfigured(choices: readonly ModelChoice[], configured: stri
   return model === '' || choices.some((one) => one.id === model) ? [...choices] : [...choices, { id: model, label: model }];
 }
 
+/** Every Codex session runs as a thread of the hub's app-server, under a launch chosen before its start (PRD R107). */
+export function codexLaunch(newUuid: () => string): SessionLaunch {
+  return { execution: 'app-server', launchId: newUuid() };
+}
+
 /**
  * Codex as a provider. `server` is the hub's app-server, `home` Codex's home (`CODEX_HOME` or `~/.codex`) and `env` the variables its runs
  * need. The model list is asked once per hub start; a failed or slow answer is asked again next time (PRD R122).
@@ -68,5 +73,6 @@ export function codexProvider(deps: { exec: Exec; server: Pick<AppServer, 'reque
     available: (settings) => onPath(settings.sessions.codexPath),
     models: async (settings) => ({ configured: settings.sessions.codex.model, choices: withConfigured(await listModels(), settings.sessions.codex.model) }),
     classify: (input, settings) => classifyCodex({ ...input, codexPath: settings.sessions.codexPath, env: deps.env, configPath: join(deps.home, 'config.toml') }, deps.exec),
+    prepare: (_settings, newUuid) => codexLaunch(newUuid),
   };
 }

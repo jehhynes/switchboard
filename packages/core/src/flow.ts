@@ -3,7 +3,8 @@ import { playbookRefusal } from './playbook.js';
 import type { AssignmentEvent } from './assignment.js';
 import { applyArrival, applyPick, applyPoll, applyRetriagePool } from './assignmentStore.js';
 import { activeSession, awaitsRecheck, failedAtTriage, retries, ownPrompt, QUESTION_CARD, resumesHeld, START_PROMPT, UNCONFIRMED_DONE, waitsOnCard, waitsOnPermission, waitsToStart } from './group.js';
-import { heldSlots, queueWaits } from './queue.js';
+import { nextStart } from './starts.js';
+import { startRecords } from './startsStore.js';
 import { backoff, givesUp, limitFor, MAX_ATTEMPTS, providerLimitUntil, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
 import { latestDue, SCHEDULE_SOURCE, scheduleText } from './schedule.js';
 import { isRootPattern, repoOf, repoRoots, samePath, ticketRoot } from './repo.js';
@@ -12,6 +13,7 @@ import type { LimitReading, Session, SessionKind, SessionState, Ticket, WorkItem
 import { UNSNOOZED } from './notes.js';
 import type { NoteEvent } from './notes.js';
 import { applyNote } from './notesStore.js';
+import type { SessionLaunch } from './provider.js';
 import type { Registry } from './registry.js';
 import type { ReportTool } from './reports.js';
 import { applyReport } from './reportsStore.js';
@@ -196,7 +198,8 @@ export type FlowEvent =
 
 export type FlowAction =
   | TriageAction
-  | {
+  /** A session's start, with its provider's choices for it (ProviderKind.prepare). */
+  | ({
       type: 'start-session';
       sessionId: string;
       workItemId: number;
@@ -213,15 +216,7 @@ export type FlowAction =
       name: string;
       permissionMode: PermissionMode;
       model: string | null;
-      /** A Code Mode session's Claude session ID and the launch of its process, chosen before the start so a restarted hub can find it (PRD R93). */
-      nativeSessionId?: string;
-      launchId?: string;
-      /** Held in the terminal holder (PRD R93), in Code Mode unless `withoutCodeMode`. */
-      codeMode?: true;
-      /** A held Claude session started with `sessions.codeMode` off, as a plain interactive `claude` (PRD R93). */
-      withoutCodeMode?: true;
-      execution?: 'app-server';
-    }
+    } & SessionLaunch)
   /**
    * The provider travels with the action, because Delete removes the session's row before its stop runs. `leftovers`: ends the processes of an ended
    * Code Mode session's last process tree that still run (PRD R95).
@@ -237,8 +232,10 @@ export interface FlowContext {
   /** The report tools, which decide the reports a session offers and apply those with a transition. */
   reports: Registry<ReportTool>;
   newSessionId(): string;
-  /** A random UUID, for a Code Mode session's Claude session ID and launch (PRD R93). */
+  /** A random UUID, for a launch the flow chooses. */
   newUuid(): string;
+  /** The choices of `provider` for a new session of it, such as IDs a restarted hub finds it by (ProviderKind.prepare); none for an unknown one. */
+  prepare(provider: Provider): SessionLaunch;
   /** Whether the session's conversation holds a question card no message has answered yet (PRD R103); none without it. */
   questionCard?(sessionId: string): boolean;
 }
@@ -2245,19 +2242,11 @@ class Flow {
    * A session holds a slot only while its work item runs, so a question, an approval, a block, Done and Snoozed do not stall the queue.
    */
   private scheduleStarts(): void {
-    const queued = this.store.work.workItemsWithStatus('queued').sort((a, b) => a.queuedAt! - b.queuedAt! || a.id - b.id);
-    const limit = this.context.settings.sessions.concurrency;
-    let used = heldSlots(this.store);
+    const records = () => startRecords(this.store, this.context.settings.sessions.concurrency, (item) => itemProvider(this.context.settings, this.context.playbooks, item));
 
-    for (const item of queued) {
-      if (used >= limit) {
-        return;
-      }
-
-      if (this.store.work.ticket(item.ticketId)?.handledAssignmentKey == null && queueWaits(this.store, item, limit, used, itemProvider(this.context.settings, this.context.playbooks, item), this.now).length === 0) {
-        this.startSession(item);
-        used = heldSlots(this.store);
-      }
+    // Each start leaves its work item running, set up or failed, so it is no longer queued.
+    for (let id = nextStart(records(), this.now); id !== null; id = nextStart(records(), this.now)) {
+      this.startSession(this.store.work.workItem(id)!);
     }
   }
 
@@ -2340,11 +2329,8 @@ class Flow {
     // A playbook's permission mode and model were checked against its own provider, so a new conversation in another takes the sessions' own.
     const launchPlaybook = fresh !== null && provider !== (playbook?.provider ?? sessions.provider) ? null : playbook;
     const reports = sessionReports(this.context.reports, kind, approved && fresh === null, playbook, provider).filter((report) => !hosted || (report !== 'done' && report !== 'approval'));
-    // Every Claude session is held in the terminal holder, in Code Mode as sessions.codeMode says at its start; resumes keep the mode (PRD R93).
-    // The Claude session ID and launch are stored before the start, so a hub restarted during it finds the process in the holder.
-    const held =
-      provider === 'claude' ? { codeMode: true as const, nativeSessionId: this.context.newUuid(), launchId: this.context.newUuid(), ...(sessions.codeMode ? {} : { withoutCodeMode: true as const }) } : null;
-    const appServer = provider === 'codex';
+    // Stored before the start, so a hub restarted during it finds the session.
+    const launch = this.context.prepare(provider);
     // The guidance waits through a setup session and a failed start for the task session, and an approved prompt does not take it (PRD R77).
     const guided = kind === 'task' && !approved && fresh === null;
     const full = sessionPrompt(prompt, id, guided ? item.guidance : null);
@@ -2359,7 +2345,7 @@ class Flow {
       workItemId: item.id,
       kind,
       provider,
-      nativeSessionId: held?.nativeSessionId ?? null,
+      nativeSessionId: launch.nativeSessionId ?? null,
       shortId: null,
       cwd,
       state: 'starting',
@@ -2376,10 +2362,10 @@ class Flow {
       reports,
       retiredIds: [],
       external: false,
-      codeMode: held !== null,
-      ...(held?.withoutCodeMode === true ? { withoutCodeMode: true } : {}),
-      ...(appServer ? { execution: 'app-server' as const } : {}),
-      launchId: held?.launchId ?? (appServer ? this.context.newUuid() : null),
+      codeMode: launch.codeMode === true,
+      ...(launch.withoutCodeMode === true ? { withoutCodeMode: true } : {}),
+      ...(launch.execution === undefined ? {} : { execution: launch.execution }),
+      launchId: launch.launchId ?? null,
       promptless: hosted && prompt === '',
     });
     this.setStatus(item.id, { status: kind === 'task' ? 'running' : 'setup', queuedAt: null, error: null });
@@ -2398,8 +2384,7 @@ class Flow {
       name: this.interactive(item) ? '' : sessionName(kind, item, ticket),
       ...launchOptions(this.context.settings, launchPlaybook, kind, provider),
       ...(playbook === null && item.model != null ? { model: item.model } : {}),
-      ...(held ?? {}),
-      ...(appServer ? { execution: 'app-server' as const } : {}),
+      ...launch,
     });
   }
 

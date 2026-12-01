@@ -1,5 +1,5 @@
 import { onPath, triageModel } from '@switchboard/core';
-import type { Exec, ModelChoice, Playbook, ProviderKind, Settings } from '@switchboard/core';
+import type { Exec, ModelChoice, Playbook, ProviderKind, SessionLaunch, Settings } from '@switchboard/core';
 import { classify } from './classifier.js';
 
 /** Claude Code's stable model aliases, which follow each new model version (PRD R122). */
@@ -23,6 +23,14 @@ export function claudeModelChoices(settings: Settings, playbooks: Iterable<Playb
   return ids.map((id) => ({ id, label: id }));
 }
 
+/**
+ * Every Claude session is held in the terminal holder, in Code Mode as `sessions.codeMode` says at its start; resumes keep the mode (PRD R93).
+ * Its Claude session ID and launch are chosen before the start, so a hub restarted during it finds the process in the holder.
+ */
+export function claudeLaunch(settings: Settings, newUuid: () => string): SessionLaunch {
+  return { codeMode: true, nativeSessionId: newUuid(), launchId: newUuid(), ...(settings.sessions.codeMode ? {} : { withoutCodeMode: true }) };
+}
+
 /** Claude Code as a provider; `settingsPath` is Claude's user settings, whose routing variables triage runs get. */
 export function claudeProvider(deps: { exec: Exec; settingsPath: string }): ProviderKind {
   return {
@@ -31,5 +39,6 @@ export function claudeProvider(deps: { exec: Exec; settingsPath: string }): Prov
     available: (settings) => onPath(settings.sessions.claudePath),
     models: async (settings, playbooks) => ({ configured: settings.sessions.model, choices: claudeModelChoices(settings, playbooks) }),
     classify: (input, settings) => classify({ ...input, claudePath: settings.sessions.claudePath, settingsPath: deps.settingsPath }, deps.exec),
+    prepare: claudeLaunch,
   };
 }

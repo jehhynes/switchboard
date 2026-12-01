@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '@switchboard/core';
 import type { ClassifyInput, Exec, Settings } from '@switchboard/core';
-import { CODEX_MODELS_MS, codexModelChoices, codexProvider, withConfigured } from '../src/provider.js';
+import { CODEX_MODELS_MS, codexLaunch, codexModelChoices, codexProvider, withConfigured } from '../src/provider.js';
 
 const settings = (model: string, codexPath = 'codex'): Settings => ({ ...DEFAULT_SETTINGS, sessions: { ...DEFAULT_SETTINGS.sessions, codexPath, codex: { ...DEFAULT_SETTINGS.sessions.codex, model } } });
 const INPUT: ClassifyInput = { systemPrompt: 'Classify.', choices: [{ name: 'dev:build', description: 'Build', focus: null }], rates: false, focusIds: [], context: '[ticket] Fix a typo.', model: null, timeoutSeconds: 12, cwd: tmpdir() };
@@ -82,5 +82,14 @@ describe('codexProvider', () => {
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
+  });
+});
+
+describe('a new Codex session (PRD R107)', () => {
+  it("runs as an app-server thread under a launch chosen before its start", () => {
+    const provider = codexProvider({ exec: vi.fn<Exec>(), server: { request: vi.fn() as never }, home: tmpdir(), env: {} });
+
+    expect(provider.prepare(DEFAULT_SETTINGS, () => 'uuid-1')).toEqual({ execution: 'app-server', launchId: 'uuid-1' });
+    expect(codexLaunch(() => 'uuid-2')).toEqual({ execution: 'app-server', launchId: 'uuid-2' });
   });
 });

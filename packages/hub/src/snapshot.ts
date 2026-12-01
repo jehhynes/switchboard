@@ -4,7 +4,7 @@ import type { ProviderDescriptor, SourceIcon } from '@switchboard/core';
  * inputs, so the hub can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
 import type { Comment, ConversationState, Link, Paste, Playbook, Provider, PullRequestStatus, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
-import { effectiveFocus, heldSlots, homeRepo, itemProvider, playbookChoices, queueWaits, reopenRefusal, repoRoots, resumesHeld, SCHEDULE_SOURCE, ADHOC_SOURCE } from '@switchboard/core';
+import { effectiveFocus, homeRepo, itemProvider, playbookChoices, queuedItem, queueRecords, queueWaits, reopenRefusal, repoRoots, resumesHeld, SCHEDULE_SOURCE, ADHOC_SOURCE } from '@switchboard/core';
 import type { HeldSession, HolderState } from './held.js';
 import { doneSince } from './rows.js';
 import type { RepoKeys } from './rows.js';
@@ -162,7 +162,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
 
     return items.filter((item) => item.playbook !== null && counted.has(item.playbook) && started(item)).length;
   };
-  const used = heldSlots(store);
+  const queue = queueRecords(store, settings.sessions.concurrency);
 
   return {
     returned,
@@ -187,7 +187,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
         parent: item.parentId === null ? null : store.work.ticket(store.work.workItem(item.parentId)!.ticketId),
         moved: ticket.adhocKey !== null && store.work.workItemsForTicket(item.ticketId)[0]?.id === item.id,
         approvalSends: item.playbook !== null && playbooks.get(item.playbook)?.approvalSends === true,
-        waits: item.status === 'queued' ? queueWaits(store, item, settings.sessions.concurrency, used, itemProvider(settings, playbooks, item), inputs.now) : [],
+        waits: item.status === 'queued' ? queueWaits(queue, queuedItem(store, item, itemProvider(settings, playbooks, item)), inputs.now) : [],
         reopenable: reopenRefusal(item, store.work.workItemsForTicket(item.ticketId), ticket) === null,
         playbookChoices: item.status === 'unstarted' ? playbookChoices(item.playbook, ticket.source, playbooks) : [],
         providerLabels,

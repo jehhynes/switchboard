@@ -15,6 +15,18 @@ export interface ModelChoice {
   label: string;
 }
 
+/**
+ * What a provider chooses for a new session before it starts: stored with the session and sent with its start, so a hub restarted during the
+ * start finds it (PRD R93). Only the provider's own runner reads it.
+ */
+export interface SessionLaunch {
+  nativeSessionId?: string;
+  launchId?: string;
+  codeMode?: true;
+  withoutCodeMode?: true;
+  execution?: 'app-server';
+}
+
 /** An agent a session can run in (PRD R22). The hub registers each by its ID; what knows the agent's CLI stays in its package. */
 export interface ProviderKind {
   label: string;
@@ -26,4 +38,6 @@ export interface ProviderKind {
   models(settings: Settings, playbooks: Iterable<Playbook>): Promise<{ configured: string; choices: ModelChoice[] }>;
   /** Triage in its CLI (PRD R18). */
   classify(input: ClassifyInput, settings: Settings): Promise<ClassifyResult>;
+  /** Its choices for a new session, with `newUuid` for the IDs it picks; no side effect. */
+  prepare(settings: Settings, newUuid: () => string): SessionLaunch;
 }

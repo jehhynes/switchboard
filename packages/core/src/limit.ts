@@ -65,7 +65,7 @@ export function givesUp(limit: SessionLimit, now: number): boolean {
 }
 
 /** The latest time a live session of the provider stopped at a usage limit holds new starts until, or null when none does (PRD R38). */
-export function providerLimitUntil(sessions: Array<Pick<Session, 'provider' | 'state' | 'rateLimit'>>, provider: Provider, now: number): number | null {
+export function providerLimitUntil(sessions: readonly Pick<Session, 'provider' | 'state' | 'rateLimit'>[], provider: Provider, now: number): number | null {
   let until: number | null = null;
 
   for (const session of sessions) {

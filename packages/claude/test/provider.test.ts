@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '@switchboard/core';
 import type { ClassifyInput, Exec, Playbook, Settings } from '@switchboard/core';
-import { CLAUDE_ALIASES, claudeModelChoices, claudeProvider } from '../src/provider.js';
+import { CLAUDE_ALIASES, claudeLaunch, claudeModelChoices, claudeProvider } from '../src/provider.js';
 
 const settings = (model: string, triage: string, claudePath = 'claude'): Settings => ({ ...DEFAULT_SETTINGS, sessions: { ...DEFAULT_SETTINGS.sessions, model, claudePath }, triage: { ...DEFAULT_SETTINGS.triage, model: triage } });
 const playbook = (model: string | null, provider: 'claude' | 'codex' | null): Playbook => ({ model, provider }) as Playbook;
@@ -46,5 +46,16 @@ describe('claudeProvider', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('a new Claude session (PRD R93)', () => {
+  it('is held in Code Mode with its Claude session ID and launch chosen first, and held without Code Mode when sessions.codeMode is off', () => {
+    const ids = (() => { let next = 0; return () => `uuid-${++next}`; })();
+    const provider = claudeProvider({ exec: vi.fn<Exec>(), settingsPath: join(tmpdir(), 'switchboard-no-such-dir', 'settings.json') });
+    const codeMode = (on: boolean): Settings => ({ ...DEFAULT_SETTINGS, sessions: { ...DEFAULT_SETTINGS.sessions, codeMode: on } });
+
+    expect(provider.prepare(codeMode(true), ids)).toEqual({ codeMode: true, nativeSessionId: 'uuid-1', launchId: 'uuid-2' });
+    expect(claudeLaunch(codeMode(false), ids)).toEqual({ codeMode: true, nativeSessionId: 'uuid-3', launchId: 'uuid-4', withoutCodeMode: true });
   });
 });
