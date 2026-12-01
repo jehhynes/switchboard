@@ -749,6 +749,8 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     expect(texts('.settings-page .settings-error')).toEqual(['C:/s.json: Unexpected token } in JSON at position 4']);
     expect(host.querySelector('.settings-page .settings-message')?.textContent).toBe('Fix the file in an editor; the page reads it again when it changes.');
     expect(host.querySelector('.settings-status')?.textContent).toBe('settings.json cannot be read');
+    // The navigation stays, as the hub's answer names the file and the config folder.
+    expect(texts('.settings-nav-entry .settings-nav-label')).toEqual(['Sessions', 'Triage', 'Sources', 'Playbooks', 'Schedules', 'Alerts and display', 'Devices', 'Advanced']);
   });
 
   it('says why when the hub does not answer, and discards the draft with a notice when the config folder changes', async () => {
