@@ -1,3 +1,5 @@
+import { linkKinds } from '@switchboard/core/linkKinds';
+
 const LOOPBACK_PAGE = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/;
 
 /** The name of the tab group that holds Switchboard's links in a window. */
@@ -7,8 +9,8 @@ export const GROUP_TITLE = 'Switchboard';
 export const MAX_LINK = 2_048;
 
 /**
- * The kind of page a tab shows, which one tab of the Switchboard group holds: a GitHub issue, a GitHub pull request, else the host and first
- * path segment, such as `desk.zoho.com/agent` or `forum.example.com/t`. Null for a URL that is not http(s).
+ * The kind of page a tab shows, which one tab of the Switchboard group holds: the ID of the registered link kind that matches the URL, else
+ * the host and first path segment, such as `desk.zoho.com/agent` or `forum.example.com/t`. Null for a URL that is not http(s).
  */
 export function tabKind(url: string): string | null {
   let parsed: URL;
@@ -23,20 +25,17 @@ export function tabKind(url: string): string | null {
     return null;
   }
 
-  const host = parsed.host.toLowerCase();
-  const segments = parsed.pathname.split('/').filter((segment) => segment !== '');
+  // The parsed URL has its host lowercased, which link kinds expect.
+  const registered = linkKinds.all().find(([, kind]) => kind.match(parsed.href) !== null);
 
-  if (host === 'github.com' && segments.length >= 4 && /^\d+$/.test(segments[3]!)) {
-    if (segments[2] === 'issues') {
-      return 'github.com/issues';
-    }
-
-    if (segments[2] === 'pull') {
-      return 'github.com/pull';
-    }
+  if (registered !== undefined) {
+    return registered[0];
   }
 
-  return `${host}/${(segments[0] ?? '').toLowerCase()}`;
+  const host = parsed.host.toLowerCase();
+  const segment = parsed.pathname.split('/').find((part) => part !== '') ?? '';
+
+  return `${host}/${segment.toLowerCase()}`;
 }
 
 export interface Tab {

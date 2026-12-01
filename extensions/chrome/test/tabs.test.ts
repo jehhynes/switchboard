@@ -1,3 +1,4 @@
+import { linkKinds, webLink } from '@switchboard/core/linkKinds';
 import { describe, expect, it } from 'vitest';
 import { answerLink, linkOpener, linkRequest, MAX_LINK, openLink, placedKinds, tabKind } from '../src/tabs.js';
 import type { Tab, Tabs } from '../src/tabs.js';
@@ -52,18 +53,26 @@ describe('placedKinds', () => {
 
 describe('tabKind', () => {
   it('puts GitHub issues and pull requests of any repository in their own kinds', () => {
-    expect(tabKind('https://github.com/o/r/issues/1')).toBe('github.com/issues');
-    expect(tabKind('https://GitHub.com/other/repo/issues/2#issuecomment-3')).toBe('github.com/issues');
-    expect(tabKind('https://github.com/o/r/pull/7')).toBe('github.com/pull');
-    expect(tabKind('https://github.com/o/r/pull/7/files')).toBe('github.com/pull');
+    expect(tabKind('https://github.com/o/r/issues/1')).toBe('github-issue');
+    expect(tabKind('https://GitHub.com/other/repo/issues/2#issuecomment-3')).toBe('github-issue');
+    expect(tabKind('https://github.com/o/r/pull/7')).toBe('github-pull-request');
+    expect(tabKind('https://github.com/o/r/pull/7/files')).toBe('github-pull-request');
   });
 
   it('gives other GitHub pages and other sites their host and first path segment', () => {
     expect(tabKind('https://github.com/o/r/issues')).toBe('github.com/o');
     expect(tabKind('https://github.com/o/r/pulls')).toBe('github.com/o');
+    expect(tabKind('http://github.com/o/r/issues/1')).toBe('github.com/o');
     expect(tabKind('https://desk.zoho.com/support/acme/ShowHomePage.do#Cases/dv/1')).toBe('desk.zoho.com/support');
     expect(tabKind('https://forum.example.com/t/forum/topic')).toBe('forum.example.com/t');
     expect(tabKind('https://www.example.com/')).toBe('www.example.com/');
+  });
+
+  it('puts a page of any registered link kind in that kind', () => {
+    linkKinds.add('acme-ticket', { match: (url) => (url.startsWith('https://tickets.example.com/t/') ? { key: url, name: url } : null), view: webLink.view });
+
+    expect(tabKind('https://Tickets.example.com/t/1')).toBe('acme-ticket');
+    expect(tabKind('https://tickets.example.com/home')).toBe('tickets.example.com/home');
   });
 
   it('returns null for a URL that is not http(s)', () => {
@@ -123,7 +132,7 @@ describe('openLink', () => {
     const chrome = fakeChrome({ 5: [{ id: 1, url: 'https://github.com/o/r/pull/1' }, { id: 2, url: 'https://github.com/o/r/pull/2', group: 70 }, { id: 3, url: 'https://github.com/o/r/issues/3', group: 70 }] }, 5);
 
     expect(await openLink(chrome.tabs, 'https://github.com/o/r/pull/9')).toBe('loaded');
-    expect(chrome.calls).toEqual(['group 5', 'load 2 https://github.com/o/r/pull/9', 'remember 2 github.com/pull', 'show 2 5']);
+    expect(chrome.calls).toEqual(['group 5', 'load 2 https://github.com/o/r/pull/9', 'remember 2 github-pull-request', 'show 2 5']);
     expect(chrome.windows[5]!.map((tab) => tab.id)).toEqual([1, 2, 3]);
   });
 
@@ -131,7 +140,7 @@ describe('openLink', () => {
     const chrome = fakeChrome({ 5: [{ id: 2, url: 'https://github.com/o/r/pull/9', group: 70 }] }, 5);
 
     expect(await openLink(chrome.tabs, 'https://github.com/o/r/pull/9')).toBe('shown');
-    expect(chrome.calls).toEqual(['group 5', 'remember 2 github.com/pull', 'show 2 5']);
+    expect(chrome.calls).toEqual(['group 5', 'remember 2 github-pull-request', 'show 2 5']);
   });
 
   it('reuses the tab opened for the same kind after its site redirected it to another address', async () => {
@@ -145,14 +154,14 @@ describe('openLink', () => {
     const chrome = fakeChrome({ 5: [{ id: 1, url: 'https://github.com/o/r/pull/1' }, { id: 3, url: 'https://github.com/o/r/issues/3', group: 70 }] }, 5);
 
     expect(await openLink(chrome.tabs, 'https://github.com/o/r/pull/9')).toBe('opened');
-    expect(chrome.calls).toEqual(['group 5', 'create 5 https://github.com/o/r/pull/9', 'join 100 5 70', 'remember 100 github.com/pull', 'show 100 5']);
+    expect(chrome.calls).toEqual(['group 5', 'create 5 https://github.com/o/r/pull/9', 'join 100 5 70', 'remember 100 github-pull-request', 'show 100 5']);
   });
 
   it('starts a group in the focused window when no window has one', async () => {
     const chrome = fakeChrome({ 5: [{ id: 1, url: 'https://github.com/o/r/pull/1' }] }, 5);
 
     expect(await openLink(chrome.tabs, 'https://github.com/o/r/pull/9')).toBe('opened');
-    expect(chrome.calls).toEqual(['group 5', 'create 5 https://github.com/o/r/pull/9', 'join 100 5 null', 'remember 100 github.com/pull', 'show 100 5']);
+    expect(chrome.calls).toEqual(['group 5', 'create 5 https://github.com/o/r/pull/9', 'join 100 5 null', 'remember 100 github-pull-request', 'show 100 5']);
     expect(chrome.windows[5]![1]!.group).toBe(70);
   });
 
@@ -160,14 +169,14 @@ describe('openLink', () => {
     const chrome = fakeChrome({ 5: [{ id: 1, url: 'https://x.test/' }], 6: [{ id: 2, url: 'https://github.com/o/r/pull/2', group: 70 }] }, 5);
 
     expect(await openLink(chrome.tabs, 'https://github.com/o/r/issues/4')).toBe('opened');
-    expect(chrome.calls).toEqual(['group 5', 'create 6 https://github.com/o/r/issues/4', 'join 100 6 70', 'remember 100 github.com/issues', 'show 100 6']);
+    expect(chrome.calls).toEqual(['group 5', 'create 6 https://github.com/o/r/issues/4', 'join 100 6 70', 'remember 100 github-issue', 'show 100 6']);
   });
 
   it('opens a new window with a new group when the browser has no normal window', async () => {
     const chrome = fakeChrome({}, null);
 
     expect(await openLink(chrome.tabs, 'https://github.com/o/r/pull/9')).toBe('opened');
-    expect(chrome.calls).toEqual(['group null', 'create null https://github.com/o/r/pull/9', 'join 100 9 null', 'remember 100 github.com/pull', 'show 100 9']);
+    expect(chrome.calls).toEqual(['group null', 'create null https://github.com/o/r/pull/9', 'join 100 9 null', 'remember 100 github-pull-request', 'show 100 9']);
   });
 
   it('refuses a link that is not http(s) before touching a tab', async () => {
