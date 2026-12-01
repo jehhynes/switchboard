@@ -1,11 +1,12 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
-import { number, optionalNumber, optionalText, text } from './columns.js';
+import { number } from './columns.js';
 import type { StoredRow } from './columns.js';
 import type { HistoryFact } from './facts.js';
 import type { Comment, Link, Paste, Session, Ticket, Triage, WorkItem, WorkItemStatus, Worktree } from './model.js';
 import { ownPrompt } from './group.js';
 import type { ConversationMessage, ConversationReply, ConversationState, TranscriptCheckpoint } from './conversation.js';
 import { ConversationQueries } from './conversationQueries.js';
+import { HandledAssignmentQueries } from './handledAssignments.js';
 import type { ConversationItem, ExternalArtifact, QuestionDismissal, ReplyBlock } from './conversationQueries.js';
 import { AccessQueries } from './access.js';
 import type { PageDevice, PageSession } from './access.js';
@@ -645,6 +646,27 @@ export const MIGRATIONS = [
   ALTER TABLE sessions DROP COLUMN pendingFork;`,
   // An event's typed History fact (target-architecture.md § 4.3); events logged before it have none and History words them as before.
   `ALTER TABLE events ADD COLUMN fact TEXT;`,
+  // Handled assignments (PRD R85), filled from each registration History logged: a handled event that set the ticket's handledAssignmentKey.
+  // The flow refuses a key registered twice; were one logged twice, its first registration is kept.
+  `CREATE TABLE handledAssignments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- A ticket deleted with its activity takes its registrations (PRD R83).
+    ticketId INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+    key TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    sessionId TEXT NOT NULL,
+    -- No foreign key: the registering work item can be deleted, and its registration still names it.
+    workItemId INTEGER,
+    playbook TEXT,
+    UNIQUE (ticketId, key)
+  );
+  INSERT OR IGNORE INTO handledAssignments (ticketId, key, at, sessionId, workItemId, playbook)
+    SELECT c.ticketId, json_extract(e.detail, '$.key'), e.at, json_extract(e.detail, '$.reportedBySessionId'), json_extract(e.detail, '$.reportedByWorkItemId'),
+      json_extract(e.detail, '$.reportedByPlaybook')
+    FROM events e JOIN changes c ON c.eventId = e.id
+    WHERE e.type = 'handled' AND e.refused IS NULL AND c.entity = 'ticket' AND json_extract(c.fields, '$.handledAssignmentKey[1]') IS NOT NULL
+      AND c.ticketId IN (SELECT id FROM tickets)
+    ORDER BY e.id;`,
 ];
 
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */
@@ -799,6 +821,8 @@ export class Store {
   readonly sessions: SessionQueries;
   /** Code Mode sessions' conversations, states and what belongs to them, written outside the activity log. */
   readonly conversations: ConversationQueries;
+  /** Handled-assignment registrations, written outside the activity log beside the event that logs them. */
+  readonly handled: HandledAssignmentQueries;
   /** The event whose writes are logged; its ID is null until it is stored. */
   #event: (EventRecord & { id: number | null }) | null = null;
 
@@ -815,6 +839,7 @@ export class Store {
     this.work = new WorkQueries(db, log);
     this.sessions = new SessionQueries(db, log);
     this.conversations = new ConversationQueries(db, this.sessions);
+    this.handled = new HandledAssignmentQueries(db);
   }
 
   /** Opens or creates the database and applies pending migrations. Use `:memory:` in tests. */
@@ -1063,43 +1088,6 @@ export class Store {
     this.#db.prepare('DELETE FROM sessions WHERE workItemId = ?').run(id);
     this.pageState.deleteWorkItem(id);
     this.work.deleteWorkItem(id);
-  }
-
-  /** The ticket's handled-assignment registrations in order: when, the key, and the reporting work item, which may since be deleted, and its playbook (PRD R85). */
-  handledRegistrations(ticketId: number): { at: number; key: string; workItemId: number | null; playbook: string | null }[] {
-    return this.#db
-      .prepare(`SELECT e.at AS at, json_extract(e.detail, '$.key') AS key, json_extract(e.detail, '$.reportedByWorkItemId') AS workItemId,
-      json_extract(e.detail, '$.reportedByPlaybook') AS playbook
-      FROM events e JOIN changes c ON c.eventId = e.id WHERE c.ticketId = ? AND e.type = 'handled' AND e.refused IS NULL
-      AND json_extract(c.fields, '$.handledAssignmentKey[1]') IS NOT NULL ORDER BY e.id`)
-      .all(ticketId)
-      .map((row) => ({
-        at: number.read(row['at'], 'events', 'at'),
-        key: text.read(row['key'], 'events', 'key'),
-        workItemId: optionalNumber.read(row['workItemId'], 'events', 'reportedByWorkItemId'),
-        playbook: optionalText.read(row['playbook'], 'events', 'reportedByPlaybook'),
-      }));
-  }
-
-  assignmentEnded(ticketId: number, key: string): boolean {
-    return (
-      this.#db
-        .prepare(`SELECT id FROM changes WHERE entity = 'ticket' AND ticketId = ?
-      AND json_extract(fields, '$.handledAssignmentKey[0]') = ?
-      AND json_type(fields, '$.handledAssignmentKey[1]') = 'null' LIMIT 1`)
-        .get(ticketId, key) !== undefined
-    );
-  }
-
-  registeredAssignment(ticketId: number, sessionId: string): string | null {
-    const row = this.#db
-      .prepare(`SELECT json_extract(e.detail, '$.key') AS key FROM events e
-      JOIN changes c ON c.eventId = e.id WHERE c.ticketId = ? AND e.type = 'handled'
-      AND json_extract(e.detail, '$.reportedBySessionId') = ? AND json_extract(e.detail, '$.release') = 0
-      AND e.refused IS NULL ORDER BY e.id DESC LIMIT 1`)
-      .get(ticketId, sessionId);
-
-    return row === undefined ? null : optionalText.read(row['key'], 'events', 'key');
   }
 
   /** The ticket's history revision, which every write to its log advances, deletions too; `0` for none. */

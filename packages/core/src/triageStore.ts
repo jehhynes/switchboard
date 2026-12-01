@@ -1,3 +1,4 @@
+import type { HandledAssignmentQueries } from './handledAssignments.js';
 import type { FactLog } from './historyLine.js';
 import type { Ticket, WorkItem } from './model.js';
 import type { Playbook } from './playbook.js';
@@ -15,7 +16,7 @@ import type { WorkQueries } from './work.js';
 export interface TriageStore extends FactLog<TriageFact> {
   work: Pick<WorkQueries, 'ticket' | 'triage' | 'workItem' | 'workItemsForTicket' | 'insertTriage' | 'updateTriage' | 'deleteTriage' | 'addLink' | 'updateWorkItem'>;
   sessions: Pick<SessionQueries, 'sessionsFor'>;
-  handledRegistrations(ticketId: number): readonly { at: number; workItemId: number | null; playbook: string | null }[];
+  handled: Pick<HandledAssignmentQueries, 'registrations'>;
   /** Deletes a work item with its triages, sessions and activity, so History does not show it (PRD R10). */
   deleteWorkItem(id: number): void;
 }
@@ -67,7 +68,7 @@ function handled(store: TriageStore, item: WorkItem): HandledWork | null {
     doneReason: other.doneReason,
     taskStarts: store.sessions.sessionsFor(other.id).filter((session) => session.kind === 'task' && session.shortId !== null).map((session) => session.startedAt),
   }));
-  const registrations = store.handledRegistrations(item.ticketId).map((registration) => ({
+  const registrations = store.handled.registrations(item.ticketId).map((registration) => ({
     at: registration.at,
     // Registrations logged before the event kept the playbook take it from the reporter while it exists.
     playbook: registration.playbook ?? (registration.workItemId === null ? null : (store.work.workItem(registration.workItemId)?.playbook ?? null)),

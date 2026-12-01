@@ -67,7 +67,7 @@ export function issue(key: string, assigned = true): PolledTicket {
 
 /** Drives the flow against an in-memory store with a settable clock and sequential session IDs. */
 export class Harness {
-  readonly store = Store.open(':memory:');
+  readonly store: Store;
   now = T0;
   settings: Settings;
   playbooks: Map<string, Playbook>;
@@ -78,7 +78,9 @@ export class Harness {
   /** Sessions whose conversation holds an unanswered question card, as the hub reads it (PRD R103). */
   readonly questionCards = new Set<string>();
 
-  constructor(options: { settings?: Settings; playbooks?: Map<string, Playbook> } = {}) {
+  /** `store`: one opened from a file, such as a migrated database; an in-memory one by default. */
+  constructor(options: { settings?: Settings; playbooks?: Map<string, Playbook>; store?: Store } = {}) {
+    this.store = options.store ?? Store.open(':memory:');
     this.settings = options.settings ?? settings();
     this.playbooks = options.playbooks ?? playbooks();
   }

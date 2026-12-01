@@ -1,5 +1,10 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { MIGRATIONS, Store } from '../src/store.js';
 import { Harness, issue, MINUTE } from './flowHarness.js';
+import { legacyDb } from './legacyDb.js';
 
 function setup() {
   const h = new Harness();
@@ -23,7 +28,7 @@ describe('handled assignments', () => {
     const returned = h.act({ type: 'poll', source: 'github', tickets: [issue('7')], assignments: [{ ticketId: ticket.id, expectedKey: event.key, key: 'issue:assignment-2' }] });
     expect(returned.map((action) => action.type)).toEqual(['triage']);
     expect(h.store.ticket(ticket.id)?.handledAssignmentKey).toBeNull();
-    expect(h.store.assignmentEnded(ticket.id, event.key)).toBe(true);
+    expect(h.store.handled.ended(ticket.id, event.key)).toBe(true);
     expect(h.send(event).refused).toContain('already released');
     expect(h.send({ ...event, key: 'issue:assignment-2' }).refused).toContain('earlier assignment');
   });
@@ -47,7 +52,7 @@ describe('handled assignments', () => {
     const actions = h.act({ type: 'mark-done', workItemId: h.store.session(event.sessionId)!.workItemId });
     expect(actions).toEqual([expect.objectContaining({ type: 'triage', handled: { at: registeredAt, playbook: null } })]);
     expect(h.store.ticket(ticket.id)?.handledAssignmentKey).toBeNull();
-    expect(h.store.assignmentEnded(ticket.id, event.key)).toBe(true);
+    expect(h.store.handled.ended(ticket.id, event.key)).toBe(true);
     expect(h.store.ticketHistory(ticket.id)!.events.at(-1)?.detail?.['handledEnded']).toEqual([ticket.id]);
     expect(h.send(event).refused).toContain('open work item');
   });
@@ -160,5 +165,95 @@ describe('handled assignments', () => {
     expect(h.store.ticketHistory(first.id)!.events.at(-1)?.fact).toEqual({ type: 'handled-released', released: [
       { ticketId: first.id, reason: 'unassigned' }, { ticketId: second.id, reason: 'reassigned' },
     ] });
+  });
+
+  it('registers, releases, ends and gives earlier work from the registrations History logged, after migration and a restart', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'switchboard-handled-'));
+    const stores: Store[] = [];
+    const open = (path: string) => {
+      const store = Store.open(path);
+      stores.push(store);
+      return store;
+    };
+
+    try {
+      const path = join(dir, 'old.db');
+      const before = new Harness({ store: open(path) });
+      const sessionId = before.started(before.act({ type: 'adhoc', prompt: 'Publish the prepared fix', repoRoot: 'D:/repo', start: true })[0]);
+      const reporter = before.store.session(sessionId)!.workItemId;
+      before.store.updateWorkItem(reporter, { playbook: 'support:defect' });
+      const event = { type: 'handled' as const, sessionId, source: 'github', sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url: 'https://github.com/acme/app/issues/7', key: 'issue:assignment-1', release: false, assigned: true };
+      const released = { ...event, sourceKey: '8', ref: '#8', url: 'https://github.com/acme/app/issues/8', key: 'issue:assignment-8' };
+      const unassigned = { ...event, sourceKey: '9', ref: '#9', url: 'https://github.com/acme/app/issues/9', key: 'issue:assignment-9' };
+      const registeredAt = before.now;
+
+      expect([event, released, unassigned].map((one) => before.send(one).refused)).toEqual([null, null, null]);
+      before.poll(issue('7'));
+      before.now += MINUTE;
+      expect(before.send({ ...released, release: true, assigned: false }).refused).toBeNull();
+      const [open7, released8, unassigned9] = ['7', '8', '9'].map((key) => before.store.findTicket('github', key)!.id);
+      before.act({ type: 'poll', source: 'github', tickets: [issue('7')], assignments: [{ ticketId: unassigned9!, expectedKey: unassigned.key, key: null }] });
+      const history = [open7, released8].map((id) => before.store.ticketHistory(id!));
+      before.store.close();
+
+      // The schema before the table, holding what History logged; the last registration as logged before its work item was.
+      const raw = legacyDb(path);
+      raw.exec(`DROP TABLE handledAssignments; PRAGMA user_version = ${MIGRATIONS.length - 1}`);
+      raw.exec(`UPDATE events SET detail = json_remove(detail, '$.reportedByWorkItemId', '$.reportedByPlaybook') WHERE type = 'handled' AND json_extract(detail, '$.key') = '${unassigned.key}'`);
+      raw.close();
+
+      const after = new Harness({ store: open(path) });
+      after.now = registeredAt + 30 * MINUTE;
+
+      expect([open7, released8].map((id) => after.store.ticketHistory(id!))).toEqual(history);
+
+      expect([open7, released8, unassigned9].map((id) => after.store.handled.registrations(id!))).toEqual([
+        [{ ticketId: open7, key: event.key, at: registeredAt, sessionId, workItemId: reporter, playbook: 'support:defect' }],
+        [{ ticketId: released8, key: released.key, at: registeredAt, sessionId, workItemId: reporter, playbook: 'support:defect' }],
+        [{ ticketId: unassigned9, key: unassigned.key, at: registeredAt, sessionId, workItemId: null, playbook: null }],
+      ]);
+      expect(after.send({ ...event, key: 'issue:assignment-2' }).refused).toContain('earlier assignment');
+      expect(after.send({ ...released, release: true, assigned: false }).refused).toBeNull();
+      expect(after.send(released).refused).toContain('already released');
+      expect(after.send(unassigned).refused).toContain('already released');
+      expect(after.store.ticket(open7!)?.handledAssignmentKey).toBe(event.key);
+
+      // Restarted again on the migrated database, the reporter's end ends the handling and triages the ticket with it as earlier work.
+      after.store.close();
+      const restarted = new Harness({ store: open(path) });
+      restarted.now = after.now;
+
+      expect(restarted.act({ type: 'mark-done', workItemId: reporter })).toEqual([expect.objectContaining({ type: 'triage', handled: { at: registeredAt, playbook: 'support:defect' } })]);
+      expect(restarted.store.ticket(open7!)?.handledAssignmentKey).toBeNull();
+      expect(restarted.store.handled.ended(open7!, event.key)).toBe(true);
+    } finally {
+      for (const store of stores) {
+        try {
+          store.close();
+        } catch {
+          // Already closed.
+        }
+      }
+
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('records each registration with its event, refuses a key registered twice, and deletes them with their bare ticket', () => {
+    const { h, event } = setup();
+    h.act(event);
+    const ticket = h.store.findTicket('github', '7')!;
+    const reporter = h.store.session(event.sessionId)!.workItemId;
+
+    expect(h.store.handled.registrations(ticket.id)).toEqual([{ ticketId: ticket.id, key: event.key, at: h.now, sessionId: event.sessionId, workItemId: reporter, playbook: null }]);
+    expect(h.store.handled.registeredBy(ticket.id, event.sessionId)).toBe(event.key);
+    expect(h.store.handled.registeredBy(ticket.id, 'other')).toBeNull();
+    expect(h.store.handled.ended(ticket.id, event.key)).toBe(false);
+    expect(() => h.store.handled.register({ ticketId: ticket.id, key: event.key, at: h.now, sessionId: 'other', workItemId: null, playbook: null })).toThrow('UNIQUE');
+
+    h.act({ ...event, release: true, assigned: false });
+    expect(h.store.handled.ended(ticket.id, event.key)).toBe(true);
+    h.store.deleteBareTicket(ticket.id);
+    expect(h.store.handled.registrations(ticket.id)).toEqual([]);
   });
 });

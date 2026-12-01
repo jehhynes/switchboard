@@ -703,7 +703,7 @@ class Flow {
     const ended: number[] = [];
 
     for (const ticket of this.store.work.handledTickets()) {
-      const registration = this.store.handledRegistrations(ticket.id).filter((entry) => entry.key === ticket.handledAssignmentKey).at(-1);
+      const registration = this.store.handled.registrations(ticket.id).find((entry) => entry.key === ticket.handledAssignmentKey);
       const reporter = registration?.workItemId == null ? null : this.store.work.workItem(registration.workItemId);
 
       if (reporter !== null && reporter.status !== 'done') {
@@ -1084,7 +1084,7 @@ class Flow {
     if (ticket?.id === origin.ticketId) throw new Refusal('The session already works on this ticket.');
     if (event.release) {
       if (ticket === null) throw new Refusal('No handled assignment was registered for this ticket.');
-      if (ticket.handledAssignmentKey == null && this.store.assignmentEnded(ticket.id, event.key)) return;
+      if (ticket.handledAssignmentKey == null && this.store.handled.ended(ticket.id, event.key)) return;
       if (ticket.handledAssignmentKey !== event.key) throw new Refusal('The handled assignment changed; the release was not applied.');
       this.store.work.updateTicket(ticket.id, { handledAssignmentKey: null, assigned: event.assigned });
       this.store.noteEvent({ assignmentReason: 'released' });
@@ -1092,14 +1092,15 @@ class Flow {
       return;
     }
     if (ticket?.handledAssignmentKey === event.key) return;
-    const registered = ticket === null ? null : this.store.registeredAssignment(ticket.id, session.id);
+    const registered = ticket === null ? null : this.store.handled.registeredBy(ticket.id, session.id);
     if (registered !== null && registered !== event.key) throw new Refusal('This session registered an earlier assignment; it cannot register the returned work.');
-    if (ticket !== null && (ticket.handledAssignmentKey != null || this.store.assignmentEnded(ticket.id, event.key))) throw new Refusal('This assignment was already released or another assignment is registered.');
+    if (ticket !== null && (ticket.handledAssignmentKey != null || this.store.handled.ended(ticket.id, event.key))) throw new Refusal('This assignment was already released or another assignment is registered.');
     const items = ticket === null ? [] : this.store.work.workItemsForTicket(ticket.id).filter((item) => item.status !== 'done');
     if (items.some((item) => this.store.sessions.sessionsFor(item.id).length > 0)) throw new Refusal('This ticket already has started work; resolve it before registering the assignment.');
     ticket ??= this.store.work.insertTicket({ source: event.source, sourceKey: event.sourceKey, ref: event.ref, repo: event.repo, title: event.title, url: event.url, sourceId: null, assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
     for (const item of items) this.store.deleteWorkItem(item.id);
     this.store.work.updateTicket(ticket.id, { handledAssignmentKey: event.key });
+    this.store.handled.register({ ticketId: ticket.id, key: event.key, at: this.now, sessionId: session.id, workItemId: origin.id, playbook: origin.playbook });
     this.store.noteEvent({ reportedByWorkItemId: origin.id, reportedByPlaybook: origin.playbook });
   }
 
