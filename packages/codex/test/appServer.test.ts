@@ -255,6 +255,25 @@ describe('Codex app-server runner', () => {
     expect(p.sent.some(m=>object(m['params'])['threadId']==='historical')).toBe(false);
   });
 
+  it('observes a released session that has not ended by its thread status, without subscribing, and still leaves out an ended one that is not active', async () => {
+    const statuses: Record<string, Json> = { 'thread-1': { type: 'idle' }, 'thread-2': { type: 'notLoaded' }, 'thread-3': { type: 'idle' }, 'thread-4': { type: 'paused' }, 'thread-5': { type: 'active' }, 'thread-6': { type: 'active' } };
+    const p = setup((method, params) => method === 'thread/turns/list' ? { data: [] } : { thread: { status: statuses[String(params['threadId'])] } });
+    // Only an ended session is gated by revival, so the released ones are read although they could not be revived.
+    p.runner.deps.canRevive = (session) => session.state === 'ended';
+    const released = { ...p.session, nativeSessionId: 'thread-1', state: 'idle' as const, released: true };
+    const unloaded = { ...released, id: 's2', nativeSessionId: 'thread-2' };
+    const ended = { ...released, id: 's3', nativeSessionId: 'thread-3', state: 'ended' as const };
+    const unknown = { ...released, id: 's4', nativeSessionId: 'thread-4' };
+    const running = { ...released, id: 's5', nativeSessionId: 'thread-5', state: 'running' as const };
+    const revived = { ...ended, id: 's6', nativeSessionId: 'thread-6' };
+    expect(await p.runner.observe([released, unloaded, ended, unknown, running, revived])).toEqual({
+      sessions: [{ sessionId: 's1', state: 'idle', detail: null }, { sessionId: 's2', state: 'idle', detail: null }, { sessionId: 's5', state: 'running', detail: null }, { sessionId: 's6', state: 'running', detail: null }],
+      unobserved: ['s4'],
+    });
+    expect(p.sent.some(m => object(m['params'])['threadId'] === 'thread-3' && m['method'] === 'thread/read')).toBe(true);
+    expect(p.sent.some(m => m['method'] === 'thread/resume')).toBe(false);
+  });
+
   it('rechecks the last turn after reconnect instead of keeping a failure from the previous connection', async () => {
     const p=setup(method=>method==='thread/start'?{thread:{id:'thread-1'}}:method==='thread/turns/list'?{data:[{id:'new',status:'completed'}]}:{thread:{status:{type:'idle'}}});
     await p.runner.start(p.action);p.session.state='running';

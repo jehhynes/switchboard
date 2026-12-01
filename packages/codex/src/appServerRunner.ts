@@ -373,12 +373,13 @@ export class AppServerRunner implements SessionRunner {
       const unobserved: string[] = [];
       for (const session of sessions) {
         if (session.nativeSessionId === null || session.releasing) continue;
-        if ((session.state === 'ended' || session.released) && this.deps.canRevive?.(session) !== true) continue;
+        if (session.state === 'ended' && this.deps.canRevive?.(session) !== true) continue;
         try {
         const thread = session.state === 'ended' || session.released
           ? object((await this.deps.server.request('thread/read', { threadId: session.nativeSessionId }))['thread'])
           : await this.follow(session);
-        if ((session.state === 'ended' || session.released) && object(thread['status'])['type'] !== 'active') continue;
+        // An ended session stays ended unless its thread runs again; a released one that has not ended is observed like any other.
+        if (session.state === 'ended' && object(thread['status'])['type'] !== 'active') continue;
         const read = threadState(object(thread['status']));
         // An unknown status is not observed: the session neither ends nor changes state.
         if (read === null) { unobserved.push(session.id); continue; }
