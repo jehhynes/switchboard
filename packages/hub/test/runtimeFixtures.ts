@@ -6,7 +6,7 @@ import { ClaudeRunner, conversationRules, markerState, projectSlug, readMarkers,
 import type { RosterEntry } from '@switchboard/claude';
 import { CodexRunner } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
-import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, reportTools, Store, UNCONFIRMED_DONE } from '@switchboard/core';
+import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, reportTools, sessionViewOf, Store, UNCONFIRMED_DONE } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
@@ -383,7 +383,7 @@ export async function transcriptSession() {
   const context = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() });
   const { runtime, activity, store } = context;
   const sleeps: number[] = [];
-  const service = new ConversationService({ providers: () => PROVIDERS,
+  const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
     activity: context.activity,
     store,
     windows: new WindowScopes({ store, windows: join(home, 'windows'), newKey: () => 'k' }),

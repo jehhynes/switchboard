@@ -78,6 +78,7 @@ function stored(patch: Partial<Session>, status: WorkItemStatus): { store: Store
 
 function views(patch: Partial<Session>, status: WorkItemStatus): unknown {
   const { store, session } = stored(patch, status);
+  const shown = sessionViewOf(BUILT_IN_PROVIDERS, session);
   const held = [{ session: 's1', label: 'gh 7', workItemId: 1, key: 'gh 7', nativeSessionId: session.nativeSessionId, cwd: 'D:/git/app', state: session.state, idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: false }];
   const snapshot = buildSnapshot(store, { ...inputs(), held }, BUILT_IN_PROVIDERS);
   const item = snapshot.workItems[0]!;
@@ -96,8 +97,8 @@ function views(patch: Partial<Session>, status: WorkItemStatus): unknown {
       limit: limitTexts(item, T0),
     },
     dock: { rows: dock.groups.flatMap((group) => group.rows), held: dock.held ?? null, open: openOf(item, 'C:/w') },
-    console: sessionViewOf(BUILT_IN_PROVIDERS, session).noConsole,
-    conversation: { hooks: sessionView(session, true, true), withoutHooks: sessionView(session, true, false), state: stateView(state, session) },
+    console: shown.noConsole,
+    conversation: { hooks: sessionView(session, shown, true, true), withoutHooks: sessionView(session, shown, true, false), state: stateView(state, session, shown) },
     history: {
       open: sessionOpen(session),
       entries: historyView({ ...history, events: [started, ...history.events] }, T0).sections.flatMap((section) => section.entries.map(({ text, shortId, links }) => ({ text, shortId, links }))),

@@ -538,6 +538,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       return refused === null && made !== undefined && made.id !== before ? { sessionId: made.id } : { refused: refused ?? 'The session was not started.' };
     },
     providers: () => runtime.providers.all().map(([id, { label }]) => ({ id, label })),
+    providerView: (session) => sessionViewOf(runtime.providers.all(), session),
     pageList: () => {
       const built = views();
 

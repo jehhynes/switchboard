@@ -2,7 +2,7 @@ import { appendFileSync, closeSync, mkdirSync, mkdtempSync, readFileSync, realpa
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, Store } from '@switchboard/core';
+import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, sessionViewOf, Store } from '@switchboard/core';
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
 import { ConversationService, refusal, sessionView, typedText } from '../src/conversation.js';
@@ -17,7 +17,7 @@ import type { WindowScope } from '../src/windows.js';
 import type { Snapshot, WorkItemView } from '../src/snapshot.js';
 import { pageList } from '../src/page.js';
 import { questionIndex } from '../src/questions.js';
-import { questionCardOpen } from '../src/runtime.js';
+import { BUILT_IN_PROVIDERS, questionCardOpen } from '../src/runtime.js';
 import type { PageHeader } from '../src/page.js';
 import { NOW, item, session, snapshot } from './views.js';
 import { openPageFile } from '../src/localFiles.js';
@@ -147,7 +147,7 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ConversationServ
   let hooks = true;
   const activity = new Activity();
   const make = () =>
-    new ConversationService({ providers: () => PROVIDERS,
+    new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity,
       store,
       windows: scopes,

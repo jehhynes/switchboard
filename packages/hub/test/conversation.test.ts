@@ -2,7 +2,7 @@ import { appendFileSync, closeSync, mkdirSync, mkdtempSync, readFileSync, realpa
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, Store } from '@switchboard/core';
+import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, sessionViewOf, Store } from '@switchboard/core';
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
 import { ConversationService, refusal, sessionView, typedText } from '../src/conversation.js';
@@ -18,7 +18,7 @@ import type { WindowScope } from '../src/windows.js';
 import type { Snapshot, WorkItemView } from '../src/snapshot.js';
 import { pageList } from '../src/page.js';
 import { questionIndex } from '../src/questions.js';
-import { questionCardOpen } from '../src/runtime.js';
+import { BUILT_IN_PROVIDERS, questionCardOpen } from '../src/runtime.js';
 import type { PageHeader } from '../src/page.js';
 import { NOW, item, session, snapshot } from './views.js';
 import { openPageFile } from '../src/localFiles.js';
@@ -35,7 +35,7 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
     const held = new FakeHeld();
     let id = 0;
     const titles: Array<{ workItemId: number; title: string; origin: string }> = [];
-    const service = new ConversationService({ providers: () => PROVIDERS,
+    const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       windows: scopes,
@@ -234,7 +234,7 @@ describe('ConversationService', () => {
     const projects = join(dir, 'projects');
     const logs: string[] = [];
     let id = 0;
-    const service = new ConversationService({ providers: () => PROVIDERS,
+    const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       windows: scopes,
@@ -645,36 +645,36 @@ it("sends a window its session's context size from the transcript, again only wh
 
 describe('sessionView', () => {
   it('marks a running session whose turn ended with background tasks as in no turn, and no other', () => {
-    expect(sessionView(session({ codeMode: true, state: 'running', stateDetail: BACKGROUND_DETAIL }), true, true)).toMatchObject({ state: 'running', background: { agents: 0, shells: 0, other: 0 } });
-    expect(sessionView(session({ codeMode: true, state: 'running', stateDetail: null }), true, true)).toMatchObject({ state: 'running', background: null });
-    expect(sessionView(session({ codeMode: true, state: 'idle', stateDetail: BACKGROUND_DETAIL }), true, true)).toMatchObject({ state: 'idle', background: null });
+    expect(sessionView(session({ codeMode: true, state: 'running', stateDetail: BACKGROUND_DETAIL }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'running', stateDetail: BACKGROUND_DETAIL })), true, true)).toMatchObject({ state: 'running', background: { agents: 0, shells: 0, other: 0 } });
+    expect(sessionView(session({ codeMode: true, state: 'running', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'running', stateDetail: null })), true, true)).toMatchObject({ state: 'running', background: null });
+    expect(sessionView(session({ codeMode: true, state: 'idle', stateDetail: BACKGROUND_DETAIL }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'idle', stateDetail: BACKGROUND_DETAIL })), true, true)).toMatchObject({ state: 'idle', background: null });
   });
 
   it('names what the view can do with each kind of session', () => {
-    expect(sessionView(session({ codeMode: true, state: 'ended' }), true, true)).toMatchObject({ state: 'ended', conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' });
-    expect(sessionView(session({ codeMode: true, state: 'idle' }), true, false)).toMatchObject({ conversation: 'read-only', reason: 'Switchboard cannot track this session while Install hooks is off.' });
-    expect(sessionView(session({ state: 'waiting', stateDetail: null }), false, true)).toMatchObject({ waitingFor: 'question', conversation: 'none', current: false });
-    expect(sessionView(session({ codeMode: true, state: 'failed' }), true, true)).toMatchObject({ state: 'idle', conversation: 'full' });
+    expect(sessionView(session({ codeMode: true, state: 'ended' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'ended' })), true, true)).toMatchObject({ state: 'ended', conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' });
+    expect(sessionView(session({ codeMode: true, state: 'idle' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'idle' })), true, false)).toMatchObject({ conversation: 'read-only', reason: 'Switchboard cannot track this session while Install hooks is off.' });
+    expect(sessionView(session({ state: 'waiting', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'waiting', stateDetail: null })), false, true)).toMatchObject({ waitingFor: 'question', conversation: 'none', current: false });
+    expect(sessionView(session({ codeMode: true, state: 'failed' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'failed' })), true, true)).toMatchObject({ state: 'idle', conversation: 'full' });
     // An ended registered session resumes in the holder, so the page offers Resume; while it runs in the operator's window it has no conversation (PRD R81).
-    expect(sessionView(session({ registered: true, state: 'ended' }), true, true)).toMatchObject({ conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' });
-    expect(sessionView(session({ registered: true, state: 'idle' }), true, true)).toMatchObject({ conversation: 'none' });
+    expect(sessionView(session({ registered: true, state: 'ended' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ registered: true, state: 'ended' })), true, true)).toMatchObject({ conversation: 'read-only', reason: 'The session has ended. Resume it to send a message.' });
+    expect(sessionView(session({ registered: true, state: 'idle' }), sessionViewOf(BUILT_IN_PROVIDERS, session({ registered: true, state: 'idle' })), true, true)).toMatchObject({ conversation: 'none' });
   });
 
   it('counts the background work a turn left running, from the state detail of its Stop (mechanics M124)', () => {
-    expect(sessionView(session({ codeMode: true, state: 'running', stateDetail: backgroundDetail(['subagent', 'subagent', 'shell']) }), true, true).background).toEqual({ agents: 2, shells: 1, other: 0 });
-    expect(sessionView(session({ codeMode: true, state: 'running', stateDetail: null }), true, true).background).toBeNull();
-    expect(sessionView(session({ codeMode: true, state: 'idle', stateDetail: null }), true, true).background).toBeNull();
+    expect(sessionView(session({ codeMode: true, state: 'running', stateDetail: backgroundDetail(['subagent', 'subagent', 'shell']) }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'running', stateDetail: backgroundDetail(['subagent', 'subagent', 'shell']) })), true, true).background).toEqual({ agents: 2, shells: 1, other: 0 });
+    expect(sessionView(session({ codeMode: true, state: 'running', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'running', stateDetail: null })), true, true).background).toBeNull();
+    expect(sessionView(session({ codeMode: true, state: 'idle', stateDetail: null }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'idle', stateDetail: null })), true, true).background).toBeNull();
   });
 
   it('carries when a held session waiting on its limit resumes: the reset Claude Code waits for, else the next attempt (architecture.md § Rate limits)', () => {
     const limit = { kind: 'usage' as const, window: 'five_hour', resetsAt: NOW + 3_600_000, exact: true, cli: true, message: null, since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: NOW + 3_780_000 };
 
-    expect(sessionView(session({ codeMode: true, state: 'failed', rateLimit: limit }), true, true).limit).toEqual({ until: NOW + 3_600_000, retry: false });
-    expect(sessionView(session({ codeMode: true, state: 'failed', rateLimit: { ...limit, attempts: 1 } }), true, true).limit).toEqual({ until: NOW + 3_780_000, retry: true });
-    expect(sessionView(session({ codeMode: true, state: 'running', rateLimit: limit }), true, true).limit).toBeNull();
-    expect(sessionView(session({ state: 'failed', rateLimit: limit }), true, true).limit).toBeNull();
+    expect(sessionView(session({ codeMode: true, state: 'failed', rateLimit: limit }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'failed', rateLimit: limit })), true, true).limit).toEqual({ until: NOW + 3_600_000, retry: false });
+    expect(sessionView(session({ codeMode: true, state: 'failed', rateLimit: { ...limit, attempts: 1 } }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'failed', rateLimit: { ...limit, attempts: 1 } })), true, true).limit).toEqual({ until: NOW + 3_780_000, retry: true });
+    expect(sessionView(session({ codeMode: true, state: 'running', rateLimit: limit }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'running', rateLimit: limit })), true, true).limit).toBeNull();
+    expect(sessionView(session({ state: 'failed', rateLimit: limit }), sessionViewOf(BUILT_IN_PROVIDERS, session({ state: 'failed', rateLimit: limit })), true, true).limit).toBeNull();
     // A provider's throttle is told apart from a usage limit, so the page names it Rate limited.
-    expect(sessionView(session({ codeMode: true, state: 'failed', rateLimit: { ...limit, kind: 'throttle' } }), true, true).limit).toEqual({ until: NOW + 3_600_000, retry: false, throttle: true });
+    expect(sessionView(session({ codeMode: true, state: 'failed', rateLimit: { ...limit, kind: 'throttle' } }), sessionViewOf(BUILT_IN_PROVIDERS, session({ codeMode: true, state: 'failed', rateLimit: { ...limit, kind: 'throttle' } })), true, true).limit).toEqual({ until: NOW + 3_600_000, retry: false, throttle: true });
   });
 });
 
@@ -695,7 +695,7 @@ describe('the Claude conversation poll (mechanics M165)', () => {
       });
     };
     const scopes = new WindowScopes({ store, windows: WINDOWS, newKey: () => 'k1' });
-    const service = new ConversationService({ providers: () => PROVIDERS, activity: new Activity(), store, windows: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), hooks: () => true, now: () => NOW, newId: () => '1', log: () => {} });
+    const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session), activity: new Activity(), store, windows: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), hooks: () => true, now: () => NOW, newId: () => '1', log: () => {} });
     const ticket = store.insertTicket({ source: 'adhoc', sourceKey: 'busy', ref: '#busy', sourceId: null, title: 'Busy', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' } as never);
     const workItem = store.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: NOW } as never);
 

@@ -1,8 +1,8 @@
 import type { LogLevel } from '@switchboard/core';
 import { plainError, RepeatedLog, seconds } from '@switchboard/core';
 import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switchboard/core';
-import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, Store } from '@switchboard/core';
-import { artifactsDir, backgroundCounts, PERMISSION_PROMPT, resumesHeld, START_PROMPT, waitsOnLimit } from '@switchboard/core';
+import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, SessionView as ProviderView, Store } from '@switchboard/core';
+import { artifactsDir, backgroundCounts, PERMISSION_PROMPT, START_PROMPT, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts, ViewSettings } from '@switchboard/core';
 import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, MAX_MESSAGE_CHARS, NotWritten, answerMessage, cardSteps, currentStep, messageTags, pasteText, questionKey, resolveAnswers, SLUG } from '@switchboard/conversation';
 import type { UsageWindow } from '@switchboard/conversation';
@@ -128,9 +128,8 @@ export function openOnPref(kept: string | null): string | null {
   return kept === 'status' ? 'history' : kept;
 }
 
-export function stateView(state: ConversationState, session: Session | null, own = true): StateView {
-  const shortId = session?.shortId ?? null;
-
+/** `state` as the page shows it, with `shown`, its session's provider view, giving the session's short ID. */
+export function stateView(state: ConversationState, session: Session | null, shown: ProviderView | null, own = true): StateView {
   return {
     id: state.id,
     sessionId: state.sessionId,
@@ -139,28 +138,24 @@ export function stateView(state: ConversationState, session: Session | null, own
     body: state.body,
     stale: stateStale(state, session),
     unread: own && state.seenAt === null,
-    shortId: shortId !== null && session?.provider === 'codex' ? shortId.slice(-8) : shortId,
+    shortId: shown?.displayId ?? null,
     endedAt: session?.endedAt ?? null,
   };
 }
 
-export function sessionView(session: Session, current: boolean, hooks: boolean): SessionView {
+/** `session` as the page's composer and dropdown show it, from `shown`, its provider's view of it. */
+export function sessionView(session: Session, shown: ProviderView, current: boolean, hooks: boolean): SessionView {
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = session.state !== 'waiting' ? null : session.stateDetail === PERMISSION_PROMPT ? 'permission' : session.stateDetail === START_PROMPT ? 'start-prompt' : 'question';
-  // A message to an ended app-server session resumes its thread first (PRD R107); an ended Code Mode session resumes through its attach terminal.
-  const resumable = session.execution === 'app-server' && session.nativeSessionId !== null;
-  // An ended session that was never held, a registered one or one an earlier hub ran in the background, resumes in the holder as an ended held
-  // session does (PRD R81, R93).
-  const held = session.codeMode === true || resumesHeld(session);
-  const conversation = !held && session.execution !== 'app-server' ? 'none' : (session.state === 'ended' && !resumable) || (session.codeMode === true && !hooks) ? 'read-only' : 'full';
+  // A message to an ended session may resume it first (PRD R107); an ended session the hub attaches to resumes through its attach terminal.
+  const resumable = shown.messageResumes;
+  const conversation = shown.noMessages !== null ? 'none' : (session.state === 'ended' && !resumable) || (shown.needsHooks && !hooks) ? 'read-only' : 'full';
   const reason =
-    conversation === 'none'
-      ? session.provider === 'codex'
-        ? 'This session ran as a codex exec run, which Switchboard no longer runs; Open in terminal resumes it with codex resume.'
-        : 'This session runs in your own Claude window; talk to it there.'
+    shown.noMessages !== null
+      ? shown.noMessages
       : session.state === 'ended' && !resumable
-        ? // The page's Resume resumes a held session (PRD R109); an app-server session without a thread has nothing to resume.
-          held
+        ? // The page's Resume resumes a session the hub attaches to (PRD R109); a session with nothing to attach to has nothing to resume.
+          shown.terminal === 'attach'
           ? 'The session has ended. Resume it to send a message.'
           : SESSION_ENDED
         : conversation === 'read-only'
@@ -178,7 +173,7 @@ export function sessionView(session: Session, current: boolean, hooks: boolean):
     current,
     conversation,
     reason,
-    limit: limitOf(session),
+    limit: limitOf(session, shown),
     background: backgroundCounts(session),
   };
 }
@@ -189,10 +184,10 @@ function artifactChange(change: { artifact: Artifact } | { path: string; removed
 }
 
 /** When a held session waiting on its limit resumes: Claude Code's own reset when it waits itself, else the hub's next attempt. */
-function limitOf(session: Session): { until: number; retry: boolean; throttle?: boolean } | null {
+function limitOf(session: Session, shown: ProviderView): { until: number; retry: boolean; throttle?: boolean } | null {
   const limit = session.rateLimit;
 
-  if (limit == null || !waitsOnLimit(session) || (session.codeMode !== true && session.execution !== 'app-server')) {
+  if (limit == null || !waitsOnLimit(session) || !shown.held) {
     return null;
   }
 
@@ -318,6 +313,8 @@ export interface ConversationServiceDeps {
   restartHolder?(detail?: string): string | null;
   /** The registered providers, in display order, which a new session may name (PRD R22). */
   providers(): ReadonlyArray<{ id: string; label: string }>;
+  /** A session as its provider shows it: its short ID, whether it takes messages, and why not. */
+  providerView(session: Session): ProviderView;
   /** A page's focus changed, which picks the page that raises needs-you alerts; `notify`, when sent, whether it may show notifications. */
   pageFocused?(key: string, focused: boolean, notify?: boolean): void;
   /**
@@ -617,9 +614,10 @@ export class ConversationService {
 
   #view(session: Session, current: boolean, hooks: boolean): SessionView {
     const adapter = this.#adapter(session);
-    const view = { ...sessionView(session, current, hooks), context: adapter?.context?.(session) ?? null };
-    if (session.execution !== 'app-server') return view;
-    return { ...view, provider: 'codex', requests: adapter?.requests?.(session) ?? [], reason: adapter?.cannotSend(session) ?? view.reason };
+    const view = { ...sessionView(session, this.deps.providerView(session), current, hooks), context: adapter?.context?.(session) ?? null };
+    // An adapter with native requests says why the session cannot take a message now.
+    if (adapter?.requests === undefined) return view;
+    return { ...view, requests: adapter.requests(session), reason: adapter.cannotSend(session) ?? view.reason };
   }
 
   async answer(body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
@@ -705,7 +703,7 @@ export class ConversationService {
     const latest = item.sessions.at(-1);
     const session = item.status === 'done' || latest === undefined ? null : this.deps.store.sessions.session(latest.id);
 
-    if (session === null || sessionView(session, true, this.deps.hooks()).conversation !== 'full') {
+    if (session === null || sessionView(session, this.deps.providerView(session), true, this.deps.hooks()).conversation !== 'full') {
       return 0;
     }
 
@@ -1029,7 +1027,7 @@ export class ConversationService {
       const all = this.deps.store.sessions.sessionsFor(item.id);
       const session = all.at(-1) ?? null;
       const view = session === null ? null : this.#view(session, true, this.deps.hooks());
-      const earlier = all.slice(0, -1).reverse().map((one) => sessionEntry(one, this.#sessionName(one)));
+      const earlier = all.slice(0, -1).reverse().map((one) => sessionEntry(one, this.#sessionName(one), this.deps.providerView(one)));
 
       return [
         {
@@ -1425,7 +1423,7 @@ export class ConversationService {
       return { refused: { status: 409, body: { error: 'Only a Code Mode session shows its prompts on the page.' } } };
     }
 
-    const view = sessionView(session, true, this.deps.hooks());
+    const view = sessionView(session, this.deps.providerView(session), true, this.deps.hooks());
 
     if (view.state !== 'waiting' || view.waitingFor === null) {
       return { refused: { status: 409, body: { error: 'The session is not waiting on a prompt.' } } };
@@ -2163,7 +2161,9 @@ export class ConversationService {
     const own = scope.sessionId === null ? null : this.deps.store.conversations.latestState(scope.sessionId);
     const latest = own ?? (scope.workItemId === null ? null : this.deps.store.conversations.workItemState(scope.workItemId));
 
-    return latest === null ? null : stateView(latest, latest.sessionId === null ? null : this.deps.store.sessions.session(latest.sessionId), own !== null);
+    const session = latest === null || latest.sessionId === null ? null : this.deps.store.sessions.session(latest.sessionId);
+
+    return latest === null ? null : stateView(latest, session, session === null ? null : this.deps.providerView(session), own !== null);
   }
 
   /** The state each window was last sent, so a `state` event goes only when it changes. */
@@ -2746,7 +2746,9 @@ export class ConversationService {
     const page = this.deps.store.conversations.states(sessionId, before, Math.min((limit as number | undefined) ?? PAGE_STATES, PAGE_STATES));
     const session = this.deps.store.sessions.session(sessionId);
 
-    return { status: 200, body: { states: page.states.map((state) => stateView(state, session)), more: page.more } };
+    const shown = session === null ? null : this.deps.providerView(session);
+
+    return { status: 200, body: { states: page.states.map((state) => stateView(state, session, shown)), more: page.more } };
   }
 
   /**
@@ -2860,8 +2862,8 @@ export function refusal(page: { known: boolean; scope: WindowScope | null }, sco
 }
 
 /** An earlier session as a page's dropdown lists it, under the name `#sessionName` gives it. */
-function sessionEntry(session: Session, title: string): SessionEntry {
-  const view = sessionView(session, false, true);
+function sessionEntry(session: Session, title: string, shown: ProviderView): SessionEntry {
+  const view = sessionView(session, shown, false, true);
 
   return { sessionId: session.id, title, state: view.state, startedAt: session.startedAt, provider: session.provider };
 }

@@ -2,7 +2,7 @@ import { appendFileSync, closeSync, mkdirSync, mkdtempSync, readFileSync, realpa
 import { homedir, tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, START_PROMPT, Store } from '@switchboard/core';
+import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, sessionViewOf, START_PROMPT, Store } from '@switchboard/core';
 import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
 import { HolderClient } from '@switchboard/holder';
@@ -19,7 +19,7 @@ import type { WindowScope } from '../src/windows.js';
 import type { Snapshot, WorkItemView } from '../src/snapshot.js';
 import { pageList } from '../src/page.js';
 import { questionIndex } from '../src/questions.js';
-import { questionCardOpen } from '../src/runtime.js';
+import { BUILT_IN_PROVIDERS, questionCardOpen } from '../src/runtime.js';
 import type { PageHeader } from '../src/page.js';
 import { NOW, item, session, snapshot } from './views.js';
 import { openPageFile } from '../src/localFiles.js';
@@ -42,7 +42,7 @@ describe('ConversationService artifacts', () => {
     const logged: string[] = [];
     const tagged: Array<[string, string]> = [];
     let changed: ConversationChanged | null = null;
-    const service = new ConversationService({ providers: () => PROVIDERS,
+    const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       adapters: (one) => {
         changed = one;
@@ -299,7 +299,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const held = new FakeHeld();
     const focus: Array<[string, boolean]> = [];
     let id = 0;
-    const service = new ConversationService({ providers: () => PROVIDERS,
+    const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       windows: scopes,
@@ -780,7 +780,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const named = () => page.frames.filter((frame) => frame.type === 'conversations').length;
 
     mkdirSync(join(dir, 'codex'), { recursive: true });
-    store.updateSession('s4', { provider: 'codex' });
+    store.updateSession('s4', { provider: 'codex', codeMode: false, execution: 'app-server' });
     writeFileSync(codexIndex, JSON.stringify({ id: 'n-s4', thread_name: 'Fix the badge', updated_at: '' }) + '\n');
     const before = named();
 
@@ -996,7 +996,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const store = Store.open(':memory:');
     const view = world();
     const scopes = new WindowScopes({ store, windows: WINDOWS, newKey: () => 'pk' });
-    const service = new ConversationService({ providers: () => PROVIDERS,
+    const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       windows: scopes,
