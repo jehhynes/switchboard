@@ -5,8 +5,11 @@
 //   node appearance.mjs --baseline   captures every run and, when every check passes, makes it appearance/baseline and writes
 //                                    appearance.json from it
 //   --runs <a,b>                     captures only those runs (RUNS' names) and compares only their shots
+//   --since <commit>                 captures only the runs the files changed since that commit affect (appearanceRuns.mjs), and none
+//                                    when no changed file is one the page or the checks load
 //   --tolerance <n>                  a pixel differs when a channel differs by more than n (default 0)
 //   --threshold <n>                  a shot changed when more than n pixels differ (default 0)
+//   --accept <shot>... --reason <t>  takes those shots from appearance/current as the baseline and records why in appearance.json
 // Exits 1 when a check fails or a shot changed, was added or is missing; each changed shot gets an image in appearance/diff, its changed
 // pixels red over a faded copy of the new shot. The folder appearance/ is git-ignored; appearance.json is committed.
 // Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install.
@@ -14,6 +17,8 @@ import { spawn, execFileSync } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { acceptShots } from './appearanceAccept.mjs';
+import { RUNS, runsFor } from './appearanceRuns.mjs';
 import { fonts } from './pin.mjs';
 import { comparePng, decodePng, encodePng, hashPng } from './png.mjs';
 
@@ -21,29 +26,76 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, 'appearance');
 const MANIFEST = join(HERE, 'appearance.json');
 
-/** Each check run and its arguments; its shots go to a folder of its name. */
-const RUNS = [
-  { name: 'shell', script: 'check-shell.mjs', args: [] },
-  ...['ended', 'turn', 'waiting', 'filter'].map((one) => ({ name: 'history-' + one, script: 'check-shell.mjs', args: ['--views', 'history', '--history-case', one] })),
-  { name: 'offline', script: 'check-offline.mjs', args: [] },
-  { name: 'fade', script: 'check-fade.mjs', args: [] },
-];
-
-const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
+const arg = (name) => (process.argv.includes(name) ? (process.argv[process.argv.indexOf(name) + 1] ?? null) : null);
 const baseline = process.argv.includes('--baseline');
-const chosen = arg('--runs')?.split(',') ?? null;
+const since = process.argv.includes('--since') ? arg('--since') : undefined;
 const tolerance = Number(arg('--tolerance') ?? 0);
 const threshold = Number(arg('--threshold') ?? 0);
+let chosen = arg('--runs')?.split(',') ?? null;
 const unknown = (chosen ?? []).filter((one) => !RUNS.some((run) => run.name === one));
+
+// ---- Accept ----
+
+if (process.argv.includes('--accept')) {
+  const at = process.argv.indexOf('--accept') + 1;
+  const end = process.argv.findIndex((one, i) => i >= at && one.startsWith('--'));
+  const shots = process.argv.slice(at, end === -1 ? undefined : end);
+
+  if (['--baseline', '--runs', '--since'].some((one) => process.argv.includes(one))) {
+    console.error('--accept takes only shots and --reason.');
+    process.exit(2);
+  }
+  try {
+    const local = acceptShots({ root: ROOT, manifest: MANIFEST, shots, reason: arg('--reason'), date: new Date().toISOString().slice(0, 10) });
+
+    console.log('Accepted ' + shots.join(', ') + ' into appearance.json' + (local ? ' and ' + join(ROOT, 'baseline') : '; no ' + join(ROOT, 'baseline') + ', so only the hashes changed') + '.');
+    process.exit(0);
+  } catch (error) {
+    console.error(error.message);
+    process.exit(2);
+  }
+}
+
+// ---- Choose the runs ----
 
 if (unknown.length > 0) {
   console.error('No run named ' + unknown.join(', ') + '; the runs are ' + RUNS.map((run) => run.name).join(', ') + '.');
   process.exit(2);
 }
 // A baseline of some runs would label the others' shots with this commit and browser.
-if (baseline && chosen !== null) {
-  console.error('--baseline captures every run; leave out --runs.');
+if (baseline && (chosen !== null || since !== undefined)) {
+  console.error('--baseline captures every run; leave out --runs and --since.');
   process.exit(2);
+}
+if (since !== undefined) {
+  if (chosen !== null) {
+    console.error('--since chooses the runs; leave out --runs.');
+    process.exit(2);
+  }
+  if (since === null || since.startsWith('-')) {
+    console.error('--since takes a commit.');
+    process.exit(2);
+  }
+  let files;
+
+  try {
+    files = execFileSync('git', ['diff', '--name-only', '-z', '--no-renames', '--no-relative', since, '--'], { cwd: HERE, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).split('\0').filter(Boolean);
+  } catch (error) {
+    console.error('git diff ' + since + ' failed: ' + String(error.stderr ?? error.message).trim());
+    process.exit(2);
+  }
+  const choice = runsFor(files);
+
+  console.log(files.length + (files.length === 1 ? ' file' : ' files') + ' changed since ' + since + (files.length === 0 ? '.' : ':'));
+  for (const one of choice.files) {
+    console.log('  ' + one.file + ': ' + (one.runs.length === 0 ? 'no run; the page and the checks do not load it' : one.runs.length === RUNS.length ? 'every run' : one.runs.join(', ')));
+  }
+  if (choice.runs.length === 0) {
+    console.log('Nothing the page loads or the checks draw changed, so no run.');
+    process.exit(0);
+  }
+  console.log('Runs: ' + choice.runs.join(', '));
+  chosen = choice.runs;
 }
 if (!(Number.isInteger(tolerance) && tolerance >= 0 && Number.isInteger(threshold) && threshold >= 0)) {
   console.error('--tolerance and --threshold take a whole number of 0 or more.');
@@ -67,26 +119,30 @@ const capture = (run, dir) =>
     child.on('exit', (code) => log.end(() => done(code ?? 1)));
   });
 
-// Every run captures into current; a baseline replaces appearance/baseline only once every check passed.
+// Every run captures into current; a baseline replaces appearance/baseline only once every check passed. The runs capture at once: each
+// has its own browser, profile folder, fake hub on a port the system picks, shots folder and log.
 const target = join(ROOT, 'current');
 const failed = [];
 
-for (const run of RUNS.filter((one) => chosen === null || chosen.includes(one.name))) {
-  const dir = join(target, run.name);
+await Promise.all(
+  RUNS.filter((one) => chosen === null || chosen.includes(one.name)).map(async (run) => {
+    const dir = join(target, run.name);
 
-  rmSync(dir, { recursive: true, force: true });
-  rmSync(dir + '.log', { force: true });
-  mkdirSync(dir, { recursive: true });
-  const started = Date.now();
-  const code = await capture(run, dir);
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir + '.log', { force: true });
+    mkdirSync(dir, { recursive: true });
+    const started = Date.now();
+    const code = await capture(run, dir);
 
-  console.log((code === 0 ? 'ok   ' : 'FAIL ') + run.name + ': ' + shotsIn(dir).length + ' shots in ' + Math.round((Date.now() - started) / 1000) + ' s' + (code === 0 ? '' : ', exit ' + code + '; see ' + dir + '.log'));
-  if (code !== 0) failed.push(run.name);
-}
+    console.log((code === 0 ? 'ok   ' : 'FAIL ') + run.name + ': ' + shotsIn(dir).length + ' shots in ' + Math.round((Date.now() - started) / 1000) + ' s' + (code === 0 ? '' : ', exit ' + code + '; see ' + dir + '.log'));
+    if (code !== 0) failed.push(run.name);
+  }),
+);
 
-const shots = Object.fromEntries(shotsIn(target).map((name) => [name, hashPng(decodePng(readFileSync(join(target, name))))]));
+// Only this capture's runs: folders an earlier capture left in current are another commit's.
+const shots = Object.fromEntries(shotsIn(target).filter(inRun).map((name) => [name, hashPng(decodePng(readFileSync(join(target, name))))]));
 const browser = (() => {
-  const file = shotsIn(target).length > 0 ? readdirSync(target).map((one) => join(target, one, 'browser.txt')).find((one) => existsSync(one)) : undefined;
+  const file = Object.keys(shots).length > 0 ? readdirSync(target).filter(inRun).map((one) => join(target, one, 'browser.txt')).find((one) => existsSync(one)) : undefined;
 
   return file === undefined ? null : readFileSync(file, 'utf8').trim();
 })();
@@ -99,7 +155,10 @@ const commit = (() => {
 })();
 const about = { commit, platform: process.platform, browser, fonts };
 
-writeFileSync(join(target, 'manifest.json'), JSON.stringify({ ...about, shots }, null, 2) + '\n');
+// Each chosen run's result, so --accept refuses a shot from a run whose checks failed.
+const runs = Object.fromEntries(RUNS.filter((one) => inRun(one.name)).map((one) => [one.name, failed.includes(one.name) ? 'failed' : 'passed']));
+
+writeFileSync(join(target, 'manifest.json'), JSON.stringify({ ...about, runs, shots }, null, 2) + '\n');
 
 if (baseline) {
   if (failed.length > 0) {
