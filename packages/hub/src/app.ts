@@ -874,7 +874,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         }
 
         const native = isRecord(body) && typeof body['nativeSessionId'] === 'string' ? body['nativeSessionId'] : null;
-        const { refused } = await runtime.report(report, native);
+        const { refused } = await activity.run(REPORTING, () => runtime.report(report, native));
 
         return refused === null ? { status: 200, body: { recorded: true } } : { status: 409, body: { error: refused } };
       },
@@ -895,11 +895,13 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       },
       // The register command (PRD R81), which no report contract or usage text lists.
       '/register': async (body) => {
-        if (!isRecord(body) || typeof body['nativeSessionId'] !== 'string' || body['nativeSessionId'] === '' || typeof body['title'] !== 'string') {
+        const { nativeSessionId, title } = isRecord(body) ? body : {};
+
+        if (typeof nativeSessionId !== 'string' || nativeSessionId === '' || typeof title !== 'string') {
           return { status: 400, body: { error: 'Expected {nativeSessionId, title}.' } };
         }
 
-        const result = await runtime.register(body['nativeSessionId'], body['title']);
+        const result = await activity.run(REPORTING, () => runtime.register(nativeSessionId, title));
 
         return 'refused' in result ? { status: 409, body: { error: result.refused } } : { status: 200, body: result };
       },
@@ -954,7 +956,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
           return { status: 400, body: { error: 'Expected {sessionId, url, playbook?}.' } };
         }
 
-        const result = await runtime.ticket(sessionId, url, playbook ?? null, nativeSessionId || null);
+        const result = await activity.run(REPORTING, () => runtime.ticket(sessionId, url, playbook ?? null, nativeSessionId || null));
 
         return 'refused' in result ? { status: 409, body: { error: result.refused } } : { status: 200, body: result };
       },
@@ -963,7 +965,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         if (typeof sessionId !== 'string' || typeof url !== 'string' || !/^https?:\/\//i.test(url) || !optionalString(releaseKey) || releaseKey === '' || !optionalString(nativeSessionId)) {
           return { status: 400, body: { error: 'Expected {sessionId, url, releaseKey?}.' } };
         }
-        const result = await runtime.handled(sessionId, url, releaseKey ?? null, nativeSessionId || null);
+        const result = await activity.run(REPORTING, () => runtime.handled(sessionId, url, releaseKey ?? null, nativeSessionId || null));
         return 'refused' in result ? { status: 409, body: { error: result.refused } } : { status: 200, body: result };
       },
       '/v1/conversation/send': async (body) => (isRecord(body) ? conversation.send(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text, command?}.' } }),
@@ -1127,6 +1129,9 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     },
   };
 }
+
+/** What a session report, registration or ticket report is, as a restart onto a new build names it while it waits. */
+const REPORTING = 'a session report is being handled';
 
 /** Open work items per playbook, so deleting a playbook can say what still uses it. */
 function openPlaybooks(runtime: Runtime): Record<string, number> {

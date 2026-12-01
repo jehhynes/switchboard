@@ -5,6 +5,7 @@ import { CodexRunner } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Paused } from '../src/activity.js';
 import { claudeUsageOnce, createHubApp, parseAction, parseReport } from '../src/app.js';
 import { windowOf, windowsDir } from '../src/dock.js';
 import { loadConfig } from '../src/config.js';
@@ -266,6 +267,28 @@ describe('createHubApp', () => {
     expect(await app.post['/contract']!({ nativeSessionId: 'n', source: 'resume' })).toEqual({ status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } });
     expect(app.busy()).toBe(false);
     expect((app.snapshot() as { repoRoots: string[] }).repoRoots).toEqual(['D:/scratch']);
+  });
+
+  it('handles session reports as operations a restart waits for, and refuses each while the hub is paused', async () => {
+    writeSettings({ sessions: { installHooks: false } });
+    const app = await start();
+    const report = app.post['/report']!({ sessionId: 's9', kind: 'stage', stage: 'x' });
+    const before = app.pause!();
+
+    before.resume();
+    expect(before.busy).toEqual(['a session report is being handled']);
+    expect(await report).toEqual({ status: 409, body: { error: 'Unknown session s9.' } });
+
+    const paused = app.pause!();
+
+    expect(paused.busy).toEqual([]);
+    await expect(app.post['/report']!({ sessionId: 's9', kind: 'stage', stage: 'x' })).rejects.toThrow(Paused);
+    await expect(app.post['/handled']!({ sessionId: 's9', url: 'https://github.com/acme/app/issues/1' })).rejects.toThrow(Paused);
+    await expect(app.post['/ticket']!({ sessionId: 's9', url: 'https://github.com/acme/app/issues/1' })).rejects.toThrow(Paused);
+    await expect(app.post['/register']!({ nativeSessionId: 'n', title: 'x' })).rejects.toThrow(Paused);
+    paused.resume();
+
+    expect(await app.post['/report']!({ sessionId: 's9', kind: 'stage', stage: 'x' })).toEqual({ status: 409, body: { error: 'Unknown session s9.' } });
   });
 
   it('serves the web page to the remote hosts and logins of its settings, adding Tailscale\'s once it answers, and logs why not (PRD R115)', async () => {
