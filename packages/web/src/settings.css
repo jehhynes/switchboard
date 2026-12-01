@@ -143,6 +143,9 @@ textarea.settings-text.prompt { font-family: var(--vscode-editor-font-family, mo
 :where(html.phone) .settings-row.text, :where(html.phone) .settings-row.select { grid-template-columns: minmax(0, 1fr); }
 :where(html.phone) .settings-row.text .settings-input, :where(html.phone) .settings-row.select .settings-input { align-items: stretch; }
 :where(html.phone) .settings-row.text .settings-text, :where(html.phone) .settings-select { width: 100%; }
+/* On a phone a new playbook's namespace and name share the row, the name taking the room the namespace leaves. */
+:where(html.phone) .settings-name .settings-text.settings-namespace { width: 40%; }
+:where(html.phone) .settings-name .settings-text:not(.settings-namespace) { flex: 1; min-width: 0; }
 :where(html.phone) .settings-page { padding: 12px 12px 24px; }
 /* Without the bar, the page and the navigation run to the bottom edge and end their content above the home indicator's inset. */
 :where(html.phone) .settings:not(:has(> .settings-bar)) :is(.settings-page, .settings-nav) { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
