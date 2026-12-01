@@ -23,7 +23,7 @@
     "apps/hub"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
+    "build": "node tools/build.mjs",
     "watch": "node tools/watch.mjs",
     "install-local": "npm run build && node apps/hub/dist/install/hub.js install --wait",
     "typecheck": "npm run typecheck --workspaces --if-present",

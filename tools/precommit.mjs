@@ -82,8 +82,8 @@ takeSlot();
 
 const byName = new Map(workspaces.map((w) => [w.name, w]));
 console.log(`pre-commit: checking ${[...affected].join(', ')}${partial.size > 0 ? `; for them, ${[...partial].map(([name, files]) => `${name} ${files.join(' ')}`).join('; ')}` : ''}`);
-const build = workspaces.filter((w) => toBuild.has(w.name) && w.scripts.build).flatMap((w) => ['--workspace', w.name]);
-if (build.length > 0) run(['run', 'build', ...build]);
+const build = workspaces.filter((w) => toBuild.has(w.name) && w.scripts.build).map((w) => w.name);
+if (build.length > 0) run(['run', 'build', '--', ...build]);
 
 // Typechecks and unit tests at once, the tests in one vitest run without coverage
 // or integration tests (tools/run-tests.mjs); the full suite runs in GitHub Actions.

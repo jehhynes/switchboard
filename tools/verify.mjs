@@ -106,10 +106,10 @@ if (plan === null) {
   npm('build');
   jobs = [...workspaceJobs('typecheck', workspaces, root), unitTests()];
 } else {
-  const build = workspaces.filter((w) => plan.toBuild.has(w.name) && w.scripts.build).flatMap((w) => ['--workspace', w.name]);
+  const build = workspaces.filter((w) => plan.toBuild.has(w.name) && w.scripts.build).map((w) => w.name);
   const testing = workspaces.filter((w) => plan.affected.has(w.name) && w.scripts.test).map((w) => w.name);
 
-  if (build.length > 0) npm('build', ...build);
+  if (build.length > 0) npm('build', '--', ...build);
   jobs = workspaceJobs('typecheck', workspaces.filter((w) => plan.checked.has(w.name)), root);
   if (testing.length > 0) jobs.push(unitTests({ projects: testing }));
 }
