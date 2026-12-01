@@ -2,7 +2,7 @@ import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import type { Session, SessionKind, SessionLimit, SessionOutcome, SessionQuestionReport, SessionState } from './model.js';
 import type { Provider } from './settings.js';
 import { TURN_STATES } from './conversation.js';
-import { flag, json, number, optional, optionalNumber, optionalText, readRow, text, textAs, writeRow } from './columns.js';
+import { flag, json, number, optional, optionalNumber, optionalText, readRow, Statements, text, textAs, writeRow } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
 import type { ChangeLog } from './work.js';
 
@@ -77,10 +77,8 @@ export function decodeSession(row: StoredRow): Session {
  * session that leaves its turn also ends its states' turn.
  */
 export class SessionQueries {
-  readonly #db: DatabaseSync;
   readonly #log: ChangeLog;
-  /** The inserts and updates, whose columns vary with the fields given, by their SQL. */
-  readonly #written = new Map<string, StatementSync>();
+  readonly #statements: Statements;
   readonly #session: StatementSync;
   readonly #sessionByNativeId: StatementSync;
   readonly #sessionsFor: StatementSync;
@@ -90,7 +88,7 @@ export class SessionQueries {
   readonly #endStateTurns: StatementSync;
 
   constructor(db: DatabaseSync, log: ChangeLog) {
-    this.#db = db;
+    this.#statements = new Statements(db);
     this.#log = log;
     this.#session = db.prepare('SELECT * FROM sessions WHERE id = ?');
     this.#sessionByNativeId = db.prepare('SELECT * FROM sessions WHERE nativeSessionId = ? ORDER BY startedAt DESC, rowid DESC LIMIT 1');
@@ -101,35 +99,21 @@ export class SessionQueries {
     this.#endStateTurns = db.prepare('UPDATE states SET turnEnded = 1 WHERE sessionId = ? AND turnEnded = 0');
   }
 
-  #statement(sql: string): StatementSync {
-    let statement = this.#written.get(sql);
-
-    if (statement === undefined) {
-      statement = this.#db.prepare(sql);
-      this.#written.set(sql, statement);
-    }
-
-    return statement;
-  }
-
   insertSession(session: Session): void {
     const params = writeRow('sessions', SESSION, session);
-    const keys = Object.keys(params);
 
-    this.#statement(`INSERT INTO sessions (${keys.join(', ')}) VALUES (${keys.map((key) => `:${key}`).join(', ')})`).run(params);
+    this.#statements.insert('sessions', params);
     this.#log.write('sessions', SESSION, 'insert', null, params);
   }
 
   /** Updates the given fields and logs those that changed; throws when no session has the ID. A session that leaves its turn, by a turn end or its end, ends its states' turn (architecture.md § States). */
   updateSession(id: string, patch: Partial<Omit<Session, 'id'>>): void {
     const params = writeRow('sessions', SESSION, patch);
-    const keys = Object.keys(params);
 
-    if (keys.length > 0) {
+    if (Object.keys(params).length > 0) {
       const before = this.#log.logging() ? ((this.#session.get(id) as StoredRow | undefined) ?? null) : null;
-      const result = this.#statement(`UPDATE sessions SET ${keys.map((key) => `${key} = :${key}`).join(', ')} WHERE id = :id`).run({ ...params, id });
 
-      if (result.changes !== 1) {
+      if (this.#statements.update('sessions', params, id) !== 1) {
         throw new Error(`No sessions row with id ${id}.`);
       }
 

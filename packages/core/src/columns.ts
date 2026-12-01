@@ -1,4 +1,4 @@
-import type { SQLInputValue } from 'node:sqlite';
+import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
 
 /** How a table's column reads into its model field and writes back. */
 export interface Column<T> {
@@ -95,4 +95,39 @@ export function writeRow<T>(table: string, columns: Columns<T>, values: Partial<
   }
 
   return result;
+}
+
+/** A connection's statements, each prepared on first use: the inserts and updates, whose columns vary with the fields given, and any other. */
+export class Statements {
+  readonly #db: DatabaseSync;
+  readonly #prepared = new Map<string, StatementSync>();
+
+  constructor(db: DatabaseSync) {
+    this.#db = db;
+  }
+
+  prepared(sql: string): StatementSync {
+    let statement = this.#prepared.get(sql);
+
+    if (statement === undefined) {
+      statement = this.#db.prepare(sql);
+      this.#prepared.set(sql, statement);
+    }
+
+    return statement;
+  }
+
+  /** Inserts a row of the stored values, from `writeRow`; its rowid. */
+  insert(table: string, params: Record<string, SQLInputValue>): number {
+    const keys = Object.keys(params);
+
+    return Number(this.prepared(`INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map((key) => `:${key}`).join(', ')})`).run(params).lastInsertRowid);
+  }
+
+  /** Sets the stored values, from `writeRow`, of the row whose `id` is `id`; how many rows it changed. `params` holds at least one value. */
+  update(table: string, params: Record<string, SQLInputValue>, id: SQLInputValue): number {
+    const keys = Object.keys(params);
+
+    return Number(this.prepared(`UPDATE ${table} SET ${keys.map((key) => `${key} = :${key}`).join(', ')} WHERE id = :id`).run({ ...params, id }).changes);
+  }
 }

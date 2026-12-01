@@ -2,7 +2,7 @@ import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
 import type { Comment, DoneReason, Immediacy, Link, Paste, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from './model.js';
 import type { Provider } from './settings.js';
 import { pathKey } from './repo.js';
-import { flag, json, number, optional, optionalNumber, optionalText, readRow, text, textAs, writeRow } from './columns.js';
+import { flag, json, number, optional, optionalNumber, optionalText, readRow, Statements, text, textAs, writeRow } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
 
 /** A table's columns as the activity log reads them. */
@@ -221,10 +221,8 @@ function decodeRepo(row: StoredRow): string {
  * not logged, because the comment event logs their text (PRD R87).
  */
 export class WorkQueries {
-  readonly #db: DatabaseSync;
   readonly #log: ChangeLog;
-  /** The inserts and updates, whose columns vary with the fields given, by their SQL. */
-  readonly #written = new Map<string, StatementSync>();
+  readonly #statements: Statements;
   readonly #ticket: StatementSync;
   readonly #findTicket: StatementSync;
   readonly #ticketInScopeByUrl: StatementSync;
@@ -271,7 +269,7 @@ export class WorkQueries {
   readonly #worktreePaths: StatementSync;
 
   constructor(db: DatabaseSync, log: ChangeLog) {
-    this.#db = db;
+    this.#statements = new Statements(db);
     this.#log = log;
     this.#ticket = db.prepare('SELECT * FROM tickets WHERE id = ?');
     this.#findTicket = db.prepare('SELECT * FROM tickets WHERE source = ? AND sourceKey = ?');
@@ -354,22 +352,10 @@ export class WorkQueries {
     );
   }
 
-  #statement(sql: string): StatementSync {
-    let statement = this.#written.get(sql);
-
-    if (statement === undefined) {
-      statement = this.#db.prepare(sql);
-      this.#written.set(sql, statement);
-    }
-
-    return statement;
-  }
-
   /** Inserts a row of the given fields and logs it; its ID. */
   #insert<T>(table: string, columns: Columns<T>, values: Partial<T>): number {
     const params = writeRow(table, columns, values);
-    const keys = Object.keys(params);
-    const id = Number(this.#statement(`INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map((key) => `:${key}`).join(', ')})`).run(params).lastInsertRowid);
+    const id = this.#statements.insert(table, params);
 
     this.#log.write(table, columns, 'insert', null, { ...params, id: params['id'] ?? id });
 
@@ -379,16 +365,14 @@ export class WorkQueries {
   /** Updates the given fields of a row and logs the fields that changed; throws when no row has the ID. */
   #update<T>(table: string, columns: Columns<T>, id: number, patch: Partial<T>): void {
     const params = writeRow(table, columns, patch);
-    const keys = Object.keys(params);
 
-    if (keys.length === 0) {
+    if (Object.keys(params).length === 0) {
       return;
     }
 
-    const before = this.#log.logging() ? ((this.#statement(`SELECT * FROM ${table} WHERE id = ?`).get(id) as StoredRow | undefined) ?? null) : null;
-    const result = this.#statement(`UPDATE ${table} SET ${keys.map((key) => `${key} = :${key}`).join(', ')} WHERE id = :id`).run({ ...params, id });
+    const before = this.#log.logging() ? ((this.#statements.prepared(`SELECT * FROM ${table} WHERE id = ?`).get(id) as StoredRow | undefined) ?? null) : null;
 
-    if (result.changes !== 1) {
+    if (this.#statements.update(table, params, id) !== 1) {
       throw new Error(`No ${table} row with id ${id}.`);
     }
 
