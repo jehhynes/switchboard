@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, statSync, watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { claudeProvider, ClaudeRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, conversationRules, HOOKS_REQUIRED, markerPass, pruneMarkers, readRoster, readTranscriptLaunch, readTranscriptLimit } from '@switchboard/claude';
+import { claudeProvider, ClaudeRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, HOOKS_REQUIRED, markerPass, pruneMarkers, readRoster, readTranscriptLaunch, readTranscriptLimit } from '@switchboard/claude';
 import { codexProvider, CodexRunner, AppServer, AppServerRunner } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
 import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, PolledTicket, Provider, PullRequestStatus, WorkItemStatus, Session, SessionRunner, Source, StartResult, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
@@ -19,7 +19,7 @@ import type { Config } from './config.js';
 import { listWorktrees, reportedWorktree } from './git.js';
 import type { Git } from './git.js';
 import { HolderError, Viewer, recordPath } from '@switchboard/holder';
-import { NotWritten, transcriptEnd } from '@switchboard/conversation';
+import { conversationRules, NotWritten, transcriptEnd } from '@switchboard/conversation';
 import { questionIndex, questionsSince } from './questions.js';
 import type { SessionEntry } from '@switchboard/holder';
 import { findHeld, heldFromHolder } from './held.js';
@@ -284,7 +284,7 @@ export class Runtime {
       instructionsDelivered: (id, hash, compactionId) => { if (deps.store.session(id) !== null) deps.store.updateSession(id, { instructionsHash: hash, instructionsCompactionId: compactionId }); },
       log: deps.log,
       created: (id, threadId) => { if (deps.store.session(id) !== null) deps.store.updateSession(id, { nativeSessionId: threadId, shortId: threadId }); },
-      instructions: action => `${action.contract}\n\n${conversationRules(artifactsDir(action.cwd, action.workItemId), 'codex')}`,
+      instructions: action => `${action.contract}\n\n${conversationRules(artifactsDir(action.cwd, action.workItemId), this.providers.get(action.provider)?.instructions.rules)}`,
       state: (sessionId, state, detail, limit) => { this.send({ type: 'marker', sessionId, state, detail, ...(limit === undefined ? {} : { limit }) }); },
       limitFound: (sessionId, limit) => { this.send({ type: 'limit-found', sessionId, limit }); },
       now: deps.now,
@@ -555,7 +555,7 @@ export class Runtime {
     }
 
     const result = this.deps.store.transaction(() =>
-      handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, newUuid: randomUUID, prepare: (provider) => this.providers.get(provider)?.prepare(settings, randomUUID) ?? {}, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) }),
+      handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, newUuid: randomUUID, prepare: (provider) => this.providers.get(provider)?.prepare(settings, randomUUID) ?? {}, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) }),
     );
 
     for (const action of result.actions) {
@@ -1514,6 +1514,11 @@ export class Runtime {
     return relation === 'older' ? `Session ${nativeSessionId.slice(0, 8)} was replaced by fork ${session.shortId ?? session.nativeSessionId.slice(0, 8)}, so the report was not recorded.` : null;
   }
 
+  /** The contract's paragraph on how sessions of `provider` ask the operator; null for one not registered. */
+  private ask(provider: Provider): string | null {
+    return this.providers.get(provider)?.instructions.ask ?? null;
+  }
+
   /**
    * The report contract of the Switchboard session with this Claude session ID, or of which it is a newer fork not adopted yet (PRD R78),
    * for the hook that restores it after compaction, or null.
@@ -1526,17 +1531,17 @@ export class Runtime {
       return null;
     }
 
-    const rules = (): string => conversationRules(artifactsDir(session.cwd, session.workItemId), session.provider as BuiltInProvider);
+    const rules = (): string => conversationRules(artifactsDir(session.cwd, session.workItemId), this.providers.get(session.provider)?.instructions.rules);
 
     if (source === 'resume') {
       this.deps.log(`session ${session.id}: resumed; the session hook supplied Switchboard's conversation rules`, 'debug');
 
-      return session.execution === 'app-server' ? `${sessionContract(session.id, this.reportCommand, session.reports, session.provider, this.deps.reports)}\n\n${rules()}` : rules();
+      return session.execution === 'app-server' ? `${sessionContract(session.id, this.reportCommand, session.reports, this.ask(session.provider), this.deps.reports)}\n\n${rules()}` : rules();
     }
 
     this.deps.log(`session ${session.id}: context compacted; the session hook supplied the report instructions again`, 'debug');
 
-    const contract = sessionContract(session.id, this.reportCommand, session.reports, session.provider, this.deps.reports);
+    const contract = sessionContract(session.id, this.reportCommand, session.reports, this.ask(session.provider), this.deps.reports);
 
     return session.codeMode === true || session.execution === 'app-server' ? `${contract}\n\n${rules()}` : contract;
   }
@@ -1552,7 +1557,7 @@ export class Runtime {
 
       return `${ticket.source} ${ticket.sourceKey}`;
     };
-    const answer = (session: Session, already: boolean) => ({ key: keyOf(session), contract: sessionContract(session.id, this.reportCommand, session.reports, session.provider, this.deps.reports), already });
+    const answer = (session: Session, already: boolean) => ({ key: keyOf(session), contract: sessionContract(session.id, this.reportCommand, session.reports, this.ask(session.provider), this.deps.reports), already });
     const known = this.deps.store.sessionByNativeId(nativeSessionId);
 
     if (known !== null) {
@@ -1671,7 +1676,7 @@ export class Runtime {
 
     const session = this.deps.store.session(sessionId)!;
 
-    return { key: `${found.source} ${ticket.sourceKey}`, contract: sessionContract(session.id, this.reportCommand, session.reports, session.provider, this.deps.reports) };
+    return { key: `${found.source} ${ticket.sourceKey}`, contract: sessionContract(session.id, this.reportCommand, session.reports, this.ask(session.provider), this.deps.reports) };
   }
 
   private async assignmentRead(source: Source, url: string, anyBoard = false) {
@@ -2636,7 +2641,7 @@ export class Runtime {
         return refuse(`Session ${name} changed while it resumed; try again.`);
       }
 
-      const contract = sessionContract(session.id, this.reportCommand, session.reports, session.provider, this.deps.reports);
+      const contract = sessionContract(session.id, this.reportCommand, session.reports, this.ask(session.provider), this.deps.reports);
       const resumed = this.runners.codeMode.resumeHeld === undefined
         ? { error: 'The Code Mode runner cannot resume sessions.' }
         : await this.runners.codeMode.resumeHeld(

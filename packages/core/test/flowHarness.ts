@@ -1,6 +1,6 @@
 import { handle } from '../src/flow.js';
 import type { FlowAction, FlowEvent, FlowResult } from '../src/flow.js';
-import type { SessionLaunch } from '../src/provider.js';
+import type { ProviderInstructions, SessionLaunch } from '../src/provider.js';
 import type { PolledTicket } from '../src/source.js';
 import { parsePlaybook } from '../src/playbook.js';
 import { reportTools } from '../src/reports.js';
@@ -93,9 +93,18 @@ export class Harness {
     return provider === 'codex' ? { execution: 'app-server', launchId: uuid() } : {};
   }
 
+  /** What the built-in providers' sessions are told about asking, as `CLAUDE_INSTRUCTIONS` and `CODEX_INSTRUCTIONS` say it. */
+  instructions(provider: string): Pick<ProviderInstructions, 'questionReport' | 'ask'> | undefined {
+    if (provider === 'claude') {
+      return { questionReport: false, ask: "When you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question." };
+    }
+
+    return provider === 'codex' ? { questionReport: true, ask: 'Ask the operator only with the question report. Do not write a file for a question.' } : undefined;
+  }
+
   send(event: FlowEvent): FlowResult {
     return this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, newUuid: () => `uuid-${++this.#uuids}`, prepare: (provider) => this.prepare(provider), questionCard: (id) => this.questionCards.has(id) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: this.playbooks, report: REPORT, reports: this.reports, newSessionId: () => `s${++this.#sessions}`, newUuid: () => `uuid-${++this.#uuids}`, prepare: (provider) => this.prepare(provider), instructions: (provider) => this.instructions(provider), questionCard: (id) => this.questionCards.has(id) }),
     );
   }
 

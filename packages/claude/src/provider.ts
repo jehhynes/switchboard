@@ -1,6 +1,7 @@
 import { onPath, triageModel } from '@switchboard/core';
 import type { Exec, ModelChoice, Playbook, ProviderKind, SessionLaunch, Settings } from '@switchboard/core';
 import { classify } from './classifier.js';
+import { CLAUDE_INSTRUCTIONS } from './instructions.js';
 
 /** Claude Code's stable model aliases, which follow each new model version (PRD R122). */
 export const CLAUDE_ALIASES = ['opus', 'sonnet', 'haiku', 'opus[1m]', 'sonnet[1m]'];
@@ -40,5 +41,6 @@ export function claudeProvider(deps: { exec: Exec; settingsPath: string }): Prov
     models: async (settings, playbooks) => ({ configured: settings.sessions.model, choices: claudeModelChoices(settings, playbooks) }),
     classify: (input, settings) => classify({ ...input, claudePath: settings.sessions.claudePath, settingsPath: deps.settingsPath }, deps.exec),
     prepare: claudeLaunch,
+    instructions: CLAUDE_INSTRUCTIONS,
   };
 }

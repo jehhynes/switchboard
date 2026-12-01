@@ -1,7 +1,6 @@
 import { contractLines } from './reports.js';
 import type { ReportTool } from './reports.js';
 import type { Registry } from './registry.js';
-import type { Provider } from './settings.js';
 import type { FocusPage } from './playbook.js';
 
 export type TemplateResult = { text: string } | { error: string };
@@ -86,20 +85,15 @@ export function triagePrompt(template: string, choices: readonly PlaybookChoice[
 
 /**
  * The report contract, which the session gets as appended system prompt and again after each compaction, because a skill does not
- * know its session ID or the report commands. It lists only the reports the session may send (PRD R23).
+ * know its session ID or the report commands. It lists only the reports the session may send (PRD R23), then `ask`, the provider's paragraph
+ * on how to ask the operator; null, for a provider not registered, leaves it out.
  */
-export function sessionContract(sessionId: string, report: string, reports: readonly string[], provider: Provider, tools: Registry<ReportTool>): string {
+export function sessionContract(sessionId: string, report: string, reports: readonly string[], ask: string | null, tools: Registry<ReportTool>): string {
   const lines = contractLines(tools, reports);
   const finish = reports.includes('done') || reports.includes('approval') ? '' : '\n\nWhen the work is finished, end your turn; the operator reviews it.';
-  // A background Codex run cannot wait on the operator mid-turn, so it reports its question and ends its turn (mechanics M31).
-  const ask = provider === 'codex'
-    ? 'Ask the operator only with the question report. Do not write a file for a question.'
-    : "When you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question.";
 
   return `Report to Switchboard with these commands:
-${lines.join('\n')}${finish}
-
-${ask}`
+${lines.join('\n')}${finish}${ask === null ? '' : `\n\n${ask}`}`
     .replaceAll('{{report}}', report)
     .replace(SESSION_ID, sessionId);
 }

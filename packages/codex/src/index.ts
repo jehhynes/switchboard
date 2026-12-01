@@ -11,3 +11,4 @@ export * from './appServer.js';
 export * from './appServerRunner.js';
 export * from './threadSettings.js';
 export * from './provider.js';
+export * from './instructions.js';

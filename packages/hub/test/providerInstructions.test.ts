@@ -1,0 +1,57 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { CLAUDE_INSTRUCTIONS, claudeProvider } from '@switchboard/claude';
+import { CODEX_INSTRUCTIONS, codexProvider } from '@switchboard/codex';
+import { conversationRules } from '@switchboard/conversation';
+import { reportTools, sessionContract } from '@switchboard/core';
+import type { Exec, ProviderInstructions } from '@switchboard/core';
+
+const fixture = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')) as T;
+
+const exec: Exec = async () => ({ code: 0, stdout: '', stderr: '', missing: false, timedOut: false });
+const INSTRUCTIONS: Record<string, ProviderInstructions> = {
+  claude: claudeProvider({ exec, settingsPath: '' }).instructions,
+  codex: codexProvider({ exec, server: { request: async () => ({}) }, home: '', env: {} }).instructions,
+};
+
+describe("the providers' instructions", () => {
+  it('come from the registered providers', () => {
+    expect(INSTRUCTIONS['claude']).toBe(CLAUDE_INSTRUCTIONS);
+    expect(INSTRUCTIONS['codex']).toBe(CODEX_INSTRUCTIONS);
+  });
+
+  it('give every contract the hub wrote before they moved into the providers, byte for byte', () => {
+    const contracts = fixture<{ provider: string; reports: string[]; contract: string }[]>('core/test/fixtures/contracts.json');
+    const tools = reportTools();
+
+    expect(new Set(contracts.map((one) => one.provider))).toEqual(new Set(['claude', 'codex']));
+
+    for (const { provider, reports, contract } of contracts) {
+      expect(sessionContract('s-1', 'node "C:/h/hub.js" report', reports, INSTRUCTIONS[provider]!.ask, tools)).toBe(contract);
+    }
+  });
+
+  it('give the conversation rules the hub wrote before they moved into the providers, byte for byte', () => {
+    const rules = fixture<{ provider: string; dir: string; rules: string }[]>('conversation/test/fixtures/rules.json');
+
+    expect(rules.map((one) => one.provider)).toEqual(['claude', 'claude', 'codex', 'codex']);
+
+    for (const { provider, dir, rules: text } of rules) {
+      expect(conversationRules(dir, INSTRUCTIONS[provider]!.rules)).toBe(text);
+    }
+  });
+
+  it('offer only Codex sessions the question report, because a background Codex run cannot wait on the operator (mechanics M31)', () => {
+    expect(INSTRUCTIONS['codex']!.questionReport).toBe(true);
+    expect(INSTRUCTIONS['claude']!.questionReport).toBe(false);
+  });
+
+  it('leave the provider lines out of the conversation rules of a provider not registered', () => {
+    const claude = conversationRules('D:/git/app/.wip/artifacts/w7', CLAUDE_INSTRUCTIONS.rules);
+    const unknown = conversationRules('D:/git/app/.wip/artifacts/w7', undefined);
+
+    expect(unknown).toBe(claude.replace(`${CLAUDE_INSTRUCTIONS.rules.view}\n`, '').replace(`${CLAUDE_INSTRUCTIONS.rules.ask}\n`, ''));
+    expect(unknown).not.toContain('AskUserQuestion in this session');
+    expect(unknown).not.toContain('request_user_input');
+  });
+});

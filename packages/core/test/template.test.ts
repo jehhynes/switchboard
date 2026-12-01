@@ -13,6 +13,9 @@ describe('render', () => {
 });
 
 const TOOLS = reportTools();
+/** The providers' paragraphs on how to ask, as Claude's and Codex's instructions give them. */
+const ASK = "When you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question.";
+const CODEX_ASK = 'Ask the operator only with the question report. Do not write a file for a question.';
 
 describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
   it('fills the session ID in the template and in the report contract, which is not part of the prompt', () => {
@@ -21,7 +24,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
     expect(task).toEqual({ text: 'Work on 7 as {{session.id}}.\n\n' });
     expect(sessionPrompt((task as { text: string }).text, 's-1')).toBe('Work on 7 as s-1.');
 
-    expect(sessionContract('s-1', 'node "C:/h/hub.js" report', ['link', 'approval', 'done', 'worktree', 'stage'], 'claude', TOOLS)).toBe(
+    expect(sessionContract('s-1', 'node "C:/h/hub.js" report', ['link', 'approval', 'done', 'worktree', 'stage'], ASK, TOOLS)).toBe(
       [
         `Report to Switchboard with these commands:`,
         `- node "C:/h/hub.js" report stage s-1 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.`,
@@ -41,7 +44,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
   });
 
   it('lists only the offered reports, and tells a session with neither done nor approval to end its turn', () => {
-    expect(sessionContract('s-2', 'R', ['stage', 'link'], 'claude', TOOLS)).toBe(
+    expect(sessionContract('s-2', 'R', ['stage', 'link'], ASK, TOOLS)).toBe(
       [
         'Report to Switchboard with these commands:',
         '- R stage s-2 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.',
@@ -55,7 +58,7 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
       ].join('\n'),
     );
 
-    const approval = sessionContract('s-3', 'R', ['stage', 'approval', 'link'], 'claude', TOOLS);
+    const approval = sessionContract('s-3', 'R', ['stage', 'approval', 'link'], ASK, TOOLS);
 
     expect(approval).toContain('- R approval s-3 --prompt');
     expect(approval).not.toContain(' done ');
@@ -64,16 +67,28 @@ describe('renderTaskPrompt, sessionPrompt and sessionContract', () => {
   });
 
   it('offers a Codex session the question report in place of AskUserQuestion, because its background run cannot wait on the operator (mechanics M31)', () => {
-    const codex = sessionContract('s-5', 'R', ['stage', 'done', 'question'], 'codex', TOOLS);
+    const codex = sessionContract('s-5', 'R', ['stage', 'done', 'question'], CODEX_ASK, TOOLS);
 
     expect(codex).toContain("- R question s-5 --text <question>, when you need the operator's answer or choice, or cannot continue without them; write the question and its choices as your final message too, then end your turn.");
     expect(codex.endsWith('Ask the operator only with the question report. Do not write a file for a question.')).toBe(true);
     expect(codex).not.toContain('AskUserQuestion');
-    expect(sessionContract('s-5', 'R', ['stage', 'done'], 'claude', TOOLS)).not.toContain('question s-5');
+    expect(sessionContract('s-5', 'R', ['stage', 'done'], ASK, TOOLS)).not.toContain('question s-5');
+  });
+
+  it('leaves out the paragraph on asking for a provider not registered', () => {
+    expect(sessionContract('s-6', 'R', ['stage', 'done'], null, TOOLS)).toBe(
+      [
+        'Report to Switchboard with these commands:',
+        '- R stage s-6 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.',
+        '  - The headline states the work now running or where it stands as an -ing or result phrase of about 40 characters at most with no ending punctuation, optionally after a step count, such as 2/5 fixing tests or ready for review.',
+        '- R done s-6, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.',
+        "- R handled s-6 <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.",
+      ].join('\n'),
+    );
   });
 
   it('does not list the task report a session may send, so only the operator starts one (PRD R68)', () => {
-    const contract = sessionContract('s-4', 'R', ['stage', 'link', 'task'], 'claude', TOOLS);
+    const contract = sessionContract('s-4', 'R', ['stage', 'link', 'task'], ASK, TOOLS);
 
     expect(contract.split('\n').filter((line) => line.startsWith('- R '))).toEqual([
       '- R stage s-4 <headline>, when you start a new phase of the work between tool calls: it sets the headline of your state, which the list of work items shows.',

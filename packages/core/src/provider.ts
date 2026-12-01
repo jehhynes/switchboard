@@ -27,6 +27,16 @@ export interface SessionLaunch {
   execution?: 'app-server';
 }
 
+/** What a provider's sessions are told about asking the operator and the conversation view (PRD R23, R70, R103). */
+export interface ProviderInstructions {
+  /** Whether its sessions are offered the question report, which they wait on once their turn ends (PRD R70). */
+  questionReport: boolean;
+  /** The report contract's closing paragraph: how to ask the operator. */
+  ask: string;
+  /** Its lines in the conversation rules: `view` after the state rule, `ask` after the question card rules. */
+  rules: { view: string; ask: string };
+}
+
 /** An agent a session can run in (PRD R22). The hub registers each by its ID; what knows the agent's CLI stays in its package. */
 export interface ProviderKind {
   label: string;
@@ -40,4 +50,5 @@ export interface ProviderKind {
   classify(input: ClassifyInput, settings: Settings): Promise<ClassifyResult>;
   /** Its choices for a new session, with `newUuid` for the IDs it picks; no side effect. */
   prepare(settings: Settings, newUuid: () => string): SessionLaunch;
+  instructions: ProviderInstructions;
 }

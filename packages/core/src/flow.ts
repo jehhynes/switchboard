@@ -13,7 +13,7 @@ import type { LimitReading, Session, SessionKind, SessionState, Ticket, WorkItem
 import { UNSNOOZED } from './notes.js';
 import type { NoteEvent } from './notes.js';
 import { applyNote } from './notesStore.js';
-import type { SessionLaunch } from './provider.js';
+import type { ProviderInstructions, SessionLaunch } from './provider.js';
 import type { Registry } from './registry.js';
 import { keptReport } from './reports.js';
 import type { ReportTool } from './reports.js';
@@ -237,6 +237,8 @@ export interface FlowContext {
   newUuid(): string;
   /** The choices of `provider` for a new session of it, such as IDs a restarted hub finds it by (ProviderKind.prepare); none for an unknown one. */
   prepare(provider: Provider): SessionLaunch;
+  /** What sessions of `provider` are told about asking the operator; none for an unknown one. */
+  instructions(provider: Provider): Pick<ProviderInstructions, 'questionReport' | 'ask'> | undefined;
   /** Whether the session's conversation holds a question card no message has answered yet (PRD R103); none without it. */
   questionCard?(sessionId: string): boolean;
 }
@@ -253,14 +255,13 @@ class Refusal extends Error {}
  * The reports a session's prompt offers (PRD R23). A playbook's task session gets stage, link and the playbook's own; a setup or approved
  * session finishes with done, and an ad-hoc prompt has no playbook to narrow them.
  */
-function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, approved: boolean, playbook: Playbook | null, provider: Provider): string[] {
+function sessionReports(tools: Registry<ReportTool>, kind: SessionKind, approved: boolean, playbook: Playbook | null, questionReport: boolean): string[] {
   const offered = (report: string, offer: ReportTool['offer']): boolean => {
     switch (offer) {
       case 'always':
         return true;
-      // A background Codex run cannot wait on the operator mid-turn, so it reports its question (mechanics M31).
       case 'provider':
-        return provider === 'codex';
+        return questionReport;
       case 'skill':
         return false;
       case 'playbook':
@@ -853,7 +854,7 @@ class Flow {
       released: true,
       releasing: false,
       question: null,
-      reports: sessionReports(this.context.reports, 'task', false, null, 'claude'),
+      reports: sessionReports(this.context.reports, 'task', false, null, this.context.instructions('claude')?.questionReport === true),
       retiredIds: [],
       external: true,
       codeMode: false,
@@ -910,7 +911,7 @@ class Flow {
       this.store.work.updateWorkItem(item.id, { playbook: playbook.name });
 
       if (session.external) {
-        this.store.updateSession(session.id, { reports: sessionReports(this.context.reports, 'task', false, playbook, session.provider) });
+        this.store.updateSession(session.id, { reports: sessionReports(this.context.reports, 'task', false, playbook, this.context.instructions(session.provider)?.questionReport === true) });
       }
     }
   }
@@ -2325,9 +2326,10 @@ class Flow {
     // (playbook.ts); an explicit choice applies only while the work item has no playbook, through queued starts and retries.
     const hosted = this.interactive(item);
     const provider = fresh?.provider ?? (playbook === null ? (item.provider ?? sessions.provider) : (playbook.provider ?? sessions.provider));
+    const instructions = this.context.instructions(provider);
     // A playbook's permission mode and model were checked against its own provider, so a new conversation in another takes the sessions' own.
     const launchPlaybook = fresh !== null && provider !== (playbook?.provider ?? sessions.provider) ? null : playbook;
-    const reports = sessionReports(this.context.reports, kind, approved && fresh === null, playbook, provider).filter((report) => !hosted || (report !== 'done' && report !== 'approval'));
+    const reports = sessionReports(this.context.reports, kind, approved && fresh === null, playbook, instructions?.questionReport === true).filter((report) => !hosted || (report !== 'done' && report !== 'approval'));
     // Stored before the start, so a hub restarted during it finds the session.
     const launch = this.context.prepare(provider);
     // The guidance waits through a setup session and a failed start for the task session, and an approved prompt does not take it (PRD R77).
@@ -2379,7 +2381,7 @@ class Flow {
       cwd,
       ...(ticket.repoRoot === '' && cwd === repoRoot && isRootPattern(source?.repoRoot ?? '') ? { clone: repoOf(this.context.settings, ticket) } : {}),
       prompt: full,
-      contract: sessionContract(id, this.context.report, reports, provider, this.context.reports),
+      contract: sessionContract(id, this.context.report, reports, instructions?.ask ?? null, this.context.reports),
       name: this.interactive(item) ? '' : sessionName(kind, item, ticket),
       ...launchOptions(this.context.settings, launchPlaybook, kind, provider),
       ...(playbook === null && item.model != null ? { model: item.model } : {}),

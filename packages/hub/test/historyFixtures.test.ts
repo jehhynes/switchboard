@@ -7,7 +7,7 @@ const zone = process.env['TZ'];
 process.env['TZ'] = 'America/New_York';
 
 const { DEFAULT_SETTINGS, Store, handle, parsePlaybook, reportTools } = await import('@switchboard/core');
-const { claudeLaunch } = await import('@switchboard/claude');
+const { CLAUDE_INSTRUCTIONS, claudeLaunch } = await import('@switchboard/claude');
 const { historyView } = await import('../src/history.js');
 
 afterAll(() => {
@@ -48,7 +48,7 @@ class Run {
 
   send(event: FlowEvent): void {
     this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, newUuid: () => 'uuid', prepare: () => claudeLaunch(SETTINGS, () => 'uuid') }),
+      handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, newUuid: () => 'uuid', prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), instructions: () => CLAUDE_INSTRUCTIONS }),
     );
     this.now += MINUTE;
   }

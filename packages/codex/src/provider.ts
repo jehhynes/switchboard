@@ -3,6 +3,7 @@ import { onPath } from '@switchboard/core';
 import type { Exec, ModelChoice, ProviderKind, SessionLaunch } from '@switchboard/core';
 import type { AppServer } from './appServer.js';
 import { classifyCodex } from './classifier.js';
+import { CODEX_INSTRUCTIONS } from './instructions.js';
 
 /** How long the New session form waits for Codex's model list before it offers the configured model alone. */
 export const CODEX_MODELS_MS = 5_000;
@@ -74,5 +75,6 @@ export function codexProvider(deps: { exec: Exec; server: Pick<AppServer, 'reque
     models: async (settings) => ({ configured: settings.sessions.codex.model, choices: withConfigured(await listModels(), settings.sessions.codex.model) }),
     classify: (input, settings) => classifyCodex({ ...input, codexPath: settings.sessions.codexPath, env: deps.env, configPath: join(deps.home, 'config.toml') }, deps.exec),
     prepare: (_settings, newUuid) => codexLaunch(newUuid),
+    instructions: CODEX_INSTRUCTIONS,
   };
 }

@@ -2,9 +2,9 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { ClaudeRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
+import { CLAUDE_INSTRUCTIONS, ClaudeRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
-import { AppServer, AppServerRunner, CodexRunner } from '@switchboard/codex';
+import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, CodexRunner } from '@switchboard/codex';
 import type { Json } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store, UNCONFIRMED_DONE } from '@switchboard/core';
@@ -547,6 +547,23 @@ describe('Codex app-server resume (PRD R107)', () => {
     expect(h.store.session('s1')).toMatchObject({ state: 'ended' });
     return { ...h, started };
   }
+
+  it("gives a Codex session Codex's question report, contract paragraph and conversation rules (PRD R70)", async () => {
+    const h = setup(config({ provider: 'codex' }));
+    h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    await h.activity.settled();
+    const session = h.store.session('s1')!;
+    const contract = h.runtime.contract(session.nativeSessionId!, 'resume')!;
+
+    expect(session.reports).toContain('question');
+    expect(contract).toContain(`\n\n${CODEX_INSTRUCTIONS.ask}\n\n## Conversation view`);
+    expect(contract).toContain(`${CODEX_INSTRUCTIONS.rules.view}\n- Use a question card`);
+    expect(contract).toContain(`${CODEX_INSTRUCTIONS.rules.ask}\n\n## Dictated messages`);
+    expect(contract).not.toContain(CLAUDE_INSTRUCTIONS.ask);
+    expect(contract).not.toContain(CLAUDE_INSTRUCTIONS.rules.ask);
+    expect(h.runtime.codexAppServer.deps.instructions({ contract: 'C', cwd: session.cwd, workItemId: session.workItemId, provider: 'codex' } as StartAction)).toContain(CODEX_INSTRUCTIONS.rules.ask);
+    h.runtime.stop(); h.store.close();
+  });
 
   it('resumes an ended thread once with the start options, and holds it again under a new launch', async () => {
     const h = await stopped();

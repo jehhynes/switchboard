@@ -22,9 +22,10 @@ describe('the report tools (target-architecture.md § 5.4)', () => {
     const contracts = fixture<{ provider: 'claude' | 'codex'; reports: string[]; contract: string }[]>('contracts.json');
 
     expect(contracts.length).toBeGreaterThan(60);
+    const harness = new Harness();
 
     for (const { provider, reports, contract } of contracts) {
-      expect(sessionContract('s-1', 'node "C:/h/hub.js" report', reports, provider, tools)).toBe(contract);
+      expect(sessionContract('s-1', 'node "C:/h/hub.js" report', reports, harness.instructions(provider)!.ask, tools)).toBe(contract);
     }
   });
 
