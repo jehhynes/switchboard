@@ -54,10 +54,12 @@
       "default": "./dist/icons.js"
     },
     "./registry": {
+      "source": "./src/registry.ts",
       "types": "./dist/registry.d.ts",
       "default": "./dist/registry.js"
     },
     "./schema": {
+      "source": "./src/schema.ts",
       "types": "./dist/schema.d.ts",
       "default": "./dist/schema.js"
     }

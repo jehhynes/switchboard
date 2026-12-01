@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { lowPriority } from '../../tools/low-priority.mjs';
-import { sourceConditions } from '../../tools/vitest-source.js';
+import { sourceResolution } from '../../tools/vitest-source.js';
 import { testTemp } from '../../tools/vitest-temp.js';
 import { ciTimeouts } from '../../tools/vitest-timeouts.js';
 
@@ -8,7 +8,7 @@ lowPriority();
 
 // Board DOM and hub reads run in jsdom; main.ts and background.ts only wire them to Chrome.
 export default defineConfig({
-  ...sourceConditions,
+  ...sourceResolution,
   test: {
     env: testTemp(),
     ...ciTimeouts,

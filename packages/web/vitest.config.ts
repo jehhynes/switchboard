@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { lowPriority } from '../../tools/low-priority.mjs';
-import { sourceConditions } from '../../tools/vitest-source.js';
+import { sourceResolution } from '../../tools/vitest-source.js';
 import { testTemp } from '../../tools/vitest-temp.js';
 import { ciTimeouts } from '../../tools/vitest-timeouts.js';
 
@@ -8,7 +8,7 @@ lowPriority();
 
 // The page's model and DOM run in jsdom; the hub's routes are tested in packages/hub.
 export default defineConfig({
-  ...sourceConditions,
+  ...sourceResolution,
   // The page's .tsx parts are Preact components, compiled as build.mjs compiles them.
   esbuild: { jsx: 'automatic', jsxImportSource: 'preact' },
   test: {
