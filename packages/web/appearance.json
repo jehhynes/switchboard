@@ -242,9 +242,9 @@
     "shell/dark-desktop-landscape-settings-pair.png": "33592cd52af8055665581323bd150834",
     "shell/dark-desktop-landscape-settings-playbook.png": "96452611f347b42e4c9e66a896b348c1",
     "shell/dark-desktop-landscape-settings-schedule.png": "aac40e1b56e66262677461efa53704eb",
-    "shell/dark-desktop-landscape-settings-source-plugin.png": "29d2b3305598a5d26d61c7532034a581",
-    "shell/dark-desktop-landscape-settings-source-zoho.png": "420b1f138226a0196f1f66fe219fc7a8",
-    "shell/dark-desktop-landscape-settings-source.png": "270eb3c3f940fed3262023b6a3fc4aac",
+    "shell/dark-desktop-landscape-settings-source-plugin.png": "21842cba30309d4d0cf70f3992ad5210",
+    "shell/dark-desktop-landscape-settings-source-zoho.png": "e2e032a82ae67a8e86545341103b2156",
+    "shell/dark-desktop-landscape-settings-source.png": "e209dab51e8832074e9040757b5e1b9b",
     "shell/dark-desktop-landscape-settings-table.png": "abb8b6e7a0d818ad10a6f71b0de59758",
     "shell/dark-desktop-landscape-settings-triage.png": "d0bc44ee6d87c9e814c44afc25efc3a9",
     "shell/dark-desktop-landscape-settings.png": "071c2ecb53f051408b103491aacc1025",
@@ -337,9 +337,9 @@
     "shell/dark-ipad-landscape-settings-pair.png": "35f2541712a8e429ee380408a54b0d34",
     "shell/dark-ipad-landscape-settings-playbook.png": "65c1b691060b03703091d1dec90ca063",
     "shell/dark-ipad-landscape-settings-schedule.png": "0a0e4ae7907c9d2bb8a2241086a6f7c8",
-    "shell/dark-ipad-landscape-settings-source-plugin.png": "f83713659a1e1fd027ba1319fdd35431",
-    "shell/dark-ipad-landscape-settings-source-zoho.png": "a00286873f68b294f8734801940a4195",
-    "shell/dark-ipad-landscape-settings-source.png": "5e41ef0e90e2753f781bfd9bdbad35c0",
+    "shell/dark-ipad-landscape-settings-source-plugin.png": "55b771641ddfa7860c505e15fddebb75",
+    "shell/dark-ipad-landscape-settings-source-zoho.png": "d9b425f2de0735bcd869c5caa860829e",
+    "shell/dark-ipad-landscape-settings-source.png": "ace650a8e732a827377df0f20a5a3e2e",
     "shell/dark-ipad-landscape-settings-table.png": "e7e6f7271201c55d44ceed18dcda3dc6",
     "shell/dark-ipad-landscape-settings-triage.png": "59f16f0925daf9888f95966aa810bc7a",
     "shell/dark-ipad-landscape-settings.png": "4d3f9e653017b3093010a66b00ed42bc",
@@ -401,7 +401,7 @@
     "shell/dark-iphone-landscape-mic-changes.png": "3103ed08f7611c053ab9fb21f06b70de",
     "shell/dark-iphone-landscape-mic-console.png": "987869efc4275fd678a22141ec0bef2b",
     "shell/dark-iphone-landscape-mic-history.png": "0c9d01d193f4db5943e038bfecbe9ede",
-    "shell/dark-iphone-landscape-more-menu-open.png": "17f0da04c05db58fe339bc3f476494c7",
+    "shell/dark-iphone-landscape-more-menu-open.png": "a7353f563d7aa717857045a3ac100009",
     "shell/dark-iphone-landscape-more-menu.png": "7dbfa291d987e5f449746dc33fcf351e",
     "shell/dark-iphone-landscape-narrow-260.png": "384287d2c35e87753da5fcbd825302aa",
     "shell/dark-iphone-landscape-narrow-300.png": "b99ad7028eef0a38e95d9887a6541328",
@@ -437,7 +437,7 @@
     "shell/dark-iphone-landscape-settings-source-plugin.png": "5a3335e6ea6d10b1fbfa17de7f5db924",
     "shell/dark-iphone-landscape-settings-source-zoho.png": "a45de4b6537493f7a69496dac891273c",
     "shell/dark-iphone-landscape-settings-source.png": "ff1c4b74f18b6a66039188567bb45e20",
-    "shell/dark-iphone-landscape-settings-sources.png": "50bc021cfbbd15d8879bf5571ee0c21b",
+    "shell/dark-iphone-landscape-settings-sources.png": "c49a1fa248d9c0954ce4c42bf0ef6698",
     "shell/dark-iphone-landscape-settings-table.png": "f6d8f88ef4b603e32f402a0f22d699d4",
     "shell/dark-iphone-landscape-settings-triage.png": "f8462f7e0e01d0bacef4940933ff4df3",
     "shell/dark-iphone-landscape-settings.png": "a6688901210ac6330549d731ab0f3b73",
@@ -499,8 +499,8 @@
     "shell/dark-iphone-portrait-mic-changes.png": "8b2d05fff7c75da24c55ac9f60ef9fd6",
     "shell/dark-iphone-portrait-mic-console.png": "58a52b9b58449739e78584c5f2367a1e",
     "shell/dark-iphone-portrait-mic-history.png": "0e690a9434f0380c1a22ba756d552d99",
-    "shell/dark-iphone-portrait-more-menu-open.png": "84161ab2f280b0cd2f12da2acf8c0b1c",
-    "shell/dark-iphone-portrait-more-menu.png": "84161ab2f280b0cd2f12da2acf8c0b1c",
+    "shell/dark-iphone-portrait-more-menu-open.png": "8189a98cf793865f61515ac68bb0aa9d",
+    "shell/dark-iphone-portrait-more-menu.png": "8189a98cf793865f61515ac68bb0aa9d",
     "shell/dark-iphone-portrait-narrow-260.png": "45056b2840a4e4ffce394c79f7221c68",
     "shell/dark-iphone-portrait-narrow-300.png": "a4ead0b48c47ab3610d44e39c35ed80d",
     "shell/dark-iphone-portrait-narrow-330.png": "db9f34f7bd0bb3ab6414bf7f8fb675e5",
@@ -534,7 +534,7 @@
     "shell/dark-iphone-portrait-settings-source-plugin.png": "81e629be1c47be13b9b511491468ad57",
     "shell/dark-iphone-portrait-settings-source-zoho.png": "e19799e8799ed4aa932def128bbd3bb0",
     "shell/dark-iphone-portrait-settings-source.png": "95b3c3855b7e88ad036bbf47d5fc3b7a",
-    "shell/dark-iphone-portrait-settings-sources.png": "415368bb0da25db92ac0b82d2807b7ec",
+    "shell/dark-iphone-portrait-settings-sources.png": "f1583736a7bc1055219cb226389f3e0e",
     "shell/dark-iphone-portrait-settings-table.png": "0745237027dc58d417dc70261fa7872d",
     "shell/dark-iphone-portrait-settings-triage.png": "fcb124875286669c595a5e150c426863",
     "shell/dark-iphone-portrait-settings.png": "2d26aeb2e39b532c21dd74f2cedead4c",
@@ -615,9 +615,9 @@
     "shell/light-desktop-landscape-settings-pair.png": "566e214f13ef2751eea1d5e8fb8f4dd6",
     "shell/light-desktop-landscape-settings-playbook.png": "1aa7126b6df23df64e132f6dbd3c2579",
     "shell/light-desktop-landscape-settings-schedule.png": "4a87415779049d9bf6b590f4600fd2f0",
-    "shell/light-desktop-landscape-settings-source-plugin.png": "6be8608399359b38bfef508a25c1b845",
-    "shell/light-desktop-landscape-settings-source-zoho.png": "66c1210ab267c4e44118637f405e388d",
-    "shell/light-desktop-landscape-settings-source.png": "134284ebcab3e085f5e22c3c25dafbe1",
+    "shell/light-desktop-landscape-settings-source-plugin.png": "438304561debe92e47d1a5662aacc30f",
+    "shell/light-desktop-landscape-settings-source-zoho.png": "b9ca74933e70226e6f6cab427a2932d3",
+    "shell/light-desktop-landscape-settings-source.png": "fc138860435784830ad2cf4bc735e206",
     "shell/light-desktop-landscape-settings-table.png": "6644e4c015b50847121b09ffa23fb171",
     "shell/light-desktop-landscape-settings-triage.png": "369a928d0fe21b5bc694c04a8c09b9d7",
     "shell/light-desktop-landscape-settings.png": "20ee68bfd6384b8ce6e87e6cb894534a",
@@ -710,9 +710,9 @@
     "shell/light-ipad-landscape-settings-pair.png": "2df852339672fb3bf5b7d87a17c1371c",
     "shell/light-ipad-landscape-settings-playbook.png": "90362a162578d40282223d45a340874f",
     "shell/light-ipad-landscape-settings-schedule.png": "5e4d62301d560e855181b36f0fd47294",
-    "shell/light-ipad-landscape-settings-source-plugin.png": "b7989237d1d79dcccac41635ec1f1c0b",
-    "shell/light-ipad-landscape-settings-source-zoho.png": "05cc688f94da77ff175b4cf8aad7fac4",
-    "shell/light-ipad-landscape-settings-source.png": "28ff14653a9056bab5adbb035bf6ec6c",
+    "shell/light-ipad-landscape-settings-source-plugin.png": "95fc9355ae05864fc0a0b99eb66be425",
+    "shell/light-ipad-landscape-settings-source-zoho.png": "2f16ca803267e2a8992432422c0b5b5c",
+    "shell/light-ipad-landscape-settings-source.png": "d3ede757758b7216301ff8099fec52ef",
     "shell/light-ipad-landscape-settings-table.png": "d74dd7687c969ec107e7a9a2454ef691",
     "shell/light-ipad-landscape-settings-triage.png": "c515024f61c74c8494031f63d5f62f55",
     "shell/light-ipad-landscape-settings.png": "c4cd3275e718a566b29b8e83710d520e",
@@ -774,7 +774,7 @@
     "shell/light-iphone-landscape-mic-changes.png": "c59e2c6e55877e875d8d46e3c49371d6",
     "shell/light-iphone-landscape-mic-console.png": "2eddfa4463403b3ebb7c1ead7f21281d",
     "shell/light-iphone-landscape-mic-history.png": "048494beffccc93a328c3a40603e26fd",
-    "shell/light-iphone-landscape-more-menu-open.png": "b62d42023aaba7d7f0c6afeec7ea68fb",
+    "shell/light-iphone-landscape-more-menu-open.png": "9f9c06310d71c120054265e84b205b31",
     "shell/light-iphone-landscape-more-menu.png": "500fdb0e099bc195aaa138a00873bc0e",
     "shell/light-iphone-landscape-narrow-260.png": "8fce774099c59589901c99ac0198d05f",
     "shell/light-iphone-landscape-narrow-300.png": "f3727b2e4a2609f60be8e4262f3485a8",
@@ -810,7 +810,7 @@
     "shell/light-iphone-landscape-settings-source-plugin.png": "3e7e99307afaeb204e95b4936cf00f45",
     "shell/light-iphone-landscape-settings-source-zoho.png": "4c77e03c15c765485977b3d595fed252",
     "shell/light-iphone-landscape-settings-source.png": "3d60b0ed5a30dec316df50d3fcbff11e",
-    "shell/light-iphone-landscape-settings-sources.png": "5bbc4da0167cd80fe8fbc6b74beb4b3d",
+    "shell/light-iphone-landscape-settings-sources.png": "1b36e814e08e11be166e75f805695687",
     "shell/light-iphone-landscape-settings-table.png": "414856d543d21c6eb5c5b8693ea2595a",
     "shell/light-iphone-landscape-settings-triage.png": "2ca98d4bd8bf6bf7c5c7f2eff3b273a4",
     "shell/light-iphone-landscape-settings.png": "216f41152d879932c97a4ecba5f852dd",
@@ -872,8 +872,8 @@
     "shell/light-iphone-portrait-mic-changes.png": "129750b824a055efb895c63350178d0f",
     "shell/light-iphone-portrait-mic-console.png": "5804a5e143de5f201f2bf9cefbf32413",
     "shell/light-iphone-portrait-mic-history.png": "9658a17a63ae0a4c9a694eb40bad679a",
-    "shell/light-iphone-portrait-more-menu-open.png": "f9cf4c5c9a70db390a1c6500924e10e5",
-    "shell/light-iphone-portrait-more-menu.png": "f9cf4c5c9a70db390a1c6500924e10e5",
+    "shell/light-iphone-portrait-more-menu-open.png": "09b75f4fefe73d4d855bae1408b2b9b1",
+    "shell/light-iphone-portrait-more-menu.png": "09b75f4fefe73d4d855bae1408b2b9b1",
     "shell/light-iphone-portrait-narrow-260.png": "5f981e4baea65338890a6f8a03589fa2",
     "shell/light-iphone-portrait-narrow-300.png": "e80f7ae64cc050db5e85cc14f28e6fdd",
     "shell/light-iphone-portrait-narrow-330.png": "1f16e833e7c25454a5387125b4f68ca1",
@@ -907,7 +907,7 @@
     "shell/light-iphone-portrait-settings-source-plugin.png": "99fb8fef77428b7b11b244d136ca9b32",
     "shell/light-iphone-portrait-settings-source-zoho.png": "e1ecdb7a5545d234901fb8dba960d87f",
     "shell/light-iphone-portrait-settings-source.png": "1addde63bb7f0168c1afb3bf1d5f5267",
-    "shell/light-iphone-portrait-settings-sources.png": "552899d6e6cbbe4d548902b8f0822469",
+    "shell/light-iphone-portrait-settings-sources.png": "6eca7656b92ad841546a7d4da95fef68",
     "shell/light-iphone-portrait-settings-table.png": "6c03f1b4c5adb157d559672aca5a989c",
     "shell/light-iphone-portrait-settings-triage.png": "fc1b1b66a726936bb72b374b65f9b5f3",
     "shell/light-iphone-portrait-settings.png": "1de22bcbc73c76c46e0e3e65f4351bcb",
@@ -930,6 +930,138 @@
       "reason": "The links view now presses the issue's link-tab button, so the issue's tab is selected instead of Changes",
       "commit": "8a69a80a",
       "date": "2026-12-01"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-settings-source-plugin.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-settings-source-zoho.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-settings-source.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-settings-source-plugin.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-settings-source-zoho.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-settings-source.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-more-menu-open.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-settings-sources.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-more-menu-open.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-more-menu.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-settings-sources.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-settings-source-plugin.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-settings-source-zoho.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-settings-source.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-settings-source-plugin.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-settings-source-zoho.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-settings-source.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-more-menu-open.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-settings-sources.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-more-menu-open.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-more-menu.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-settings-sources.png",
+      "reason": "The example plugin source is named wiki instead of a real forum's name",
+      "commit": "10ff0207",
+      "date": "2026-12-02"
     }
   ]
 }
