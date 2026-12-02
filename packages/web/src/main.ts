@@ -59,7 +59,7 @@ import { dotView, renderBanner, renderScreen, renderUpdate } from './connection/
 import type { ConnectionView } from './connection/connectionView.js';
 import { renderOpening, renderOpeningHead, renderOpeningSide, renderOpeningTabs } from './shell/opening.js';
 import { fitting, opened as openedSlice, stripTabs } from './tabs/tabs.js';
-import type { OpenOn, TabKind, TabView } from './tabs/tabs.js';
+import type { TabKind, TabView } from './tabs/tabs.js';
 import { conversationKind as newConversationKind } from './conversation/conversationTab.js';
 import { changesKind as newChangesKind, filesKind as newFilesKind } from './changes/changesTabs.js';
 import { historyKind as newHistoryKind } from './history/historyTab.js';
@@ -503,11 +503,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    * (`TabKind.opensFolded`), Browser for a work item with no session yet while it has links to show (PRD R109).
    */
   const foldedTab = (): TabKind => tabKinds.find((kind) => kind.opensFolded?.() === true) ?? conversationKind;
-  /** The tab every work item opens on, History or Browser, as the operator last chose it on any device; null before any choice. */
-  let openOn: OpenOn | null = null;
   /**
    * The tabs a work item opens on: the tab the hub keeps for it while it still applies (`TabKind.saved`), Console or an artifact; otherwise
-   * the kind a work item opens on (`TabKind.opens`), Browser as its kind decides; otherwise the column's fallback (`sideFallback`). That is the
+   * the kind a work item opens on (`TabKind.opens`), Browser while History is closed or the work item has no state; otherwise the column's fallback (`sideFallback`). That is the
    * column's tab; where the column folds into the conversation's tabs, the work item opens on the Chat tab, or on the kind that opens in its
    * place (`foldedTab`) when the column opens on a kind of its own choosing.
    */
@@ -516,15 +514,15 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     // A kept artifact's kind shows it again (`reopen`).
     view.artifact = null;
-    const kept = saved == null ? undefined : tabKinds.find((kind) => kind.saved !== undefined && 'reopen' in kind.saved && kind.saved.reopen(saved));
-    const first = kept === undefined ? tabKinds.find((kind) => kind.opens?.(openOn) === true) : undefined;
+    const kept = saved == null ? undefined : tabKinds.find((kind) => typeof kind.saved === 'object' && kind.saved.reopen(saved));
+    const first = kept === undefined ? tabKinds.find((kind) => kind.opens?.() === true) : undefined;
 
     sideKind = kept ?? first ?? sideFallback();
     tabKind = wide() ? (kept ?? first ?? conversationKind) : first !== undefined ? foldedTab() : conversationKind;
   };
   /**
-   * Keeps the operator's choice in the hub, for every device: History or Browser as the tab every work item opens on, and Console or an artifact for
-   * the open work item.
+   * Keeps the operator's choice of Console or an artifact for the open work item in the hub, for every device; History or Browser chosen keeps no
+   * tab, so the work item opens by the opening rules again (`openTabs`).
    */
   const saveTab = (): void => {
     const workItemId = state.scope?.workItemId ?? null;
@@ -535,14 +533,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    if ('openOn' in shown.saved) {
-      openOn = shown.saved.openOn;
-      savedTabs = { workItemId, tab: null, closed: savedTabs?.workItemId === workItemId ? savedTabs.closed : [] };
-      void callRoute(PAGE_TABS, { workItemId, tab: null, openOn });
-      return;
-    }
-
-    const tab = shown.route().t;
+    const tab = shown.saved === 'clears' ? null : shown.route().t;
 
     savedTabs = { workItemId, tab, closed: savedTabs?.workItemId === workItemId ? savedTabs.closed : [] };
     void callRoute(PAGE_TABS, { workItemId, tab });
@@ -6238,8 +6229,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
         unechoed.clear();
         savedTabs = tabs == null ? null : { workItemId: state.scope.workItemId, tab: tabs.tab, closed: tabs.closed };
-        // `status`, kept before History took the Status tab's place, is History.
-        openOn = data.openOn === 'history' || data.openOn === 'status' ? 'history' : data.openOn === 'browser' ? 'browser' : null;
       } else if (data.type === 'tabs' && data.workItemId === state.scope?.workItemId) {
         savedTabs = { workItemId: data.workItemId, tab: data.tabs.tab, closed: withUnechoed(data.tabs.closed, data.opId) };
       }

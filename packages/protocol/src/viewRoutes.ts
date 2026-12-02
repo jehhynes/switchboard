@@ -3,7 +3,7 @@
 // types.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from '@switchboard/core/route';
 import type { Route } from '@switchboard/core/route';
-import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from '@switchboard/core/schema';
+import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, stringSchema, viewOf } from '@switchboard/core/schema';
 import type { Schema } from '@switchboard/core/schema';
 import { itemSchema, pageTabsSchema } from './events.js';
 import type { PageTabs } from './events.js';
@@ -91,27 +91,24 @@ export type TabsChange = {
   close?: { path: string; updatedAt: number };
   /** An artifact's tab opened again, by its path. */
   reopen?: string;
-  /** The tab every work item opens on; `status`, from before History took the Status tab's place, is kept as `history`. */
-  openOn?: 'history' | 'status' | 'browser';
   /** The request's operation ID, which the `tabs` event to this page carries. */
   opId?: string;
 };
 
 /**
- * Keeps the column's tab or the tab every work item opens on, or closes or opens again one artifact's tab, for the page's work item and every
+ * Keeps the column's tab, or closes or opens again one artifact's tab, for the page's work item and every
  * device; each page showing it gets `tabs`. 403 for another work item. The answer's tabs, which the page does not read, are the stream's too.
  */
 export const PAGE_TABS: Route<TabsChange, { tabs: PageTabs }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-tabs`,
   input: expecting(
-    'Expected {window, workItemId, tab?, close?, reopen?, openOn?}.',
+    'Expected {window, workItemId, tab?, close?, reopen?}.',
     objectOf<TabsChange>({
       workItemId: integerSchema,
       tab: absentOr(nullOr({ parse: (value) => (typeof value === 'string' && /^(console|artifact:.{1,500})$/s.test(value) ? { value } : { error: 'Expected console or artifact:<path>.' }) })),
       close: absentOr(objectOf<{ path: string; updatedAt: number }>({ path: pathSchema, updatedAt: numberSchema })),
       reopen: absentOr(pathSchema),
-      openOn: absentOr(oneOf('history', 'status', 'browser')),
       // Another type of opId is left out, so the `tabs` event carries none.
       opId: { parse: (value) => ({ value: typeof value === 'string' ? value : undefined }) },
     }),

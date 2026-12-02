@@ -441,8 +441,8 @@ describe('the page in use', () => {
     };
     const paired = { enabled: true, extension: 'paired', extensionId: 'ext', marker: null, shown: false, error: null };
     const rows = [listGroup('progress', [listRow(1, { title: 'Fix it', url: 'https://github.com/o/r/issues/1' }), listRow(2, { title: 'Side', url: 'https://github.com/o/r/issues/2' })])];
-    // Each opening rule that picks another tab: an artifact kept for the work item, Browser chosen for every work item, no status report yet.
-    const kept = { groups: rows, openOn: 'browser', status: null, tabs: { tab: 'artifact:chat/p.html', closed: [] } };
+    // Each opening rule that picks another tab: an artifact kept for the work item, no status report yet.
+    const kept = { groups: rows, status: null, tabs: { tab: 'artifact:chat/p.html', closed: [] } };
 
     hello(source, { ...kept, scope: null });
     source.emit('pane', { pane: paired });
@@ -734,6 +734,74 @@ describe('the page in use', () => {
     expect(root.querySelector('.bar-frame + .tabs [data-action="iframe-open"][aria-selected="true"]')?.getAttribute('data-url')).toBe('https://github.com/o/r/issues/1');
     expect(root.querySelector('.tabs [data-tab="conversation"]')?.getAttribute('aria-selected')).toBe('false');
     page.close();
+  });
+
+  it('opens the column on Browser, else Changes, for a work item opened with History closed, and on History kept open', async () => {
+    window.innerWidth = 1920;
+    const groups = [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' }), listRow(3)])];
+    const column = () => {
+      const tab = root.querySelector<HTMLElement>('#detail [role="tab"][aria-selected="true"]');
+
+      return tab?.dataset['url'] ?? tab?.querySelector('.tab-label')?.textContent;
+    };
+    const open = async (workItemId: number, history: boolean) => {
+      localStorage.clear();
+
+      if (history) {
+        localStorage.setItem('switchboard.tabs', JSON.stringify({ [`w${workItemId}`]: { side: 'history', tab: 'conversation', artifact: null, changes: false, changesFile: null, files: [], file: null, history: true } }));
+      }
+
+      const page = startPage(root, {
+        fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => hubAnswer(url, init) })) as unknown as typeof globalThis.fetch,
+        EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false,
+        extensionInstallable: () => true, toExtension: async () => ({ ok: true }),
+      });
+
+      hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups, scope: { ...scope, workItemId }, tabs: null }); await flush();
+      const shown = column();
+
+      page.close();
+      return shown;
+    };
+
+    // History is closed for a work item this device kept no tabs for: its ticket, else Changes, the column's first tab.
+    expect(await open(1, false)).toBe('https://github.com/o/r/issues/1');
+    expect(await open(3, false)).toBe('Changes');
+    // History kept open with the tabs this device left the work item on.
+    expect(await open(1, true)).toBe('History');
+  });
+
+  it('keeps History on reload where the column folds when the extension answers after the hello', async () => {
+    const groups = [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])];
+    const reload = async (sessions: unknown[]) => {
+      window.innerWidth = 1000;
+      history.replaceState(null, '', '#w=1');
+      localStorage.clear();
+      localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: { side: 'history', tab: 'conversation', artifact: null, changes: false, changesFile: null, files: [], file: null, history: true } }));
+      const page = startPage(root, {
+        fetch: (async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => hubAnswer(url, init) })) as unknown as typeof globalThis.fetch,
+        EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false,
+        extensionInstallable: () => true, toExtension: async () => ({ ok: true }),
+      });
+
+      // The tab last chosen of History and Browser, which an earlier build's hub sent, chooses nothing.
+      hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups, sessions, tabs: null, openOn: sessions.length === 0 ? 'history' : 'browser' }); await flush();
+      const tab = root.querySelector<HTMLElement>('.bar-frame + .tabs [role="tab"][aria-selected="true"]');
+      const folded = tab?.dataset['url'] ?? tab?.dataset['tab'];
+
+      // The column's tab, waiting while it folds, shows once the page is wide.
+      window.innerWidth = 1920;
+      window.dispatchEvent(new Event('resize'));
+      await flush();
+      const column = root.querySelector('#detail [role="tab"][aria-selected="true"] .tab-label')?.textContent;
+
+      page.close();
+      return { folded, column };
+    };
+
+    expect(await reload([session()])).toEqual({ folded: 'conversation', column: 'History' });
+    // One with no session yet opens on its ticket where the column folds (PRD R109), and in the column too.
+    expect(await reload([])).toEqual({ folded: 'https://github.com/o/r/issues/1', column: '#1' });
   });
 
   it('EmbeddedTabs_PoolTicketRowClickedInTheHost_ShowsItsTicketInTheBrowserPaneUntilAWorkItemIsChosen', async () => {

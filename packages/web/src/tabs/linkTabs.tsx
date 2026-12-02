@@ -74,13 +74,13 @@ export interface LinksTabInput extends LinksStripInput {
   choose(): void;
   /** Whether the work item's links can show in embedded tabs. */
   useful(): boolean;
-  /** Whether a work item opens on Browser whatever the operator chose to open on, while it is useful: one with no state yet, or with History closed. */
+  /** Whether a work item opens on Browser while it is useful, not only before any choice (`first`): one with no state yet, or with History closed. */
   ahead(): boolean;
   /** Whether a work item opens on Browser before any choice, in the column and in place of Chat: a useful one with no session yet, whose Chat is empty (PRD R109). */
   first(): boolean;
 }
 
-/** The link tabs' kind: one choice in both layouts, the link shown in the address (`u`), and the tab every work item opens on while chosen. */
+/** The link tabs' kind: one choice in both layouts, the link shown in the address (`u`), and a tab a work item opens on. */
 export function linksKind(input: LinksTabInput): TabKind {
   return {
     ...linksStrip(input),
@@ -112,8 +112,8 @@ export function linksKind(input: LinksTabInput): TabKind {
     },
     close: (tab) => input.iframe().close(tab.subject),
     everyLayout: true,
-    saved: { openOn: 'browser' },
-    opens: (openOn) => (openOn === 'browser' || input.ahead() ? input.useful() : openOn === null && input.first()),
+    saved: 'clears',
+    opens: () => (input.ahead() ? input.useful() : input.first()),
     opensFolded: () => input.first(),
   };
 }

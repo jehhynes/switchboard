@@ -436,19 +436,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     expect(service.pageTabs(elsewhere.key, { workItemId, tab: 'console' }).status).toBe(403);
     expect(service.pageTabs('forged', { workItemId, tab: 'console' }).status).toBe(403);
-    // Status or Browser is kept for every work item, and comes in each page's hello.
-    expect(service.pageTabs(page.key, { workItemId, openOn: 'browser' }).status).toBe(200);
-    expect(store.pagePref('openOn')).toBe('browser');
-    expect(service.hello(phone.key)['openOn']).toBe('browser');
-    expect(service.pageTabs(page.key, { workItemId, openOn: 'history' }).status).toBe(200);
-    expect(store.pagePref('openOn')).toBe('history');
-    // Status, from before History took its place, is kept as History, and one kept before reads as History.
-    service.pageTabs(page.key, { workItemId, openOn: 'browser' });
-    expect(service.pageTabs(page.key, { workItemId, openOn: 'status' }).status).toBe(200);
-    expect(store.pagePref('openOn')).toBe('history');
-    store.setPagePref('openOn', 'status');
-    expect(service.hello(phone.key)['openOn']).toBe('history');
-    expect(store.pageTabs(workItemId)!.tab).toBe('artifact:chat/plan.md');
   });
 
   it("answers a page's History of a ticket the store knows, with the chips' categories, for a page key only", () => {

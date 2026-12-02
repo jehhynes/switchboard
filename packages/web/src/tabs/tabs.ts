@@ -1,6 +1,5 @@
 // The tabs of a strip as one ordered list (architecture.md § Web page), which the conversation's strip and the side column's switch both draw, so
 // both show the same tabs in the same order at every width.
-import type { TabsChange } from '@switchboard/protocol/viewRoutes';
 import type { LocalTab } from '../files/localFiles.js';
 import type { VNode } from 'preact';
 import type { Route, ScrollPlace } from '../shell/route.js';
@@ -15,9 +14,6 @@ export interface PaneContext {
   readonly shown: string;
   readonly layout: StripLayout;
 }
-
-/** The tab every work item opens on, as the operator last chose it on any device (`page-tabs`). */
-export type OpenOn = NonNullable<TabsChange['openOn']>;
 
 /** A tab of a strip, as its kind gives it. */
 export interface TabView {
@@ -96,16 +92,16 @@ export interface TabKind extends StripKind {
    */
   readonly everyLayout?: true;
   /**
-   * How the hub keeps it as the operator's choice (`page-tabs`): for the open work item, by its address's `t`, which `reopen` shows again as
-   * no choice of the operator's while it applies, false otherwise; or as the tab every work item opens on. None for a tab that lasts only while
-   * the page shows the work item.
+   * How the hub keeps it as the operator's choice for the open work item (`page-tabs`): by its address's `t`, which `reopen` shows again as no
+   * choice of the operator's while it applies, false otherwise; or as no tab (`clears`), so the work item opens by the opening rules again.
+   * None for a tab that lasts only while the page shows the work item.
    */
-  readonly saved?: { reopen(t: string): boolean } | { readonly openOn: OpenOn };
+  readonly saved?: { reopen(t: string): boolean } | 'clears';
   /**
-   * Whether a work item with no kept tab opens on it in the column, ahead of the column's fallback, given the tab every work item opens on as
-   * last chosen; only a kind a work item can open on has one.
+   * Whether a work item with no kept tab opens on it in the column, ahead of the column's fallback; only a kind a work item can open on has
+   * one.
    */
-  opens?(openOn: OpenOn | null): boolean;
+  opens?(): boolean;
   /** Whether a work item opens on it in place of Chat where the column folds into the conversation's strip; only such a kind has one. */
   opensFolded?(): boolean;
   /** The kind whose pane the conversation's pane shows in place of this one's while it has nothing to show and that one has; only a kind with one has it. */

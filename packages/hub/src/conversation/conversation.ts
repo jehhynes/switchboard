@@ -134,11 +134,6 @@ export interface StateView {
 /** An artifact of the window's work item (architecture.md § Artifacts); `path` is `<owner>/<file>` in the window's `artifactsDir`. */
 export type ArtifactView = Artifact;
 
-/** The kept tab every work item opens on, with `status`, kept before History took the Status tab's place, read as `history`. */
-export function openOnPref(kept: string | null): string | null {
-  return kept === 'status' ? 'history' : kept;
-}
-
 /** `state` as the page shows it, with `shown`, its session's provider view, giving the session's short ID. */
 export function stateView(state: ConversationState, session: Session | null, shown: ProviderSessionView | null, own = true): StateView {
   return {
@@ -1102,13 +1097,12 @@ export class ConversationService {
 
 
   /**
-   * `page-tabs {window, workItemId, tab?, close?, reopen?, openOn?}` (architecture.md § Web page): keeps the right column's chosen tab, `console` or
-   * `artifact:<path>`, the tab every work item opens on, `history` or `browser` (`status`, from before History took the Status tab's place, is kept as `history`), for every work item, and closes an artifact's tab at its version, `{path, updatedAt}`, or opens one again by its path, for the page's
-   * work item, one artifact at a time so devices do not overwrite each other, and sends the result to every page showing it as `tabs`, the
-   * sender's with its `opId`. 403 for
-   * a key that is not a page's or another work item.
+   * `page-tabs {window, workItemId, tab?, close?, reopen?}` (architecture.md § Web page): keeps the right column's chosen tab, `console` or
+   * `artifact:<path>`, and closes an artifact's tab at its version, `{path, updatedAt}`, or opens one again by its path, for the page's work
+   * item, one artifact at a time so devices do not overwrite each other, and sends the result to every page showing it as `tabs`, the sender's
+   * with its `opId`. 403 for a key that is not a page's or another work item.
    */
-  pageTabs(window: string, { workItemId: id, tab, close: closing, reopen, openOn, opId }: TabsChange): ReplyTo<typeof PAGE_TABS> {
+  pageTabs(window: string, { workItemId: id, tab, close: closing, reopen, opId }: TabsChange): ReplyTo<typeof PAGE_TABS> {
     if (!this.deps.pageScopes.isPage(window) || this.deps.pageScopes.scope(window)?.workItemId !== id) {
       return this.#outside(window);
     }
@@ -1120,10 +1114,6 @@ export class ConversationService {
     const tabs = { tab: tab === undefined ? kept.tab : tab, closed };
 
     this.deps.store.pageState.setPageTabs(id, tabs);
-
-    if (openOn !== undefined) {
-      this.deps.store.pageState.setPagePref('openOn', openOn === 'status' ? 'history' : openOn);
-    }
 
     for (const key of this.pages()) {
       // The sender too, with its request's opId, so it knows which `tabs` first carries its change: the stream's order makes the last `tabs`
@@ -1886,7 +1876,7 @@ export class ConversationService {
       ...this.#settingsHello(),
       ...pageHello,
       // A page's tabs for its work item, kept for every device (architecture.md § Web page).
-      ...(this.deps.pageScopes.isPage(key) && scope.workItemId !== null ? { tabs: this.deps.store.pageState.pageTabs(scope.workItemId), openOn: openOnPref(this.deps.store.pageState.pagePref('openOn')) } : {}),
+      ...(this.deps.pageScopes.isPage(key) && scope.workItemId !== null ? { tabs: this.deps.store.pageState.pageTabs(scope.workItemId) } : {}),
     };
   }
 

@@ -116,7 +116,6 @@ export interface Hello {
   questions?: QuestionsView | null;
   settings?: PageSettings;
   tabs?: PageTabs | null;
-  openOn?: string | null;
 }
 
 export const HELLO: StreamEvent<'hello', Hello> = {
@@ -137,7 +136,6 @@ export const HELLO: StreamEvent<'hello', Hello> = {
     questions: absentOr(nullOr(questions)),
     settings: absentOr(settings),
     tabs: absentOr(nullOr(tabs)),
-    openOn: absentOr(nullOr(stringSchema)),
   }),
 };
 

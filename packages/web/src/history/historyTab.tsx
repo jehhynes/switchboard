@@ -1,5 +1,4 @@
-// The History kind of tab (architecture.md § Web page, Tabs): open only once asked for (main.ts `openHistory`), with a close mark, and the tab
-// every work item opens on while the operator last chose it.
+// The History kind of tab (architecture.md § Web page, Tabs): open only once asked for (main.ts `openHistory`), with a close mark.
 import { fixedAttr, MenuRow, UnreadDot } from '../tabs/strip.js';
 import type { ScrollPlace } from '../shell/route.js';
 import type { StripKind, TabKind } from '../tabs/tabs.js';
@@ -87,6 +86,6 @@ export function historyKind(input: HistoryTabInput): TabKind {
     route: () => ({ t: 'history' }),
     show: () => input.choose(),
     close: () => input.close(),
-    saved: { openOn: 'history' },
+    saved: 'clears',
   };
 }

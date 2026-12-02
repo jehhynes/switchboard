@@ -525,8 +525,8 @@ interface TabKind extends StripKind {
   open(route: Route): boolean;
   route(): Pick<Route, 't' | 'with'>;
   readonly everyLayout?: true;
-  readonly saved?: { reopen(t: string): boolean } | { readonly openOn: OpenOn };
-  opens?(openOn: OpenOn | null): boolean;
+  readonly saved?: { reopen(t: string): boolean } | 'clears';
+  opens?(): boolean;
   opensFolded?(): boolean;
   fallback?(): TabKind;
 }
@@ -544,7 +544,7 @@ interface TabView {
 
 Kinds supply `tab()` and `row()` because their strip and More markup differs; a common label, icon and tooltip cannot describe it. `subject` identifies what a kind's action acts on. Tabs follow registry order and each kind's own order. `more` adds rows such as closed artifacts.
 
-A kind owns its opening rules: `everyLayout` keeps one choice across layouts; `saved` restores a work item's tab through `reopen` or remembers the tab every work item opens on through `openOn`; `opens` and `opensFolded` choose its initial opening. `fallback` names a substitute pane when the kind has nothing to show, and `openAsFallback` opens a column fallback without making it an operator choice. The pane owns drawing, host classes, leaving and saved scroll places.
+A kind owns its opening rules: `everyLayout` keeps one choice across layouts; `saved` restores a work item's tab through `reopen` or clears the saved tab choice with `'clears'`; `opens` and `opensFolded` choose its initial opening. `fallback` names a substitute pane when the kind has nothing to show, and `openAsFallback` opens a column fallback without making it an operator choice. The pane owns drawing, host classes, leaving and saved scroll places.
 
 The shell owns the strip, More, fitting, keyboard, neighbour choice on close, folding into Chat on a narrow layout, work item selection and browser history; it offers a parsed route object to each kind's `open` in turn. Which kind is the conversation is fixed at bootstrap. The `Tab`, `SideTab` and `DocTab` unions, both render switches and the route's prefix dispatch go.
 

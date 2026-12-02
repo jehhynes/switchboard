@@ -500,7 +500,7 @@ export const MIGRATIONS = [
     tab TEXT,
     closed TEXT NOT NULL DEFAULT '[]'
   );`,
-  // The web page's choices that hold for every work item, such as History or Browser to open on (architecture.md § Web page).
+  // The web page's choices that hold for every work item, such as the recent folders (architecture.md § Web page).
   `CREATE TABLE pagePrefs (name TEXT PRIMARY KEY, value TEXT NOT NULL);`,
   // The web page's viewed ticks (architecture.md § Web page): a changed file a work item's operator marked viewed, at the content it had then.
   `CREATE TABLE viewedFiles (

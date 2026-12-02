@@ -1798,7 +1798,8 @@ describe('the web page routes', () => {
       [CONVERSATION_HISTORY.path, { opId: 'o7', scopeGen: 3, sessionId: 's2', before: 'r1', limit: 10 }, { scopeGen: 3, sessionId: 's2', before: 'r1', limit: 10 }],
       [TICKET_HISTORY.path, { opId: 'o9', ticketId: 7 }, { ticketId: 7 }],
       [PAGE_TABS.path, { opId: 'o10', workItemId: 4, tab: 'artifact:chat/plan.md' }, { workItemId: 4, tab: 'artifact:chat/plan.md', opId: 'o10' }],
-      [PAGE_TABS.path, { opId: 'o11', workItemId: 4, tab: null, openOn: 'status' }, { workItemId: 4, tab: null, openOn: 'status', opId: 'o11' }],
+      // A field the route no longer takes, as an earlier build's page sends, is dropped.
+      [PAGE_TABS.path, { opId: 'o11', workItemId: 4, tab: null, openOn: 'status' }, { workItemId: 4, tab: null, opId: 'o11' }],
       // A closed tab's other fields are dropped, and an opId that is not text is left out.
       [PAGE_TABS.path, { opId: 12, workItemId: 4, close: { path: 'chat/old.md', updatedAt: 5, extra: 1 } }, { workItemId: 4, close: { path: 'chat/old.md', updatedAt: 5 } }],
       [PAGE_TABS.path, { opId: 'o13', workItemId: 4, reopen: 'chat/old.md' }, { workItemId: 4, reopen: 'chat/old.md', opId: 'o13' }],
@@ -1814,7 +1815,7 @@ describe('the web page routes', () => {
 
     const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
     const earlier = 'Expected {window, scopeGen, opId, sessionId, before, limit?}.';
-    const tabs = 'Expected {window, workItemId, tab?, close?, reopen?, openOn?}.';
+    const tabs = 'Expected {window, workItemId, tab?, close?, reopen?}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
       [SELECT.path, { Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', workItemId: 4 }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
       [SEEN.path, { Cookie: 'sb_page=forged' }, { window: 'page-1', scopeGen: 3, sessionId: 's2', ids: [] }, 401, { error: 'unauthorized', code: 'signed-out' }],
@@ -1835,7 +1836,6 @@ describe('the web page routes', () => {
       [TICKET_HISTORY.path, { Cookie: ada }, { window: 'page-1', ticketId: 'one' }, 400, { error: 'Expected {window, ticketId}.', code: 'invalid-input' }],
       [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, tab: 'status' }, 400, { error: tabs, code: 'invalid-input' }],
       [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, tab: 'conversation' }, 400, { error: tabs, code: 'invalid-input' }],
-      [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, openOn: 'console' }, 400, { error: tabs, code: 'invalid-input' }],
       [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, close: { path: 3 } }, 400, { error: tabs, code: 'invalid-input' }],
       [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, reopen: '' }, 400, { error: tabs, code: 'invalid-input' }],
       [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 'x', tab: 'console' }, 400, { error: tabs, code: 'invalid-input' }],
