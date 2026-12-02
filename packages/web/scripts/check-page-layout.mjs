@@ -63,9 +63,9 @@ const SETTINGS_PAGES = {
 /** Settings' lists a phone drills into from its navigation, by the entries pressed to reach them; a wider screen shows them as the navigation's groups. */
 const SETTINGS_LISTS = { 'settings-sources': ['sources'], 'settings-schedules': ['schedules'] };
 /** The modal dialogs, each opened by OPEN's presses and checked by modalFailures: Delete's question, Snooze, an input dialog, the header's dialogs. */
-// History's State reports dialog: opened from the pinned state at the latest, paged back two, and opened from a timeline entry.
-const REPORT_VIEWS = ['history-report', 'history-report-back', 'history-report-entry'];
-const MODAL_VIEWS = ['dialog', 'snooze', 'comment', 'new-session', 'folders', 'pair', 'held', 'log', 'extension', 'shortcut', 'holder', ...REPORT_VIEWS, 'row-snooze', 'row-comment'];
+// History's States dialog: opened from the pinned state at the latest, paged back two, and opened from a timeline entry.
+const STATE_VIEWS = ['history-state', 'history-state-back', 'history-state-entry'];
+const MODAL_VIEWS = ['dialog', 'snooze', 'comment', 'new-session', 'folders', 'pair', 'held', 'log', 'extension', 'shortcut', 'holder', ...STATE_VIEWS, 'row-snooze', 'row-comment'];
 /**
  * One file of each kind the viewer draws (docs/plan.md, docs/renew.ts, docs/shot.png, docs/spec.pdf), a tagged artifact, opened each way the page
  * opens a file: its artifact's tab, a link's file tab, and the Files tab's tree, which shows it inside the tab; and a link to the docs
@@ -282,7 +282,7 @@ class FakeSource {
     window.__source = this;
     // The one-time notice the hub sends after a holder restart that went well, shown as a toast.
     if (view === 'notice-toast') setTimeout(() => this.emit('notice', { notice: { id: 'holder-restarted:1', text: 'Background sessions restarted and 2 sessions resumed.', at: now } }), 120);
-    setTimeout(() => this.emit('hello', { key: 'pk', groups, header, scope, sessions: open && !loading ? [session] : [], items, more: false, state: view === 'history' || view?.startsWith('history-report') ? { id: 'st', sessionId: 's', shortId: 'a3f9', endedAt: hcase === 'ended' ? now - 60000 : null, at: now - 240000, headline: 'Fix built; two tests still failing', body: 'Rebuilt the dialer registration refresh so a lapsed SIP registration renews itself.\\n\\n- **Done:** \`RegistrationMonitor\` renews 30 s before expiry; 14 of 16 tests pass.\\n- **Next:** fix \`Reconnect_AfterLapse_RestoresInbound\` and \`Renew_DuringCall_KeepsCall\`.\\n- **Needs you:** nothing yet.', stale: hcase === 'ended' ? 'session' : hcase === 'turn' ? 'turn' : null, unread: hcase !== 'ended' && hcase !== 'turn' } : view === 'tabs' ? { id: 'st', sessionId: 's', at: now, headline: 'Built', body: 'Built.', stale: null, unread: true } : null, artifacts, unread: 0, ...(view === 'links' ? { settings: { iframeBrowser: true } } : {}) }), 20);
+    setTimeout(() => this.emit('hello', { key: 'pk', groups, header, scope, sessions: open && !loading ? [session] : [], items, more: false, state: view === 'history' || view?.startsWith('history-state') ? { id: 'st', sessionId: 's', shortId: 'a3f9', endedAt: hcase === 'ended' ? now - 60000 : null, at: now - 240000, headline: 'Fix built; two tests still failing', body: 'Rebuilt the dialer registration refresh so a lapsed SIP registration renews itself.\\n\\n- **Done:** \`RegistrationMonitor\` renews 30 s before expiry; 14 of 16 tests pass.\\n- **Next:** fix \`Reconnect_AfterLapse_RestoresInbound\` and \`Renew_DuringCall_KeepsCall\`.\\n- **Needs you:** nothing yet.', stale: hcase === 'ended' ? 'session' : hcase === 'turn' ? 'turn' : null, unread: hcase !== 'ended' && hcase !== 'turn' } : view === 'tabs' ? { id: 'st', sessionId: 's', at: now, headline: 'Built', body: 'Built.', stale: null, unread: true } : null, artifacts, unread: 0, ...(view === 'links' ? { settings: { iframeBrowser: true } } : {}) }), 20);
     // The tabs view's artifacts change after the page first shows them, so each is unread until its tab shows it.
     if (view === 'tabs') setTimeout(() => artifacts.forEach((artifact) => this.emit('artifact', { artifact: { ...artifact, updatedAt: artifact.updatedAt + 60000 } })), 120);
     // check-resize pauses the stream (window.__paused), so a resize is shown without a redraw.
@@ -727,7 +727,7 @@ const TOUCH = `(() => {
   const past = [];
   // History's run rows, links, state headlines, group headings and chips, the Settings playbooks table and, outside a phone, its navigation, and an attached
   // file's remove button are 32 px on a touch screen (operator decision 2026-11-26; page.css, settings.css).
-  const COMPACT = '.hist-run > details > summary, .history-view :is(button.hist-link, button.hist-report-link, button.hist-group-toggle, button.hist-chip, button.hist-chips-toggle), .settings-table :is(button.link, .settings-box), html:not(.phone) .settings-nav-entry, .attachment-remove';
+  const COMPACT = '.hist-run > details > summary, .history-view :is(button.hist-link, button.hist-state-link, button.hist-group-toggle, button.hist-chip, button.hist-chips-toggle), .settings-table :is(button.link, .settings-box), html:not(.phone) .settings-nav-entry, .attachment-remove';
   // Whether a control takes presses past the box it shows: a pseudo-element of it that takes presses and is fixed, or absolute with a negative
   // inset, which the browser resolves from its size too, or placed by a box around the control; or a press 2 px outside the box, at each
   // side's ends and middle, that lands on it.
@@ -932,9 +932,9 @@ const OPEN = {
   'files-diff': [openTab('[data-side="files"], .tabs [data-tab="files"]'), '[data-action=tree-flyout], .tree-pinned .tree-search', '.tree-row[data-key="dir:src"]', '.tree-row[data-key="dir:src/dialer"]', '[data-action=tree-disk][data-path="src/dialer/registration.ts"]', '.changes-bar [data-action=file-diff]'],
   // History's chips shown, one turned off, as a phone shows them behind Filters; a wider pane shows them without it.
   'history-filters': [...HISTORY, '[data-action=history-chips]', '.hist-chip[data-category="you"]'],
-  'history-report': [...HISTORY, '.hist-now [data-action=history-report]'],
-  'history-report-back': [...HISTORY, '.hist-now [data-action=history-report]', '[data-action=history-report-step][data-step="-1"]', '[data-action=history-report-step][data-step="-1"]'],
-  'history-report-entry': [...HISTORY, '.hist-entry[data-entry="st-2"] [data-action=history-report]'],
+  'history-state': [...HISTORY, '.hist-now [data-action=history-state]'],
+  'history-state-back': [...HISTORY, '.hist-now [data-action=history-state]', '[data-action=history-state-step][data-step="-1"]', '[data-action=history-state-step][data-step="-1"]'],
+  'history-state-entry': [...HISTORY, '.hist-entry[data-entry="st-2"] [data-action=history-state]'],
   // The mic views turn dictation on, then show their tab, from the strip or from More where the strip has no room for it; the desktop's in its
   // column, then maximized.
   'mic-history': [MIC_ON, ...HISTORY],
@@ -1433,7 +1433,7 @@ function failures(view, size, m) {
   // column Changes, its first tab.
   if (view === 'conversation' && m.historyTab !== null) out.push('History has a tab before it was asked for');
   if (view === 'actions-menu' && !m.menuHistory) out.push('the Actions menu offers no History');
-  if ((view === 'history' || view.startsWith('history-report') || view === 'history-filters') && !(m.historyTab?.selected && m.historyTab.close)) out.push('History opened from the Actions menu is ' + (m.historyTab === null ? 'not a tab' : (m.historyTab.selected ? '' : 'not selected') + (m.historyTab.close ? '' : ' without its close mark')));
+  if ((view === 'history' || view.startsWith('history-state') || view === 'history-filters') && !(m.historyTab?.selected && m.historyTab.close)) out.push('History opened from the Actions menu is ' + (m.historyTab === null ? 'not a tab' : (m.historyTab.selected ? '' : 'not selected') + (m.historyTab.close ? '' : ' without its close mark')));
   if (view === 'history-closed') {
     if (m.historyTab !== null) out.push('History keeps its tab after its close mark');
     if (m.selectedTabs.join() !== (size.phone || size.device === 'ipad' ? 'conversation' : 'changes')) out.push('History closed leaves ' + JSON.stringify(m.selectedTabs) + ' selected, not ' + (size.phone || size.device === 'ipad' ? 'Chat' : 'Changes'));

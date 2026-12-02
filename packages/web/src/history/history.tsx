@@ -12,13 +12,13 @@ import { ago, dayLabel } from '../tabs/render.js';
 import { ModalFrame } from '../dialogs/modalFrame.js';
 import { trusted } from '../markdown/trusted.js';
 
-/** Which state report the State reports dialog shows: the History group it pages through, by its key, and the state's ID. */
-export interface ReportAt {
+/** Which state the States dialog shows: the History group it pages through, by its key, and the state's ID. */
+export interface StateAt {
   section: string;
   id: string;
 }
 
-/** What the operator set in a ticket's History while the page is open: hidden chips, the filter, opened or closed groups, expanded runs and the open State reports dialog. */
+/** What the operator set in a ticket's History while the page is open: hidden chips, the filter, opened or closed groups, expanded runs and the open States dialog. */
 export interface HistoryUi {
   hidden: string[];
   query: string;
@@ -26,13 +26,13 @@ export interface HistoryUi {
   sections: Record<string, boolean>;
   /** Runs of state changes the operator expanded, by their newest entry's key. */
   runs: string[];
-  /** The state report the State reports dialog shows; null while it is closed. */
-  report: ReportAt | null;
+  /** The state the States dialog shows; null while it is closed. */
+  state: StateAt | null;
   /** Whether a narrow pane shows the filter chips. */
   chips: boolean;
 }
 
-export const EMPTY_HISTORY_UI: HistoryUi = { hidden: [], query: '', sections: {}, runs: [], report: null, chips: false };
+export const EMPTY_HISTORY_UI: HistoryUi = { hidden: [], query: '', sections: {}, runs: [], state: null, chips: false };
 
 /** The History the page shows: its ticket, the hub's view and chips once read, why the last read failed, and the operator's settings. */
 export interface HistoryOpen {
@@ -265,8 +265,8 @@ export function expandable(view: HistoryView, ui: HistoryUi, head: HistoryHead, 
   };
 }
 
-/** One state report a session wrote, as the State reports dialog shows it. */
-export interface StateReport {
+/** One state a session wrote, as the States dialog shows it. */
+export interface HistoryState {
   id: string;
   at: number;
   headline: string;
@@ -277,26 +277,26 @@ export interface StateReport {
 }
 
 /**
- * The state reports of the History group `sectionKey`, oldest first, one per state: its state entries, and for the open work item's group the
+ * The states of the History group `sectionKey`, oldest first, one per state: its state entries, and for the open work item's group the
  * pinned state too, which a read made before it was written does not hold yet. The pinned state's headline and body are the current ones.
  */
-export function historyReports(view: HistoryView, sectionKey: string, state: StateView | null, head: HistoryHead): StateReport[] {
+export function historyStates(view: HistoryView, sectionKey: string, state: StateView | null, head: HistoryHead): HistoryState[] {
   const section = view.sections.find((one) => one.key === sectionKey);
 
   if (section === undefined) {
     return [];
   }
 
-  const reports = new Map<string, StateReport>();
+  const states = new Map<string, HistoryState>();
 
   for (const entry of section.entries) {
     if (entry.category !== 'state' || entry.stateId === null) {
       continue;
     }
 
-    const known = reports.get(entry.stateId);
+    const known = states.get(entry.stateId);
 
-    reports.set(entry.stateId, {
+    states.set(entry.stateId, {
       id: entry.stateId,
       at: known?.at ?? entry.at,
       headline: entry.text,
@@ -307,9 +307,9 @@ export function historyReports(view: HistoryView, sectionKey: string, state: Sta
   }
 
   if (state !== null && section.workItemId !== null && section.workItemId === head.workItemId) {
-    const known = reports.get(state.id);
+    const known = states.get(state.id);
 
-    reports.set(state.id, {
+    states.set(state.id, {
       id: state.id,
       at: known?.at ?? state.at,
       headline: state.headline,
@@ -319,110 +319,110 @@ export function historyReports(view: HistoryView, sectionKey: string, state: Sta
     });
   }
 
-  return [...reports.values()].sort((a, b) => a.at - b.at);
+  return [...states.values()].sort((a, b) => a.at - b.at);
 }
 
-/** Where `id` stands in `reports`: its index, the newest for an ID no longer there, and -1 with none. */
-export function reportIndex(reports: StateReport[], id: string): number {
-  const at = reports.findIndex((report) => report.id === id);
+/** Where `id` stands in `states`: its index, the newest for an ID no longer there, and -1 with none. */
+export function stateIndex(states: HistoryState[], id: string): number {
+  const at = states.findIndex((state) => state.id === id);
 
-  return at === -1 ? reports.length - 1 : at;
+  return at === -1 ? states.length - 1 : at;
 }
 
-/** The report `step` places older (-1) or newer (1) than `id`, kept at the oldest and the newest; null with none. */
-export function reportStep(reports: StateReport[], id: string, step: number): string | null {
-  const at = reportIndex(reports, id);
+/** The state `step` places older (-1) or newer (1) than `id`, kept at the oldest and the newest; null with none. */
+export function stateStep(states: HistoryState[], id: string, step: number): string | null {
+  const at = stateIndex(states, id);
 
-  return at === -1 ? null : reports[Math.max(0, Math.min(reports.length - 1, at + step))]!.id;
+  return at === -1 ? null : states[Math.max(0, Math.min(states.length - 1, at + step))]!.id;
 }
 
-/** A report's time for the picker (`timeAt`): `2:02 PM` today, else with its day. */
+/** A state's time for the picker (`timeAt`): `2:02 PM` today, else with its day. */
 function shortWhen(time: number, now: number): string {
   return timeAt(time, now);
 }
 
 /**
- * The pinned state's button: how many reports are older than it, or, for a pinned state older than every other report, as another session's
+ * The pinned state's button: how many states are older than it, or, for a pinned state older than every other state, as another session's
  * can be, how many are newer.
  */
-export function earlierLabel(reports: StateReport[], id: string): string {
-  const at = reportIndex(reports, id);
+export function earlierLabel(states: HistoryState[], id: string): string {
+  const at = stateIndex(states, id);
 
-  return at > 0 ? `Earlier reports · ${at}` : `Newer reports · ${reports.length - 1}`;
+  return at > 0 ? `Earlier states · ${at}` : `Newer states · ${states.length - 1}`;
 }
 
-/** The picker's line for a report: its time, its headline and, where the reports come from more than one session, its session. */
-export function reportOption(report: StateReport, several: boolean, now: number): string {
-  return [shortWhen(report.at, now), report.headline, several && report.shortId !== null ? `session ${report.shortId}` : null].filter((one) => one !== null).join(' · ');
+/** The picker's line for a state: its time, its headline and, where the states come from more than one session, its session. */
+export function stateOption(state: HistoryState, several: boolean, now: number): string {
+  return [shortWhen(state.at, now), state.headline, several && state.shortId !== null ? `session ${state.shortId}` : null].filter((one) => one !== null).join(' · ');
 }
 
 /**
- * The State reports dialog (operator decision 2026-11-27): one report at a time, its headline, time, session and whole body, with Older and
- * Newer, where it stands as "n of N", a picker of every report newest first, and Back to latest once paged back.
+ * The States dialog (operator decision 2026-11-27): one state at a time, its headline, time, session and whole body, with Older and
+ * Newer, where it stands as "n of N", a picker of every state newest first, and Back to latest once paged back.
  */
-function ReportDialog({ reports, id, now }: { reports: StateReport[]; id: string; now: number }) {
-  const at = reportIndex(reports, id);
-  const report = reports[at]!;
-  const latest = at === reports.length - 1;
-  const several = new Set(reports.map((one) => one.shortId)).size > 1;
+function StatesDialog({ states, id, now }: { states: HistoryState[]; id: string; now: number }) {
+  const at = stateIndex(states, id);
+  const state = states[at]!;
+  const latest = at === states.length - 1;
+  const several = new Set(states.map((one) => one.shortId)).size > 1;
 
   return (
-    <ModalFrame title="State reports" titleId="hist-report-title" dismiss="history-report-close" close wide="hist-report-dialog">
-      <div class="hist-report-nav">
-        <button type="button" class="hist-report-step" data-action="history-report-step" data-step="-1" disabled={at === 0} title="Older report" aria-label="Older report">
+    <ModalFrame title="States" titleId="hist-state-title" dismiss="history-state-close" close wide="hist-state-dialog">
+      <div class="hist-state-nav">
+        <button type="button" class="hist-state-step" data-action="history-state-step" data-step="-1" disabled={at === 0} title="Older state" aria-label="Older state">
           <span class="codicon codicon-chevron-left" aria-hidden="true"></span>
         </button>
-        <select class="dialog-select hist-report-pick" aria-label="Choose a state report">
-          {[...reports].reverse().map((one) => (
-            <option value={one.id} selected={one.id === report.id}>
-              {reportOption(one, several, now)}
+        <select class="dialog-select hist-state-pick" aria-label="Choose a state">
+          {[...states].reverse().map((one) => (
+            <option value={one.id} selected={one.id === state.id}>
+              {stateOption(one, several, now)}
             </option>
           ))}
         </select>
-        <button type="button" class="hist-report-step" data-action="history-report-step" data-step="1" disabled={latest} title="Newer report" aria-label="Newer report">
+        <button type="button" class="hist-state-step" data-action="history-state-step" data-step="1" disabled={latest} title="Newer state" aria-label="Newer state">
           <span class="codicon codicon-chevron-right" aria-hidden="true"></span>
         </button>
       </div>
-      <div class="hist-report-where">
-        <span class="hist-report-count" aria-live="polite">{`${at + 1} of ${reports.length}${latest ? ' · latest' : ''}`}</span>
+      <div class="hist-state-where">
+        <span class="hist-state-count" aria-live="polite">{`${at + 1} of ${states.length}${latest ? ' · latest' : ''}`}</span>
         {latest ? null : (
-          <button type="button" class="dialog-button secondary hist-report-latest" data-action="history-report-latest">
+          <button type="button" class="dialog-button secondary hist-state-latest" data-action="history-state-latest">
             Back to latest
           </button>
         )}
       </div>
-      <article class="hist-report" data-state={report.id}>
-        <p class="hist-report-meta">
-          <time dateTime={new Date(report.at).toISOString()} title={fullTime(report.at)}>
-            {timeAt(report.at, now, 'dated')}
+      <article class="hist-state" data-state={state.id}>
+        <p class="hist-state-meta">
+          <time dateTime={new Date(state.at).toISOString()} title={fullTime(state.at)}>
+            {timeAt(state.at, now, 'dated')}
           </time>
-          {report.shortId === null ? null : <span>{`Session ${report.shortId}`}</span>}
-          {report.stage ? <span class="hist-tag">stage report</span> : null}
+          {state.shortId === null ? null : <span>{`Session ${state.shortId}`}</span>}
+          {state.stage ? <span class="hist-tag">stage report</span> : null}
         </p>
-        <h3 class="hist-report-headline">{report.headline}</h3>
-        {report.body !== null ? (
-          <Markdown class="hist-report-body" text={report.body} />
+        <h3 class="hist-state-headline">{state.headline}</h3>
+        {state.body !== null ? (
+          <Markdown class="hist-state-body" text={state.body} />
         ) : (
-          <p class="hist-report-none">{report.stage ? 'No detail: a stage report sets a headline alone.' : 'No detail.'}</p>
+          <p class="hist-state-none">{state.stage ? 'No detail: a stage report sets a headline alone.' : 'No detail.'}</p>
         )}
       </article>
     </ModalFrame>
   );
 }
 
-/** The State reports dialog over the page while the open History's `ui.report` names a group with reports; null otherwise. */
-export function renderReportDialog(open: HistoryOpen | null, state: StateView | null, now: number, head: HistoryHead): VNode | null {
-  const at = open?.ui.report ?? null;
-  const reports = open?.view == null || at === null ? [] : historyReports(open.view, at.section, state, head);
+/** The States dialog over the page while the open History's `ui.state` names a group with states; null otherwise. */
+export function renderStatesDialog(open: HistoryOpen | null, state: StateView | null, now: number, head: HistoryHead): VNode | null {
+  const at = open?.ui.state ?? null;
+  const states = open?.view == null || at === null ? [] : historyStates(open.view, at.section, state, head);
 
-  return at === null || reports.length === 0 ? null : <ReportDialog reports={reports} id={at.id} now={now} />;
+  return at === null || states.length === 0 ? null : <StatesDialog states={states} id={at.id} now={now} />;
 }
 
 function Markdown({ text, class: name }: { text: string; class: string }) {
   return <div class={`${name} md-doc body`}>{trusted(renderMarkdown(stripQuestionMarkup(text)))}</div>;
 }
 
-function Entry({ entry, pinned, local, report }: { entry: HistoryEntry; pinned: boolean; local: boolean; report: string | null }) {
+function Entry({ entry, pinned, local, stateSection }: { entry: HistoryEntry; pinned: boolean; local: boolean; stateSection: string | null }) {
   const classes = [
     'hist-entry',
     `cat-${entry.category}`,
@@ -447,10 +447,10 @@ function Entry({ entry, pinned, local, report }: { entry: HistoryEntry; pinned: 
       </span>
       <div class="hist-entry-body">
         <div class="hist-text">
-          {report === null || entry.stateId === null ? (
+          {stateSection === null || entry.stateId === null ? (
             <span class="hist-words">{text}</span>
           ) : (
-            <button type="button" class="hist-words hist-report-link" data-action="history-report" data-section={report} data-state={entry.stateId} aria-haspopup="dialog" title="Show this state report">
+            <button type="button" class="hist-words hist-state-link" data-action="history-state" data-section={stateSection} data-state={entry.stateId} aria-haspopup="dialog" title="Show this state">
               {text}
             </button>
           )}
@@ -489,9 +489,9 @@ function Entry({ entry, pinned, local, report }: { entry: HistoryEntry; pinned: 
   );
 }
 
-/** A group's items; each state entry's headline opens the State reports dialog at it, paging through the group `section`'s reports. */
+/** A group's items; each state entry's headline opens the States dialog at it, paging through the group `section`'s states. */
 function Items({ items, ui, pinned, local, section }: { items: Item[]; ui: HistoryUi; pinned: string | null; local: boolean; section: string }) {
-  const report = (entry: HistoryEntry) => (entry.category === 'state' && entry.stateId !== null ? section : null);
+  const stateSection = (entry: HistoryEntry) => (entry.category === 'state' && entry.stateId !== null ? section : null);
 
   return (
     <>
@@ -509,7 +509,7 @@ function Items({ items, ui, pinned, local, section }: { items: Item[]; ui: Histo
               </summary>
               <ol class="hist-timeline">
                 {item.entries.map((entry) => (
-                  <Entry key={`entry:${entry.key}`} entry={entry} pinned={false} local={local} report={report(entry)} />
+                  <Entry key={`entry:${entry.key}`} entry={entry} pinned={false} local={local} stateSection={stateSection(entry)} />
                 ))}
               </ol>
             </details>
@@ -520,7 +520,7 @@ function Items({ items, ui, pinned, local, section }: { items: Item[]; ui: Histo
             entry={item.entry}
             pinned={item.entry.stage && item.entry.stateId !== null && item.entry.stateId === pinned}
             local={local}
-            report={report(item.entry)}
+            stateSection={stateSection(item.entry)}
           />
         ),
       )}
@@ -531,9 +531,9 @@ function Items({ items, ui, pinned, local, section }: { items: Item[]; ui: Histo
 /**
  * The pinned state (architecture.md § States), the head of the timeline's rail: Now while current, As of the last turn once its turn ended, Last
  * state once its session ended or with none; another session's names it. Its box spans the timeline, its time and dot on the rail. Only it
- * carries `data-unread`, so only it reports seen. With earlier reports in its group `section`, Earlier reports opens the State reports dialog at it.
+ * carries `data-unread`, so only it reports seen. With earlier states in its group `section`, Earlier states opens the States dialog at it.
  */
-function Pinned({ state, head, now, section, reports }: { state: StateView | null; head: HistoryHead; now: number; section: string | null; reports: StateReport[] }) {
+function Pinned({ state, head, now, section, states }: { state: StateView | null; head: HistoryHead; now: number; section: string | null; states: HistoryState[] }) {
   if (state === null) {
     return (
       <li class="hist-now empty" key="now">
@@ -585,11 +585,11 @@ function Pinned({ state, head, now, section, reports }: { state: StateView | nul
         </div>
         <h3 class="hist-now-headline">{state.headline}</h3>
         {state.body === null ? null : <Markdown class="hist-now-body" text={state.body} />}
-        {section === null || reports.length < 2 ? null : (
+        {section === null || states.length < 2 ? null : (
           <div class="hist-now-foot">
-            <button type="button" class="hist-now-earlier" data-action="history-report" data-section={section} data-state={state.id} aria-haspopup="dialog" title="Page through this work item's state reports">
+            <button type="button" class="hist-now-earlier" data-action="history-state" data-section={section} data-state={state.id} aria-haspopup="dialog" title="Page through this work item's states">
               <span class="codicon codicon-history" aria-hidden="true"></span>
-              {earlierLabel(reports, state.id)}
+              {earlierLabel(states, state.id)}
             </button>
           </div>
         )}
@@ -646,9 +646,9 @@ export function renderHistory(open: HistoryOpen | null, state: StateView | null,
   const playbook = own?.section.title ?? head.playbook ?? view?.playbook ?? null;
   const key = view?.key ?? open?.key ?? head.key;
   const title = view?.title ?? head.title;
-  const ownReports = view === null || own === undefined ? [] : historyReports(view, own.section.key, state, head);
+  const ownStates = view === null || own === undefined ? [] : historyStates(view, own.section.key, state, head);
   // A pool ticket has no work item, so no state.
-  const pinned = head.workItemId === null ? null : <Pinned state={state} head={head} now={now} section={own?.section.key ?? null} reports={ownReports} />;
+  const pinned = head.workItemId === null ? null : <Pinned state={state} head={head} now={now} section={own?.section.key ?? null} states={ownStates} />;
   const pill =
     head.needsYou !== null ? (
       <span class="hist-pill tone-warning hist-needs-you">

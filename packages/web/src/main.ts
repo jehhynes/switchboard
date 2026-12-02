@@ -73,7 +73,7 @@ import type { Route, ScrollPlace, TabSet } from './shell/route.js';
 import { renderContextMeter } from '@switchboard/conversation/contextMeter';
 import type { ContextDetails, ContextDetailsState, ContextMenuState } from '@switchboard/conversation/contextMeter';
 
-import { EMPTY_HISTORY_UI, expandable, historyReports, needsYou, renderHistory, renderReportDialog, reportStep } from './history/history.js';
+import { EMPTY_HISTORY_UI, expandable, historyStates, needsYou, renderHistory, renderStatesDialog, stateStep } from './history/history.js';
 import type { HistoryHead, HistoryOpen, HistoryUi } from './history/history.js';
 import type { HistoryCategory, HistoryView } from '@switchboard/protocol';
 import { askForNotifications, notificationsAllowed, notifyNeeds, playChime } from './list/alerts.js';
@@ -221,7 +221,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const readFetch = timedFetch(timers, READ_MS);
   // The page's frame (shell.tsx): the hosts its regions and islands are drawn into.
   const shell = drawShell(root, { min: SIDE_MIN, max: SIDE_MAX }, { min: CHAT_MIN, max: CHAT_MAX });
-  const { list, head, panel, composer: composerHost, note, dialog: dialogHost, reportDialog: reportHost, detailHead, detailBody } = shell;
+  const { list, head, panel, composer: composerHost, note, dialog: dialogHost, statesDialog: statesHost, detailHead, detailBody } = shell;
   // The list header's dialogs (listHeader.tsx), at the page's root like the others, so no column's stacking or display hides them.
   const listDialog = shell.listDialog;
   const toastBox = toast(shell.toast, { open: (workItemId) => void select(workItemId) });
@@ -2829,7 +2829,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     if (pool !== null) {
       iframe.follow(pool);
       followHistory(false);
-      mount(reportHost, null);
+      mount(statesHost, null);
       modals.sync();
       mount(head, [barFrame(renderPoolHead(pool, view)), renderPoolTabs({ fit: tabFit.fit, menu: view.tabMenu, kinds: [poolLinks] })]);
       paneClasses(panel, ['browser-pane']);
@@ -2844,7 +2844,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     if (state.scope === null || pending !== null) {
       iframe.follow(null);
       followHistory(false);
-      mount(reportHost, null);
+      mount(statesHost, null);
       modals.sync();
       mount(head, pending === null ? null : [barFrame(renderOpeningHead(pending, view.connection)), side ? null : renderOpeningTabs(false)]);
       paneClasses(panel, []);
@@ -2884,11 +2884,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     const strip = { fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds };
 
-    // The History tab reads the hub only while it shows, and shows its State reports dialog only then.
+    // The History tab reads the hub only while it shows, and shows its States dialog only then.
     const historyShows = (side ? sideTab() : mainTab()) === historyKind && !(isPhone() && root.classList.contains('listing'));
 
     followHistory(historyShows);
-    mount(reportHost, historyShows && offersHistory() ? renderReportDialog(shownHistory, state.state, deps.now(), historyHead()) : null);
+    mount(statesHost, historyShows && offersHistory() ? renderStatesDialog(shownHistory, state.state, deps.now(), historyHead()) : null);
     modals.sync();
     mount(head, [barFrame(renderHeader(state, view, deps.now())), side ? null : renderTabs(mainTab().id, strip)]);
 
@@ -3657,47 +3657,47 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       sessionId: state.scope?.sessionId ?? null,
     };
   };
-  /** The operator changed the open History's chips, filter, groups, runs or State reports dialog: kept for the ticket while the page is open. */
+  /** The operator changed the open History's chips, filter, groups, runs or States dialog: kept for the ticket while the page is open. */
   const setHistoryUi = (ui: HistoryUi): void => {
     if (shownHistory !== null) {
       shownHistory.ui = ui;
       historyUis.set(shownHistory.ticketId, ui);
     }
   };
-  /** The button that opened the State reports dialog, as a selector, which takes the focus back when it closes. */
-  let reportOpener: string | null = null;
-  /** The State reports dialog shows the report `id`. */
-  const showReport = (id: string): void => {
-    if (shownHistory?.ui.report != null) {
-      setHistoryUi({ ...shownHistory.ui, report: { ...shownHistory.ui.report, id } });
+  /** The button that opened the States dialog, as a selector, which takes the focus back when it closes. */
+  let stateOpener: string | null = null;
+  /** The States dialog shows the state `id`. */
+  const showState = (id: string): void => {
+    if (shownHistory?.ui.state != null) {
+      setHistoryUi({ ...shownHistory.ui, state: { ...shownHistory.ui.state, id } });
       draw();
     }
   };
-  /** The State reports dialog steps `step` reports newer, or older when negative, kept at the oldest and the newest. */
-  const stepReport = (step: number): void => {
-    const at = shownHistory?.ui.report;
+  /** The States dialog steps `step` states newer, or older when negative, kept at the oldest and the newest. */
+  const stepState = (step: number): void => {
+    const at = shownHistory?.ui.state;
 
     if (shownHistory?.view == null || at == null) {
       return;
     }
 
-    const next = reportStep(historyReports(shownHistory.view, at.section, state.state, historyHead()), at.id, step);
+    const next = stateStep(historyStates(shownHistory.view, at.section, state.state, historyHead()), at.id, step);
     const focused = document.activeElement;
 
     if (next !== null && next !== at.id) {
-      showReport(next);
+      showState(next);
       // A step button that reached the end is disabled, so the focus moves to the picker.
       if (focused instanceof HTMLButtonElement && focused.disabled) {
-        root.querySelector<HTMLElement>('.hist-report-pick')?.focus();
+        root.querySelector<HTMLElement>('.hist-state-pick')?.focus();
       }
     }
   };
-  const closeReport = (): void => {
-    if (shownHistory?.ui.report != null) {
-      setHistoryUi({ ...shownHistory.ui, report: null });
+  const closeStates = (): void => {
+    if (shownHistory?.ui.state != null) {
+      setHistoryUi({ ...shownHistory.ui, state: null });
       draw();
-      (reportOpener === null ? null : root.querySelector<HTMLElement>(reportOpener))?.focus();
-      reportOpener = null;
+      (stateOpener === null ? null : root.querySelector<HTMLElement>(stateOpener))?.focus();
+      stateOpener = null;
     }
   };
 
@@ -3707,8 +3707,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     if (shownHistory !== null && field.classList?.contains('hist-filter')) {
       setHistoryUi({ ...shownHistory.ui, query: field.value });
       draw();
-    } else if (shownHistory?.ui.report != null && field.classList?.contains('hist-report-pick')) {
-      showReport(field.value);
+    } else if (shownHistory?.ui.state != null && field.classList?.contains('hist-state-pick')) {
+      showState(field.value);
     }
   }, { signal: listening.signal });
   // A section or run the operator opened or closed stays so across redraws.
@@ -4689,29 +4689,29 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         }
 
         break;
-      case 'history-report':
+      case 'history-state':
         if (shownHistory?.view != null) {
           const entryKey = button!.closest<HTMLElement>('[data-entry]')?.dataset['entry'];
 
           // Closing the dialog gives the focus back to the button that opened it.
-          reportOpener = entryKey === undefined ? '.hist-now [data-action="history-report"]' : `.hist-entry[data-entry=${JSON.stringify(entryKey)}] [data-action="history-report"]`;
-          setHistoryUi({ ...shownHistory.ui, report: { section: button!.dataset['section'] ?? '', id: button!.dataset['state'] ?? '' } });
+          stateOpener = entryKey === undefined ? '.hist-now [data-action="history-state"]' : `.hist-entry[data-entry=${JSON.stringify(entryKey)}] [data-action="history-state"]`;
+          setHistoryUi({ ...shownHistory.ui, state: { section: button!.dataset['section'] ?? '', id: button!.dataset['state'] ?? '' } });
           draw();
-          root.querySelector<HTMLElement>('.hist-report-pick')?.focus();
+          root.querySelector<HTMLElement>('.hist-state-pick')?.focus();
         }
 
         break;
-      case 'history-report-step':
-        stepReport(Number(button!.dataset['step']));
+      case 'history-state-step':
+        stepState(Number(button!.dataset['step']));
         break;
-      case 'history-report-latest':
-        stepReport(Infinity);
-        root.querySelector<HTMLElement>('.hist-report-pick')?.focus();
+      case 'history-state-latest':
+        stepState(Infinity);
+        root.querySelector<HTMLElement>('.hist-state-pick')?.focus();
         break;
-      case 'history-report-close':
+      case 'history-state-close':
         // A press on the dialog itself is not one on its backdrop.
         if (!button!.classList.contains('dialog-backdrop') || target === button) {
-          closeReport();
+          closeStates();
         }
 
         break;
@@ -5189,17 +5189,17 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    // The State reports dialog: Escape closes it, and Left and Right step older and newer except in its picker, which takes them itself.
-    if (shownHistory?.ui.report != null && root.querySelector('.hist-report-dialog') !== null && !event.defaultPrevented) {
+    // The States dialog: Escape closes it, and Left and Right step older and newer except in its picker, which takes them itself.
+    if (shownHistory?.ui.state != null && root.querySelector('.hist-state-dialog') !== null && !event.defaultPrevented) {
       if (event.key === 'Escape') {
-        closeReport();
+        closeStates();
         event.preventDefault();
         event.stopImmediatePropagation();
         return;
       }
 
       if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !(event.target instanceof HTMLSelectElement) && !event.altKey && !event.ctrlKey && !event.metaKey) {
-        stepReport(event.key === 'ArrowLeft' ? -1 : 1);
+        stepState(event.key === 'ArrowLeft' ? -1 : 1);
         event.preventDefault();
         return;
       }
