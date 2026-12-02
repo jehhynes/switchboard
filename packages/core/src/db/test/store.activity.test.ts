@@ -271,7 +271,7 @@ describe('History facts', () => {
     const before = history(h).revision;
 
     h.store.transaction(() => {
-      h.store.beginEvent({ ...record, type: 'reset-position' }, true);
+      h.store.beginEvent({ ...record, type: 'reset-position' }, { logWithoutChanges: true });
       const stored = history(h).revision;
       h.store.recordFact({ type: 'position-reset' });
       expect(history(h).revision).not.toBe(stored);

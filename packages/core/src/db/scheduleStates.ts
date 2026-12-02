@@ -20,8 +20,7 @@ function decode(row: StoredRow): ScheduleState {
 }
 
 /**
- * Each configured schedule's last check, in the `scheduleStates` table, keyed by the schedule's name. Written outside the activity log; the
- * schedule event's detail logs a change of definition and a removal.
+ * Each configured schedule's last check, in the `scheduleStates` table, keyed by the schedule's name (architecture.md § Store).
  */
 export class ScheduleStateQueries {
   readonly #state: StatementSync;

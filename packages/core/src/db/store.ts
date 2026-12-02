@@ -895,11 +895,11 @@ export class Store {
   readonly sessions: SessionQueries;
   /** Code Mode sessions' conversations, states and what belongs to them, written outside the activity log. */
   readonly conversations: ConversationQueries;
-  /** Handled-assignment registrations, written outside the activity log beside the event that logs them. */
+  /** Handled-assignment registrations (architecture.md § Store). */
   readonly handled: HandledAssignmentQueries;
-  /** Commands that created work, by sign-in, command and operation ID. */
+  /** Commands that created work, by sign-in, command and operation ID (architecture.md § Store). */
   readonly operations: OperationQueries;
-  /** Each schedule's last check, written outside the activity log beside the schedule event that logs its changes. */
+  /** Each schedule's last check (architecture.md § Store). */
   readonly schedules: ScheduleStateQueries;
   /** The event whose writes are logged; its ID is null until it is stored. */
   #event: (EventRecord & { id: number | null }) | null = null;
@@ -1015,11 +1015,11 @@ export class Store {
     }
   }
 
-  /** Starts logging writes under `record` (PRD R59). An event is stored on its first write, or at once when `always` is set. */
-  beginEvent(record: EventRecord, always = false): void {
+  /** Starts logging writes under `record` (PRD R59). An event is stored on its first logged write, or at once with `logWithoutChanges`. */
+  beginEvent(record: EventRecord, { logWithoutChanges = false }: { logWithoutChanges?: boolean } = {}): void {
     this.#event = { ...record, id: null };
 
-    if (always) {
+    if (logWithoutChanges) {
       this.#eventId();
     }
   }

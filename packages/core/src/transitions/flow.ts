@@ -523,7 +523,7 @@ export function recordRefusal(store: Store, event: FlowEvent, at: number, messag
   const record = eventRecord(store, event, at);
 
   try {
-    store.beginEvent(record, record.ticketId !== null);
+    store.beginEvent(record, { logWithoutChanges: record.ticketId !== null });
     store.refuseEvent(message);
   } finally {
     store.endEvent();
@@ -545,7 +545,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
 
     const record = eventRecord(store, event, context.now);
 
-    store.beginEvent(record, ALWAYS_LOGGED.has(event.type) && record.ticketId !== null);
+    store.beginEvent(record, { logWithoutChanges: ALWAYS_LOGGED.has(event.type) && record.ticketId !== null });
 
     try {
       flow.apply(event);
@@ -940,7 +940,7 @@ class Flow {
 
     for (const { name } of this.store.schedules.states()) {
       if (configured[name] === undefined) {
-        this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: this.store.work.findTicket(SCHEDULE_SOURCE, name)?.id ?? null, workItemId: null, sessionId: null, detail: { name, removed: true } }, true);
+        this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: this.store.work.findTicket(SCHEDULE_SOURCE, name)?.id ?? null, workItemId: null, sessionId: null, detail: { name, removed: true } }, { logWithoutChanges: true });
         this.store.schedules.remove(name);
       }
     }
@@ -952,7 +952,7 @@ class Flow {
       // A new ticket's first sighting says the schedule began; History says when a known one's definition changed or it came back.
       const changed = known !== null && state?.definition !== when;
 
-      this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: known?.id ?? null, workItemId: null, sessionId: null, detail: changed ? { name, runs: when } : { name } }, changed);
+      this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: known?.id ?? null, workItemId: null, sessionId: null, detail: changed ? { name, runs: when } : { name } }, { logWithoutChanges: changed });
 
       const ticket = this.scheduleTicket(name, schedule);
       const due = latestDue(schedule, this.now);
@@ -966,7 +966,7 @@ class Flow {
 
       const skipped = this.hasOpenWorkItem(ticket.id);
 
-      this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: ticket.id, workItemId: null, sessionId: null, detail: { name, dueAt: due, skipped } }, true);
+      this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: ticket.id, workItemId: null, sessionId: null, detail: { name, dueAt: due, skipped } }, { logWithoutChanges: true });
 
       if (!skipped) {
         this.insertRun(ticket, schedule, false);

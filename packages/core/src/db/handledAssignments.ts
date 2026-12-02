@@ -31,7 +31,7 @@ function decode(row: StoredRow): HandledAssignment {
   return readRow('handledAssignments', HANDLED_ASSIGNMENT, row);
 }
 
-/** Handled-assignment registrations, in the `handledAssignments` table, written outside the activity log beside the event that logs them. */
+/** Handled-assignment registrations, in the `handledAssignments` table (architecture.md § Store). */
 export class HandledAssignmentQueries {
   readonly #register: StatementSync;
   readonly #registrations: StatementSync;
