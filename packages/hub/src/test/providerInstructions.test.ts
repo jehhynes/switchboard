@@ -32,7 +32,7 @@ describe("the providers' instructions", () => {
   });
 
   it('give the conversation rules the hub wrote before they moved into the providers, byte for byte', () => {
-    const rules = fixture<{ provider: string; dir: string; rules: string }[]>('conversation/src/replies/test/fixtures/rules.json');
+    const rules = fixture<{ provider: string; dir: string; rules: string }[]>('conversation/src/test/fixtures/rules.json');
 
     expect(rules.map((one) => one.provider)).toEqual(['claude', 'claude', 'codex', 'codex']);
 

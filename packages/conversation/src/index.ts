@@ -13,4 +13,4 @@ export * from './transcript/transcript.js';
 
 export * from './log.js';
 export * from './questions/questions.js';
-export * from './replies/rules.js';
+export * from './conversationRules.js';
