@@ -26,7 +26,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
       // The browser's entry points have nothing to run.
-      exclude: ['src/**/test/**', 'src/entry.ts', 'src/app-shell/swEntry.ts', 'src/offlineEntry.ts', 'src/console/consoleEntry.ts'],
+      exclude: ['src/**/test/**', 'src/entry.ts', 'src/pwa/swEntry.ts', 'src/offlineEntry.ts', 'src/console/consoleEntry.ts'],
       thresholds: { lines: 80, branches: 75, functions: 80, statements: 80 },
     },
   },

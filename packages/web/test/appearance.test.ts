@@ -51,7 +51,7 @@ describe('the runs a change affects', () => {
   });
 
   it('runs only the offline run for the connection, the service worker and the boot screen', () => {
-    for (const file of ['src/connection/connection.ts', 'src/app-shell/sw.ts', 'src/app-shell/swEntry.ts', 'src/app-shell/boot.js', 'check-offline.mjs']) {
+    for (const file of ['src/connection/connection.ts', 'src/pwa/sw.ts', 'src/pwa/swEntry.ts', 'src/pwa/boot.js', 'check-offline.mjs']) {
       expect(runsFor(['packages/web/' + file]).runs).toEqual(['offline']);
     }
   });

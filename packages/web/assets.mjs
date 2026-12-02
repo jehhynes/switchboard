@@ -69,15 +69,15 @@ export async function pageAssets(bundle, diffBuild) {
 
   // The boot script, inline in index.html so it runs before any file loads, which the page's CSP allows by its hash: it shows Can't reach
   // Switchboard when page.js or a stylesheet fails to load, or the page has not started within 8 s.
-  const boot = read('src/app-shell/boot.js', 'utf8').trim();
-  const indexHtml = Object.entries(shell).reduce((page, [name, hashed]) => page.replaceAll(`{{${name}}}`, hashed), html('src/app-shell/index.html').replace('{{boot}}', () => boot));
-  // What the service worker keeps for each build (src/app-shell/sw.ts): the page and its shell's files, the icons and the manifest.
+  const boot = read('src/pwa/boot.js', 'utf8').trim();
+  const indexHtml = Object.entries(shell).reduce((page, [name, hashed]) => page.replaceAll(`{{${name}}}`, hashed), html('src/pwa/index.html').replace('{{boot}}', () => boot));
+  // What the service worker keeps for each build (src/pwa/sw.ts): the page and its shell's files, the icons and the manifest.
   const icons = {
     'switchboard-small.svg': binary('image/svg+xml', '../../assets/brand/switchboard-small.svg'),
-    'icon-192.png': binary('image/png', 'src/app-shell/icon-192.png'),
-    'icon-512.png': binary('image/png', 'src/app-shell/icon-512.png'),
-    'icon-maskable-512.png': binary('image/png', 'src/app-shell/icon-maskable-512.png'),
-    'apple-touch-icon.png': binary('image/png', 'src/app-shell/apple-touch-icon.png'),
+    'icon-192.png': binary('image/png', 'src/pwa/icon-192.png'),
+    'icon-512.png': binary('image/png', 'src/pwa/icon-512.png'),
+    'icon-maskable-512.png': binary('image/png', 'src/pwa/icon-maskable-512.png'),
+    'apple-touch-icon.png': binary('image/png', 'src/pwa/apple-touch-icon.png'),
   };
   const precache = ['/page/', ...[...Object.values(shell), 'manifest.webmanifest', ...Object.keys(icons)].map((name) => `/page/${name}`)];
   const shellVersion = hashOf(indexHtml + JSON.stringify(shell) + JSON.stringify(icons));
@@ -98,7 +98,7 @@ export async function pageAssets(bundle, diffBuild) {
     'file-icons.json': text('application/json', JSON.stringify({ ...JSON.parse(read('src/seti/file-icons.json', 'utf8')), license: read('src/seti/LICENSE.txt', 'utf8') })),
     'seti.woff': binary('font/woff', 'src/seti/seti.woff'),
     'manifest.webmanifest': text('application/manifest+json', JSON.stringify(manifest)),
-    'sw.js': text('text/javascript; charset=utf-8', await bundle('src/app-shell/swEntry.ts', { __SHELL__: JSON.stringify(precache), __SHELL_VERSION__: JSON.stringify(shellVersion) })),
+    'sw.js': text('text/javascript; charset=utf-8', await bundle('src/pwa/swEntry.ts', { __SHELL__: JSON.stringify(precache), __SHELL_VERSION__: JSON.stringify(shellVersion) })),
     ...icons,
   };
 

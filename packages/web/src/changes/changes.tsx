@@ -9,7 +9,7 @@ import { mount } from '../shell/island.js';
 import { ago } from '../tabs/render.js';
 import { readVersion } from '../files/readVersion.js';
 import { commitTime, keepCommitted, showsCommitted } from './commitDate.js';
-import { keepWrap, storedWrap } from './wrapPref.js';
+import { keepWrap, storedWrap } from '../files/wrapPreference.js';
 import { device } from '../shell/deviceStorage.js';
 import { CodeDraw, FileBody, FileHead, sayIn } from '../files/fileView.js';
 import { worktreeMarkdown } from './changesMarkdown.js';
@@ -176,7 +176,7 @@ export type DiffLayout = 'auto' | 'split' | 'stacked';
 export type DiffWrap = 'auto' | 'on' | 'off';
 /** The narrowest pane a diff shows side by side in, as VS Code's diff editor switches to inline at 900 px. */
 export const SPLIT_MIN_WIDTH = 900;
-export { WRAP_KEY } from './wrapPref.js';
+export { WRAP_KEY } from '../files/wrapPreference.js';
 
 /** The layout and wrapping a diff shows with in a pane `width` pixels wide. */
 export function diffLayout(choice: DiffLayout, wrap: DiffWrap, width: number): { layout: 'split' | 'stacked'; wrap: boolean } {

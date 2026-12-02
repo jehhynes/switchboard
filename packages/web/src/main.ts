@@ -75,7 +75,7 @@ import { ChangesController, diffLayout, quoteText } from './changes/changes.js';
 import { LocalFilesController } from './files/localFiles.js';
 import { FileViews } from './files/fileView.js';
 import type { FileSpec } from './files/fileView.js';
-import { keepWrap, storedWrap } from './changes/wrapPref.js';
+import { keepWrap, storedWrap } from './files/wrapPreference.js';
 import { artifactTarget, decodedTarget, fileTabLink, localFileUrl, watchPictures } from './files/localLinks.js';
 import type { DiffModule } from './diff/types.js';
 import { useFileIcons } from './files/fileIcons.js';

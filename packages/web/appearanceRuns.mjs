@@ -29,9 +29,9 @@ const SOME_RUNS = {
   'packages/web/src/conversation/replyFade.ts': ['fade'],
   'packages/web/check-fade.mjs': ['fade'],
   'packages/web/src/connection/connection.ts': ['offline'],
-  'packages/web/src/app-shell/sw.ts': ['offline'],
-  'packages/web/src/app-shell/swEntry.ts': ['offline'],
-  'packages/web/src/app-shell/boot.js': ['offline'],
+  'packages/web/src/pwa/sw.ts': ['offline'],
+  'packages/web/src/pwa/swEntry.ts': ['offline'],
+  'packages/web/src/pwa/boot.js': ['offline'],
   'packages/web/check-offline.mjs': ['offline'],
   'packages/web/check-console.mjs': ['console'],
 };
