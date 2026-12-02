@@ -24,7 +24,7 @@ describe('the shell', () => {
       'div#connection',
       'div.live',
       'div#toast',
-      'div',
+      'div#settings',
     ]);
     expect([...frame.side.children].map((one) => one.id || one.className)).toEqual(['side-head', 'conn-banner-host', 'list', 'sash drawer-sash']);
     expect([...frame.main.children].map((one) => one.id || one.className)).toEqual(['head', 'conn-banner-host', 'panel', 'note', 'composer']);

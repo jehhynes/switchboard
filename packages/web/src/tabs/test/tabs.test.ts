@@ -138,7 +138,7 @@ describe('the strips drawn from stripTabs', () => {
   });
 
   it('ConversationStrip_EveryTab_DrawnInTheSameOrderAfterConversation', () => {
-    expect(draw(renderTabs(newView(), state, true, open, true)).map(name)).toEqual(['conversation', ...drawnOrder]);
+    expect(draw(renderTabs('conversation', state, true, open, true)).map(name)).toEqual(['conversation', ...drawnOrder]);
   });
 
   it('Strip_TabsBeyondTheFit_GoToMoreAtTheEnd', () => {
@@ -237,12 +237,11 @@ describe('fitTabs', () => {
 
 describe('a kind of tab the strip does not know', () => {
   const state: PageState = { ...EMPTY, artifacts: full.artifacts as ArtifactView[] };
-  // An `acme` kind: two tabs after the links, kept first in a crowded strip, the second closable, the first unread.
+  // An `acme` kind: two tabs, kept first in a crowded strip, the second closable, the first unread.
   const acme: StripKind = {
     tabs: () =>
       ['one', 'two'].map((name, index): TabView => ({
         id: `acme:${name}`,
-        order: 4.5,
         fit: index === 0 ? -1 : FIT_REST,
         selected: false,
         unread: index === 0,
@@ -252,7 +251,8 @@ describe('a kind of tab the strip does not know', () => {
         row: () => h('button', { class: 'menu-row', role: 'menuitem', 'data-acme': name }, name) as VNode,
       })),
   };
-  const kinds = [...STRIP_KINDS, acme];
+  // Listed after the links.
+  const kinds = [...STRIP_KINDS.slice(0, 5), acme, ...STRIP_KINDS.slice(5)];
   const strip = { links, link: links[1]!.url, open: null, menu: true, now: 0, files: full.files, changes: newChanges(), history: true, kinds };
 
   it('Strip_UnknownKind_DrawsItsTabsInItsOrderWithItsOwnMarkup', () => {

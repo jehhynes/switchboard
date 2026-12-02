@@ -5,7 +5,7 @@ import { providerMark } from '@switchboard/conversation/providerIcons';
 import { selectedEntry, selectedRow, stateIcon } from '../shell/model.js';
 import type { PageState } from '../shell/model.js';
 import { ago, LINK_LABEL_MAX, rowKey } from '../tabs/render.js';
-import type { SideTab, View } from '../tabs/render.js';
+import type { View } from '../tabs/render.js';
 import { stripContent, UnreadDot } from '../tabs/strip.js';
 import type { ArtifactStrip } from '../tabs/strip.js';
 import { ConnectionDot } from '../connection/connectionView.js';
@@ -312,13 +312,13 @@ export function renderPoolHead(row: PageRow, view: View): VNode {
 }
 
 /**
- * The tab strip atop the column right of the conversation on a wide screen, in `stripTabs`' order (`stripContent`); the conversation keeps its own
- * pane beside it. `end`, as the maximize button, closes the strip.
+ * The tab strip atop the column right of the conversation on a wide screen, in `stripTabs`' order (`stripContent`), with the tab of the kind
+ * `shown` names (`TabKind.id`) selected; the conversation keeps its own pane beside it. `end`, as the maximize button, closes the strip.
  */
-export function renderSideSwitch(side: SideTab, state: PageState, browser = false, strip: ArtifactStrip = { open: null, menu: false, now: 0 }, console = true, end: ComponentChildren = null): VNode {
+export function renderSideSwitch(shown: string, state: PageState, browser = false, strip: ArtifactStrip = { open: null, menu: false, now: 0 }, console = true, end: ComponentChildren = null): VNode {
   return (
     <nav class="tabs side-switch" role="tablist" aria-label="Side panel">
-      {stripContent('wide', side, state, browser, strip, console)}
+      {stripContent('wide', shown, state, browser, strip, console)}
       {end}
     </nav>
   );
@@ -347,11 +347,11 @@ export function renderPoolTabs(state: PageState, strip: ArtifactStrip): VNode {
   );
 }
 
-/** The conversation's tab strip on a narrower screen: Chat, then the column's tabs in the same order (`stripContent`). */
-export function renderTabs(view: View, state: PageState, browser = false, strip: ArtifactStrip = { open: null, menu: false, now: 0 }, console = true): VNode {
+/** The conversation's tab strip on a narrower screen: Chat, then the column's tabs in the same order (`stripContent`), with the tab of the kind `shown` names selected. */
+export function renderTabs(shown: string, state: PageState, browser = false, strip: ArtifactStrip = { open: null, menu: false, now: 0 }, console = true): VNode {
   return (
     <nav class="tabs" role="tablist">
-      {stripContent('narrow', view.tab, state, browser, strip, console)}
+      {stripContent('narrow', shown, state, browser, strip, console)}
     </nav>
   );
 }

@@ -4,7 +4,7 @@ import { renderHeader, renderSideSwitch, renderTabs } from '../../conversation/h
 import { newChanges } from '../../changes/changes.js';
 import { EMPTY, stateIcon } from '../../shell/model.js';
 import type { PageState } from '../../shell/model.js';
-import { newView, TABS } from '../render.js';
+import { newView } from '../render.js';
 import { PAGE_ASSETS } from '@switchboard/web';
 import type { TabFit } from '../tabs.js';
 import { frameLink } from '../iframeBrowser.js';
@@ -37,7 +37,7 @@ function labelSelector(): string {
 
 describe('the tab strips', () => {
   const strips = [
-    draw(renderTabs(newView(), state, true, { open: null, menu: false, now: 0, changes, history: true }, true)),
+    draw(renderTabs('conversation', state, true, { open: null, menu: false, now: 0, changes, history: true }, true)),
     draw(renderSideSwitch('history', state, true, { open: 'chat/a2.md', fit: room(7), menu: false, now: 0, changes, history: true }, true)),
   ];
 
@@ -71,7 +71,6 @@ describe('the tab strips', () => {
     expect(strips[0]!.querySelector('.changes-tab ~ [data-tab="console"]')).not.toBeNull();
     // History has a close mark, as an artifact's tab.
     expect(strips.map((strip) => strip.querySelector('.history-tab > [data-action="close-history"]')?.getAttribute('aria-label'))).toEqual(['Close History', 'Close History']);
-    expect(TABS.every((one) => one.icon !== '')).toBe(true);
   });
 
   it('LinkTabs_Drawn_ShowAnIconForWhatTheyOpenBeforeALabelNamingTheItem', () => {
@@ -84,7 +83,7 @@ describe('the tab strips', () => {
     ];
 
     for (const strip of [
-      draw(renderTabs({ ...newView(), tab: 'browser' }, state, true, { links, link: links[0]!.url, open: null, menu: false, now: 0, changes }, true)),
+      draw(renderTabs('browser', state, true, { links, link: links[0]!.url, open: null, menu: false, now: 0, changes }, true)),
       draw(renderSideSwitch('browser', state, true, { links, link: links[0]!.url, open: null, menu: false, now: 0, changes }, true)),
     ]) {
       const tabs = [...strip.querySelectorAll<HTMLElement>('.link-tab .tab-open')];
@@ -181,7 +180,7 @@ describe('the tab strips', () => {
   });
 
   it('LinkTabs_InTheStrip_AreItsOwnChildrenSoTheyAreCounted', () => {
-    const strip = draw(renderTabs({ ...newView(), tab: 'browser' }, state, true, { open: null, menu: false, now: 0, links: [frameLink('https://github.com/o/r/issues/1', 'Ticket'), frameLink('https://github.com/o/r/pull/2', 'PR #2')], link: 'https://github.com/o/r/pull/2' }));
+    const strip = draw(renderTabs('browser', state, true, { open: null, menu: false, now: 0, links: [frameLink('https://github.com/o/r/issues/1', 'Ticket'), frameLink('https://github.com/o/r/pull/2', 'PR #2')], link: 'https://github.com/o/r/pull/2' }));
 
     expect([...strip.querySelectorAll(':scope .tabs > .link-tab')].map((tab) => tab.textContent)).toEqual(['#1', '#2']);
   });
@@ -191,7 +190,7 @@ describe('the label beside an icon', () => {
   it('IconRows_EveryTextBesideAnIcon_IsTrimmedToItsCapHeight', () => {
     const selector = labelSelector();
     const hosts = [
-      draw(renderTabs(newView(), state, true, { open: null, fit: room(3), menu: true, now: 0, changes }, true)),
+      draw(renderTabs('conversation', state, true, { open: null, fit: room(3), menu: true, now: 0, changes }, true)),
       draw(renderHeader(state, { ...newView(), picker: true })),
       draw(renderHeader(state, { ...newView(), actions: true })),
     ];

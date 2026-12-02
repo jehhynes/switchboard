@@ -12,11 +12,10 @@ import { linkColor } from '../list/list.js';
 import { FileTab, LocalTabButton, localTabName } from '../files/localFiles.js';
 import type { LocalFilesView } from '../files/localFiles.js';
 import type { PageState } from '../shell/model.js';
-import { ago, TABS } from './render.js';
-import type { Tab } from './render.js';
+import { ago } from './render.js';
 import { useSlice } from '../shell/store.js';
 import type { Readable } from '../shell/store.js';
-import { filePath, FIT_REST, fitTabs, ORDER, stripTabs, UNMEASURED } from './tabs.js';
+import { filePath, FIT_REST, fitTabs, stripTabs, UNMEASURED } from './tabs.js';
 import type { MoreRow, StripKind, StripLayout, StripState, TabFit, TabView } from './tabs.js';
 
 /**
@@ -142,15 +141,13 @@ function LinkTab({ link, selected }: { link: FrameLink; selected: boolean }) {
 /** The attribute that names a fixed tab: `data-side` in the column's strip, `data-tab` in the conversation's. */
 const fixedAttr = (layout: StripLayout): 'data-side' | 'data-tab' => (layout === 'wide' ? 'data-side' : 'data-tab');
 
-/** A fixed tab of `TABS`, drawn as a plain tab and listed in More by its icon and label. */
-function fixedTab(tab: Tab, state: StripState, layout: StripLayout, order: number, fit: number, unread = false): TabView {
-  const { label, icon } = TABS.find((one) => one.tab === tab)!;
+/** A fixed tab, named by its kind's id (`TabKind.id`), drawn as a plain tab and listed in More by its icon and label. */
+function fixedTab(tab: string, label: string, icon: string, state: StripState, layout: StripLayout, fit: number, unread = false): TabView {
   const attr = fixedAttr(layout);
   const selected = state.shown === tab;
 
   return {
     id: tab,
-    order,
     fit,
     selected,
     unread,
@@ -163,7 +160,7 @@ function fixedTab(tab: Tab, state: StripState, layout: StripLayout, order: numbe
 
 /** Chat, first in the conversation's strip; the column's strip has none, as the conversation keeps its own pane beside it. */
 export const conversationStrip: StripKind = {
-  tabs: (state, layout) => (layout === 'narrow' ? [fixedTab('conversation', state, layout, ORDER.conversation, 0)] : []),
+  tabs: (state, layout) => (layout === 'narrow' ? [fixedTab('conversation', 'Chat', 'comment-discussion', state, layout, 0)] : []),
 };
 
 /** Changes, while the strip has it: drawn by changes.tsx, with the unread dot while a changed file is not ticked viewed. */
@@ -180,7 +177,6 @@ export const changesStrip: StripKind = {
     return [
       {
         id: 'changes',
-        order: ORDER.changes,
         fit: 1,
         selected,
         unread,
@@ -195,7 +191,7 @@ export const changesStrip: StripKind = {
 
 /** Files, beside Changes. */
 export const filesStrip: StripKind = {
-  tabs: (state, layout) => (state.changes ? [fixedTab('files', state, layout, ORDER.files, FIT_REST)] : []),
+  tabs: (state, layout) => (state.changes ? [fixedTab('files', 'Files', 'files', state, layout, FIT_REST)] : []),
 };
 
 /** History, open only once asked for (main.ts `openHistory`), with a close mark; the unread dot while the state it shows is unread and another tab shows. */
@@ -212,7 +208,6 @@ export const historyStrip: StripKind = {
     return [
       {
         id: 'history',
-        order: ORDER.history,
         fit: 2,
         selected,
         unread,
@@ -229,7 +224,7 @@ export const historyStrip: StripKind = {
 export const linksStrip: StripKind = {
   tabs: (state, layout) => {
     if (state.links === undefined) {
-      return state.browser ? [fixedTab('browser', state, layout, ORDER.links, FIT_REST)] : [];
+      return state.browser ? [fixedTab('browser', 'Browser', 'globe', state, layout, FIT_REST)] : [];
     }
 
     return state.links.map((link): TabView => {
@@ -237,7 +232,6 @@ export const linksStrip: StripKind = {
 
       return {
         id: `link:${link.url}`,
-        order: ORDER.links,
         fit: FIT_REST,
         selected,
         unread: false,
@@ -272,7 +266,7 @@ export const artifactsStrip: StripKind = {
         const unread = state.unread?.has(artifact.path) === true;
         const now = state.now ?? 0;
 
-        return { id: `artifact:${artifact.path}`, order: ORDER.artifacts, fit: FIT_REST, selected, unread, closable: true, subject: artifact.path, tab: () => ArtifactTab({ artifact, selected, unread, now }), row: () => artifactRow(artifact, unread, now) };
+        return { id: `artifact:${artifact.path}`, fit: FIT_REST, selected, unread, closable: true, subject: artifact.path, tab: () => ArtifactTab({ artifact, selected, unread, now }), row: () => artifactRow(artifact, unread, now) };
       }),
   more: (state) =>
     [...state.artifacts]
@@ -294,7 +288,6 @@ export const fileStrip: StripKind = {
 
       return {
         id: `file:${path}`,
-        order: ORDER.file,
         fit: FIT_REST,
         selected,
         unread: false,
@@ -313,7 +306,7 @@ export const fileStrip: StripKind = {
 
 /** Console, last, while the session has one. */
 export const consoleStrip: StripKind = {
-  tabs: (state, layout) => (state.console ? [fixedTab('console', state, layout, ORDER.console, FIT_REST)] : []),
+  tabs: (state, layout) => (state.console ? [fixedTab('console', 'Console', 'terminal', state, layout, FIT_REST)] : []),
 };
 
 /** The strip's kinds of tab, which a strip drawn with no kinds of the page's draws (`ArtifactStrip.kinds`). */
@@ -353,7 +346,7 @@ const fixedFit = (fit: TabFit): Readable<TabFit> => ({ get: () => fit, subscribe
  * A strip's tabs, in `stripTabs`' order for its layout: those that fit (`fitTabs`), and More at the end with the rest and the closed artifacts.
  * It follows the strip's measured room (`fitting` in tabs.ts), so a new measure draws it again.
  */
-function StripTabs({ layout, shown, state, browser, strip, console }: { layout: StripLayout; shown: Tab; state: PageState; browser: boolean; strip: ArtifactStrip; console: boolean }) {
+function StripTabs({ layout, shown, state, browser, strip, console }: { layout: StripLayout; shown: string; state: PageState; browser: boolean; strip: ArtifactStrip; console: boolean }) {
   const given = strip.fit ?? UNMEASURED;
   const fit = useSlice('get' in given ? given : fixedFit(given));
   const closed = strip.closed ?? new Set<string>();
@@ -374,6 +367,6 @@ function StripTabs({ layout, shown, state, browser, strip, console }: { layout: 
 }
 
 /** A strip's tabs and More, drawn into its `nav`. */
-export function stripContent(layout: StripLayout, shown: Tab, state: PageState, browser: boolean, strip: ArtifactStrip, console: boolean): VNode {
+export function stripContent(layout: StripLayout, shown: string, state: PageState, browser: boolean, strip: ArtifactStrip, console: boolean): VNode {
   return <StripTabs layout={layout} shown={shown} state={state} browser={browser} strip={strip} console={console} />;
 }

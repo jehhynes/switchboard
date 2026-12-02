@@ -14,10 +14,10 @@ describe('the slices that wait for a work item to show', () => {
     expect(route.take()).toBeNull();
 
     route.wait({ w: 1, t: 'history' });
-    route.wait({ w: 2, t: 'changes', f: 'src/a.ts' });
+    route.wait({ w: 2, t: 'changes', with: { f: 'src/a.ts' } });
 
     expect(route.waiting()).toBe(2);
-    expect(route.take()).toEqual({ w: 2, t: 'changes', f: 'src/a.ts' });
+    expect(route.take()).toEqual({ w: 2, t: 'changes', with: { f: 'src/a.ts' } });
     expect(route.waiting()).toBeNull();
     expect(route.take()).toBeNull();
   });

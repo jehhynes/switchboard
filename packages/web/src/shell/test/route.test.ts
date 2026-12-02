@@ -1,41 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { parseRoute, parseScrolls, parseTabSets, routeHash, SCROLLS_KEPT, startRoute, TAB_SETS_KEPT, withScroll, withTabSet } from '../route.js';
+import { parseRoute, parseScrolls, parseTabSets, routeHash, routeWith, SCROLLS_KEPT, startRoute, TAB_SETS_KEPT, whole, withScroll, withTabSet } from '../route.js';
 import type { TabSet } from '../route.js';
 
 describe('the route', () => {
   it('reads and writes the work item, its tab, what the tab shows and History in the hash, and nothing for anything else', () => {
-    expect(parseRoute('#w=12')).toMatchObject({ w: 12, t: null, h: null });
+    expect(parseRoute('#w=12')).toMatchObject({ w: 12, t: null, with: {}, h: null });
     expect(parseRoute('#w=12&t=artifact%3Achat%2Freport.md')).toMatchObject({ w: 12, t: 'artifact:chat/report.md' });
     expect(routeHash({ w: 12, t: 'artifact:chat/report.md' })).toBe('#w=12&t=artifact%3Achat%2Freport.md');
     expect(routeHash({ w: 12, t: null })).toBe('#w=12');
     expect(routeHash({ w: null, t: 'status' })).toBe('#');
 
-    const changes = routeHash({ w: 3, t: 'changes', f: 'src/a b.ts' });
+    const changes = routeHash({ w: 3, t: 'changes', with: { f: 'src/a b.ts' } });
 
     expect(changes).toBe('#w=3&t=changes&f=src%2Fa%20b.ts');
-    expect(parseRoute(changes)).toMatchObject({ w: 3, t: 'changes', f: 'src/a b.ts', p: null });
+    expect(parseRoute(changes)).toMatchObject({ w: 3, t: 'changes', with: { f: 'src/a b.ts' } });
 
-    const local = routeHash({ w: 3, t: 'file', p: 'D:/w/README.md', l: 40, h: { ticketId: 9, key: 'gh 9' } });
+    // What the tab shows, in the order given, before History.
+    const local = routeHash({ w: 3, t: 'file', with: { p: 'D:/w/README.md', l: '40' }, h: { ticketId: 9, key: 'gh 9' } });
 
     expect(local).toBe('#w=3&t=file&p=D%3A%2Fw%2FREADME.md&l=40&h=9&hk=gh%209');
-    expect(parseRoute(local)).toEqual({ w: 3, t: 'file', f: null, p: 'D:/w/README.md', l: 40, u: null, h: { ticketId: 9, key: 'gh 9' } });
-    // The Files tab's file, by its path in the worktree, at a line.
-    const files = routeHash({ w: 3, t: 'files', p: 'src/a b.ts', l: 7 });
-
-    expect(files).toBe('#w=3&t=files&p=src%2Fa%20b.ts&l=7');
-    expect(parseRoute(files)).toMatchObject({ w: 3, t: 'files', f: null, p: 'src/a b.ts', l: 7 });
-    expect(routeHash({ w: 3, t: 'files' })).toBe('#w=3&t=files');
-    // What a tab shows belongs to that tab only.
-    expect(routeHash({ w: 3, t: 'status', f: 'x', p: 'y', l: 2 })).toBe('#w=3&t=status');
+    expect(parseRoute(local)).toEqual({ w: 3, t: 'file', with: { p: 'D:/w/README.md', l: '40' }, h: { ticketId: 9, key: 'gh 9' } });
+    // A parameter given twice counts the first time; an empty one, and the route's own names, are not what a tab shows.
+    expect(parseRoute('#w=3&t=files&p=a&p=b&l=&w=4').with).toEqual({ p: 'a' });
+    expect(parseRoute('#w=3&t=files&p=&p=a&l=&l=7&u=&u=https%3A%2F%2Fexample.com%2F').with).toEqual({});
+    expect(routeHash({ w: 3, t: 'files', with: { w: '9', t: 'x', h: '1', p: 'a' } })).toBe('#w=3&t=files&p=a');
+    // Nothing a tab shows without a tab.
+    expect(routeHash({ w: 3, t: null, with: { f: 'x' } })).toBe('#w=3');
     // History over the list, with no work item open.
     expect(parseRoute('#h=9&hk=gh%209')).toMatchObject({ w: null, h: { ticketId: 9, key: 'gh 9' } });
 
-    for (const hash of ['', '#', '#w=', '#w=0', '#w=-3', '#w=1.5', '#w=abc', '#t=status']) {
-      expect(parseRoute(hash)).toMatchObject({ w: null, t: null, h: null });
+    for (const hash of ['', '#', '#w=', '#w=0', '#w=-3', '#w=1.5', '#w=abc', '#t=status', '#t=file&p=a']) {
+      expect(parseRoute(hash)).toMatchObject({ w: null, t: null, with: {}, h: null });
     }
   });
 
-  it("reads #list as the phone's list, kept over the device's route, and a link tab's URL, with an older address's t=browser read as a link tab", () => {
+  it("reads #list as the phone's list, kept over the device's route, and a URL as what a tab shows", () => {
     expect(parseRoute('#list')).toMatchObject({ w: null, t: null, list: true });
     expect(routeHash({ w: 3, t: 'status', list: true })).toBe('#list');
     expect(startRoute('#list', '#w=9&t=status')).toMatchObject({ w: null, list: true });
@@ -43,21 +42,20 @@ describe('the route', () => {
     expect(parseRoute('#w=3&list').list).toBeUndefined();
     expect(parseRoute('#list=1').list).toBeUndefined();
 
-    const link = routeHash({ w: 3, t: 'link', u: 'https://github.com/o/r/pull/5?x=1#y' });
+    const link = routeHash({ w: 3, t: 'link', with: { u: 'https://github.com/o/r/pull/5?x=1#y' } });
 
     expect(link).toBe('#w=3&t=link&u=https%3A%2F%2Fgithub.com%2Fo%2Fr%2Fpull%2F5%3Fx%3D1%23y');
-    expect(parseRoute(link)).toMatchObject({ w: 3, t: 'link', u: 'https://github.com/o/r/pull/5?x=1#y' });
-    expect(parseRoute('#w=3&t=browser')).toMatchObject({ w: 3, t: 'link', u: null });
-    // The URL belongs to the link tab only.
-    expect(routeHash({ w: 3, t: 'history', u: 'https://example.com/' })).toBe('#w=3&t=history');
-    expect(parseRoute('#w=3&t=history&u=https%3A%2F%2Fexample.com%2F').u).toBeNull();
-    // An address from before History took the Status tab's place opens History.
-    expect(parseRoute('#w=3&t=status')).toMatchObject({ w: 3, t: 'history' });
+    expect(parseRoute(link)).toMatchObject({ w: 3, t: 'link', with: { u: 'https://github.com/o/r/pull/5?x=1#y' } });
+  });
+
+  it('gives what a tab shows as text, without the values it lacks, and reads a whole number', () => {
+    expect(routeWith({ p: 'src/a.ts', l: 7, f: null, u: undefined, e: '' })).toEqual({ p: 'src/a.ts', l: '7' });
+    expect([whole('7'), whole('0'), whole('-2'), whole('1.5'), whole('x'), whole(''), whole(null), whole(undefined)]).toEqual([7, null, null, null, null, null, null, null]);
   });
 
   it("starts on the address's route, or with none in it on the one this device kept, as an installed app started again at its start URL", () => {
     expect(startRoute('#w=3', '#w=9&t=status')).toMatchObject({ w: 3, t: null });
-    expect(startRoute('', '#w=9&t=status')).toMatchObject({ w: 9, t: 'history' });
+    expect(startRoute('', '#w=9&t=status')).toMatchObject({ w: 9, t: 'status' });
     expect(startRoute('#h=4&hk=k', '#w=9')).toMatchObject({ w: null, h: { ticketId: 4, key: 'k' } });
     expect(startRoute('', null)).toMatchObject({ w: null, t: null });
     expect(startRoute('', '#')).toMatchObject({ w: null, t: null });

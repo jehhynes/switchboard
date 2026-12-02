@@ -4,18 +4,15 @@
 import type { Store } from './store.js';
 
 /**
- * The open work item and its tab: `history`, `console`, `artifact:<path>`, `link` with the link tab's URL `u`, `changes` with the file
- * `f` its diff was at, `files` with the worktree file `p` its view shows at line `l`, or `file` with the local file `p` at line `l`; null for its Chat tab. An address from before link tabs had URLs names
- * `browser`, read as `link` with no URL, and one from before History took the Status tab's place names `status`, read as `history`. `h` is the ticket whose History an address from before History was a tab showed, with its key, which
- * the page opens as the History tab. `list` is the phone's list (`#list`), which names no work item.
+ * The open work item, its tab `t`, null for its Chat tab, and what the tab shows (`with`), each as the tab's kind names them, writing them
+ * (`TabKind.route`) and reading them (`TabKind.open`), an older address's names among them (`TabKind.legacy`). `h` is the ticket whose History an address from before
+ * History was a tab showed, with its key, which the page opens as the History tab. `list` is the phone's list (`#list`), which names no work item.
  */
 export interface Route {
   readonly w: number | null;
   readonly t: string | null;
-  readonly f?: string | null;
-  readonly p?: string | null;
-  readonly l?: number | null;
-  readonly u?: string | null;
+  /** The address's other parameters, in its order, without empty ones: what the tab shows, as a file and its line or a link's URL. */
+  readonly with?: Readonly<Record<string, string>>;
   readonly h?: { readonly ticketId: number; readonly key: string } | null;
   readonly list?: boolean;
 }
@@ -49,26 +46,41 @@ export const SCROLL_KEY = 'switchboard.scroll';
 /** How many places it keeps, the latest. */
 export const SCROLLS_KEPT = 40;
 
-const whole = (value: string | null): number | null => {
+/** A whole number of a route, as a work item's ID or a line; null for none or any other value. */
+export const whole = (value: string | null | undefined): number | null => {
   const number = Number(value);
 
-  return value !== null && Number.isSafeInteger(number) && number > 0 ? number : null;
+  return value != null && Number.isSafeInteger(number) && number > 0 ? number : null;
 };
+
+/** The parameters of a route's own, which `with` leaves out. */
+const OWN = new Set(['w', 't', 'h', 'hk']);
 
 /** The route a hash names, as `#w=12&t=changes&f=src%2Fa.ts`; no work item for any other. */
 export function parseRoute(hash: string): Route {
   if (hash === LIST_HASH) {
-    return { w: null, t: null, f: null, p: null, l: null, u: null, h: null, list: true };
+    return { w: null, t: null, with: {}, h: null, list: true };
   }
 
   const params = new URLSearchParams(hash.replace(/^#/, ''));
   const w = whole(params.get('w'));
   const ticketId = whole(params.get('h'));
   const h = ticketId === null ? null : { ticketId, key: params.get('hk') ?? '' };
-  const named = w === null ? null : params.get('t') || null;
-  const t = named === 'browser' ? 'link' : named === 'status' ? 'history' : named;
+  const named = new Map<string, string>();
 
-  return { w, t, f: t === 'changes' ? params.get('f') || null : null, p: t === 'file' || t === 'files' ? params.get('p') || null : null, l: t === 'file' || t === 'files' ? whole(params.get('l')) : null, u: t === 'link' ? params.get('u') || null : null, h };
+  // A name given twice counts the first time, empty or not, as `get` reads it.
+  for (const [name, value] of params) {
+    if (w !== null && !OWN.has(name) && !named.has(name)) {
+      named.set(name, value);
+    }
+  }
+
+  return { w, t: w === null ? null : params.get('t') || null, with: Object.fromEntries([...named].filter(([, value]) => value !== '')), h };
+}
+
+/** What a tab shows, as a route's `with`: each value given, as text. */
+export function routeWith(values: Readonly<Record<string, string | number | null | undefined>>): Record<string, string> {
+  return Object.fromEntries(Object.entries(values).flatMap(([name, value]) => (value == null || value === '' ? [] : [[name, String(value)]])));
 }
 
 export function routeHash(route: Route): string {
@@ -82,23 +94,7 @@ export function routeHash(route: Route): string {
     params.push(['w', String(route.w)]);
 
     if (route.t !== null) {
-      params.push(['t', route.t]);
-    }
-
-    if (route.t === 'changes' && route.f != null) {
-      params.push(['f', route.f]);
-    }
-
-    if (route.t === 'link' && route.u != null) {
-      params.push(['u', route.u]);
-    }
-
-    if ((route.t === 'file' || route.t === 'files') && route.p != null) {
-      params.push(['p', route.p]);
-
-      if (route.l != null) {
-        params.push(['l', String(route.l)]);
-      }
+      params.push(['t', route.t], ...Object.entries(route.with ?? {}).filter(([name]) => !OWN.has(name)));
     }
   }
 

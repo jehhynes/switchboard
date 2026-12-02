@@ -10,26 +10,6 @@ import type { SnoozeChoice } from '@switchboard/core/snooze';
 import type { ProviderDescriptor } from '@switchboard/core';
 import type { DotView } from '../connection/connectionView.js';
 
-/** `diff` shows the open file's diff tab (`changes.tsx`), which has no fixed tab of its own. */
-export type Tab = 'conversation' | 'history' | 'artifacts' | 'console' | 'browser' | 'diff' | 'files' | 'file';
-export const TABS: Array<{ tab: Tab; label: string; icon: string }> = [
-  { tab: 'conversation', label: 'Chat', icon: 'comment-discussion' },
-  { tab: 'history', label: 'History', icon: 'history' },
-  { tab: 'artifacts', label: 'Artifacts', icon: 'files' },
-  { tab: 'console', label: 'Console', icon: 'terminal' },
-  { tab: 'browser', label: 'Browser', icon: 'globe' },
-  { tab: 'files', label: 'Files', icon: 'files' },
-];
-
-/** A fixed tab's codicon, by its tab. */
-export function tabIcon(tab: Tab | SideTab): string {
-  return TABS.find((one) => one.tab === tab)?.icon ?? 'file';
-}
-
-/** What the column right of the conversation shows on a wide screen. */
-export type SideTab = 'history' | 'artifacts' | 'console' | 'browser' | 'diff' | 'files' | 'file';
-export const SIDE_TABS: readonly SideTab[] = ['history', 'artifacts', 'console', 'browser'];
-
 /**
  * The artifacts whose tabs are closed (architecture.md § Web page): each closed at its version, until a newer version opens its tab again.
  */
@@ -141,9 +121,8 @@ export interface CardDraft {
   menuOpen: boolean;
 }
 
-/** What the page keeps beside the hub's state: the tab shown, open folds, the open dropdown, the cards and the open artifact. */
+/** What the page keeps beside the hub's state: open folds, the open dropdown, the cards and the open artifact. */
 export interface View {
-  tab: Tab;
   open: Set<string>;
   picker: boolean;
   cards: Map<string, CardDraft>;
@@ -169,8 +148,6 @@ export interface View {
   sheet: Sheet | null;
   /** A row action is running, so its controls wait. */
   acting: boolean;
-  /** What the column right of the conversation shows on a wide screen. */
-  side: SideTab;
   /**
    * New conversation…'s draft in the shown work item (architecture.md § Web page), which starts nothing until its first message is sent; null
    * while the page shows a session.
@@ -203,7 +180,7 @@ export type Sheet =
   | { kind: 'snooze'; row: string; label: string; title: string; choices: SnoozeChoice[]; picked: string; date: string; comment: string }
   | { kind: 'text'; title: string; text: string };
 
-export const newView = (): View => ({ tab: 'conversation', open: new Set(), picker: false, cards: new Map(), artifact: null, requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, actions: false, linkMenu: false, copyMenu: false, rowMenu: null, sheet: null, acting: false, prompt: null, newDraft: null, side: 'history', tabMenu: false });
+export const newView = (): View => ({ open: new Set(), picker: false, cards: new Map(), artifact: null, requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, actions: false, linkMenu: false, copyMenu: false, rowMenu: null, sheet: null, acting: false, prompt: null, newDraft: null, tabMenu: false });
 
 /** The longest menu label for a link, carried over from the retired dock; a longer one is cut with an ellipsis and shown whole in its tooltip. */
 export const LINK_LABEL_MAX = 48;

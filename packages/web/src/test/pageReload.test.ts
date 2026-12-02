@@ -278,6 +278,8 @@ describe('the page in use', () => {
       ['#w=1&t=file&p=D%3A%2Fw%2FREADME.md&l=4', 'file:D:/w/README.md', '#w=1&t=file&p=D%3A%2Fw%2FREADME.md&l=4'],
       ['#w=1&t=file', 'changes', '#w=1&t=changes'],
       ['#w=1&t=other', 'changes', '#w=1&t=changes'],
+      ['#w=1&t=constructor', 'changes', '#w=1&t=changes'],
+      ['#w=1&t=files&p=&p=src%2Fa.ts', 'files', '#w=1&t=files'],
     ];
     const shown: string[] = [];
 

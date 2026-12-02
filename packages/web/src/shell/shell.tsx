@@ -78,7 +78,7 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
       {/* The toast over the page (toast.tsx): every refusal and failure, a copy that worked and the needs-you message. */}
       <div id="toast"></div>
       {/* Settings over the whole page (settings.tsx). */}
-      <div></div>
+      <div id="settings"></div>
     </>
   );
 }
@@ -116,6 +116,6 @@ export function drawShell(root: HTMLElement, side: Span, chat: Span): Frame {
     reportSheet: host('#report-sheet'),
     connection: host('#connection'),
     toast: host('#toast'),
-    settings: host('#toast + div'),
+    settings: host('#settings'),
   };
 }

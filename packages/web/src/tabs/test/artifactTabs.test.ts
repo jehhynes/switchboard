@@ -198,7 +198,7 @@ describe('the artifact tabs', () => {
   });
 
   it('end the conversation tab strip on a narrower screen the same way', () => {
-    const markup = html(renderTabs({ ...newView(), tab: 'artifacts' }, state, false, { history: true, open: 'chat/a7.md', fit: room(3), menu: false, now: 0 }));
+    const markup = html(renderTabs('artifacts', state, false, { history: true, open: 'chat/a7.md', fit: room(3), menu: false, now: 0 }));
 
     expect(paths(markup, 'data-tab')).toEqual(['conversation', 'history']);
     expect(tabPaths(markup)).toEqual(['chat/a7.md']);
@@ -257,8 +257,8 @@ describe('the tab strip on a narrow screen', () => {
   it('names More and the Changes tab with their counts, and dots the Changes tab while a file is not viewed', () => {
     const state = { ...EMPTY, artifacts: eight };
 
-    expect(html(renderTabs(newView(), state, false, { history: true, open: null, fit: room(3), menu: false, now: 0 }))).toContain('aria-label="8 more tabs"');
-    expect(html(renderTabs(newView(), state, false, { history: true, open: null, fit: room(3), menu: false, now: 0 }))).not.toContain('unread-dot');
+    expect(html(renderTabs('conversation', state, false, { history: true, open: null, fit: room(3), menu: false, now: 0 }))).toContain('aria-label="8 more tabs"');
+    expect(html(renderTabs('conversation', state, false, { history: true, open: null, fit: room(3), menu: false, now: 0 }))).not.toContain('unread-dot');
     expect(html(changesTab(newChanges(), false))).toContain('aria-label="Changes"');
     const list = (total: number, ...viewed: boolean[]) => ({ ...newChanges(), list: { total, rows: viewed.map((one) => ({ viewed: one })) } as never });
 
@@ -273,7 +273,7 @@ describe('the tab strip on a narrow screen', () => {
     expect(html(changesTab(list(3, true, true), true))).toContain('aria-label="Changes, 2 of the first 2 of 3 files viewed"');
     expect(html(changesTab(list(3, true, false), true))).toContain('unread-dot');
     // Changes held in More marks More, and its row, while a file is not viewed.
-    const held = (changes: ReturnType<typeof list>): HTMLElement => Object.assign(document.createElement('div'), { innerHTML: html(renderTabs(newView(), state, false, { history: true, open: null, fit: { ...room(1), width: 140 }, menu: true, now: 0, changes })) });
+    const held = (changes: ReturnType<typeof list>): HTMLElement => Object.assign(document.createElement('div'), { innerHTML: html(renderTabs('conversation', state, false, { history: true, open: null, fit: { ...room(1), width: 140 }, menu: true, now: 0, changes })) });
     const unviewed = held(list(2, true, false));
 
     expect(unviewed.querySelector('.tab-menu [data-action="diff-tab"] .title > .unread-dot')).not.toBeNull();
