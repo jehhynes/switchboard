@@ -299,23 +299,23 @@ describe('the page in use', () => {
 
     hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions })])] });
     snooze();
-    expect(root.querySelector('.sheet-title')!.textContent).toBe('Snooze');
-    expect(root.querySelector('.sheet-subtitle')!.textContent).toBe('Fix it');
-    expect(document.activeElement).toBe(root.querySelector('.sheet input[name="snooze"]'));
+    expect(root.querySelector('.dialog-title')!.textContent).toBe('Snooze');
+    expect(root.querySelector('.dialog-subtitle')!.textContent).toBe('Fix it');
+    expect(document.activeElement).toBe(root.querySelector('.dialog input[name="snooze"]'));
     expect(root.querySelector('#head')!.closest('[inert]')).not.toBeNull();
     expect(root.querySelector('.side')!.closest('[inert]')).not.toBeNull();
-    expect(root.querySelector('.sheet')!.closest('[inert]')).toBeNull();
+    expect(root.querySelector('.dialog')!.closest('[inert]')).toBeNull();
     expect(root.querySelector('#toast')!.closest('[inert]')).toBeNull();
-    press('.sheet [data-action="sheet-cancel"]');
-    expect(root.querySelector('.sheet')).toBeNull();
+    press('.dialog [data-action="dialog-cancel"]');
+    expect(root.querySelector('.dialog')).toBeNull();
     expect(root.querySelector('[inert]')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('button.actions'));
 
-    // A press on the sheet's text leaves the focus on the page's body; Escape there still closes the sheet.
+    // A press on the dialog's text leaves the focus on the page's body; Escape there still closes the dialog.
     snooze();
     (document.activeElement as HTMLElement).blur();
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    expect(root.querySelector('.sheet')).toBeNull();
+    expect(root.querySelector('.dialog')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('button.actions'));
     page.close();
   });
@@ -352,38 +352,38 @@ describe('the page in use', () => {
     expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 1, label: 'Move up' });
     click('button.actions');
     click('.actions-menu [data-label="Stop session"]');
-    expect(root.querySelector('.sheet-title')!.textContent).toBe('Stop the session for gh 1?');
+    expect(root.querySelector('.dialog-title')!.textContent).toBe('Stop the session for gh 1?');
     posts = [];
-    click('.sheet [data-action="sheet-cancel"]');
-    expect(root.querySelector('.sheet')).toBeNull();
+    click('.dialog [data-action="dialog-cancel"]');
+    expect(root.querySelector('.dialog')).toBeNull();
     expect(posts).toEqual([]);
 
     click('button.actions');
     click('.actions-menu [data-label="Delete"]');
     // The question starts on Cancel, and neither Enter nor Ctrl+Enter deletes.
-    expect(document.activeElement).toBe(root.querySelector('.sheet [data-action="sheet-cancel"]'));
-    root.querySelector('.sheet')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    root.querySelector('.sheet')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+    expect(document.activeElement).toBe(root.querySelector('.dialog [data-action="dialog-cancel"]'));
+    root.querySelector('.dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    root.querySelector('.dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
     await flush();
     expect(posts).toEqual([]);
-    expect(root.querySelector('.sheet-title')!.textContent).toBe('Delete gh 1?');
+    expect(root.querySelector('.dialog-title')!.textContent).toBe('Delete gh 1?');
     answers['/row-action'] = { status: 409, body: { error: 'This work item can no longer do that.' } };
-    click('.sheet [data-action="sheet-go"]');
+    click('.dialog [data-action="dialog-go"]');
     await flush();
     expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ label: 'Delete', workItemId: 1 });
     // A refusal shows in the toast, in the warning colours, rather than over the composer.
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('This work item can no longer do that.');
     expect(root.querySelector('.toast')!.getAttribute('role')).toBe('alert');
     expect(root.querySelector('#composer .toast, #composer [role="alert"]')).toBeNull();
-    expect(root.querySelector('.sheet')).toBeNull();
+    expect(root.querySelector('.dialog')).toBeNull();
 
     answers['/row-action'] = { status: 200, body: { done: true } };
     posts = [];
     click('button.actions');
     click('.actions-menu [data-label="Snooze…"]');
-    expect(root.querySelector('.sheet-title')!.textContent).toBe('Snooze');
-    expect(root.querySelector('.sheet-subtitle')!.textContent).toBe('Fix it');
-    const second = root.querySelectorAll<HTMLInputElement>('.sheet input[name="snooze"]')[1]!;
+    expect(root.querySelector('.dialog-title')!.textContent).toBe('Snooze');
+    expect(root.querySelector('.dialog-subtitle')!.textContent).toBe('Fix it');
+    const second = root.querySelectorAll<HTMLInputElement>('.dialog input[name="snooze"]')[1]!;
     const note = root.querySelector<HTMLTextAreaElement>('.snooze-comment')!;
 
     second.checked = true;
@@ -392,9 +392,9 @@ describe('the page in use', () => {
     note.dispatchEvent(new Event('input', { bubbles: true }));
     // A stream event redraws the page; the choice and the comment stay.
     source.emit('list', { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions, main: 'Approve', pastes: ['Reply'] })])] });
-    expect(root.querySelectorAll<HTMLInputElement>('.sheet input[name="snooze"]')[1]!.checked).toBe(true);
+    expect(root.querySelectorAll<HTMLInputElement>('.dialog input[name="snooze"]')[1]!.checked).toBe(true);
     expect(root.querySelector<HTMLTextAreaElement>('.snooze-comment')!.value).toBe('after the release');
-    click('.sheet [data-action="sheet-go"]');
+    click('.dialog [data-action="dialog-go"]');
     await flush();
     expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ label: 'Snooze…', until: expect.any(Number), comment: 'after the release' });
 
@@ -460,15 +460,15 @@ describe('the page in use', () => {
     click('button.actions');
     expect(root.querySelector('.actions-menu .submenu-row')).toBeNull();
 
-    // A refused clipboard confirms nothing: the sheet shows the text to copy.
+    // A refused clipboard confirms nothing: the dialog shows the text to copy.
     allowed = false;
     click('.actions-menu [data-action="copy-menu"]');
     click('.actions-menu .submenu-row[data-label="Reply"]');
     await flush();
     await flush();
     await flush();
-    expect(root.querySelector('.sheet-title')?.textContent).toBe('Copy Reply');
-    expect(root.querySelector<HTMLTextAreaElement>('.sheet-text')?.value).toBe('Done: the fix.');
+    expect(root.querySelector('.dialog-title')?.textContent).toBe('Copy Reply');
+    expect(root.querySelector<HTMLTextAreaElement>('.dialog-text')?.value).toBe('Done: the fix.');
     expect(root.querySelector('.toast-text')?.textContent).not.toBe('Copied Reply.');
     page.close();
   });
@@ -488,41 +488,41 @@ describe('the page in use', () => {
 
     answers['/row-action'] = { status: 200, body: { done: true } };
     hello(source, { groups: [listGroup('unstarted', [listRow(1, { title: 'Fix it', actions: [prompted, guided, comment], main: 'Start with prompt…' })])] });
-    // A main control that asks for text opens its sheet, with the text it starts with.
+    // A main control that asks for text opens its dialog, with the text it starts with.
     click('.header .row-main');
-    expect(root.querySelector('.sheet-title')!.textContent).toBe('Start with prompt');
-    expect(root.querySelector<HTMLTextAreaElement>('.sheet-input')!.value).toBe('Fix the build');
-    expect(document.activeElement).toBe(root.querySelector('.sheet-input'));
-    type('.sheet-input', 'Fix the tests');
-    root.querySelector('.sheet-input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+    expect(root.querySelector('.dialog-title')!.textContent).toBe('Start with prompt');
+    expect(root.querySelector<HTMLTextAreaElement>('.dialog-input')!.value).toBe('Fix the build');
+    expect(document.activeElement).toBe(root.querySelector('.dialog-input'));
+    type('.dialog-input', 'Fix the tests');
+    root.querySelector('.dialog-input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
     await flush();
     expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 1, label: 'Start with prompt…', text: 'Fix the tests' });
-    expect(root.querySelector('.sheet')).toBeNull();
+    expect(root.querySelector('.dialog')).toBeNull();
 
     click('button.actions');
     // Add comment… is its own group, before History's.
     expect(root.querySelectorAll('.actions-menu .menu-separator')).toHaveLength(3);
     click('.actions-menu [data-label="Start with guidance…"]');
-    expect(root.querySelector<HTMLSelectElement>('.sheet-select')!.value).toBe('dev:build');
+    expect(root.querySelector<HTMLSelectElement>('.dialog-select')!.value).toBe('dev:build');
     // Neither a text nor a changed choice: the button waits.
-    expect(root.querySelector<HTMLButtonElement>('.sheet [data-action="sheet-go"]')!.disabled).toBe(true);
-    type('.sheet-select', 'dev:fix');
-    expect(root.querySelector<HTMLButtonElement>('.sheet [data-action="sheet-go"]')!.disabled).toBe(false);
+    expect(root.querySelector<HTMLButtonElement>('.dialog [data-action="dialog-go"]')!.disabled).toBe(true);
+    type('.dialog-select', 'dev:fix');
+    expect(root.querySelector<HTMLButtonElement>('.dialog [data-action="dialog-go"]')!.disabled).toBe(false);
     posts = [];
-    click('.sheet [data-action="sheet-go"]');
+    click('.dialog [data-action="dialog-go"]');
     await flush();
     expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ label: 'Start with guidance…', text: '', choice: 'dev:fix' });
 
     click('button.actions');
     click('.actions-menu [data-label="Add comment…"]');
-    type('.sheet-input', '   ');
-    expect(root.querySelector<HTMLButtonElement>('.sheet [data-action="sheet-go"]')!.disabled).toBe(true);
-    type('.sheet-input', ' Asked Ana ');
+    type('.dialog-input', '   ');
+    expect(root.querySelector<HTMLButtonElement>('.dialog [data-action="dialog-go"]')!.disabled).toBe(true);
+    type('.dialog-input', ' Asked Ana ');
     // A stream event redraws the page; the text stays.
     source.emit('list', { groups: [listGroup('unstarted', [listRow(1, { title: 'Fix it', actions: [prompted, guided, comment], main: 'Start with prompt…' })])] });
-    expect(root.querySelector<HTMLTextAreaElement>('.sheet-input')!.value).toBe(' Asked Ana ');
+    expect(root.querySelector<HTMLTextAreaElement>('.dialog-input')!.value).toBe(' Asked Ana ');
     posts = [];
-    click('.sheet [data-action="sheet-go"]');
+    click('.dialog [data-action="dialog-go"]');
     await flush();
     expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ label: 'Add comment…', text: 'Asked Ana' });
     expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).not.toHaveProperty('choice');
@@ -531,7 +531,7 @@ describe('the page in use', () => {
     click('button.actions');
     click('.actions-menu [data-label="Add comment…"]');
     posts = [];
-    click('.sheet [data-action="sheet-cancel"]');
+    click('.dialog [data-action="dialog-cancel"]');
     expect(posts).toEqual([]);
     page.close();
   });
@@ -982,11 +982,11 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
 
     row().click();
     click('#list .row-menu [data-label="Start with guidance…"]');
-    root.querySelector<HTMLTextAreaElement>('.sheet-input')!.value = 'Use staging';
-    root.querySelector('.sheet-input')!.dispatchEvent(new Event('input', { bubbles: true }));
+    root.querySelector<HTMLTextAreaElement>('.dialog-input')!.value = 'Use staging';
+    root.querySelector('.dialog-input')!.dispatchEvent(new Event('input', { bubbles: true }));
     posts = [];
     answers['/pool-action'] = { status: 409, body: { error: 'The ticket is no longer in the pool.' } };
-    click('.sheet [data-action="sheet-go"]');
+    click('.dialog [data-action="dialog-go"]');
     await flush();
     expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).toMatchObject({ ticketId: 9, label: 'Start with guidance…', text: 'Use staging' });
     // A pool ticket's refusal shows in the toast too.
@@ -994,11 +994,11 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
 
     row().click();
     click('#list .row-menu [data-label="Snooze…"]');
-    expect(root.querySelector('.sheet-title')!.textContent).toBe('Snooze');
-    expect(root.querySelector('.sheet-subtitle')!.textContent).toBe('Pool ticket');
+    expect(root.querySelector('.dialog-title')!.textContent).toBe('Snooze');
+    expect(root.querySelector('.dialog-subtitle')!.textContent).toBe('Pool ticket');
     answers['/pool-action'] = { status: 200, body: { done: true } };
     posts = [];
-    click('.sheet [data-action="sheet-go"]');
+    click('.dialog [data-action="dialog-go"]');
     await flush();
     expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).toMatchObject({ ticketId: 9, label: 'Snooze…', until: expect.any(Number) });
 

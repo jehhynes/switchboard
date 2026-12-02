@@ -91,18 +91,18 @@ it('RowMenuControl_PhoneList_ActsInPlaceWithTheListShown', async () => {
   const selects = (): unknown[] => posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body['workItemId']);
   expect(document.documentElement.classList.contains('phone')).toBe(true);
 
-  // Snooze… selects its row behind the list and opens its sheet over the list once the row's scope comes; Cancel leaves the list shown.
+  // Snooze… selects its row behind the list and opens its dialog over the list once the row's scope comes; Cancel leaves the list shown.
   choose(2, 'Snooze…');
   expect(listing()).toBe(true);
   await flush();
   expect(selects()).toEqual([2]);
   source.emit('scope', { scope: scope(2) });
   await flush();
-  expect(el('.sheet-title').textContent).toBe('Snooze');
-  expect(el('.sheet-subtitle').textContent).toBe('Item 2');
+  expect(el('.dialog-title').textContent).toBe('Snooze');
+  expect(el('.dialog-subtitle').textContent).toBe('Item 2');
   expect(listing()).toBe(true);
-  el('.sheet-foot [data-action="sheet-cancel"]').click();
-  expect(root.querySelector('.sheet')).toBeNull();
+  el('.dialog-foot [data-action="dialog-cancel"]').click();
+  expect(root.querySelector('.dialog')).toBeNull();
   expect(listing()).toBe(true);
   // The focus goes back to the row in the list.
   expect(document.activeElement).toBe(el('.row[data-row="item:2"]'));
@@ -119,21 +119,21 @@ it('RowMenuControl_PhoneList_ActsInPlaceWithTheListShown', async () => {
   expect(listing()).toBe(true);
   expect(document.activeElement).toBe(el('.row[data-row="item:1"]'));
 
-  // Add comment…'s text sheet opens over the list too.
+  // Add comment…'s text dialog opens over the list too.
   choose(2, 'Add comment…');
   await flush();
   source.emit('scope', { scope: scope(2) });
   await flush();
-  expect(root.querySelector('.sheet .sheet-input')).not.toBeNull();
+  expect(root.querySelector('.dialog .dialog-input')).not.toBeNull();
   expect(listing()).toBe(true);
-  el('.sheet-foot [data-action="sheet-cancel"]').click();
+  el('.dialog-foot [data-action="dialog-cancel"]').click();
 
   // On the row whose work item is already selected behind the list, a control runs at once and the list stays.
   choose(2, 'Snooze…');
-  expect(el('.sheet-title').textContent).toBe('Snooze');
-  expect(el('.sheet-subtitle').textContent).toBe('Item 2');
+  expect(el('.dialog-title').textContent).toBe('Snooze');
+  expect(el('.dialog-subtitle').textContent).toBe('Item 2');
   expect(listing()).toBe(true);
-  el('.sheet-foot [data-action="sheet-cancel"]').click();
+  el('.dialog-foot [data-action="dialog-cancel"]').click();
 
   // History shows the work item, so it leaves the list.
   choose(2, 'History');
@@ -239,8 +239,8 @@ it('makes the selected row the list\'s Tab stop until the focus is on another, a
 it('does not cycle F8 behind a list-header sheet', () => {
   start([group('review', [row(1, { stripe: 'turn' })])]);
   el('[data-action="list-new-session"]').click();
-  expect(root.querySelector('.sheet-backdrop')).not.toBeNull();
-  key(el('.sheet'), 'F8');
+  expect(root.querySelector('.dialog-backdrop')).not.toBeNull();
+  key(el('.dialog'), 'F8');
   expect(posts.filter((post) => post.url.endsWith('/select'))).toEqual([]);
 });
 

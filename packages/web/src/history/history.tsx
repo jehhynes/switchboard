@@ -9,16 +9,16 @@ import { UnreadDot } from '../tabs/strip.js';
 import { SourceLogo } from '../list/listHeader.js';
 import { renderMarkdown } from '../markdown/markdown.js';
 import { ago, dayLabel } from '../tabs/render.js';
-import { ModalFrame } from '../sheets/sheetFrame.js';
+import { ModalFrame } from '../dialogs/modalFrame.js';
 import { trusted } from '../markdown/trusted.js';
 
-/** Which state report the State reports sheet shows: the History group it pages through, by its key, and the state's ID. */
+/** Which state report the State reports dialog shows: the History group it pages through, by its key, and the state's ID. */
 export interface ReportAt {
   section: string;
   id: string;
 }
 
-/** What the operator set in a ticket's History while the page is open: hidden chips, the filter, opened or closed groups, expanded runs and the open State reports sheet. */
+/** What the operator set in a ticket's History while the page is open: hidden chips, the filter, opened or closed groups, expanded runs and the open State reports dialog. */
 export interface HistoryUi {
   hidden: string[];
   query: string;
@@ -26,7 +26,7 @@ export interface HistoryUi {
   sections: Record<string, boolean>;
   /** Runs of state changes the operator expanded, by their newest entry's key. */
   runs: string[];
-  /** The state report the State reports sheet shows; null while it is closed. */
+  /** The state report the State reports dialog shows; null while it is closed. */
   report: ReportAt | null;
   /** Whether a narrow pane shows the filter chips. */
   chips: boolean;
@@ -265,7 +265,7 @@ export function expandable(view: HistoryView, ui: HistoryUi, head: HistoryHead, 
   };
 }
 
-/** One state report a session wrote, as the State reports sheet shows it. */
+/** One state report a session wrote, as the State reports dialog shows it. */
 export interface StateReport {
   id: string;
   at: number;
@@ -357,22 +357,22 @@ export function reportOption(report: StateReport, several: boolean, now: number)
 }
 
 /**
- * The State reports sheet (operator decision 2026-11-27): one report at a time, its headline, time, session and whole body, with Older and
+ * The State reports dialog (operator decision 2026-11-27): one report at a time, its headline, time, session and whole body, with Older and
  * Newer, where it stands as "n of N", a picker of every report newest first, and Back to latest once paged back.
  */
-function ReportSheet({ reports, id, now }: { reports: StateReport[]; id: string; now: number }) {
+function ReportDialog({ reports, id, now }: { reports: StateReport[]; id: string; now: number }) {
   const at = reportIndex(reports, id);
   const report = reports[at]!;
   const latest = at === reports.length - 1;
   const several = new Set(reports.map((one) => one.shortId)).size > 1;
 
   return (
-    <ModalFrame title="State reports" titleId="hist-report-title" dismiss="history-report-close" close wide="hist-report-sheet">
+    <ModalFrame title="State reports" titleId="hist-report-title" dismiss="history-report-close" close wide="hist-report-dialog">
       <div class="hist-report-nav">
         <button type="button" class="hist-report-step" data-action="history-report-step" data-step="-1" disabled={at === 0} title="Older report" aria-label="Older report">
           <span class="codicon codicon-chevron-left" aria-hidden="true"></span>
         </button>
-        <select class="sheet-select hist-report-pick" aria-label="Choose a state report">
+        <select class="dialog-select hist-report-pick" aria-label="Choose a state report">
           {[...reports].reverse().map((one) => (
             <option value={one.id} selected={one.id === report.id}>
               {reportOption(one, several, now)}
@@ -386,7 +386,7 @@ function ReportSheet({ reports, id, now }: { reports: StateReport[]; id: string;
       <div class="hist-report-where">
         <span class="hist-report-count" aria-live="polite">{`${at + 1} of ${reports.length}${latest ? ' · latest' : ''}`}</span>
         {latest ? null : (
-          <button type="button" class="sheet-button secondary hist-report-latest" data-action="history-report-latest">
+          <button type="button" class="dialog-button secondary hist-report-latest" data-action="history-report-latest">
             Back to latest
           </button>
         )}
@@ -410,12 +410,12 @@ function ReportSheet({ reports, id, now }: { reports: StateReport[]; id: string;
   );
 }
 
-/** The State reports sheet over the page while the open History's `ui.report` names a group with reports; null otherwise. */
-export function renderReportSheet(open: HistoryOpen | null, state: StateView | null, now: number, head: HistoryHead): VNode | null {
+/** The State reports dialog over the page while the open History's `ui.report` names a group with reports; null otherwise. */
+export function renderReportDialog(open: HistoryOpen | null, state: StateView | null, now: number, head: HistoryHead): VNode | null {
   const at = open?.ui.report ?? null;
   const reports = open?.view == null || at === null ? [] : historyReports(open.view, at.section, state, head);
 
-  return at === null || reports.length === 0 ? null : <ReportSheet reports={reports} id={at.id} now={now} />;
+  return at === null || reports.length === 0 ? null : <ReportDialog reports={reports} id={at.id} now={now} />;
 }
 
 function Markdown({ text, class: name }: { text: string; class: string }) {
@@ -489,7 +489,7 @@ function Entry({ entry, pinned, local, report }: { entry: HistoryEntry; pinned: 
   );
 }
 
-/** A group's items; each state entry's headline opens the State reports sheet at it, paging through the group `section`'s reports. */
+/** A group's items; each state entry's headline opens the State reports dialog at it, paging through the group `section`'s reports. */
 function Items({ items, ui, pinned, local, section }: { items: Item[]; ui: HistoryUi; pinned: string | null; local: boolean; section: string }) {
   const report = (entry: HistoryEntry) => (entry.category === 'state' && entry.stateId !== null ? section : null);
 
@@ -531,7 +531,7 @@ function Items({ items, ui, pinned, local, section }: { items: Item[]; ui: Histo
 /**
  * The pinned state (architecture.md § States), the head of the timeline's rail: Now while current, As of the last turn once its turn ended, Last
  * state once its session ended or with none; another session's names it. Its box spans the timeline, its time and dot on the rail. Only it
- * carries `data-unread`, so only it reports seen. With earlier reports in its group `section`, Earlier reports opens the State reports sheet at it.
+ * carries `data-unread`, so only it reports seen. With earlier reports in its group `section`, Earlier reports opens the State reports dialog at it.
  */
 function Pinned({ state, head, now, section, reports }: { state: StateView | null; head: HistoryHead; now: number; section: string | null; reports: StateReport[] }) {
   if (state === null) {

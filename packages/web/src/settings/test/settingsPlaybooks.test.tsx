@@ -265,8 +265,8 @@ describe('Settings playbooks (architecture.md § Web page)', () => {
     await settle();
     press('Remove playbook');
     await settle();
-    expect(host.querySelector('.settings-ask .sheet-title')?.textContent).toBe('Remove playbook dev:build?');
-    expect(host.querySelector('.settings-ask .sheet-detail')?.textContent).toBe('2 open work items use it. Save removes it from settings.json.');
+    expect(host.querySelector('.settings-ask .dialog-title')?.textContent).toBe('Remove playbook dev:build?');
+    expect(host.querySelector('.settings-ask .dialog-detail')?.textContent).toBe('2 open work items use it. Save removes it from settings.json.');
     press('Cancel');
     await settle();
     expect(host.querySelector('.settings-page-title h2')?.textContent).toBe('dev:build');

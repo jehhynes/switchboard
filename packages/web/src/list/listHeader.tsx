@@ -1,10 +1,10 @@
-import { SheetFrame as Frame } from '../sheets/sheetFrame.js';
+import { ListDialogFrame as Frame } from './listDialogFrame.js';
 import type { ComponentChildren, VNode } from 'preact';
 import qrcode from 'qrcode-generator';
 import { providerMark } from '@switchboard/conversation/providerIcons';
 import { mount } from '../shell/island.js';
 import { LogViewer } from '../log/logViewer.js';
-import { GrowingText } from '../sheets/grow.js';
+import { GrowingText } from '../dialogs/grow.js';
 import { AppShortcut } from './appShortcut.js';
 import { trusted } from '../markdown/trusted.js';
 import type { ProviderDescriptor, SourceIcon } from '@switchboard/core';
@@ -234,7 +234,7 @@ export interface FolderBrowser {
 }
 
 /** The New session form (PRD R122). `opId` stays the same for the form's retries, so the hub creates once. */
-export interface NewSessionSheet {
+export interface NewSessionDialog {
   kind: 'new';
   opId: string;
   folder: string;
@@ -263,10 +263,10 @@ export interface NewSessionSheet {
 }
 
 /**
- * A sheet the header opens over the page: the New session form, or one of More Actions' sheets.
+ * A dialog the header opens over the page: the New session form, or one of More Actions' dialogs.
  */
-export type HeaderSheet =
-  | NewSessionSheet
+export type HeaderDialog =
+  | NewSessionDialog
   | { kind: 'log' }
   | { kind: 'held'; rows: HeldRow[] | null; busy: boolean; refreshing: boolean; listError: string | null; error: string | null; result: string | null; stopping: HeldRow | null }
   | { kind: 'extension'; remote: boolean }
@@ -276,12 +276,12 @@ export type HeaderSheet =
 
 /**
  * What the header has open: a source kind's menu (`source:<kind>`), the range menu (`range`), More Actions (`more`), the bell's notices
- * (`notices`), or nothing; and a sheet over the page.
+ * (`notices`), or nothing; and a dialog over the page.
  */
 export interface HeaderView {
   menu: string | null;
   search: SearchView;
-  sheet: HeaderSheet | null;
+  dialog: HeaderDialog | null;
   /** Whether the page is this computer's, which offers Pair a device, Open Settings and Restart and resume; false on a paired device. */
   local?: boolean;
   /** The connection's dot beside the title; none before the page first connected. */
@@ -603,12 +603,12 @@ export function PairAddress({ host, copied, copy }: { host: string; copied: bool
     <>
       <div class="pair-address">
         <code class="pair-url">https://{host}/</code>
-        <button type="button" class="sheet-button secondary" title="Copy the address" {...(typeof copy === 'string' ? { 'data-action': copy } : { onClick: copy })}>
+        <button type="button" class="dialog-button secondary" title="Copy the address" {...(typeof copy === 'string' ? { 'data-action': copy } : { onClick: copy })}>
           <span aria-live="polite">{copied === true ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
       {copied === false ? (
-        <p class="sheet-error" role="alert">
+        <p class="dialog-error" role="alert">
           The browser did not allow the clipboard. Select the address and copy it.
         </p>
       ) : null}
@@ -625,41 +625,41 @@ export function usedText(at: number): string {
  * Pair a device (architecture.md § Remote access): the pairing link's QR code and code, how long they work, and the signed-in devices, each
  * with Sign out.
  */
-function DevicesSheet({ sheet, now }: { sheet: Extract<HeaderSheet, { kind: 'devices' }>; now: number }) {
-  const pairing = sheet.pairing;
+function DevicesDialog({ dialog, now }: { dialog: Extract<HeaderDialog, { kind: 'devices' }>; now: number }) {
+  const pairing = dialog.pairing;
   const minutes = pairing === null ? 0 : Math.max(0, Math.ceil((pairing.expiresAt - now) / 60_000));
 
   return (
     <Frame
       title="Pair a device"
-      wide="pair-sheet"
+      wide="pair-dialog"
       close
       buttons={
-        <button type="button" class="sheet-button secondary" data-action="list-sheet-go" disabled={sheet.busy}>
+        <button type="button" class="dialog-button secondary" data-action="list-dialog-go" disabled={dialog.busy}>
           New code
         </button>
       }
     >
       {pairing === null ? (
-        sheet.busy ? <p class="sheet-detail">Asking Switchboard for a code…</p> : null
+        dialog.busy ? <p class="dialog-detail">Asking Switchboard for a code…</p> : null
       ) : (
         <div class="pair" data-key="pair">
           <QrCode text={pairing.url} />
-          <p class="sheet-detail">Scan this with the device's camera, or open this address on it and type the code below:</p>
-          <PairAddress host={pairing.host} copied={sheet.copied} copy="list-pair-copy" />
+          <p class="dialog-detail">Scan this with the device's camera, or open this address on it and type the code below:</p>
+          <PairAddress host={pairing.host} copied={dialog.copied} copy="list-pair-copy" />
           <p class="pair-code">{pairing.code}</p>
-          <p class="sheet-detail">{minutes > 0 ? `It works once, for ${minutes === 1 ? '1 more minute' : `${minutes} more minutes`}.` : 'It has expired. Choose New code.'}</p>
+          <p class="dialog-detail">{minutes > 0 ? `It works once, for ${minutes === 1 ? '1 more minute' : `${minutes} more minutes`}.` : 'It has expired. Choose New code.'}</p>
         </div>
       )}
-      {sheet.error === null ? null : <p class="sheet-error" role="alert">{sheet.error}</p>}
-      <h3 class="sheet-label">Signed-in devices</h3>
-      {sheet.devices === null ? (
-        <p class="sheet-detail">Loading…</p>
-      ) : sheet.devices.length === 0 ? (
-        <p class="sheet-detail">No device is signed in.</p>
+      {dialog.error === null ? null : <p class="dialog-error" role="alert">{dialog.error}</p>}
+      <h3 class="dialog-label">Signed-in devices</h3>
+      {dialog.devices === null ? (
+        <p class="dialog-detail">Loading…</p>
+      ) : dialog.devices.length === 0 ? (
+        <p class="dialog-detail">No device is signed in.</p>
       ) : (
-        <ul class={`device-list sheet-card${sheet.devices.length > 2 ? ' many' : ''}`}>
-          {sheet.devices.map((one) => (
+        <ul class={`device-list dialog-card${dialog.devices.length > 2 ? ' many' : ''}`}>
+          {dialog.devices.map((one) => (
             <li class="device" data-key={`device-${one.id}`}>
               <span class="device-text">
                 <span class="device-name">
@@ -670,7 +670,7 @@ function DevicesSheet({ sheet, now }: { sheet: Extract<HeaderSheet, { kind: 'dev
                   {one.host === null ? 'This computer' : `${one.host} as ${one.login ?? ''}`} · last used {usedText(one.usedAt)}
                 </span>
               </span>
-              <button type="button" class="sheet-button secondary" data-action="list-device-revoke" data-id={one.id} disabled={sheet.busy}>
+              <button type="button" class="dialog-button secondary" data-action="list-device-revoke" data-id={one.id} disabled={dialog.busy}>
                 Sign out
               </button>
             </li>
@@ -694,12 +694,12 @@ function Options({ items, chosen }: { items: ReadonlyArray<{ value: string; labe
   );
 }
 
-/** A labelled select of a sheet's field. */
+/** A labelled select of a dialog's field. */
 function Select({ label, field, items, chosen, after }: { label: string; field: string; items: ReadonlyArray<{ value: string; label: string }>; chosen: string; after?: ComponentChildren }) {
   return (
-    <label class="sheet-field">
-      <span class="sheet-label">{label}</span>
-      <select class="sheet-select" data-field={field}>
+    <label class="dialog-field">
+      <span class="dialog-label">{label}</span>
+      <select class="dialog-select" data-field={field}>
         <Options items={items} chosen={chosen} />
       </select>
       {after}
@@ -708,22 +708,22 @@ function Select({ label, field, items, chosen, after }: { label: string; field: 
 }
 
 
-function HeldSheet({ sheet }: { sheet: Extract<HeaderSheet, { kind: 'held' }> }) {
-  const stopping = sheet.stopping;
-  return <Frame title="Background sessions" wide="held-sheet" close buttons={<button type="button" class="sheet-button secondary" data-action="list-held-refresh" disabled={sheet.busy}>Refresh</button>}>
-    <p class="sheet-detail">Sessions Switchboard keeps running in the background, with or without a work item. Stop ends a session's process.</p>
-    {sheet.error === null ? null : <p class="sheet-error" role="alert">{sheet.error}</p>}
-    {sheet.listError === null ? null : <p class="sheet-error" role="alert">{sheet.listError}</p>}
-    {sheet.result === null ? null : <p role="status">{sheet.result}</p>}
+function HeldDialog({ dialog }: { dialog: Extract<HeaderDialog, { kind: 'held' }> }) {
+  const stopping = dialog.stopping;
+  return <Frame title="Background sessions" wide="held-dialog" close buttons={<button type="button" class="dialog-button secondary" data-action="list-held-refresh" disabled={dialog.busy}>Refresh</button>}>
+    <p class="dialog-detail">Sessions Switchboard keeps running in the background, with or without a work item. Stop ends a session's process.</p>
+    {dialog.error === null ? null : <p class="dialog-error" role="alert">{dialog.error}</p>}
+    {dialog.listError === null ? null : <p class="dialog-error" role="alert">{dialog.listError}</p>}
+    {dialog.result === null ? null : <p role="status">{dialog.result}</p>}
     {stopping === null ? null : <div class="held-confirm" role="group" aria-label="Confirm Stop">
-      <h3 class="sheet-title">{stopping.orphan ? `Stop background session ${stopping.session}?` : `Stop the background session of ${stopping.item}?`}</h3>
-      <p class="sheet-detail">{`Session ${stopping.session} in ${stopping.cwd}. Its process ends and anything it is doing stops.`}</p>
-      <div class="sheet-buttons"><button type="button" class="sheet-button secondary" data-action="list-held-cancel" disabled={sheet.busy}>Cancel</button><button type="button" class="sheet-button primary danger" data-action="list-held-confirm" disabled={sheet.busy}>Stop</button></div>
+      <h3 class="dialog-title">{stopping.orphan ? `Stop background session ${stopping.session}?` : `Stop the background session of ${stopping.item}?`}</h3>
+      <p class="dialog-detail">{`Session ${stopping.session} in ${stopping.cwd}. Its process ends and anything it is doing stops.`}</p>
+      <div class="dialog-buttons"><button type="button" class="dialog-button secondary" data-action="list-held-cancel" disabled={dialog.busy}>Cancel</button><button type="button" class="dialog-button primary danger" data-action="list-held-confirm" disabled={dialog.busy}>Stop</button></div>
     </div>}
-    {sheet.rows === null ? (sheet.listError === null ? <p class="sheet-detail" role="status">Loading…</p> : null) : sheet.rows.length === 0 ? <p class="sheet-detail">No background sessions. They appear here while they run.</p> : <div class="held-rows">
-      {sheet.rows.map((row) => <section class="held-row" key={row.session} aria-label={`${row.item}: ${row.session}`}>
+    {dialog.rows === null ? (dialog.listError === null ? <p class="dialog-detail" role="status">Loading…</p> : null) : dialog.rows.length === 0 ? <p class="dialog-detail">No background sessions. They appear here while they run.</p> : <div class="held-rows">
+      {dialog.rows.map((row) => <section class="held-row" key={row.session} aria-label={`${row.item}: ${row.session}`}>
         <dl>{[['Work item', row.item], ['Switchboard ID', row.session], ['Claude ID', row.nativeSessionId], ['Folder', row.cwd], ['State', row.state], ['Idle', row.idle], ['Memory', row.memory], ['Terminals', String(row.clients)]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd title={value}>{value}</dd></div>)}</dl>
-        <div class="sheet-buttons"><button type="button" class="sheet-button secondary" data-action="list-held-open" data-id={row.session} disabled={sheet.busy || row.terminal === null}>Open in terminal</button><button type="button" class="sheet-button secondary" data-action="list-held-stop" data-id={row.session} disabled={sheet.busy || row.exited}>Stop</button></div>
+        <div class="dialog-buttons"><button type="button" class="dialog-button secondary" data-action="list-held-open" data-id={row.session} disabled={dialog.busy || row.terminal === null}>Open in terminal</button><button type="button" class="dialog-button secondary" data-action="list-held-stop" data-id={row.session} disabled={dialog.busy || row.exited}>Stop</button></div>
       </section>)}
     </div>}
   </Frame>;
@@ -736,23 +736,23 @@ export const EXTENSION_DOWNLOAD = '/page/switchboard-extension.zip';
  * Get the browser extension (PRD R121): the download and how to load it unpacked in Chrome or Edge. A paired device's copy reaches the hub through
  * this page's address with this browser's sign-in, so it is loaded in the browser the page is open in.
  */
-function ExtensionSheet({ remote }: { remote: boolean }) {
+function ExtensionDialog({ remote }: { remote: boolean }) {
   return (
     <Frame
       title="Get the browser extension"
       close
       buttons={
-        <a class="sheet-button primary" href={EXTENSION_DOWNLOAD} download="switchboard-extension.zip">
+        <a class="dialog-button primary" href={EXTENSION_DOWNLOAD} download="switchboard-extension.zip">
           Download
         </a>
       }
     >
-      <p class="sheet-detail">
+      <p class="dialog-detail">
         {remote
           ? 'The extension shows Switchboard on GitHub project boards and lets the Browser tab open signed-in pages. This copy reaches Switchboard through this page, signed in as this browser is, so load it in this browser.'
           : 'The extension shows Switchboard on GitHub project boards and lets the Browser tab open signed-in pages. This copy reaches Switchboard on this computer.'}
       </p>
-      <ol class="sheet-detail extension-steps">
+      <ol class="dialog-detail extension-steps">
         <li>Download the extension and extract the zip.</li>
         <li>
           Open <code>chrome://extensions</code> in Chrome or <code>edge://extensions</code> in Edge, and turn on Developer mode.
@@ -766,45 +766,45 @@ function ExtensionSheet({ remote }: { remote: boolean }) {
 }
 
 /**
- * A sheet of the header (architecture.md § Web page), drawn as the page's other sheets: the New session form and its folder browser, Pair a
+ * A dialog of the header (architecture.md § Web page), drawn as the page's other dialogs: the New session form and its folder browser, Pair a
  * device, Get the browser extension, Restart background sessions, the hub log, the held sessions or the app shortcut. `local`: whether the page
  * is this computer's.
  */
-export function renderHeaderSheet(sheet: HeaderSheet | null, header: PageHeader | null, now = Date.now(), read = globalThis.fetch, local = true): VNode | null {
-  if (sheet === null) {
+export function renderHeaderDialog(dialog: HeaderDialog | null, header: PageHeader | null, now = Date.now(), read = globalThis.fetch, local = true): VNode | null {
+  if (dialog === null) {
     return null;
   }
 
-  if (sheet.kind === 'devices') {
-    return <DevicesSheet sheet={sheet} now={now} />;
+  if (dialog.kind === 'devices') {
+    return <DevicesDialog dialog={dialog} now={now} />;
   }
 
-  if (sheet.kind === 'log') {
-    return <Frame title="Switchboard log" wide="hub-log-sheet" close><LogViewer fetch={read} /></Frame>;
+  if (dialog.kind === 'log') {
+    return <Frame title="Switchboard log" wide="hub-log-dialog" close><LogViewer fetch={read} /></Frame>;
   }
-  if (sheet.kind === 'held') return <HeldSheet sheet={sheet} />;
+  if (dialog.kind === 'held') return <HeldDialog dialog={dialog} />;
 
-  if (sheet.kind === 'extension') {
-    return <ExtensionSheet remote={sheet.remote} />;
+  if (dialog.kind === 'extension') {
+    return <ExtensionDialog remote={dialog.remote} />;
   }
-  if (sheet.kind === 'shortcut') {
+  if (dialog.kind === 'shortcut') {
     return <AppShortcut />;
   }
 
   const cancel = (
-    <button type="button" class="sheet-button secondary" data-action="list-sheet-cancel" data-dismiss disabled={sheet.busy}>
+    <button type="button" class="dialog-button secondary" data-action="list-dialog-cancel" data-dismiss disabled={dialog.busy}>
       Cancel
     </button>
   );
-  const error = sheet.error === null ? null : <p class="sheet-error" role="alert">{sheet.error}</p>;
+  const error = dialog.error === null ? null : <p class="dialog-error" role="alert">{dialog.error}</p>;
 
   // Restart and resume asks the hub's question, which follows each list, so a restart begun elsewhere leaves nothing to confirm.
-  if (sheet.kind === 'holder') {
+  if (dialog.kind === 'holder') {
     const confirm = holderRestart(header)?.confirm ?? null;
 
     return confirm === null ? (
       <Frame title="Restart background sessions" close>
-        <p class="sheet-detail">{header?.notices.find((one) => one.id === 'holder-restarting')?.text ?? 'Background sessions run the installed build.'}</p>
+        <p class="dialog-detail">{header?.notices.find((one) => one.id === 'holder-restarting')?.text ?? 'Background sessions run the installed build.'}</p>
         {error}
       </Frame>
     ) : (
@@ -813,23 +813,23 @@ export function renderHeaderSheet(sheet: HeaderSheet | null, header: PageHeader 
         buttons={
           <>
             {cancel}
-            <button type="button" class="sheet-button primary" data-action="list-sheet-go" disabled={sheet.busy}>
+            <button type="button" class="dialog-button primary" data-action="list-dialog-go" disabled={dialog.busy}>
               {confirm.action}
             </button>
           </>
         }
       >
-        <p class="sheet-detail">{confirm.detail}</p>
+        <p class="dialog-detail">{confirm.detail}</p>
         {error}
       </Frame>
     );
   }
-  return <NewSession sheet={sheet} header={header} cancel={cancel} error={error} local={local} />;
+  return <NewSession dialog={dialog} header={header} cancel={cancel} error={error} local={local} />;
 }
 
 /** The Model list's Default: the configured model, else the provider's own default, named once the hub listed the providers. */
-function defaultLabel(sheet: NewSessionSheet, configured: string): string {
-  const name = sheet.installed?.find((one) => one.id === sheet.provider)?.label;
+function defaultLabel(dialog: NewSessionDialog, configured: string): string {
+  const name = dialog.installed?.find((one) => one.id === dialog.provider)?.label;
 
   return configured !== '' ? `Default (${configured})` : name === undefined ? 'Default' : `Default (${name}'s default)`;
 }
@@ -878,10 +878,10 @@ function Browser({ browser, places, local }: { browser: FolderBrowser; places: F
       title="Choose a folder"
       buttons={
         <>
-          <button type="button" class="sheet-button secondary" data-action="list-browse-back" data-dismiss>
+          <button type="button" class="dialog-button secondary" data-action="list-browse-back" data-dismiss>
             Back
           </button>
-          <button type="button" class="sheet-button primary" data-action="list-browse-use" disabled={browser.path === null || browser.busy}>
+          <button type="button" class="dialog-button primary" data-action="list-browse-use" disabled={browser.path === null || browser.busy}>
             Use this folder
           </button>
         </>
@@ -920,13 +920,13 @@ function Browser({ browser, places, local }: { browser: FolderBrowser; places: F
               ) : null,
             ]}
       </ul>
-      {browser.more ? <p class="sheet-detail">Only the first folders are listed. Type the path to reach the others.</p> : null}
+      {browser.more ? <p class="dialog-detail">Only the first folders are listed. Type the path to reach the others.</p> : null}
       {browser.error === null ? null : (
-        <p class="sheet-error" role="alert">
+        <p class="dialog-error" role="alert">
           {browser.error}
         </p>
       )}
-      {local ? null : <p class="sheet-detail">On a paired device only recent folders, repo roots and worktrees are listed.</p>}
+      {local ? null : <p class="dialog-detail">On a paired device only recent folders, repo roots and worktrees are listed.</p>}
     </Frame>
   );
 }
@@ -935,20 +935,20 @@ function Browser({ browser, places, local }: { browser: FolderBrowser; places: F
  * The New session form (PRD R122): Folder, Provider (hidden with one installed), Model, an optional First message, Run as once there is one, and
  * More options' Run a schedule now (PRD R82), which hides the other fields.
  */
-function NewSession({ sheet, header, cancel, error, local }: { sheet: NewSessionSheet; header: PageHeader | null; cancel: ComponentChildren; error: ComponentChildren; local: boolean }) {
-  if (sheet.browser !== null) {
-    return <Browser browser={sheet.browser} places={sheet.places} local={local} />;
+function NewSession({ dialog, header, cancel, error, local }: { dialog: NewSessionDialog; header: PageHeader | null; cancel: ComponentChildren; error: ComponentChildren; local: boolean }) {
+  if (dialog.browser !== null) {
+    return <Browser browser={dialog.browser} places={dialog.places} local={local} />;
   }
 
   const schedules = header?.schedules ?? [];
-  const scheduled = sheet.schedule !== '' && schedules.some((one) => one.name === sheet.schedule);
-  const installed = sheet.installed;
-  const message = sheet.prompt.trim() !== '';
-  const configured = sheet.models[sheet.provider] ?? '';
-  const choices = sheet.choices[sheet.provider] ?? [];
-  const ready = !sheet.busy && (scheduled || (sheet.folder.trim() !== '' && sheet.folderError === null && installed !== null && installed.length > 0 && (sheet.model !== OTHER_MODEL || sheet.otherModel.trim() !== '')));
-  const label = scheduled ? 'Run' : message && sheet.run === 'wait' ? 'Add' : 'Start';
-  const groups = folderGroups(sheet.places, sheet.folder);
+  const scheduled = dialog.schedule !== '' && schedules.some((one) => one.name === dialog.schedule);
+  const installed = dialog.installed;
+  const message = dialog.prompt.trim() !== '';
+  const configured = dialog.models[dialog.provider] ?? '';
+  const choices = dialog.choices[dialog.provider] ?? [];
+  const ready = !dialog.busy && (scheduled || (dialog.folder.trim() !== '' && dialog.folderError === null && installed !== null && installed.length > 0 && (dialog.model !== OTHER_MODEL || dialog.otherModel.trim() !== '')));
+  const label = scheduled ? 'Run' : message && dialog.run === 'wait' ? 'Add' : 'Start';
+  const groups = folderGroups(dialog.places, dialog.folder);
 
   return (
     <Frame
@@ -956,7 +956,7 @@ function NewSession({ sheet, header, cancel, error, local }: { sheet: NewSession
       buttons={
         <>
           {cancel}
-          <button type="button" class="sheet-button primary" data-action="list-sheet-go" disabled={!ready}>
+          <button type="button" class="dialog-button primary" data-action="list-dialog-go" disabled={!ready}>
             {label}
           </button>
         </>
@@ -964,17 +964,17 @@ function NewSession({ sheet, header, cancel, error, local }: { sheet: NewSession
     >
       {scheduled ? null : (
         <>
-          <div class="sheet-field folder-field">
-            <label class="sheet-label" for="new-session-folder">
+          <div class="dialog-field folder-field">
+            <label class="dialog-label" for="new-session-folder">
               Folder
             </label>
             <div class="folder-combo">
-              <input id="new-session-folder" class="sheet-select folder-input" data-field="folder" value={sheet.folder} placeholder="Choose or type a folder" autocomplete="off" spellcheck={false} role="combobox" aria-expanded={sheet.folderOpen} aria-controls="new-session-folders" />
+              <input id="new-session-folder" class="dialog-select folder-input" data-field="folder" value={dialog.folder} placeholder="Choose or type a folder" autocomplete="off" spellcheck={false} role="combobox" aria-expanded={dialog.folderOpen} aria-controls="new-session-folders" />
               <button type="button" class="icon folder-toggle" data-action="list-folder-toggle" title="Show folders" aria-label="Show folders">
-                <span class={`codicon codicon-chevron-${sheet.folderOpen ? 'up' : 'down'}`} aria-hidden="true"></span>
+                <span class={`codicon codicon-chevron-${dialog.folderOpen ? 'up' : 'down'}`} aria-hidden="true"></span>
               </button>
             </div>
-            {sheet.folderOpen ? (
+            {dialog.folderOpen ? (
               <ul id="new-session-folders" class="folder-menu" role="listbox" aria-label="Folders">
                 {groups.map((group) => (
                   <>
@@ -983,7 +983,7 @@ function NewSession({ sheet, header, cancel, error, local }: { sheet: NewSession
                     </li>
                     {group.folders.map((one) => (
                       <li role="none">
-                        <button type="button" class="folder-row" role="option" aria-selected={one === sheet.folder} data-action="list-folder-pick" data-path={one} title={one}>
+                        <button type="button" class="folder-row" role="option" aria-selected={one === dialog.folder} data-action="list-folder-pick" data-path={one} title={one}>
                           <span class="folder-name">{one}</span>
                         </button>
                       </li>
@@ -997,16 +997,16 @@ function NewSession({ sheet, header, cancel, error, local }: { sheet: NewSession
                 </li>
               </ul>
             ) : null}
-            {sheet.folderError === null ? null : <span class="sheet-error">{sheet.folderError}</span>}
+            {dialog.folderError === null ? null : <span class="dialog-error">{dialog.folderError}</span>}
           </div>
           {installed === null ? (
-            <p class="sheet-detail">Loading the providers…</p>
+            <p class="dialog-detail">Loading the providers…</p>
           ) : installed.length > 1 ? (
-            <div class="sheet-field">
-              <span class="sheet-label">Provider</span>
+            <div class="dialog-field">
+              <span class="dialog-label">Provider</span>
               <div class="provider-switch" role="group" aria-label="Provider">
                 {installed.map((one) => (
-                  <button type="button" class="provider-option" data-action="list-provider" data-provider={one.id} aria-pressed={one.id === sheet.provider}>
+                  <button type="button" class="provider-option" data-action="list-provider" data-provider={one.id} aria-pressed={one.id === dialog.provider}>
                     {trusted(providerMark(one.id, one, 'provider-option-mark'))}
                     <span>{one.label}</span>
                   </button>
@@ -1014,27 +1014,27 @@ function NewSession({ sheet, header, cancel, error, local }: { sheet: NewSession
               </div>
             </div>
           ) : null}
-          <label class="sheet-field">
-            <span class="sheet-label">Model</span>
-            <select class="sheet-select" data-field="model">
+          <label class="dialog-field">
+            <span class="dialog-label">Model</span>
+            <select class="dialog-select" data-field="model">
               <Options
-                items={[{ value: '', label: defaultLabel(sheet, configured) }, ...choices.map((one) => ({ value: one.id, label: one.label })), { value: OTHER_MODEL, label: 'Other…' }]}
-                chosen={sheet.model}
+                items={[{ value: '', label: defaultLabel(dialog, configured) }, ...choices.map((one) => ({ value: one.id, label: one.label })), { value: OTHER_MODEL, label: 'Other…' }]}
+                chosen={dialog.model}
               />
             </select>
-            {sheet.model === OTHER_MODEL ? <input class="sheet-select" data-field="otherModel" value={sheet.otherModel} placeholder="Model name" maxLength={200} autocomplete="off" spellcheck={false} aria-label="Model name" /> : null}
+            {dialog.model === OTHER_MODEL ? <input class="dialog-select" data-field="otherModel" value={dialog.otherModel} placeholder="Model name" maxLength={200} autocomplete="off" spellcheck={false} aria-label="Model name" /> : null}
           </label>
-          <label class="sheet-field">
-            <span class="sheet-label">First message</span>
-            <GrowingText class="sheet-prompt" data-field="prompt" rows={3} placeholder="Optional. Leave empty to start without a message." value={sheet.prompt} />
+          <label class="dialog-field">
+            <span class="dialog-label">First message</span>
+            <GrowingText class="dialog-prompt" data-field="prompt" rows={3} placeholder="Optional. Leave empty to start without a message." value={dialog.prompt} />
           </label>
           {message ? (
-            <fieldset class="sheet-field run-as">
+            <fieldset class="dialog-field run-as">
               <legend>Run as</legend>
-              <div class="sheet-card">
+              <div class="dialog-card">
               {RUN_AS.map((one) => (
-                <label class="sheet-choice">
-                  <input type="radio" name="new-session-run" data-field="run" value={one.value} checked={sheet.run === one.value} />
+                <label class="dialog-choice">
+                  <input type="radio" name="new-session-run" data-field="run" value={one.value} checked={dialog.run === one.value} />
                   <span>{one.label}</span>
                 </label>
               ))}
@@ -1044,13 +1044,13 @@ function NewSession({ sheet, header, cancel, error, local }: { sheet: NewSession
         </>
       )}
       {schedules.length === 0 ? null : (
-        <div class="sheet-field more-options">
-          <button type="button" class="more-options-toggle" data-action="list-more-options" aria-expanded={sheet.more}>
-            <span class={`codicon codicon-chevron-${sheet.more ? 'down' : 'right'}`} aria-hidden="true"></span>
+        <div class="dialog-field more-options">
+          <button type="button" class="more-options-toggle" data-action="list-more-options" aria-expanded={dialog.more}>
+            <span class={`codicon codicon-chevron-${dialog.more ? 'down' : 'right'}`} aria-hidden="true"></span>
             <span>More options</span>
           </button>
-          {sheet.more ? (
-            <Select label="Run a schedule now" field="schedule" items={[{ value: '', label: 'None' }, ...schedules.map((one) => ({ value: one.name, label: `Run ${one.name} now · ${one.playbook}` }))]} chosen={sheet.schedule} after={scheduled ? <span class="sheet-note">The schedule's playbook and folder are used; the other fields are hidden.</span> : null} />
+          {dialog.more ? (
+            <Select label="Run a schedule now" field="schedule" items={[{ value: '', label: 'None' }, ...schedules.map((one) => ({ value: one.name, label: `Run ${one.name} now · ${one.playbook}` }))]} chosen={dialog.schedule} after={scheduled ? <span class="dialog-note">The schedule's playbook and folder are used; the other fields are hidden.</span> : null} />
           ) : null}
         </div>
       )}
@@ -1123,9 +1123,9 @@ export interface ListHeader {
  * The list's header (architecture.md § Web page): the source icons and search, drawn into `host` and run from its own clicks and
  * keys, and the search's end, which the page draws in `list`. The page calls `draw` with each state it draws.
  */
-export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTMLElement, deps: ListHeaderDeps): ListHeader {
+export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTMLElement, deps: ListHeaderDeps): ListHeader {
   const search: SearchView = { open: false, query: '', filter: '', range: 0, older: [], more: false, pending: false, error: null };
-  const view: HeaderView = { menu: null, search, sheet: null, local: deps.local === true };
+  const view: HeaderView = { menu: null, search, dialog: null, local: deps.local === true };
   let ops = 0;
   const newOp = (): string => `header-${deps.now().toString(36)}-${(++ops).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   let shown: PageHeader | null = null;
@@ -1293,42 +1293,42 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
   let folderCheck = 0;
   let folderTimer: ReturnType<typeof setTimeout> | null = null;
   /** Asks the hub whether the typed folder can be used, shortly after the last key; its refusal shows under the field. */
-  const checkFolder = (sheet: NewSessionSheet): void => {
+  const checkFolder = (dialog: NewSessionDialog): void => {
     if (folderTimer !== null) {
       clearTimeout(folderTimer);
     }
 
     const run = ++folderCheck;
-    const path = sheet.folder.trim();
+    const path = dialog.folder.trim();
 
     folderTimer = setTimeout(() => {
       folderTimer = null;
 
       if (path === '') {
-        sheet.folderError = null;
+        dialog.folderError = null;
         redraw();
         return;
       }
 
       void call(deps.post, FOLDERS, { path }).then((answer) => {
-        if (run !== folderCheck || view.sheet !== sheet) {
+        if (run !== folderCheck || view.dialog !== dialog) {
           return;
         }
 
-        sheet.folderError = 'failed' in answer ? String(answer.failed.body['error'] ?? 'Switchboard did not check the folder.') : null;
+        dialog.folderError = 'failed' in answer ? String(answer.failed.body['error'] ?? 'Switchboard did not check the folder.') : null;
         redraw();
       });
     }, FOLDER_CHECK_MS);
   };
   /** Opens the folder browser at `path`, or at the starting places with null. */
-  const browse = async (sheet: NewSessionSheet, path: string | null): Promise<void> => {
-    const browser: FolderBrowser = { path: sheet.browser?.path ?? null, parent: sheet.browser?.parent ?? null, folders: sheet.browser?.folders ?? [], more: false, busy: true, error: null };
+  const browse = async (dialog: NewSessionDialog, path: string | null): Promise<void> => {
+    const browser: FolderBrowser = { path: dialog.browser?.path ?? null, parent: dialog.browser?.parent ?? null, folders: dialog.browser?.folders ?? [], more: false, busy: true, error: null };
 
-    sheet.browser = browser;
-    sheet.folderOpen = false;
+    dialog.browser = browser;
+    dialog.folderOpen = false;
 
     if (path === null) {
-      sheet.browser = { path: null, parent: null, folders: [], more: false, busy: false, error: null };
+      dialog.browser = { path: null, parent: null, folders: [], more: false, busy: false, error: null };
       redraw();
       return;
     }
@@ -1337,7 +1337,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
 
     const answer = await call(deps.post, FOLDERS, { path });
 
-    if (sheet.browser !== browser) {
+    if (dialog.browser !== browser) {
       return;
     }
 
@@ -1365,7 +1365,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
    * as this device chose last.
    */
   const openNew = async (): Promise<void> => {
-    const sheet: NewSessionSheet = {
+    const dialog: NewSessionDialog = {
       kind: 'new',
       opId: newOp(),
       folder: '',
@@ -1387,172 +1387,172 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
       error: null,
     };
 
-    view.sheet = sheet;
+    view.dialog = dialog;
     redraw();
-    sheetHost.querySelector<HTMLElement>('.sheet-prompt')?.focus();
+    dialogHost.querySelector<HTMLElement>('.dialog-prompt')?.focus();
 
     const [providers, places] = await Promise.all([call(deps.post, PROVIDER_LIST, {}), call(deps.post, FOLDERS, { path: null })]);
 
-    if (view.sheet !== sheet) {
+    if (view.dialog !== dialog) {
       return;
     }
 
     if ('value' in places && !('folders' in places.value)) {
-      sheet.places = places.value;
+      dialog.places = places.value;
     }
 
     // A folder typed while the hub answered stays.
-    if (sheet.folder === '') {
-      sheet.folder = sheet.places?.recent[0] ?? sheet.places?.repoRoots[0] ?? shown?.repoRoots[0] ?? '';
+    if (dialog.folder === '') {
+      dialog.folder = dialog.places?.recent[0] ?? dialog.places?.repoRoots[0] ?? shown?.repoRoots[0] ?? '';
     }
 
     const list = 'value' in providers ? providers.value : null;
     const installed = list?.providers ?? [];
     const named = list?.defaultProvider ?? '';
 
-    sheet.installed = installed;
-    sheet.error = installed.length === 0 ? String(list?.error ?? ('failed' in providers ? providers.failed.body['error'] : undefined) ?? NO_PROVIDER) : null;
-    sheet.provider = installed.some((one) => one.id === named) ? named : (installed[0]?.id ?? '');
-    sheet.models = list?.models ?? {};
-    sheet.choices = list?.modelChoices ?? {};
+    dialog.installed = installed;
+    dialog.error = installed.length === 0 ? String(list?.error ?? ('failed' in providers ? providers.failed.body['error'] : undefined) ?? NO_PROVIDER) : null;
+    dialog.provider = installed.some((one) => one.id === named) ? named : (installed[0]?.id ?? '');
+    dialog.models = list?.models ?? {};
+    dialog.choices = list?.modelChoices ?? {};
     redraw();
   };
-  /** Asks the hub for a new pairing link, or the devices again, into the open Pair a device sheet; a refusal shows in it. */
-  const pairAgain = async (sheet: Extract<HeaderSheet, { kind: 'devices' }>): Promise<void> => {
-    sheet.busy = true;
-    sheet.error = null;
+  /** Asks the hub for a new pairing link, or the devices again, into the open Pair a device dialog; a refusal shows in it. */
+  const pairAgain = async (dialog: Extract<HeaderDialog, { kind: 'devices' }>): Promise<void> => {
+    dialog.busy = true;
+    dialog.error = null;
     redraw();
 
     const [pairing, devices] = await Promise.all([deps.post('page-pair', {}), deps.post('page-devices', {})]);
 
-    sheet.busy = false;
-    sheet.pairing = pairing.status === 200 ? (pairing.body as unknown as Pairing) : null;
-    sheet.copied = null;
-    sheet.error = pairing.status === 200 ? null : String(pairing.body['error'] ?? 'Switchboard did not give a code.');
-    sheet.devices = devices.status === 200 ? ((devices.body['devices'] as Device[] | undefined) ?? []) : (sheet.devices ?? []);
+    dialog.busy = false;
+    dialog.pairing = pairing.status === 200 ? (pairing.body as unknown as Pairing) : null;
+    dialog.copied = null;
+    dialog.error = pairing.status === 200 ? null : String(pairing.body['error'] ?? 'Switchboard did not give a code.');
+    dialog.devices = devices.status === 200 ? ((devices.body['devices'] as Device[] | undefined) ?? []) : (dialog.devices ?? []);
     redraw();
   };
   /** Pair a device…: a new pairing link and the signed-in devices. */
   const openDevices = async (): Promise<void> => {
-    const sheet: Extract<HeaderSheet, { kind: 'devices' }> = { kind: 'devices', pairing: null, copied: null, devices: null, busy: true, error: null };
+    const dialog: Extract<HeaderDialog, { kind: 'devices' }> = { kind: 'devices', pairing: null, copied: null, devices: null, busy: true, error: null };
 
-    view.sheet = sheet;
+    view.dialog = dialog;
     redraw();
-    sheetHost.querySelector<HTMLElement>('.sheet-button.primary')?.focus();
-    await pairAgain(sheet);
+    dialogHost.querySelector<HTMLElement>('.dialog-button.primary')?.focus();
+    await pairAgain(dialog);
   };
   /** Signs one device out, then lists the devices again. */
   const changeDevice = async (command: 'page-device-revoke', body: Record<string, unknown>, failed: string): Promise<void> => {
-    const sheet = view.sheet;
+    const dialog = view.dialog;
 
-    if (sheet?.kind !== 'devices' || sheet.busy) {
+    if (dialog?.kind !== 'devices' || dialog.busy) {
       return;
     }
 
-    sheet.busy = true;
-    sheet.error = null;
+    dialog.busy = true;
+    dialog.error = null;
     redraw();
 
     const answer = await deps.post(command, body);
     const devices = await deps.post('page-devices', {});
 
-    sheet.busy = false;
-    sheet.error = answer.status === 200 ? null : String(answer.body['error'] ?? failed);
-    sheet.devices = devices.status === 200 ? ((devices.body['devices'] as Device[] | undefined) ?? []) : sheet.devices;
+    dialog.busy = false;
+    dialog.error = answer.status === 200 ? null : String(answer.body['error'] ?? failed);
+    dialog.devices = devices.status === 200 ? ((devices.body['devices'] as Device[] | undefined) ?? []) : dialog.devices;
     redraw();
   };
   const revokeDevice = (id: string): Promise<void> => changeDevice('page-device-revoke', { id }, 'The device was not signed out.');
   let heldTimer: ReturnType<typeof setTimeout> | null = null;
   let heldRead = 0;
-  const refreshHeld = async (sheet: Extract<HeaderSheet, { kind: 'held' }>): Promise<void> => {
-    if (sheet.busy || sheet.refreshing || view.sheet !== sheet) return;
+  const refreshHeld = async (dialog: Extract<HeaderDialog, { kind: 'held' }>): Promise<void> => {
+    if (dialog.busy || dialog.refreshing || view.dialog !== dialog) return;
     if (heldTimer !== null) clearTimeout(heldTimer);
-    sheet.refreshing = true;
+    dialog.refreshing = true;
     const read = ++heldRead;
     const answer = await deps.post('held-list', {});
-    sheet.refreshing = false;
-    if (view.sheet !== sheet) return;
+    dialog.refreshing = false;
+    if (view.dialog !== dialog) return;
     if (read !== heldRead) {
-      void refreshHeld(sheet);
+      void refreshHeld(dialog);
       return;
     }
     if (answer.status === 200) {
-      sheet.rows = (answer.body['held'] as HeldRow[] | undefined) ?? [];
-      sheet.listError = null;
-    } else sheet.listError = String(answer.body['error'] ?? 'Background sessions could not be listed.');
+      dialog.rows = (answer.body['held'] as HeldRow[] | undefined) ?? [];
+      dialog.listError = null;
+    } else dialog.listError = String(answer.body['error'] ?? 'Background sessions could not be listed.');
     redraw();
-    heldTimer = setTimeout(() => { if (sheet.stopping === null) void refreshHeld(sheet); }, 5000);
+    heldTimer = setTimeout(() => { if (dialog.stopping === null) void refreshHeld(dialog); }, 5000);
   };
   const heldAction = async (command: 'held-stop' | 'held-open', id: string): Promise<void> => {
-    const sheet = view.sheet;
-    if (sheet?.kind !== 'held' || sheet.busy) return;
+    const dialog = view.dialog;
+    if (dialog?.kind !== 'held' || dialog.busy) return;
     heldRead++;
-    sheet.busy = true;
-    sheet.error = null;
-    sheet.result = null;
+    dialog.busy = true;
+    dialog.error = null;
+    dialog.result = null;
     redraw();
     const answer = await deps.post(command, { id });
-    if (view.sheet !== sheet) return;
-    sheet.busy = false;
-    if (answer.status !== 200) sheet.error = String(answer.body['error'] ?? 'Switchboard did not answer.');
-    else sheet.result = command === 'held-stop' ? `Stopped background session ${id}.` : 'Opening terminal…';
-    sheet.stopping = null;
+    if (view.dialog !== dialog) return;
+    dialog.busy = false;
+    if (answer.status !== 200) dialog.error = String(answer.body['error'] ?? 'Switchboard did not answer.');
+    else dialog.result = command === 'held-stop' ? `Stopped background session ${id}.` : 'Opening terminal…';
+    dialog.stopping = null;
     redraw();
-    await refreshHeld(sheet);
+    await refreshHeld(dialog);
   };
-  const closeSheet = (): void => {
-    if (view.sheet !== null && view.sheet.kind !== 'log' && view.sheet.kind !== 'extension' && view.sheet.kind !== 'shortcut' && view.sheet.kind !== 'devices' && view.sheet.kind !== 'held' && view.sheet.busy) {
+  const closeDialog = (): void => {
+    if (view.dialog !== null && view.dialog.kind !== 'log' && view.dialog.kind !== 'extension' && view.dialog.kind !== 'shortcut' && view.dialog.kind !== 'devices' && view.dialog.kind !== 'held' && view.dialog.busy) {
       return;
     }
 
     if (heldTimer !== null) clearTimeout(heldTimer);
-    view.sheet = null;
-    // The page gives the focus back to the control that opened the sheet (layers.ts).
+    view.dialog = null;
+    // The page gives the focus back to the control that opened the dialog (layers.ts).
     redraw();
   };
-  /** Create, or Run: sends the sheet; a refusal keeps it open with the hub's reason. */
-  const sheetGo = async (): Promise<void> => {
-    const sheet = view.sheet;
+  /** Create, or Run: sends the dialog; a refusal keeps it open with the hub's reason. */
+  const dialogGo = async (): Promise<void> => {
+    const dialog = view.dialog;
 
-    if (sheet === null || sheet.kind === 'log' || sheet.kind === 'extension' || sheet.kind === 'shortcut' || sheet.kind === 'held' || sheet.busy) {
+    if (dialog === null || dialog.kind === 'log' || dialog.kind === 'extension' || dialog.kind === 'shortcut' || dialog.kind === 'held' || dialog.busy) {
       return;
     }
 
-    if (sheet.kind === 'devices') {
-      await pairAgain(sheet);
+    if (dialog.kind === 'devices') {
+      await pairAgain(dialog);
       return;
     }
 
-    sheet.busy = true;
-    sheet.error = null;
+    dialog.busy = true;
+    dialog.error = null;
     redraw();
 
-    if (sheet.kind === 'holder') {
+    if (dialog.kind === 'holder') {
       const answer = await deps.post('page-holder-restart', { detail: holderRestart(shown)?.confirm.detail ?? '' });
 
-      sheet.busy = false;
-      sheet.error = answer.status === 200 ? null : String(answer.body['error'] ?? 'Switchboard did not answer.');
+      dialog.busy = false;
+      dialog.error = answer.status === 200 ? null : String(answer.body['error'] ?? 'Switchboard did not answer.');
 
-      if (answer.status === 200 && view.sheet === sheet) {
-        view.sheet = null;
+      if (answer.status === 200 && view.dialog === dialog) {
+        view.dialog = null;
       }
 
       redraw();
       return;
     }
 
-    const scheduled = sheet.schedule !== '' && (shown?.schedules ?? []).some((one) => one.name === sheet.schedule);
-    const message = sheet.prompt.trim();
-    const run: RunAs = message === '' ? 'now' : sheet.run;
-    const model = sheet.model === '' ? null : sheet.model === OTHER_MODEL ? sheet.otherModel.trim() : sheet.model;
+    const scheduled = dialog.schedule !== '' && (shown?.schedules ?? []).some((one) => one.name === dialog.schedule);
+    const message = dialog.prompt.trim();
+    const run: RunAs = message === '' ? 'now' : dialog.run;
+    const model = dialog.model === '' ? null : dialog.model === OTHER_MODEL ? dialog.otherModel.trim() : dialog.model;
     const answer = scheduled
-      ? await call(deps.post, SCHEDULE_RUN, { opId: sheet.opId, schedule: sheet.schedule })
-      : await call(deps.post, NEW_SESSION, { opId: sheet.opId, folder: sheet.folder.trim(), provider: sheet.provider, model, ...(message === '' ? {} : { prompt: message }), run });
+      ? await call(deps.post, SCHEDULE_RUN, { opId: dialog.opId, schedule: dialog.schedule })
+      : await call(deps.post, NEW_SESSION, { opId: dialog.opId, folder: dialog.folder.trim(), provider: dialog.provider, model, ...(message === '' ? {} : { prompt: message }), run });
 
-    sheet.busy = false;
+    dialog.busy = false;
 
     if ('failed' in answer) {
-      sheet.error = String(answer.failed.body['error'] ?? 'Switchboard did not answer.');
+      dialog.error = String(answer.failed.body['error'] ?? 'Switchboard did not answer.');
       redraw();
       return;
     }
@@ -1561,8 +1561,8 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
       keepRun(run);
     }
 
-    if (view.sheet === sheet) {
-      view.sheet = null;
+    if (view.dialog === dialog) {
+      view.dialog = null;
     }
 
     redraw();
@@ -1574,39 +1574,39 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
   const fieldChanged = (event: Event): void => {
     const field = event.target as HTMLInputElement;
     const name = field.dataset?.['field'];
-    const sheet = view.sheet;
+    const dialog = view.dialog;
 
-    if (name === undefined || sheet?.kind !== 'new') {
+    if (name === undefined || dialog?.kind !== 'new') {
       return;
     }
 
     switch (name) {
       case 'folder':
-        if (sheet.folder !== field.value) {
-          sheet.folder = field.value;
-          sheet.folderError = null;
-          sheet.folderOpen = event.type === 'input';
-          checkFolder(sheet);
+        if (dialog.folder !== field.value) {
+          dialog.folder = field.value;
+          dialog.folderError = null;
+          dialog.folderOpen = event.type === 'input';
+          checkFolder(dialog);
         }
 
         break;
       case 'model':
-        sheet.model = field.value;
+        dialog.model = field.value;
         break;
       case 'otherModel':
-        sheet.otherModel = field.value;
+        dialog.otherModel = field.value;
         break;
       case 'prompt':
-        sheet.prompt = field.value;
+        dialog.prompt = field.value;
         break;
       case 'run':
         if (field.checked && RUN_AS.some((one) => one.value === field.value)) {
-          sheet.run = field.value as RunAs;
+          dialog.run = field.value as RunAs;
         }
 
         break;
       case 'schedule':
-        sheet.schedule = field.value;
+        dialog.schedule = field.value;
         break;
       default:
         return;
@@ -1615,52 +1615,52 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
     redraw();
   };
   /** A click on the New session form's own controls: the folder list, the folder browser, the provider switch and More options. */
-  const formClicked = (sheet: NewSessionSheet, action: string, button: HTMLElement): boolean => {
+  const formClicked = (dialog: NewSessionDialog, action: string, button: HTMLElement): boolean => {
     switch (action) {
       case 'list-folder-toggle':
-        sheet.folderOpen = !sheet.folderOpen;
+        dialog.folderOpen = !dialog.folderOpen;
         break;
       case 'list-folder-pick':
-        sheet.folder = button.dataset['path'] ?? '';
-        sheet.folderOpen = false;
-        sheet.folderError = null;
-        checkFolder(sheet);
+        dialog.folder = button.dataset['path'] ?? '';
+        dialog.folderOpen = false;
+        dialog.folderError = null;
+        checkFolder(dialog);
         break;
       case 'list-folder-browse':
-        void browse(sheet, sheet.folder.trim() !== '' && sheet.folderError === null ? sheet.folder.trim() : null);
+        void browse(dialog, dialog.folder.trim() !== '' && dialog.folderError === null ? dialog.folder.trim() : null);
         return true;
       case 'list-browse-open':
-        void browse(sheet, button.dataset['path'] ?? null);
+        void browse(dialog, button.dataset['path'] ?? null);
         return true;
       case 'list-browse-places':
-        void browse(sheet, null);
+        void browse(dialog, null);
         return true;
       case 'list-browse-back':
-        sheet.browser = null;
+        dialog.browser = null;
         break;
       case 'list-browse-use':
-        if (sheet.browser?.path != null) {
-          sheet.folder = sheet.browser.path;
-          sheet.folderError = null;
-          sheet.browser = null;
+        if (dialog.browser?.path != null) {
+          dialog.folder = dialog.browser.path;
+          dialog.folderError = null;
+          dialog.browser = null;
         }
 
         break;
       case 'list-provider': {
         const provider = button.dataset['provider'] ?? '';
 
-        if (provider !== sheet.provider && (sheet.installed ?? []).some((one) => one.id === provider)) {
-          sheet.provider = provider;
+        if (provider !== dialog.provider && (dialog.installed ?? []).some((one) => one.id === provider)) {
+          dialog.provider = provider;
           // Each provider has its own models, so the choice goes back to Default.
-          sheet.model = '';
-          sheet.otherModel = '';
+          dialog.model = '';
+          dialog.otherModel = '';
         }
 
         break;
       }
       case 'list-more-options':
-        sheet.more = !sheet.more;
-        sheet.schedule = sheet.more ? sheet.schedule : '';
+        dialog.more = !dialog.more;
+        dialog.schedule = dialog.more ? dialog.schedule : '';
         break;
       default:
         return false;
@@ -1670,15 +1670,15 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
     return true;
   };
 
-  sheetHost.addEventListener('input', fieldChanged);
-  sheetHost.addEventListener('change', fieldChanged);
-  sheetHost.addEventListener('click', (event) => {
+  dialogHost.addEventListener('input', fieldChanged);
+  dialogHost.addEventListener('change', fieldChanged);
+  dialogHost.addEventListener('click', (event) => {
     const target = event.target as HTMLElement;
     const button = target.closest<HTMLElement>('[data-action]');
 
     const action = button?.dataset['action'];
-    const held = view.sheet?.kind === 'held' ? view.sheet : null;
-    if (view.sheet?.kind === 'new' && button !== null && formClicked(view.sheet, action ?? '', button)) {
+    const held = view.dialog?.kind === 'held' ? view.dialog : null;
+    if (view.dialog?.kind === 'new' && button !== null && formClicked(view.dialog, action ?? '', button)) {
       return;
     }
 
@@ -1690,56 +1690,56 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
       else if (action === 'list-held-stop' && !held.busy) {
         held.stopping = held.rows?.find((row) => row.session === button!.dataset['id'] && !row.exited) ?? null;
         redraw();
-        sheetHost.querySelector<HTMLElement>('[data-action="list-held-cancel"]')?.focus();
+        dialogHost.querySelector<HTMLElement>('[data-action="list-held-cancel"]')?.focus();
       }
-    } else if (button?.dataset['action'] === 'list-sheet-go') {
-      void sheetGo();
-    } else if (action === 'list-pair-copy' && view.sheet?.kind === 'devices' && view.sheet.pairing !== null) {
-      const sheet = view.sheet;
-      const pairing = sheet.pairing;
+    } else if (button?.dataset['action'] === 'list-dialog-go') {
+      void dialogGo();
+    } else if (action === 'list-pair-copy' && view.dialog?.kind === 'devices' && view.dialog.pairing !== null) {
+      const dialog = view.dialog;
+      const pairing = dialog.pairing;
 
       void copyAddress(pairing!.host).then((copied) => {
-        if (view.sheet === sheet && sheet.pairing === pairing) {
-          sheet.copied = copied;
+        if (view.dialog === dialog && dialog.pairing === pairing) {
+          dialog.copied = copied;
           redraw();
         }
       });
     } else if (button?.dataset['action'] === 'list-device-revoke') {
       void revokeDevice(button.dataset['id'] ?? '');
-    } else if (button?.dataset['action'] === 'list-sheet-cancel' && (!button.classList.contains('sheet-backdrop') || target === button)) {
-      // A press on the sheet itself is not one on its backdrop.
-      closeSheet();
+    } else if (button?.dataset['action'] === 'list-dialog-cancel' && (!button.classList.contains('dialog-backdrop') || target === button)) {
+      // A press on the dialog itself is not one on its backdrop.
+      closeDialog();
     }
   });
-  sheetHost.addEventListener('keydown', (event) => {
-    const sheet = view.sheet;
+  dialogHost.addEventListener('keydown', (event) => {
+    const dialog = view.dialog;
 
     // Escape closes the folder list, then the folder browser, then the form.
-    if (event.key === 'Escape' && sheet?.kind === 'new' && (sheet.folderOpen || sheet.browser !== null)) {
+    if (event.key === 'Escape' && dialog?.kind === 'new' && (dialog.folderOpen || dialog.browser !== null)) {
       event.stopPropagation();
-      sheet.folderOpen = false;
-      sheet.browser = null;
+      dialog.folderOpen = false;
+      dialog.browser = null;
       redraw();
     } else if (event.key === 'Escape') {
       event.stopPropagation();
-      closeSheet();
+      closeDialog();
     }
   });
 
   const openExtension = (): void => {
     view.menu = null;
-    view.sheet = { kind: 'extension', remote: view.local !== true };
+    view.dialog = { kind: 'extension', remote: view.local !== true };
     redraw();
-    sheetHost.querySelector<HTMLElement>('.sheet-button.primary')?.focus();
+    dialogHost.querySelector<HTMLElement>('.dialog-button.primary')?.focus();
   };
-  /** Background sessions' sheet, from More actions or a notice's Review. */
+  /** Background sessions' dialog, from More actions or a notice's Review. */
   const openHeld = (): void => {
     view.menu = null;
-    const sheet: Extract<HeaderSheet, { kind: 'held' }> = { kind: 'held', rows: null, busy: false, refreshing: false, listError: null, error: null, result: null, stopping: null };
-    view.sheet = sheet;
+    const dialog: Extract<HeaderDialog, { kind: 'held' }> = { kind: 'held', rows: null, busy: false, refreshing: false, listError: null, error: null, result: null, stopping: null };
+    view.dialog = dialog;
     redraw();
-    void refreshHeld(sheet);
-    sheetHost.querySelector<HTMLElement>('.sheet-close')?.focus();
+    void refreshHeld(dialog);
+    dialogHost.querySelector<HTMLElement>('.dialog-close')?.focus();
   };
   const openSettings = (): void => {
     view.menu = null;
@@ -1799,9 +1799,9 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
         view.menu = null;
 
         if (action?.kind === 'holder-restart') {
-          view.sheet = { kind: 'holder', busy: false, error: null };
+          view.dialog = { kind: 'holder', busy: false, error: null };
           redraw();
-          sheetHost.querySelector<HTMLElement>('.sheet-button')?.focus();
+          dialogHost.querySelector<HTMLElement>('.dialog-button')?.focus();
         } else if (action?.kind === 'settings') {
           openSettings();
         } else if (action?.kind === 'held') {
@@ -1869,15 +1869,15 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
         break;
       case 'list-shortcut':
         view.menu = null;
-        view.sheet = { kind: 'shortcut' };
+        view.dialog = { kind: 'shortcut' };
         redraw();
-        sheetHost.querySelector<HTMLElement>('select')?.focus();
+        dialogHost.querySelector<HTMLElement>('select')?.focus();
         break;
       case 'list-log':
         view.menu = null;
-        view.sheet = { kind: 'log' };
+        view.dialog = { kind: 'log' };
         redraw();
-        sheetHost.querySelector<HTMLElement>('input')?.focus();
+        dialogHost.querySelector<HTMLElement>('input')?.focus();
         break;
       case 'list-later-held':
         openHeld();
@@ -1965,15 +1965,15 @@ export function listHeader(host: HTMLElement, list: HTMLElement, sheetHost: HTML
 
       view.connection = deps.connection?.() ?? null;
       mount(host, renderListHeader(header, view, deps.now()));
-      mount(sheetHost, renderHeaderSheet(view.sheet, header, deps.now(), deps.fetch, view.local === true));
+      mount(dialogHost, renderHeaderDialog(view.dialog, header, deps.now(), deps.fetch, view.local === true));
     },
     list: (listed) => ({ groups: filterGroups(listed, search.filter, search.older), filtering: search.filter.trim() !== '' }),
     end: (filtered) => renderSearchEnd(search, filtered.every((group) => group.rows.length === 0)),
     close: () => {
-      mount(sheetHost, null);
+      mount(dialogHost, null);
       cancelTimer();
       if (heldTimer !== null) clearTimeout(heldTimer);
-      view.sheet = null;
+      view.dialog = null;
 
       if (folderTimer !== null) {
         clearTimeout(folderTimer);

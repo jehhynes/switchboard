@@ -33,9 +33,9 @@ export interface Frame {
   readonly detailBody: HTMLElement;
   /** The list's banner and the conversation's, which say the page is offline. */
   readonly banners: readonly HTMLElement[];
-  readonly listSheet: HTMLElement;
-  readonly sheet: HTMLElement;
-  readonly reportSheet: HTMLElement;
+  readonly listDialog: HTMLElement;
+  readonly dialog: HTMLElement;
+  readonly reportDialog: HTMLElement;
   readonly connection: HTMLElement;
   readonly toast: HTMLElement;
   readonly settings: HTMLElement;
@@ -44,7 +44,7 @@ export interface Frame {
 /**
  * The frame: the list's column with its header, banner, list and the drawer's sash; the list's sash, the hidden list's sliver and the open
  * drawer's backdrop; the conversation's header, banner, pane, note and composer; the conversation's sash; the History and Artifacts column;
- * the list header's sheet, the page's sheet, History's report sheet, the connection screen, the live region, the toast and Settings.
+ * the list header's dialog, the page's dialog, History's report dialog, the connection screen, the live region, the toast and Settings.
  */
 export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
   return (
@@ -70,9 +70,9 @@ export function Shell({ side, chat }: { side: Span; chat: Span }): VNode {
         <div class="detail-head"></div>
         <div class="detail-body scroll"></div>
       </aside>
-      <div id="list-sheet"></div>
-      <div id="sheet"></div>
-      <div id="report-sheet"></div>
+      <div id="list-dialog"></div>
+      <div id="dialog"></div>
+      <div id="report-dialog"></div>
       <div id="connection"></div>
       <div class="live" aria-live="polite"></div>
       {/* The toast over the page (toast.tsx): every refusal and failure, a copy that worked and the needs-you message. */}
@@ -111,9 +111,9 @@ export function drawShell(root: HTMLElement, side: Span, chat: Span): Frame {
     detailHead: detail.querySelector<HTMLElement>('.detail-head')!,
     detailBody: detail.querySelector<HTMLElement>('.detail-body')!,
     banners: [...root.querySelectorAll<HTMLElement>('.conn-banner-host')],
-    listSheet: host('#list-sheet'),
-    sheet: host('#sheet'),
-    reportSheet: host('#report-sheet'),
+    listDialog: host('#list-dialog'),
+    dialog: host('#dialog'),
+    reportDialog: host('#report-dialog'),
     connection: host('#connection'),
     toast: host('#toast'),
     settings: host('#settings'),

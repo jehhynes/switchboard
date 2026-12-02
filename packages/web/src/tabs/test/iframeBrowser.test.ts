@@ -192,11 +192,11 @@ describe('frame cover', () => {
     document.body.replaceChildren();
   });
   it('darkens a modal frame by its backdrops, hides it under an opaque one, and hides it with more layers than the host takes', () => {
-    const sheet = layer(box(0, 0, 1920, 1080), 'background-color: rgba(0, 0, 0, 0.4)');
+    const dialog = layer(box(0, 0, 1920, 1080), 'background-color: rgba(0, 0, 0, 0.4)');
     const drawer = layer(box(0, 0, 1920, 1080), 'background-color: rgba(0, 0, 0, 0.25)');
     const away = layer(box(0, 0, 500, 500), 'background-color: rgba(0, 0, 0, 0.5)');
-    expect(frameCover(slot, [], [sheet, away])).toMatchObject({ dim: 0.4, modal: true, hide: false });
-    expect(frameCover(slot, [], [sheet, drawer])).toMatchObject({ dim: 0.55, modal: true, hide: false });
+    expect(frameCover(slot, [], [dialog, away])).toMatchObject({ dim: 0.4, modal: true, hide: false });
+    expect(frameCover(slot, [], [dialog, drawer])).toMatchObject({ dim: 0.55, modal: true, hide: false });
     expect(frameCover(slot, [], [], true)).toMatchObject({ dim: 0, modal: true, hide: false });
     expect(frameCover(slot, [], [layer(box(0, 0, 1920, 1080), 'background-color: rgb(30, 30, 30)')])).toMatchObject({ modal: true, hide: true });
     const many = Array.from({ length: FRAME_HOLES_MAX + 1 }, (_, i) => layer(box(1000 + i * 10, 200, 5, 5)));

@@ -144,8 +144,8 @@ export interface View {
   copyMenu: boolean;
   /** The pool ticket row whose menu is open in the list, by its key, or null. */
   rowMenu: string | null;
-  /** The sheet over the page that asks before an action, picks a snooze, or shows a draft to copy by hand. */
-  sheet: Sheet | null;
+  /** The dialog over the page that asks before an action, picks a snooze, or shows a draft to copy by hand. */
+  dialog: Dialog | null;
   /** A row action is running, so its controls wait. */
   acting: boolean;
   /**
@@ -173,14 +173,14 @@ export interface NewDraft {
   sending: boolean;
 }
 
-/** A sheet: Delete's or Stop session's question, Snooze…'s choices, a control's text (and choice) as an input dialog asks for it, or a drafted text the clipboard refused. */
-export type Sheet =
+/** A dialog: Delete's or Stop session's question, Snooze…'s choices, a control's text (and choice) as an input dialog asks for it, or a drafted text the clipboard refused. */
+export type Dialog =
   | { kind: 'input'; row: string; label: string; input: NonNullable<PageAction['input']>; text: string; picked: string }
   | { kind: 'confirm'; row: string; action: PageAction }
   | { kind: 'snooze'; row: string; label: string; title: string; choices: SnoozeChoice[]; picked: string; date: string; comment: string }
   | { kind: 'text'; title: string; text: string };
 
-export const newView = (): View => ({ open: new Set(), picker: false, cards: new Map(), artifact: null, requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, actions: false, linkMenu: false, copyMenu: false, rowMenu: null, sheet: null, acting: false, prompt: null, newDraft: null, tabMenu: false });
+export const newView = (): View => ({ open: new Set(), picker: false, cards: new Map(), artifact: null, requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, actions: false, linkMenu: false, copyMenu: false, rowMenu: null, dialog: null, acting: false, prompt: null, newDraft: null, tabMenu: false });
 
 /** The longest menu label for a link, carried over from the retired dock; a longer one is cut with an ellipsis and shown whole in its tooltip. */
 export const LINK_LABEL_MAX = 48;
@@ -217,9 +217,9 @@ export function snoozeDateUntil(date: string, choices: readonly SnoozeChoice[]):
   return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), wake.getHours(), wake.getMinutes()).getTime();
 }
 
-/** Whether an input sheet can go ahead: with a text, or with a choice changed from the one chosen at first. */
-export function inputReady(sheet: Extract<Sheet, { kind: 'input' }>): boolean {
-  return sheet.text.trim() !== '' || (sheet.input.choice !== null && sheet.picked !== sheet.input.choice.value);
+/** Whether an input dialog can go ahead: with a text, or with a choice changed from the one chosen at first. */
+export function inputReady(dialog: Extract<Dialog, { kind: 'input' }>): boolean {
+  return dialog.text.trim() !== '' || (dialog.input.choice !== null && dialog.picked !== dialog.input.choice.value);
 }
 
 

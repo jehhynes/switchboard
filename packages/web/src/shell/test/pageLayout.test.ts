@@ -73,14 +73,14 @@ describe('the page in use', () => {
     expect(isOpen()).toBe(true);
     root.querySelector<HTMLElement>('.more-actions')!.click();
     root.querySelector<HTMLElement>('.more-menu [data-action="list-extension"]')!.click();
-    expect(root.querySelector('#list-sheet .sheet')).not.toBeNull();
+    expect(root.querySelector('#list-dialog .dialog')).not.toBeNull();
     side.dispatchEvent(new Event('pointerleave'));
     vi.advanceTimersByTime(DRAWER_HIDE_MS * 3);
     expect(isOpen()).toBe(true);
-    root.querySelector('#list-sheet .sheet')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    root.querySelector('#list-dialog .dialog')!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     expect(isOpen()).toBe(true);
-    // Closed, the sheet no longer holds it.
-    root.querySelector<HTMLElement>('#list-sheet .sheet-close')!.click();
+    // Closed, the dialog no longer holds it.
+    root.querySelector<HTMLElement>('#list-dialog .dialog-close')!.click();
     vi.advanceTimersByTime(DRAWER_HIDE_MS * 3);
     expect(isOpen()).toBe(false);
     vi.useRealTimers();

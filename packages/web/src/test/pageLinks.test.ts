@@ -659,9 +659,9 @@ describe('the page in use', () => {
     button('Open in a browser tab')!.click();
     expect(opened.mock.calls).toEqual([[pr.url]]);
     button('Get the browser extension')!.click(); await flush();
-    expect(root.querySelector('#list-sheet .sheet')?.textContent).toContain('Get the browser extension');
-    expect(root.querySelector('#list-sheet a[download]')?.getAttribute('href')).toBe('/page/switchboard-extension.zip');
-    click('#list-sheet [data-action="list-sheet-cancel"]'); await flush();
+    expect(root.querySelector('#list-dialog .dialog')?.textContent).toContain('Get the browser extension');
+    expect(root.querySelector('#list-dialog a[download]')?.getAttribute('href')).toBe('/page/switchboard-extension.zip');
+    click('#list-dialog [data-action="list-dialog-cancel"]'); await flush();
     click(`#detail [data-action="iframe-open"][data-url="${issue}"]`); await flush();
     expect(selected()).toBe(issue);
     button('Open in a browser tab')!.click();

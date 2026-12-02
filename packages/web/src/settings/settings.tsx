@@ -6,7 +6,7 @@ import type { SettingsSaved } from '@switchboard/core/settingsRoutes';
 import { call } from '../connection/call.js';
 import type { Called } from '../connection/call.js';
 import { mount } from '../shell/island.js';
-import { ModalFrame } from '../sheets/sheetFrame.js';
+import { ModalFrame } from '../dialogs/modalFrame.js';
 import { isPhone } from '../shell/layout.js';
 import { copyAddress, PairAddress, QrCode, usedText } from '../list/listHeader.js';
 import type { Device, Pairing } from '../list/listHeader.js';
@@ -476,7 +476,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
 
     view.ask = { kind: 'delete', name, detail: count === 0 ? removed : `${count} open work ${count === 1 ? 'item uses' : 'items use'} it. ${removed}` };
     draw();
-    host.querySelector<HTMLElement>('.settings-ask .sheet-button.secondary')?.focus();
+    host.querySelector<HTMLElement>('.settings-ask .dialog-button.secondary')?.focus();
   };
 
   /** The New page's name or kind as typed. */
@@ -645,7 +645,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
       askedFrom = document.activeElement instanceof HTMLElement && host.contains(document.activeElement) ? document.activeElement : host.querySelector<HTMLElement>('.settings-close');
       view.ask = { kind: 'close' };
       draw();
-      host.querySelector<HTMLElement>('.settings-ask .sheet-button.primary')?.focus();
+      host.querySelector<HTMLElement>('.settings-ask .dialog-button.primary')?.focus();
       return;
     }
 
@@ -808,7 +808,7 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
       return;
     }
 
-    // The page's own keys, such as Escape for a sheet or the voice, do not reach through Settings.
+    // The page's own keys, such as Escape for a dialog or the voice, do not reach through Settings.
     event.stopPropagation();
 
     if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 's') {
@@ -925,17 +925,17 @@ export function renderSettings(state: EditorState | null, view: View, on: Handle
             </div>
             {shown.buttons ? (
               <div class="settings-bar-buttons">
-                <button type="button" class="sheet-button secondary" title="Drop every unsaved change and close settings" disabled={!shown.canDiscard} onClick={on.discard}>
+                <button type="button" class="dialog-button secondary" title="Drop every unsaved change and close settings" disabled={!shown.canDiscard} onClick={on.discard}>
                   Discard
                 </button>
-                <button type="button" class="sheet-button primary" title="Save settings and close (Ctrl+S saves and stays open)" disabled={!shown.canSave} onClick={on.save}>
+                <button type="button" class="dialog-button primary" title="Save settings and close (Ctrl+S saves and stays open)" disabled={!shown.canSave} onClick={on.save}>
                   Save
                 </button>
               </div>
             ) : null}
           </div>
         )}
-        {view.ask === null ? null : <AskSheet ask={view.ask} on={on} />}
+        {view.ask === null ? null : <AskDialog ask={view.ask} on={on} />}
       </div>
     </div>
   );
@@ -1053,7 +1053,7 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
         </div>
         <div class="settings-buttons">
           {page.buttons.filter((button) => button.danger !== true).map((button) => (
-            <button type="button" class={`sheet-button ${button.primary === true ? 'primary' : 'secondary'}`} title={button.tip} onClick={() => on.button(button)}>
+            <button type="button" class={`dialog-button ${button.primary === true ? 'primary' : 'secondary'}`} title={button.tip} onClick={() => on.button(button)}>
               {button.label}
             </button>
           ))}
@@ -1076,7 +1076,7 @@ function Page({ state, page, view, on }: { state: EditorState; page: PageView; v
       {page.buttons.some((button) => button.danger === true) ? (
         <div class="settings-page-end">
           {page.buttons.filter((button) => button.danger === true).map((button) => (
-            <button type="button" class="sheet-button secondary danger" title={button.tip} onClick={() => on.button(button)}>
+            <button type="button" class="dialog-button secondary danger" title={button.tip} onClick={() => on.button(button)}>
               {button.label}
             </button>
           ))}
@@ -1240,14 +1240,14 @@ function DevicesBlock({ remote, on }: { remote: RemoteView; on: Handlers }) {
                   {one.host === null ? 'This computer' : `${one.host} as ${one.login ?? ''}`} · last used {usedText(one.usedAt)}
                 </span>
               </span>
-              <button type="button" class="sheet-button secondary" title="Sign this device out of Switchboard" disabled={remote.busy} onClick={() => on.signOut(one.id)}>
+              <button type="button" class="dialog-button secondary" title="Sign this device out of Switchboard" disabled={remote.busy} onClick={() => on.signOut(one.id)}>
                 Sign out
               </button>
             </li>
           ))}
         </ul>
       )}
-      <button type="button" class="sheet-button secondary" title="Show a one-time link and code to sign in a device to Switchboard." disabled={remote.busy} onClick={on.pair}>
+      <button type="button" class="dialog-button secondary" title="Show a one-time link and code to sign in a device to Switchboard." disabled={remote.busy} onClick={on.pair}>
         {pairing === null ? 'Pair a device…' : 'New code'}
       </button>
       {remote.error === null ? null : (
@@ -1420,7 +1420,7 @@ function Input({ shown, id, typed, on }: { shown: FieldView; id: string; typed: 
     const chosen = typed ?? shown.selected;
 
     return (
-      <select id={id} class="sheet-select settings-select" aria-describedby={described} onChange={(event) => on.edit(field, (event.currentTarget as HTMLSelectElement).value)}>
+      <select id={id} class="dialog-select settings-select" aria-describedby={described} onChange={(event) => on.edit(field, (event.currentTarget as HTMLSelectElement).value)}>
         {options.some((option) => option.value === chosen) ? null : <option value={chosen} selected hidden></option>}
         {options.map((option) => (
           <option value={option.value} title={option.title} selected={option.value === chosen}>
@@ -1534,7 +1534,7 @@ function NameFields({ names, on }: { names: NewNameView; on: Handlers }) {
             <p class="settings-help">{KIND_FIELD.help}</p>
           </div>
           <div class="settings-input">
-            <select id="settings-new-kind" class="sheet-select settings-select" onChange={(event) => on.editName('kind', (event.currentTarget as HTMLSelectElement).value)}>
+            <select id="settings-new-kind" class="dialog-select settings-select" onChange={(event) => on.editName('kind', (event.currentTarget as HTMLSelectElement).value)}>
               {names.kinds.map((kind) => (
                 <option value={kind.value} selected={kind.value === names.kind}>
                   {kind.label}
@@ -1557,7 +1557,7 @@ function NameFields({ names, on }: { names: NewNameView; on: Handlers }) {
 }
 
 /** Asks before closing over unsaved changes: Save closes once the file holds them, Discard closes, and Keep editing stays. */
-function AskSheet({ ask, on }: { ask: Ask; on: Handlers }) {
+function AskDialog({ ask, on }: { ask: Ask; on: Handlers }) {
   if (ask.kind === 'delete') {
     return (
       <ModalFrame
@@ -1568,16 +1568,16 @@ function AskSheet({ ask, on }: { ask: Ask; on: Handlers }) {
         role="alertdialog"
         buttons={
           <>
-            <button type="button" class="sheet-button secondary" data-dismiss onClick={() => on.answer('keep')}>
+            <button type="button" class="dialog-button secondary" data-dismiss onClick={() => on.answer('keep')}>
               Cancel
             </button>
-            <button type="button" class="sheet-button primary danger" onClick={() => on.answer('delete')}>
+            <button type="button" class="dialog-button primary danger" onClick={() => on.answer('delete')}>
               Remove
             </button>
           </>
         }
       >
-        <p class="sheet-detail">{ask.detail}</p>
+        <p class="dialog-detail">{ask.detail}</p>
       </ModalFrame>
     );
   }
@@ -1591,19 +1591,19 @@ function AskSheet({ ask, on }: { ask: Ask; on: Handlers }) {
       role="alertdialog"
       buttons={
         <>
-          <button type="button" class="sheet-button secondary" onClick={() => on.answer('discard')}>
+          <button type="button" class="dialog-button secondary" onClick={() => on.answer('discard')}>
             Discard
           </button>
-          <button type="button" class="sheet-button secondary" data-dismiss onClick={() => on.answer('keep')}>
+          <button type="button" class="dialog-button secondary" data-dismiss onClick={() => on.answer('keep')}>
             Keep editing
           </button>
-          <button type="button" class="sheet-button primary" onClick={() => on.answer('save')}>
+          <button type="button" class="dialog-button primary" onClick={() => on.answer('save')}>
             Save
           </button>
         </>
       }
     >
-      <p class="sheet-detail">Your changes are lost if you do not save them.</p>
+      <p class="dialog-detail">Your changes are lost if you do not save them.</p>
     </ModalFrame>
   );
 }

@@ -1,4 +1,4 @@
-// Text boxes in sheets that grow with their text (architecture.md § Web page, Sheets).
+// Text boxes in dialogs that grow with their text (architecture.md § Web page, Dialogs).
 import type { ComponentProps } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 

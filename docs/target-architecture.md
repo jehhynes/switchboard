@@ -112,7 +112,7 @@ interface Registry<T> {
 
 Built-ins are listed in the composition root, in display order, so what is registered is visible in one file. Nothing is discovered at build time and nothing is unloaded.
 
-Everything else is plain code owned by one feature: git, queue rules, playbook kinds, template variables, the reply grammar, hub services, the CLI command table, list header buttons, sheets, keyboard handling, notices, alert surfaces, log sources.
+Everything else is plain code owned by one feature: git, queue rules, playbook kinds, template variables, the reply grammar, hub services, the CLI command table, list header buttons, dialogs, keyboard handling, notices, alert surfaces, log sources.
 
 ### 3.3 Run-time modules
 
@@ -459,7 +459,7 @@ interface WorkAction<I> {
 }
 ```
 
-The page invokes an action by ID. Labels and icons are presentation. A form is data built from four primitives the sheets already have — text, choice, date, confirmation — so an action with input needs no page code. Start, Start with guidance… and Start with prompt… are three actions over one transition. Opens (Copy, Open in VS Code, Open report, History, Open ticket, links) are offers the page performs or asks the hub to perform.
+The page invokes an action by ID. Labels and icons are presentation. A form is data built from four primitives the dialogs already have — text, choice, date, confirmation — so an action with input needs no page code. Start, Start with guidance… and Start with prompt… are three actions over one transition. Opens (Copy, Open in VS Code, Open report, History, Open ticket, links) are offers the page performs or asks the hub to perform.
 
 ### 10.5 Files
 
@@ -517,7 +517,7 @@ The shell owns the strip, More, fitting, keyboard, neighbour choice on close, fo
 
 ### 11.3 List and header
 
-The list draws the hub's groups and rows as they come. Groups and marks arrive as descriptors — title, icon, tone, spin, count tone — so the page tests no group or mark name. Source and provider marks are drawn from the icon data their descriptors carry, with today's exact paths and colours. The header, More actions and their sheets are components of their features, listed in the shell.
+The list draws the hub's groups and rows as they come. Groups and marks arrive as descriptors — title, icon, tone, spin, count tone — so the page tests no group or mark name. Source and provider marks are drawn from the icon data their descriptors carry, with today's exact paths and colours. The header, More actions and their dialogs are components of their features, listed in the shell.
 
 ### 11.4 Settings pages
 
@@ -592,7 +592,7 @@ None of these edits a shared union, switch or list other than the composition ro
 - **Provider fixtures.** Keep the recorded, scrubbed transcripts, hook payloads, screens and app-server traffic; they encode more behavior than new mocks would. Keep real pseudo-terminal tests for the holder.
 - **Unit tests run against source**, not other workspaces' `dist`; a small set of packaged tests covers exports, the worker entry, copied assets and native modules. One declared workspace graph drives builds and affected checks.
 - **One browser harness** replaces the four check scripts that each launch a browser and speak DevTools ([check-page-layout.mjs](../packages/web/scripts/check-page-layout.mjs), [check-connection-recovery.mjs](../packages/web/scripts/check-connection-recovery.mjs), [check-reply-fade.mjs](../packages/web/scripts/check-reply-fade.mjs), [check-console.mjs](../packages/web/scripts/check-console.mjs)), with one fake hub that speaks the declared routes and events.
-- **Appearance.** Before the rebuild starts, capture reference screenshots of today's page in both themes at phone portrait and landscape, tablet and wide sizes: list, conversation, every tab, menus, sheets, every Settings page, crowded tabs, diffs, file kinds, opening, offline, signed out, update, embedded frames. The rebuild is compared against them, with pinned fonts and human review. The stylesheets, icon fonts, Seti data and diff themes carry over unchanged as the appearance specification: [theme.css](../packages/web/src/theme.css), [page.css](../packages/web/src/page.css), [settings.css](../packages/web/src/settings/settings.css), [changes.css](../packages/web/src/changes/changes.css) and the shared conversation styles.
+- **Appearance.** Before the rebuild starts, capture reference screenshots of today's page in both themes at phone portrait and landscape, tablet and wide sizes: list, conversation, every tab, menus, dialogs, every Settings page, crowded tabs, diffs, file kinds, opening, offline, signed out, update, embedded frames. The rebuild is compared against them, with pinned fonts and human review. The stylesheets, icon fonts, Seti data and diff themes carry over unchanged as the appearance specification: [theme.css](../packages/web/src/theme.css), [page.css](../packages/web/src/page.css), [settings.css](../packages/web/src/settings/settings.css), [changes.css](../packages/web/src/changes/changes.css) and the shared conversation styles.
 
 ## 15. Defects found in the current code
 

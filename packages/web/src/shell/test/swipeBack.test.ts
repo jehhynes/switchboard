@@ -43,7 +43,7 @@ describe('where a swipe can start', () => {
   });
 
   it('never starts in a text field, a menu, a sheet, a sash or a frame, even from the edge', () => {
-    for (const markup of ['<div class="composer-menu" role="listbox"><div role="option" data-t>@src</div></div>', '<textarea data-t></textarea>', '<input data-t>', '<div contenteditable="true"><b data-t>x</b></div>', '<div class="menu"><button data-t>Row</button></div>', '<div class="sheet-backdrop"><div class="sheet" data-t></div></div>', '<div class="sash" data-t></div>', '<iframe data-t></iframe>']) {
+    for (const markup of ['<div class="composer-menu" role="listbox"><div role="option" data-t>@src</div></div>', '<textarea data-t></textarea>', '<input data-t>', '<div contenteditable="true"><b data-t>x</b></div>', '<div class="menu"><button data-t>Row</button></div>', '<div class="dialog-backdrop"><div class="dialog" data-t></div></div>', '<div class="sash" data-t></div>', '<iframe data-t></iframe>']) {
       const target = inside(markup);
 
       expect(swipeStart(2, path(target), host), markup).toBeNull();

@@ -26,7 +26,7 @@ describe('the modal layers (architecture.md § Web page, Layers)', () => {
 
   beforeEach(() => {
     root = document.createElement('div');
-    root.innerHTML = '<main id="main"><button class="opener"><span class="icon"></span></button><input class="field"></main><div id="list-sheet"></div><div id="sheet"></div><div id="connection"></div><div class="live"></div><div id="toast"><button class="dismiss">Dismiss</button></div><div id="settings"></div>';
+    root.innerHTML = '<main id="main"><button class="opener"><span class="icon"></span></button><input class="field"></main><div id="list-dialog"></div><div id="dialog"></div><div id="connection"></div><div class="live"></div><div id="toast"><button class="dismiss">Dismiss</button></div><div id="settings"></div>';
     document.body.replaceChildren(root);
     layers = modalLayers(root);
   });
@@ -36,34 +36,34 @@ describe('the modal layers (architecture.md § Web page, Layers)', () => {
   });
 
   it('makes everything but the top layer inert while it is open, keeping the toast, the connection screen and the live region live', () => {
-    dialog('sheet');
-    expect(inert()).toEqual(['main', 'list-sheet', 'settings']);
+    dialog('dialog');
+    expect(inert()).toEqual(['main', 'list-dialog', 'settings']);
     dialog('settings');
-    // The top layer is the last open: the sheet under it is inert too.
-    expect(inert()).toEqual(['main', 'list-sheet', 'sheet']);
+    // The top layer is the last open: the dialog under it is inert too.
+    expect(inert()).toEqual(['main', 'list-dialog', 'dialog']);
     shut('settings');
-    expect(inert()).toEqual(['main', 'list-sheet', 'settings']);
-    shut('sheet');
+    expect(inert()).toEqual(['main', 'list-dialog', 'settings']);
+    shut('dialog');
     expect(inert()).toEqual([]);
   });
 
   it("puts the focus on a new layer's first control, unless it placed the focus inside itself", () => {
-    dialog('sheet');
+    dialog('dialog');
     expect(document.activeElement?.className).toBe('first');
-    shut('sheet');
-    host('sheet').innerHTML = '<div role="dialog" aria-modal="true"><button>One</button><textarea class="own"></textarea></div>';
-    host('sheet').querySelector<HTMLElement>('.own')!.focus();
+    shut('dialog');
+    host('dialog').innerHTML = '<div role="dialog" aria-modal="true"><button>One</button><textarea class="own"></textarea></div>';
+    host('dialog').querySelector<HTMLElement>('.own')!.focus();
     layers.sync();
     expect(document.activeElement?.className).toBe('own');
   });
 
   it("starts a layer past its title bar's X, in document order, and on the X only when it is the layer's one control", () => {
     // The footer's button is listed first by a selector list in jsdom; the radio comes first in the document.
-    dialog('sheet', '<div class="sheet-head"><button class="sheet-close">X</button></div><div class="sheet-body"><input type="radio" class="pick"></div><div class="sheet-foot"><button class="go">Go</button></div>');
+    dialog('dialog', '<div class="dialog-head"><button class="dialog-close">X</button></div><div class="dialog-body"><input type="radio" class="pick"></div><div class="dialog-foot"><button class="go">Go</button></div>');
     expect(document.activeElement?.className).toBe('pick');
-    shut('sheet');
-    dialog('sheet', '<div class="sheet-head"><button class="sheet-close">X</button></div><div class="sheet-body"><p>Nothing to press.</p></div>');
-    expect(document.activeElement?.className).toBe('sheet-close');
+    shut('dialog');
+    dialog('dialog', '<div class="dialog-head"><button class="dialog-close">X</button></div><div class="dialog-body"><p>Nothing to press.</p></div>');
+    expect(document.activeElement?.className).toBe('dialog-close');
   });
 
   it('gives the focus back to the control that opened a layer once the layer closes with the focus in it, even one pressed without taking the focus', () => {
@@ -71,17 +71,17 @@ describe('the modal layers (architecture.md § Web page, Layers)', () => {
 
     // A press on the icon inside the button, which Safari does not focus.
     press(opener.querySelector('.icon')!);
-    dialog('sheet');
+    dialog('dialog');
     expect(document.activeElement?.className).toBe('first');
-    shut('sheet');
+    shut('dialog');
     expect(document.activeElement).toBe(opener);
 
     // Chosen by the keyboard.
     const field = root.querySelector<HTMLElement>('.field')!;
 
     field.focus();
-    dialog('sheet');
-    shut('sheet');
+    dialog('dialog');
+    shut('dialog');
     expect(document.activeElement).toBe(field);
   });
 
@@ -90,23 +90,23 @@ describe('the modal layers (architecture.md § Web page, Layers)', () => {
     const field = root.querySelector<HTMLElement>('.field')!;
 
     press(opener);
-    dialog('sheet');
-    host('sheet').replaceChildren();
+    dialog('dialog');
+    host('dialog').replaceChildren();
     field.focus();
     layers.sync();
     expect(document.activeElement).toBe(field);
 
     press(opener);
-    dialog('sheet');
+    dialog('dialog');
     opener.disabled = true;
-    shut('sheet');
+    shut('dialog');
     expect(document.activeElement).toBe(document.body);
 
     opener.disabled = false;
     press(opener);
-    dialog('sheet');
+    dialog('dialog');
     opener.remove();
-    shut('sheet');
+    shut('dialog');
     expect(document.activeElement).toBe(document.body);
   });
 
@@ -126,11 +126,11 @@ describe('the modal layers (architecture.md § Web page, Layers)', () => {
     const opener = root.querySelector<HTMLElement>('.opener')!;
 
     press(opener);
-    dialog('sheet');
-    // Another kind of sheet replaces the first: its focus is its own, and closing it gives the focus back to the first one's opener.
-    dialog('sheet', '<button class="second">Second</button>');
+    dialog('dialog');
+    // Another kind of dialog replaces the first: its focus is its own, and closing it gives the focus back to the first one's opener.
+    dialog('dialog', '<button class="second">Second</button>');
     expect(document.activeElement).toBe(document.body);
-    shut('sheet');
+    shut('dialog');
     expect(document.activeElement).toBe(opener);
   });
 
@@ -145,7 +145,7 @@ describe('the modal layers (architecture.md § Web page, Layers)', () => {
     expect(seen).toEqual(['body']);
     seen.length = 0;
 
-    const top = dialog('sheet');
+    const top = dialog('dialog');
 
     // From the page's body, where the focus falls after a press on a dialog's text, and from the toast, which stays live.
     const original = escape(document.body);
@@ -170,7 +170,7 @@ describe('the modal layers (architecture.md § Web page, Layers)', () => {
   });
 
   it('stops following the page once closed, or once its root leaves the document', () => {
-    dialog('sheet');
+    dialog('dialog');
     root.remove();
     expect(escape(document.body).defaultPrevented).toBe(false);
     document.body.append(root);

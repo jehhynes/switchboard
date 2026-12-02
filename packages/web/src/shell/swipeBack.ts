@@ -18,8 +18,8 @@ export const SPEED_WINDOW_MS = 100;
 export const LIST_SHIFT = 0.3;
 export const LIST_SHADE = 0.2;
 
-/** Never a swipe: a touch in a text field, a menu, a sheet, a sash or a frame, where the touch belongs to the control. */
-const CONTROLS = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .sash, .menu, [role="menu"], [role="listbox"], .sheet-backdrop, iframe, video, audio';
+/** Never a swipe: a touch in a text field, a menu, a dialog, a sash or a frame, where the touch belongs to the control. */
+const CONTROLS = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .sash, .menu, [role="menu"], [role="listbox"], .dialog-backdrop, iframe, video, audio';
 /** A swipe only from the edge: a touch in a pane that pans sideways itself, as code, a table, a diff or the console does. */
 const SIDEWAYS = '.diff-host, .console';
 

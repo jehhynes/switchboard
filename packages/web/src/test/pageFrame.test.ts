@@ -207,7 +207,7 @@ describe('the page in use', () => {
 
     // A modal dialog over its backdrop: the frame darkens by the backdrop's alpha and the dialog is cut out.
     const backdrop = document.createElement('div');
-    backdrop.className = 'sheet-backdrop test-backdrop';
+    backdrop.className = 'dialog-backdrop test-backdrop';
     backdrop.style.backgroundColor = 'rgba(0, 0, 0, 0.4)';
     const dialog = document.createElement('div');
     dialog.className = 'test-dialog';

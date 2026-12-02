@@ -2,7 +2,7 @@
 // app's standalone mode, portrait and landscape, light and dark, the list, a conversation, an empty one, the placeholder of one being opened (its
 // lines and bubbles where a reply's text and a message's bubble are, as tall), History (its title first at 20 px, its
 // groups' headings at 14 px, and its pinned state on the first screen), History's filter and the Changes tree's search box (each at least 160 px
-// wide and covered by nothing else of its bar, with History's chips shown and the search's options menu open), Settings, the drawer, a sheet,
+// wide and covered by nothing else of its bar, with History's chips shown and the search's options menu open), Settings, the drawer, a dialog,
 // a work item with more tabs than fit, the composer under each other tab and a maximized column with the mic on, a conversation with questions waiting, the long Actions, More actions, row and More tabs menus, and the list at 200, 260, 300, 330 and 420 px. Every tab shown keeps its label, no tab passes its strip,
 // a tab's unread dot, More's included, is a badge on its icon's top-right corner ringed in the tab's fill, clear of its label and close mark and taking no width, two unselected tabs side by side show a line or fills
 // at 1.25:1 between them, and the More menu lies above everything under it. Line 2 is one line, never wrapping and its items never
@@ -61,10 +61,10 @@ const SETTINGS_PAGES = {
 };
 /** Settings' lists a phone drills into from its navigation, by the entries pressed to reach them; a wider screen shows them as the navigation's groups. */
 const SETTINGS_LISTS = { 'settings-sources': ['sources'], 'settings-schedules': ['schedules'] };
-/** The modal sheets, each opened by OPEN's presses and checked by modalFailures: Delete's question, Snooze, an input dialog, the header's sheets. */
-// History's State reports sheet: opened from the pinned state at the latest, paged back two, and opened from a timeline entry.
+/** The modal dialogs, each opened by OPEN's presses and checked by modalFailures: Delete's question, Snooze, an input dialog, the header's dialogs. */
+// History's State reports dialog: opened from the pinned state at the latest, paged back two, and opened from a timeline entry.
 const REPORT_VIEWS = ['history-report', 'history-report-back', 'history-report-entry'];
-const MODAL_VIEWS = ['sheet', 'snooze', 'comment', 'new-session', 'folders', 'pair', 'held', 'log', 'extension', 'shortcut', 'holder', ...REPORT_VIEWS, 'row-snooze', 'row-comment'];
+const MODAL_VIEWS = ['dialog', 'snooze', 'comment', 'new-session', 'folders', 'pair', 'held', 'log', 'extension', 'shortcut', 'holder', ...REPORT_VIEWS, 'row-snooze', 'row-comment'];
 /**
  * One file of each kind the viewer draws (docs/plan.md, docs/renew.ts, docs/shot.png, docs/spec.pdf), a tagged artifact, opened each way the page
  * opens a file: its artifact's tab, a link's file tab, and the Files tab's tree, which shows it inside the tab; and a link to the docs
@@ -75,7 +75,7 @@ const FILE_KINDS = { md: 'plan.md', code: 'renew.ts', image: 'shot.png', pdf: 's
 const FILE_VIEWS = [...Object.keys(FILE_KINDS).flatMap((kind) => ['artifact', 'tab', 'explore'].map((way) => `file-${way}-${kind}`)), 'file-folder', 'files-changed', 'files-diff'];
 /** The bell's views: one notice, three, three with the dropdown open, and a one-time notice's toast with none; the list view has none either. */
 const NOTICE_VIEWS = ['notices-1', 'notices-3', 'notices-open', 'notice-toast'];
-/** A row menu's controls chosen in the list for a work item not open, which act in place: Snooze…'s and Add comment…'s sheets, and Mark done. */
+/** A row menu's controls chosen in the list for a work item not open, which act in place: Snooze…'s and Add comment…'s dialogs, and Mark done. */
 const IN_PLACE = ['row-snooze', 'row-comment', 'row-done'];
 /** The modal views whose first text box is filled past its cap, to see it grow and then scroll. */
 const GROWING = ['snooze', 'comment', 'new-session'];
@@ -99,7 +99,7 @@ const SWITCHED = ['settings-source', 'settings-playbook', 'settings-table', 'set
  * maximized column (`mic-max-`), so the composer shows under the tab.
  */
 const MIC_VIEWS = ['mic-history', 'mic-changes', 'mic-artifact', 'mic-console'];
-const VIEWS = ['list', ...FILE_VIEWS, 'links', ...NOTICE_VIEWS, 'narrow', 'narrow-260', 'narrow-300', 'narrow-330', 'narrow-420', 'conversation', 'attachments', 'empty', 'opening', 'history', 'history-closed', 'settings-nav', ...Object.keys(SETTINGS_PAGES), ...Object.keys(SETTINGS_LISTS), 'settings-pair', 'settings-table', 'drawer', 'sheet', 'pair', 'tabs', 'diffs', 'context', 'snooze', 'changes', 'changes-options', 'changes-more', 'changes-explore', 'history-filters', 'questions', 'questions-ended', 'actions-menu', 'more-menu', 'row-menu', 'tab-menu', 'context-details', 'limited', ...MIC_VIEWS, 'mic-max-history', 'mic-max-changes', 'mic-max-artifact', ...MODAL_VIEWS.filter((one) => !['sheet', 'pair', 'snooze'].includes(one)), 'row-done'];
+const VIEWS = ['list', ...FILE_VIEWS, 'links', ...NOTICE_VIEWS, 'narrow', 'narrow-260', 'narrow-300', 'narrow-330', 'narrow-420', 'conversation', 'attachments', 'empty', 'opening', 'history', 'history-closed', 'settings-nav', ...Object.keys(SETTINGS_PAGES), ...Object.keys(SETTINGS_LISTS), 'settings-pair', 'settings-table', 'drawer', 'dialog', 'pair', 'tabs', 'diffs', 'context', 'snooze', 'changes', 'changes-options', 'changes-more', 'changes-explore', 'history-filters', 'questions', 'questions-ended', 'actions-menu', 'more-menu', 'row-menu', 'tab-menu', 'context-details', 'limited', ...MIC_VIEWS, 'mic-max-history', 'mic-max-changes', 'mic-max-artifact', ...MODAL_VIEWS.filter((one) => !['dialog', 'pair', 'snooze'].includes(one)), 'row-done'];
 const report = process.argv.includes('--report');
 /** --views <a,b> checks only those views; --shots <dir> saves a screenshot of each view there. */
 const only = process.argv.includes('--views') ? process.argv[process.argv.indexOf('--views') + 1].split(',') : null;
@@ -335,7 +335,7 @@ const historyView = { key: 'gh 1', title: longTitle, url: 'https://github.com/o/
 const SOURCE_FIELDS = ${JSON.stringify(SOURCE_FIELDS)};
 const PROVIDER_SETTINGS = ${JSON.stringify(PROVIDER_SETTINGS)};
 const settingsRead = { settings: { path: 'C:/Users/someone/.switchboard/settings.json', version: 'v1', value: { sessions: { codeMode: true }, web: { tailscale: true }, sources: { github: { repo: 'o/r', logins: ['me'], repoRoot: 'D:/git/r' }, zoho: { orgId: '700000001', agentId: '400000002', tokenCommand: 'zoho-token', scopeField: 'Team', scopeValue: 'Dev', poolTeams: ['Support'], repoRoot: 'D:/git/r' }, wiki: { forum: 'https://example.com/forum', categories: ['Bugs', 'Questions'], repoRoot: 'D:/git/r' } }, schedules: { weekly: { playbook: 'dev:build', repoRoot: 'D:/git/r', every: 'week', day: 'mon', at: '09:00' } }, playbooks: { 'dev:build': { description: 'Build it', template: 'Build.', reports: ['done', 'approval'] }, 'dev:plan': { description: 'Plan it', template: 'Plan.', autoStart: true } } }, error: null }, providers: ['claude', 'codex'], providerSettings: PROVIDER_SETTINGS, providerLabels: { claude: 'Claude', codex: 'Codex' }, templateVariables: [], sourceKinds: ['github', 'zoho', 'wiki'], sourceLabels: { github: 'GitHub', zoho: 'Zoho Desk', wiki: 'Wiki' }, sourceFields: { ...SOURCE_FIELDS, wiki: [{ key: 'forum', label: 'Forum address', type: 'text', help: 'The forum its topics come from.', placeholder: 'https://example.com/forum' }, { key: 'categories', label: 'Categories', type: 'list', help: 'One per line. Only topics in these categories are read.' }, { key: 'includeClosed', label: 'Include closed topics', type: 'boolean', help: 'A closed topic stays yours.', placeholder: 'false' }, { key: 'pageSize', label: 'Page size', type: 'integer', help: 'Topics read per request.', placeholder: '50', advanced: true }] }, inUse: {}, enabled: { github: true, zoho: true, wiki: true }, configDir: 'C:/Users/someone/.switchboard' };
-// Pair a device and Devices list more devices than the sheet shows at once, so its list scrolls, and a pairing address longer than a phone's line.
+// Pair a device and Devices list more devices than the dialog shows at once, so its list scrolls, and a pairing address longer than a phone's line.
 const pairDevices = [{ id: 'a1', label: 'Windows · Edge', host: null, login: null, createdAt: now, usedAt: now, current: true }, { id: 'b2', label: 'iPhone · Safari', host: 'pc.tailnet.ts.net', login: 'someone@example.com', createdAt: now, usedAt: now, current: false }, ...['Android · Chrome', 'iPad · Safari', 'Mac · Safari', 'Windows · Chrome', 'Linux · Firefox', 'Android · Firefox'].map((label, i) => ({ id: 'c' + i, label, host: 'some-long-computer-name.tail1234ab.ts.net', login: 'someone@example.com', createdAt: now, usedAt: now - i * 86400000, current: false }))];
 const pairing = { url: 'https://some-long-computer-name.tail1234ab.ts.net/page?t=' + 'a'.repeat(64), code: 'ABCD-EFGH', host: 'some-long-computer-name.tail1234ab.ts.net', expiresAt: now + 5 * 60000 };
 // The Changes views' routes: three changed files of a branch of one commit, the worktree's files, and each file's patch and sides.
@@ -752,7 +752,7 @@ const TOUCH = `(() => {
   return [...document.querySelectorAll('button, a[href], [role="tab"], [role="menuitem"], [role="link"], [role="button"], input[type="checkbox"], input[type="radio"], input[type="search"], select, summary')].filter(shown).flatMap((node) => {
       // A row's waiting questions are held to it no more than its pills: a press that misses them opens the work item, whose conversation offers the card.
       // These are held only to taking no press beyond their box.
-      const free = node.matches('.row .pill, .row-head .questions, :is(.body, .artifact-doc, .sheet-detail, .hist-body p, .group-empty) a');
+      const free = node.matches('.row .pill, .row-head .questions, :is(.body, .artifact-doc, .dialog-detail, .hist-body p, .group-empty) a');
       // A task list's boxes are read-only (markdown.ts), so they take no press; one that takes a press is held to it.
       if (node.matches('.task-list-item-checkbox')) {
         tasks.push(node.disabled);
@@ -900,7 +900,7 @@ const OPEN = {
   // On a phone Playbooks and the namespace drill into their lists, the namespace's starting with its table; on a desktop they open in place.
   'settings-table': ['[data-action=list-more]', '[data-action=list-settings]', '.settings-nav-entry[data-key="playbooks"]', '.settings-nav-entry[data-key="namespace:dev"]', '.settings-nav-entry.item[data-page="namespace:dev"], .settings-page-title h2'],
   drawer: ['[data-action=drawer]'],
-  sheet: ['[data-action=actions]', '[data-action=row-action][data-label=Delete]'],
+  dialog: ['[data-action=actions]', '[data-action=row-action][data-label=Delete]'],
   // Pair a device with more devices than fit, whose list scrolls in its own area.
   pair: ['[data-action=list-more]', '[data-action=list-devices]'],
   snooze: ['[data-action=actions]', '[data-action=row-action][data-label="Snooze…"]'],
@@ -915,7 +915,7 @@ const OPEN = {
   // The bell's dropdown with three notices.
   'notices-open': ['[data-action=list-notices]'],
   // Devices with a pairing address shown.
-  'settings-pair': ['[data-action=list-more]', '[data-action=list-settings]', '.settings-nav-entry[data-key="devices"]', '.settings-devices > .sheet-button'],
+  'settings-pair': ['[data-action=list-more]', '[data-action=list-settings]', '.settings-nav-entry[data-key="devices"]', '.settings-devices > .dialog-button'],
   // An artifact chosen from More, so the strip keeps it beside the tabs it always keeps: the oldest, so the newest stays unread where it has room.
   // History opened first from the Actions menu, so it shows unselected with its state unread.
   tabs: [...HISTORY, '.tab-more-button', '.tab-menu [data-action=artifact][data-path="chat/a0.md"]'],
@@ -1205,27 +1205,27 @@ function menuFailures(view, size, r) {
 }
 
 /**
- * Measures the open sheet (sheetFrame.tsx): its box against the viewport, its title bar, its dismiss controls in view, and whether its body
- * is wider than it. With grow set, it fills the sheet's first text box past its cap and measures it before and after.
+ * Measures the open dialog (modalFrame.tsx): its box against the viewport, its title bar, its dismiss controls in view, and whether its body
+ * is wider than it. With grow set, it fills the dialog's first text box past its cap and measures it before and after.
  */
 const modalMeasure = (grow) => `(async () => {
-  const sheet = document.querySelector('[aria-modal="true"]');
-  if (!sheet) return null;
-  const box = sheet.getBoundingClientRect();
-  const head = sheet.querySelector(':scope > .sheet-head');
-  const body = sheet.querySelector(':scope > .sheet-body');
+  const dialog = document.querySelector('[aria-modal="true"]');
+  if (!dialog) return null;
+  const box = dialog.getBoundingClientRect();
+  const head = dialog.querySelector(':scope > .dialog-head');
+  const body = dialog.querySelector(':scope > .dialog-body');
   const inView = (node) => { const r = node.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.top >= -0.5 && r.bottom <= innerHeight + 0.5 && r.left >= -0.5 && r.right <= innerWidth + 0.5; };
   const out = {
     box: { top: box.top, bottom: box.bottom, left: box.left, right: box.right },
-    head: head ? { top: head.getBoundingClientRect().top - box.top, height: head.getBoundingClientRect().height, title: head.querySelector('.sheet-title')?.textContent ?? null, lines: (() => { const title = head.querySelector('.sheet-title'); return title ? title.getBoundingClientRect().height / parseFloat(getComputedStyle(title).lineHeight) : null; })() } : null,
-    dismiss: [...sheet.querySelectorAll('[data-dismiss]')].filter(inView).map((one) => one.getAttribute('aria-label') ?? one.textContent.trim()),
+    head: head ? { top: head.getBoundingClientRect().top - box.top, height: head.getBoundingClientRect().height, title: head.querySelector('.dialog-title')?.textContent ?? null, lines: (() => { const title = head.querySelector('.dialog-title'); return title ? title.getBoundingClientRect().height / parseFloat(getComputedStyle(title).lineHeight) : null; })() } : null,
+    dismiss: [...dialog.querySelectorAll('[data-dismiss]')].filter(inView).map((one) => one.getAttribute('aria-label') ?? one.textContent.trim()),
     wide: body ? body.scrollWidth - body.clientWidth : null,
     grow: null,
     cover: null,
   };
   // The backdrop lies over the whole viewport: its box is the viewport's, and at points across the list, the conversation, the side column and a
-  // grid outside the sheet, the topmost element is the backdrop or the sheet, so nothing of the page shows undimmed or takes a press beside it.
-  const backdrop = sheet.closest('.sheet-backdrop, .settings-backdrop');
+  // grid outside the dialog, the topmost element is the backdrop or the dialog, so nothing of the page shows undimmed or takes a press beside it.
+  const backdrop = dialog.closest('.dialog-backdrop, .settings-backdrop');
   if (backdrop) {
     const b = backdrop.getBoundingClientRect();
     const name = (node) => node ? node.tagName.toLowerCase() + (node.id ? '#' + node.id : '') + (typeof node.className === 'string' && node.className ? '.' + node.className.trim().split(/\s+/).join('.') : '') : 'nothing';
@@ -1244,14 +1244,14 @@ const modalMeasure = (grow) => `(async () => {
     out.cover = { box: { top: b.top, left: b.left, right: b.right, bottom: b.bottom }, uncovered: uncovered.slice(0, 6), count: uncovered.length };
   }
   if (${grow}) {
-    const text = sheet.querySelector('textarea');
+    const text = dialog.querySelector('textarea');
     if (text) {
       const before = text.getBoundingClientRect().height;
       text.value = Array.from({ length: 60 }, (_, i) => 'Line ' + (i + 1)).join('\\n');
       text.dispatchEvent(new Event('input', { bubbles: true }));
       await new Promise((done) => setTimeout(done, 100));
       const style = getComputedStyle(text);
-      out.grow = { before, after: text.getBoundingClientRect().height, max: parseFloat(style.maxHeight), scrolls: text.scrollHeight > text.clientHeight + 1, inView: inView(sheet) };
+      out.grow = { before, after: text.getBoundingClientRect().height, max: parseFloat(style.maxHeight), scrolls: text.scrollHeight > text.clientHeight + 1, inView: inView(dialog) };
     }
   }
   return out;
@@ -1266,39 +1266,39 @@ const IN_PLACE_STATE = `(() => {
     list: box.width > 100 && box.height > 100 && getComputedStyle(list).visibility !== 'hidden' && list.checkVisibility(),
     selects: window.__posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body.workItemId),
     actions: window.__posts.filter((post) => post.url.endsWith('/row-action')).map((post) => post.body.workItemId + ' ' + post.body.label),
-    sheet: document.querySelector('.sheet-title')?.textContent ?? null,
-    subtitle: document.querySelector('.sheet-subtitle')?.textContent ?? null,
+    dialog: document.querySelector('.dialog-title')?.textContent ?? null,
+    subtitle: document.querySelector('.dialog-subtitle')?.textContent ?? null,
   };
 })()`;
 
-/** A row menu's control that acts in place: its row selected behind the list, which stays shown, a phone's in the conversation's place, and its sheet open or its control run. */
+/** A row menu's control that acts in place: its row selected behind the list, which stays shown, a phone's in the conversation's place, and its dialog open or its control run. */
 function inPlaceFailures(view, size, s) {
   const out = [];
   if (size.phone && !s.listing) out.push('the phone left the list for the conversation');
   if (!s.list) out.push('the list is not shown');
   if (s.selects.join() !== '1') out.push('the control selected ' + JSON.stringify(s.selects) + ', not work item 1 once');
   if (view === 'row-done' && s.actions.join() !== '1 Mark done') out.push('Mark done posted ' + JSON.stringify(s.actions));
-  if (view === 'row-snooze' && (s.sheet !== 'Snooze' || s.subtitle !== 'Fix it')) out.push('the sheet is ' + JSON.stringify([s.sheet, s.subtitle]) + ', not Snooze over Fix it');
-  if (view === 'row-comment' && s.sheet === null) out.push('no Add comment sheet');
+  if (view === 'row-snooze' && (s.dialog !== 'Snooze' || s.subtitle !== 'Fix it')) out.push('the dialog is ' + JSON.stringify([s.dialog, s.subtitle]) + ', not Snooze over Fix it');
+  if (view === 'row-comment' && s.dialog === null) out.push('no Add comment dialog');
   return out;
 }
 
-/** A sheet's failures: outside the viewport, no title bar at its top, under 44 px, no dismiss control in view, a body wider than the sheet, a text box that does not grow to its cap and scroll. */
+/** A dialog's failures: outside the viewport, no title bar at its top, under 44 px, no dismiss control in view, a body wider than the dialog, a text box that does not grow to its cap and scroll. */
 function modalFailures(view, m) {
   const out = [];
   if (m === null) return ['no modal dialog is open'];
-  if (m.box.top < -0.5 || m.box.left < -0.5 || m.box.bottom > m.viewport.height + 0.5 || m.box.right > m.viewport.width + 0.5) out.push('the sheet reaches past the viewport: ' + JSON.stringify(m.box));
-  if (m.head === null || m.head.top > 1.5 || !m.head.title) out.push('the sheet has no title bar with its title at its top');
+  if (m.box.top < -0.5 || m.box.left < -0.5 || m.box.bottom > m.viewport.height + 0.5 || m.box.right > m.viewport.width + 0.5) out.push('the dialog reaches past the viewport: ' + JSON.stringify(m.box));
+  if (m.head === null || m.head.top > 1.5 || !m.head.title) out.push('the dialog has no title bar with its title at its top');
   else if (m.head.height < 43.5) out.push('the title bar is ' + Math.round(m.head.height) + ' px tall, under 44 px');
   // A long title is cut at two lines, with no part of a third showing.
   if (m.head !== null && m.head.lines > 2.05) out.push('the title box is ' + m.head.lines.toFixed(2) + ' lines tall, past two');
   if (m.dismiss.length === 0) out.push('no Cancel, Close, Back or X is in view');
-  if (m.wide === null || m.wide > 1) out.push("the sheet's body is " + m.wide + ' px wider than the sheet');
-  if (m.cover === null) out.push('the sheet has no backdrop');
+  if (m.wide === null || m.wide > 1) out.push("the dialog's body is " + m.wide + ' px wider than the dialog');
+  if (m.cover === null) out.push('the dialog has no backdrop');
   else {
     const b = m.cover.box;
     if (b.top > 0.5 || b.left > 0.5 || b.right < m.viewport.width - 0.5 || b.bottom < m.viewport.height - 0.5) out.push("the backdrop does not cover the viewport: " + JSON.stringify(b));
-    if (m.cover.count > 0) out.push(m.cover.count + ' points beside the sheet are not under its backdrop: ' + m.cover.uncovered.join('; '));
+    if (m.cover.count > 0) out.push(m.cover.count + ' points beside the dialog are not under its backdrop: ' + m.cover.uncovered.join('; '));
   }
   if (GROWING.includes(view)) {
     if (m.grow === null) out.push('no text box to grow');
@@ -1306,7 +1306,7 @@ function modalFailures(view, m) {
       if (!(m.grow.after > m.grow.before + 20)) out.push('the text box did not grow: ' + Math.round(m.grow.before) + ' to ' + Math.round(m.grow.after) + ' px');
       if (Math.abs(m.grow.after - m.grow.max) > 1) out.push('the text box grew to ' + Math.round(m.grow.after) + ' px, not its cap of ' + Math.round(m.grow.max) + ' px');
       if (!m.grow.scrolls) out.push('the text box at its cap does not scroll');
-      if (!m.grow.inView) out.push('the sheet leaves the viewport once its text box grows');
+      if (!m.grow.inView) out.push('the dialog leaves the viewport once its text box grows');
     }
   }
   return out;
@@ -1569,7 +1569,7 @@ function failures(view, size, m) {
     if ((['header', 'listHeader'].includes(bar) || (bar === 'settingsHead' && size.phone)) && top !== null && top !== 0) out.push('the ' + bar + ' starts ' + top + ' px down');
   }
   // In portrait, under the status bar, WebKit finds the view's own solid top bar at the top edge, in the bars' colour, and paints the status bar in
-  // it instead of blurring the page's top. An open sheet's dimmed backdrop is viewport-sized, which keeps the colour WebKit had. Landscape has no
+  // it instead of blurring the page's top. An open dialog's dimmed backdrop is viewport-sized, which keeps the colour WebKit had. Landscape has no
   // status bar, so no colour is painted there, and its bars, inside the notch's insets, are under 90% of the width. The iPad is not checked for it.
   if (size.device === 'iphone' && size.orientation === 'portrait') {
     const edge = m.edge;
@@ -1851,12 +1851,12 @@ try {
           await evaluate('(() => { const panel = document.getElementById("panel"); panel.scrollTop = panel.scrollHeight; })()');
         }
 
-        // Every sheet: in the viewport, its title bar at its top, a dismiss control in view, and its text box growing to its cap (modalFailures).
+        // Every dialog: in the viewport, its title bar at its top, a dismiss control in view, and its text box growing to its cap (modalFailures).
         if (MODAL_VIEWS.includes(view) && missing.length === 0) {
-          const sheet = await evaluate(modalMeasure(GROWING.includes(view)));
+          const dialog = await evaluate(modalMeasure(GROWING.includes(view)));
 
-          if (report) console.log(name + ' sheet: ' + JSON.stringify(sheet));
-          found.push(...modalFailures(view, sheet === null ? null : { ...sheet, viewport: { width: size.width, height: size.height } }));
+          if (report) console.log(name + ' dialog: ' + JSON.stringify(dialog));
+          found.push(...modalFailures(view, dialog === null ? null : { ...dialog, viewport: { width: size.width, height: size.height } }));
         }
 
         if ((view === 'list' || NOTICE_VIEWS.includes(view)) && missing.length === 0) {
@@ -2032,7 +2032,7 @@ try {
           for (const one of crowded) found.push('a 32 px touch target closer than 4 px to another: ' + one);
           if (SWITCHED.includes(view) && checks === 0) found.push('Settings showed no switch or checkbox to measure');
           if (view === 'conversation' && tasks.length === 0) found.push("a reply's task list showed no box to check");
-          const seen = { diffs: ['.diff-chevron', '.diff-viewed'], context: ['.context-action'], questions: ['.qc-dot', '.question-waiting'], snooze: ['.sheet-choice'], attachments: ['.attachment-remove'] }[view] ?? [];
+          const seen = { diffs: ['.diff-chevron', '.diff-viewed'], context: ['.context-action'], questions: ['.qc-dot', '.question-waiting'], snooze: ['.dialog-choice'], attachments: ['.attachment-remove'] }[view] ?? [];
           for (const selector of seen) {
             if (!(await evaluate('document.querySelector(' + JSON.stringify(selector) + ') !== null'))) found.push('the view showed no ' + selector + ' to measure');
           }

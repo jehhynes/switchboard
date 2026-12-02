@@ -633,7 +633,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     type('sessions.model', 'opus');
     host.querySelector<HTMLButtonElement>('.settings-close')!.click();
     await settle();
-    expect(host.querySelector('.settings-ask .sheet-title')?.textContent).toBe('Save changes to settings?');
+    expect(host.querySelector('.settings-ask .dialog-title')?.textContent).toBe('Save changes to settings?');
     button('Keep editing').click();
     await settle();
     expect(host.querySelector('.settings-ask')).toBeNull();
@@ -642,7 +642,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     host.querySelector('.settings')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await settle();
     expect(host.querySelector('.settings-ask')).not.toBeNull();
-    host.querySelector<HTMLButtonElement>('.settings-ask .sheet-button.secondary')!.click();
+    host.querySelector<HTMLButtonElement>('.settings-ask .dialog-button.secondary')!.click();
     await settle();
     expect(pane.isOpen()).toBe(false);
     expect(named('page-settings-save')).toHaveLength(0);
@@ -658,7 +658,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
   it.each([
     ['Save in the close question', () => {
       host.querySelector<HTMLButtonElement>('.settings-close')!.click();
-      host.querySelector<HTMLButtonElement>('.settings-ask .sheet-button.primary')!.click();
+      host.querySelector<HTMLButtonElement>('.settings-ask .dialog-button.primary')!.click();
     }],
     ['Save in the bar', () => buttonIn('.settings-bar', 'Save').click()],
   ])('stays open with an edit made while Save closes it, from %s', async (_, saveAndClose) => {
@@ -685,7 +685,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
 
     // Closing again still asks, and its Save writes the edit and closes.
     host.querySelector<HTMLButtonElement>('.settings-close')!.click();
-    host.querySelector<HTMLButtonElement>('.settings-ask .sheet-button.primary')!.click();
+    host.querySelector<HTMLButtonElement>('.settings-ask .dialog-button.primary')!.click();
     await settle(CHECK_DELAY_MS);
     expect(named('page-settings-save').at(-1)!.body).toMatchObject({ value: { sessions: { installHooks: false, model: 'sonnet' } }, version: 'v2' });
     release({ status: 200, body: { saved: true, version: 'v3' } });
@@ -712,9 +712,9 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     expect(pane.state()?.dirty).toBe(false);
     host.querySelector<HTMLButtonElement>('.settings-close')!.click();
     expect(pane.isOpen()).toBe(true);
-    expect(host.querySelector('.settings-ask .sheet-title')?.textContent).toBe('Save changes to settings?');
+    expect(host.querySelector('.settings-ask .dialog-title')?.textContent).toBe('Save changes to settings?');
 
-    host.querySelector<HTMLButtonElement>('.settings-ask .sheet-button.primary')!.click();
+    host.querySelector<HTMLButtonElement>('.settings-ask .dialog-button.primary')!.click();
     releases[0]!({ status: 200, body: { saved: true, version: 'v2' } });
     await settle(CHECK_DELAY_MS);
     expect(pane.isOpen()).toBe(true);
@@ -747,7 +747,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     }
 
     host.querySelector<HTMLButtonElement>('.settings-close')!.click();
-    host.querySelector<HTMLButtonElement>('.settings-ask .sheet-button.primary')!.click();
+    host.querySelector<HTMLButtonElement>('.settings-ask .dialog-button.primary')!.click();
     release({ status: 409, body: { errors: [refusal] } });
     await settle(CHECK_DELAY_MS);
     expect(named('page-settings-save')).toHaveLength(1);
@@ -768,7 +768,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     };
     type('sessions.model', 'opus');
     host.querySelector<HTMLButtonElement>('.settings-close')!.click();
-    host.querySelector<HTMLButtonElement>('.settings-ask .sheet-button.primary')!.click();
+    host.querySelector<HTMLButtonElement>('.settings-ask .dialog-button.primary')!.click();
     await settle(CHECK_DELAY_MS);
     expect(named('page-settings-save')).toHaveLength(1);
     expect(pane.isOpen()).toBe(true);
@@ -787,7 +787,7 @@ describe('Settings on the web page (architecture.md § Web page)', () => {
     type('sessions.model', 'opus');
     host.querySelector<HTMLElement>('.settings-backdrop')!.click();
     await settle();
-    expect(host.querySelector('.settings-ask .sheet-title')?.textContent).toBe('Save changes to settings?');
+    expect(host.querySelector('.settings-ask .dialog-title')?.textContent).toBe('Save changes to settings?');
     // The editor behind the question takes no focus until it closes.
     expect(host.querySelector('.settings > .settings-body')?.hasAttribute('inert')).toBe(true);
     expect(host.querySelector('.settings > .settings-bar')?.hasAttribute('inert')).toBe(true);

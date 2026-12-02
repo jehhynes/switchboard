@@ -86,7 +86,7 @@ describe('the list header (architecture.md § Web page)', () => {
   it("draws each source kind's logo, grey while off, with the hub's tooltip, and a plug for a kind without a logo", () => {
     const host = document.createElement('div');
 
-    host.innerHTML = html(renderListHeader(header({ sources: [github, { ...zoho, enabled: false }, { kind: 'jira', enabled: true, title: 'jira: polled', sources: [{ name: 'jira', enabled: true }] }] }), { menu: null, sheet: null, search: closed() }));
+    host.innerHTML = html(renderListHeader(header({ sources: [github, { ...zoho, enabled: false }, { kind: 'jira', enabled: true, title: 'jira: polled', sources: [{ name: 'jira', enabled: true }] }] }), { menu: null, dialog: null, search: closed() }));
 
     const buttons = [...host.querySelectorAll<HTMLElement>('.source-toggle')];
 
@@ -104,7 +104,7 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(buttons[1]!.querySelector('svg.source-logo.zoho.off')).not.toBeNull();
     expect(buttons[2]!.querySelector('.codicon-plug.source-logo')).not.toBeNull();
     // No sources, no icons.
-    host.innerHTML = html(renderListHeader(header({ sources: [] }), { menu: null, sheet: null, search: closed() }));
+    host.innerHTML = html(renderListHeader(header({ sources: [] }), { menu: null, dialog: null, search: closed() }));
     expect(host.querySelector('.header-sources')).toBeNull();
   });
 
@@ -185,7 +185,7 @@ describe('the list header (architecture.md § Web page)', () => {
     const sources = [{ kind: 'forum', label: 'Community', icon, enabled: true, title: 'forum', sources: [{ name: 'forum', enabled: true }] }];
     const host = document.createElement('div');
 
-    host.innerHTML = html(renderListHeader(header({ sources }), { menu: null, sheet: null, search: closed() }));
+    host.innerHTML = html(renderListHeader(header({ sources }), { menu: null, dialog: null, search: closed() }));
     const svg = host.querySelector<SVGElement>('svg.source-logo.custom')!;
     expect(svg.getAttribute('viewBox')).toBe(icon.viewBox);
     expect(svg.querySelector('path')?.getAttribute('d')).toBe(icon.path);
@@ -194,7 +194,7 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(svg.style.getPropertyValue('--source-icon-width')).toBe('24px');
     expect(svg.classList.contains('off')).toBe(false);
 
-    host.innerHTML = html(renderListHeader(header({ sources: [{ ...sources[0]!, enabled: false }] }), { menu: null, sheet: null, search: closed() }));
+    host.innerHTML = html(renderListHeader(header({ sources: [{ ...sources[0]!, enabled: false }] }), { menu: null, dialog: null, search: closed() }));
     expect(host.querySelector('svg.source-logo.custom.off path')?.getAttribute('d')).toBe(icon.path);
 
     host.innerHTML = html(renderMoreMenu(header({ sources: [{ ...sources[0]!, sources: [{ name: 'forum', enabled: false }] }] })));
@@ -460,26 +460,26 @@ describe('the list header (architecture.md § Web page)', () => {
 
     click('.more-actions');
     click('.more-menu [data-action="list-log"]');
-    expect(root.querySelector('#list-sheet .sheet-title')?.textContent).toBe('Switchboard log');
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Switchboard log');
     expect(root.querySelector('[aria-label="Filter log"]')).not.toBeNull();
-    click('#list-sheet .sheet-close');
+    click('#list-dialog .dialog-close');
 
     // Get the browser extension downloads this computer's copy and says how to load it unpacked (PRD R121).
     click('.more-actions');
     click('.more-menu [data-action="list-extension"]');
     expect(root.querySelector('.more-menu')).toBeNull();
-    expect(root.querySelector('#list-sheet .sheet-title')?.textContent).toBe('Get the browser extension');
-    expect(root.querySelector('#list-sheet a.sheet-button.primary')?.getAttribute('href')).toBe('/page/switchboard-extension.zip');
-    expect(root.querySelector('#list-sheet a.sheet-button.primary')?.getAttribute('download')).toBe('switchboard-extension.zip');
-    expect(root.querySelector('#list-sheet .sheet-detail')?.textContent).toContain('reaches Switchboard on this computer');
-    expect([...root.querySelectorAll('#list-sheet .extension-steps li')].map((li) => li.textContent)).toEqual([
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Get the browser extension');
+    expect(root.querySelector('#list-dialog a.dialog-button.primary')?.getAttribute('href')).toBe('/page/switchboard-extension.zip');
+    expect(root.querySelector('#list-dialog a.dialog-button.primary')?.getAttribute('download')).toBe('switchboard-extension.zip');
+    expect(root.querySelector('#list-dialog .dialog-detail')?.textContent).toContain('reaches Switchboard on this computer');
+    expect([...root.querySelectorAll('#list-dialog .extension-steps li')].map((li) => li.textContent)).toEqual([
       'Download the extension and extract the zip.',
       'Open chrome://extensions in Chrome or edge://extensions in Edge, and turn on Developer mode.',
       'Select Load unpacked and choose the extracted switchboard-extension folder.',
     ]);
     expect(posts.map((one) => one.url)).not.toContain('/v1/conversation/page-extension');
-    click('#list-sheet .sheet-close');
-    expect(root.querySelector('#list-sheet .sheet')).toBeNull();
+    click('#list-dialog .dialog-close');
+    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
 
     // Open Settings opens the page's Settings, which reads settings.json from the hub.
     click('.more-actions');
@@ -533,7 +533,7 @@ describe('the list header (architecture.md § Web page)', () => {
     await flush();
     expect(concurrency().value).toBe('5');
     expect(root.querySelector('.settings-warning')?.textContent).toBe('settings.json changed on disk, so your changes cannot be saved. Discard them and open Settings again to load it.');
-    expect(root.querySelector<HTMLButtonElement>('.settings-bar .sheet-button.primary')!.disabled).toBe(true);
+    expect(root.querySelector<HTMLButtonElement>('.settings-bar .dialog-button.primary')!.disabled).toBe(true);
 
     page.close();
   });
@@ -575,8 +575,8 @@ describe('the list header (architecture.md § Web page)', () => {
     hello(source, { header: header({ notices: [orphans, notice('source:gh', { action: { kind: 'poll', label: 'Check again' } })] }) });
     review();
     expect(root.querySelector('.notice-panel')).toBeNull();
-    expect(root.querySelector('#list-sheet .sheet-title')?.textContent).toBe('Background sessions');
-    click('#list-sheet .sheet-close');
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Background sessions');
+    click('#list-dialog .dialog-close');
     click('.notice-bell');
     click('[data-action="list-notice-action"][data-id="source:gh"]');
     await flush();
@@ -592,7 +592,7 @@ describe('the list header (architecture.md § Web page)', () => {
     hello(source, { header: header({ notices: [orphans] }) });
     click('.more-actions');
     click('[data-action="list-later-held"]');
-    expect(root.querySelector('.held-sheet')?.textContent).toContain('Loading…');
+    expect(root.querySelector('.held-dialog')?.textContent).toContain('Loading…');
     await flush();
     expect(root.querySelectorAll('.held-row')).toHaveLength(3);
     expect([...root.querySelectorAll('.held-row dd')].slice(0, 8).map((cell) => cell.textContent)).toEqual(['No work item', 'orphan', '-', 'D:/scratch/<folder>', 'live', '2h 5m', '128 MB', '0']);
@@ -603,34 +603,34 @@ describe('the list header (architecture.md § Web page)', () => {
     answers['/held-open'] = { status: 403, body: { error: 'Do this from the page on the computer that runs Switchboard.' } };
     click('[data-action="list-held-open"][data-id="owned"]');
     await flush(); await flush();
-    expect(root.querySelector('.sheet-error')?.textContent).toBe('Do this from the page on the computer that runs Switchboard.');
+    expect(root.querySelector('.dialog-error')?.textContent).toBe('Do this from the page on the computer that runs Switchboard.');
     expect(root.querySelector('[data-action="list-held-open"][data-id="owned"]')).toBe(open);
     expect(posts.find((post) => post.url.endsWith('/held-open'))?.body).toMatchObject({ window: 'pk', id: 'owned' });
     click('[data-action="list-held-stop"][data-id="orphan"]');
-    expect(root.querySelector('.held-confirm .sheet-title')?.textContent).toBe('Stop background session orphan?');
-    expect(root.querySelector('.held-confirm .sheet-detail')?.textContent).toBe("Session orphan in D:/scratch/<folder>. Its process ends and anything it is doing stops.");
+    expect(root.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop background session orphan?');
+    expect(root.querySelector('.held-confirm .dialog-detail')?.textContent).toBe("Session orphan in D:/scratch/<folder>. Its process ends and anything it is doing stops.");
     expect(document.activeElement?.textContent).toBe('Cancel');
     click('[data-action="list-held-cancel"]');
     await flush();
     expect(posts.some((post) => post.url.endsWith('/held-stop'))).toBe(false);
     click('[data-action="list-held-stop"][data-id="owned"]');
-    expect(root.querySelector('.held-confirm .sheet-title')?.textContent).toBe('Stop the background session of gh 8?');
+    expect(root.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop the background session of gh 8?');
     answers['/held-stop'] = { status: 404, body: { error: 'No held session owned.' } };
     click('[data-action="list-held-confirm"]');
     await flush(); await flush();
-    expect(root.querySelector('.sheet-error')?.textContent).toBe('No held session owned.');
+    expect(root.querySelector('.dialog-error')?.textContent).toBe('No held session owned.');
     click('[data-action="list-held-stop"][data-id="orphan"]');
     answers['/held-stop'] = { status: 200, body: { stopped: 'orphan' } };
     answers['/held-list'] = { status: 200, body: { held: [] } };
     click('[data-action="list-held-confirm"]');
     await flush(); await flush();
     expect(posts.filter((post) => post.url.endsWith('/held-stop')).map((post) => post.body['id'])).toEqual(['owned', 'orphan']);
-    expect(root.querySelector('.held-sheet')?.textContent).toContain('Stopped background session orphan.');
-    expect(root.querySelector('.held-sheet')?.textContent).toContain('No background sessions. They appear here while they run.');
-    click('#list-sheet .sheet-close');
+    expect(root.querySelector('.held-dialog')?.textContent).toContain('Stopped background session orphan.');
+    expect(root.querySelector('.held-dialog')?.textContent).toContain('No background sessions. They appear here while they run.');
+    click('#list-dialog .dialog-close');
     review();
     await flush();
-    expect(root.querySelector('.held-sheet')).not.toBeNull();
+    expect(root.querySelector('.held-dialog')).not.toBeNull();
     page.close();
   });
 
@@ -663,10 +663,10 @@ describe('the list header (architecture.md § Web page)', () => {
     let release: () => void = () => {};
     answers['/held-list'] = { status: 200, body: { held: [] }, wait: new Promise<void>((resolve) => { release = resolve; }) };
     click('[data-action="list-held-refresh"]');
-    click('#list-sheet .sheet-close');
+    click('#list-dialog .dialog-close');
     release();
     await vi.advanceTimersByTimeAsync(10000);
-    expect(root.querySelector('.held-sheet')).toBeNull();
+    expect(root.querySelector('.held-dialog')).toBeNull();
     page.close();
   });
 
@@ -685,13 +685,13 @@ describe('the list header (architecture.md § Web page)', () => {
     answers['/held-stop'] = { status: 200, body: { stopped: 's' } };
     click('[data-action="list-held-confirm"]');
     await vi.advanceTimersByTimeAsync(0);
-    expect(root.querySelector('.held-sheet')?.textContent).toContain('Stopped background session s.');
+    expect(root.querySelector('.held-dialog')?.textContent).toContain('Stopped background session s.');
     expect(root.querySelector<HTMLButtonElement>('[data-action="list-held-stop"]')!.disabled).toBe(false);
     answers['/held-list'] = { status: 200, body: { held: [] } };
     release();
     await vi.advanceTimersByTimeAsync(0);
     expect(root.querySelector('.held-row')).toBeNull();
-    expect(root.querySelector('.held-sheet')?.textContent).toContain('No background sessions.');
+    expect(root.querySelector('.held-dialog')?.textContent).toContain('No background sessions.');
     page.close();
   });
 
@@ -701,22 +701,22 @@ describe('the list header (architecture.md § Web page)', () => {
     answers['/held-list'] = { status: 500, body: { error: 'The holder did not answer.' } };
     review();
     await flush();
-    expect(root.querySelector('.sheet-error')?.textContent).toBe('The holder did not answer.');
+    expect(root.querySelector('.dialog-error')?.textContent).toBe('The holder did not answer.');
     answers['/held-list'] = { status: 200, body: { held: [] } };
     click('[data-action="list-held-refresh"]');
     await flush();
-    expect(root.querySelector('.sheet-error')).toBeNull();
+    expect(root.querySelector('.dialog-error')).toBeNull();
     let release: () => void = () => {};
     answers['/held-list'] = { status: 200, body: { held: [] }, wait: new Promise<void>((resolve) => { release = resolve; }) };
     click('[data-action="list-held-refresh"]');
-    click('#list-sheet .sheet-close');
+    click('#list-dialog .dialog-close');
     answers['/held-list'] = { status: 403, body: { error: 'Remote access no longer allows this device.' } };
     review();
     await flush();
-    expect(root.querySelector('.sheet-error')?.textContent).toBe('Remote access no longer allows this device.');
+    expect(root.querySelector('.dialog-error')?.textContent).toBe('Remote access no longer allows this device.');
     release();
     await flush();
-    expect(root.querySelector('.sheet-error')?.textContent).toBe('Remote access no longer allows this device.');
+    expect(root.querySelector('.dialog-error')?.textContent).toBe('Remote access no longer allows this device.');
     page.close();
   });
 
@@ -724,14 +724,14 @@ describe('the list header (architecture.md § Web page)', () => {
     for (const local of [true, false]) {
       const { page, source } = start(local); hello(source);
       click('.more-actions'); click('.more-menu [data-action="list-shortcut"]');
-      expect(root.querySelector('#list-sheet .sheet-title')?.textContent).toBe('Download app shortcut');
-      expect(root.querySelector<HTMLButtonElement>('#list-sheet button.primary')?.disabled).toBe(false);
-      expect(root.querySelector('#list-sheet button.primary')?.textContent).toBe('Download shortcut');
-      expect(root.querySelector<HTMLInputElement>('#list-sheet input')?.value).toBe('Default');
+      expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Download app shortcut');
+      expect(root.querySelector<HTMLButtonElement>('#list-dialog button.primary')?.disabled).toBe(false);
+      expect(root.querySelector('#list-dialog button.primary')?.textContent).toBe('Download shortcut');
+      expect(root.querySelector<HTMLInputElement>('#list-dialog input')?.value).toBe('Default');
       expect(document.activeElement?.tagName).toBe('SELECT');
-      expect(root.querySelector('#list-sheet')?.textContent).toContain('No installer is needed.');
-      click('#list-sheet [data-action="list-sheet-cancel"]');
-      expect(root.querySelector('#list-sheet .sheet')).toBeNull(); page.close();
+      expect(root.querySelector('#list-dialog')?.textContent).toContain('No installer is needed.');
+      click('#list-dialog [data-action="list-dialog-cancel"]');
+      expect(root.querySelector('#list-dialog .dialog')).toBeNull(); page.close();
     }
     expect(posts.every((post) => post.url === '/v1/conversation/page-focus')).toBe(true);
   });
@@ -747,8 +747,8 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(root.querySelector('[data-action="list-settings"]')).toBeNull();
     // A paired device's copy reaches the hub through this page, so it is loaded in this browser (PRD R121).
     click('.more-menu [data-action="list-extension"]');
-    expect(root.querySelector('#list-sheet .sheet-detail')?.textContent).toContain('signed in as this browser is, so load it in this browser');
-    click('#list-sheet .sheet-close');
+    expect(root.querySelector('#list-dialog .dialog-detail')?.textContent).toContain('signed in as this browser is, so load it in this browser');
+    click('#list-dialog .dialog-close');
     remote.page.close();
 
     const { page, source } = start(true);
@@ -764,21 +764,21 @@ describe('the list header (architecture.md § Web page)', () => {
     await flush();
     await flush();
 
-    const sheet = root.querySelector('#list-sheet .sheet')!;
+    const dialog = root.querySelector('#list-dialog .dialog')!;
 
-    expect(sheet.querySelector('.sheet-title')?.textContent).toBe('Pair a device');
-    expect(sheet.querySelector('svg.pair-qr path')?.getAttribute('d')).toMatch(/^M\d+ \d+h1v1h-1z/);
-    expect(sheet.querySelector('.pair-code')?.textContent).toBe('ABCD-EFGH');
+    expect(dialog.querySelector('.dialog-title')?.textContent).toBe('Pair a device');
+    expect(dialog.querySelector('svg.pair-qr path')?.getAttribute('d')).toMatch(/^M\d+ \d+h1v1h-1z/);
+    expect(dialog.querySelector('.pair-code')?.textContent).toBe('ABCD-EFGH');
     // The address stands on its own line, apart from the sentence, with Copy beside it.
-    expect(sheet.querySelector('.pair > .sheet-detail')?.textContent).toBe("Scan this with the device's camera, or open this address on it and type the code below:");
-    expect(sheet.querySelector('.pair-address .pair-url')?.textContent).toBe('https://pc.tail.ts.net/');
-    expect(sheet.classList.contains('pair-sheet')).toBe(true);
-    expect(sheet.querySelector('.device-list')?.classList.contains('many')).toBe(false);
+    expect(dialog.querySelector('.pair > .dialog-detail')?.textContent).toBe("Scan this with the device's camera, or open this address on it and type the code below:");
+    expect(dialog.querySelector('.pair-address .pair-url')?.textContent).toBe('https://pc.tail.ts.net/');
+    expect(dialog.classList.contains('pair-dialog')).toBe(true);
+    expect(dialog.querySelector('.device-list')?.classList.contains('many')).toBe(false);
 
     const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'));
 
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-    const copy = sheet.querySelector<HTMLButtonElement>('.pair-address button')!;
+    const copy = dialog.querySelector<HTMLButtonElement>('.pair-address button')!;
 
     expect(copy.textContent).toBe('Copy');
     await act(async () => {
@@ -787,50 +787,50 @@ describe('the list header (architecture.md § Web page)', () => {
     });
     expect(writeText).toHaveBeenCalledWith('https://pc.tail.ts.net/');
     await flush();
-    expect(root.querySelector('#list-sheet .pair-address button [aria-live="polite"]')?.textContent).toBe('Copied');
+    expect(root.querySelector('#list-dialog .pair-address button [aria-live="polite"]')?.textContent).toBe('Copied');
     await act(async () => {
-      root.querySelector<HTMLButtonElement>('#list-sheet .pair-address button')!.click();
+      root.querySelector<HTMLButtonElement>('#list-dialog .pair-address button')!.click();
       await Promise.resolve();
     });
     await flush();
-    expect(root.querySelector('#list-sheet .pair .sheet-error')?.textContent).toBe('The browser did not allow the clipboard. Select the address and copy it.');
+    expect(root.querySelector('#list-dialog .pair .dialog-error')?.textContent).toBe('The browser did not allow the clipboard. Select the address and copy it.');
     Reflect.deleteProperty(navigator, 'clipboard');
     // New code forgets the copy; three devices or more scroll in their own area.
     answers['/page-devices'] = { status: 200, body: { devices: [phone, { ...phone, id: '4567cdef' }, own] } };
-    click('#list-sheet [data-action="list-sheet-go"]');
+    click('#list-dialog [data-action="list-dialog-go"]');
     await flush();
     await flush();
-    expect(root.querySelector('#list-sheet .pair-address button')?.textContent).toBe('Copy');
-    expect(root.querySelector('#list-sheet .pair .sheet-error')).toBeNull();
-    expect(root.querySelector('#list-sheet .device-list')?.classList.contains('many')).toBe(true);
+    expect(root.querySelector('#list-dialog .pair-address button')?.textContent).toBe('Copy');
+    expect(root.querySelector('#list-dialog .pair .dialog-error')).toBeNull();
+    expect(root.querySelector('#list-dialog .device-list')?.classList.contains('many')).toBe(true);
     answers['/page-devices'] = { status: 200, body: { devices: [phone, own] } };
-    click('#list-sheet [data-action="list-sheet-go"]');
+    click('#list-dialog [data-action="list-dialog-go"]');
     await flush();
     await flush();
-    expect(sheet.textContent).toContain('It works once, for 5 more minutes.');
-    expect([...sheet.querySelectorAll('.device-name')].map((one) => one.textContent)).toEqual(['Android · Chrome', 'Windows · Edge (this browser)']);
-    expect(sheet.querySelector('.device-detail')?.textContent).toMatch(/^pc\.tail\.ts\.net as alex@example\.com · last used /);
-    expect([...sheet.querySelectorAll('.device-detail')][1]?.textContent).toMatch(/^This computer · last used /);
+    expect(dialog.textContent).toContain('It works once, for 5 more minutes.');
+    expect([...dialog.querySelectorAll('.device-name')].map((one) => one.textContent)).toEqual(['Android · Chrome', 'Windows · Edge (this browser)']);
+    expect(dialog.querySelector('.device-detail')?.textContent).toMatch(/^pc\.tail\.ts\.net as alex@example\.com · last used /);
+    expect([...dialog.querySelectorAll('.device-detail')][1]?.textContent).toMatch(/^This computer · last used /);
     // A device offers Sign out alone: no device has a voice setting.
-    expect([...sheet.querySelectorAll('.device button')].map((one) => one.textContent)).toEqual(['Sign out', 'Sign out']);
+    expect([...dialog.querySelectorAll('.device button')].map((one) => one.textContent)).toEqual(['Sign out', 'Sign out']);
 
     // Sign out posts the device's ID and lists the devices again.
     answers['/page-devices'] = { status: 200, body: { devices: [own] } };
-    click('#list-sheet [data-action="list-device-revoke"][data-id="0123abcd"]');
+    click('#list-dialog [data-action="list-device-revoke"][data-id="0123abcd"]');
     await flush();
     await flush();
     expect(posts.some((one) => one.url === '/v1/conversation/page-device-revoke' && one.body['id'] === '0123abcd')).toBe(true);
-    expect(root.querySelectorAll('#list-sheet .device')).toHaveLength(1);
+    expect(root.querySelectorAll('#list-dialog .device')).toHaveLength(1);
 
-    // New code asks again; a refusal says why in the sheet and draws no code.
+    // New code asks again; a refusal says why in the dialog and draws no code.
     answers['/page-pair'] = { status: 409, body: { error: 'Pairing a device needs remote access.' } };
-    click('#list-sheet [data-action="list-sheet-go"]');
+    click('#list-dialog [data-action="list-dialog-go"]');
     await flush();
     await flush();
-    expect(root.querySelector('#list-sheet .sheet-error')?.textContent).toBe('Pairing a device needs remote access.');
-    expect(root.querySelector('#list-sheet .pair-qr')).toBeNull();
-    click('#list-sheet .sheet-close');
-    expect(root.querySelector('#list-sheet .sheet')).toBeNull();
+    expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('Pairing a device needs remote access.');
+    expect(root.querySelector('#list-dialog .pair-qr')).toBeNull();
+    click('#list-dialog .dialog-close');
+    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     page.close();
   });
 
@@ -845,28 +845,28 @@ describe('the list header (architecture.md § Web page)', () => {
 
     hello(source, { header: header({ notices: [older] }) });
     restart();
-    expect(root.querySelector('#list-sheet .sheet-title')?.textContent).toBe('Restart background sessions on the installed build?');
-    expect(root.querySelector('#list-sheet .sheet-detail')?.textContent).toBe(confirm.detail);
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Restart background sessions on the installed build?');
+    expect(root.querySelector('#list-dialog .dialog-detail')?.textContent).toBe(confirm.detail);
     expect(document.activeElement?.textContent).toBe('Cancel');
-    click('#list-sheet [data-action="list-sheet-cancel"].sheet-button');
-    expect(root.querySelector('#list-sheet .sheet')).toBeNull();
+    click('#list-dialog [data-action="list-dialog-cancel"].dialog-button');
+    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     expect(posts.filter((one) => one.url.endsWith('/page-holder-restart'))).toEqual([]);
 
-    // A refusal stays in the sheet; a start closes it.
+    // A refusal stays in the dialog; a start closes it.
     answers['/page-holder-restart'] = { status: 409, body: { error: 'The terminal holder is already restarting.' } };
     restart();
-    click('#list-sheet [data-action="list-sheet-go"]');
+    click('#list-dialog [data-action="list-dialog-go"]');
     await flush();
     await flush();
-    expect(root.querySelector('#list-sheet .sheet-error')?.textContent).toBe('The terminal holder is already restarting.');
+    expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('The terminal holder is already restarting.');
     answers['/page-holder-restart'] = { status: 200, body: { started: true } };
-    click('#list-sheet [data-action="list-sheet-go"]');
+    click('#list-dialog [data-action="list-dialog-go"]');
     await flush();
     await flush();
     expect(posts.filter((one) => one.url === '/v1/conversation/page-holder-restart').map((one) => one.body['detail'])).toEqual([confirm.detail, confirm.detail]);
-    expect(root.querySelector('#list-sheet .sheet')).toBeNull();
+    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
 
-    // While it runs there is nothing to press: a restart begun meanwhile leaves the sheet nothing to confirm.
+    // While it runs there is nothing to press: a restart begun meanwhile leaves the dialog nothing to confirm.
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('settings'), notice('holder-restarting', { class: 'transient', text: 'Restarting background sessions on the installed build…' })] }) });
     click('.notice-bell');
     expect(root.querySelector('[data-action="list-notice-action"]')).toBeNull();
@@ -903,7 +903,7 @@ describe('the list header (architecture.md § Web page)', () => {
     models: { claude: 'sonnet', codex: '' },
     modelChoices: { claude: [{ id: 'opus', label: 'opus' }, { id: 'sonnet', label: 'sonnet' }], codex: [{ id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' }] },
   };
-  const go = () => root.querySelector<HTMLButtonElement>('[data-action="list-sheet-go"]')!;
+  const go = () => root.querySelector<HTMLButtonElement>('[data-action="list-dialog-go"]')!;
   const openForm = async (source: FakeSource, patch: Partial<PageHeader> = {}) => {
     hello(source, { header: header(patch) });
     click('[data-action="list-new-session"]');
@@ -923,15 +923,15 @@ describe('the list header (architecture.md § Web page)', () => {
     answers['/page-folders'] = { status: 200, body: PLACES };
     hello(source, { header: header() });
     // Not inside the list's column, whose drawer and phone views would stack or hide it.
-    expect(root.querySelector('#list-sheet')!.parentElement).toBe(root);
+    expect(root.querySelector('#list-dialog')!.parentElement).toBe(root);
     press('[data-action="list-new-session"]');
     await flush();
     await flush();
-    expect(root.querySelector('#list-sheet .sheet-title')?.textContent).toBe('New session');
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('New session');
     expect(root.querySelector('.side')!.closest('[inert]')).not.toBeNull();
-    expect(root.querySelector('#list-sheet')!.hasAttribute('inert')).toBe(false);
-    press('#list-sheet [data-action="list-sheet-cancel"].sheet-button');
-    expect(root.querySelector('#list-sheet .sheet')).toBeNull();
+    expect(root.querySelector('#list-dialog')!.hasAttribute('inert')).toBe(false);
+    press('#list-dialog [data-action="list-dialog-cancel"].dialog-button');
+    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     expect(root.querySelector('[inert]')).toBeNull();
     // Back to New session, not More Actions.
     expect(document.activeElement).toBe(root.querySelector('[data-action="list-new-session"]'));
@@ -939,8 +939,8 @@ describe('the list header (architecture.md § Web page)', () => {
     // One opened from More Actions' menu gives it back to More Actions.
     press('.more-actions');
     press('.more-menu [data-action="list-extension"]');
-    root.querySelector('#list-sheet .sheet')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(root.querySelector('#list-sheet .sheet')).toBeNull();
+    root.querySelector('#list-dialog .dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector('.more-actions'));
     page.close();
   });
@@ -953,7 +953,7 @@ describe('the list header (architecture.md § Web page)', () => {
     answers['/page-new-session'] = { status: 200, body: { workItemId: 11, folder: 'D:/git/switchboard', run: 'now' } };
     await openForm(source);
 
-    expect(root.querySelector('#list-sheet .sheet-title')?.textContent).toBe('New session');
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('New session');
     expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/git/switchboard');
     expect([...root.querySelectorAll('.provider-option')].map((one) => [one.textContent, one.getAttribute('aria-pressed')])).toEqual([['Claude', 'true'], ['Codex', 'false']]);
     // Each provider's mark, as the conversation dropdown draws it.
@@ -974,12 +974,12 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(go().disabled).toBe(true);
     change('[data-field="otherModel"]', 'claude-opus-4-1');
     expect(go().disabled).toBe(false);
-    click('[data-action="list-sheet-go"]');
+    click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
     expect(sent('page-new-session')[0]?.body).toEqual({ window: 'pk', opId: expect.any(String), folder: 'D:/git/switchboard', provider: 'claude', model: 'claude-opus-4-1', run: 'now' });
     expect(sent('select').at(-1)?.body['workItemId']).toBe(11);
-    expect(root.querySelector('#list-sheet .sheet')).toBeNull();
+    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     // More Actions no longer makes work.
     click('.more-actions');
     expect(root.querySelector('.more-menu [data-action="list-new-session"]')).toBeNull();
@@ -997,20 +997,20 @@ describe('the list header (architecture.md § Web page)', () => {
     // One provider installed: no switch, and that provider.
     expect(root.querySelector('.provider-switch')).toBeNull();
     change('[data-field="prompt"]', '  Find why the inbox badge counts archived threads.  ');
-    expect([...root.querySelectorAll('.run-as .sheet-choice')].map((one) => one.textContent)).toEqual(['Interactive, start now', 'Task, start when there is room', 'Task, wait for me to start it']);
+    expect([...root.querySelectorAll('.run-as .dialog-choice')].map((one) => one.textContent)).toEqual(['Interactive, start now', 'Task, start when there is room', 'Task, wait for me to start it']);
     expect(root.querySelector<HTMLInputElement>('[data-field="run"][value="now"]')!.checked).toBe(true);
     change('[data-field="run"][value="wait"]', true);
     expect(go().textContent).toBe('Add');
-    click('[data-action="list-sheet-go"]');
+    click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
     expect(sent('page-new-session')[0]?.body).toMatchObject({ provider: 'codex', model: null, prompt: 'Find why the inbox badge counts archived threads.', run: 'wait' });
-    expect(root.querySelector('#list-sheet .sheet-error')?.textContent).toBe('Code Mode sessions need hooks.');
+    expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('Code Mode sessions need hooks.');
     expect(localStorage.getItem(RUN_AS_KEY)).toBeNull();
 
     // A retry is the same request, so the hub creates once; the task's row opens too.
     answers['/page-new-session'] = { status: 200, body: { workItemId: 12, folder: 'D:/git/switchboard', run: 'wait' } };
-    click('[data-action="list-sheet-go"]');
+    click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
     expect(sent('page-new-session')[1]?.body['opId']).toBe(sent('page-new-session')[0]?.body['opId']);
@@ -1027,7 +1027,7 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(go().textContent).toBe('Start');
     change('[data-field="prompt"]', ' ');
     expect(root.querySelector('.run-as')).toBeNull();
-    click('[data-action="list-sheet-go"]');
+    click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
     expect(sent('page-new-session').at(-1)?.body).toMatchObject({ run: 'now' });
@@ -1062,7 +1062,7 @@ describe('the list header (architecture.md § Web page)', () => {
     await vi.advanceTimersByTimeAsync(FOLDER_CHECK_MS);
     await vi.runOnlyPendingTimersAsync();
     expect(sent('page-folders').filter((post) => post.body['path'] === 'D:/nowhere')).toHaveLength(1);
-    expect(root.querySelector('.folder-field .sheet-error')?.textContent).toBe('D:/nowhere is not a folder a session can run in.');
+    expect(root.querySelector('.folder-field .dialog-error')?.textContent).toBe('D:/nowhere is not a folder a session can run in.');
     expect(go().disabled).toBe(true);
     page.close();
   });
@@ -1093,9 +1093,9 @@ describe('the list header (architecture.md § Web page)', () => {
     // Typing opens the list; with no folder, Browse… starts at the starting places.
     change('[data-field="folder"]', '');
     click('[data-action="list-folder-browse"]');
-    expect(root.querySelector('#list-sheet .sheet-title')?.textContent).toBe('Choose a folder');
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Choose a folder');
     expect([...root.querySelectorAll('.folder-browser > li')].map((li) => li.textContent)).toEqual(['Recent', 'D:/git/switchboard', 'Repo roots', 'D:/git/widgets', 'D:/git/support', 'Worktrees', 'D:/git/widgets.worktrees/i19139']);
-    expect(root.querySelector('#list-sheet')?.textContent).toContain('On a paired device only recent folders, repo roots and worktrees are listed.');
+    expect(root.querySelector('#list-dialog')?.textContent).toContain('On a paired device only recent folders, repo roots and worktrees are listed.');
     expect(root.querySelector<HTMLButtonElement>('[data-action="list-browse-use"]')!.disabled).toBe(true);
 
     answers['/page-folders'] = { status: 200, body: { path: 'D:/git/widgets', parent: null, folders: [{ name: 'apps', path: 'D:/git/widgets/apps' }], more: false } };
@@ -1117,19 +1117,19 @@ describe('the list header (architecture.md § Web page)', () => {
     click('[data-action="list-browse-open"][data-path="D:/git/widgets/apps"]');
     await flush();
     await flush();
-    expect(root.querySelector('#list-sheet .sheet-error')?.textContent).toBe('D:/git/widgets/apps cannot be read.');
+    expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('D:/git/widgets/apps cannot be read.');
     // The listing it could not replace stays, and its folder is used.
     click('[data-action="list-browse-use"]');
-    expect(root.querySelector('#list-sheet .sheet-title')?.textContent).toBe('New session');
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('New session');
     expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/git/widgets');
     // Escape leaves the browser for the form, then closes the form.
     click('[data-action="list-folder-toggle"]');
     click('[data-action="list-folder-browse"]');
     await flush();
-    root.querySelector('#list-sheet .sheet')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(root.querySelector('#list-sheet .sheet-title')?.textContent).toBe('New session');
-    root.querySelector('#list-sheet .sheet')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(root.querySelector('#list-sheet .sheet')).toBeNull();
+    root.querySelector('#list-dialog .dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('New session');
+    root.querySelector('#list-dialog .dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     page.close();
   });
 
@@ -1141,7 +1141,7 @@ describe('the list header (architecture.md § Web page)', () => {
     answers['/page-adhoc'] = { status: 200, body: { done: true, workItemId: 21 } };
     await openForm(source, { schedules: [{ name: 'nightly', playbook: 'dev:sweep' }] });
 
-    expect(root.querySelector('#list-sheet .sheet-error')?.textContent).toBe('The hub is busy.');
+    expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('The hub is busy.');
     expect(go().disabled).toBe(true);
     click('[data-action="list-more-options"]');
     expect([...root.querySelectorAll('[data-field="schedule"] option')].map((one) => one.textContent)).toEqual(['None', 'Run nightly now · dev:sweep']);
@@ -1150,19 +1150,19 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(root.querySelector('[data-field="prompt"]')).toBeNull();
     expect(go().textContent).toBe('Run');
     expect(go().disabled).toBe(false);
-    click('[data-action="list-sheet-go"]');
+    click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
     expect(sent('page-adhoc').at(-1)?.body).toEqual({ window: 'pk', opId: expect.any(String), schedule: 'nightly' });
     expect(sent('page-new-session')).toHaveLength(0);
     expect(sent('select').at(-1)?.body['workItemId']).toBe(21);
-    expect(root.querySelector('#list-sheet .sheet')).toBeNull();
-    // A press on the backdrop closes the form; one on the sheet does not.
+    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
+    // A press on the backdrop closes the form; one on the dialog does not.
     click('[data-action="list-new-session"]');
-    root.querySelector<HTMLElement>('#list-sheet .sheet')!.click();
-    expect(root.querySelector('#list-sheet .sheet')).not.toBeNull();
-    root.querySelector<HTMLElement>('#list-sheet .sheet-backdrop')!.click();
-    expect(root.querySelector('#list-sheet .sheet')).toBeNull();
+    root.querySelector<HTMLElement>('#list-dialog .dialog')!.click();
+    expect(root.querySelector('#list-dialog .dialog')).not.toBeNull();
+    root.querySelector<HTMLElement>('#list-dialog .dialog-backdrop')!.click();
+    expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     page.close();
   });
 
@@ -1175,23 +1175,23 @@ describe('the list header (architecture.md § Web page)', () => {
     await openForm(source);
 
     expect(root.querySelector('.provider-option')).toBeNull();
-    expect(root.querySelector('#list-sheet .sheet-error')?.textContent).toBe('That did not work. Try again.');
+    expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('That did not work. Try again.');
     // With no places, the folder is the header's first repo root, not the unread answer's.
     expect(root.querySelector<HTMLInputElement>('[data-field="folder"]')!.value).toBe('D:/w1');
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/providers answered in another form: providers: \[0\] icon: /));
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/page-folders answered in another form: recent: /));
-    root.querySelector('#list-sheet .sheet')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    root.querySelector('#list-dialog .dialog')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
     // A made work item the page cannot read keeps the form open with the failure and opens nothing.
     answers['/providers'] = { status: 200, body: PROVIDERS_ANSWER };
     answers['/page-folders'] = { status: 200, body: PLACES };
     answers['/page-new-session'] = { status: 200, body: { workItemId: 'eleven', folder: 'D:/git/switchboard', run: 'now' } };
     await openForm(source);
-    click('[data-action="list-sheet-go"]');
+    click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
     expect(sent('page-new-session')).toHaveLength(1);
-    expect(root.querySelector('#list-sheet .sheet-error')?.textContent).toBe('That did not work. Try again.');
+    expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('That did not work. Try again.');
     expect(sent('select')).toHaveLength(0);
     page.close();
   });

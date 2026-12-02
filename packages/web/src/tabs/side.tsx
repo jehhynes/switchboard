@@ -37,7 +37,7 @@ export function renderNoWorkItem(connected: boolean, next: { workItemId: number;
     <div class="empty-pane">
       <p class="empty">{connected ? 'No work item open. Choose one in the list to see its conversation.' : 'Connecting to Switchboard…'}</p>
       {connected && next !== null ? (
-        <button type="button" class="sheet-button primary empty-pane-next" data-action="select" data-work-item={String(next.workItemId)} title={next.title}>
+        <button type="button" class="dialog-button primary empty-pane-next" data-action="select" data-work-item={String(next.workItemId)} title={next.title}>
           <span class="empty-pane-label">Open {next.title}</span>
         </button>
       ) : null}

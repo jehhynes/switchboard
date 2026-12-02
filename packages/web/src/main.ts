@@ -25,7 +25,7 @@ import { cardSteps, currentStep, draftAnswers, moveStep, pickLetter, picked, sen
 import type { CardDraft as SharedDraft, LedgerCard } from '@switchboard/conversation/questions';
 import { cardKeyAction, isAnswerMessage, questionsWaiting } from '@switchboard/conversation/questionCard';
 import { artifactFileSpec, renderArtifacts, renderEmpty, renderNoWorkItem } from './tabs/side.js';
-import { renderSheet } from './sheets/sheet.js';
+import { renderDialog } from './dialogs/dialog.js';
 import { toast } from './shell/toast.js';
 import { composerOptionId, renderComposer, renderComposerMenu, renderDraftNote, renderEndedNote, renderShared } from './conversation/composer.js';
 import { drawShell } from './shell/shell.js';
@@ -67,7 +67,7 @@ import type { Route, ScrollPlace, TabSet } from './shell/route.js';
 import { renderContextMeter } from '@switchboard/conversation/contextMeter';
 import type { ContextDetails, ContextDetailsState, ContextMenuState } from '@switchboard/conversation/contextMeter';
 
-import { EMPTY_HISTORY_UI, expandable, historyReports, needsYou, renderHistory, renderReportSheet, reportStep } from './history/history.js';
+import { EMPTY_HISTORY_UI, expandable, historyReports, needsYou, renderHistory, renderReportDialog, reportStep } from './history/history.js';
 import type { HistoryHead, HistoryOpen, HistoryUi } from './history/history.js';
 import type { HistoryCategory, HistoryView } from '@switchboard/protocol';
 import { askForNotifications, notificationsAllowed, notifyNeeds, playChime } from './list/alerts.js';
@@ -216,9 +216,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const uploadFetch = timedFetch(timers, UPLOAD_MS);
   // The page's frame (shell.tsx): the hosts its regions and islands are drawn into.
   const shell = drawShell(root, { min: SIDE_MIN, max: SIDE_MAX }, { min: CHAT_MIN, max: CHAT_MAX });
-  const { list, head, panel, composer: composerHost, note, sheet: sheetHost, reportSheet: reportHost, detailHead, detailBody } = shell;
-  // The list header's sheets (listHeader.tsx), at the page's root like the others, so no column's stacking or display hides them.
-  const listSheet = shell.listSheet;
+  const { list, head, panel, composer: composerHost, note, dialog: dialogHost, reportDialog: reportHost, detailHead, detailBody } = shell;
+  // The list header's dialogs (listHeader.tsx), at the page's root like the others, so no column's stacking or display hides them.
+  const listDialog = shell.listDialog;
   const toastBox = toast(shell.toast, { open: (workItemId) => void select(workItemId) });
   /** The work item and layout More's menu opened in. */
   let tabMenuFor = '';
@@ -1232,7 +1232,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // Dictation into the box with the browser's speech recognition (dictation.ts); while it is on, the composer shows on every tab, so you see
   // that dictation is on (architecture.md § Web page).
   const dictating = (): boolean => dictation.state !== 'off';
-  const header = listHeader(shell.sideHead, list, listSheet, {
+  const header = listHeader(shell.sideHead, list, listDialog, {
     fetch: (...args) => deps.fetch(...args),
     post: (name, body, options) => post(name, body, false, options),
     redraw: () => draw(),
@@ -2679,11 +2679,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       head.querySelector<HTMLElement>('.list-toggle')?.focus();
     }
   };
-  /** What keeps a drawer shown by the pointer open: the pointer over it, a menu or sheet of the list, or typing in its search box. */
+  /** What keeps a drawer shown by the pointer open: the pointer over it, a menu or dialog of the list, or typing in its search box. */
   const drawerKept = (): boolean => {
     const focused = document.activeElement;
 
-    return overDrawer || root.classList.contains('resizing') || view.rowMenu !== null || view.sheet !== null || drawer.querySelector('.menu') !== null || listSheet.querySelector('.sheet-backdrop') !== null || ((focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) && drawer.contains(focused));
+    return overDrawer || root.classList.contains('resizing') || view.rowMenu !== null || view.dialog !== null || drawer.querySelector('.menu') !== null || listDialog.querySelector('.dialog-backdrop') !== null || ((focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) && drawer.contains(focused));
   };
   const openDrawer = (how: 'open' | 'hover'): void => {
     if (!drawerMode()) {
@@ -2761,11 +2761,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   drawer.addEventListener('pointerleave', () => {
     overDrawer = false;
   });
-  // A press outside the drawer and its sheets hides it; the button toggles it itself.
+  // A press outside the drawer and its dialogs hides it; the button toggles it itself.
   document.addEventListener(
     'pointerdown',
     (event) => {
-      if (view.drawer !== null && event.target instanceof Node && event.target !== backdrop && !drawer.contains(event.target) && !sheetHost.contains(event.target) && !listSheet.contains(event.target) && head.querySelector('.list-toggle')?.contains(event.target) !== true) {
+      if (view.drawer !== null && event.target instanceof Node && event.target !== backdrop && !drawer.contains(event.target) && !dialogHost.contains(event.target) && !listDialog.contains(event.target) && head.querySelector('.list-toggle')?.contains(event.target) !== true) {
         closeDrawer();
       }
     },
@@ -2873,7 +2873,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     header.draw(state.header, state.groups);
     // A search shows only the rows that match, in every group, open (PRD R63).
     const listed = header.list(state.groups);
-    mount(sheetHost, renderSheet(view.sheet, view.acting));
+    mount(dialogHost, renderDialog(view.dialog, view.acting));
 
     modals.sync();
     const focused = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement : null;
@@ -3004,11 +3004,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     const strip = { ...(browserTab() ? { links: iframe.tabs, link: iframe.selected } : {}), openArtifactPath: shownArtifact, fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds, now: deps.now(), closedArtifactPaths: closedNow(), unreadArtifactPaths: unreadArtifacts(state.artifacts, state.scope.workItemId ?? null, artifactsSeen), files: localFiles.view, changes: changes.view, history: historyShown() };
 
-    // The History tab reads the hub only while it shows, and shows its State reports sheet only then.
+    // The History tab reads the hub only while it shows, and shows its State reports dialog only then.
     const historyShows = (side ? sideTab() : mainTab()) === historyKind && !(isPhone() && root.classList.contains('listing'));
 
     followHistory(historyShows);
-    mount(reportHost, historyShows && offersHistory() ? renderReportSheet(shownHistory, state.state, deps.now(), historyHead()) : null);
+    mount(reportHost, historyShows && offersHistory() ? renderReportDialog(shownHistory, state.state, deps.now(), historyHead()) : null);
     modals.sync();
     mount(head, [barFrame(renderHeader(state, view, deps.now())), side ? null : renderTabs(mainTab().id, state, showBrowser(), strip, showConsole())]);
 
@@ -3777,23 +3777,23 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       sessionId: state.scope?.sessionId ?? null,
     };
   };
-  /** The operator changed the open History's chips, filter, groups, runs or State reports sheet: kept for the ticket while the page is open. */
+  /** The operator changed the open History's chips, filter, groups, runs or State reports dialog: kept for the ticket while the page is open. */
   const setHistoryUi = (ui: HistoryUi): void => {
     if (shownHistory !== null) {
       shownHistory.ui = ui;
       historyUis.set(shownHistory.ticketId, ui);
     }
   };
-  /** The button that opened the State reports sheet, as a selector, which takes the focus back when it closes. */
+  /** The button that opened the State reports dialog, as a selector, which takes the focus back when it closes. */
   let reportOpener: string | null = null;
-  /** The State reports sheet shows the report `id`. */
+  /** The State reports dialog shows the report `id`. */
   const showReport = (id: string): void => {
     if (shownHistory?.ui.report != null) {
       setHistoryUi({ ...shownHistory.ui, report: { ...shownHistory.ui.report, id } });
       draw();
     }
   };
-  /** The State reports sheet steps `step` reports newer, or older when negative, kept at the oldest and the newest. */
+  /** The State reports dialog steps `step` reports newer, or older when negative, kept at the oldest and the newest. */
   const stepReport = (step: number): void => {
     const at = shownHistory?.ui.report;
 
@@ -3940,7 +3940,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     view.list = stay;
     view.picker = false;
     view.actions = false;
-    view.sheet = null;
+    view.dialog = null;
     leaveDraft();
     closeMenu();
     view.artifact = null;
@@ -4177,12 +4177,12 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
 
   applyRoute(firstRoute, 'start');
-  // A swipe right over a phone's conversation goes back, while no menu, sheet or Settings lies over it.
+  // A swipe right over a phone's conversation goes back, while no menu, dialog or Settings lies over it.
   const stopSwipe = swipeBack({
     root,
     host: shell.main,
     under: drawer,
-    enabled: () => isPhone() && !root.classList.contains('listing') && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .sheet-backdrop, .settings-backdrop') === null,
+    enabled: () => isPhone() && !root.classList.contains('listing') && document.querySelector('.menu, [role="menu"], [role="listbox"]:not([hidden]), .dialog-backdrop, .settings-backdrop') === null,
     back,
     reducedMotion: () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     nativeEdgeBack: () => browserBackPreview(navigator.userAgent, navigator.platform, navigator.maxTouchPoints, history.length),
@@ -4581,7 +4581,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       event.preventDefault();
       return;
     }
-    if (event.key !== 'F8' || event.ctrlKey || event.metaKey || event.altKey || !state.connected || view.sheet !== null || settingsPane.isOpen() || root.querySelector('.sheet-backdrop') !== null) return;
+    if (event.key !== 'F8' || event.ctrlKey || event.metaKey || event.altKey || !state.connected || view.dialog !== null || settingsPane.isOpen() || root.querySelector('.dialog-backdrop') !== null) return;
     event.preventDefault();
     const rows = state.groups.flatMap((group) => group.rows.map((row) => ({ group, row })));
     const selected = listFocus ?? (state.scope?.workItemId == null ? null : `item:${state.scope.workItemId}`);
@@ -4812,7 +4812,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         if (shownHistory?.view != null) {
           const entryKey = button!.closest<HTMLElement>('[data-entry]')?.dataset['entry'];
 
-          // Closing the sheet gives the focus back to the button that opened it.
+          // Closing the dialog gives the focus back to the button that opened it.
           reportOpener = entryKey === undefined ? '.hist-now [data-action="history-report"]' : `.hist-entry[data-entry=${JSON.stringify(entryKey)}] [data-action="history-report"]`;
           setHistoryUi({ ...shownHistory.ui, report: { section: button!.dataset['section'] ?? '', id: button!.dataset['state'] ?? '' } });
           draw();
@@ -4828,8 +4828,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         root.querySelector<HTMLElement>('.hist-report-pick')?.focus();
         break;
       case 'history-report-close':
-        // A press on the sheet itself is not one on its backdrop.
-        if (!button!.classList.contains('sheet-backdrop') || target === button) {
+        // A press on the dialog itself is not one on its backdrop.
+        if (!button!.classList.contains('dialog-backdrop') || target === button) {
           closeReport();
         }
 
@@ -4891,16 +4891,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         view.copyMenu = !view.copyMenu;
         draw();
         break;
-      case 'sheet-cancel':
-        // A press on the sheet itself is not one on its backdrop.
-        if (!button!.classList.contains('sheet-backdrop') || target === button) {
-          view.sheet = null;
+      case 'dialog-cancel':
+        // A press on the dialog itself is not one on its backdrop.
+        if (!button!.classList.contains('dialog-backdrop') || target === button) {
+          view.dialog = null;
           draw();
         }
 
         break;
-      case 'sheet-go':
-        void sheetGo();
+      case 'dialog-go':
+        void dialogGo();
         break;
       case 'resume':
         void resume();
@@ -5202,7 +5202,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
   }, { signal: listening.signal });
   // A press in a website's frame, an artifact's frame or another window sends the page no pointerdown, only its window's blur, so the page's
-  // menus close when its window loses the focus, as a desktop app's menus do. Sheets and dialogs stay.
+  // menus close when its window loses the focus, as a desktop app's menus do. Dialogs stay.
   window.addEventListener('blur', () => {
     const open = view.picker || view.actions || view.rowMenu !== null || view.tabMenu;
     const closed = [changes.pointerDown(null), closeCardMenus(null)].includes(true);
@@ -5308,8 +5308,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    // The State reports sheet: Escape closes it, and Left and Right step older and newer except in its picker, which takes them itself.
-    if (shownHistory?.ui.report != null && root.querySelector('.hist-report-sheet') !== null && !event.defaultPrevented) {
+    // The State reports dialog: Escape closes it, and Left and Right step older and newer except in its picker, which takes them itself.
+    if (shownHistory?.ui.report != null && root.querySelector('.hist-report-dialog') !== null && !event.defaultPrevented) {
       if (event.key === 'Escape') {
         closeReport();
         event.preventDefault();
@@ -5324,10 +5324,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
     }
 
-    // Ctrl+Enter goes ahead in an input sheet, whose box takes several lines.
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && view.sheet?.kind === 'input') {
+    // Ctrl+Enter goes ahead in an input dialog, whose box takes several lines.
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && view.dialog?.kind === 'input') {
       event.preventDefault();
-      void sheetGo();
+      void dialogGo();
       return;
     }
 
@@ -5341,8 +5341,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // A question card's open menu that holds the focus, or whose button does, for Up and Down.
     const cardAnchor = document.activeElement instanceof HTMLElement && document.activeElement.closest('.qc-menu-anchor')?.querySelector('.qc-menu') != null ? document.activeElement.closest<HTMLElement>('.qc-menu-anchor') : null;
 
-    if (event.key === 'Escape' && view.sheet !== null) {
-      view.sheet = null;
+    if (event.key === 'Escape' && view.dialog !== null) {
+      view.dialog = null;
       draw();
       event.stopImmediatePropagation();
     } else if (event.key === 'Escape' && view.tabMenu) {
@@ -5736,19 +5736,19 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     if (action.input !== null && action.input !== undefined) {
-      view.sheet = { kind: 'input', row: key, label: action.label, input: action.input, text: action.input.text ?? '', picked: action.input.choice?.value ?? '' };
+      view.dialog = { kind: 'input', row: key, label: action.label, input: action.input, text: action.input.text ?? '', picked: action.input.choice?.value ?? '' };
       draw();
-      sheetHost.querySelector<HTMLTextAreaElement>('.sheet-input')?.focus();
+      dialogHost.querySelector<HTMLTextAreaElement>('.dialog-input')?.focus();
       return;
     }
 
     if (action.action === 'snooze') {
-      view.sheet = { kind: 'snooze', row: key, label: action.label, title: row.title, choices: snoozeChoices(new Date(deps.now())), picked: '0', date: '', comment: '' };
+      view.dialog = { kind: 'snooze', row: key, label: action.label, title: row.title, choices: snoozeChoices(new Date(deps.now())), picked: '0', date: '', comment: '' };
     } else if (action.confirm !== null) {
-      view.sheet = { kind: 'confirm', row: key, action };
+      view.dialog = { kind: 'confirm', row: key, action };
       draw();
       // A control that asks first starts on Cancel, so Enter cancels it.
-      sheetHost.querySelector<HTMLElement>('.sheet-foot [data-action="sheet-cancel"]')?.focus();
+      dialogHost.querySelector<HTMLElement>('.dialog-foot [data-action="dialog-cancel"]')?.focus();
       return;
     } else {
       void runAction(key, action.label, {});
@@ -5795,47 +5795,47 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
           : await callRoute(POOL_ACTION, { opId: newOp(), ticketId: row.ticketId ?? -1, label, ...extra });
 
     view.acting = false;
-    view.sheet = null;
+    view.dialog = null;
     showError('failed' in answer ? String(answer.failed.body['error'] ?? `${label.replace(/…$/, '')} did not work (status ${answer.failed.status}).`) : null);
     draw();
   };
-  const sheetGo = async (): Promise<void> => {
-    const sheet = view.sheet;
+  const dialogGo = async (): Promise<void> => {
+    const dialog = view.dialog;
 
-    if (sheet === null || view.acting) {
+    if (dialog === null || view.acting) {
       return;
     }
 
-    if (sheet.kind === 'confirm') {
-      await runAction(sheet.row, sheet.action.label, {});
-    } else if (sheet.kind === 'input') {
-      if (!inputReady(sheet)) {
-        sheetHost.querySelector<HTMLTextAreaElement>('.sheet-input')?.focus();
+    if (dialog.kind === 'confirm') {
+      await runAction(dialog.row, dialog.action.label, {});
+    } else if (dialog.kind === 'input') {
+      if (!inputReady(dialog)) {
+        dialogHost.querySelector<HTMLTextAreaElement>('.dialog-input')?.focus();
         return;
       }
 
-      const choice = sheet.input.choice !== null && sheet.picked !== sheet.input.choice.value ? sheet.picked : null;
+      const choice = dialog.input.choice !== null && dialog.picked !== dialog.input.choice.value ? dialog.picked : null;
 
-      await runAction(sheet.row, sheet.label, { text: sheet.text.trim(), ...(choice === null ? {} : { choice }) });
-    } else if (sheet.kind === 'snooze') {
-      const picked = sheet.picked;
-      const until = picked === 'date' ? snoozeDateUntil(sheet.date, sheet.choices) : (sheet.choices[Number(picked)]?.until ?? null);
-      const first = firstSnoozeDay(sheet.choices);
+      await runAction(dialog.row, dialog.label, { text: dialog.text.trim(), ...(choice === null ? {} : { choice }) });
+    } else if (dialog.kind === 'snooze') {
+      const picked = dialog.picked;
+      const until = picked === 'date' ? snoozeDateUntil(dialog.date, dialog.choices) : (dialog.choices[Number(picked)]?.until ?? null);
+      const first = firstSnoozeDay(dialog.choices);
 
-      if (picked === 'date' && (until === null || first === null || sheet.date < first)) {
-        sheetHost.querySelector<HTMLInputElement>('.snooze-date')?.focus();
+      if (picked === 'date' && (until === null || first === null || dialog.date < first)) {
+        dialogHost.querySelector<HTMLInputElement>('.snooze-date')?.focus();
         return;
       }
 
-      const comment = sheet.comment.trim();
+      const comment = dialog.comment.trim();
 
-      await runAction(sheet.row, sheet.label, { until, ...(comment === '' ? {} : { comment }) });
+      await runAction(dialog.row, dialog.label, { until, ...(comment === '' ? {} : { comment }) });
     } else {
-      view.sheet = null;
+      view.dialog = null;
       draw();
     }
   };
-  /** Copy <draft>: the hub reads the drafted file as it is now; the clipboard takes it, or a sheet shows it to copy by hand. */
+  /** Copy <draft>: the hub reads the drafted file as it is now; the clipboard takes it, or a dialog shows it to copy by hand. */
   const copyPaste = async (label: string): Promise<void> => {
     const row = selectedRow(state);
 
@@ -5859,53 +5859,53 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     if (!copied) {
       showError(null);
-      view.sheet = { kind: 'text', title: `Copy ${label}`, text };
+      view.dialog = { kind: 'text', title: `Copy ${label}`, text };
       draw();
     } else {
       toastBox.show(`Copied ${label}.`, 'info');
     }
   };
 
-  // The Snooze sheet keeps what the operator chose in the view, so a redraw while it is open changes nothing of it.
-  const keepSheet = (event: Event): void => {
+  // The Snooze dialog keeps what the operator chose in the view, so a redraw while it is open changes nothing of it.
+  const keepDialog = (event: Event): void => {
     const field = event.target as HTMLInputElement | HTMLTextAreaElement;
-    const sheet = view.sheet;
+    const dialog = view.dialog;
 
-    // An input sheet keeps its text and choice, and enables its button, without a redraw under the caret.
-    if (sheet?.kind === 'input') {
-      if (field.classList.contains('sheet-input')) {
-        sheet.text = field.value;
-      } else if (field.classList.contains('sheet-select')) {
-        sheet.picked = field.value;
+    // An input dialog keeps its text and choice, and enables its button, without a redraw under the caret.
+    if (dialog?.kind === 'input') {
+      if (field.classList.contains('dialog-input')) {
+        dialog.text = field.value;
+      } else if (field.classList.contains('dialog-select')) {
+        dialog.picked = field.value;
       }
 
-      const go = sheetHost.querySelector<HTMLButtonElement>('[data-action="sheet-go"]');
+      const go = dialogHost.querySelector<HTMLButtonElement>('[data-action="dialog-go"]');
 
       if (go !== null) {
-        go.disabled = view.acting || !inputReady(sheet);
+        go.disabled = view.acting || !inputReady(dialog);
       }
 
       return;
     }
 
-    if (sheet?.kind !== 'snooze') {
+    if (dialog?.kind !== 'snooze') {
       return;
     }
 
     if (field.name === 'snooze') {
-      sheet.picked = field.value;
+      dialog.picked = field.value;
     } else if (field.classList.contains('snooze-date')) {
-      sheet.date = field.value;
+      dialog.date = field.value;
       // Picking a date chooses On.
-      sheet.picked = field.value === '' ? sheet.picked : 'date';
+      dialog.picked = field.value === '' ? dialog.picked : 'date';
       draw();
     } else if (field.classList.contains('snooze-comment')) {
-      sheet.comment = field.value;
+      dialog.comment = field.value;
     }
   };
 
-  sheetHost.addEventListener('input', keepSheet);
-  sheetHost.addEventListener('change', keepSheet);
+  dialogHost.addEventListener('input', keepDialog);
+  dialogHost.addEventListener('change', keepDialog);
 
   /** Reads the page of items before the oldest the page holds; whether it added any. */
   const earlier = async (): Promise<boolean> => {
@@ -5988,7 +5988,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     if (slot === null) return undefined;
     const layers: Element[] = [...root.querySelectorAll('.glass:not([hidden]), [role="menu"], [role="dialog"], [role="alertdialog"], #toast .toast, #connection .conn-update')];
     if (view.drawer !== null) layers.push(drawer);
-    return frameCover(slot, layers, root.querySelectorAll('.drawer-backdrop, .sheet-backdrop, .settings-backdrop'), root.querySelector('[aria-modal="true"], [role="alertdialog"]') !== null);
+    return frameCover(slot, layers, root.querySelectorAll('.drawer-backdrop, .dialog-backdrop, .settings-backdrop'), root.querySelector('[aria-modal="true"], [role="alertdialog"]') !== null);
   };
   const overlaps = (a: DOMRect, b: DOMRect): boolean => a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
   const floating = (): boolean => {
@@ -6116,11 +6116,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       reportFrames();
     }
   }, { signal: listening.signal });
-  // Settings and the list header's sheets open and close without the page's draw.
+  // Settings and the list header's dialogs open and close without the page's draw.
   const settingsShown = typeof MutationObserver === 'function' ? new MutationObserver(() => reportFrames()) : null;
 
   settingsShown?.observe(settingsHost, { childList: true, subtree: false, attributes: true });
-  settingsShown?.observe(root.querySelector('#list-sheet')!, { childList: true, subtree: true });
+  settingsShown?.observe(root.querySelector('#list-dialog')!, { childList: true, subtree: true });
   window.addEventListener('resize', () => reportFrames(), { signal: listening.signal });
   window.addEventListener('resize', fitMenus, { signal: listening.signal });
   // A scroll moves a menu's anchor; a menu's own scrolling does not, but changes which of its edges have rows past them.

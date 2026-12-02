@@ -73,7 +73,7 @@ export function modalLayers(root: HTMLElement): Layers {
       const kept = stack.filter((layer) => open.includes(layer.dialog));
       const closed = stack.filter((layer) => !open.includes(layer.dialog));
       const added = open.filter((dialog) => !stack.some((layer) => layer.dialog === dialog));
-      // A dialog drawn anew in place of one that closed, as a sheet that changes its kind, keeps the opener of the one it replaced.
+      // A dialog drawn anew in place of one that closed, as a dialog that changes its kind, keeps the opener of the one it replaced.
       const replaced = closed.length > 0 && added.length > 0 ? closed[0]!.opener : null;
 
       stack.splice(0, stack.length, ...kept, ...added.map((dialog) => ({ dialog, opener: replaced ?? (last !== null && !dialog.contains(last) ? last : null) })));
@@ -92,7 +92,7 @@ export function modalLayers(root: HTMLElement): Layers {
         // In document order: jsdom lists a selector list's matches by selector.
         const controls = [...top.querySelectorAll<HTMLElement>('*')].filter((one) => one.matches(FOCUSABLE));
 
-        (controls.find((control) => !control.matches('.sheet-close')) ?? controls[0])?.focus();
+        (controls.find((control) => !control.matches('.dialog-close')) ?? controls[0])?.focus();
       } else if (closed.length > 0 && added.length === 0 && (focused === null || focused === document.body || !focused.isConnected)) {
         // The focus fell with the layer that closed: it goes back to what opened that layer, if that is still there to take it.
         const opener = closed.at(-1)!.opener;

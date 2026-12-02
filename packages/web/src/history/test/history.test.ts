@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startPage } from '../../main.js';
-import { earlierLabel, EMPTY_HISTORY_UI, entryShown, expandable, historyAction, historyReports, historyUrl, needsYou, renderHistory, renderReportSheet, reportIndex, reportOption, reportStep, RUN_LIMIT } from '../history.js';
+import { earlierLabel, EMPTY_HISTORY_UI, entryShown, expandable, historyAction, historyReports, historyUrl, needsYou, renderHistory, renderReportDialog, reportIndex, reportOption, reportStep, RUN_LIMIT } from '../history.js';
 import type { HistoryHead, HistoryOpen } from '../history.js';
 import { html } from '../../test/html.js';
 import type { HistoryCategory, HistoryEntry, HistoryView, PageGroup, PageRow, StateView } from '@switchboard/protocol';
@@ -181,7 +181,7 @@ describe("the page's History (architecture.md § Web page)", () => {
     expect(texts(root, '[data-section="w1"] .hist-entry .hist-words')).toEqual(['Entry c', 'Planning', 'Fourth', 'Third', 'Second', 'Session started', 'Oldest', 'Entry a']);
     expect(texts(root, '[data-section="w1"] .hist-day')).toEqual(['Today', 'Yesterday']);
     expect(root.querySelector('[data-entry="g"] .hist-tag')?.textContent).toBe('stage report');
-    // A state entry shows its headline and time only: the headline is a button opening the sheet at it in its group, and its body is not drawn.
+    // A state entry shows its headline and time only: the headline is a button opening the dialog at it in its group, and its body is not drawn.
     expect(root.querySelectorAll('.hist-entry details, .hist-entry .md-doc')).toHaveLength(0);
     expect(root.textContent).not.toContain('Body four');
     const link = root.querySelector<HTMLElement>('[data-entry="s1"] button.hist-words')!;
@@ -522,25 +522,25 @@ describe("the page's History tab in use", () => {
     hello(source);
     openTab();
     await flush();
-    // The pinned state is newer than the read, so the sheet adds it as the latest.
+    // The pinned state is newer than the read, so the dialog adds it as the latest.
     source.emit('state', { state: pinned({ id: 'st-9', at: T0 + 10 * MINUTE }) });
-    const sheet = () => root.querySelector<HTMLElement>('.hist-report-sheet');
-    const shown = () => [sheet()?.querySelector('.hist-report-headline')?.textContent, sheet()?.querySelector('.hist-report-count')?.textContent];
+    const dialog = () => root.querySelector<HTMLElement>('.hist-report-dialog');
+    const shown = () => [dialog()?.querySelector('.hist-report-headline')?.textContent, dialog()?.querySelector('.hist-report-count')?.textContent];
     const earlier = root.querySelector<HTMLElement>('.hist-now [data-action="history-report"]')!;
 
     expect(earlier.textContent).toBe('Earlier reports · 3');
     earlier.click();
-    expect(sheet()?.getAttribute('role')).toBe('dialog');
-    expect(sheet()?.getAttribute('aria-labelledby')).toBe('hist-report-title');
+    expect(dialog()?.getAttribute('role')).toBe('dialog');
+    expect(dialog()?.getAttribute('aria-labelledby')).toBe('hist-report-title');
     expect(shown()).toEqual(['2/5 fixing tests', '4 of 4 · latest']);
     expect(document.activeElement?.className).toContain('hist-report-pick');
     // It is a layer over the page, drawn outside History's pane, which is inert under it.
-    expect(sheet()?.closest('.history-pane')).toBeNull();
+    expect(dialog()?.closest('.history-pane')).toBeNull();
     expect(root.querySelector('.history-pane')?.closest('[inert]')).not.toBeNull();
     root.querySelector<HTMLElement>('[data-action="history-report-step"][data-step="-1"]')!.click();
     expect(shown()).toEqual(['State 2', '3 of 4']);
-    expect(sheet()?.querySelector('.hist-report-body')?.textContent?.trim()).toBe('Body 2');
-    // Left from the sheet's buttons steps older; at the oldest it stays.
+    expect(dialog()?.querySelector('.hist-report-body')?.textContent?.trim()).toBe('Body 2');
+    // Left from the dialog's buttons steps older; at the oldest it stays.
     const older1 = root.querySelector<HTMLElement>('[data-action="history-report-step"][data-step="-1"]')!;
 
     older1.focus();
@@ -555,7 +555,7 @@ describe("the page's History tab in use", () => {
     pick.value = 'r1';
     pick.dispatchEvent(new Event('input', { bubbles: true }));
     expect(shown()).toEqual(['State 1', '2 of 4']);
-    // A read keeps the sheet where it was.
+    // A read keeps the dialog where it was.
     await vi.advanceTimersByTimeAsync(30_000);
     expect(shown()).toEqual(['State 1', '2 of 4']);
     root.querySelector<HTMLElement>('[data-action="history-report-latest"]')!.click();
@@ -563,25 +563,25 @@ describe("the page's History tab in use", () => {
     expect(root.querySelector('[data-action="history-report-latest"]')).toBeNull();
     // Escape closes it and gives the focus back to Earlier reports.
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    expect(sheet()).toBeNull();
+    expect(dialog()).toBeNull();
     expect(document.activeElement?.className).toBe('hist-now-earlier');
 
-    // A timeline headline opens it at that report; a press inside the sheet keeps it, one on its backdrop or X closes it.
+    // A timeline headline opens it at that report; a press inside the dialog keeps it, one on its backdrop or X closes it.
     root.querySelector<HTMLElement>('[data-entry="r0"] [data-action="history-report"]')!.click();
     expect(shown()).toEqual(['State 0', '1 of 4']);
-    sheet()!.querySelector<HTMLElement>('.hist-report-headline')!.click();
-    expect(sheet()).not.toBeNull();
-    root.querySelector<HTMLElement>('.sheet-backdrop')!.click();
-    expect(sheet()).toBeNull();
+    dialog()!.querySelector<HTMLElement>('.hist-report-headline')!.click();
+    expect(dialog()).not.toBeNull();
+    root.querySelector<HTMLElement>('.dialog-backdrop')!.click();
+    expect(dialog()).toBeNull();
     expect(document.activeElement?.closest('[data-entry]')?.getAttribute('data-entry')).toBe('r0');
     root.querySelector<HTMLElement>('[data-entry="r2"] [data-action="history-report"]')!.click();
-    root.querySelector<HTMLElement>('.sheet-close')!.click();
-    expect(sheet()).toBeNull();
+    root.querySelector<HTMLElement>('.dialog-close')!.click();
+    expect(dialog()).toBeNull();
     expect(root.querySelector('.history-pane')?.closest('[inert]')).toBeNull();
-    // Another tab hides the sheet with History; History shown again shows it where it was.
+    // Another tab hides the dialog with History; History shown again shows it where it was.
     root.querySelector<HTMLElement>('[data-entry="r2"] [data-action="history-report"]')!.click();
     root.querySelector<HTMLElement>('[data-tab="conversation"]')!.click();
-    expect(sheet()).toBeNull();
+    expect(dialog()).toBeNull();
     root.querySelector<HTMLElement>('[data-tab="history"]')!.click();
     expect(shown()).toEqual(['State 2', '3 of 4']);
     page.close();
@@ -934,10 +934,10 @@ describe("the page's History tab in use", () => {
 
 describe("History's State reports (operator decision 2026-11-27)", () => {
   const report = (key: string, minutes: number, patch: Partial<HistoryEntry> = {}) => entry(key, T0 + minutes * MINUTE, { category: 'state', icon: 'pulse', text: `State ${key}`, stateId: key, body: `Body ${key}`, shortId: 'abc12345', ...patch });
-  const drawSheet = (o: HistoryOpen, state: StateView | null, now: number): HTMLElement => {
+  const drawDialog = (o: HistoryOpen, state: StateView | null, now: number): HTMLElement => {
     const root = document.createElement('div');
 
-    root.innerHTML = html(renderReportSheet(o, state, now, HEAD)!);
+    root.innerHTML = html(renderReportDialog(o, state, now, HEAD)!);
     return root;
   };
   const withStates = (entries: HistoryEntry[], other: HistoryEntry[] = []) =>
@@ -997,14 +997,14 @@ describe("History's State reports (operator decision 2026-11-27)", () => {
 
   it('draws the sheet with one report, where it stands, Older and Newer disabled at the ends, a picker newest first, and Back to latest once paged back', () => {
     const states = withStates([report('a', -9, { shortId: '7c21' }), report('b', -8, { stage: true, body: null })]);
-    const sheet = (id: string, now = T0) => drawSheet(open({ view: states, ui: { ...EMPTY_HISTORY_UI, report: { section: 'w1', id } } }), pinned(), now).querySelector<HTMLElement>('.sheet')!;
+    const dialog = (id: string, now = T0) => drawDialog(open({ view: states, ui: { ...EMPTY_HISTORY_UI, report: { section: 'w1', id } } }), pinned(), now).querySelector<HTMLElement>('.dialog')!;
     const disabled = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('.hist-report-step')].map((one) => [one.getAttribute('aria-label'), one.disabled]);
-    let root = sheet('st-1');
+    let root = dialog('st-1');
 
-    expect(root.classList.contains('hist-report-sheet')).toBe(true);
+    expect(root.classList.contains('hist-report-dialog')).toBe(true);
     expect(root.querySelector('#hist-report-title')?.textContent).toBe('State reports');
-    expect(root.querySelector('.sheet-close')?.getAttribute('aria-label')).toBe('Close');
-    expect(root.closest('.sheet-backdrop')?.getAttribute('data-action')).toBe('history-report-close');
+    expect(root.querySelector('.dialog-close')?.getAttribute('aria-label')).toBe('Close');
+    expect(root.closest('.dialog-backdrop')?.getAttribute('data-action')).toBe('history-report-close');
     expect(root.querySelector('.hist-report-count')?.textContent).toBe('3 of 3 · latest');
     expect(root.querySelector('.hist-report-headline')?.textContent).toBe('2/5 fixing tests');
     expect(root.querySelector('.hist-report-body strong')?.textContent).toBe('left');
@@ -1021,20 +1021,20 @@ describe("History's State reports (operator decision 2026-11-27)", () => {
       ['a', '8:51 AM · State a · session 7c21', false],
     ]);
     // Paged back: both steps, Back to latest, and a stage report with no body says so.
-    root = sheet('b');
+    root = dialog('b');
     expect(root.querySelector('.hist-report-count')?.textContent).toBe('2 of 3');
     expect(disabled(root)).toEqual([['Older report', false], ['Newer report', false]]);
     expect(root.querySelector('[data-action="history-report-latest"]')?.textContent).toBe('Back to latest');
     expect(root.querySelector('.hist-report-meta .hist-tag')?.textContent).toBe('stage report');
     expect(root.querySelector('.hist-report-none')?.textContent).toBe('No detail: a stage report sets a headline alone.');
     // A reply state with no body says only that.
-    expect(drawSheet(open({ view: withStates([report('h', -9, { body: null }), report('i', -8)]), ui: { ...EMPTY_HISTORY_UI, report: { section: 'w1', id: 'h' } } }), pinned(), T0).querySelector('.hist-report-none')?.textContent).toBe('No detail.');
-    root = sheet('a');
+    expect(drawDialog(open({ view: withStates([report('h', -9, { body: null }), report('i', -8)]), ui: { ...EMPTY_HISTORY_UI, report: { section: 'w1', id: 'h' } } }), pinned(), T0).querySelector('.hist-report-none')?.textContent).toBe('No detail.');
+    root = dialog('a');
     expect(disabled(root)).toEqual([['Older report', true], ['Newer report', false]]);
     expect(texts(root, '.hist-report-meta > *')).toEqual([expect.stringMatching(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 8:51 AM$/), 'Session 7c21']);
-    // A report gone since the sheet opened shows the newest; days before today name their day.
-    expect(sheet('gone').querySelector('.hist-report-count')?.textContent).toBe('3 of 3 · latest');
-    expect(sheet('a', T0 + 24 * 60 * MINUTE).querySelector('.hist-report-meta time')?.textContent).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 8:51 AM$/);
+    // A report gone since the dialog opened shows the newest; days before today name their day.
+    expect(dialog('gone').querySelector('.hist-report-count')?.textContent).toBe('3 of 3 · latest');
+    expect(dialog('a', T0 + 24 * 60 * MINUTE).querySelector('.hist-report-meta time')?.textContent).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 8:51 AM$/);
   });
 
   it('names no session in the picker when one session wrote every report, and draws no sheet for a group with no reports', () => {
@@ -1043,11 +1043,11 @@ describe("History's State reports (operator decision 2026-11-27)", () => {
     expect(reportOption(one, false, T0)).toBe('9:01 AM · State a');
     expect(reportOption(one, true, T0 + 2 * 24 * 60 * MINUTE)).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 9:01 AM · State a · session abc12345$/);
     expect(reportOption({ ...one, shortId: null }, true, T0)).toBe('9:01 AM · State a');
-    expect(renderReportSheet(open({ ui: { ...EMPTY_HISTORY_UI, report: { section: 'w1', id: 'a' } } }), null, T0, HEAD)).toBeNull();
-    expect(renderReportSheet(open({ view: null, ui: { ...EMPTY_HISTORY_UI, report: { section: 'w1', id: 'a' } } }), pinned(), T0, HEAD)).toBeNull();
-    expect(renderReportSheet(open(), pinned(), T0, HEAD)).toBeNull();
-    expect(renderReportSheet(null, pinned(), T0, HEAD)).toBeNull();
-    // The History tab itself never draws the sheet.
-    expect(draw(open({ view: withStates([report('a', 1)]), ui: { ...EMPTY_HISTORY_UI, report: { section: 'w1', id: 'a' } } }), pinned()).querySelector('.sheet')).toBeNull();
+    expect(renderReportDialog(open({ ui: { ...EMPTY_HISTORY_UI, report: { section: 'w1', id: 'a' } } }), null, T0, HEAD)).toBeNull();
+    expect(renderReportDialog(open({ view: null, ui: { ...EMPTY_HISTORY_UI, report: { section: 'w1', id: 'a' } } }), pinned(), T0, HEAD)).toBeNull();
+    expect(renderReportDialog(open(), pinned(), T0, HEAD)).toBeNull();
+    expect(renderReportDialog(null, pinned(), T0, HEAD)).toBeNull();
+    // The History tab itself never draws the dialog.
+    expect(draw(open({ view: withStates([report('a', 1)]), ui: { ...EMPTY_HISTORY_UI, report: { section: 'w1', id: 'a' } } }), pinned()).querySelector('.dialog')).toBeNull();
   });
 });

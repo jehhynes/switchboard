@@ -357,7 +357,7 @@ export interface PageAction {
   /** Its group in the row menu, which draws a separator between groups. */
   group: 'main' | 'work' | 'state' | 'notes' | 'order' | 'asking';
   confirm: { question: string; detail: string; action: string } | null;
-  /** The text it asks for first, in an input sheet: the box's first text and a choice beside it, such as the playbook; null for none. */
+  /** The text it asks for first, in an input dialog: the box's first text and a choice beside it, such as the playbook; null for none. */
   input: { question: string; detail: string; action: string; text: string | null; choice: { label: string; value: string; values: string[] } | null } | null;
 }
 

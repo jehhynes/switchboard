@@ -46,11 +46,11 @@ body { color: var(--vscode-foreground); background: var(--vscode-editor-backgrou
  * - sliver, drawer-backdrop, drawer: the unpinned list's sliver, the backdrop under the drawer opened by its button, and the drawer, over every
  *   bar, sash and menu of the page; its own sash and menus stack inside it.
  * - maximized: the History and Artifacts column maximized over the whole page, its menus inside it.
- * - sheet, settings, settings-sheet: the dialogs over the dimmed page, each over the ones it can open from.
- * - update, toast: Update ready and the toast, over every sheet and dialog, so their buttons still take a press while one is open.
+ * - dialog, settings, settings-dialog: the dialogs over the dimmed page, each over the ones it can open from.
+ * - update, toast: Update ready and the toast, over every dialog, so their buttons still take a press while one is open.
  * - top-line, top-band: the installed app's title bar line and the status bar's band, over everything.
  */
-:root { --sb-z-bar: 10; --sb-z-sash: 15; --sb-z-bar-menu: 20; --sb-z-sliver: 30; --sb-z-drawer-backdrop: 35; --sb-z-drawer: 40; --sb-z-maximized: 45; --sb-z-sheet: 50; --sb-z-settings: 60; --sb-z-settings-sheet: 70; --sb-z-update: 72; --sb-z-toast: 75; --sb-z-top-line: 1000; --sb-z-top-band: 1001; }
+:root { --sb-z-bar: 10; --sb-z-sash: 15; --sb-z-bar-menu: 20; --sb-z-sliver: 30; --sb-z-drawer-backdrop: 35; --sb-z-drawer: 40; --sb-z-maximized: 45; --sb-z-dialog: 50; --sb-z-settings: 60; --sb-z-settings-dialog: 70; --sb-z-update: 72; --sb-z-toast: 75; --sb-z-top-line: 1000; --sb-z-top-band: 1001; }
 :is(.header, .list-header, .tabs):has([role="menu"]) { z-index: var(--sb-z-bar-menu); }
 /* The installed app's title bar takes the page's colour, so a line along the band's bottom edge marks where the title bar ends. */
 @media (display-mode: standalone) { body::before { content: ''; position: fixed; inset: var(--sb-top) 0 auto 0; z-index: var(--sb-z-top-line); height: 1px; background: var(--vscode-titleBar-border, var(--vscode-widget-border)); pointer-events: none; } }
@@ -147,9 +147,9 @@ svg.source-logo.custom { color: var(--source-icon-color); width: var(--source-ic
 /* On a phone the source icons leave the title row for the top of More Actions, as check rows; outside the phone's layout they are in the row. */
 :where(html.phone) .list-header .header-sources, :where(html.phone) .list-header .header-separator { display: none; }
 :where(html:not(.phone)) .more-menu .more-source { display: none; }
-.sheet-select { box-sizing: border-box; width: 100%; min-height: 28px; padding: 2px 6px; font: inherit; color: var(--vscode-dropdown-foreground, var(--vscode-input-foreground)); background: var(--vscode-dropdown-background, var(--vscode-input-background)); border: 1px solid var(--vscode-dropdown-border, var(--vscode-input-border, transparent)); border-radius: 4px; }
-.sheet-error { margin: 0 0 12px; color: var(--vscode-errorForeground); }
-.sheet-field .sheet-error { margin: 0; }
+.dialog-select { box-sizing: border-box; width: 100%; min-height: 28px; padding: 2px 6px; font: inherit; color: var(--vscode-dropdown-foreground, var(--vscode-input-foreground)); background: var(--vscode-dropdown-background, var(--vscode-input-background)); border: 1px solid var(--vscode-dropdown-border, var(--vscode-input-border, transparent)); border-radius: 4px; }
+.dialog-error { margin: 0 0 12px; color: var(--vscode-errorForeground); }
+.dialog-field .dialog-error { margin: 0; }
 /* The New session form (PRD R122): the folder combo box and its list, the provider switch, Run as and More options, and the folder browser. */
 .folder-field { position: relative; }
 .folder-combo { display: flex; align-items: stretch; }
@@ -171,27 +171,27 @@ svg.source-logo.custom { color: var(--source-icon-color); width: var(--source-ic
 .provider-option + .provider-option { border-left: 1px solid var(--vscode-widget-border, var(--vscode-input-border, transparent)); }
 .provider-option[aria-pressed="true"] { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
 .provider-option-mark { display: inline-flex; font-size: 14px; }
-.run-as .sheet-choice { min-height: 32px; padding: 0 12px; }
+.run-as .dialog-choice { min-height: 32px; padding: 0 12px; }
 .more-options-toggle { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; padding: 0; border: none; background: transparent; color: var(--vscode-textLink-foreground); font: inherit; cursor: pointer; }
-.more-options .sheet-field { margin: 8px 0 0; }
-@media (hover: none), (pointer: coarse) { .folder-row, .provider-option, .folder-combo .folder-toggle { min-height: 44px; } .folder-combo .folder-toggle { width: 44px; } .run-as .sheet-choice { min-height: 44px; } }
+.more-options .dialog-field { margin: 8px 0 0; }
+@media (hover: none), (pointer: coarse) { .folder-row, .provider-option, .folder-combo .folder-toggle { min-height: 44px; } .folder-combo .folder-toggle { width: 44px; } .run-as .dialog-choice { min-height: 44px; } }
 /* Pair a device (architecture.md § Remote access): the QR code on its own light square, the code large enough to type from, then the devices. */
 .pair { display: flex; flex-direction: column; align-items: center; text-align: center; }
 .pair-qr { width: 220px; height: 220px; margin-bottom: 12px; }
 .pair-address { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; margin: 0 0 12px; }
 .pair-url { min-width: 0; padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere; text-align: start; user-select: all; font-family: var(--vscode-editor-font-family, monospace); background: var(--vscode-textCodeBlock-background, rgba(127, 127, 127, 0.15)); }
 /* Pair a device's QR code shrinks on a short screen, so the code and the devices fit under it. */
-.pair-sheet .pair-qr { width: min(220px, 24vh); height: min(220px, 24vh); }
+.pair-dialog .pair-qr { width: min(220px, 24vh); height: min(220px, 24vh); }
 .pair-code { margin: 0 0 8px; font: 600 24px var(--vscode-editor-font-family, monospace); letter-spacing: 2px; user-select: all; }
 .device-list { list-style: none; margin: 0 0 12px; padding: 0; }
 .device { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--vscode-widget-border, transparent); }
-/* In a sheet the list is a card, its rows between the card's hairlines. */
-.device-list.sheet-card .device { padding: 8px 12px; border-top: none; }
-.device-list.sheet-card > .device + .device { border-top: 1px solid var(--vscode-panel-border); }
+/* In a dialog the list is a card, its rows between the card's hairlines. */
+.device-list.dialog-card .device { padding: 8px 12px; border-top: none; }
+.device-list.dialog-card > .device + .device { border-top: 1px solid var(--vscode-panel-border); }
 /* At least 200 px, so a login or host breaks only where it is longer than that; the buttons wrap under it on a phone. */
 .device-text { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; }
 .device-detail { color: var(--vscode-descriptionForeground); overflow-wrap: break-word; }
-@media (hover: none), (pointer: coarse) { .sheet-select { min-height: 44px; } .more-menu .menu-row { height: 44px; } }
+@media (hover: none), (pointer: coarse) { .dialog-select { min-height: 44px; } .more-menu .menu-row { height: 44px; } }
 /* The bell (architecture.md § Web page, List header): only while an action notice is there, with their count as an amber badge on the icon's
    top-right corner, inside the button's own box, so the button alone takes presses. */
 .notice-bell { position: relative; }
@@ -497,10 +497,10 @@ button.picker > .codicon-chevron-down { order: 2; }
 .row-menu:focus { outline: none; }
 .row-menu-anchor > .row-menu.flip-x { left: auto; right: 0; }
 .row-menu-anchor > .row-menu.flip-y { top: auto; bottom: 0; }
-.sheet-input { box-sizing: border-box; width: 100%; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent)); border-radius: 4px; padding: 4px 8px; }
-.sheet-note { margin: 4px 0 0; font-size: 12px; color: var(--vscode-descriptionForeground); }
+.dialog-input { box-sizing: border-box; width: 100%; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent)); border-radius: 4px; padding: 4px 8px; }
+.dialog-note { margin: 4px 0 0; font-size: 12px; color: var(--vscode-descriptionForeground); }
 /* A keyboard shortcut's hint, only where a keyboard is likely. */
-@media (hover: none), (pointer: coarse) { .sheet-note.keys { display: none; } }
+@media (hover: none), (pointer: coarse) { .dialog-note.keys { display: none; } }
 .menu-row[aria-haspopup] > .codicon { margin-left: auto; }
 .menu-separator { height: 1px; margin: 4px 10px; background: var(--vscode-menu-separatorBackground, var(--vscode-widget-border, rgba(127, 127, 127, 0.35))); }
 .menu-message { max-width: 320px; padding: 5px 16px 5px 34px; color: var(--vscode-descriptionForeground); white-space: normal; }
@@ -972,69 +972,69 @@ body.artifact-window > .artifact-view { height: 100%; }
 .actions-anchor { flex: none; }
 button.actions { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: none; background: transparent; color: var(--vscode-icon-foreground); padding: 0; border-radius: 4px; cursor: pointer; }
 button.actions:hover { background: var(--vscode-toolbar-hoverBackground); }
-/* The sheets over the page (sheetFrame.tsx, architecture.md § Web page, Sheets), drawn as Settings is: a card on the editor's background, the
+/* The dialogs over the page (modalFrame.tsx, architecture.md § Web page, Dialogs), drawn as Settings is: a card on the editor's background, the
    side bar's title bar and footer, and a body that alone scrolls, so the title and the buttons stay in view. A group of choices is one of
    Settings' cards, rows between hairlines. */
-.sheet-backdrop { position: fixed; inset: 0; z-index: var(--sb-z-sheet); display: flex; align-items: center; justify-content: center; padding: max(16px, var(--sb-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: rgba(0, 0, 0, 0.45); }
-/* Two sheet widths: 480 px for a question or a form, and --sb-sheet-wide for a list, a log or Settings. */
-:root { --sb-sheet-wide: 960px; }
-.sheet { box-sizing: border-box; display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; overflow: hidden; border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: 8px; box-shadow: 0 8px 32px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.5)); background: var(--vscode-editor-background); color: var(--vscode-foreground); }
-.sheet-head { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 44px; padding: 0 8px 0 20px; border-bottom: 1px solid var(--vscode-panel-border); background: var(--vscode-sideBar-background); }
+.dialog-backdrop { position: fixed; inset: 0; z-index: var(--sb-z-dialog); display: flex; align-items: center; justify-content: center; padding: max(16px, var(--sb-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: rgba(0, 0, 0, 0.45); }
+/* Two dialog widths: 480 px for a question or a form, and --sb-dialog-wide for a list, a log or Settings. */
+:root { --sb-dialog-wide: 960px; }
+.dialog { box-sizing: border-box; display: flex; flex-direction: column; width: min(480px, 100%); max-height: 100%; overflow: hidden; border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: 8px; box-shadow: 0 8px 32px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.5)); background: var(--vscode-editor-background); color: var(--vscode-foreground); }
+.dialog-head { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 44px; padding: 0 8px 0 20px; border-bottom: 1px solid var(--vscode-panel-border); background: var(--vscode-sideBar-background); }
 /* A long title, such as Snooze's work item, takes two lines at most, so the body and the footer keep their room on a short screen. */
 /* The clamped box has no padding, where a third line would show, and is two lines high at most; its margin spaces it in the bar. */
-.sheet-title { flex: 1; min-width: 0; margin: 10px 0; padding: 0; font-size: 14px; font-weight: 600; line-height: 1.4; max-height: 2.8em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.sheet-titles { flex: 1; min-width: 0; margin: 8px 0; }
-.sheet-titles > .sheet-title { margin: 0; }
-.sheet-subtitle { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vscode-descriptionForeground); font-size: 12px; }
-.sheet-close { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--vscode-icon-foreground, var(--vscode-foreground)); cursor: pointer; }
-.sheet-close:hover { background: var(--vscode-toolbar-hoverBackground); }
-.sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 20px; }
-.sheet-body > :last-child { margin-bottom: 0; }
-.sheet-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; box-sizing: border-box; min-height: 52px; padding: 8px 20px; border-top: 1px solid var(--vscode-panel-border); background: var(--vscode-sideBar-background); }
-.sheet-detail { margin: 0 0 12px; color: var(--vscode-descriptionForeground); }
-.sheet-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0 0 16px; padding: 0; border: none; }
-.sheet-field legend, .sheet-label { padding: 0; margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--vscode-foreground); }
-.sheet-field > .sheet-label { margin-bottom: 0; }
-.sheet-card { overflow: hidden; border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: 6px; background: var(--vscode-editorWidget-background, transparent); }
-.sheet-card > * + * { border-top: 1px solid var(--vscode-panel-border); }
-.sheet-choice { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
-.sheet-card > .sheet-choice { min-height: 36px; padding: 0 12px; }
-.sheet-choice-label { flex: none; }
-.sheet-choice-detail { flex: 1; min-width: 0; text-align: right; color: var(--vscode-descriptionForeground); font-variant-numeric: tabular-nums; }
-.sheet-choice .snooze-date { margin-left: auto; }
-.sheet textarea, .sheet input[type="date"] { box-sizing: border-box; min-height: 28px; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); border-radius: 4px; padding: 4px 8px; }
-.sheet :is(textarea, input, select):focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
-/* A sheet's text boxes grow with their text (grow.tsx) up to their max-height, then scroll. */
-.sheet textarea { display: block; width: 100%; resize: none; overflow-y: auto; overscroll-behavior: contain; line-height: 1.4; }
-.sheet textarea.sheet-input { max-height: 40vh; }
-.sheet textarea.sheet-input.tall, .sheet textarea.sheet-text { max-height: 60vh; }
-.sheet textarea.snooze-comment, .sheet textarea.sheet-prompt { max-height: 30vh; }
-.sheet-text { font-family: var(--vscode-editor-font-family, monospace); }
-.sheet-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.sheet-button { min-height: 28px; padding: 0 14px; font: inherit; border: 1px solid var(--vscode-button-border, transparent); border-radius: 4px; cursor: pointer; }
-.sheet-button.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
-.sheet-button.primary:hover { background: var(--vscode-button-hoverBackground); }
-.sheet-button.secondary { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
-.sheet-button.secondary:hover { background: var(--vscode-button-secondaryHoverBackground, var(--vscode-toolbar-hoverBackground)); }
+.dialog-title { flex: 1; min-width: 0; margin: 10px 0; padding: 0; font-size: 14px; font-weight: 600; line-height: 1.4; max-height: 2.8em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.dialog-titles { flex: 1; min-width: 0; margin: 8px 0; }
+.dialog-titles > .dialog-title { margin: 0; }
+.dialog-subtitle { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--vscode-descriptionForeground); font-size: 12px; }
+.dialog-close { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--vscode-icon-foreground, var(--vscode-foreground)); cursor: pointer; }
+.dialog-close:hover { background: var(--vscode-toolbar-hoverBackground); }
+.dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 20px; }
+.dialog-body > :last-child { margin-bottom: 0; }
+.dialog-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; box-sizing: border-box; min-height: 52px; padding: 8px 20px; border-top: 1px solid var(--vscode-panel-border); background: var(--vscode-sideBar-background); }
+.dialog-detail { margin: 0 0 12px; color: var(--vscode-descriptionForeground); }
+.dialog-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0 0 16px; padding: 0; border: none; }
+.dialog-field legend, .dialog-label { padding: 0; margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--vscode-foreground); }
+.dialog-field > .dialog-label { margin-bottom: 0; }
+.dialog-card { overflow: hidden; border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: 6px; background: var(--vscode-editorWidget-background, transparent); }
+.dialog-card > * + * { border-top: 1px solid var(--vscode-panel-border); }
+.dialog-choice { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
+.dialog-card > .dialog-choice { min-height: 36px; padding: 0 12px; }
+.dialog-choice-label { flex: none; }
+.dialog-choice-detail { flex: 1; min-width: 0; text-align: right; color: var(--vscode-descriptionForeground); font-variant-numeric: tabular-nums; }
+.dialog-choice .snooze-date { margin-left: auto; }
+.dialog textarea, .dialog input[type="date"] { box-sizing: border-box; min-height: 28px; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); border-radius: 4px; padding: 4px 8px; }
+.dialog :is(textarea, input, select):focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+/* A dialog's text boxes grow with their text (grow.tsx) up to their max-height, then scroll. */
+.dialog textarea { display: block; width: 100%; resize: none; overflow-y: auto; overscroll-behavior: contain; line-height: 1.4; }
+.dialog textarea.dialog-input { max-height: 40vh; }
+.dialog textarea.dialog-input.tall, .dialog textarea.dialog-text { max-height: 60vh; }
+.dialog textarea.snooze-comment, .dialog textarea.dialog-prompt { max-height: 30vh; }
+.dialog-text { font-family: var(--vscode-editor-font-family, monospace); }
+.dialog-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.dialog-button { min-height: 28px; padding: 0 14px; font: inherit; border: 1px solid var(--vscode-button-border, transparent); border-radius: 4px; cursor: pointer; }
+.dialog-button.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+.dialog-button.primary:hover { background: var(--vscode-button-hoverBackground); }
+.dialog-button.secondary { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
+.dialog-button.secondary:hover { background: var(--vscode-button-secondaryHoverBackground, var(--vscode-toolbar-hoverBackground)); }
 /* A destructive confirm's action: Delete, Stop session, Stop a background session. */
-.sheet-button.primary.danger { background: var(--sb-danger); border-color: var(--sb-danger); color: var(--sb-danger-foreground); }
-.sheet-button.primary.danger:hover { background: var(--sb-danger-hover); border-color: var(--sb-danger-hover); }
-.sheet-button:disabled { opacity: 0.5; cursor: default; }
-/* On a phone a sheet spans the width at the bottom, clear of the top safe area, and its last part ends above the home indicator's inset. */
-:where(html.phone) .sheet-backdrop { align-items: flex-end; padding: var(--sb-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
-:where(html.phone) .sheet { width: 100%; border-bottom: none; border-radius: 12px 12px 0 0; }
-:where(html.phone) .sheet > .sheet-foot { padding-bottom: calc(8px + env(safe-area-inset-bottom)); min-height: calc(52px + env(safe-area-inset-bottom)); }
-:where(html.phone) .sheet > .sheet-body:last-child { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
-:where(html.phone) .sheet.hub-log-sheet { height: 100%; }
-@media (hover: none), (pointer: coarse) { .sheet-close { width: 44px; height: 44px; } .sheet-card > .sheet-choice { min-height: 44px; } .more-options-toggle { min-height: 44px; } }
-/* The log fills its sheet: its body lays out the log, whose text scrolls in its own box. */
-.sheet.hub-log-sheet { width: min(var(--sb-sheet-wide), 100%); height: min(800px, 100%); }
-.hub-log-sheet .sheet-body { display: flex; flex-direction: column; }
+.dialog-button.primary.danger { background: var(--sb-danger); border-color: var(--sb-danger); color: var(--sb-danger-foreground); }
+.dialog-button.primary.danger:hover { background: var(--sb-danger-hover); border-color: var(--sb-danger-hover); }
+.dialog-button:disabled { opacity: 0.5; cursor: default; }
+/* On a phone a dialog spans the width at the bottom, clear of the top safe area, and its last part ends above the home indicator's inset. */
+:where(html.phone) .dialog-backdrop { align-items: flex-end; padding: var(--sb-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+:where(html.phone) .dialog { width: 100%; border-bottom: none; border-radius: 12px 12px 0 0; }
+:where(html.phone) .dialog > .dialog-foot { padding-bottom: calc(8px + env(safe-area-inset-bottom)); min-height: calc(52px + env(safe-area-inset-bottom)); }
+:where(html.phone) .dialog > .dialog-body:last-child { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+:where(html.phone) .dialog.hub-log-dialog { height: 100%; }
+@media (hover: none), (pointer: coarse) { .dialog-close { width: 44px; height: 44px; } .dialog-card > .dialog-choice { min-height: 44px; } .more-options-toggle { min-height: 44px; } }
+/* The log fills its dialog: its body lays out the log, whose text scrolls in its own box. */
+.dialog.hub-log-dialog { width: min(var(--sb-dialog-wide), 100%); height: min(800px, 100%); }
+.hub-log-dialog .dialog-body { display: flex; flex-direction: column; }
 .hub-log { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 10px; }
-.hub-log > .sheet-detail, .hub-log-note { margin: 0; color: var(--vscode-descriptionForeground); }
+.hub-log > .dialog-detail, .hub-log-note { margin: 0; color: var(--vscode-descriptionForeground); }
 .hub-log-note { flex: 1 1 0; min-width: 0; }
 .hub-log-tools { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; flex: none; }
-.hub-log-tools .sheet-input { flex: 1 1 120px; min-width: 0; width: auto; min-height: 32px; max-height: none; }
+.hub-log-tools .dialog-input { flex: 1 1 120px; min-width: 0; width: auto; min-height: 32px; max-height: none; }
 .hub-log-tools label { display: inline-flex; gap: 4px; align-items: center; min-height: 32px; }
 .hub-log-live { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; flex: none; }
 .hub-log-failing { color: var(--vscode-editorWarning-foreground); }
@@ -1052,25 +1052,25 @@ button.actions:hover { background: var(--vscode-toolbar-hoverBackground); }
 .hub-log-tools .hub-log-area, .hub-log-tools .hub-log-source { flex: 0 1 160px; }
 .hub-log-errors { border: none; background: none; padding: 0; color: var(--vscode-errorForeground); text-decoration: underline; cursor: pointer; }
 .hub-log-earlier { padding-bottom: 8px; font-family: var(--vscode-font-family, sans-serif); white-space: normal; }
-@media (hover: none), (pointer: coarse) { .hub-log-tools .sheet-input, .hub-log-tools label, .hub-log .sheet-button, .hub-log-chip { min-height: 44px; } }
+@media (hover: none), (pointer: coarse) { .hub-log-tools .dialog-input, .hub-log-tools label, .hub-log .dialog-button, .hub-log-chip { min-height: 44px; } }
 @media (max-width: 600px) { .hub-log-tools.hub-log-levels { flex-wrap: nowrap; overflow-x: auto; } .hub-log-chip { flex: none; } .hub-log-tools .hub-log-area { flex: 0 0 140px; } .hub-log-errors { flex: none; } }
-.held-sheet { width: min(var(--sb-sheet-wide), 100%); }
+.held-dialog { width: min(var(--sb-dialog-wide), 100%); }
 /* Each background session, and the question before one stops, is one of Settings' cards. */
 .held-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 12px; }
 .held-row, .held-confirm { min-width: 0; padding: 12px 14px; border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: 6px; background: var(--vscode-editorWidget-background, transparent); }
-.held-confirm .sheet-title { margin: 0 0 8px; padding: 0; }
+.held-confirm .dialog-title { margin: 0 0 8px; padding: 0; }
 .held-confirm { margin-bottom: 12px; }
 .held-row dl { margin: 0 0 12px; }
 .held-row dl > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; margin: 4px 0; }
 .held-row dt { color: var(--vscode-descriptionForeground); }
 .held-row dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
-.held-row .sheet-buttons { flex-wrap: wrap; }
-a.sheet-button { display: inline-flex; align-items: center; text-decoration: none; }
+.held-row .dialog-buttons { flex-wrap: wrap; }
+a.dialog-button { display: inline-flex; align-items: center; text-decoration: none; }
 .extension-steps { padding-left: 20px; }
 .extension-steps li { margin-bottom: 4px; }
 @media (hover: none), (pointer: coarse) {
-  .header > button.row-main, button.actions, .sheet-button { min-height: 44px; min-width: 44px; }
-  .actions-menu .menu-row, .sheet-choice { min-height: 44px; height: auto; }
+  .header > button.row-main, button.actions, .dialog-button { min-height: 44px; min-width: 44px; }
+  .actions-menu .menu-row, .dialog-choice { min-height: 44px; height: auto; }
 }
 
 /* A prompt a Claude session waits on in its terminal (architecture.md § Web page): the screen's lines as the terminal draws them, then a button per option. */
@@ -1278,7 +1278,7 @@ ol.hist-timeline > :last-child::before { bottom: auto; height: 14px; }
 .hist-detail { margin-top: 3px; padding: 4px 8px; border-left: 2px solid color-mix(in srgb, var(--vscode-foreground) 25%, transparent); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--vscode-descriptionForeground); }
 .hist-lines { margin: 3px 0 0; padding-left: 16px; color: var(--vscode-descriptionForeground); }
 .hist-lines li { line-height: 18px; overflow-wrap: anywhere; }
-/* A state entry's headline opens the State reports sheet at it: a link in the timeline's text, its box the whole target. */
+/* A state entry's headline opens the State reports dialog at it: a link in the timeline's text, its box the whole target. */
 .history-view button.hist-report-link { margin: 0; padding: 0; border: none; background: none; font: inherit; line-height: inherit; text-align: left; overflow-wrap: anywhere; color: var(--vscode-textLink-foreground); cursor: pointer; }
 .history-view button.hist-report-link:hover { text-decoration: underline; color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground)); }
 .hist-entry.reconstructed .hist-dot { box-shadow: 0 0 0 2px color-mix(in srgb, var(--vscode-foreground) 15%, transparent); border: 1px dashed color-mix(in srgb, var(--vscode-foreground) 35%, transparent); }
@@ -1314,8 +1314,8 @@ ol.hist-timeline > :last-child::before { bottom: auto; height: 14px; }
 .hist-now-foot { padding: 10px 0 0 16px; }
 .hist-now-earlier { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 28px; padding: 0 10px; border: 1px solid var(--vscode-button-border, var(--vscode-widget-border, transparent)); border-radius: 4px; font: inherit; font-size: 12px; background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); cursor: pointer; }
 .hist-now-earlier:hover { background: var(--vscode-button-secondaryHoverBackground, var(--vscode-toolbar-hoverBackground)); }
-/* The State reports sheet: a fixed height, so paging between reports of different lengths moves none of its controls. */
-.hist-report-sheet { width: min(640px, 100%); height: min(640px, 100%); }
+/* The State reports dialog: a fixed height, so paging between reports of different lengths moves none of its controls. */
+.hist-report-dialog { width: min(640px, 100%); height: min(640px, 100%); }
 .hist-report-nav { display: flex; align-items: center; gap: 8px; }
 .hist-report-nav .hist-report-pick { flex: 1; min-width: 0; width: auto; }
 .hist-report-step { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 28px; height: 28px; padding: 0; border: 1px solid var(--vscode-dropdown-border, var(--vscode-widget-border, transparent)); border-radius: 4px; background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); cursor: pointer; }
@@ -1347,7 +1347,7 @@ ol.hist-timeline > :last-child::before { bottom: auto; height: 14px; }
   .hist-now-headline, .hist-now-body, .hist-now-foot { padding-left: 12px; }
   .hist-day { padding-left: calc(var(--hist-rail) + 13px); }
 }
-/* On a touch screen the filter, the icon buttons, Earlier reports and the State reports sheet's controls are 44 px targets. The chips, links,
+/* On a touch screen the filter, the icon buttons, Earlier reports and the State reports dialog's controls are 44 px targets. The chips, links,
    state headlines, group headings and runs are 32 px each way (operator decisions 2026-11-26 and 2026-11-27), so the timeline keeps its
    density: the box each shows is its whole target, and at least 4 px lies between two targets. */
 @media (hover: none), (pointer: coarse) {
@@ -1367,7 +1367,7 @@ ol.hist-timeline > :last-child::before { bottom: auto; height: 14px; }
 :where(html.phone) .question-card.qc { max-width: none; font-size: 14px; }
 
 /* The toast (toast.tsx): one message at a time near the page's bottom, above the composer and Update ready, clear of the first messages and the tabs, in
-   neutral colours, or in the warning colours for a refusal or failure; above every sheet and Settings, so a failure shows whatever is open.
+   neutral colours, or in the warning colours for a refusal or failure; above every dialog and Settings, so a failure shows whatever is open.
    Its icon, size, coloured left edge and shadow make it stand out on a wide desktop page; it fades in without moving, since the website frame's
    holes follow its box. */
 #toast { position: fixed; bottom: calc(max(var(--sb-composer-height, 0px), env(safe-area-inset-bottom)) + 12px + var(--sb-update-space, 0px)); left: 50%; z-index: var(--sb-z-toast); width: max-content; max-width: min(560px, calc(100vw - 24px)); transform: translateX(-50%); }

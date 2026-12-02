@@ -236,7 +236,7 @@ describe('the installable page', () => {
     expect(css).toMatch(/#root\.drawers:not\(\.listing\) > \.side \{[^}]*padding-top: var\(--sb-top\);/);
     // Only the band's own definition reads the inset; every top edge reads the band.
     expect(css.match(/env\(safe-area-inset-top\)/g)).toHaveLength(1);
-    expect(css).toMatch(/\.sheet-backdrop \{[^}]*padding: max\(16px, var\(--sb-top\)\)/);
+    expect(css).toMatch(/\.dialog-backdrop \{[^}]*padding: max\(16px, var\(--sb-top\)\)/);
     expect(css).toMatch(/\.settings-backdrop \{[^}]*padding: max\(24px, var\(--sb-top\)\)/);
     expect(css).toMatch(/\.settings-backdrop \{ padding: var\(--sb-top\) env\(safe-area-inset-right\) 0 env\(safe-area-inset-left\);/);
     // The bars are opaque in both schemes, so the band and the header they meet are one colour.

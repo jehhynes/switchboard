@@ -310,7 +310,7 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
   return (
     <div class="hub-log">
       <div class="hub-log-tools">
-        <select class="sheet-input hub-log-source" aria-label="Log" value={source} onChange={(event) => {
+        <select class="dialog-input hub-log-source" aria-label="Log" value={source} onChange={(event) => {
           wantEarlier.current = false;
           anchor.current = null;
           model.current = EMPTY;
@@ -323,13 +323,13 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
         }}>
           {LOG_SOURCES.map((one) => <option value={one.value}>{one.label}</option>)}
         </select>
-        <input class="sheet-input" type="search" aria-label="Filter log" placeholder="Filter log…" value={filter} onInput={(event) => setFilter(event.currentTarget.value)} />
+        <input class="dialog-input" type="search" aria-label="Filter log" placeholder="Filter log…" value={filter} onInput={(event) => setFilter(event.currentTarget.value)} />
         <label><input type="checkbox" checked={wrap} onChange={(event) => setWrap(event.currentTarget.checked)} /> Wrap</label>
-        <button type="button" class="sheet-button secondary" onClick={() => void copy()} disabled={shown.length === 0}>Copy shown lines</button>
+        <button type="button" class="dialog-button secondary" onClick={() => void copy()} disabled={shown.length === 0}>Copy shown lines</button>
       </div>
       <div class="hub-log-tools hub-log-levels" role="group" aria-label="Show lines">
         {LEVELS.map(({ level, label }) => <button type="button" class={`hub-log-chip level-${level}`} aria-pressed={levels.has(level)} onClick={() => toggle(level)}>{label}</button>)}
-        <select class="sheet-input hub-log-area" aria-label="Area" value={area} onChange={(event) => setArea(event.currentTarget.value)}>
+        <select class="dialog-input hub-log-area" aria-label="Area" value={area} onChange={(event) => setArea(event.currentTarget.value)}>
           <option value="">All areas</option>
           {areas.map((one) => <option value={one}>{one}</option>)}
         </select>
@@ -338,12 +338,12 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
       <div class="hub-log-live">
         <p class="hub-log-note" role="status">{live}{' · '}{matches}{further}{copied === '' ? '' : ` · ${copied}`}</p>
         {following
-          ? <button type="button" class="sheet-button secondary" onClick={() => setPaused(true)}>Pause</button>
-          : <button type="button" class="sheet-button secondary" onClick={toLatest}>{m.waiting > 0 ? 'Jump to latest' : 'Resume'}</button>}
+          ? <button type="button" class="dialog-button secondary" onClick={() => setPaused(true)}>Pause</button>
+          : <button type="button" class="dialog-button secondary" onClick={toLatest}>{m.waiting > 0 ? 'Jump to latest' : 'Resume'}</button>}
       </div>
-      {m.note === null ? null : <p class="sheet-detail">{m.note}</p>}
-      {m.earlierWithheld && m.atStart ? <p class="sheet-detail">Lines from before this build are not shown, since they can hold draft and spoken text.</p> : null}
-      {m.limited ? <p class="sheet-detail">Only the last 4 MiB is shown; earlier and very long lines are left out.</p> : null}
+      {m.note === null ? null : <p class="dialog-detail">{m.note}</p>}
+      {m.earlierWithheld && m.atStart ? <p class="dialog-detail">Lines from before this build are not shown, since they can hold draft and spoken text.</p> : null}
+      {m.limited ? <p class="dialog-detail">Only the last 4 MiB is shown; earlier and very long lines are left out.</p> : null}
       <div class={`hub-log-output${wrap ? ' wrap' : ''}`} ref={output} tabIndex={0} role="log" aria-label="Switchboard log text" onScroll={(event) => {
         const node = event.currentTarget;
         const atEnd = node.scrollHeight - node.scrollTop - node.clientHeight < 24;
@@ -356,8 +356,8 @@ export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
         {canLoadEarlier || (m.latest.length >= LOG_MAX_LINES && !m.atStart)
           ? <div class="hub-log-earlier">
             {m.latest.length >= LOG_MAX_LINES
-              ? <span class="sheet-detail">Showing the newest {LOG_MAX_LINES.toLocaleString()} lines.</span>
-              : <button type="button" class="sheet-button secondary" disabled={busy && wantEarlier.current} onClick={() => {
+              ? <span class="dialog-detail">Showing the newest {LOG_MAX_LINES.toLocaleString()} lines.</span>
+              : <button type="button" class="dialog-button secondary" disabled={busy && wantEarlier.current} onClick={() => {
                 wantEarlier.current = true;
                 kick.current();
               }}>Load earlier lines</button>}
