@@ -47,66 +47,66 @@
     "fade/light-phone-opened-list.png": "0356fc166e1a47068a2d5e39c30b87b5",
     "fade/light-phone-opened.png": "56353affb85790bdfcefd82715e73a98",
     "fade/light-phone-reply.png": "1567f1e960e3d8a64649b64d9964d08a",
-    "history-ended/dark-desktop-landscape-history-top.png": "f78ab41a4ba6faace418c631d31e64be",
-    "history-ended/dark-desktop-landscape-history.png": "f78ab41a4ba6faace418c631d31e64be",
-    "history-ended/dark-ipad-landscape-history-top.png": "46a0cfcdee6efa1bdc3457fce05c0499",
-    "history-ended/dark-ipad-landscape-history.png": "46a0cfcdee6efa1bdc3457fce05c0499",
+    "history-ended/dark-desktop-landscape-history-top.png": "c366335b22837db79d643450b48b7a13",
+    "history-ended/dark-desktop-landscape-history.png": "c366335b22837db79d643450b48b7a13",
+    "history-ended/dark-ipad-landscape-history-top.png": "d34b9970b47dbc3abbf3516451579a20",
+    "history-ended/dark-ipad-landscape-history.png": "d34b9970b47dbc3abbf3516451579a20",
     "history-ended/dark-iphone-landscape-history-top.png": "dbb3838891548d80a698526de704aa33",
     "history-ended/dark-iphone-landscape-history.png": "dbb3838891548d80a698526de704aa33",
     "history-ended/dark-iphone-portrait-history-top.png": "0d09db6082820ba0cf6f2532d24eeb7c",
     "history-ended/dark-iphone-portrait-history.png": "0d09db6082820ba0cf6f2532d24eeb7c",
-    "history-ended/light-desktop-landscape-history-top.png": "737a8d87f7237cd0fafadb2103e37a2a",
-    "history-ended/light-desktop-landscape-history.png": "737a8d87f7237cd0fafadb2103e37a2a",
-    "history-ended/light-ipad-landscape-history-top.png": "6a81a49d96e1e00feb58f50ef6210b3e",
-    "history-ended/light-ipad-landscape-history.png": "6a81a49d96e1e00feb58f50ef6210b3e",
+    "history-ended/light-desktop-landscape-history-top.png": "7ce2b3be100bd41637ecc31a8e7a1d9b",
+    "history-ended/light-desktop-landscape-history.png": "7ce2b3be100bd41637ecc31a8e7a1d9b",
+    "history-ended/light-ipad-landscape-history-top.png": "c04a87b6259f8bc206a9a7f9ae107927",
+    "history-ended/light-ipad-landscape-history.png": "c04a87b6259f8bc206a9a7f9ae107927",
     "history-ended/light-iphone-landscape-history-top.png": "772691a6af66a4ef4801e809a2e3215d",
     "history-ended/light-iphone-landscape-history.png": "772691a6af66a4ef4801e809a2e3215d",
     "history-ended/light-iphone-portrait-history-top.png": "44a3ebd9b4929babb49921bc8269d060",
     "history-ended/light-iphone-portrait-history.png": "44a3ebd9b4929babb49921bc8269d060",
-    "history-filter/dark-desktop-landscape-history-top.png": "594b123aa618d32518238fdc32f19ebe",
-    "history-filter/dark-desktop-landscape-history.png": "594b123aa618d32518238fdc32f19ebe",
-    "history-filter/dark-ipad-landscape-history-top.png": "585c8833b3c671cd5f17a2e66fed6daf",
-    "history-filter/dark-ipad-landscape-history.png": "585c8833b3c671cd5f17a2e66fed6daf",
+    "history-filter/dark-desktop-landscape-history-top.png": "e1ef1120312371f3a2efbf6d5a9cf572",
+    "history-filter/dark-desktop-landscape-history.png": "e1ef1120312371f3a2efbf6d5a9cf572",
+    "history-filter/dark-ipad-landscape-history-top.png": "50859599f7749c918a43d678f132295e",
+    "history-filter/dark-ipad-landscape-history.png": "50859599f7749c918a43d678f132295e",
     "history-filter/dark-iphone-landscape-history-top.png": "ea46f7dc157119606a9aac28616c5559",
     "history-filter/dark-iphone-landscape-history.png": "ea46f7dc157119606a9aac28616c5559",
     "history-filter/dark-iphone-portrait-history-top.png": "7404c8b492d06e162c86ab097c321633",
     "history-filter/dark-iphone-portrait-history.png": "7404c8b492d06e162c86ab097c321633",
-    "history-filter/light-desktop-landscape-history-top.png": "632bb2df185853ecd088d8604ca7363b",
-    "history-filter/light-desktop-landscape-history.png": "632bb2df185853ecd088d8604ca7363b",
-    "history-filter/light-ipad-landscape-history-top.png": "a6fe82a1c9f05bc3eeccacacb8a264f0",
-    "history-filter/light-ipad-landscape-history.png": "a6fe82a1c9f05bc3eeccacacb8a264f0",
+    "history-filter/light-desktop-landscape-history-top.png": "aa7b319f4dde7e4eb8f7d2d2b793f381",
+    "history-filter/light-desktop-landscape-history.png": "aa7b319f4dde7e4eb8f7d2d2b793f381",
+    "history-filter/light-ipad-landscape-history-top.png": "57880e767bfee33362b608cba6f7ea8a",
+    "history-filter/light-ipad-landscape-history.png": "57880e767bfee33362b608cba6f7ea8a",
     "history-filter/light-iphone-landscape-history-top.png": "f238c8320c8de5c870da96c1b002fbcb",
     "history-filter/light-iphone-landscape-history.png": "f238c8320c8de5c870da96c1b002fbcb",
     "history-filter/light-iphone-portrait-history-top.png": "7f2ef2a96e7e722d008b4d7c9f8f6e09",
     "history-filter/light-iphone-portrait-history.png": "7f2ef2a96e7e722d008b4d7c9f8f6e09",
-    "history-turn/dark-desktop-landscape-history-top.png": "7c09931b538f439acd3b33c60cbbbb5e",
-    "history-turn/dark-desktop-landscape-history.png": "7c09931b538f439acd3b33c60cbbbb5e",
-    "history-turn/dark-ipad-landscape-history-top.png": "b39d4036129532a687d2404b0ef46203",
-    "history-turn/dark-ipad-landscape-history.png": "b39d4036129532a687d2404b0ef46203",
+    "history-turn/dark-desktop-landscape-history-top.png": "5a796d18be0ff87258b43e55a43a846f",
+    "history-turn/dark-desktop-landscape-history.png": "5a796d18be0ff87258b43e55a43a846f",
+    "history-turn/dark-ipad-landscape-history-top.png": "cfb15e0aa5a8756ddff48616bd2ebf60",
+    "history-turn/dark-ipad-landscape-history.png": "cfb15e0aa5a8756ddff48616bd2ebf60",
     "history-turn/dark-iphone-landscape-history-top.png": "dbb3838891548d80a698526de704aa33",
     "history-turn/dark-iphone-landscape-history.png": "dbb3838891548d80a698526de704aa33",
     "history-turn/dark-iphone-portrait-history-top.png": "0b88e6bbc21270c33fb92248c42f9f85",
     "history-turn/dark-iphone-portrait-history.png": "0b88e6bbc21270c33fb92248c42f9f85",
-    "history-turn/light-desktop-landscape-history-top.png": "b53959d3302bfd5ca81d151023499b92",
-    "history-turn/light-desktop-landscape-history.png": "b53959d3302bfd5ca81d151023499b92",
-    "history-turn/light-ipad-landscape-history-top.png": "9a4769bc1082423fc09f7f2213db3e92",
-    "history-turn/light-ipad-landscape-history.png": "9a4769bc1082423fc09f7f2213db3e92",
+    "history-turn/light-desktop-landscape-history-top.png": "419ecf9d40bdbf116d1462ec456832ba",
+    "history-turn/light-desktop-landscape-history.png": "419ecf9d40bdbf116d1462ec456832ba",
+    "history-turn/light-ipad-landscape-history-top.png": "2db8de880f563f4f1cd885122b50a681",
+    "history-turn/light-ipad-landscape-history.png": "2db8de880f563f4f1cd885122b50a681",
     "history-turn/light-iphone-landscape-history-top.png": "772691a6af66a4ef4801e809a2e3215d",
     "history-turn/light-iphone-landscape-history.png": "772691a6af66a4ef4801e809a2e3215d",
     "history-turn/light-iphone-portrait-history-top.png": "3bc5da706267b64892303f09a5d187f5",
     "history-turn/light-iphone-portrait-history.png": "3bc5da706267b64892303f09a5d187f5",
-    "history-waiting/dark-desktop-landscape-history-top.png": "f4d1122cc9753d151790b9f99de1f6df",
-    "history-waiting/dark-desktop-landscape-history.png": "f4d1122cc9753d151790b9f99de1f6df",
-    "history-waiting/dark-ipad-landscape-history-top.png": "d3eceede9a61c23369383c42323c8c07",
-    "history-waiting/dark-ipad-landscape-history.png": "d3eceede9a61c23369383c42323c8c07",
+    "history-waiting/dark-desktop-landscape-history-top.png": "8ed3df31c11e8a28ec664f8387e9345e",
+    "history-waiting/dark-desktop-landscape-history.png": "8ed3df31c11e8a28ec664f8387e9345e",
+    "history-waiting/dark-ipad-landscape-history-top.png": "e4899be41c9198d04882cbc3757c4d4f",
+    "history-waiting/dark-ipad-landscape-history.png": "e4899be41c9198d04882cbc3757c4d4f",
     "history-waiting/dark-iphone-landscape-history-top.png": "093c0a2cddc5a12580817f2396169511",
     "history-waiting/dark-iphone-landscape-history.png": "093c0a2cddc5a12580817f2396169511",
     "history-waiting/dark-iphone-portrait-history-top.png": "5ba7e55a3850faa72d43328546c5ab76",
     "history-waiting/dark-iphone-portrait-history.png": "5ba7e55a3850faa72d43328546c5ab76",
-    "history-waiting/light-desktop-landscape-history-top.png": "f610cdec04f452206a276cff221095c2",
-    "history-waiting/light-desktop-landscape-history.png": "f610cdec04f452206a276cff221095c2",
-    "history-waiting/light-ipad-landscape-history-top.png": "227d16975ef078a88b1737df0d4bd7f6",
-    "history-waiting/light-ipad-landscape-history.png": "227d16975ef078a88b1737df0d4bd7f6",
+    "history-waiting/light-desktop-landscape-history-top.png": "0b02443a452d141a38285dd4aff34ab4",
+    "history-waiting/light-desktop-landscape-history.png": "0b02443a452d141a38285dd4aff34ab4",
+    "history-waiting/light-ipad-landscape-history-top.png": "a23b1347765055e771fa25d19e7f0ae4",
+    "history-waiting/light-ipad-landscape-history.png": "a23b1347765055e771fa25d19e7f0ae4",
     "history-waiting/light-iphone-landscape-history-top.png": "c9ae89d2a6149b981fcd4a2aab08a6f0",
     "history-waiting/light-iphone-landscape-history.png": "c9ae89d2a6149b981fcd4a2aab08a6f0",
     "history-waiting/light-iphone-portrait-history-top.png": "877aca30475b99c62a49385ed7acaf4a",
@@ -206,14 +206,14 @@
     "shell/dark-desktop-landscape-history-closed.png": "86512de43ad67499fbd2a4188b92f3ef",
     "shell/dark-desktop-landscape-history-filters-top.png": "74d40e7bdc51b7f6e5ea519118f9b2b3",
     "shell/dark-desktop-landscape-history-filters.png": "74d40e7bdc51b7f6e5ea519118f9b2b3",
-    "shell/dark-desktop-landscape-history-state-back-top.png": "46b3a6fb7110ccdc428726626f83275b",
-    "shell/dark-desktop-landscape-history-state-back.png": "46b3a6fb7110ccdc428726626f83275b",
-    "shell/dark-desktop-landscape-history-state-entry-top.png": "6314d797cb2a8616ebc8ac3b7c2a08e3",
-    "shell/dark-desktop-landscape-history-state-entry.png": "6314d797cb2a8616ebc8ac3b7c2a08e3",
-    "shell/dark-desktop-landscape-history-state-top.png": "3bf52e282b8c9014964374c23a008eae",
-    "shell/dark-desktop-landscape-history-state.png": "3bf52e282b8c9014964374c23a008eae",
-    "shell/dark-desktop-landscape-history-top.png": "797224ec753d794762de14120f56c0f3",
-    "shell/dark-desktop-landscape-history.png": "797224ec753d794762de14120f56c0f3",
+    "shell/dark-desktop-landscape-history-state-back-top.png": "f4d34f3c113e62227a3a0c9e10d05a19",
+    "shell/dark-desktop-landscape-history-state-back.png": "f4d34f3c113e62227a3a0c9e10d05a19",
+    "shell/dark-desktop-landscape-history-state-entry-top.png": "ae5ad426ec222cbf61de8618897dc579",
+    "shell/dark-desktop-landscape-history-state-entry.png": "ae5ad426ec222cbf61de8618897dc579",
+    "shell/dark-desktop-landscape-history-state-top.png": "f7217ce55509d060060ddf40778086ad",
+    "shell/dark-desktop-landscape-history-state.png": "f7217ce55509d060060ddf40778086ad",
+    "shell/dark-desktop-landscape-history-top.png": "eaa8318319f333a731a7f93a6db56e96",
+    "shell/dark-desktop-landscape-history.png": "eaa8318319f333a731a7f93a6db56e96",
     "shell/dark-desktop-landscape-holder.png": "edf35fd54167d58777496cc09bcda05a",
     "shell/dark-desktop-landscape-limited.png": "43f00e261c1aa0298a1590ccd580b663",
     "shell/dark-desktop-landscape-links.png": "4e53525d0ad12f626e655063539a685c",
@@ -290,14 +290,14 @@
     "shell/dark-ipad-landscape-history-closed.png": "c742abcb173265490d741f62a5ef467c",
     "shell/dark-ipad-landscape-history-filters-top.png": "f00c7cfc9497e5f6f22c782338f6d0e4",
     "shell/dark-ipad-landscape-history-filters.png": "f00c7cfc9497e5f6f22c782338f6d0e4",
-    "shell/dark-ipad-landscape-history-state-back-top.png": "0628960a7aa92c732579515e7caac430",
-    "shell/dark-ipad-landscape-history-state-back.png": "0628960a7aa92c732579515e7caac430",
-    "shell/dark-ipad-landscape-history-state-entry-top.png": "3cbb4918f41cbf45626aca3ffd12a765",
-    "shell/dark-ipad-landscape-history-state-entry.png": "3cbb4918f41cbf45626aca3ffd12a765",
-    "shell/dark-ipad-landscape-history-state-top.png": "f5e9b26178272c2b9e9a33b92b0ba733",
-    "shell/dark-ipad-landscape-history-state.png": "f5e9b26178272c2b9e9a33b92b0ba733",
-    "shell/dark-ipad-landscape-history-top.png": "145b99909e39120ab7277501dd4b115f",
-    "shell/dark-ipad-landscape-history.png": "145b99909e39120ab7277501dd4b115f",
+    "shell/dark-ipad-landscape-history-state-back-top.png": "e7f7708f3c091cba72eb09215173df02",
+    "shell/dark-ipad-landscape-history-state-back.png": "e7f7708f3c091cba72eb09215173df02",
+    "shell/dark-ipad-landscape-history-state-entry-top.png": "4d5d4863fc0caa44c3d4874fc75efbec",
+    "shell/dark-ipad-landscape-history-state-entry.png": "4d5d4863fc0caa44c3d4874fc75efbec",
+    "shell/dark-ipad-landscape-history-state-top.png": "60895379ec4ae659ffcea71a899af56e",
+    "shell/dark-ipad-landscape-history-state.png": "60895379ec4ae659ffcea71a899af56e",
+    "shell/dark-ipad-landscape-history-top.png": "760d40b1450f3bd1401d7f2a29525531",
+    "shell/dark-ipad-landscape-history.png": "760d40b1450f3bd1401d7f2a29525531",
     "shell/dark-ipad-landscape-holder.png": "585cf0a977dfb3905e417e2e91224dee",
     "shell/dark-ipad-landscape-limited.png": "4e0338364877022801df84752204b8ee",
     "shell/dark-ipad-landscape-list-top.png": "8595ad0df8ae0bbf135e2f715ab46214",
@@ -386,12 +386,12 @@
     "shell/dark-iphone-landscape-history-closed.png": "8007c00ea6052b874045f33dca39f01c",
     "shell/dark-iphone-landscape-history-filters-top.png": "4ba0a85762e2ca9f05eb46dd319a6921",
     "shell/dark-iphone-landscape-history-filters.png": "4ba0a85762e2ca9f05eb46dd319a6921",
-    "shell/dark-iphone-landscape-history-state-back-top.png": "c36c03437513fe9b64192e310b15c0f0",
-    "shell/dark-iphone-landscape-history-state-back.png": "c36c03437513fe9b64192e310b15c0f0",
-    "shell/dark-iphone-landscape-history-state-entry-top.png": "695ed868d9b5f33ae026315fe5047bb9",
-    "shell/dark-iphone-landscape-history-state-entry.png": "695ed868d9b5f33ae026315fe5047bb9",
-    "shell/dark-iphone-landscape-history-state-top.png": "488eb969190feafe7d760e8bee67cebe",
-    "shell/dark-iphone-landscape-history-state.png": "488eb969190feafe7d760e8bee67cebe",
+    "shell/dark-iphone-landscape-history-state-back-top.png": "8bc6464e92af426f541fd29e4343d9b5",
+    "shell/dark-iphone-landscape-history-state-back.png": "8bc6464e92af426f541fd29e4343d9b5",
+    "shell/dark-iphone-landscape-history-state-entry-top.png": "fe0cb264c0c2ed54025846580b55aaec",
+    "shell/dark-iphone-landscape-history-state-entry.png": "fe0cb264c0c2ed54025846580b55aaec",
+    "shell/dark-iphone-landscape-history-state-top.png": "84810b145a1ca71325fe3a0e4c6bc1f2",
+    "shell/dark-iphone-landscape-history-state.png": "84810b145a1ca71325fe3a0e4c6bc1f2",
     "shell/dark-iphone-landscape-history-top.png": "dbb3838891548d80a698526de704aa33",
     "shell/dark-iphone-landscape-history.png": "dbb3838891548d80a698526de704aa33",
     "shell/dark-iphone-landscape-holder.png": "e1199c46974771184096a6672f7f45ec",
@@ -484,12 +484,12 @@
     "shell/dark-iphone-portrait-history-closed.png": "36b17686b0cf66d329f494acbb0439c9",
     "shell/dark-iphone-portrait-history-filters-top.png": "1cf8409959685fc81f0b3f59744f2f35",
     "shell/dark-iphone-portrait-history-filters.png": "1cf8409959685fc81f0b3f59744f2f35",
-    "shell/dark-iphone-portrait-history-state-back-top.png": "436266b7b403a4ed043e9516e1170427",
-    "shell/dark-iphone-portrait-history-state-back.png": "436266b7b403a4ed043e9516e1170427",
-    "shell/dark-iphone-portrait-history-state-entry-top.png": "a72c4973846dcb02ecec82d84980a534",
-    "shell/dark-iphone-portrait-history-state-entry.png": "a72c4973846dcb02ecec82d84980a534",
-    "shell/dark-iphone-portrait-history-state-top.png": "739302509e35a509c8a384f5a0fe22bc",
-    "shell/dark-iphone-portrait-history-state.png": "739302509e35a509c8a384f5a0fe22bc",
+    "shell/dark-iphone-portrait-history-state-back-top.png": "b28015dc02203fb0804285cb4b85fdde",
+    "shell/dark-iphone-portrait-history-state-back.png": "b28015dc02203fb0804285cb4b85fdde",
+    "shell/dark-iphone-portrait-history-state-entry-top.png": "aa2d632d0a3a48e15caae9ed56583a55",
+    "shell/dark-iphone-portrait-history-state-entry.png": "aa2d632d0a3a48e15caae9ed56583a55",
+    "shell/dark-iphone-portrait-history-state-top.png": "427dd35f23f30ad0377acc85122e4543",
+    "shell/dark-iphone-portrait-history-state.png": "427dd35f23f30ad0377acc85122e4543",
     "shell/dark-iphone-portrait-history-top.png": "4a0f8a3fced53d4e7733aa1aceaa5321",
     "shell/dark-iphone-portrait-history.png": "4a0f8a3fced53d4e7733aa1aceaa5321",
     "shell/dark-iphone-portrait-holder.png": "2811508e926ca3d92e451f00456bebf3",
@@ -579,14 +579,14 @@
     "shell/light-desktop-landscape-history-closed.png": "620a7fd4b29d33d2799806733b886515",
     "shell/light-desktop-landscape-history-filters-top.png": "b29501f8416d7f5fa66a07ede139597b",
     "shell/light-desktop-landscape-history-filters.png": "b29501f8416d7f5fa66a07ede139597b",
-    "shell/light-desktop-landscape-history-state-back-top.png": "fe1119eab616dd568efadc611e8ae7d0",
-    "shell/light-desktop-landscape-history-state-back.png": "fe1119eab616dd568efadc611e8ae7d0",
-    "shell/light-desktop-landscape-history-state-entry-top.png": "33d845d0431fc40d3fb3c30a6fb72d29",
-    "shell/light-desktop-landscape-history-state-entry.png": "33d845d0431fc40d3fb3c30a6fb72d29",
-    "shell/light-desktop-landscape-history-state-top.png": "3fc0d085ece92d4bd7eb59cceb5d7d50",
-    "shell/light-desktop-landscape-history-state.png": "3fc0d085ece92d4bd7eb59cceb5d7d50",
-    "shell/light-desktop-landscape-history-top.png": "1003957ef8b477b44942de534baecec2",
-    "shell/light-desktop-landscape-history.png": "1003957ef8b477b44942de534baecec2",
+    "shell/light-desktop-landscape-history-state-back-top.png": "d34ca3c4992e55fcdeec74ea9a036f49",
+    "shell/light-desktop-landscape-history-state-back.png": "d34ca3c4992e55fcdeec74ea9a036f49",
+    "shell/light-desktop-landscape-history-state-entry-top.png": "e2e708dacde29aff3f872e7bd4b1cb35",
+    "shell/light-desktop-landscape-history-state-entry.png": "e2e708dacde29aff3f872e7bd4b1cb35",
+    "shell/light-desktop-landscape-history-state-top.png": "789ac5999191e15952b49cb00bf5d117",
+    "shell/light-desktop-landscape-history-state.png": "789ac5999191e15952b49cb00bf5d117",
+    "shell/light-desktop-landscape-history-top.png": "184d7c5d9a0c49be35f0fbbae51ceda1",
+    "shell/light-desktop-landscape-history.png": "184d7c5d9a0c49be35f0fbbae51ceda1",
     "shell/light-desktop-landscape-holder.png": "cfe48e712926594b2a059a5c94f7f397",
     "shell/light-desktop-landscape-limited.png": "421992c65181b74e6704eee0a7736582",
     "shell/light-desktop-landscape-links.png": "b7602402810b0682ec08de640b1bfdf7",
@@ -663,14 +663,14 @@
     "shell/light-ipad-landscape-history-closed.png": "17be9bb721d18b1907f2846c29e898f2",
     "shell/light-ipad-landscape-history-filters-top.png": "07be972d551f80fc66af885ae00318df",
     "shell/light-ipad-landscape-history-filters.png": "07be972d551f80fc66af885ae00318df",
-    "shell/light-ipad-landscape-history-state-back-top.png": "5805da0dda277f0aa8ec3bfccd2dcab3",
-    "shell/light-ipad-landscape-history-state-back.png": "5805da0dda277f0aa8ec3bfccd2dcab3",
-    "shell/light-ipad-landscape-history-state-entry-top.png": "3d411ad975f28ee3081c311958f5519f",
-    "shell/light-ipad-landscape-history-state-entry.png": "3d411ad975f28ee3081c311958f5519f",
-    "shell/light-ipad-landscape-history-state-top.png": "083aa50601b1332293659c3d44c69e20",
-    "shell/light-ipad-landscape-history-state.png": "083aa50601b1332293659c3d44c69e20",
-    "shell/light-ipad-landscape-history-top.png": "9795042814b40958bd86bdd00e623b6d",
-    "shell/light-ipad-landscape-history.png": "9795042814b40958bd86bdd00e623b6d",
+    "shell/light-ipad-landscape-history-state-back-top.png": "3762f380086bbec6866318d122c6bc3e",
+    "shell/light-ipad-landscape-history-state-back.png": "3762f380086bbec6866318d122c6bc3e",
+    "shell/light-ipad-landscape-history-state-entry-top.png": "9002426d663b83d61c6b3a79d9dc90d3",
+    "shell/light-ipad-landscape-history-state-entry.png": "9002426d663b83d61c6b3a79d9dc90d3",
+    "shell/light-ipad-landscape-history-state-top.png": "df262120411e6fc0ebcec4d6f7d0164c",
+    "shell/light-ipad-landscape-history-state.png": "df262120411e6fc0ebcec4d6f7d0164c",
+    "shell/light-ipad-landscape-history-top.png": "ad9e10915ad7998d5c00c642094dcd59",
+    "shell/light-ipad-landscape-history.png": "ad9e10915ad7998d5c00c642094dcd59",
     "shell/light-ipad-landscape-holder.png": "feca94744854c3c6ef336942fc5b368b",
     "shell/light-ipad-landscape-limited.png": "e6538f9090c720d85665f969b2f0bbce",
     "shell/light-ipad-landscape-list-top.png": "cf7f085adff1199c76ee51f1ae955820",
@@ -759,12 +759,12 @@
     "shell/light-iphone-landscape-history-closed.png": "99d90573ce9dd9118236f08d64297ada",
     "shell/light-iphone-landscape-history-filters-top.png": "43cb3e279251efd056445b419b21f190",
     "shell/light-iphone-landscape-history-filters.png": "43cb3e279251efd056445b419b21f190",
-    "shell/light-iphone-landscape-history-state-back-top.png": "a8de92c199469148e5b1fba8cd5342d0",
-    "shell/light-iphone-landscape-history-state-back.png": "a8de92c199469148e5b1fba8cd5342d0",
-    "shell/light-iphone-landscape-history-state-entry-top.png": "19af7124b668b4ae759d713a7f98b20e",
-    "shell/light-iphone-landscape-history-state-entry.png": "19af7124b668b4ae759d713a7f98b20e",
-    "shell/light-iphone-landscape-history-state-top.png": "392cb081987ab2eb98fe7d535c2d0a24",
-    "shell/light-iphone-landscape-history-state.png": "392cb081987ab2eb98fe7d535c2d0a24",
+    "shell/light-iphone-landscape-history-state-back-top.png": "ce9c283b6ec1a75a9eab10291dfd8e48",
+    "shell/light-iphone-landscape-history-state-back.png": "ce9c283b6ec1a75a9eab10291dfd8e48",
+    "shell/light-iphone-landscape-history-state-entry-top.png": "2ce5c3ee9298504246583a24af1eb170",
+    "shell/light-iphone-landscape-history-state-entry.png": "2ce5c3ee9298504246583a24af1eb170",
+    "shell/light-iphone-landscape-history-state-top.png": "e0393073d8a172e6fa0728d810674f8d",
+    "shell/light-iphone-landscape-history-state.png": "e0393073d8a172e6fa0728d810674f8d",
     "shell/light-iphone-landscape-history-top.png": "772691a6af66a4ef4801e809a2e3215d",
     "shell/light-iphone-landscape-history.png": "772691a6af66a4ef4801e809a2e3215d",
     "shell/light-iphone-landscape-holder.png": "9e9a8d5944e6bd2c12aeb95a6f230b0d",
@@ -857,12 +857,12 @@
     "shell/light-iphone-portrait-history-closed.png": "ccd74059aed4fd74478e1f2f12d2fd59",
     "shell/light-iphone-portrait-history-filters-top.png": "46569f71a61e73e031aa2887ae906de6",
     "shell/light-iphone-portrait-history-filters.png": "46569f71a61e73e031aa2887ae906de6",
-    "shell/light-iphone-portrait-history-state-back-top.png": "fa1ce33d4c6704af4f2b53dd1e523012",
-    "shell/light-iphone-portrait-history-state-back.png": "fa1ce33d4c6704af4f2b53dd1e523012",
-    "shell/light-iphone-portrait-history-state-entry-top.png": "6c656097de16db829d652db397a88ccd",
-    "shell/light-iphone-portrait-history-state-entry.png": "6c656097de16db829d652db397a88ccd",
-    "shell/light-iphone-portrait-history-state-top.png": "4438a9201399b87ab07e85f4af2e47da",
-    "shell/light-iphone-portrait-history-state.png": "4438a9201399b87ab07e85f4af2e47da",
+    "shell/light-iphone-portrait-history-state-back-top.png": "ef352fdf8558a9b534e3f2d8bed95ac1",
+    "shell/light-iphone-portrait-history-state-back.png": "ef352fdf8558a9b534e3f2d8bed95ac1",
+    "shell/light-iphone-portrait-history-state-entry-top.png": "44f59dacb0798754afa9283a5a11c57b",
+    "shell/light-iphone-portrait-history-state-entry.png": "44f59dacb0798754afa9283a5a11c57b",
+    "shell/light-iphone-portrait-history-state-top.png": "5eacfc9bf6c00d3fbe85111fb66f9cee",
+    "shell/light-iphone-portrait-history-state.png": "5eacfc9bf6c00d3fbe85111fb66f9cee",
     "shell/light-iphone-portrait-history-top.png": "cebca526ef2d7bfdd26710a2296f91b6",
     "shell/light-iphone-portrait-history.png": "cebca526ef2d7bfdd26710a2296f91b6",
     "shell/light-iphone-portrait-holder.png": "2b1f6707113f00e536bf085c1b183f11",
@@ -3780,6 +3780,534 @@
       "shot": "shell/light-iphone-portrait-row-menu.png",
       "reason": "O7: the layout fixture's hosted row (Hosted, host a-very-long-host-name.example.com) is now an ordinary row (Session, playbook a-very-long-session-name.example.com) since hosted conversations are removed; the only change in each shot is that row",
       "commit": "d455937e",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-ended/dark-desktop-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-ended/dark-desktop-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-ended/dark-ipad-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-ended/dark-ipad-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-ended/light-desktop-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-ended/light-desktop-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-ended/light-ipad-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-ended/light-ipad-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-filter/dark-desktop-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-filter/dark-desktop-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-filter/dark-ipad-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-filter/dark-ipad-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-filter/light-desktop-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-filter/light-desktop-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-filter/light-ipad-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-filter/light-ipad-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-turn/dark-desktop-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-turn/dark-desktop-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-turn/dark-ipad-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-turn/dark-ipad-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-turn/light-desktop-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-turn/light-desktop-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-turn/light-ipad-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-turn/light-ipad-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-waiting/dark-desktop-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-waiting/dark-desktop-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-waiting/dark-ipad-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-waiting/dark-ipad-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-waiting/light-desktop-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-waiting/light-desktop-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-waiting/light-ipad-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "history-waiting/light-ipad-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-history-state-back-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-history-state-back.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-history-state-entry-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-history-state-entry.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-history-state-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-history-state.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-history-state-back-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-history-state-back.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-history-state-entry-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-history-state-entry.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-history-state-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-history-state.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-history-state-back-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-history-state-back.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-history-state-entry-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-history-state-entry.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-history-state-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-history-state.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-history-state-back-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-history-state-back.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-history-state-entry-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-history-state-entry.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-history-state-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-history-state.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-history-state-back-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-history-state-back.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-history-state-entry-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-history-state-entry.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-history-state-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-history-state.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-history-state-back-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-history-state-back.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-history-state-entry-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-history-state-entry.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-history-state-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-history-state.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-history-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-history.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-history-state-back-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-history-state-back.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-history-state-entry-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-history-state-entry.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-history-state-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-history-state.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-history-state-back-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-history-state-back.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-history-state-entry-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-history-state-entry.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-history-state-top.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-history-state.png",
+      "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
+      "commit": "664f646a",
       "date": "2026-12-02"
     }
   ]
