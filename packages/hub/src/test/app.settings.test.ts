@@ -248,7 +248,7 @@ describe('createHubApp', () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();
     const playbook = { description: 'Build it', reports: ['done'], template: 'Build {{ticket.title}}.' };
-    const read = async () => (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string | null; value: unknown }; permissionModes: string[]; sourceKinds: string[]; inUse: Record<string, number> };
+    const read = async () => (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string | null; value: unknown }; sourceKinds: string[]; inUse: Record<string, number> };
     const file = () => JSON.parse(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8'));
 
     const first = await read();
@@ -257,7 +257,6 @@ describe('createHubApp', () => {
     expect('playbooks' in first).toBe(false);
     expect(first.sourceKinds).toEqual(['github', 'zoho']);
     expect((first as unknown as { sourceLabels: unknown }).sourceLabels).toEqual({ github: 'GitHub', zoho: 'Zoho Desk' });
-    expect(first.permissionModes).toContain('auto');
     expect(first.inUse).toEqual({});
     expect((first as unknown as { configDir: string }).configDir).toBe(join(temp.home, '.switchboard'));
 

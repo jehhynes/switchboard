@@ -503,7 +503,7 @@ describe('the list header (architecture.md § Web page)', () => {
     const { page, source } = start();
     const read = (version: string, concurrency: number) => ({
       status: 200,
-      body: { settings: { path: 'C:/s.json', version, value: { sessions: { concurrency } }, error: null }, permissionModes: ['auto'], codexPermissionModes: [], providers: ['claude'], templateVariables: [], sourceKinds: ['github'], inUse: {}, enabled: {}, configDir: 'C:/c' },
+      body: { settings: { path: 'C:/s.json', version, value: { sessions: { concurrency } }, error: null }, providers: ['claude'], templateVariables: [], sourceKinds: ['github'], inUse: {}, enabled: {}, configDir: 'C:/c' },
     });
     const concurrency = () => root.querySelector<HTMLInputElement>('[data-path="sessions.concurrency"] input')!;
 

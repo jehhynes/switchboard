@@ -579,7 +579,7 @@ describe('createHubApp', () => {
     writeFileSync(join(plugins, 'desk.mjs'), module('desk'));
     writeSettings({ plugins: ['~/plugins/forum.mjs'], sessions: { installHooks: false }, sources: { forum: { userId: '1' } } });
     const app = await start();
-    const read = (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[]; sourceLabels: Record<string, string>; sourceFields: Record<string, unknown>; providerSettings: unknown; permissionModes: unknown; codexPermissionModes: unknown };
+    const read = (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[]; sourceLabels: Record<string, string>; sourceFields: Record<string, unknown>; providerSettings: unknown };
 
     expect(read.sourceKinds).toEqual(['github', 'zoho', 'forum']);
     expect(read.sourceLabels['forum']).toBe('Forum forum');
@@ -596,8 +596,6 @@ describe('createHubApp', () => {
       claude: { model: 'card', permissionMode: 'card', claudePath: 'programs', codeMode: 'experiments' },
       codex: { codexPath: 'programs', 'codex.model': 'card', 'codex.permissionMode': 'card' },
     });
-    expect(read.permissionModes).toEqual(['acceptEdits', 'auto', 'bypassPermissions', 'manual', 'dontAsk', 'plan']);
-    expect(read.codexPermissionModes).toEqual(['auto', 'plan', 'dontAsk', 'bypassPermissions']);
     expect((app.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'forum', kind: 'forum', label: 'Forum forum', icon: { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' }, enabled: false }]);
     const frames: string[] = [];
     app.conversation!(app.page!.opened(false), (frame) => frames.push(frame));

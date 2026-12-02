@@ -41,7 +41,7 @@ const items = (id) => Array.from({ length: 30 }, (_, i) => [
 // The hub's answer to Settings' read of a settings.json that is not valid JSON (readSettingsFile in packages/hub/src/settings/config.ts).
 // The hub's providers answer with neither CLI found.
 const providersAnswer = { defaultProvider: 'claude', providers: [], installed: [], models: {}, modelChoices: {}, error: 'Neither Claude nor Codex is installed.' };
-const settingsRead = { settings: { path: 'C:/Users/someone/.switchboard/settings.json', version: 'v1', value: null, error: 'settings.json is not valid JSON: Unexpected end of JSON input' }, permissionModes: ['default', 'auto'], codexPermissionModes: ['default'], providers: ['claude', 'codex'], templateVariables: [], sourceKinds: ['github'], sourceLabels: { github: 'GitHub' }, inUse: {}, enabled: {}, configDir: 'C:/Users/someone/.switchboard' };
+const settingsRead = { settings: { path: 'C:/Users/someone/.switchboard/settings.json', version: 'v1', value: null, error: 'settings.json is not valid JSON: Unexpected end of JSON input' }, providers: ['claude', 'codex'], templateVariables: [], sourceKinds: ['github'], sourceLabels: { github: 'GitHub' }, inUse: {}, enabled: {}, configDir: 'C:/Users/someone/.switchboard' };
 const fresh = () => ({ down: null, delay: 0, selectFail: false, dropSendOnce: false, failJs: false, failCss: 0, failFonts: false, holdFonts: false, silent: false, build: 'b1', signedOut: false });
 let mode = fresh();
 const streams = new Set();

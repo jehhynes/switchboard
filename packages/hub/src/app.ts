@@ -752,9 +752,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       body: {
         settings: readSettingsFile(configDir),
         configDir,
-        // The permission modes of all providers, and of the one with ID codex, for a page opened before the hub drew provider settings; until Z0.
-        permissionModes: [...new Set(runtime.providers.all().flatMap(([, provider]) => provider.settings.permissionModes))],
-        codexPermissionModes: [...(runtime.providers.get('codex')?.settings.permissionModes ?? [])],
         providers: runtime.providers.all().map(([id]) => id),
         providerLabels: Object.fromEntries(runtime.providers.all().map(([id, { label }]) => [id, label])),
         // Each field's `place`, for a page opened before Settings placed provider fields itself; until Z0.
