@@ -309,8 +309,8 @@ export interface ConversationServiceDeps {
    * § Web page): the session, or why it was refused. `made` runs with the session in the transaction that makes it.
    */
   newItemSession?(workItemId: number, prompt: string, provider: Provider | undefined, made: (sessionId: string) => void): { sessionId: string } | { refused: string };
-  /** Who holds page key `key`: its sign-in, whose operations a page reconnected under a new key finds; the key itself without it. */
-  actor?(key: string): string;
+  /** Who holds page key `key`: its sign-in, whose operations a page reconnected under a new key finds, or null for a key no open page holds. */
+  actor?(key: string): string | null;
   /** A state was stored from a reply, which the list row shows. */
   stateAdded?(): void;
   /** A message was added to a work item's conversation, whose first titles a hosted conversation. */
@@ -2496,8 +2496,14 @@ export class ConversationService {
     if (provider !== undefined && (typeof provider !== 'string' || !this.#registered(provider))) return { status: 400, body: { error: this.#providerChoiceError() } };
 
     const scope = this.deps.pageScopes.isPage(window) ? this.deps.pageScopes.scope(window) : null;
+    const actor = this.deps.actor?.(window) ?? null;
+
+    if (actor === null) {
+      return { status: 403, body: { error: PAGE_GONE } };
+    }
+
     // Kept by sign-in, since a page that reconnects retries under a new key and scope generation, and bound to the work item the page shows.
-    const operation = operationKey(this.deps.actor?.(window) ?? `page:${window}`, 'new-conversation', opId, [scope?.workItemId ?? null, text, provider ?? null]);
+    const operation = operationKey(actor, 'new-conversation', opId, [scope?.workItemId ?? null, text, provider ?? null]);
     const earlier = scope?.workItemId == null ? null : repeated<{ workItemId: number; sessionId: string }>(this.deps.store.operations, operation);
 
     if (earlier !== null) {

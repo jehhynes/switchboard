@@ -117,7 +117,7 @@ describe('createHubApp', () => {
     app.runtime.send({ type: 'adhoc', prompt: 'Primary', repoRoot: 'D:/scratch', start: true });
     await app.activity.settled();
 
-    const page = app.page!.opened();
+    const page = app.page!.opened(false, false, 'sign-in-a');
 
     expect(await routeOf(app, NEW_SESSION.path)({ window: page, folder: temp.home, opId: 'd1', provider: 'claude' })).toEqual({ status: 409, body: { error: 'Claude sessions need Install hooks turned on in Settings › Advanced.' } });
     expect(app.runtime.snapshot().workItems).toHaveLength(1);

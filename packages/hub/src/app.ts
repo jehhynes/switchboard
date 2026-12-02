@@ -376,8 +376,9 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   const pageTargets = new PageTargets();
   // The sign-in each page key's stream was opened with, so a one-time notice goes once to each device.
   const pageSignIns = new Map<string, string | null>();
-  // Who holds a page key for its operations: its sign-in, or the key itself for a page opened without one.
-  const actor = (key: string): string => pageSignIns.get(key) ?? `page:${key}`;
+  // Who holds a page key for its operations: its sign-in, or null once its stream closed. A page stream opens only past the sign-in check, so
+  // every open key has one.
+  const actor = (key: string): string | null => pageSignIns.get(key) ?? null;
   // The bell's notices' first times and dismissals, and the one-time notices (architecture.md § Web page, List header).
   const notices = new Notices({
     now: deps.now,

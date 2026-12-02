@@ -1,6 +1,7 @@
 // The New session form's routes that make work or read folders (PRD R122, R82): its folders, a new session or task, and a schedule run now.
 import { FOLDERS, NEW_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import type { NewSessionMade } from '@switchboard/core/newSessionRoutes';
+import { PAGE_GONE } from '../access/pageScopes.js';
 import { allowedFolder, folderPlaces, listFolder, rootList } from './folders.js';
 import type { FolderRoots } from './folders.js';
 import { operationKey, record, repeated } from '../routes/operations.js';
@@ -20,8 +21,8 @@ export interface NewSessionDeps {
   rememberFolder(folder: string): void;
   /** The stored operations of New session, so a repeated one creates nothing more. */
   operations: Operations;
-  /** Who holds page key `key`: its sign-in, whose operations a page reconnected under a new key finds. */
-  actor(key: string): string;
+  /** Who holds page key `key`: its sign-in, whose operations a page reconnected under a new key finds, or null for a key no open page holds. */
+  actor(key: string): string | null;
   now(): number;
   /**
    * Makes a standalone conversation (PRD R122), empty or with `prompt` as its first message, and starts it: its work item, or why not. `made`
@@ -90,7 +91,13 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       }
 
       // A success is kept by sign-in and `opId`, bound to the request; a refusal is not kept, so a retry after it runs again.
-      const operation = operationKey(deps.actor(key), 'new-session', opId, [folder, provider, model, prompt, run]);
+      const actor = deps.actor(key);
+
+      if (actor === null) {
+        return { status: 403, body: { error: PAGE_GONE } };
+      }
+
+      const operation = operationKey(actor, 'new-session', opId, [folder, provider, model, prompt, run]);
       const earlier = repeated<NewSessionMade>(deps.operations, operation);
 
       if (earlier !== null) {

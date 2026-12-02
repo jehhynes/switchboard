@@ -59,7 +59,7 @@ describe('createHubApp', () => {
     await app.activity.settled();
 
     // The page's search further back finds the rows the snapshot left out, as the page's rows.
-    const page = app.page!.opened();
+    const page = app.page!.opened(false, false, 'sign-in-a');
 
     expect(await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing KEY', since: 0 })).toMatchObject({ status: 200, body: { more: false, rows: [{ workItemId: 1, title: 'Rotate the signing key', host: null, search: expect.stringContaining('Rotate the signing key') }] } });
     expect((await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing' })).status).toBe(400);
@@ -78,7 +78,7 @@ describe('createHubApp', () => {
     mkdirSync(other, { recursive: true });
     const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
     closers.push(() => app.close());
-    const page = app.page!.opened();
+    const page = app.page!.opened(false, false, 'sign-in-a');
     const frames: string[] = [];
     const scopes = () => frames.filter((frame) => frame.includes('event: scope\n')).map((frame) => (JSON.parse(frame.slice(frame.indexOf('data: ') + 6)) as { scope: { workItemId: number } | null }).scope?.workItemId);
 
@@ -102,6 +102,28 @@ describe('createHubApp', () => {
     expect(writer.workItem(1)).toMatchObject({ interactive: true, model: 'gpt-6.2-sol' });
     expect(writer.workItem(2)).toMatchObject({ interactive: true, taskPrompt: 'Find the bug' });
     expect(writer.workItem(3)).toMatchObject({ interactive: false, model: 'gpt-6.2-sol', taskPrompt: 'Sweep the logs' });
+    writer.close();
+  });
+
+  it('answers two overlapping New session requests with one operation ID with one work item (PRD R122)', async () => {
+    writeSettings({ sessions: { provider: 'codex' }, sources: { adhoc: { repoRoot: temp.home } } });
+    const app = await reopened();
+    const session = { opId: 'one', folder: temp.home, provider: 'codex' };
+    // The page retried before the first answer came: the second request starts before the first has answered, from the page reconnected.
+    const [first, second] = await Promise.all([
+      routeOf(app, NEW_SESSION.path)({ window: app.page!.opened(false, false, 'sign-in-a'), ...session }),
+      routeOf(app, NEW_SESSION.path)({ window: app.page!.opened(false, false, 'sign-in-a'), ...session }),
+    ]);
+
+    expect(first).toMatchObject({ status: 200, body: { run: 'now' } });
+    expect(second).toEqual(first);
+    await app.activity.settled();
+
+    // One ad-hoc ticket with one work item, the one both answered.
+    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const keys = writer.adhocKeys();
+    expect(keys).toHaveLength(1);
+    expect(writer.workItemsForTicket(writer.findTicket('adhoc', keys[0]!)!.id).map((item) => item.id)).toEqual([(first.body as { workItemId: number }).workItemId]);
     writer.close();
   });
 
@@ -180,7 +202,7 @@ describe('createHubApp', () => {
     writeSettings({ sessions: { provider: 'codex' }, sources: { adhoc: { repoRoot: temp.home } } });
     const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
     closers.push(() => app.close());
-    const page = app.page!.opened();
+    const page = app.page!.opened(false, false, 'sign-in-a');
 
     expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'one', folder: temp.home, provider: 'codex', prompt: 'Find the bug' })).status).toBe(200);
     await app.activity.settled();

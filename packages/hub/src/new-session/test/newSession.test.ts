@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Store } from '@switchboard/core';
 import { FOLDERS, NEW_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
+import { PAGE_GONE } from '../../access/pageScopes.js';
 import { providerChoiceError, newSessionRoutes } from '../newSession.js';
 import type { RouteContext } from '../../routes/server.js';
 import { declared } from '../../routes/test/declared.js';
@@ -33,8 +34,8 @@ function setup() {
     folderRoots: () => roots,
     rememberFolder: (folder) => remembered.push(folder),
     operations: store.operations,
-    // Page keys k1 and k2 are one sign-in's, as a page reconnected under a new key is.
-    actor: (key) => (key === 'k3' ? 'sign-in-b' : 'sign-in-a'),
+    // Page keys k1 and k2 are one sign-in's, as a page reconnected under a new key is; no open page holds `gone`.
+    actor: (key) => (key === 'gone' ? null : key === 'k3' ? 'sign-in-b' : 'sign-in-a'),
     now: () => 1_000,
     newStandalone: (folder, provider, model, prompt, made) => {
       created.push({ kind: 'session', folder, provider, model, prompt });
@@ -108,6 +109,9 @@ describe("the New session form's routes (PRD R122)", () => {
     expect(await answer(NEW_SESSION.path, { opId: 's1', folder, provider: 'claude' })).toEqual({ status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } });
     expect(created).toHaveLength(1);
     expect(await answer(NEW_SESSION.path, { opId: 's1', folder, provider: 'claude' }, { key: 'k3' })).toMatchObject({ status: 200, body: { workItemId: 52 } });
+    // A page key with no sign-in is refused, not kept under the key.
+    expect(await answer(NEW_SESSION.path, { opId: 's9', folder, provider: 'claude' }, { key: 'gone' })).toEqual({ status: 403, body: { error: PAGE_GONE } });
+    expect(created).toHaveLength(2);
     // A first message as the conversation's first turn, or a task queued or waiting.
     expect(await answer(NEW_SESSION.path, { opId: 's2', folder, provider: 'claude', prompt: '  Find the bug  ', run: 'now' })).toMatchObject({ status: 200, body: { run: 'now' } });
     expect(created.at(-1)).toMatchObject({ kind: 'session', prompt: 'Find the bug' });

@@ -14,7 +14,7 @@ import type { ConversationAdapter, ConversationChanged } from '../conversationAd
 import type { InputOutcome } from '@switchboard/conversation';
 import { dockView, windowOf } from '../../read-model/dock.js';
 import { canonicalFolder } from '../../new-session/folders.js';
-import { PageScopes } from '../../access/pageScopes.js';
+import { PAGE_GONE, PageScopes } from '../../access/pageScopes.js';
 import type { PageScope } from '../../access/pageScopes.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { pageList } from '../../access/page.js';
@@ -952,6 +952,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
   it("starts New conversation…'s session in the work item the page shows, with the draft's first message, once per opId (architecture.md § Web page)", () => {
     const made: Array<[number, string, string | undefined]> = [];
     let refuse: string | null = null;
+    let signIn: string | null = 'sign-in';
     const store = Store.open(':memory:');
     const view = world();
     const scopes = new PageScopes({ store, windows: WINDOWS, newKey: () => 'pk' });
@@ -973,7 +974,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
         return { sessionId: `new-${made.length}` };
       },
       // Every page is one sign-in's, as a page reconnected under a new key is.
-      actor: () => 'sign-in',
+      actor: () => signIn,
       log: () => {},
     }));
 
@@ -1018,6 +1019,12 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.pageConversation({ window: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual(reused);
     // A page with no selection is refused as before, not answered.
     expect(service.pageConversation({ window: scopes.openPage(), scopeGen: 0, opId: 'n', text: 'Why did it fail?', provider: 'codex' }).status).toBe(403);
+    // A page key with no sign-in is refused, not kept under the key.
+    const unsigned = scopes.openPage();
+
+    service.select(unsigned, { workItemId: 3 });
+    signIn = null;
+    expect(service.pageConversation({ window: unsigned, scopeGen: scopes.scope(unsigned)!.scopeGen, opId: 'u', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 403, body: { error: PAGE_GONE } });
     expect(made).toHaveLength(1);
   });
 
