@@ -25,6 +25,7 @@ import type { ReplyTo, RouteHandler, RouteReply } from './routes/server.js';
 import { BUILT_IN_PROVIDERS, Runtime } from './runtime.js';
 import type { ReportBody, RuntimeDeps } from './runtime.js';
 import { ConversationService, claudePaths } from './conversation/conversation.js';
+import { RowCommands } from './work-item-actions/rowCommands.js';
 import { PageConsole } from './sessions/console.js';
 import { CodexConversationAdapter } from './conversation/codexConversation.js';
 import { buildSnapshot } from './read-model/snapshot.js';
@@ -560,19 +561,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
       return pageHeader(built.list, notices.header(allNotices(built)));
     },
-    // The page's row actions run the hub's own controls, rechecked against the row as it is now (architecture.md § Web page).
-    rowAction: (workItemId, label, extra) => {
-      const row = listRowOf(views().list, workItemId);
-      const built = row === null ? { refused: 'This work item is no longer in the list.' } : pageActionEvent(row, label, extra);
-
-      if ('refused' in built) {
-        return built.refused;
-      }
-
-      const parsed = parseAction(built.event);
-
-      return parsed === null ? 'This work item can no longer do that.' : runtime.send(parsed).refused;
-    },
     // The page's Resume: the attach terminal's resume of a Code Mode session or an ended registered one, without the terminal, or a Codex
     // app-server thread's.
     resumeSession: async (sessionId) => {
@@ -588,6 +576,47 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     },
     // A dismissal can leave a session waiting on questions with none open (PRD R103).
     questionsSettled: (sessionId) => runtime.questionsSettled(sessionId),
+    // The focused page raises needs-you alerts (architecture.md § Web page).
+    pageFocused: (key, focused, notify) => {
+      if (notify !== undefined) {
+        pageTargets.notifies(key, notify);
+      }
+
+      if (focused) {
+        pageTargets.focused(key);
+        // A page coming to the front reads the pull requests again (PRD R92).
+        runtime.refreshPullRequests();
+      }
+    },
+    stateAdded: () => builder.schedule(),
+    // Give an unnamed interactive conversation a short label until its provider names it.
+    messageAdded: (workItemId, text) => {
+      const item = store.work.workItem(workItemId);
+      const ticket = item === null ? null : store.work.ticket(item.ticketId);
+
+      if (ticket?.source === 'adhoc' && ticket.title === NEW_CONVERSATION_TITLE && item?.interactive) {
+        runtime.send({ type: 'conversation-title', workItemId, text });
+      }
+    },
+    providerTitle: (workItemId, title, origin) => runtime.send({ type: 'conversation-title', workItemId, text: title, origin }),
+    log: deps.log,
+  });
+  // The list rows' commands from the page (architecture.md § Web page).
+  const rowCommands = new RowCommands({
+    pageScopes: scopes,
+    // The page's row actions run the hub's own controls, rechecked against the row as it is now (architecture.md § Web page).
+    rowAction: (workItemId, label, extra) => {
+      const row = listRowOf(views().list, workItemId);
+      const built = row === null ? { refused: 'This work item is no longer in the list.' } : pageActionEvent(row, label, extra);
+
+      if ('refused' in built) {
+        return built.refused;
+      }
+
+      const parsed = parseAction(built.event);
+
+      return parsed === null ? 'This work item can no longer do that.' : runtime.send(parsed).refused;
+    },
     // A drag of a Ready for review row on the page, which moves it within Ready for review (PRD R73).
     rowMove: (workItemId, after) => {
       const { list } = views();
@@ -635,30 +664,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       // Read as the approval draft is: the one file, never in the Switchboard home (architecture.md § Web page).
       return paste === undefined ? null : pasteText(paste.file, [home]);
     },
-    // The focused page raises needs-you alerts (architecture.md § Web page).
-    pageFocused: (key, focused, notify) => {
-      if (notify !== undefined) {
-        pageTargets.notifies(key, notify);
-      }
-
-      if (focused) {
-        pageTargets.focused(key);
-        // A page coming to the front reads the pull requests again (PRD R92).
-        runtime.refreshPullRequests();
-      }
-    },
-    stateAdded: () => builder.schedule(),
-    // Give an unnamed interactive conversation a short label until its provider names it.
-    messageAdded: (workItemId, text) => {
-      const item = store.work.workItem(workItemId);
-      const ticket = item === null ? null : store.work.ticket(item.ticketId);
-
-      if (ticket?.source === 'adhoc' && ticket.title === NEW_CONVERSATION_TITLE && item?.interactive) {
-        runtime.send({ type: 'conversation-title', workItemId, text });
-      }
-    },
-    providerTitle: (workItemId, title, origin) => runtime.send({ type: 'conversation-title', workItemId, text: title, origin }),
-    log: deps.log,
   });
   /** A finished build: windows bound to a new work item start from empty, and every stream gets the new views. */
   let announced: Snapshot | null = null;
@@ -877,12 +882,12 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     handleRoute(TICKET_HISTORY, async (input, { key }) => conversation.pageHistory(key, input)),
     handleRoute(PAGE_TABS, async (input, { key }) => conversation.pageTabs(key, input)),
     // A list row's controls, a drag in Ready for review, Open in VS Code, a link opened in the default browser and Copy's drafted text.
-    handleRoute(ROW_ACTION, async (input, { key }) => conversation.rowAction(key, input)),
-    handleRoute(POOL_ACTION, async (input, { key }) => conversation.poolAction(key, input)),
-    handleRoute(ROW_MOVE, async (input, { key }) => conversation.rowMove(key, input)),
-    handleRoute(ROW_COMMAND, async (input, { key }) => conversation.rowCommand(key, input)),
-    handleRoute(ROW_OPEN, async (input, { key }) => conversation.rowOpen(key, input)),
-    handleRoute(ROW_PASTE, async (input, { key }) => conversation.rowPaste(key, input)),
+    handleRoute(ROW_ACTION, async (input, { key }) => rowCommands.rowAction(key, input)),
+    handleRoute(POOL_ACTION, async (input, { key }) => rowCommands.poolAction(key, input)),
+    handleRoute(ROW_MOVE, async (input, { key }) => rowCommands.rowMove(key, input)),
+    handleRoute(ROW_COMMAND, async (input, { key }) => rowCommands.rowCommand(key, input)),
+    handleRoute(ROW_OPEN, async (input, { key }) => rowCommands.rowOpen(key, input)),
+    handleRoute(ROW_PASTE, async (input, { key }) => rowCommands.rowPaste(key, input)),
     // Held sessions (PRD R94): listed, one stopped as any Stop does or opened in the terminal app, and Restart and resume of an older holder.
     handleRoute(HELD_LIST, async () => {
       await runtime.listHeld();

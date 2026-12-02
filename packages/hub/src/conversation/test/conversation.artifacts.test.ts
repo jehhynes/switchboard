@@ -318,53 +318,18 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       pageList: () => pageList(listView(view.view, NOW, WINDOWS), view.view),
       pageFocused: (key, focused) => focus.push([key, focused]),
       pageHeader: () => header,
-      rowAction: (workItemId, label, snooze) => {
-        actions.push([workItemId, label, snooze]);
-        return label === 'Approve' ? 'This work item can no longer do that.' : null;
-      },
-      rowPaste: async (_workItemId, label) => {
-        await Promise.resolve();
-        duringPaste();
-        if (label === 'Broken') {
-          throw new Error('gone');
-        }
-        return label === 'Reply' ? 'Dear Ana' : null;
-      },
       uploads: join(dir, 'uploads'),
-      rowCommand: async (workItemId, label) => {
-        commands.push([workItemId, label]);
-        return label === 'Open report' ? null : 'This work item can no longer do that.';
-      },
-      rowMove: (workItemId, after) => {
-        moves.push([workItemId, after]);
-        return workItemId === 8 ? 'The work item is not in Ready for review.' : null;
-      },
-      poolAction: (ticketId, label, extra) => {
-        pools.push([ticketId, label, extra]);
-        return label === 'Start' ? null : 'The ticket no longer offers this.';
-      },
-      rowOpen: (rowKey, url) => {
-        opens.push([rowKey, url]);
-        return url === 'https://gone.test/' ? 'The work item no longer links to this.' : null;
-      },
       resumeSession: async (sessionId) => {
         resumed.push(sessionId);
         return resumeRefusal;
       },
       log: () => {},
     }));
-    const actions: Array<[number, string, { until: number | null; comment: string | null; text?: string | null; choice?: string | null }]> = [];
     let header: PageHeader = { notices: [], sources: [{ kind: 'github', label: 'GitHub', enabled: true, title: 'gh: on\nClick to stop polling gh', sources: [{ name: 'gh', enabled: true }] }], repoRoots: ['D:/w1'], schedules: [{ name: 'nightly', playbook: 'dev:sweep' }], providers: [] };
     const setHeader = (next: typeof header) => void (header = next);
-    const opens: Array<[string, string]> = [];
-    const pools: Array<[number, string, unknown]> = [];
-    const moves: Array<[number, number | null]> = [];
-    const commands: Array<[number, string]> = [];
     const resumed: string[] = [];
     let resumeRefusal: string | null = null;
     const refuseResume = (why: string | null) => void (resumeRefusal = why);
-    let duringPaste = () => {};
-    const whilePasting = (run: () => void) => void (duringPaste = run);
 
     stored(store, view);
     scopes.update(view.view);
@@ -378,7 +343,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       return { key, frames };
     };
 
-    return { store, view, scopes, service, openPage, focus, actions, opens, commands, pools, moves, resumed, refuseResume, held, setHeader, whilePasting };
+    return { store, view, scopes, service, openPage, focus, resumed, refuseResume, held, setHeader };
   }
 
   it("sends the list's header with the list, and again when only the header changes", () => {
@@ -509,54 +474,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.select(page.key, { workItemId: 2 }).status).toBe(403);
   });
 
-  it("runs a row action only on the page's selected work item, for a page key and its scope generation, once per opId", async () => {
-    const { scopes, service, openPage, view, actions } = setup();
-    const page = openPage();
-    const window = 'forged';
-
-    expect(service.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, label: 'Start' }).status).toBe(403);
-    service.select(page.key, { workItemId: 3 });
-
-    expect(service.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 2, label: 'Start' }).status).toBe(403);
-    expect(service.rowAction(window, { scopeGen: 1, opId: 'a', workItemId: 2, label: 'Start' }).status).toBe(403);
-    expect(service.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, label: 'Start' })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
-    expect(actions).toEqual([]);
-
-    expect(service.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, label: 'Snooze…', until: 5, comment: '  later ' })).toEqual({ status: 200, body: { done: true } });
-    expect(service.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, label: 'Snooze…', until: 5 })).toEqual({ status: 200, body: { done: true } });
-    expect(service.rowAction(page.key, { scopeGen: 1, opId: 'b', workItemId: 3, label: 'Approve' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.' } });
-    expect(service.rowAction(page.key, { scopeGen: 1, opId: 'c', workItemId: 3, label: 'Add comment…', text: 'Asked Ana', choice: null }).status).toBe(200);
-    expect(actions).toEqual([
-      [3, 'Snooze…', { until: 5, comment: 'later', text: null, choice: null }],
-      [3, 'Approve', { until: null, comment: null, text: null, choice: null }],
-      [3, 'Add comment…', { until: null, comment: null, text: 'Asked Ana', choice: null }],
-    ]);
-
-    expect(await service.rowPaste(page.key, { scopeGen: 1, workItemId: 3, label: 'Reply' })).toEqual({ status: 200, body: { text: 'Dear Ana' } });
-    expect((await service.rowPaste(page.key, { scopeGen: 1, workItemId: 3, label: 'Other' })).status).toBe(409);
-    expect((await service.rowPaste(page.key, { scopeGen: 1, workItemId: 2, label: 'Reply' })).status).toBe(403);
-  });
-
-  it("refuses Copy's drafted text when the page's selection moves or the page closes while the draft is read", async () => {
-    const { scopes, service, openPage, whilePasting } = setup();
-    const page = openPage();
-
-    service.select(page.key, { workItemId: 3 });
-    whilePasting(() => service.select(page.key, { workItemId: 2 }));
-    expect(await service.rowPaste(page.key, { scopeGen: 1, workItemId: 3, label: 'Reply' })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
-
-    service.select(page.key, { workItemId: 3 });
-    whilePasting(() => {});
-    expect(await service.rowPaste(page.key, { scopeGen: 3, workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: 'Broken could not be read: gone' } });
-    // A read that fails after the page moved answers that the page moved.
-    whilePasting(() => service.select(page.key, { workItemId: 2 }));
-    expect(await service.rowPaste(page.key, { scopeGen: 3, workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
-
-    service.select(page.key, { workItemId: 3 });
-    whilePasting(() => scopes.close(page.key));
-    expect((await service.rowPaste(page.key, { scopeGen: 5, workItemId: 3, label: 'Reply' })).status).toBe(403);
-  });
-
   it("writes a file the page attaches only for its selected conversation's session that can take a message, at its scope generation", () => {
     const { store, scopes, service, openPage, view } = setup();
     const page = openPage();
@@ -579,69 +496,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     // A session the page cannot talk to takes no file.
     store.sessions.updateSession('s3', { codeMode: false });
     expect(service.pageUpload(page.key, 1, 'b.txt', Buffer.from('b'))).toMatchObject({ status: 409 });
-  });
-
-  it("runs Open in VS Code only on the page's selected work item, for its scope generation, once per opId", async () => {
-    const { scopes, service, openPage, view, commands } = setup();
-    const page = openPage();
-    const window = 'forged';
-
-    expect((await service.rowCommand(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, label: 'Open report' })).status).toBe(403);
-    service.select(page.key, { workItemId: 3 });
-    expect((await service.rowCommand(page.key, { scopeGen: 1, opId: 'a', workItemId: 2, label: 'Open report' })).status).toBe(403);
-    expect((await service.rowCommand(window, { scopeGen: 1, opId: 'a', workItemId: 2, label: 'Open report' })).status).toBe(403);
-    expect((await service.rowCommand(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, label: 'Open report' })).status).toBe(409);
-    expect(commands).toEqual([]);
-    expect(await service.rowCommand(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, label: 'Open report' })).toEqual({ status: 200, body: { done: true } });
-    expect(await service.rowCommand(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, label: 'Open report' })).toEqual({ status: 200, body: { done: true } });
-    expect(await service.rowCommand(page.key, { scopeGen: 1, opId: 'b', workItemId: 3, label: 'History' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.' } });
-    expect(commands).toEqual([[3, 'Open report'], [3, 'History']]);
-  });
-
-  it("opens a listed row's link for a page key on any work item, not only the selected one, once per opId, and says why not", () => {
-    const { scopes, service, openPage, view, opens } = setup();
-    const page = openPage();
-    const window = 'forged';
-
-    expect(service.rowOpen(window, { opId: 'a', workItemId: 2, url: 'https://x.test/' }).status).toBe(403);
-    expect(opens).toEqual([]);
-    // No select first: a pill opens on an unselected row.
-    expect(service.rowOpen(page.key, { opId: 'a', workItemId: 2, url: 'https://x.test/' })).toEqual({ status: 200, body: { opened: true } });
-    expect(service.rowOpen(page.key, { opId: 'a', workItemId: 2, url: 'https://x.test/' })).toEqual({ status: 200, body: { opened: true } });
-    expect(service.rowOpen(page.key, { opId: 'b', workItemId: 3, url: 'https://gone.test/' })).toEqual({ status: 409, body: { error: 'The work item no longer links to this.' } });
-    // A pool ticket's row, by its ticket.
-    expect(service.rowOpen(page.key, { opId: 'c', ticketId: 9, url: 'https://x.test/9' }).status).toBe(200);
-    expect(opens).toEqual([['item:2', 'https://x.test/'], ['item:3', 'https://gone.test/'], ['ticket:9', 'https://x.test/9']]);
-  });
-
-  it("runs a pool ticket's control for a page key without a selection, once per opId, and says why not", () => {
-    const { scopes, service, openPage, view, pools } = setup();
-    const page = openPage();
-    const window = 'forged';
-
-    expect(service.poolAction(window, { opId: 'a', ticketId: 9, label: 'Start' }).status).toBe(403);
-    expect(pools).toEqual([]);
-    expect(service.poolAction(page.key, { opId: 'a', ticketId: 9, label: 'Start' })).toEqual({ status: 200, body: { done: true } });
-    expect(service.poolAction(page.key, { opId: 'a', ticketId: 9, label: 'Start' })).toEqual({ status: 200, body: { done: true } });
-    expect(service.poolAction(page.key, { opId: 'b', ticketId: 9, label: 'Start with guidance…', text: 'Use staging', choice: 'dev:fix' })).toEqual({ status: 409, body: { error: 'The ticket no longer offers this.' } });
-    expect(pools).toEqual([
-      [9, 'Start', { until: null, comment: null, text: null, choice: null }],
-      [9, 'Start with guidance…', { until: null, comment: null, text: 'Use staging', choice: 'dev:fix' }],
-    ]);
-  });
-
-  it("moves a dragged Ready for review row for a page key without a selection, once per opId, and says why not (PRD R73)", () => {
-    const { scopes, service, openPage, view, moves } = setup();
-    const page = openPage();
-    const window = 'forged';
-
-    expect(service.rowMove(window, { opId: 'a', workItemId: 3, after: null }).status).toBe(403);
-    expect(moves).toEqual([]);
-    expect(service.rowMove(page.key, { opId: 'a', workItemId: 3, after: 4 })).toEqual({ status: 200, body: { done: true } });
-    expect(service.rowMove(page.key, { opId: 'a', workItemId: 3, after: 4 })).toEqual({ status: 200, body: { done: true } });
-    expect(service.rowMove(page.key, { opId: 'b', workItemId: 3, after: null })).toEqual({ status: 200, body: { done: true } });
-    expect(service.rowMove(page.key, { opId: 'c', workItemId: 8, after: 3 })).toEqual({ status: 409, body: { error: 'The work item is not in Ready for review.' } });
-    expect(moves).toEqual([[3, 4], [3, null], [8, 3]]);
   });
 
   it("resumes the page's own current session once it has ended, and only that", async () => {
