@@ -1,6 +1,6 @@
 // Checks the page's offline and error handling against a fake hub in a real headless Chrome or Edge (testing.md § Required checks): a stopped
 // hub behind `tailscale serve` (502), one that hangs, a dropped stream for 1 s and for 10 s, the latter also on a desktop, where the list dims too, a half-open stream, a failed and a slow open, a
-// send whose answer is lost, a restart onto the same and another build, with Update ready clear of the conversation's last item, a failed page.js, a lost sign-in, the route, scroll and draft after a reload, and
+// send whose answer is lost, a restart onto the same and another build, with Update ready clear of the conversation's last item, a failed page.js, a theme.css that fails once and one that keeps failing, a lost sign-in, the route, scroll and draft after a reload, and
 // opening a work item on a wide page, a narrower one and a phone with no column moving.
 // The offline banner, Signed out and Update ready show at each size check-page-layout.mjs draws, in both schemes (sizes).
 // Each scenario prints ok or FAIL with why; --shots <dir> saves a screenshot of each; --only <a,b> and --skip <a,b> run only those scenarios or
@@ -41,7 +41,7 @@ const items = (id) => Array.from({ length: 30 }, (_, i) => [
 // The hub's providers answer with neither CLI found.
 const providersAnswer = { defaultProvider: 'claude', providers: [], installed: [], models: {}, modelChoices: {}, error: 'Neither Claude nor Codex is installed.' };
 const settingsRead = { settings: { path: 'C:/Users/someone/.switchboard/settings.json', version: 'v1', value: null, error: 'settings.json is not valid JSON: Unexpected end of JSON input' }, permissionModes: ['default', 'auto'], codexPermissionModes: ['default'], providers: ['claude', 'codex'], templateVariables: [], sourceKinds: ['github'], sourceLabels: { github: 'GitHub' }, inUse: {}, enabled: {}, configDir: 'C:/Users/someone/.switchboard' };
-const fresh = () => ({ down: null, delay: 0, selectFail: false, dropSendOnce: false, failJs: false, silent: false, build: 'b1', signedOut: false });
+const fresh = () => ({ down: null, delay: 0, selectFail: false, dropSendOnce: false, failJs: false, failCss: 0, silent: false, build: 'b1', signedOut: false });
 let mode = fresh();
 const streams = new Set();
 // Requests a hanging hub never answered, closed once the scenario ends, since each holds one of the browser's few connections to the host.
@@ -78,6 +78,11 @@ const server = createServer(async (req, res) => {
 
     if (asset === undefined) return void res.writeHead(404).end();
     if (mode.failJs && /^page-[0-9a-f]+\.js$|^page\.js$/.test(name)) return void res.writeHead(502).end();
+    // theme.css fails for the next failCss requests.
+    if (mode.failCss > 0 && /^theme-[0-9a-f]+\.css$/.test(name)) {
+      mode.failCss--;
+      return void res.writeHead(502).end();
+    }
     res.writeHead(200, { 'Content-Type': asset.mime, 'Cache-Control': 'no-cache' });
     res.end(asset.base64 ? Buffer.from(asset.body, 'base64') : name === 'index.html' ? asset.body.replaceAll('{{build}}', mode.build) : asset.body);
     return;
@@ -379,6 +384,40 @@ try {
       await shot('boot-failed-light');
       setMode({ failJs: false });
       await scheme('dark');
+      return found;
+    },
+    // theme.css fails once, with no worker to keep it: the page loads it again and draws in the theme, saying nothing.
+    'stylesheet-retried': async () => {
+      const found = [];
+
+      await forget();
+      setMode({ failCss: 1 });
+      await send('Page.navigate', { url: base });
+      if (!(await until('document.querySelector("#list .row")', 8_000))) found.push('the list did not draw');
+      if (!(await until('[...document.querySelectorAll("link[rel=stylesheet]")].every((link) => link.sheet !== null && link.sheet.cssRules.length > 0)', 6_000))) found.push('a stylesheet did not load: ' + (await evaluate('[...document.querySelectorAll("link[rel=stylesheet]")].filter((link) => link.sheet === null || link.sheet.cssRules.length === 0).map((link) => link.getAttribute("href")).join(", ")')));
+      if (mode.failCss !== 0) found.push('theme.css was not requested');
+      if ((await evaluate('getComputedStyle(document.documentElement).getPropertyValue("--vscode-sideBar-background")')).trim() === '') found.push("the theme's colours are missing");
+      if (await evaluate('document.getElementById("incomplete") !== null')) found.push('the page said it was incomplete');
+      setMode({ failCss: 0 });
+      return found;
+    },
+    // theme.css keeps failing: the page says it did not load completely, and its Reload page loads it whole once the hub answers.
+    'stylesheet-failed': async () => {
+      const found = [];
+
+      await forget();
+      setMode({ failCss: 1_000 });
+      await send('Page.navigate', { url: base });
+      if (!(await until('document.querySelector("#list .row")', 8_000))) found.push('the list did not draw');
+      if (!(await until('document.getElementById("incomplete")?.textContent === "The page did not load completely. Reload page"', 6_000))) found.push('the page did not say it was incomplete: ' + (await evaluate('document.getElementById("incomplete")?.textContent ?? "no notice"')));
+      await shot('stylesheet-failed');
+      setMode({ failCss: 0 });
+      await evaluate('window.__marker = 1');
+      await evaluate('document.querySelector("#incomplete button").click()');
+      if (!(await until('window.__marker === undefined && document.querySelector("#list .row")', 8_000))) found.push('Reload page did not reload the page');
+      if ((await evaluate('getComputedStyle(document.documentElement).getPropertyValue("--vscode-sideBar-background")')).trim() === '') found.push("the theme's colours are missing after the reload");
+      if (await evaluate('document.getElementById("incomplete") !== null')) found.push('the notice stayed after the reload');
+      await forget();
       return found;
     },
     // A 1 s drop: nothing the operator sees changes, and the page does not reload.

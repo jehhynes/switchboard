@@ -1713,20 +1713,14 @@ try {
         await send('Emulation.setSafeAreaInsetsOverride', { insets: size.insets });
         const missing = [];
 
-        // The page's script, which draws the header, runs once each stylesheet index.html links before it has loaded or failed. A failed one,
-        // whose rules cannot be read, leaves the page drawn without it, as theme.css once did under heavy load, taking the page's colours and
-        // sizes. The view is loaded again, at most twice, until every stylesheet has loaded.
-        for (let load = 0; ; load++) {
-          await send('Page.navigate', { url: base + '?view=' + view + (historyCase === null ? '' : '&hcase=' + historyCase) });
-          await evaluate('new Promise((done) => { const wait = () => (document.querySelector("#root .header, #root .list-header") ? setTimeout(done, 200) : setTimeout(wait, 50)); wait(); })');
-          const unloaded = await evaluate('[...document.querySelectorAll("body > link[rel=stylesheet]")].filter((link) => { try { return link.sheet.cssRules === null; } catch { return true; } }).map((link) => link.getAttribute("href"))');
+        await send('Page.navigate', { url: base + '?view=' + view + (historyCase === null ? '' : '&hcase=' + historyCase) });
+        await evaluate('new Promise((done) => { const wait = () => (document.querySelector("#root .header, #root .list-header") ? setTimeout(done, 200) : setTimeout(wait, 50)); wait(); })');
+        // The page's script, which draws the header, runs once each stylesheet index.html links has loaded or failed. The page loads a failed
+        // one again in its place, which may still be loading now, so the check waits up to 5 s for every stylesheet's rules and reports one
+        // still missing as a view it could not open.
+        const unloaded = await evaluate('new Promise((done) => { const end = Date.now() + 5000; const unloaded = () => [...document.querySelectorAll("body > link[rel=stylesheet]")].filter((link) => { try { return link.sheet.cssRules === null; } catch { return true; } }).map((link) => link.getAttribute("href")); const wait = () => { const now = unloaded(); if (now.length === 0 || Date.now() > end) done(now); else setTimeout(wait, 50); }; wait(); })');
 
-          if (unloaded.length === 0) break;
-          if (load === 2) {
-            missing.push(...unloaded.map((href) => 'stylesheet ' + href));
-            break;
-          }
-        }
+        missing.push(...unloaded.map((href) => 'stylesheet ' + href));
         const name = [scheme, size.device, size.label, size.orientation, view].filter((one) => one !== undefined).join(' ');
         const steps = OPEN[view] ?? [];
 
