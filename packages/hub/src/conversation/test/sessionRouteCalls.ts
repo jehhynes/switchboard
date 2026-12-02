@@ -4,7 +4,7 @@ import type { Route } from '@switchboard/core/route';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
-import { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
+import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { handleRoute } from '../../routes/server.js';
 import { declared } from '../../routes/test/declared.js';
@@ -27,6 +27,8 @@ const ROUTES = {
   rowOpen: ROW_OPEN,
   rowPaste: ROW_PASTE,
   send: SEND,
+  cardDraft: CARD_DRAFT,
+  cardDismiss: CARD_DISMISS,
   answer: ANSWER,
   resume: RESUME,
   prompt: PROMPT,
@@ -59,9 +61,11 @@ async function routed<I, O>(route: Route<I, O>, handle: (key: string, input: I) 
   return declared(route as Route<unknown, unknown>, reply);
 }
 
-type Service = Pick<ConversationService, 'send' | 'answer' | 'resume' | 'prompt' | 'promptKey' | 'contextDetails' | 'commands'>;
+type Service = Pick<ConversationService, 'send' | 'cardDraft' | 'cardDismiss' | 'answer' | 'resume' | 'prompt' | 'promptKey' | 'contextDetails' | 'commands'>;
 
 export const sendVia = (service: Service, body: Record<string, unknown>) => routed(SEND, (key, input) => service.send(key, input), body);
+export const cardDraftVia = (service: Service, body: Record<string, unknown>) => routed(CARD_DRAFT, (key, input) => service.cardDraft(key, input), body);
+export const cardDismissVia = (service: Service, body: Record<string, unknown>) => routed(CARD_DISMISS, (key, input) => service.cardDismiss(key, input), body);
 export const answerVia = (service: Service, body: Record<string, unknown>) => routed(ANSWER, (key, input) => service.answer(key, input), body);
 export const resumeVia = (service: Service, body: Record<string, unknown>) => routed(RESUME, (key, input) => service.resume(key, input), body);
 export const promptVia = (service: Service, body: Record<string, unknown>) => routed(PROMPT, (key, input) => service.prompt(key, input), body);

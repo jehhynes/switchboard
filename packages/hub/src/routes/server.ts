@@ -186,7 +186,7 @@ const GZIP_MIN_BYTES = 1024;
  * `held-list`, `held-stop` and `held-open` share the holder routes after the page's origin and key checks.
  * The hub itself answers `page-pair`, `page-devices` and `page-device-revoke` (architecture.md § Remote access).
  */
-export const PAGE_COMMANDS = new Set(['held-list', 'held-stop', 'held-open', 'card-draft', 'card-dismiss', 'page-conversation', 'page-holder-restart', 'page-pair', 'page-devices', 'page-device-revoke', 'page-trace']);
+export const PAGE_COMMANDS = new Set(['held-list', 'held-stop', 'held-open', 'page-conversation', 'page-holder-restart', 'page-pair', 'page-devices', 'page-device-revoke', 'page-trace']);
 
 /**
  * The page commands a device that reaches the page through a remote host may not post (architecture.md § Remote access): pairing and the device

@@ -18,7 +18,7 @@ import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, CONSOLE_INPUT_CHARS, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
-import { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
+import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
 import type { ChangesList } from '@switchboard/protocol';
 import type { Route } from '@switchboard/core';
@@ -228,7 +228,7 @@ describe('the web page routes', () => {
         '/holder/stop': async (body) => { posted.push(body); return { status: 200, body: { stopped: 's' } }; },
       },
       routes: [
-        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE, SEND, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED].map((route: Route<unknown, unknown>) =>
+        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED].map((route: Route<unknown, unknown>) =>
           handleRoute(route, async (input, context) => {
             posted.push(input);
             contexts.push(context);
@@ -722,7 +722,7 @@ describe('the web page routes', () => {
       expect(PAGE_COMMANDS.has(command)).toBe(false);
     }
     // And the shown session's.
-    for (const command of ['send', 'answer', 'resume', 'prompt', 'prompt-key', 'console-input', 'context-details', 'commands']) {
+    for (const command of ['send', 'card-draft', 'card-dismiss', 'answer', 'resume', 'prompt', 'prompt-key', 'console-input', 'context-details', 'commands']) {
       expect(PAGE_COMMANDS.has(command)).toBe(false);
     }
     // And a changed file's viewed tick.
@@ -1839,12 +1839,18 @@ describe('the web page routes', () => {
     const read = { scopeGen: 3, sessionId: 's1' };
     const key = { scopeGen: 3, opId: 'o6', sessionId: 's1', launch: 'L', prompt: 'p1', key: '2' };
     const keys = { scopeGen: 3, opId: 'o7', sessionId: 's1', launch: 'L', data: 'ls\r' };
+    const draft = { scopeGen: 3, opId: 'o8', sessionId: 's1', card: 'reply:r1', draft: { step: 'keep-route', picks: { 'port-choice': { letters: ['A', 'C'], other: null }, 'keep-route': { letters: [], other: 'later' } } } };
+    const dismissal = { scopeGen: 3, opId: 'o9', sessionId: 's1', card: 'reply:r1', slug: 'keep-route' };
     const allowed: Array<[string, Record<string, unknown>, unknown]> = [
       [SEND.path, message, message],
       [SEND.path, { ...message, opId: 'o2', launch: null, text: '/review', command: true }, { ...message, opId: 'o2', launch: null, text: '/review', command: true }],
       [SEND.path, { ...message, opId: 'o3', dictated: true }, { ...message, opId: 'o3', dictated: true }],
       // A card's answers, whose text the hub writes: a text sent beside them is dropped.
       [SEND.path, { ...message, opId: 'o4', answers: [card, { ...card, slug: 'keep-route', letters: [], other: 'later' }] }, { scopeGen: 3, opId: 'o4', sessionId: 's1', launch: 'L', answers: [card, { ...card, slug: 'keep-route', letters: [], other: 'later' }] }],
+      [CARD_DRAFT.path, draft, draft],
+      // A card no question was picked in yet, at its first question.
+      [CARD_DRAFT.path, { ...draft, draft: { step: null, picks: {} } }, { ...draft, draft: { step: null, picks: {} } }],
+      [CARD_DISMISS.path, dismissal, dismissal],
       [ANSWER.path, { scopeGen: 3, sessionId: 's1', requestId: 'r1', answer: 'accept' }, { scopeGen: 3, sessionId: 's1', requestId: 'r1', answer: 'accept' }],
       [ANSWER.path, { scopeGen: 3, sessionId: 's1', requestId: 'r2', answer: { q1: 'Blue' } }, { scopeGen: 3, sessionId: 's1', requestId: 'r2', answer: { q1: 'Blue' } }],
       [RESUME.path, { ...read, opId: 'o5' }, { ...read, opId: 'o5' }],
@@ -1871,6 +1877,8 @@ describe('the web page routes', () => {
     const sendForm = 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.';
     const readForm = 'Expected {window, scopeGen, opId, sessionId}.';
     const answerForm = 'Expected {window, scopeGen, sessionId, requestId, answer}.';
+    const draftForm = 'Expected {window, scopeGen, opId, sessionId, card, draft}.';
+    const dismissForm = 'Expected {window, scopeGen, opId, sessionId, card, slug}.';
     const keyForm = 'Expected {window, scopeGen, opId, sessionId, launch, prompt, key} with key a digit, escape or next.';
     const consoleForm = `Expected {window, scopeGen, opId, sessionId, launch, data, cols?, rows?} with data at most ${CONSOLE_INPUT_CHARS} characters, and cols and rows together.`;
     const page = (body: Record<string, unknown>) => ({ window: 'page-1', ...body });
@@ -1896,6 +1904,28 @@ describe('the web page routes', () => {
       [SEND.path, { Cookie: ada }, page({ ...message, answers: [{ ...card, other: 'x'.repeat(10_001) }] }), 400, { error: sendForm }],
       [SEND.path, { Cookie: ada }, page({ ...message, text: ' \n ' }), 400, { error: 'The message is empty.' }],
       [SEND.path, { Cookie: ada }, page({ ...message, text: 'x'.repeat(10_001) }), 400, { error: 'The message is longer than 10,000 characters.' }],
+      [CARD_DRAFT.path, { Cookie: ada, Origin: 'http://localhost:1' }, page(draft), 403, { error: 'The page posts only from its own origin.' }],
+      [CARD_DISMISS.path, { Cookie: 'sb_page=forged' }, page(dismissal), 401, { error: 'unauthorized' }],
+      [CARD_DISMISS.path, { Cookie: ben }, page(dismissal), 403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }],
+      [CARD_DISMISS.path, { Cookie: ada, Origin: 'http://localhost:1' }, page(dismissal), 403, { error: 'The page posts only from its own origin.' }],
+      [CARD_DRAFT.path, { Cookie: 'sb_page=forged' }, page(draft), 401, { error: 'unauthorized' }],
+      [CARD_DRAFT.path, { Cookie: ben }, page(draft), 403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }],
+      [CARD_DRAFT.path, { Cookie: ada }, { ...draft, window: 'page-9' }, 403, { error: gone }],
+      [CARD_DISMISS.path, { Cookie: ada }, { ...dismissal, window: 'page-9' }, 403, { error: gone }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, opId: '' }), 400, { error: draftForm }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, card: 'status:x' }), 400, { error: draftForm }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, card: 'reply:r1#port-choice' }), 400, { error: draftForm }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: 'Bad Slug', picks: {} } }), 400, { error: draftForm }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null } }), 400, { error: draftForm }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: [] } }), 400, { error: draftForm }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: { 'port-choice': { letters: ['a'], other: null } } } }), 400, { error: draftForm }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: { 'port-choice': { letters: ['A'] } } } }), 400, { error: draftForm }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: { 'port-choice': { letters: [], other: 'x'.repeat(10_001) } } } }), 400, { error: draftForm }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: { 'Bad Slug': { letters: [], other: null } } } }), 400, { error: draftForm }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: Object.fromEntries(Array.from({ length: 41 }, (_, index) => [`question-${index}`, { letters: [], other: null }])) } }), 400, { error: draftForm }],
+      [CARD_DISMISS.path, { Cookie: ada }, page({ ...dismissal, opId: '' }), 400, { error: dismissForm }],
+      [CARD_DISMISS.path, { Cookie: ada }, page({ ...dismissal, slug: 'No' }), 400, { error: dismissForm }],
+      [CARD_DISMISS.path, { Cookie: ada }, page({ ...dismissal, scopeGen: undefined }), 400, { error: dismissForm }],
       [ANSWER.path, { Cookie: ada }, page({ scopeGen: 3, sessionId: 's1', requestId: 'r1', answer: 5 }), 400, { error: answerForm }],
       [ANSWER.path, { Cookie: ada }, page({ scopeGen: 3, sessionId: 's1', requestId: 'r1', answer: { q1: 1 } }), 400, { error: answerForm }],
       [ANSWER.path, { Cookie: ada }, page({ scopeGen: 3, sessionId: 's1', answer: 'accept' }), 400, { error: answerForm }],
@@ -1940,11 +1970,11 @@ describe('the web page routes', () => {
     expect(posted).toEqual([]);
 
     // It reads the context meter's details too, which start Claude Code on this computer for its plan usage.
-    for (const [path, body] of [[SEND.path, message], [PROMPT_KEY.path, key], [CONSOLE_INPUT.path, keys], [CONTEXT_DETAILS.path, read]] as const) {
+    for (const [path, body] of [[SEND.path, message], [CARD_DRAFT.path, draft], [CARD_DISMISS.path, dismissal], [PROMPT_KEY.path, key], [CONSOLE_INPUT.path, keys], [CONTEXT_DETAILS.path, read]] as const) {
       expect((await fromPhone(path, { window: 'page-2', ...body })).status).toBe(200);
     }
 
-    expect(contexts).toEqual([{ key: 'page-2', remote: true }, { key: 'page-2', remote: true }, { key: 'page-2', remote: true }, { key: 'page-2', remote: true }]);
+    expect(contexts).toEqual(Array(6).fill({ key: 'page-2', remote: true }));
 
     adaPage.destroy();
     phonePage.destroy();

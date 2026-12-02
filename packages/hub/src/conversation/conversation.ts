@@ -4,7 +4,7 @@ import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switc
 import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, ProviderSessionView, Store } from '@switchboard/core';
 import { artifactsDir, backgroundCounts, PERMISSION_PROMPT, START_PROMPT, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts, ViewSettings } from '@switchboard/core';
-import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, NotWritten, answerMessage, cardSteps, currentStep, messageTags, pasteText, questionKey, resolveAnswers, SLUG } from '@switchboard/conversation';
+import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, NotWritten, answerMessage, cardSteps, currentStep, messageTags, pasteText, questionKey, resolveAnswers } from '@switchboard/conversation';
 import type { UsageWindow } from '@switchboard/conversation';
 import type { CardDraft, CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
 import type { MessageAnswer } from '@switchboard/core';
@@ -17,12 +17,12 @@ import type { ConversationHistoryRequest, TabsChange } from '@switchboard/protoc
 import type { Focus, Seen, Select } from '@switchboard/core/selectionRoutes';
 import type { PoolAction, RowAction, RowCommand, RowControl, RowMove, RowOpen, RowPaste } from '@switchboard/core/rowRoutes';
 import type { PromptKeyPress, RequestAnswer, Resume } from '@switchboard/core/sessionInputRoutes';
-import type { Send as SendInput, SessionRead } from '@switchboard/protocol/sessionRoutes';
+import type { CardDismissal, CardDraftChange, Send as SendInput, SessionRead } from '@switchboard/protocol/sessionRoutes';
 import type { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import type { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import type { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import type { ANSWER, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
-import type { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
+import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { doneOr } from '../routes/server.js';
 import type { ReplyTo, RouteReply } from '../routes/server.js';
 import type { StreamEvent } from '@switchboard/core/event';
@@ -273,6 +273,8 @@ export type ScopeView = Omit<PageScope, 'conversations'> & { conversations: Conv
 export const NEWER_SESSION = 'A newer session of this work item started; the message was not sent.';
 const RESTARTED = 'Switchboard restarted while the message was being typed and could not read its input box: check the terminal before sending it again.';
 const RESTARTED_UNTYPED = 'Switchboard restarted before typing the message. Send it again.';
+/** Why a card command was refused: its card is no longer in the conversation. */
+const CARD_GONE = 'That card is no longer in the conversation.';
 
 export interface ConversationServiceDeps {
   adapters?(changed: ConversationChanged): ConversationAdapter[];
@@ -856,25 +858,32 @@ export class ConversationService {
   }
 
   /**
-   * `card-draft {window, scopeGen, opId, sessionId, card, draft}` (design § 5.2): where the operator is in a card and the picks so far, kept by
-   * the hub and sent to every window showing the session. `card-dismiss {…, sessionId, card, slug}`: the operator dismissed an open question,
-   * which stops counting and is told to the session with the next answer message. Refused with 403 outside the window's scope, 409 for a stale
-   * `scopeGen` or a question that is not open, and 400 for a malformed body.
+   * `card-draft` (`CARD_DRAFT`, design § 5.2): where the operator is in a card and the picks so far, kept by the hub and sent to every page
+   * showing the session. Refused with 403 outside the page's scope, 409 for a stale `scopeGen` or a card no longer in the conversation.
    */
-  cardCommand(name: 'card-draft' | 'card-dismiss', body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, scopeGen, opId, sessionId, card, draft, slug } = body;
-    const fields = name === 'card-draft' ? 'card, draft' : 'card, slug';
+  cardDraft(window: string, { scopeGen, sessionId, card, draft }: CardDraftChange): ReplyTo<typeof CARD_DRAFT> {
+    const refused = refusal(this.#page(window), scopeGen, sessionId);
 
-    if (typeof window !== 'string' || typeof scopeGen !== 'number' || 'error' in opIdSchema.parse(opId) || typeof sessionId !== 'string' || typeof card !== 'string' || !/^reply:[^#\s]{1,200}$/.test(card)) {
-      return { status: 400, body: { error: `Expected {window, scopeGen, opId, sessionId, ${fields}}.` } };
+    if (refused !== null) {
+      return refused;
     }
 
-    const parsed = name === 'card-draft' ? parseDraft(draft) : null;
-
-    if ((name === 'card-draft' && parsed === null) || (name === 'card-dismiss' && (typeof slug !== 'string' || !SLUG.test(slug)))) {
-      return { status: 400, body: { error: `Expected {window, scopeGen, opId, sessionId, ${fields}}.` } };
+    if (!this.ledger(sessionId).cards.has(card)) {
+      return { status: 409, body: { error: CARD_GONE } };
     }
 
+    this.drafts(sessionId).set(card, draft);
+    this.#lastCard.set(sessionId, card);
+    // A draft changes no count, so the list stays.
+    this.questionsChangedNow(sessionId, false);
+    return { status: 200, body: { done: true } };
+  }
+
+  /**
+   * `card-dismiss` (`CARD_DISMISS`): the operator dismissed an open question, which stops counting and is told to the session with the next
+   * answer message. Refused with 403 outside the page's scope, 409 for a stale `scopeGen` or a question that is not open.
+   */
+  cardDismiss(window: string, { scopeGen, sessionId, card, slug }: CardDismissal): ReplyTo<typeof CARD_DISMISS> {
     const refused = refusal(this.#page(window), scopeGen, sessionId);
 
     if (refused !== null) {
@@ -885,18 +894,10 @@ export class ConversationService {
     const asked = ledger.cards.get(card);
 
     if (asked === undefined) {
-      return { status: 409, body: { error: 'That card is no longer in the conversation.' } };
+      return { status: 409, body: { error: CARD_GONE } };
     }
 
-    if (name === 'card-draft') {
-      this.drafts(sessionId).set(card, parsed!);
-      this.#lastCard.set(sessionId, card);
-      // A draft changes no count, so the list stays.
-      this.questionsChangedNow(sessionId, false);
-      return { status: 200, body: { done: true } };
-    }
-
-    const one = ledger.questions.get(questionKey(asked.replyId, slug as string));
+    const one = ledger.questions.get(questionKey(asked.replyId, slug));
 
     if (one === undefined || one.card !== card) {
       return { status: 409, body: { error: 'That question is not on this card.' } };
@@ -2703,33 +2704,6 @@ function closedReason(state: string): string {
     default:
       return 'Already answered.';
   }
-}
-
-/** A card draft from a command body, checked: a step slug or null, and picks by slug of letters A to H and a comment or null; null when malformed. */
-function parseDraft(value: unknown): CardDraft | null {
-  if (typeof value !== 'object' || value === null) {
-    return null;
-  }
-
-  const { step, picks } = value as { step?: unknown; picks?: unknown };
-
-  if (!(step === null || (typeof step === 'string' && SLUG.test(step))) || typeof picks !== 'object' || picks === null || Array.isArray(picks) || Object.keys(picks).length > 40) {
-    return null;
-  }
-
-  const checked: CardDraft['picks'] = {};
-
-  for (const [slug, pick] of Object.entries(picks as Record<string, unknown>)) {
-    const { letters, other } = (pick ?? {}) as { letters?: unknown; other?: unknown };
-
-    if (!SLUG.test(slug) || !Array.isArray(letters) || letters.length > 8 || !letters.every((letter) => typeof letter === 'string' && /^[A-H]$/.test(letter)) || !(other === null || (typeof other === 'string' && other.length <= MAX_MESSAGE_CHARS))) {
-      return null;
-    }
-
-    checked[slug] = { letters: letters as string[], other: other as string | null };
-  }
-
-  return { step: step as string | null, picks: checked };
 }
 
 /** The real path of the file an artifact tag names (architecture.md § Artifacts), or why it is no artifact: none, not a file, in a `.git` folder, or in one of `refused`. */

@@ -61,6 +61,8 @@ export const hubAnswer = (url: string, init?: unknown, other: Record<string, unk
       return { prompt: null };
     case 'prompt-key':
     case 'console-input':
+    case 'card-draft':
+    case 'card-dismiss':
       return { done: true };
     case 'commands':
       return { commands: [] };

@@ -73,8 +73,8 @@ class FakeSource {
   emit(type, data) { for (const listener of this.listeners[type] ?? []) listener({ data: JSON.stringify({ type, ...data }) }); }
 }
 window.EventSource = FakeSource;
-// The hub's answers to select, seen, page-focus and page-tabs, in the form their declarations read, and {} for other commands.
-const selectionAnswer = (url, init) => { const sent = init && typeof init.body === 'string' ? JSON.parse(init.body) : {}; const name = url.split('?')[0].split('/').pop(); return name === 'select' ? { scopeGen: 4 } : name === 'seen' ? { unread: 0 } : name === 'page-focus' ? { focused: sent.focused } : name === 'page-tabs' ? { tabs: { tab: typeof sent.tab === 'string' ? sent.tab : null, closed: sent.close === undefined ? [] : [sent.close] } } : {}; };
+// The hub's answers to select, seen, page-focus, page-tabs and the card commands, in the form their declarations read, and {} for other commands.
+const selectionAnswer = (url, init) => { const sent = init && typeof init.body === 'string' ? JSON.parse(init.body) : {}; const name = url.split('?')[0].split('/').pop(); return name === 'select' ? { scopeGen: 4 } : name === 'seen' ? { unread: 0 } : name === 'page-focus' ? { focused: sent.focused } : name === 'page-tabs' ? { tabs: { tab: typeof sent.tab === 'string' ? sent.tab : null, closed: sent.close === undefined ? [] : [sent.close] } } : name === 'card-draft' || name === 'card-dismiss' ? { done: true } : {}; };
 window.fetch = async (url, init) => ({ status: 200, ok: true, headers: new Headers(), json: async () => selectionAnswer(String(url), init), text: async () => '' });
 ` + '</script>';
 

@@ -419,7 +419,14 @@ describe('the page in use', () => {
       click('[data-action="card-menu"]');
       click('[data-action="card-dismiss"]');
       await vi.advanceTimersByTimeAsync(0);
-      expect(posts.find((post) => post.url.endsWith('/card-dismiss'))?.body).toMatchObject({ sessionId: 's', card: 'reply:r1', slug: 'keep-route' });
+      expect(posts.find((post) => post.url.endsWith('/card-dismiss'))?.body).toMatchObject({ sessionId: 's', card: 'reply:r1', slug: 'keep-route', scopeGen: 3, opId: expect.stringMatching(/./) });
+
+      // A dismissal the hub refuses shows its reason on the card.
+      answers['/card-dismiss'] = { status: 409, body: { error: 'That question was dismissed.' } };
+      click('[data-action="card-menu"]');
+      click('[data-action="card-dismiss"]');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(root.querySelector('.qc-error')!.textContent).toBe('That question was dismissed.');
       page.close();
     } finally {
       vi.useRealTimers();
@@ -725,7 +732,7 @@ describe('the page in use', () => {
 
       // The comment's send waits; Open report and then History from the row's menu open the work item on its History tab once it is sent, and
       // the report, chosen first, never opens.
-      answers['/card-draft'] = { status: 200, body: {}, wait: new Promise<void>((done) => (release = done)) };
+      answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>((done) => (release = done)) };
       const menu = () => root.querySelector('.row[data-row="item:1"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true }));
 
       menu();
@@ -804,7 +811,7 @@ describe('the page in use', () => {
       // Its own draft carried back, then another device's, both before the hub's answer: the other device's shows once the answer comes.
       let slow = held();
 
-      answers['/card-draft'] = { status: 200, body: {}, wait: slow.wait };
+      answers['/card-draft'] = { status: 200, body: { done: true }, wait: slow.wait };
       await type('mine');
       source.emit('questions', { questions: { ...questions, drafts: { 'reply:r1': draft('mine') } } });
       source.emit('questions', { questions: { ...questions, drafts: { 'reply:r1': picked } } });
@@ -819,7 +826,7 @@ describe('the page in use', () => {
       slow = held();
       answers['/card-draft'] = { status: 409, body: { error: 'x' }, wait: slow.wait };
       await type('first');
-      answers['/card-draft'] = { status: 200, body: {} };
+      answers['/card-draft'] = { status: 200, body: { done: true } };
       await type('second');
       // The comment keeps the other device's pick beside it.
       source.emit('questions', { questions: { ...questions, drafts: { 'reply:r1': { step: 'port-choice', picks: { 'port-choice': { letters: ['B'], other: 'second' } } } } } });
@@ -833,7 +840,7 @@ describe('the page in use', () => {
       // A work item chosen while Other text is on its way wins over one chosen before it.
       await vi.advanceTimersByTimeAsync(0);
       slow = held();
-      answers['/card-draft'] = { status: 200, body: {}, wait: slow.wait };
+      answers['/card-draft'] = { status: 200, body: { done: true }, wait: slow.wait };
       field().value = 'leaving';
       field().dispatchEvent(new Event('input', { bubbles: true }));
       posts = [];
@@ -857,7 +864,7 @@ describe('the page in use', () => {
       hello(source, { items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
       await vi.advanceTimersByTimeAsync(0);
       let release = () => {};
-      answers['/card-draft'] = { status: 200, body: {}, wait: new Promise<void>(done => release = done) };
+      answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>(done => release = done) };
       const field = root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
       field.value = 'acknowledged';
       field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -911,10 +918,10 @@ describe('the page in use', () => {
       };
       let first = () => {};
       let second = () => {};
-      answers['/card-draft'] = { status: 200, body: {}, wait: new Promise<void>(done => first = done) };
+      answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>(done => first = done) };
       type('first');
       click('#list [data-work-item="2"]');
-      answers['/card-draft'] = { status: 200, body: {}, wait: new Promise<void>(done => second = done) };
+      answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>(done => second = done) };
       type('second');
       click('#list [data-work-item="1"]');
       first();
@@ -941,7 +948,7 @@ describe('the page in use', () => {
       const listed = { ...scope, conversations: [{ ...scope.conversations[0]!, sessionTitle: 'Task session s', sessionStartedAt: 2_000, sessions: earlier }, { ...scope.conversations[0]!, workItemId: 2, title: 'Side', primary: false }] };
       hello(source, { scope: listed, items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
       await vi.advanceTimersByTimeAsync(0);
-      answers['/card-draft'] = { status: 200, body: {}, wait: new Promise<void>(done => release = done) };
+      answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>(done => release = done) };
       const field = root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
       field.value = 'on its way';
       field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -975,7 +982,7 @@ describe('the page in use', () => {
       const listed = { ...scope, conversations: [{ ...scope.conversations[0]!, sessionTitle: 'Task session s', sessionStartedAt: 2_000, sessions: earlier }, { ...scope.conversations[0]!, workItemId: 2, title: 'Side', primary: false }] };
       hello(source, { scope: listed, items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
       await vi.advanceTimersByTimeAsync(0);
-      answers['/card-draft'] = { status: 200, body: {}, wait: new Promise<void>(done => release = done) };
+      answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>(done => release = done) };
       answers['/select'] = { status: 404, body: { error: 'That session is gone.' } };
       const field = root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
       field.value = 'on its way';
@@ -1014,7 +1021,7 @@ describe('the page in use', () => {
         field.dispatchEvent(new Event('input', { bubbles: true }));
       };
       const names = () => posts.map((post) => post.url.split('/').at(-1)).filter((name) => name !== 'composer');
-      answers['/card-draft'] = { status: 200, body: {}, wait: new Promise<void>(done => release = done) };
+      answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>(done => release = done) };
       // The pause has passed, so the draft is on its way and no comment waits.
       type('sent');
       await vi.advanceTimersByTimeAsync(COMMENT_SETTLE_MS);
@@ -1025,7 +1032,7 @@ describe('the page in use', () => {
       expect(names()).toEqual([]);
       // Typed while the choice waits: it goes too, before the select.
       type('typed meanwhile');
-      answers['/card-draft'] = { status: 200, body: {} };
+      answers['/card-draft'] = { status: 200, body: { done: true } };
       release();
       await vi.advanceTimersByTimeAsync(0);
       await vi.advanceTimersByTimeAsync(0);
@@ -1047,7 +1054,7 @@ describe('the page in use', () => {
       const questions = { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] };
       hello(source, { items: [reply('r1', 2, { opening: '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2' })], questions });
       await vi.advanceTimersByTimeAsync(0);
-      answers['/card-draft'] = { status: 200, body: {}, wait: new Promise<void>(done => release = done) };
+      answers['/card-draft'] = { status: 200, body: { done: true }, wait: new Promise<void>(done => release = done) };
       const field = () => root.querySelector<HTMLTextAreaElement>('textarea.qc-comment')!;
       field().value = 'acknowledged';
       field().dispatchEvent(new Event('input', { bubbles: true }));

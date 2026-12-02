@@ -1,19 +1,25 @@
-// The page's routes for the session it shows whose answers use the conversation's types (architecture.md § Typing a message, § Context meter,
-// § Slash commands, § Web page): a message or a card's answers sent, the prompt its terminal shows, the context meter's details and the slash
-// commands it offers. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen`. The session's other input is declared in core's
+// The page's routes for the session it shows that use the conversation's types (architecture.md § Typing a message, § Context meter,
+// § Slash commands, § Conversation view, § Web page): a message or a card's answers sent, a card's draft kept and a question dismissed, the
+// prompt its terminal shows, the context meter's details and the slash commands it offers. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen`. The session's other input is declared in core's
 // sessionInputRoutes.ts.
 import { COMMAND_MS, CONTEXT_DETAILS_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from '@switchboard/core/route';
 import type { Route } from '@switchboard/core/route';
-import { arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, viewOf } from '@switchboard/core/schema';
+import { arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema, viewOf } from '@switchboard/core/schema';
 import type { Schema } from '@switchboard/core/schema';
 import { SLUG } from '@switchboard/conversation/questions';
 import type { ContextDetails, ContextParts, UsageWindow } from '@switchboard/conversation/contextMeter';
-import type { ScreenPrompt, SlashCommand } from '@switchboard/conversation';
+import type { CardDraft, CardPick, ScreenPrompt, SlashCommand } from '@switchboard/conversation';
 import { messageSchema } from './events.js';
 import type { MessageView } from './index.js';
 
 /** One question's answer from a card: the letters picked and the comment. */
 export type CardAnswer = { card: string; slug: string; letters: string[]; other: string };
+
+/** A card's key: `reply:` and the ID of the reply that asks its questions. */
+const isCardKey = (value: unknown): value is string => typeof value === 'string' && /^reply:[^#\s]{1,200}$/.test(value);
+const isSlug = (value: unknown): value is string => typeof value === 'string' && SLUG.test(value);
+/** The letters picked for one question: at most 8, each A to H. */
+const isLetters = (value: unknown): value is string[] => Array.isArray(value) && value.length <= 8 && value.every((letter) => typeof letter === 'string' && /^[A-H]$/.test(letter));
 
 /** The answers a card's Send posts: up to 8 rows, at most one per question, each comment at most {@link MAX_MESSAGE_CHARS} characters. */
 function cardAnswers(value: unknown): CardAnswer[] | null {
@@ -24,8 +30,8 @@ function cardAnswers(value: unknown): CardAnswer[] | null {
   const parsed = value.map((one: unknown) => {
     const { card, slug, letters, other } = (isObject(one) ? one : {}) as Record<string, unknown>;
 
-    return typeof card === 'string' && /^reply:[^#\s]{1,200}$/.test(card) && typeof slug === 'string' && SLUG.test(slug) && Array.isArray(letters) && letters.length <= 8 && letters.every((letter) => typeof letter === 'string' && /^[A-H]$/.test(letter)) && typeof other === 'string' && other.length <= MAX_MESSAGE_CHARS
-      ? { card, slug, letters: letters as string[], other }
+    return isCardKey(card) && isSlug(slug) && isLetters(letters) && typeof other === 'string' && other.length <= MAX_MESSAGE_CHARS
+      ? { card, slug, letters, other }
       : null;
   });
 
@@ -88,6 +94,64 @@ export const SEND: Route<Send, { message: MessageView }> = {
   response: objectOf<{ message: MessageView }>({ message: messageSchema }),
   access: { localOnly: false },
   timeoutMs: SEND_TRY_MS,
+};
+
+/** A card's draft: its current question by slug or null, and the picks of at most 40 questions by slug, each comment null or at most {@link MAX_MESSAGE_CHARS} characters. */
+const draftSchema: Schema<CardDraft> = {
+  parse: (value) => {
+    const { step, picks } = (isObject(value) ? value : {}) as Record<string, unknown>;
+
+    if (!(step === null || isSlug(step)) || !isObject(picks) || Object.keys(picks).length > 40) {
+      return { error: 'Expected a draft.' };
+    }
+
+    const checked: Record<string, CardPick> = {};
+
+    for (const [slug, pick] of Object.entries(picks)) {
+      const { letters, other } = (isObject(pick) ? pick : {}) as Record<string, unknown>;
+
+      if (!isSlug(slug) || !isLetters(letters) || !(other === null || (typeof other === 'string' && other.length <= MAX_MESSAGE_CHARS))) {
+        return { error: 'Expected a draft.' };
+      }
+
+      checked[slug] = { letters, other };
+    }
+
+    return { value: { step, picks: checked } };
+  },
+};
+
+const cardKeySchema: Schema<string> = { parse: (value) => (isCardKey(value) ? { value } : { error: 'Expected a card key.' }) };
+const slugSchema: Schema<string> = { parse: (value) => (isSlug(value) ? { value } : { error: 'Expected a question slug.' }) };
+
+export type CardDraftChange = { scopeGen: number; opId: string; sessionId: string; card: string; draft: CardDraft };
+
+/**
+ * Keeps a card's draft in the page's current session (PRD R103): where the operator is in the card and the picks so far, which the hub sends
+ * every page showing the session in a `questions` event. 409 for a card no longer in the conversation.
+ */
+export const CARD_DRAFT: Route<CardDraftChange, { done: true }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}card-draft`,
+  input: expecting('Expected {window, scopeGen, opId, sessionId, card, draft}.', objectOf<CardDraftChange>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, card: cardKeySchema, draft: draftSchema })),
+  response: objectOf<{ done: true }>({ done: trueSchema }),
+  access: { localOnly: false },
+  timeoutMs: COMMAND_MS,
+};
+
+export type CardDismissal = { scopeGen: number; opId: string; sessionId: string; card: string; slug: string };
+
+/**
+ * Dismisses an open question of a card in the page's current session (PRD R103): it stops counting, and the session is told with the next answer
+ * message. 409 for a card no longer in the conversation, a question not on it, and one no longer open, with why.
+ */
+export const CARD_DISMISS: Route<CardDismissal, { done: true }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}card-dismiss`,
+  input: expecting('Expected {window, scopeGen, opId, sessionId, card, slug}.', objectOf<CardDismissal>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, card: cardKeySchema, slug: slugSchema })),
+  response: objectOf<{ done: true }>({ done: trueSchema }),
+  access: { localOnly: false },
+  timeoutMs: COMMAND_MS,
 };
 
 /** A read of the page's current session. */

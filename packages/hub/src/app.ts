@@ -63,7 +63,7 @@ import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
-import { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
+import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
 
 const RELOAD_DEBOUNCE_MS = 300;
@@ -864,9 +864,11 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     handleRoute(ROW_COMMAND, async (input, { key }) => conversation.rowCommand(key, input)),
     handleRoute(ROW_OPEN, async (input, { key }) => conversation.rowOpen(key, input)),
     handleRoute(ROW_PASTE, async (input, { key }) => conversation.rowPaste(key, input)),
-    // A message or a card's answers sent, a native request answered, a resume, the prompt its terminal shows and a key on it, the console's
-    // keys, the context meter's details and the slash commands.
+    // A message or a card's answers sent, a card's draft kept and a question dismissed, a native request answered, a resume, the prompt its
+    // terminal shows and a key on it, the console's keys, the context meter's details and the slash commands.
     handleRoute(SEND, async (input, { key }) => conversation.send(key, input)),
+    handleRoute(CARD_DRAFT, async (input, { key }) => conversation.cardDraft(key, input)),
+    handleRoute(CARD_DISMISS, async (input, { key }) => conversation.cardDismiss(key, input)),
     handleRoute(ANSWER, async (input, { key }) => conversation.answer(key, input)),
     handleRoute(RESUME, async (input, { key }) => conversation.resume(key, input)),
     handleRoute(PROMPT, async (input, { key }) => conversation.prompt(key, input)),
@@ -1017,8 +1019,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         const result = await activity.run(REPORTING, () => runtime.handled(report.sessionId, report['url'] as string, report['releaseKey'] as string | null, report.nativeSessionId));
         return 'refused' in result ? { status: 409, body: { error: result.refused } } : { status: 200, body: result };
       },
-      '/v1/conversation/card-draft': async (body) => (isRecord(body) ? conversation.cardCommand('card-draft', body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, card, draft}.' } }),
-      '/v1/conversation/card-dismiss': async (body) => (isRecord(body) ? conversation.cardCommand('card-dismiss', body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, card, slug}.' } }),
       '/v1/conversation/page-conversation': async (body) => (isRecord(body) ? conversation.pageConversation(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, text, provider?}.' } }),
       // Temporary (mechanics.md M176, M177): a tap or a page shift traced on a touch screen, into the hub's log.
       '/v1/conversation/page-trace': async (body) => {

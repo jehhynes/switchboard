@@ -41,7 +41,7 @@ import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } f
 import type { RowControl } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import type { PromptKeyName } from '@switchboard/core/sessionInputRoutes';
-import { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
+import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
 import { SEND_TRY_MS } from '@switchboard/core/route';
 import { traceTouches } from './shell/touchTrace.js';
@@ -1135,8 +1135,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    */
   const callRetrying = <I extends Record<string, unknown>, O>(route: Declared<I, O>, build: () => NoInfer<I>, retryFor: number): Promise<Called<O, Answer>> =>
     call<I, O, Answer>((name, _first, { timeout }) => post(name, build, false, { timeout, retryFor }), route, build());
-  /** A command for the conversation the page shows, refused by the hub when the page has moved on since. */
-  const command = (name: string, body: Record<string, unknown> = {}, options: { timeout?: number; retryFor?: number; opId?: string } = {}): Promise<Answer> => post(name, () => ({ scopeGen: state.scope?.scopeGen ?? -1, ...body }), false, options);
 
   traceTouches((body) => void post('page-trace', body));
 
@@ -4150,15 +4148,15 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // A conversation still shown goes at the generation it is shown at now, as after a reconnect.
     const scopeGen = target.sessionId === state.session?.id ? (state.scope?.scopeGen ?? target.scopeGen) : target.scopeGen;
 
-    const sent = command('card-draft', { ...target, scopeGen, card: key, draft }).then((answer) => {
+    const sent = callRoute(CARD_DRAFT, { scopeGen, opId: newOp(), sessionId: target.sessionId, card: key, draft }).then((answer) => {
       ui.pending--;
 
       // Only the newest draft's answer counts; an older one's is overtaken by it.
       if (gen === ui.gen) {
-        if (answer.status === 0) {
+        if ('failed' in answer && answer.failed.status === 0) {
           // No answer came: unless an event already carried it back, it stays this page's, to go with the next change; newer typing stays too.
           ui.unsent = ui.unsent === true || ui.awaiting !== undefined;
-        } else if (answer.status !== 200) {
+        } else if ('failed' in answer) {
           // The hub refused it: the hub's draft shows.
           ui.awaiting = undefined;
         } else if (ui.awaiting !== undefined && sameDraft(state.questions?.drafts[key]) === ui.awaiting) {
@@ -4897,9 +4895,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         draw();
 
         if (state.session !== null) {
-          void command('card-dismiss', { sessionId: state.session.id, card: key, slug: button!.dataset['slug']! }).then((answer) => {
-            if (answer.status !== 200) {
-              ui.error = String(answer.body['error'] ?? 'The question was not skipped.');
+          void callRoute(CARD_DISMISS, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), sessionId: state.session.id, card: key, slug: button!.dataset['slug']! }).then((answer) => {
+            if ('failed' in answer) {
+              ui.error = String(answer.failed.body['error'] ?? 'The question was not skipped.');
               draw();
             }
           });
