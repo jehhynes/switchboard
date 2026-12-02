@@ -105,12 +105,6 @@ export type ReplyView = { type: 'reply'; provisional: boolean; unread: boolean; 
 export type ItemView = MessageView | ReplyView;
 
 /**
- * The reply fields a page of a build from before spoken replies were removed still reads until it reloads onto this build, which it would
- * otherwise fail to draw: the primary response as `speak`, no tone and nothing spoken. Remove once no such page can be open.
- */
-const EARLIER_PAGE_REPLY = (primary: string | null) => ({ speak: primary, tone: null, spoken: { state: 'none', atMs: null, saidChars: null } });
-
-/**
  * The state History shows at its top (architecture.md § States): the scoped session's latest, else its work item's latest from another session or
  * the migration. `stale` is `'turn'` once the turn that wrote it ended and `'session'` once its session ended (`stateStale`).
  */
@@ -215,7 +209,7 @@ export function itemView(item: ({ type: 'message' } & ConversationMessage) | ({ 
 
   const { seenAt, workItemId: _workItemId, primaryResponse, ...reply } = view;
 
-  return { ...reply, primaryResponse: primaryResponse ?? null, ...EARLIER_PAGE_REPLY(primaryResponse ?? null), provisional: !inTranscript(item), unread: seenAt === null && countsUnread(reply) };
+  return { ...reply, primaryResponse: primaryResponse ?? null, provisional: !inTranscript(item), unread: seenAt === null && countsUnread(reply) };
 }
 
 /** A screen read of a held session from the holder; null when the holder is not connected or does not serve snapshots. */

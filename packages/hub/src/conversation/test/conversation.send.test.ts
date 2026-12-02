@@ -241,8 +241,6 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     writeFileSync(join(dir, 'projects', projectSlug('D:/w12'), 'n2.jsonl'), `${JSON.stringify({ type: 'assistant', uuid: 'a1', timestamp: new Date(NOW).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: 'Done.\n[details]\nMore.' }] } })}\n`);
     await service.poll();
     expect(mine.frames.filter((frame) => frame.type === 'reply').at(-1)).toMatchObject({ reply: { primaryResponse: 'Done.' } });
-    // A page of an earlier build, still open across the upgrade, reads the same reply from the fields it knows.
-    expect(mine.frames.filter((frame) => frame.type === 'reply').at(-1)).toMatchObject({ reply: { speak: 'Done.', tone: null, spoken: { state: 'none', atMs: null, saidChars: null } } });
     // An event goes to the one window named.
     service.notify(mine.key, SETTINGS, { settings: { briefReplies: true } });
     expect(mine.frames.at(-1)).toMatchObject({ type: 'settings' });
