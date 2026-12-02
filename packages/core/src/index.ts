@@ -50,3 +50,4 @@ export * from './routes/sessionInputRoutes.js';
 export * from './routes/extensionRoutes.js';
 export * from './routes/deviceRoutes.js';
 export * from './routes/heldRoutes.js';
+export * from './routes/fileRoutes.js';

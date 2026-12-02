@@ -117,6 +117,7 @@ export const FILE_RAW: FileRoute<FileQuery> = {
   path: `${PAGE_COMMAND_PATH}file-raw`,
   input: fileQuery,
   response: 'file',
+  sandbox: 'every file',
   access: page,
 };
 

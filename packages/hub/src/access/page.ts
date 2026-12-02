@@ -8,7 +8,7 @@ import { ARTIFACT_SEGMENT, artifactType } from '@switchboard/conversation';
 import { PAGE_SCRIPT_HASHES } from '@switchboard/web';
 import { windowOf } from './workspaces.js';
 import type { ListRow, SourceGroup, ListView } from '../read-model/listView.js';
-import { realInsideSync } from '../files/realPath.js';
+import { realInsideSync } from '@switchboard/core/realPath';
 import type { PageNotice } from '../read-model/notices.js';
 import { CONTROL_GLYPHS } from '../read-model/rows.js';
 import { REFUSAL } from '@switchboard/core/route';

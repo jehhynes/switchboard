@@ -840,7 +840,7 @@ describe("the page's History tab in use", () => {
 
     answers['/page-history'] = { status: 200, body: { view: withLinks, categories: CATEGORIES } };
     answers['/select'] = { status: 200, body: { scopeGen: 2 } };
-    answers[`path=${encodeURIComponent('D:/w/draft.md')}`] = { status: 200, body: { path: 'D:/w/draft.md', name: 'draft.md', kind: 'markdown', contents: '# Draft', tooLarge: false, size: 7, entries: null, more: false } };
+    answers[`path=${encodeURIComponent('D:/w/draft.md')}`] = { status: 200, body: { path: 'D:/w/draft.md', name: 'draft.md', kind: 'markdown', contents: '# Draft', tooLarge: false, size: 7, entries: null, more: false, modified: 1_000 } };
     const { page, source } = start();
 
     hello(source);

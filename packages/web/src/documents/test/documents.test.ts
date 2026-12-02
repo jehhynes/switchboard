@@ -32,15 +32,15 @@ describe('the documents (documents.ts)', () => {
       newOp: () => `op${posts.length + 1}`,
       storage: deviceStorage(() => localStorage),
       signal: page.signal,
-      fetch: async (url) => {
+      requests: { setTimeout: (run, ms) => setTimeout(run, ms), clearTimeout: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>), fetch: async (url) => {
         const path = new URL(String(url), 'http://hub').searchParams.get('path') ?? '';
 
         reads.push(path);
         // The hub names the artifact a file is, by its real path.
         const named = now.artifacts.find((one) => `D:/w/${one.path}` === path);
 
-        return new Response(JSON.stringify({ path, name: path.split('/').pop(), kind: 'text', contents: 'x', tooLarge: false, size: 1, entries: null, more: false, ...(named === undefined ? {} : { artifact: named.path }) }), { status: 200 });
-      },
+        return new Response(JSON.stringify({ path, name: path.split('/').pop(), kind: 'text', contents: 'x', tooLarge: false, size: 1, entries: null, more: false, modified: null, ...(named === undefined ? {} : { artifact: named.path }) }), { status: 200 });
+      } },
       key: () => 'pk',
       scope: () => 'pk 1',
       workItemId: () => now.workItemId,

@@ -206,7 +206,7 @@ describe('the page in use', () => {
     const { page, source } = start();
     const opens = [{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', file: 'D:/git/wt/1/reply.md' }];
 
-    answers['/local-file?'] = { status: 200, body: { path: 'D:/git/wt/1/reply.md', name: 'reply.md', kind: 'markdown', contents: '# Reply', tooLarge: false, size: 7, entries: null, more: false } };
+    answers['/local-file?'] = { status: 200, body: { path: 'D:/git/wt/1/reply.md', name: 'reply.md', kind: 'markdown', contents: '# Reply', tooLarge: false, size: 7, entries: null, more: false, modified: 1_000 } };
 
     hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', opens, pastes: ['Reply'], url: 'https://github.com/o/r/issues/1' })])] });
     click('button.actions');
@@ -235,7 +235,7 @@ describe('the page in use', () => {
     window.innerWidth = 1440;
     const { page, source } = start();
     const draft = 'D:/w/.wip/artifacts/w1/chat/review.md';
-    const read = (path: string, name: string, artifact?: string) => ({ status: 200, body: { path, name, kind: 'markdown', contents: '# Doc', tooLarge: false, size: 5, entries: null, more: false, ...(artifact === undefined ? {} : { artifact }) } });
+    const read = (path: string, name: string, artifact?: string) => ({ status: 200, body: { path, name, kind: 'markdown', contents: '# Doc', tooLarge: false, size: 5, entries: null, more: false, modified: 1_000, ...(artifact === undefined ? {} : { artifact }) } });
 
     answers[`path=${encodeURIComponent(draft)}`] = read(draft, 'review.md', 'chat/review.md');
     answers[`path=${encodeURIComponent('.wip/artifacts/w1/chat/plan.md')}`] = read('D:/w/.wip/artifacts/w1/chat/plan.md', 'plan.md', 'chat/plan.md');
@@ -286,7 +286,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     const { page, source } = start();
     const plan = '.wip/artifacts/w1/chat/plan.md';
     const link = `#panel a.path-link[data-target="${plan}"]`;
-    const read = (path: string, artifact?: string) => ({ status: 200, body: { path, name: 'plan.md', kind: 'markdown', contents: '# Doc', tooLarge: false, size: 5, entries: null, more: false, ...(artifact === undefined ? {} : { artifact }) } });
+    const read = (path: string, artifact?: string) => ({ status: 200, body: { path, name: 'plan.md', kind: 'markdown', contents: '# Doc', tooLarge: false, size: 5, entries: null, more: false, modified: 1_000, ...(artifact === undefined ? {} : { artifact }) } });
     const shown = () => root.querySelector('#detail .side-switch > .selected[data-id]')?.getAttribute('data-id');
     const settle = async () => {
       await flush();
@@ -321,7 +321,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
   it('leaves the tab the operator moved to when a file read answers late as an artifact, and keeps the artifact for the column of a narrow page', async () => {
     window.innerWidth = 1440;
     const plan = '.wip/artifacts/w1/chat/plan.md';
-    const artifactRead = { status: 200, body: { path: `D:/w/${plan}`, name: 'plan.md', kind: 'markdown', contents: '# Plan', tooLarge: false, size: 6, entries: null, more: false, artifact: 'chat/plan.md' } };
+    const artifactRead = { status: 200, body: { path: `D:/w/${plan}`, name: 'plan.md', kind: 'markdown', contents: '# Plan', tooLarge: false, size: 6, entries: null, more: false, modified: 1_000, artifact: 'chat/plan.md' } };
     const kept = () => posts.filter((post) => post.url.endsWith('/page-tabs')).length;
     let release = (): void => {};
 
@@ -381,7 +381,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     await flush();
     expect(reads()).toBe(1);
 
-    answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Fresh', tooLarge: false, size: 7, entries: null, more: false } };
+    answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Fresh', tooLarge: false, size: 7, entries: null, more: false, modified: 1_000 } };
     source.emit('hello', { key: 'pk9', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     hello(source, { key: 'pk9', scope: { ...scope, scopeGen: 6 }, items });
     await flush();
@@ -398,12 +398,12 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     expect(root.querySelector('#detail .file-viewer .empty')).toBeNull();
 
     // A loaded tab read again as a turn ends, its read still on its way at a reconnect, is read again then, and the earlier answer never shows.
-    answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Stale', tooLarge: false, size: 7, entries: null, more: false }, wait: new Promise((resolve) => (release = resolve)) };
+    answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Stale', tooLarge: false, size: 7, entries: null, more: false, modified: 1_000 }, wait: new Promise((resolve) => (release = resolve)) };
     source.emit('session', { session: session({ state: 'running' }) });
     source.emit('session', { session: session({ state: 'idle' }) });
     await flush();
     expect(reads()).toBe(3);
-    answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Current', tooLarge: false, size: 9, entries: null, more: false } };
+    answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Current', tooLarge: false, size: 9, entries: null, more: false, modified: 1_000 } };
     source.emit('hello', { key: 'pk10', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     hello(source, { key: 'pk10', scope: { ...scope, scopeGen: 7 }, items });
     await flush();
@@ -484,7 +484,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     // The page asks for its work item, so it shows it again on a new stream.
     history.replaceState(null, '', '#w=1');
     const { page, source } = start();
-    const read = (contents: string, wait?: Promise<void>) => ({ status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents, tooLarge: false, size: 7, entries: null, more: false }, ...(wait === undefined ? {} : { wait }) });
+    const read = (contents: string, wait?: Promise<void>) => ({ status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents, tooLarge: false, size: 7, entries: null, more: false, modified: 1_000 }, ...(wait === undefined ? {} : { wait }) });
     const items = [reply('r1', 2, { opening: 'See [notes](notes.md).' })];
     const doc = () => root.querySelector<HTMLElement>('#detail .detail-body .file-viewer .artifact-doc');
     const text = () => doc()?.textContent?.trim();
@@ -553,7 +553,7 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     const tabs = (target: string) => ({ side: 'file', tab: 'conversation', artifact: null, changes: false, changesFile: null, files: [{ target, line: null }], file: 0, history: false });
 
     localStorage.setItem('switchboard.tabs', JSON.stringify({ w1: tabs(plan) }));
-    answers['local-file'] = { status: 200, body: { path: `D:/w/${plan}`, name: 'plan.md', kind: 'markdown', contents: '# Plan', tooLarge: false, size: 6, entries: null, more: false, artifact: 'chat/plan.md' } };
+    answers['local-file'] = { status: 200, body: { path: `D:/w/${plan}`, name: 'plan.md', kind: 'markdown', contents: '# Plan', tooLarge: false, size: 6, entries: null, more: false, modified: 1_000, artifact: 'chat/plan.md' } };
     answers['/artifact/'] = { status: 200, body: {}, text: '# Plan' };
 
     const { page, source } = start();
@@ -581,12 +581,12 @@ it("opens an artifact's file link by a fresh read each time: a link retargeted s
     // A read that answers after the page has left its work item is dropped, there and on the work item's return.
     let release = (): void => {};
 
-    answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Late', tooLarge: false, size: 6, entries: null, more: false }, wait: new Promise((resolve) => (release = resolve)) };
+    answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Late', tooLarge: false, size: 6, entries: null, more: false, modified: 1_000 }, wait: new Promise((resolve) => (release = resolve)) };
     again.source.emit('reply', { reply: reply('r2', 3, { opening: 'See [notes](notes.md).' }) });
     click('#panel a.path-link[data-target="notes.md"]');
     click('[data-work-item="2"]');
     hello(again.source, { scope: { ...scope, workItemId: 2, scopeGen: 4 } });
-    answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Now', tooLarge: false, size: 5, entries: null, more: false } };
+    answers['local-file'] = { status: 200, body: { path: 'D:/w/notes.md', name: 'notes.md', kind: 'markdown', contents: '# Now', tooLarge: false, size: 5, entries: null, more: false, modified: 1_000 } };
     click('[data-work-item="1"]');
     hello(again.source, { scope: { ...scope, scopeGen: 5 }, items: [reply('r2', 3, { opening: 'See [notes](notes.md).' })] });
     await flush();

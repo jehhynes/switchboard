@@ -5,13 +5,14 @@ import { mkdirSync, mkdtempSync, openSync, renameSync, rmSync, symlinkSync, writ
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { handleFileRoute, handleRoute, handleUpload, PAGE_COMMANDS, listenHub } from '../server.js';
+import { handleArtifact, handleFileRoute, handleRoute, handleUpload, PAGE_COMMANDS, listenHub } from '../server.js';
 import { zip } from '../../install/browserExtension.js';
 import { unzip } from '../../install/test/unzip.js';
 import type { HubServer, PageRoutes } from '../server.js';
 import type { RemoteAccess } from '../../access/page.js';
 import { createHash } from 'node:crypto';
-import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, Store } from '@switchboard/core';
+import { REFUSAL, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, Store } from '@switchboard/core';
+import { OTHER_SIGN_IN, pageClosed } from '../../access/pageScopes.js';
 import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
@@ -28,6 +29,8 @@ import { handleExtensionRoute } from '../extension.js';
 import { declared } from './declared.js';
 import { artifactFile, PAIR_SCRIPT, PageAccess, pageCookie, PAGE_SESSION_MS } from '../../access/page.js';
 import { LOCAL_FILES_PAIRED_ONLY, localRoots, openLocalFile } from '../../files/localFiles.js';
+import { localFileRoutes } from '../../files/localFileRoutes.js';
+import { ARTIFACT, LOCAL_FILE, LOCAL_FILE_RAW } from '@switchboard/core/fileRoutes';
 import { item, session } from '../../test/viewFixtures.js';
 import { until } from '../../test/helpers.js';
 
@@ -143,6 +146,8 @@ describe('the web page routes', () => {
     const posted: unknown[] = [];
     // What the router told each declared route's handler of its caller.
     const contexts: unknown[] = [];
+    // What the local file and artifact routes' handlers were asked for, and for whom.
+    const reads: unknown[] = [];
     const uploaded: unknown[] = [];
     const closed: string[] = [];
     const consoles: string[] = [];
@@ -175,29 +180,6 @@ describe('the web page routes', () => {
       isPage: (key) => pages.has(key),
       list: () => [{ kind: 'item', title: 'T', conversations: [] }],
       files: async (key) => (key === 'page-1' ? [{ path: 'a.ts', dir: false }] : null),
-      artifact: (key, name) => {
-        const external = join(folder, 'report.md');
-
-        // An external artifact's file comes open with its checked size, as the hub's service hands it over.
-        if (key === 'page-1' && (name === '@1/report.md' || name === '@1/empty.md')) {
-          writeFileSync(external, '# Report grown later');
-          return { path: external, mime: 'text/markdown; charset=utf-8', sandboxed: false, fd: openSync(external, 'r'), size: name === '@1/empty.md' ? 0 : 8 };
-        }
-
-        // A file checked, then its folder swapped for a junction out of the artifact folder before the route opens it.
-        if (key === 'page-1' && name === 'chat/swapped.html') {
-          const checked = artifactFile(folder, 'chat/page.html');
-
-          mkdirSync(join(dir, 'outside'), { recursive: true });
-          writeFileSync(join(dir, 'outside', 'page.html'), 'secret');
-          renameSync(join(folder, 'chat'), join(folder, 'chat-old'));
-          symlinkSync(join(dir, 'outside'), join(folder, 'chat'), 'junction');
-          return checked;
-        }
-
-        return key === 'page-1' ? artifactFile(folder, name) : null;
-      },
-      localFile: async (key, target, paired) => (pages.has(key) ? openLocalFile(localRoots({ folder, cwd: folder }, [], null, paired), target) : null),
       console: (key, sessionId, write) => {
         if (key !== 'page-1' || sessionId !== 's1') {
           return { status: 403, error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' };
@@ -253,8 +235,38 @@ describe('the web page routes', () => {
           return { status: 200, body: { ...CHANGED, from: input.from ?? 'base' }, etag: 'e1' };
         }),
         handleFileRoute(FILE_RAW, async (input) =>
-          input.path === 'shot.png' ? { status: 200, body: null, file: { mime: 'image/svg+xml', bytes: Buffer.from('<svg/>') } } : { status: 404, body: { error: 'Only a picture or a PDF of this worktree is sent as a file.' } },
+          input.path === 'shot.png' ? { status: 200, body: null, file: { mime: 'image/png', bytes: Buffer.from('png') } } : { status: 404, body: { error: 'Only a picture or a PDF of this worktree is sent as a file.' } },
         ),
+        // A local file a link names, read for the page's folder, and an artifact's file.
+        ...localFileRoutes(async (key, target, paired) => {
+          reads.push({ local: target, key, paired });
+          return pages.has(key) ? openLocalFile(localRoots({ folder, cwd: folder }, [], null, paired), target) : null;
+        }),
+        handleArtifact(ARTIFACT, (name, context) => {
+          const { key } = context;
+          const external = join(folder, 'report.md');
+
+          reads.push({ artifact: name, ...context });
+
+          // An external artifact's file comes open with its checked size, as the hub's service hands it over.
+          if (key === 'page-1' && (name === '@1/report.md' || name === '@1/empty.md')) {
+            writeFileSync(external, '# Report grown later');
+            return { path: external, mime: 'text/markdown; charset=utf-8', sandboxed: false, fd: openSync(external, 'r'), size: name === '@1/empty.md' ? 0 : 8 };
+          }
+
+          // A file checked, then its folder swapped for a junction out of the artifact folder before the route opens it.
+          if (key === 'page-1' && name === 'chat/swapped.html') {
+            const checked = artifactFile(folder, 'chat/page.html');
+
+            mkdirSync(join(dir, 'outside'), { recursive: true });
+            writeFileSync(join(dir, 'outside', 'page.html'), 'secret');
+            renameSync(join(folder, 'chat'), join(folder, 'chat-old'));
+            symlinkSync(join(dir, 'outside'), join(folder, 'chat'), 'junction');
+            return checked;
+          }
+
+          return key === 'page-1' ? artifactFile(folder, name) : null;
+        }),
         // A file the composer attaches, answered with the path the hub wrote it to.
         handleUpload(UPLOAD, async (input, bytes, { key, remote }) => {
           uploaded.push({ key, remote, ...input, bytes: bytes.toString('utf8') });
@@ -272,7 +284,7 @@ describe('the web page routes', () => {
     const link = await send(server.port, 'POST', '/page/link', { Authorization: `Bearer ${server.token}` });
     const url = new URL(JSON.parse(link.body).url as string);
 
-    return { posted, contexts, uploaded, uploadLogs, closed, consoles, url, folder, installed, browserPosts, iframe, access: page.access, open: () => page.opened() };
+    return { posted, contexts, reads, uploaded, uploadLogs, closed, consoles, url, folder, installed, browserPosts, iframe, access: page.access, open: () => page.opened() };
   }
 
   it('serves a read-only hub log tail only to a signed-in page with a valid line count', async () => {
@@ -1150,14 +1162,14 @@ describe('the web page routes', () => {
     expect([pathless.status, JSON.parse(pathless.body)]).toEqual([400, { error: 'Expected a path relative to the worktree and a side, disk or base.', code: 'invalid-input' }]);
     expect(posted).toEqual([]);
 
-    // A worktree picture under the Changes routes' checks, always with the artifacts' sandbox.
+    // A worktree picture under the Changes routes' checks, always with the artifacts' sandbox, a PNG too.
     const raw = await send(server.port, 'GET', '/v1/conversation/file-raw?window=page-1&path=shot.png&side=disk', { Cookie: cookie });
 
     expect(raw.status).toBe(200);
-    expect(raw.headers['content-type']).toBe('image/svg+xml');
+    expect(raw.headers['content-type']).toBe('image/png');
     expect(raw.headers['content-security-policy']).toMatch(/^sandbox allow-scripts; default-src 'none'/);
     expect(raw.headers['x-content-type-options']).toBe('nosniff');
-    expect(raw.body).toBe('<svg/>');
+    expect(raw.body).toBe('png');
     expect((await send(server.port, 'GET', '/v1/conversation/file-raw?window=page-1&path=notes.md&side=disk', { Cookie: cookie })).status).toBe(404);
     expect((await send(server.port, 'GET', '/v1/conversation/file-raw?window=page-2&path=shot.png&side=disk', { Cookie: cookie })).status).toBe(403);
     expect((await send(server.port, 'GET', '/v1/conversation/file-raw?window=page-1&path=shot.png&side=disk', {})).status).toBe(401);
@@ -1367,6 +1379,7 @@ describe('the web page routes', () => {
     writeFileSync(join(folder, 'notes.md'), '# Notes');
     writeFileSync(join(folder, 'shot.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
     writeFileSync(join(folder, 'logo.svg'), '<svg xmlns="http://www.w3.org/2000/svg"><script>1</script></svg>');
+    writeFileSync(join(folder, 'doc.pdf'), '%PDF-1.4');
     writeFileSync(join(dir, 'secret.txt'), 'secret');
 
     const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, Cookie: cookie } }, (response) => response.resume());
@@ -1402,6 +1415,13 @@ describe('the web page routes', () => {
     expect(picture.headers['content-type']).toBe('image/png');
     expect(picture.headers['x-content-type-options']).toBe('nosniff');
     expect(picture.headers['content-security-policy']).toBeUndefined();
+    expect(picture.headers['content-length']).toBe('4');
+    expect(picture.headers['cache-control']).toBe('no-store');
+    expect(picture.headers['content-disposition']).toBe('inline');
+    // A PDF goes without the sandbox, since the browser's viewer does not run in one.
+    const pdf = await get('/v1/conversation/local-file-raw?window=page-1&path=doc.pdf');
+
+    expect([pdf.status, pdf.headers['content-type'], pdf.headers['content-security-policy'], pdf.body]).toEqual([200, 'application/pdf', undefined, '%PDF-1.4']);
     // An SVG's scripts run with an opaque origin and no network, as an artifact's do, should it be opened on its own.
     expect((await get('/v1/conversation/local-file-raw?window=page-1&path=logo.svg')).headers['content-security-policy']).toMatch(/^sandbox allow-scripts; default-src 'none'/);
     // Text goes only as the page's own view of it, never as a document of this origin.
@@ -1471,6 +1491,62 @@ describe('the web page routes', () => {
     stream.destroy();
     await until(() => (server.clients() === 0 ? true : null));
     expect((await get('/v1/conversation/local-file?window=page-1&path=notes.md')).status).toBe(403);
+  });
+
+  it("answers the local file and artifact routes through their declarations, with the page key's caller, and refuses before the handler runs", async () => {
+    const { url, reads } = await serve();
+    const cookie = String((await send(server.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const second = new URL((JSON.parse((await send(server.port, 'POST', '/page/link', { Authorization: `Bearer ${server.token}` })).body) as { url: string }).url);
+    const other = String((await send(server.port, 'GET', `${second.pathname}${second.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, Cookie: cookie } }, (response) => response.resume());
+
+    stream.on('error', () => {});
+    stream.end();
+    await until(() => (server.clients() === 1 ? true : null));
+    writeFileSync(join(dir, 'w1', 'notes.md'), '# Notes');
+
+    const get = async (path: string, headers: Record<string, string>) => {
+      const answer = await send(server.port, 'GET', path, headers);
+
+      return [answer.status, answer.status === 200 ? answer.body : JSON.parse(answer.body)];
+    };
+
+    // The handlers get the target or the decoded name, and the page key and place the router checked.
+    expect(await get(`${LOCAL_FILE.path}?window=page-1&path=notes.md`, { Cookie: cookie })).toEqual([200, expect.stringContaining('"contents":"# Notes"')]);
+    expect(await get(`${LOCAL_FILE_RAW.path}?window=page-1&path=notes.md`, { Cookie: cookie })).toEqual([404, { error: 'Only a picture, a PDF, a recording or a video is sent as a file.' }]);
+    expect(await get(`${ARTIFACT.path}page-1/chat/page/my%20shot%20%231.png`, {})).toEqual([200, 'png']);
+    // A parameter given twice counts once, by its first value, as the page key does.
+    expect(await get(`${LOCAL_FILE.path}?window=page-1&path=missing.md&path=notes.md`, { Cookie: cookie })).toEqual([404, { error: 'No such file in this conversation’s folders.' }]);
+    expect(reads.splice(0)).toEqual([
+      { local: 'notes.md', key: 'page-1', paired: false },
+      { local: 'notes.md', key: 'page-1', paired: false },
+      { artifact: 'chat/page/my shot #1.png', key: 'page-1', remote: false },
+      { local: 'missing.md', key: 'page-1', paired: false },
+    ]);
+
+    // None of these reaches a handler: no cookie, a key no page holds, another sign-in's key, another name for this machine.
+    const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '100.64.0.2', 'Tailscale-User-Login': 'alex@example.com' };
+
+    for (const path of [LOCAL_FILE.path, LOCAL_FILE_RAW.path]) {
+      expect(await get(`${path}?window=page-1&path=notes.md`, {})).toEqual([401, { error: 'unauthorized', code: REFUSAL.signedOut }]);
+      expect(await get(`${path}?window=page-9&path=notes.md`, { Cookie: cookie })).toEqual([403, pageClosed().body]);
+      expect(await get(`${path}?path=notes.md`, { Cookie: cookie })).toEqual([403, pageClosed().body]);
+      expect(await get(`${path}?window=page-1&path=notes.md`, { Cookie: other })).toEqual([403, { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn }]);
+      expect(await get(`${path}?window=page-1&path=notes.md`, { Cookie: cookie, Host: 'evil.example' })).toMatchObject([403, { code: REFUSAL.address }]);
+      expect(await get(`${path}?window=page-1&path=notes.md`, { ...ts, Cookie: cookie })).toMatchObject([403, { code: REFUSAL.address }]);
+    }
+
+    // An artifact takes no cookie, so its key must be held by a page from the same place: another place, or a key no page holds, finds nothing.
+    remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
+    expect(await get(`${ARTIFACT.path}page-1/chat/page.html`, ts)).toEqual([404, { error: 'No such artifact here.' }]);
+    expect(await get(`${ARTIFACT.path}page-9/chat/page.html`, {})).toEqual([404, { error: 'No such artifact here.' }]);
+    expect(await get(`${ARTIFACT.path}page-1/chat/page.html`, { Host: 'evil.example' })).toMatchObject([403, { code: REFUSAL.address }]);
+    expect(reads).toEqual([]);
+    // A name the handler does not serve is the same 404.
+    expect(await get(`${ARTIFACT.path}page-1/chat/missing.html`, {})).toEqual([404, { error: 'No such artifact here.' }]);
+    expect(reads.splice(0)).toEqual([{ artifact: 'chat/missing.html', key: 'page-1', remote: false }]);
+    stream.destroy();
+    await until(() => (server.clients() === 0 ? true : null));
   });
 
   it("streams a page's console only with its cookie, for its page key and shown session, and takes its keys only from the page's origin", async () => {

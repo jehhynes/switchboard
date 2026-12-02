@@ -20,7 +20,7 @@ import { checkErrors, filePluginPaths, loadConfig, noKind, pluginPaths, readSett
 import { PluginRegistry } from './sources/plugins.js';
 import type { Config } from './settings/config.js';
 import type { HubApp } from './lifecycle/serve.js';
-import { doneOr, handleFileRoute, handleRoute, handleUpload } from './routes/server.js';
+import { doneOr, handleArtifact, handleFileRoute, handleRoute, handleUpload } from './routes/server.js';
 import type { ReplyTo, RouteHandler, RouteReply } from './routes/server.js';
 import { BUILT_IN_PROVIDERS, Runtime } from './runtime.js';
 import type { ReportBody, RuntimeDeps } from './runtime.js';
@@ -53,6 +53,8 @@ import { keptDismissals, Notices } from './read-model/notices.js';
 import type { Notice } from './read-model/notices.js';
 import { systemNotifier } from './alerts/systemAlerts.js';
 import { localRoots, mainCheckout, openPageFile, pasteText } from './files/localFiles.js';
+import { localFileRoutes } from './files/localFileRoutes.js';
+import { ARTIFACT } from '@switchboard/core/fileRoutes';
 import { spawnEnvironment } from './lifecycle/processEnvironment.js';
 import { PageTargets } from './alerts/pageTargets.js';
 import type { PageBrowser } from './routes/server.js';
@@ -924,6 +926,32 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     handleRoute(TREE, async ({ dir }, { key }) => pageTree.tree(key, dir ?? null)),
     handleRoute(SEARCH, async (input, { key }) => pageTree.search(key, new URLSearchParams(Object.entries(input).filter((entry): entry is [string, string] => entry[1] !== undefined)))),
     handleRoute(MARK_VIEWED, async (input, { key }) => pageChanges.viewedCommand({ ...input, window: key })),
+    // A local file a link in the shown conversation names, and an artifact's file, by the page key in its address (architecture.md § Web page).
+    ...localFileRoutes(async (key, target, paired) => {
+      const scope = scopes.isPage(key) ? scopes.scope(key) : null;
+
+      if (scope === null || scope.workItemId === null) {
+        return null;
+      }
+
+      // The conversation's folders: its own, each of its work item's sessions' working folder and scratchpad, and its ticket's worktree and
+      // repository root (architecture.md § Web page); for a paired device, only the current session's working folder and those checkouts
+      // (architecture.md § Remote access).
+      const ticketId = store.work.workItem(scope.workItemId)?.ticketId;
+      const ticket = ticketId === undefined ? null : store.work.ticket(ticketId);
+      const root = ticket === null ? null : ticketRoot(config.settings, ticket, store.work.reposBySource());
+      const worktree = ticketId === undefined ? null : (store.work.worktreeFor(ticketId)?.path ?? null);
+      // A reported worktree may belong to another repository than the ticket's root names, so its own main checkout counts too.
+      const checkouts = [worktree, worktree === null ? null : await mainCheckout(worktree), root !== null && 'root' in root ? root.root : null];
+
+      // Open report's draft, which may lie outside them, opens as that one file (architecture.md § Web page).
+      const row = listRowOf(views().list, scope.workItemId);
+      const report = row === null ? null : pageReportOf(row);
+
+      // A file that is one of the work item's artifacts opens as that artifact's tab on the page.
+      return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts), files: report === null ? [] : [report], never: [home] }, target, (real) => conversation.pageArtifactAt(key, real));
+    }),
+    handleArtifact(ARTIFACT, (name, { key }) => conversation.artifactFile(key, name)),
   ];
 
   // What the browser extension reads and posts, on the extension port and through the web page's origin (architecture.md § Browser
@@ -1091,31 +1119,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       isPage: (key) => scopes.isPage(key),
       list: () => conversation.pageList(),
       files: (key, query) => conversation.files(key, query),
-      artifact: (key, name) => conversation.artifactFile(key, name),
-      localFile: async (key, target, paired) => {
-        const scope = scopes.isPage(key) ? scopes.scope(key) : null;
-
-        if (scope === null || scope.workItemId === null) {
-          return null;
-        }
-
-        // The conversation's folders: its own, each of its work item's sessions' working folder and scratchpad, and its ticket's worktree and
-        // repository root (architecture.md § Web page); for a paired device, only the current session's working folder and those checkouts
-        // (architecture.md § Remote access).
-        const ticketId = store.work.workItem(scope.workItemId)?.ticketId;
-        const ticket = ticketId === undefined ? null : store.work.ticket(ticketId);
-        const root = ticket === null ? null : ticketRoot(config.settings, ticket, store.work.reposBySource());
-        const worktree = ticketId === undefined ? null : (store.work.worktreeFor(ticketId)?.path ?? null);
-        // A reported worktree may belong to another repository than the ticket's root names, so its own main checkout counts too.
-        const checkouts = [worktree, worktree === null ? null : await mainCheckout(worktree), root !== null && 'root' in root ? root.root : null];
-
-        // Open report's draft, which may lie outside them, opens as that one file (architecture.md § Web page).
-        const row = listRowOf(views().list, scope.workItemId);
-        const report = row === null ? null : pageReportOf(row);
-
-        // A file that is one of the work item's artifacts opens as that artifact's tab on the page.
-        return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts), files: report === null ? [] : [report], never: [home] }, target, (real) => conversation.pageArtifactAt(key, real));
-      },
       console: (key, sessionId, send, end) => pageConsole.open(key, sessionId, send, end),
       browser,
     },

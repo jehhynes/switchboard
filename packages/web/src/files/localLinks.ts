@@ -1,22 +1,12 @@
 // Local file links (architecture.md § Web page): reading a link's target and line, the hub's routes for a local file, and a local Markdown
 // file drawn as HTML, its relative links and pictures resolved against its own folder.
+import { LOCAL_FILE, LOCAL_FILE_RAW } from '@switchboard/core/fileRoutes';
+import type { LocalFileView } from '@switchboard/core/fileRoutes';
+import { routeUrl } from '../connection/call.js';
 import { escape, markdownBody, renderMarkdown } from '../markdown/markdown.js';
 
-/** What the hub answers for a local file or folder (`LocalFileView` in packages/hub/src/files/localFiles.ts). */
-export interface LocalFileData {
-  path: string;
-  name: string;
-  kind: 'text' | 'markdown' | 'image' | 'pdf' | 'audio' | 'video' | 'binary' | 'dir';
-  contents: string | null;
-  tooLarge: boolean;
-  size: number | null;
-  entries: Array<{ name: string; dir: boolean }> | null;
-  more: boolean;
-  /** The file's modification time, which a picture's or PDF's address carries so a new version loads again; null or absent for a folder. */
-  modified?: number | null;
-  /** The work item's artifact this file is, by real path: the page shows that artifact's tab in place of a file tab. */
-  artifact?: string;
-}
+/** What the hub answers for a local file or folder. */
+export type LocalFileData = LocalFileView;
 
 /**
  * The path a `file:` URI names, still percent-encoded: `file:///D:/a.ts`, `file:/D:/a.ts` and `file://localhost/D:/a.ts` give `D:/a.ts`,
@@ -72,7 +62,7 @@ export function linkTarget(href: string): { path: string; line: number | null } 
 
 /** The hub's view of a local file for a page key, or its bytes for a picture or PDF (`raw`). */
 export function localFileUrl(key: string, path: string, raw = false): string {
-  return `/v1/conversation/local-file${raw ? '-raw' : ''}?window=${encodeURIComponent(key)}&path=${encodeURIComponent(path)}`;
+  return routeUrl(raw ? LOCAL_FILE_RAW : LOCAL_FILE, key, { path });
 }
 
 /** Joins a relative link to the folder of the file it is in, with forward slashes; `..` steps out of it as a path does. */

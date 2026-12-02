@@ -6,7 +6,7 @@ import type { ArtifactView } from '@switchboard/protocol';
 import { PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
-import type { Answer } from '../connection/request.js';
+import type { Answer, RequestDeps } from '../connection/request.js';
 import { fileKind } from '../files/fileTabs.js';
 import { LocalFilesController } from '../files/localFiles.js';
 import type { FileViews } from '../files/fileView.js';
@@ -31,8 +31,8 @@ export interface DocumentsInputs {
   storage: DeviceStorage;
   /** Ends the documents' listeners with the page. */
   signal: AbortSignal;
-  /** Reads a local file from the hub (localFiles.tsx). */
-  fetch: typeof fetch;
+  /** How a local file's read reaches the hub, within its route's deadline (localFiles.tsx). */
+  requests: RequestDeps;
   /** The page key, null before the stream's hello. */
   key(): string | null;
   /** What the page shows, its page key and scope generation, so a file read for an earlier one is dropped. */
@@ -241,7 +241,7 @@ export function documents(inputs: DocumentsInputs): Documents {
 
   // Local file links' tabs (architecture.md § Web page); the hub decides what a paired device may read (architecture.md § Remote access).
   const files: LocalFilesController = new LocalFilesController({
-    fetch: (...args) => inputs.fetch(...args),
+    requests: inputs.requests,
     key: () => inputs.key(),
     draw: () => inputs.draw(),
     show: () => {

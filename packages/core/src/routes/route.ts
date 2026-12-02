@@ -76,15 +76,34 @@ export interface Route<I, O, M extends 'GET' | 'POST' = 'GET' | 'POST'> {
 }
 
 /**
- * A `GET` page route that answers with a file's bytes under its media type and the artifacts' sandbox, which the page loads by its address in an
- * `img`, a frame or a player, so it has no deadline of its own.
+ * A `GET` page route that answers with a file's bytes under its media type, which the page loads by its address in an `img`, a frame or a
+ * player, so it has no deadline of its own.
  */
 export interface FileRoute<I> {
   method: 'GET';
   path: string;
   input: Schema<I>;
   response: 'file';
+  /**
+   * Which files go out under the artifacts' sandbox CSP: every file, or only an SVG, whose scripts then run with an opaque origin, so a PDF
+   * still opens in the browser's viewer, which does not run in a sandbox.
+   */
+  sandbox: 'every file' | 'svg';
   access: Access;
+}
+
+/**
+ * A `GET` route that answers with a file of the shown work item's artifacts, `<path><page key>/<name>`, under its media type, an HTML page, an
+ * SVG or a file of unknown type under the artifacts' sandbox CSP. A sandboxed frame's own requests carry no cookie and an HTML artifact's
+ * relative links must resolve, so the page key in its path is its access, taken only from where the page that holds the key signed in.
+ */
+export interface ArtifactRoute {
+  method: 'GET';
+  /** The address's start, ending in `/`, which the page key and the artifact's name follow. */
+  path: string;
+  /** The artifact's name, the rest of the address after the page key, decoded. */
+  input: Schema<{ name: string }>;
+  response: 'artifact';
 }
 
 /**

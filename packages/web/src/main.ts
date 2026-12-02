@@ -745,7 +745,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     newOp: () => newOp(),
     storage: device,
     signal: listening.signal,
-    fetch: (...args) => readFetch(...args),
+    requests: timers,
     key: () => state.key,
     scope: () => `${state.key ?? ''} ${state.scope?.scopeGen ?? ''}`,
     workItemId: () => state.scope?.workItemId ?? null,

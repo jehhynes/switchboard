@@ -21,7 +21,7 @@ function withPage(opens: { count: number } = { count: 0 }): Pick<HubServerOption
   let keys = 0;
 
   return {
-    page: { access: new PageAccess(Store.open(':memory:').access), asset: () => null, opened: () => `key-${++keys}`, isPage: (key) => key.startsWith('key-'), list: () => [], files: async () => null, artifact: () => null },
+    page: { access: new PageAccess(Store.open(':memory:').access), asset: () => null, opened: () => `key-${++keys}`, isPage: (key) => key.startsWith('key-'), list: () => [], files: async () => null },
     conversation: (_key, write) => {
       opens.count++;
       write('event: hello\ndata: {}\n\n');

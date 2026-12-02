@@ -1,7 +1,8 @@
 import type { LogLevel } from '@switchboard/core';
+import { realInsideSync } from '@switchboard/core/realPath';
 import { readdirSync, readFileSync, realpathSync, statSync, watch } from 'node:fs';
 import type { Dirent, FSWatcher } from 'node:fs';
-import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
+import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 
 /** How the web page opens an artifact (architecture.md § Artifacts): by its file's extension. */
@@ -96,21 +97,6 @@ export function parseArtifact(text: string, name: string): { owner: string; kind
   const title = meta['title'] || /^#\s+(.+)$/m.exec(body)?.[1]?.trim() || /<title>([^<]+)<\/title>/i.exec(body)?.[1]?.trim() || file.replace(/\.[^.]+$/, '');
 
   return { owner, kind, title };
-}
-
-/**
- * The real path of `rel`, a path with forward slashes under `dir`, or null when there is none or a link on the way, a symlink or a junction,
- * takes it out of `dir` (claude-collab's real-path containment).
- */
-export function realInside(dir: string, rel: string): string | null {
-  try {
-    const real = realpathSync.native(join(dir, ...rel.split('/')));
-    const inside = relative(realpathSync.native(dir), real);
-
-    return inside !== '' && inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside) ? real : null;
-  } catch {
-    return null;
-  }
 }
 
 export interface ArtifactFolderDeps {
@@ -321,7 +307,7 @@ export class ArtifactFolder {
    * whose time, change time and size are the ones read before is unchanged, so a rewrite that keeps the file's time still counts.
    */
   #scan(name: string): void {
-    const real = realInside(this.dir, name);
+    const real = realInsideSync(this.dir, name);
     let stat;
 
     try {
@@ -438,7 +424,7 @@ export function externalFile(entry: ExternalEntry, rest: string): string | null 
   }
 
   // Resolved inside the file's own folder, so a link or junction in it leads nowhere else.
-  const real = realInside(dirname(entry.path), parts.join('/'));
+  const real = realInsideSync(dirname(entry.path), parts.join('/'));
 
   return real === null || inGit(real) ? null : real;
 }
@@ -449,7 +435,7 @@ const USES_MAX = 500;
 /** The names, times and sizes of the files an external artifact uses, in its `<stem>/` folder, so a change to one is a new version. */
 function usesStamp(entry: ExternalEntry): string {
   // Only a folder in the file's own folder by real path, never one a link or junction leads elsewhere.
-  const root = realInside(dirname(entry.path), basename(entry.path).replace(/\.[^.]+$/, ''));
+  const root = realInsideSync(dirname(entry.path), basename(entry.path).replace(/\.[^.]+$/, ''));
   const seen: string[] = [];
   let visited = 0;
 

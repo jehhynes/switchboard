@@ -13,6 +13,21 @@
       "types": "./dist/time.d.ts",
       "default": "./dist/time.js"
     },
+    "./realPath": {
+      "source": "./src/files/realPath.ts",
+      "types": "./dist/files/realPath.d.ts",
+      "default": "./dist/files/realPath.js"
+    },
+    "./openFile": {
+      "source": "./src/files/openFile.ts",
+      "types": "./dist/files/openFile.d.ts",
+      "default": "./dist/files/openFile.js"
+    },
+    "./byteLimit": {
+      "source": "./src/files/byteLimit.ts",
+      "types": "./dist/files/byteLimit.d.ts",
+      "default": "./dist/files/byteLimit.js"
+    },
     "./answers": {
       "source": "./src/home/answers.ts",
       "types": "./dist/home/answers.d.ts",
@@ -132,6 +147,11 @@
       "source": "./src/routes/heldRoutes.ts",
       "types": "./dist/routes/heldRoutes.d.ts",
       "default": "./dist/routes/heldRoutes.js"
+    },
+    "./fileRoutes": {
+      "source": "./src/routes/fileRoutes.ts",
+      "types": "./dist/routes/fileRoutes.d.ts",
+      "default": "./dist/routes/fileRoutes.js"
     }
   },
   "scripts": {

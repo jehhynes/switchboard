@@ -74,11 +74,11 @@ describe("the typed client's reads", () => {
   const tree = { scopeGen: 3, paths: ['a b.ts', 'src/x.ts'], ignored: ['dist/'], more: false };
   /** Request deps whose fetch records each request and answers `answer`, and whose timers run only when the test runs them. */
   const requesting = (answer: (url: string) => Promise<Response> | Response) => {
-    const sent: Array<{ url: string; headers: unknown; credentials: unknown }> = [];
+    const sent: Array<{ url: string; headers: unknown; credentials: unknown; cache?: unknown }> = [];
     const timers: Array<{ run: () => void; ms: number }> = [];
     const deps = {
       fetch: (async (url: string, init: RequestInit) => {
-        sent.push({ url, headers: init.headers, credentials: init.credentials });
+        sent.push({ url, headers: init.headers, credentials: init.credentials, cache: init.cache });
         return answer(url);
       }) as unknown as typeof fetch,
       setTimeout: (run: () => void, ms: number) => timers.push({ run, ms }),
@@ -107,6 +107,14 @@ describe("the typed client's reads", () => {
 
     expect(await read(deps, TREE, 'pk', {}, '"t1"')).toEqual({ unchanged: true });
     expect(sent[0]!.headers).toEqual({ 'If-None-Match': '"t1"' });
+  });
+
+  it("keeps a read out of the browser's cache when asked, as a local file's contents are", async () => {
+    const { deps, sent } = requesting(() => responding(200, tree));
+
+    await read(deps, TREE, 'pk', {});
+    await read(deps, TREE, 'pk', {}, null, 'no-store');
+    expect(sent.map((one) => one.cache)).toEqual([undefined, 'no-store']);
   });
 
   it("passes a refusal through with the hub's reason and its other fields, and says why when the hub gave none", async () => {

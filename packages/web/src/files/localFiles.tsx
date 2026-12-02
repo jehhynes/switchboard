@@ -8,6 +8,9 @@ export type { LocalFileData } from './localLinks.js';
 import { linkTarget, localFileUrl, localMarkdown } from './localLinks.js';
 import type { LocalFileData } from './localLinks.js';
 import { nextReadVersion } from './readVersion.js';
+import { LOCAL_FILE } from '@switchboard/core/fileRoutes';
+import { read } from '../connection/call.js';
+import type { RequestDeps } from '../connection/request.js';
 import type { FileViews, ViewKind } from './fileView.js';
 import { filePath } from '../tabs/tabs.js';
 
@@ -82,7 +85,8 @@ export function localNote(entry: LocalEntry): string | null {
 }
 
 export interface LocalFilesDeps {
-  fetch: typeof fetch;
+  /** How the page's requests reach the hub, each within its route's deadline. */
+  requests: RequestDeps;
   /** The page key, null before the stream's hello. */
   key(): string | null;
   draw(): void;
@@ -251,17 +255,14 @@ export class LocalFilesController {
     this.#reading.add(tab);
 
     try {
-      const response = await this.deps.fetch(localFileUrl(key, tab.target), { credentials: 'same-origin', cache: 'no-store', ...(etag === null ? {} : { headers: { 'If-None-Match': etag } }) });
+      const answer = await read(this.deps.requests, LOCAL_FILE, key, { path: tab.target }, etag, 'no-store');
 
-      if (response.status === 304 || (again && !response.ok && response.status !== 404)) {
+      // A read again that fails for any reason other than the file being gone keeps what the tab shows.
+      if ('unchanged' in answer || ('failed' in answer && again && answer.failed.status !== 404)) {
         entry = null;
       } else {
-        const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-
-        entry = response.ok ? { state: 'ok', data: body as unknown as LocalFileData, version: nextReadVersion(), etag: response.headers?.get?.('ETag') ?? null } : { state: 'error', error: String(body['error'] ?? `Switchboard could not load this (status ${response.status}). Try again.`) };
+        entry = 'value' in answer ? { state: 'ok', data: answer.value, version: nextReadVersion(), etag: answer.etag } : { state: 'error', error: String(answer.failed.body['error']) };
       }
-    } catch (failure) {
-      entry = again ? null : { state: 'error', error: `Switchboard did not answer: ${String(failure)}` };
     } finally {
       this.#reading.delete(tab);
     }

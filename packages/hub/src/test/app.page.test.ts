@@ -19,6 +19,8 @@ import type { RuntimeDeps } from '../runtime.js';
 import { routeOf, temp, closers, noCli, fakeCodex, writeSettings, start } from './appFixtures.js';
 import { FOLDERS, NEW_SESSION } from '@switchboard/core/newSessionRoutes';
 import { SELECT } from '@switchboard/core/selectionRoutes';
+import { LOCAL_FILE } from '@switchboard/core/fileRoutes';
+import { LOCAL_FILES_PAIRED_ONLY } from '../files/localFiles.js';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { DONE_SEARCH } from '@switchboard/protocol/listHeaderRoutes';
 
@@ -316,16 +318,22 @@ describe('createHubApp', () => {
     // Open report opens on the page: never VS Code, and the local-file route reads that one draft outside the work item's folders, no other.
     expect(await routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen, opId: 'c2', workItemId: 1, label: 'Open report' })).toEqual({ status: 409, body: { error: 'Open report shows in a tab here.' } });
     expect(opened).toHaveLength(1);
-    expect((await app.page!.localFile!(page, report, false))?.view).toMatchObject({ kind: 'markdown', contents: '# Reply\n' });
-    expect(await app.page!.localFile!(page, join(drafts, 'other.md'), false)).toBeNull();
-    expect(await app.page!.localFile!(page, drafts, false)).toBeNull();
+    const local = (path: string) => routeOf(app, LOCAL_FILE.path)({ path }, { key: page, remote: false });
+    const outside = { status: 404, body: { error: 'No such file in this conversation’s folders.' } };
+
+    expect(await local(report)).toMatchObject({ status: 200, body: { kind: 'markdown', contents: '# Reply\n' } });
+    expect(await local(join(drafts, 'other.md'))).toEqual(outside);
+    expect(await local(drafts)).toEqual(outside);
+    // A page that shows no work item reads nothing; a paired device is told what it may read.
+    expect(await routeOf(app, LOCAL_FILE.path)({ path: report }, { key: app.page!.opened(), remote: false })).toEqual(outside);
+    expect(await routeOf(app, LOCAL_FILE.path)({ path: join(drafts, 'other.md') }, { key: page, remote: true })).toEqual({ status: 404, body: { error: LOCAL_FILES_PAIRED_ONLY } });
     // A file that is one of the work item's artifacts says so, once its folder lists it, so the page shows its artifact's tab.
     const plan = join(worktree, '.wip', 'artifacts', 'w1', 'chat', 'plan.md');
 
     mkdirSync(join(plan, '..'), { recursive: true });
     writeFileSync(plan, '# Plan\n');
-    await vi.waitFor(async () => expect((await app.page!.localFile!(page, plan, false))?.view).toMatchObject({ kind: 'markdown', artifact: 'chat/plan.md' }), { timeout: 5_000 });
-    expect((await app.page!.localFile!(page, report, false))?.view).not.toHaveProperty('artifact');
+    await vi.waitFor(async () => expect((await local(plan)).body).toMatchObject({ kind: 'markdown', artifact: 'chat/plan.md' }), { timeout: 5_000 });
+    expect((await local(report)).body).not.toHaveProperty('artifact');
 
     // A draft a session names inside the Switchboard home, which holds the hub's keys, never opens.
     const keys = join(temp.home, '.switchboard', 'hub-keys.md');
@@ -336,7 +344,7 @@ describe('createHubApp', () => {
     store.close();
     app.runtime.send({ type: 'adhoc', prompt: 'A third', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
-    expect(await app.page!.localFile!(page, keys, false)).toBeNull();
+    expect(await local(keys)).toEqual(outside);
 
     // A VS Code that does not start says why.
     fail = 'Code.exe was not found beside code on PATH.';

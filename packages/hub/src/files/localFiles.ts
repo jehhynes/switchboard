@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { looksBinary, rawMime } from '../changes/changes.js';
-import { readLimited } from './byteLimit.js';
-import { openFile } from './openFile.js';
-import { realPath, under } from './realPath.js';
+import { readLimited } from '@switchboard/core/byteLimit';
+import type { LocalFileView } from '@switchboard/core/fileRoutes';
+import { openFile } from '@switchboard/core/openFile';
+import { realPath, under } from '@switchboard/core/realPath';
 
 /** The most bytes of a text, code or Markdown file the page is sent. */
 export const LOCAL_TEXT_MAX_BYTES = 4 * 1024 * 1024;
@@ -121,30 +122,6 @@ export async function mainCheckout(worktree: string): Promise<string | null> {
   const owned = listed !== null && listed === own && entry !== null && entries !== null && dirname(entry) === entries;
 
   return owned && realCommon !== null && basename(realCommon).toLowerCase() === '.git' ? dirname(realCommon) : null;
-}
-
-export type LocalKind = 'text' | 'markdown' | 'image' | 'pdf' | 'audio' | 'video' | 'binary' | 'dir';
-
-export interface LocalEntry {
-  name: string;
-  dir: boolean;
-}
-
-/** A local file or folder as the page shows it. `path` is its real path with forward slashes. */
-export interface LocalFileView {
-  path: string;
-  name: string;
-  kind: LocalKind;
-  contents: string | null;
-  tooLarge: boolean;
-  size: number | null;
-  entries: LocalEntry[] | null;
-  /** The folder had more entries than the listing holds. */
-  more: boolean;
-  /** The file's modification time in epoch milliseconds, which the file viewer's head shows and a picture's address carries, so a change to a file sent as bytes changes the view; null for a folder. */
-  modified: number | null;
-  /** The work item's artifact this file is, by real path (`openPageFile`), so the page shows that artifact's tab in place of a file tab. */
-  artifact?: string;
 }
 
 /**

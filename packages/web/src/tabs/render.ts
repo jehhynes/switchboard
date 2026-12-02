@@ -7,6 +7,7 @@ import { questionSegments, stripQuestionMarkup } from '@switchboard/conversation
 import type { CardDraft as SharedDraft } from '@switchboard/conversation/questions';
 import type { ArtifactView, MessageView, NativeRequest, PageAction, PageGroup, PageRow, ReplyView, ScreenPrompt, StateView } from '@switchboard/protocol';
 import type { SnoozeChoice } from '@switchboard/core/snooze';
+import { ARTIFACT } from '@switchboard/core/fileRoutes';
 import type { ProviderDescriptor } from '@switchboard/core';
 import type { DotView } from '../connection/connectionView.js';
 
@@ -324,7 +325,7 @@ export function deliveryMark(item: MessageView, resend = true): string {
 
 /** The URL of an artifact's file for the page key, which the sandboxed frame's own relative files also resolve against. */
 export function artifactUrl(key: string, path: string): string {
-  return `/v1/conversation/artifact/${encodeURIComponent(key)}/${path.split('/').map(encodeURIComponent).join('/')}`;
+  return `${ARTIFACT.path}${encodeURIComponent(key)}/${path.split('/').map(encodeURIComponent).join('/')}`;
 }
 
 /** Whether an artifact opens in the sandboxed frame: a page or an SVG, whose scripts must reach neither the page nor the network. */

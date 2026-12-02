@@ -48,14 +48,15 @@ export function routeUrl<I extends Record<string, string | undefined>>(route: Ro
 
 /**
  * Reads a `GET` route for a page key, giving up after the declaration's deadline, and parses the answer by the declaration. `etag`, the one an
- * earlier answer carried, makes an unchanged answer 304. A failure's body has an `error` sentence, the hub's own when it gave one.
+ * earlier answer carried, makes an unchanged answer 304; `cache` is the browser cache's use, as `no-store` for a local file's contents. A
+ * failure's body has an `error` sentence, the hub's own when it gave one.
  */
-export async function read<I extends Record<string, string | undefined>, O>(deps: RequestDeps, route: Route<I, O, 'GET'>, key: string, input: I, etag: string | null = null): Promise<ReadAnswer<O>> {
+export async function read<I extends Record<string, string | undefined>, O>(deps: RequestDeps, route: Route<I, O, 'GET'>, key: string, input: I, etag: string | null = null, cache?: RequestCache): Promise<ReadAnswer<O>> {
   let response: Response;
   let body: Record<string, unknown>;
 
   try {
-    response = await timedFetch(deps, route.timeoutMs)(routeUrl(route, key, input), { credentials: 'same-origin', ...(etag === null ? {} : { headers: { 'If-None-Match': etag } }) });
+    response = await timedFetch(deps, route.timeoutMs)(routeUrl(route, key, input), { credentials: 'same-origin', ...(cache === undefined ? {} : { cache }), ...(etag === null ? {} : { headers: { 'If-None-Match': etag } }) });
 
     if (response.status === 304 && etag !== null) {
       return { unchanged: true };

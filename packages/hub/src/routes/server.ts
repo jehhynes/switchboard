@@ -1,6 +1,7 @@
 import type { LogLevel } from '@switchboard/core';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { closeSync, createReadStream } from 'node:fs';
+import type { FileHandle } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 import { pipeline } from 'node:stream';
@@ -8,7 +9,7 @@ import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { BROWSER_EXTENSION_ID, REFUSAL } from '@switchboard/core';
 import { EXTENSION_PATH } from '@switchboard/core';
 import type { HubIdentity, Route } from '@switchboard/core';
-import type { FileRoute, RefusalCode, UploadRoute } from '@switchboard/core/route';
+import type { ArtifactRoute, FileRoute, RefusalCode, UploadRoute } from '@switchboard/core/route';
 import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/core/deviceRoutes';
 import type { DeviceView, Pairing } from '@switchboard/core/deviceRoutes';
 import { Paused } from '../activity.js';
@@ -16,11 +17,9 @@ import { answerExtension, extensionRoutesByPath } from './extension.js';
 import type { ExtensionRouteHandler } from './extension.js';
 import { ARTIFACT_CSP, CONSOLE_QUEUE_BYTES, cookieValue, deviceId, deviceLabel, PAGE_COOKIE, PAGE_CSP, pageCookie, pageOrigin, PAIR_CSP, pairHtml, PUBLIC_PAGE_FILES, SIGNED_OUT_HTML } from '../access/page.js';
 import type { PageAccess, PageOrigin, RemoteAccess } from '../access/page.js';
-import { LOCAL_FILES_PAIRED_ONLY, rawMime } from '../files/localFiles.js';
-import type { LocalOpened } from '../files/localFiles.js';
 import { OTHER_SIGN_IN, pageClosed } from '../access/pageScopes.js';
-import { openFileSync } from '../files/openFile.js';
-import type { OpenedFd } from '../files/openFile.js';
+import { openFileSync } from '@switchboard/core/openFile';
+import type { OpenedFd } from '@switchboard/core/openFile';
 import { HUB_LOG_LINES, HUB_LOG_MAX_LINES } from '../log/hubLog.js';
 import type { LogName, LogTail } from '../log/hubLog.js';
 import { LOG_FILES } from '../log/hubLog.js';
@@ -33,8 +32,25 @@ export interface Reply {
   body: unknown;
   /** A `GET` answer's `ETag`, so the page's next read of an unchanged answer gets 304. */
   etag?: string;
-  /** A file route's answer: the file's bytes under its media type, sent in place of `body`. */
-  file?: { mime: string; bytes: Buffer };
+  /** A file route's answer: the file under its media type, sent in place of `body`. */
+  file?: ServedFile;
+  /** An artifact route's answer: the artifact's file, sent in place of `body`. */
+  artifact?: ArtifactFile;
+}
+
+/** A file a file route answers with: its bytes, or a file opened for it, streamed from its start and no further than `size`. */
+export type ServedFile = { mime: string; bytes: Buffer } | { mime: string; handle: FileHandle; size: number };
+
+/**
+ * An artifact's file, or a file an artifact uses, as the hub found it: its real path, its media type and whether it goes out under the sandbox,
+ * and with `fd` the file opened, to be read no further than its checked `size`; without, the router opens `path` while it still names that file.
+ */
+export interface ArtifactFile {
+  path: string;
+  mime: string;
+  sandboxed: boolean;
+  fd?: number;
+  size?: number;
 }
 
 /** What the router learned of a declared route's caller, never from its body: the page key it owns and whether it came through a remote host. */
@@ -53,7 +69,7 @@ export type RefusalStatus = 400 | 403 | 404 | 409 | 500 | 503;
 export type RefusalBody = { error: string; code?: RefusalCode; [detail: string]: unknown } | { errors: string[] };
 
 /** A route handler's refusal, which carries no `ETag` and no file. */
-export type Refusal = { status: RefusalStatus; body: RefusalBody; etag?: never; file?: never };
+export type Refusal = { status: RefusalStatus; body: RefusalBody; etag?: never; file?: never; artifact?: never };
 
 /** A route handler's answer: the route's declared response with 200, and for a `GET` its `ETag`, or a refusal. */
 export type RouteReply<O> = { status: 200; body: O; etag?: string } | Refusal;
@@ -66,18 +82,22 @@ export function doneOr(why: Why): RouteReply<{ done: true }> {
   return why === null ? { status: 200, body: { done: true } } : { status: 409, body: typeof why === 'string' ? { error: why } : why };
 }
 
-/** A file route handler's answer: the file's bytes under its media type, or a refusal. */
-export type FileReply = { status: 200; body: null; file: { mime: string; bytes: Buffer } } | Refusal;
+/** A file route handler's answer: the file under its media type, or a refusal. */
+export type FileReply = { status: 200; body: null; file: ServedFile } | Refusal;
 
 /** A route handler's answer to `R`. */
 export type ReplyTo<R> = R extends Route<infer _, infer O> ? RouteReply<O> : R extends UploadRoute<infer _, infer O> ? RouteReply<O> : never;
 
 /** A declared route with the hub's handler for its parsed input (architecture.md § Web page). */
+/** A declared route the router finds by its whole path: any but an artifact route. */
+type PageRouteHandler = RouteHandler & { route: Exclude<RouteHandler['route'], ArtifactRoute> };
+
 export interface RouteHandler {
-  route: Route<unknown, unknown> | FileRoute<unknown> | UploadRoute<unknown, unknown>;
+  route: Route<unknown, unknown> | FileRoute<unknown> | UploadRoute<unknown, unknown> | ArtifactRoute;
   /**
    * Parses a body, or a `GET`'s or an upload's query, the router let through as the route's input, refusing a malformed one with 400 and the
-   * schema's reason, and answers it. An upload's `bytes` are its body, which the router read up to the route's limit.
+   * schema's reason, and answers it. An upload's `bytes` are its body, which the router read up to the route's limit. An artifact route's
+   * input is `{name}`, the name its address gives after the page key.
    */
   answer(body: unknown, context: RouteContext, bytes?: Buffer): Promise<Reply>;
 }
@@ -114,6 +134,22 @@ export function handleFileRoute<I>(route: FileRoute<I>, handle: (input: I, conte
       const input = route.input.parse(query);
 
       return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, context);
+    },
+  };
+}
+
+/** The 404 of an artifact route, for any name it does not serve, so a refusal tells nothing of why. */
+const NO_ARTIFACT: Reply = { status: 404, body: { error: 'No such artifact here.' } };
+
+/** Joins an artifact route's declaration to the hub's lookup of a name for a page key, null for any name it does not serve. */
+export function handleArtifact(route: ArtifactRoute, find: (name: string, context: RouteContext) => ArtifactFile | null): RouteHandler {
+  return {
+    route,
+    answer: async (body, context) => {
+      const input = route.input.parse(body);
+      const file = 'error' in input ? null : find(input.value.name, context);
+
+      return file === null ? NO_ARTIFACT : { status: 200, body: null, artifact: file };
     },
   };
 }
@@ -160,19 +196,11 @@ export interface PageRoutes {
   list(): unknown;
   /** The `@` picker's files for a page key, or null with no selection. */
   files(key: string, query: string): Promise<unknown>;
-  /** An artifact's file for a page key, or null outside its scope. */
-  artifact(key: string, name: string): { path: string; mime: string; sandboxed: boolean; fd?: number; size?: number } | null;
   /**
    * Opens a page's console on a session (architecture.md § Web page), writing its SSE events with `send` and ending the stream with `end`; a refusal
    * with no stream for a key that is not a page's or a session it does not show.
    */
   console?(key: string, sessionId: string, send: (event: string, data: unknown) => boolean, end: () => void): { close(): void } | { status: number; error: string };
-  /**
-   * A local file or folder a link in the page's selected conversation names (architecture.md § Web page), by its real path, read only inside
-   * that conversation's folders and scratchpads, or for a paired device (`paired`) only a file inside its current session's working folder;
-   * null for any other.
-   */
-  localFile?(key: string, target: string, paired: boolean): Promise<LocalOpened | null>;
   /** What the page's own routes need of the browser extension (architecture.md § Browser extension). */
   browser?: PageBrowser;
 }
@@ -186,9 +214,6 @@ export interface PageBrowser {
 
 /** The browser extension's download under `/page/` (PRD R121). */
 export const EXTENSION_DOWNLOAD = '/page/switchboard-extension.zip';
-
-/** The page's local file routes, under `/v1/conversation/`: a file's view and a picture's or PDF's bytes (architecture.md § Web page). */
-export const LOCAL_FILE_ROUTES = new Set(['local-file', 'local-file-raw']);
 
 /** A byte count in whole megabytes, as a refusal of a file's size says it. */
 const megabytes = (bytes: number): number => Math.floor(bytes / (1024 * 1024));
@@ -268,6 +293,11 @@ function readJson(request: IncomingMessage, emptyOk = false): Promise<unknown> {
 function json(response: ServerResponse, status: number, body: unknown): void {
   response.writeHead(status, { 'Content-Type': 'application/json' });
   response.end(JSON.stringify(body));
+}
+
+/** A query as a route's input: each parameter's first value, as `URLSearchParams.get` and the router's own page key read it. */
+function queryOf(params: URLSearchParams): Record<string, string> {
+  return Object.fromEntries([...new Set(params.keys())].map((name) => [name, params.get(name)!]));
 }
 
 /** The 503 a client retries, for a `POST` while the hub hands over or stops. */
@@ -446,8 +476,10 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
     endPages(hash);
     return { status: 200, body: { revoked: 1 } };
   };
-  // The declared page commands by path, among them the device routes the hub answers itself, whose caller is the page key's sign-in.
-  const routes = new Map<string, RouteHandler>();
+  // The declared page commands by path, among them the device routes the hub answers itself, whose caller is the page key's sign-in, and the
+  // artifact routes by the start of their address.
+  const routes = new Map<string, PageRouteHandler>();
+  const artifactRoutes: RouteHandler[] = [];
   const deviceRoutes = [
     handleRoute(PAIR, async () => pairing()),
     handleRoute(DEVICES, async (_input, { key }) => devices(pageKeySessions.get(key) ?? null)),
@@ -455,11 +487,15 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
   ];
 
   for (const handler of [...(options.routes ?? []), ...(page === undefined ? [] : deviceRoutes)]) {
-    if (routes.has(handler.route.path)) {
+    if (routes.has(handler.route.path) || artifactRoutes.some((one) => one.route.path === handler.route.path)) {
       throw new Error(`${handler.route.path} is declared twice.`);
     }
 
-    routes.set(handler.route.path, handler);
+    if (handler.route.response === 'artifact') {
+      artifactRoutes.push(handler);
+    } else {
+      routes.set(handler.route.path, handler as PageRouteHandler);
+    }
   }
 
   /** The web page's routes (architecture.md § Web page); false for any other request. */
@@ -480,7 +516,8 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
         ? `page: received an upload of ${size} from ${from}${retry}${mismatch ? `, though it declared ${declared} bytes` : ''}`
         : `page: refused an upload from ${from}${retry} (${outcome})${bytes > 0 ? ` after ${size}` : ''}`, outcome === '200' && !mismatch ? 'debug' : 'warn');
     };
-    const isPageRoute = path === '/' || path === '/page' || path.startsWith('/page/') || path === '/v1/page/list' || path === '/v1/page/hub-log' || path.startsWith(EXTENSION_PATH) || path.startsWith('/v1/conversation/artifact/') || (path === '/v1/conversation/events' && url.searchParams.has('page')) || path === '/v1/conversation/files' || path === '/v1/conversation/console' || (request.method === 'GET' && routes.get(path)?.route.method === 'GET') || (path.startsWith('/v1/conversation/') && LOCAL_FILE_ROUTES.has(path.slice('/v1/conversation/'.length)));
+    const artifactRoute = artifactRoutes.find((one) => path.startsWith(one.route.path));
+    const isPageRoute = path === '/' || path === '/page' || path.startsWith('/page/') || path === '/v1/page/list' || path === '/v1/page/hub-log' || path.startsWith(EXTENSION_PATH) || artifactRoute !== undefined || (path === '/v1/conversation/events' && url.searchParams.has('page')) || path === '/v1/conversation/files' || path === '/v1/conversation/console' || (request.method === 'GET' && routes.get(path)?.route.method === 'GET');
     const bearer = request.headers.authorization !== undefined;
     const cookiePost = request.method === 'POST' && !bearer && path.startsWith('/v1/conversation/') && (request.headers.cookie !== undefined || isUpload);
 
@@ -521,8 +558,8 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
 
     // An artifact's own files, which its sandboxed frame loads without the cookie, are read by the page key in their path, only from where the
     // page that holds the key signed in (architecture.md § Remote access).
-    if (request.method === 'GET' && path.startsWith('/v1/conversation/artifact/')) {
-      const [key = '', ...rest] = path.slice('/v1/conversation/artifact/'.length).split('/');
+    if (request.method === 'GET' && artifactRoute !== undefined) {
+      const [key = '', ...rest] = path.slice(artifactRoute.route.path.length).split('/');
       let name = '';
 
       try {
@@ -531,25 +568,9 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
         // A malformed name is not found.
       }
 
-      const file = page.isPage(key) && pageKeyOrigins.get(key) === originOf(origin) ? page.artifact(key, name) : null;
-      // An external artifact's file comes open, checked as the file listed; a folder's is opened here only while its checked real path still
-      // names it. Either is read from that handle, at most its checked size.
-      const opened = file === null ? null : file.fd !== undefined ? { fd: file.fd, size: file.size! } : openedSize(openFileSync(file.path));
+      const reply = page.isPage(key) && pageKeyOrigins.get(key) === originOf(origin) ? artifactRoute.answer({ name }, { key, remote }) : Promise.resolve(NO_ARTIFACT);
 
-      if (file === null || opened === null) {
-        json(response, 404, { error: 'No such artifact here.' });
-        return true;
-      }
-
-      response.writeHead(200, { 'Content-Type': file.mime, 'Cache-Control': 'no-cache', ...(file.sandboxed ? { 'Content-Security-Policy': ARTIFACT_CSP } : {}) });
-
-      if (!(opened.size > 0)) {
-        closeSync(opened.fd);
-        response.end();
-        return true;
-      }
-
-      pipeline(createReadStream('', { fd: opened.fd, start: 0, end: opened.size - 1 }), response, () => {});
+      reply.then((answer) => sendArtifact(response, answer), (error: unknown) => failed(response, error));
       return true;
     }
 
@@ -829,43 +850,6 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
     // device's page has open.
     const owns = (key: string): boolean => pageKeyOrigins.get(key) === originOf(origin) && pageKeySessions.get(key) === page.access.sessionOf(request.headers.cookie);
 
-    // A local file a link names (architecture.md § Web page), for a page key of this sign-in's own stream; on a paired device only a file in the
-    // session's working folder (architecture.md § Remote access).
-    if (request.method === 'GET' && LOCAL_FILE_ROUTES.has(path.slice('/v1/conversation/'.length))) {
-      const raw = path.endsWith('-raw');
-
-      if (page.localFile === undefined || !page.isPage(window) || !owns(window)) {
-        json(response, 403, page.localFile !== undefined && page.isPage(window) ? { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn } : pageClosed().body);
-        return true;
-      }
-
-      void page.localFile(window, url.searchParams.get('path') ?? '', remote).then(
-        (found) => {
-          const mime = found === null ? null : rawMime(found.real);
-
-          if (found === null) {
-            json(response, 404, { error: remote ? LOCAL_FILES_PAIRED_ONLY : 'No such file in this conversation’s folders.' });
-          } else if (!raw || mime === null || found.handle === null || found.view.tooLarge || found.view.size === null) {
-            void found.handle?.close();
-
-            if (raw) {
-              json(response, 404, { error: 'Only a picture, a PDF, a recording or a video is sent as a file.' });
-            } else {
-              // The page reads an open file tab again while it shows, sending this ETag, so an unchanged file answers 304.
-              jsonCompressed(request, response, { status: 200, body: found.view, etag: createHash('sha256').update(JSON.stringify(found.view)).digest('hex').slice(0, 32) });
-            }
-          } else {
-            // A picture shows in an img, a PDF in a frame of the page, a recording or a video in its player; an SVG's scripts get an opaque origin, as an artifact's do. The bytes
-            // come from the handle the check was made on.
-            response.writeHead(200, { 'Content-Type': mime, 'Content-Length': found.view.size, 'Cache-Control': 'no-store', 'Content-Disposition': 'inline', ...(mime === 'image/svg+xml' ? { 'Content-Security-Policy': ARTIFACT_CSP } : {}) });
-            pipeline(found.handle.createReadStream({ start: 0, end: Math.max(0, found.view.size - 1) }), response, () => {});
-          }
-        },
-        (error: unknown) => json(response, 500, { error: String(error) }),
-      );
-      return true;
-    }
-
     /** Why a page key is refused, checked again once an upload's body is read; null for this sign-in's own open page. */
     const keyRefusal = (key: string): RefusalBody | null =>
       !page.isPage(key) ? pageClosed().body : !owns(key) ? { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn } : null;
@@ -921,7 +905,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
           } else if (size > route.maxBytes) {
             refuse(413, { error: tooLarge }, size);
           } else {
-            handler.answer(Object.fromEntries(url.searchParams), { key: window, remote }, Buffer.concat(chunks)).then(
+            handler.answer(queryOf(url.searchParams), { key: window, remote }, Buffer.concat(chunks)).then(
               (reply) => {
                 logUpload(String(reply.status), location, size);
                 json(response, reply.status, reply.body);
@@ -953,12 +937,10 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
         } else if (!owns(window)) {
           json(response, 403, { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn });
         } else {
-          declared.answer(Object.fromEntries(url.searchParams), { key: window, remote }).then(
+          declared.answer(queryOf(url.searchParams), { key: window, remote }).then(
             (reply) => {
-              if (reply.status === 200 && reply.file !== undefined) {
-                // Every file gets the artifacts' sandbox, so an SVG's scripts run with an opaque origin.
-                response.writeHead(200, { 'Content-Type': reply.file.mime, 'Content-Length': reply.file.bytes.length, 'Cache-Control': 'no-store', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': ARTIFACT_CSP });
-                response.end(reply.file.bytes);
+              if (reply.status === 200 && reply.file !== undefined && 'sandbox' in declared.route) {
+                sendFile(response, declared.route, reply.file);
               } else {
                 jsonCompressed(request, response, reply);
               }
@@ -1239,4 +1221,46 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
 /** An opened file's descriptor and size, as a route streams it. */
 function openedSize(opened: OpenedFd | null): { fd: number; size: number } | null {
   return opened === null ? null : { fd: opened.fd, size: Number(opened.info.size) };
+}
+
+/**
+ * A file route's answer, under its media type, inline, never cached, and under the artifacts' sandbox when its route sandboxes every file or it
+ * is an SVG, so an SVG's scripts run with an opaque origin. A file opened for it is read from that handle, no further than its checked size.
+ */
+function sendFile(response: ServerResponse, route: FileRoute<unknown>, file: ServedFile): void {
+  const size = 'bytes' in file ? file.bytes.length : file.size;
+  const sandboxed = route.sandbox === 'every file' || file.mime === 'image/svg+xml';
+
+  response.writeHead(200, { 'Content-Type': file.mime, 'Content-Length': size, 'Cache-Control': 'no-store', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff', ...(sandboxed ? { 'Content-Security-Policy': ARTIFACT_CSP } : {}) });
+
+  if ('bytes' in file) {
+    response.end(file.bytes);
+  } else {
+    pipeline(file.handle.createReadStream({ start: 0, end: Math.max(0, size - 1) }), response, () => {});
+  }
+}
+
+/**
+ * An artifact route's answer, under its media type and, for an HTML page, an SVG or an unknown type, the artifacts' sandbox. An external
+ * artifact's file comes open, checked as the file listed; a folder's is opened here only while its checked real path still names it. Either is
+ * read from that handle, at most its checked size.
+ */
+function sendArtifact(response: ServerResponse, reply: Reply): void {
+  const file = reply.status === 200 ? (reply.artifact ?? null) : null;
+  const opened = file === null ? null : file.fd !== undefined ? { fd: file.fd, size: file.size! } : openedSize(openFileSync(file.path));
+
+  if (file === null || opened === null) {
+    json(response, NO_ARTIFACT.status, NO_ARTIFACT.body);
+    return;
+  }
+
+  response.writeHead(200, { 'Content-Type': file.mime, 'Cache-Control': 'no-cache', ...(file.sandboxed ? { 'Content-Security-Policy': ARTIFACT_CSP } : {}) });
+
+  if (!(opened.size > 0)) {
+    closeSync(opened.fd);
+    response.end();
+    return;
+  }
+
+  pipeline(createReadStream('', { fd: opened.fd, start: 0, end: opened.size - 1 }), response, () => {});
 }

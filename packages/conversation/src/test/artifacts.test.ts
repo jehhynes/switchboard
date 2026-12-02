@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, statSync, sym
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ArtifactFolder, artifactType, EXTERNAL_NAME, ExternalArtifacts, externalFile, parseArtifact, realInside } from '../artifacts.js';
+import { ArtifactFolder, artifactType, EXTERNAL_NAME, ExternalArtifacts, externalFile, parseArtifact } from '../artifacts.js';
 import type { Artifact } from '../artifacts.js';
 
 let root: string;
@@ -56,18 +56,6 @@ describe('artifact files', () => {
 
   it('types a file by its extension, and anything else as a file', () => {
     expect(['a.md', 'a.MARKDOWN', 'a.htm', 'a.svg', 'a.wav', 'a.webm', 'a.pdf', 'a'].map(artifactType)).toEqual(['markdown', 'markdown', 'html', 'image', 'audio', 'video', 'file', 'file']);
-  });
-
-  it('resolves a path inside the folder by its real path, and refuses one a link takes outside it', () => {
-    put('chat/plan.md', 'x');
-    mkdirSync(join(root, 'outside'));
-    writeFileSync(join(root, 'outside', 'secret.md'), 'secret');
-    symlinkSync(join(root, 'outside'), join(dir, 'chat', 'out'), 'junction');
-
-    expect(realInside(dir, 'chat/plan.md')).toMatch(/plan\.md$/);
-    expect(realInside(dir, 'chat/out/secret.md')).toBeNull();
-    expect(realInside(dir, 'chat/missing.md')).toBeNull();
-    expect(realInside(dir, '../outside/secret.md')).toBeNull();
   });
 });
 

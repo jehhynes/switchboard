@@ -232,7 +232,7 @@ describe('the Changes tree', () => {
       if (url.startsWith('/v1/conversation/local-file?')) {
         const path = new URLSearchParams(url.slice(url.indexOf('?'))).get('path') ?? '';
 
-        return path.endsWith('/') ? json({ path: `/wt/${path.replace(/\/$/, '')}`, name: 'x', kind: 'dir', contents: null, tooLarge: false, size: null, entries: [], more: false }) : json({ error: 'No such file.' }, 404);
+        return path.endsWith('/') ? json({ path: `/wt/${path.replace(/\/$/, '')}`, name: 'x', kind: 'dir', contents: null, tooLarge: false, size: null, entries: [], more: false, modified: null }) : json({ error: 'No such file.' }, 404);
       }
 
       if (url.startsWith('/v1/conversation/file?')) {
