@@ -152,7 +152,7 @@ export function pageAsset(name: string, home: string): PageFileAsset | null {
     return { mime: shell.mime, body, immutable: true, gzip };
   }
 
-  const asset = Object.hasOwn(PAGE_ASSETS, name) ? PAGE_ASSETS[name] : undefined;
+  const asset = name !== 'xterm.css' && Object.hasOwn(PAGE_ASSETS, name) ? PAGE_ASSETS[name] : undefined;
 
   return asset === undefined ? null : { mime: asset.mime, body: asset.base64 ? Buffer.from(asset.body, 'base64') : asset.body, ...(asset.immutable === true ? { immutable: true } : {}) };
 }
