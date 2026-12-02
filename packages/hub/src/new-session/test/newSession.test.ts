@@ -110,7 +110,7 @@ describe("the New session form's routes (PRD R122)", () => {
     expect(created).toHaveLength(1);
     expect(await answer(NEW_SESSION.path, { opId: 's1', folder, provider: 'claude' }, { key: 'k3' })).toMatchObject({ status: 200, body: { workItemId: 52 } });
     // A page key with no sign-in is refused, not kept under the key.
-    expect(await answer(NEW_SESSION.path, { opId: 's9', folder, provider: 'claude' }, { key: 'gone' })).toEqual({ status: 403, body: { error: PAGE_GONE } });
+    expect(await answer(NEW_SESSION.path, { opId: 's9', folder, provider: 'claude' }, { key: 'gone' })).toEqual({ status: 403, body: { error: PAGE_GONE, code: 'page-closed' } });
     expect(created).toHaveLength(2);
     // A first message as the conversation's first turn, or a task queued or waiting.
     expect(await answer(NEW_SESSION.path, { opId: 's2', folder, provider: 'claude', prompt: '  Find the bug  ', run: 'now' })).toMatchObject({ status: 200, body: { run: 'now' } });

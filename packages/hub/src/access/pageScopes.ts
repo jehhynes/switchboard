@@ -19,12 +19,17 @@ export const NOT_IN_SESSION = 'That reply or status is not in the session this p
 /** Why the hub refuses a page key that another browser sign-in or origin holds (403). */
 export const OTHER_SIGN_IN = "This page's connection belongs to another sign-in or address. Reload the page.";
 
+/** The 403 for a page whose connection ended. */
+export function pageClosed(): { status: 403; body: { error: string; code: RefusalCode } } {
+  return { status: 403, body: { error: PAGE_GONE, code: REFUSAL.pageClosed } };
+}
+
 /**
  * The 403 for a request outside a page's scope (architecture.md § Window scope), saying which of the scope rule's facts failed: the key is no
  * connected page's (`known` false), the page has no work item open (`scope` null), or the request names something the page does not show.
  */
 export function outOfScope(known: boolean, scope: PageScope | null): { status: 403; body: { error: string; code: RefusalCode } } {
-  return { status: 403, body: !known ? { error: PAGE_GONE, code: REFUSAL.pageClosed } : { error: scope === null ? NOTHING_OPEN : NOT_SHOWN, code: REFUSAL.outOfScope } };
+  return !known ? pageClosed() : { status: 403, body: { error: scope === null ? NOTHING_OPEN : NOT_SHOWN, code: REFUSAL.outOfScope } };
 }
 
 // Kept as it is: an open page of an older build compares it to keep a send's opId for a retry; the page shows its own words for it.

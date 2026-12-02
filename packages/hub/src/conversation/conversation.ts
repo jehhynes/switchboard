@@ -41,7 +41,7 @@ import { writeUpload } from './uploads.js';
 import { CATEGORIES, historyView } from '../read-model/history.js';
 import { providerChoiceError } from '../new-session/newSession.js';
 import type { PageActionExtra, PageFile, PageHeader, PageListGroup } from '../access/page.js';
-import { GONE_ITEM, NOT_IN_SESSION, outOfScope, PAGE_GONE, scopeChanged } from '../access/pageScopes.js';
+import { GONE_ITEM, NOT_IN_SESSION, outOfScope, pageClosed, scopeChanged } from '../access/pageScopes.js';
 import type { ConversationRef, PageScope, PageScopes } from '../access/pageScopes.js';
 import { ClaudeConversationAdapter } from './claudeConversation.js';
 import { SessionTitles } from './sessionTitles.js';
@@ -2468,7 +2468,7 @@ export class ConversationService {
    */
   select(window: string, { workItemId, sessionId }: Select): ReplyTo<typeof SELECT> {
     if (!this.deps.pageScopes.select(window, workItemId, sessionId ?? null)) {
-      return { status: 403, body: this.deps.pageScopes.isPage(window) ? { error: GONE_ITEM } : { error: PAGE_GONE, code: REFUSAL.pageClosed } };
+      return { status: 403, body: this.deps.pageScopes.isPage(window) ? { error: GONE_ITEM } : pageClosed().body };
     }
 
     this.scopesChanged([window]);
@@ -2499,7 +2499,7 @@ export class ConversationService {
     const actor = this.deps.actor?.(window) ?? null;
 
     if (actor === null) {
-      return { status: 403, body: { error: PAGE_GONE } };
+      return pageClosed();
     }
 
     // Kept by sign-in, since a page that reconnects retries under a new key and scope generation, and bound to the work item the page shows.

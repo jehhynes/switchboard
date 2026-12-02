@@ -18,7 +18,7 @@ import { ARTIFACT_CSP, CONSOLE_QUEUE_BYTES, cookieValue, deviceId, deviceLabel, 
 import type { PageAccess, PageOrigin, RemoteAccess } from '../access/page.js';
 import { LOCAL_FILES_PAIRED_ONLY, rawMime } from '../files/localFiles.js';
 import type { LocalOpened } from '../files/localFiles.js';
-import { OTHER_SIGN_IN, PAGE_GONE } from '../access/pageScopes.js';
+import { OTHER_SIGN_IN, pageClosed } from '../access/pageScopes.js';
 import { openFileSync } from '../files/openFile.js';
 import type { OpenedFd } from '../files/openFile.js';
 import { HUB_LOG_LINES, HUB_LOG_MAX_LINES } from '../log/hubLog.js';
@@ -365,7 +365,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
     const stream = closing ? null : (options.conversation?.(key, write) ?? null);
 
     if (stream === null) {
-      json(response, 403, { error: PAGE_GONE, code: REFUSAL.pageClosed });
+      json(response, 403, pageClosed().body);
       return;
     }
 
@@ -811,7 +811,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
 
     if (request.method === 'GET' && path === '/v1/conversation/files') {
       if (!page.isPage(window)) {
-        json(response, 403, { error: PAGE_GONE, code: REFUSAL.pageClosed });
+        json(response, 403, pageClosed().body);
         return true;
       }
 
@@ -832,7 +832,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
       const raw = path.endsWith('-raw');
 
       if (page.localFile === undefined || !page.isPage(window) || !owns(window)) {
-        json(response, 403, page.localFile !== undefined && page.isPage(window) ? { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn } : { error: PAGE_GONE, code: REFUSAL.pageClosed });
+        json(response, 403, page.localFile !== undefined && page.isPage(window) ? { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn } : pageClosed().body);
         return true;
       }
 
@@ -865,7 +865,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
 
     /** Why a page key is refused, checked again once an upload's body is read; null for this sign-in's own open page. */
     const keyRefusal = (key: string): RefusalBody | null =>
-      !page.isPage(key) ? { error: PAGE_GONE, code: REFUSAL.pageClosed } : !owns(key) ? { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn } : null;
+      !page.isPage(key) ? pageClosed().body : !owns(key) ? { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn } : null;
     /**
      * A declared upload: a file's bytes as the body, from the page's own origin, for a page key of this sign-in's own stream, at most the
      * route's limit, with or without its length.
@@ -946,7 +946,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
         if (remote && declared.route.access.localOnly) {
           json(response, 403, { error: 'Do this from the page on the computer that runs Switchboard.', code: REFUSAL.localOnly });
         } else if (!page.isPage(window)) {
-          json(response, 403, { error: PAGE_GONE, code: REFUSAL.pageClosed });
+          json(response, 403, pageClosed().body);
         } else if (!owns(window)) {
           json(response, 403, { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn });
         } else {
@@ -977,7 +977,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
             if (!stillAllowed()) {
               json(response, 403, { error: 'Remote access no longer allows this device.', code: REFUSAL.device });
             } else if (typeof key !== 'string' || !page.isPage(key)) {
-              json(response, 403, { error: PAGE_GONE, code: REFUSAL.pageClosed });
+              json(response, 403, pageClosed().body);
             } else if (!owns(key)) {
               json(response, 403, { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn });
             } else {
@@ -1018,7 +1018,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
         }
 
         if (typeof key !== 'string' || !page.isPage(key)) {
-          json(response, 403, { error: PAGE_GONE, code: REFUSAL.pageClosed });
+          json(response, 403, pageClosed().body);
           return;
         }
 

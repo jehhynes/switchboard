@@ -1024,7 +1024,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     service.select(unsigned, { workItemId: 3 });
     signIn = null;
-    expect(service.pageConversation({ window: unsigned, scopeGen: scopes.scope(unsigned)!.scopeGen, opId: 'u', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 403, body: { error: PAGE_GONE } });
+    expect(service.pageConversation({ window: unsigned, scopeGen: scopes.scope(unsigned)!.scopeGen, opId: 'u', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 403, body: { error: PAGE_GONE, code: 'page-closed' } });
     expect(made).toHaveLength(1);
   });
 

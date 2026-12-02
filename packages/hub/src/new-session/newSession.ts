@@ -1,7 +1,7 @@
 // The New session form's routes that make work or read folders (PRD R122, R82): its folders, a new session or task, and a schedule run now.
 import { FOLDERS, NEW_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import type { NewSessionMade } from '@switchboard/core/newSessionRoutes';
-import { PAGE_GONE } from '../access/pageScopes.js';
+import { pageClosed } from '../access/pageScopes.js';
 import { allowedFolder, folderPlaces, listFolder, rootList } from './folders.js';
 import type { FolderRoots } from './folders.js';
 import { operationKey, record, repeated } from '../routes/operations.js';
@@ -94,7 +94,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       const actor = deps.actor(key);
 
       if (actor === null) {
-        return { status: 403, body: { error: PAGE_GONE } };
+        return pageClosed();
       }
 
       const operation = operationKey(actor, 'new-session', opId, [folder, provider, model, prompt, run]);
