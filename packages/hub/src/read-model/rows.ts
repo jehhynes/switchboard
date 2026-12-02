@@ -1,5 +1,6 @@
 import { activeSession, adhocLabel, blocksOnYou, groupOf, holdsSlot, ownPrompt, retries, reviewOrder, triageLabel, turnOf, waitsOnPermission, waitsOnQuestion, waitsToStart } from '@switchboard/core/group';
 import type { TicketBlocker } from '@switchboard/core';
+import type { RowActionId } from '@switchboard/core/rowRoutes';
 import { waitsOnLimit } from '@switchboard/core/limit';
 import { knownLinkView } from '@switchboard/core/linkKinds';
 import type { LinkContext } from '@switchboard/core/linkKinds';
@@ -59,6 +60,8 @@ export const CONTROL_GLYPHS = {
 export type ControlIcon = keyof typeof CONTROL_GLYPHS;
 
 export interface Control {
+  /** The ID the page runs the control by, which every control whose message is a flow action has; its label is presentation. */
+  id?: RowActionId;
   label: string;
   icon: ControlIcon;
   /** The message the button posts. */
@@ -87,21 +90,21 @@ function guidedStart(message: Record<string, unknown>, playbook: string | null, 
   const choice = playbook !== null && playbooks.length > 1 ? { choice: { field: 'playbook', label: 'Playbook', value: playbook, values: playbooks } } : {};
   const input = { question: 'Start with guidance', detail: "Switchboard adds your guidance to the end of the session's prompt.", field: 'guidance', action: 'Start', ...choice };
 
-  return { label: 'Start with guidance…', icon: 'comment', message, input };
+  return { id: 'start-with-guidance', label: 'Start with guidance…', icon: 'comment', message, input };
 }
 
 /** Start with prompt…: Start, after the operator reads and edits the prompt of an ad-hoc or task work item, which later starts keep (PRD R77). */
 function promptedStart(message: Record<string, unknown>, prompt: string): Control {
   const input = { question: 'Start with prompt', detail: 'The session runs this prompt. Switchboard keeps your changes for later starts.', field: 'prompt', action: 'Start', text: prompt };
 
-  return { label: 'Start with prompt…', icon: 'edit', message, input };
+  return { id: 'start-with-prompt', label: 'Start with prompt…', icon: 'edit', message, input };
 }
 
 /** Add comment…: a note on the work item, which its row shows in a tooltip on line 2 (PRD R87). */
 function commentControl(item: WorkItemView): Control {
   const input = { question: 'Add comment', detail: 'Shown on the work item only; it is not sent to the ticket.', field: 'text', action: 'Add' };
 
-  return { label: 'Add comment…', icon: 'comment', message: { type: 'action', action: { type: 'comment', workItemId: item.id } }, input };
+  return { id: 'comment', label: 'Add comment…', icon: 'comment', message: { type: 'action', action: { type: 'comment', workItemId: item.id } }, input };
 }
 
 /**
@@ -119,13 +122,13 @@ export function mainControl(item: WorkItemView): Control | null {
 
   // A prompt before the session starts, a permission prompt, or any wait of a Code Mode session is answered by attaching to it (PRD R41, R70, R95).
   if (isStoppableSession(activeSession(item)) && waitsInTerminal(activeSession(item))) {
-    return controls.find((control) => control.label === 'Open in terminal') ?? null;
+    return controls.find((control) => control.message['type'] === 'terminal') ?? null;
   }
 
   // An ad-hoc or task work item's Start opens its prompt first (PRD R77).
-  const wanted = item.status === 'unstarted' ? (ownPrompt(item) === null ? 'Start' : 'Start with prompt…') : item.status === 'awaiting-approval' ? 'Approve' : retries(item) ? 'Retry' : null;
+  const wanted = item.status === 'unstarted' ? (ownPrompt(item) === null ? 'start' : 'start-with-prompt') : item.status === 'awaiting-approval' ? 'approve' : retries(item) ? 'retry' : null;
 
-  return controls.find((control) => control.label === wanted) ?? null;
+  return controls.find((control) => control.id === wanted) ?? null;
 }
 
 /**
@@ -133,7 +136,7 @@ export function mainControl(item: WorkItemView): Control | null {
  * terminal control names a Code Mode session, which the row does not show (PRD R22).
  */
 export function mainTitle(item: WorkItemView, control: Control): string {
-  if (control.label === 'Approve' && item.approval !== null) {
+  if (control.id === 'approve' && item.approval !== null) {
     return `Approve: runs ${item.approval.prompt}`;
   }
 
@@ -151,11 +154,11 @@ export function controlsOf(item: WorkItemView): Control[] {
   if (item.status === 'unstarted') {
     const prompt = ownPrompt(item);
 
-    controls.push({ label: 'Start', icon: 'play', message: action('start') }, prompt === null ? guidedStart(action('start'), item.playbook, item.playbookChoices) : promptedStart(action('start'), prompt));
+    controls.push({ id: 'start', label: 'Start', icon: 'play', message: action('start') }, prompt === null ? guidedStart(action('start'), item.playbook, item.playbookChoices) : promptedStart(action('start'), prompt));
   }
 
   if (item.status === 'awaiting-approval') {
-    controls.push({ label: 'Approve', icon: 'check', message: action('approve') });
+    controls.push({ id: 'approve', label: 'Approve', icon: 'check', message: action('approve') });
   }
 
   // The page reads each paste through `row-paste` and writes it to the clipboard (PRD R60).
@@ -165,18 +168,18 @@ export function controlsOf(item: WorkItemView): Control[] {
 
   // Processes an ended Code Mode session left can keep it from resuming, so Stop session ends them (PRD R95).
   if (isStoppableSession(session) || session?.view.stopsWhileActive === true || (session === null && (item.leftovers?.length ?? 0) > 0)) {
-    controls.push({ label: 'Stop session', icon: 'debug-stop', message: action('stop') });
+    controls.push({ id: 'stop', label: 'Stop session', icon: 'debug-stop', message: action('stop') });
   }
 
   // Retries from the step that failed, or setup that stopped at a usage limit (PRD R34, R111).
   if (retries(item) && session === null) {
-    controls.push({ label: 'Retry', icon: 'refresh', message: action('retry') });
+    controls.push({ id: 'retry', label: 'Retry', icon: 'refresh', message: action('retry') });
   }
 
   if (item.status !== 'done') {
-    controls.push({ label: 'Mark done', icon: 'pass', message: action('mark-done') });
+    controls.push({ id: 'mark-done', label: 'Mark done', icon: 'pass', message: action('mark-done') });
   } else if (item.reopenable) {
-    controls.push({ label: 'Reopen', icon: 'issue-reopened', message: action('reopen') });
+    controls.push({ id: 'reopen', label: 'Reopen', icon: 'issue-reopened', message: action('reopen') });
   }
 
   if (item.status !== 'done' || item.ticket.snoozed) {
@@ -200,7 +203,7 @@ export function controlsOf(item: WorkItemView): Control[] {
   const heldStart = session?.state === 'starting' && session.view.terminal !== null;
 
   if (session?.state !== 'starting' || heldStart) {
-    controls.push({ label: 'Delete', icon: 'trash', message: action('delete'), confirm: deleteConfirm(item, heldStart || isStoppableSession(session)) });
+    controls.push({ id: 'delete', label: 'Delete', icon: 'trash', message: action('delete'), confirm: deleteConfirm(item, heldStart || isStoppableSession(session)) });
   }
 
   return [...controls, historyControl(item.ticket)];
@@ -269,16 +272,16 @@ export function moveControls(item: WorkItemView, order: number[]): Control[] {
   }
 
   if (index > 0) {
-    controls.push({ label: 'Move to top', icon: 'arrow-circle-up', message: move(null) });
-    controls.push({ label: 'Move up', icon: 'arrow-up', message: move(index > 1 ? order[index - 2]! : null) });
+    controls.push({ id: 'move-to-top', label: 'Move to top', icon: 'arrow-circle-up', message: move(null) });
+    controls.push({ id: 'move-up', label: 'Move up', icon: 'arrow-up', message: move(index > 1 ? order[index - 2]! : null) });
   }
 
   if (index < order.length - 1) {
-    controls.push({ label: 'Move down', icon: 'arrow-down', message: move(order[index + 1]!) });
+    controls.push({ id: 'move-down', label: 'Move down', icon: 'arrow-down', message: move(order[index + 1]!) });
   }
 
   if (item.orderAt !== null) {
-    controls.push({ label: 'Reset position', icon: 'discard', message: { type: 'action', action: { type: 'reset-position', workItemId: item.id } } });
+    controls.push({ id: 'reset-position', label: 'Reset position', icon: 'discard', message: { type: 'action', action: { type: 'reset-position', workItemId: item.id } } });
   }
 
   return controls;
@@ -291,8 +294,8 @@ export function moveControls(item: WorkItemView, order: number[]): Control[] {
 export function poolControls(entry: PoolView): { main: Control | null; controls: Control[] } {
   const { ticket, triage } = entry;
   const pickMessage = { type: 'action', action: { type: 'pick', ticketId: ticket.id } };
-  const pick: Control = { label: 'Start', icon: 'play', message: pickMessage };
-  const again: Control = { label: 'Triage again', icon: 'search', message: { type: 'action', action: { type: 'retriage-pool', ticketId: ticket.id } } };
+  const pick: Control = { id: 'start', label: 'Start', icon: 'play', message: pickMessage };
+  const again: Control = { id: 'triage-again', label: 'Triage again', icon: 'search', message: { type: 'action', action: { type: 'retriage-pool', ticketId: ticket.id } } };
   const main = triage?.error != null ? again : triage?.playbook != null ? pick : null;
   const guided = main === pick ? [guidedStart(pickMessage, triage?.playbook ?? null, entry.playbookChoices)] : [];
 
@@ -327,10 +330,10 @@ function waitsInTerminal(session: ShownSession | null): boolean {
  * Snooze… carries no wake time or comment: the page asks for them before it runs the action.
  */
 function snoozeControls(ticket: { id: number; snoozed: boolean }): Control[] {
-  const controls: Control[] = [{ label: 'Snooze…', icon: 'clockface', message: { type: 'action', action: { type: 'snooze', ticketId: ticket.id } } }];
+  const controls: Control[] = [{ id: 'snooze', label: 'Snooze…', icon: 'clockface', message: { type: 'action', action: { type: 'snooze', ticketId: ticket.id } } }];
 
   if (ticket.snoozed) {
-    controls.push({ label: 'Unsnooze', icon: 'debug-restart', message: { type: 'action', action: { type: 'restore', ticketId: ticket.id } } });
+    controls.push({ id: 'unsnooze', label: 'Unsnooze', icon: 'debug-restart', message: { type: 'action', action: { type: 'restore', ticketId: ticket.id } } });
   }
 
   return controls;

@@ -1894,11 +1894,14 @@ describe('the web page routes', () => {
 
     const post = (path: string, headers: Record<string, string>, body: unknown) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
     const allowed: Array<[string, Record<string, unknown>, unknown]> = [
-      [ROW_ACTION.path, { scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Approve' }, { scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Approve' }],
-      // A field the declaration does not name, such as an action type, is dropped: a control is named by its label.
-      [ROW_ACTION.path, { scopeGen: 3, opId: 'o2', workItemId: 4, label: 'Snooze…', until: 5, comment: '  later ', action: 'start' }, { scopeGen: 3, opId: 'o2', workItemId: 4, label: 'Snooze…', until: 5, comment: '  later ' }],
-      [ROW_ACTION.path, { scopeGen: 3, opId: 'o3', workItemId: 4, label: 'Add comment…', text: 'x'.repeat(100_000), choice: null }, { scopeGen: 3, opId: 'o3', workItemId: 4, label: 'Add comment…', text: 'x'.repeat(100_000), choice: null }],
-      [POOL_ACTION.path, { opId: 'o4', ticketId: 9, label: 'Start with guidance…', text: 'Use staging', choice: 'dev:fix' }, { opId: 'o4', ticketId: 9, label: 'Start with guidance…', text: 'Use staging', choice: 'dev:fix' }],
+      [ROW_ACTION.path, { scopeGen: 3, opId: 'o1', workItemId: 4, id: 'approve' }, { scopeGen: 3, opId: 'o1', workItemId: 4, id: 'approve' }],
+      // A field the declaration does not name, such as an action type, is dropped: a control is named by its ID, which outranks a label.
+      [ROW_ACTION.path, { scopeGen: 3, opId: 'o2', workItemId: 4, id: 'snooze', label: 'Approve', until: 5, comment: '  later ', action: 'start' }, { scopeGen: 3, opId: 'o2', workItemId: 4, id: 'snooze', until: 5, comment: '  later ' }],
+      [ROW_ACTION.path, { scopeGen: 3, opId: 'o3', workItemId: 4, id: 'comment', text: 'x'.repeat(100_000), choice: null }, { scopeGen: 3, opId: 'o3', workItemId: 4, id: 'comment', text: 'x'.repeat(100_000), choice: null }],
+      // A page from before IDs names the control by its label.
+      [ROW_ACTION.path, { scopeGen: 3, opId: 'o8', workItemId: 4, label: 'Mark done' }, { scopeGen: 3, opId: 'o8', workItemId: 4, label: 'Mark done' }],
+      [POOL_ACTION.path, { opId: 'o4', ticketId: 9, id: 'start-with-guidance', text: 'Use staging', choice: 'dev:fix' }, { opId: 'o4', ticketId: 9, id: 'start-with-guidance', text: 'Use staging', choice: 'dev:fix' }],
+      [POOL_ACTION.path, { opId: 'o9', ticketId: 9, label: 'Start' }, { opId: 'o9', ticketId: 9, label: 'Start' }],
       [ROW_MOVE.path, { opId: 'o5', workItemId: 3, after: null }, { opId: 'o5', workItemId: 3, after: null }],
       [ROW_MOVE.path, { opId: 'o6', workItemId: 3, after: 1 }, { opId: 'o6', workItemId: 3, after: 1 }],
       [ROW_COMMAND.path, { scopeGen: 3, opId: 'o7', workItemId: 4, label: 'Open in VS Code' }, { scopeGen: 3, opId: 'o7', workItemId: 4, label: 'Open in VS Code' }],
@@ -1918,8 +1921,8 @@ describe('the web page routes', () => {
     }
 
     const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
-    const action = 'Expected {window, scopeGen, opId, workItemId, label, until?, comment?, text?, choice?}.';
-    const pool = 'Expected {window, opId, ticketId, label, until?, comment?, text?, choice?}.';
+    const action = 'Expected {window, scopeGen, opId, workItemId, id, until?, comment?, text?, choice?}.';
+    const pool = 'Expected {window, opId, ticketId, id, until?, comment?, text?, choice?}.';
     const move = 'Expected {window, opId, workItemId, after}.';
     const command = 'Expected {window, scopeGen, opId, workItemId, label}.';
     const paste = 'Expected {window, scopeGen, workItemId, label}.';
@@ -1931,6 +1934,9 @@ describe('the web page routes', () => {
       [ROW_PASTE.path, { Cookie: ada }, { scopeGen: 3, workItemId: 4, label: 'Reply' }, 403, { error: gone, code: 'page-closed' }],
       [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Snooze…', until: 'soon' }, 400, { error: action, code: 'invalid-input' }],
       [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, action: 'start' }, 400, { error: action, code: 'invalid-input' }],
+      // An ID outside the declared set, such as a label, is refused, not read as a label.
+      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, id: 'Approve' }, 400, { error: action, code: 'invalid-input' }],
+      [POOL_ACTION.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', ticketId: 9, id: 'pick' }, 400, { error: pool, code: 'invalid-input' }],
       [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Add comment…', text: 5 }, 400, { error: action, code: 'invalid-input' }],
       [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Add comment…', text: 'x'.repeat(100_001) }, 400, { error: action, code: 'invalid-input' }],
       [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Snooze…', until: 5, comment: 'x'.repeat(10_001) }, 400, { error: action, code: 'invalid-input' }],

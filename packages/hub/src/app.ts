@@ -67,6 +67,7 @@ import { newSessionRoutes } from './new-session/newSession.js';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
+import { REFUSAL } from '@switchboard/core/route';
 import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
@@ -605,12 +606,12 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   const rowCommands = new RowCommands({
     pageScopes: scopes,
     // The page's row actions run the hub's own controls, rechecked against the row as it is now (architecture.md § Web page).
-    rowAction: (workItemId, label, extra) => {
+    rowAction: (workItemId, name, extra) => {
       const row = listRowOf(views().list, workItemId);
-      const built = row === null ? { refused: 'This work item is no longer in the list.' } : pageActionEvent(row, label, extra);
+      const built = row === null ? { refused: 'This work item is no longer in the list.', code: REFUSAL.notOffered } : pageActionEvent(row, name, extra);
 
       if ('refused' in built) {
-        return built.refused;
+        return built.code === undefined ? built.refused : { error: built.refused, code: built.code };
       }
 
       const parsed = parseAction(built.event);
@@ -628,12 +629,12 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       return runtime.send({ type: 'move', workItemId, after }).refused;
     },
     // A pool ticket's controls, which the page runs from its row's menu, rechecked against the row as it is now (architecture.md § Web page).
-    poolAction: (ticketId, label, extra) => {
+    poolAction: (ticketId, name, extra) => {
       const row = poolRowOf(views().list, ticketId);
-      const built = row === null ? { refused: 'The ticket is no longer in the pool.' } : pageActionEvent(row, label, extra);
+      const built = row === null ? { refused: 'The ticket is no longer in the pool.', code: REFUSAL.notOffered } : pageActionEvent(row, name, extra);
 
       if ('refused' in built) {
-        return built.refused;
+        return built.code === undefined ? built.refused : { error: built.refused, code: built.code };
       }
 
       const parsed = parseAction(built.event);

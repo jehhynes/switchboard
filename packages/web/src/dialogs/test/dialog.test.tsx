@@ -60,7 +60,7 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
   it("offers Snooze's wake times, then On with its date, then Never, each a label with its detail under the legend Wake on", () => {
     // Monday 5 October 2026, 9:54.
     const choices = snoozeChoices(new Date(2026, 9, 5, 9, 54));
-    const dialog: Dialog = { kind: 'snooze', row: 'item:1', label: 'Snooze…', title: 'Fix it', choices, picked: '0', date: '', comment: '' };
+    const dialog: Dialog = { kind: 'snooze', row: 'item:1', action: { id: 'snooze', label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state', confirm: null, input: null }, title: 'Fix it', choices, picked: '0', date: '', comment: '' };
 
     draw(renderDialog(dialog, false));
     expect(host.querySelector('.dialog-title')?.textContent).toBe('Snooze');
@@ -79,7 +79,7 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
   });
 
   it('draws Delete and Stop session in the danger colour and other questions plainly, starting none with an X', () => {
-    const action = (name: string, label: string): PageAction => ({ label, action: name, icon: 'trash', group: 'state', confirm: { question: `${label} Fix it?`, detail: 'It goes for good.', action: label }, input: null });
+    const action = (name: PageAction['id'], label: string): PageAction => ({ id: name, label, action: name, icon: 'trash', group: 'state', confirm: { question: `${label} Fix it?`, detail: 'It goes for good.', action: label }, input: null });
 
     for (const [name, label, danger] of [['delete', 'Delete', true], ['stop', 'Stop session', true], ['mark-done', 'Mark done', false]] as const) {
       draw(renderDialog({ kind: 'confirm', row: 'item:1', action: action(name, label) }, false));
@@ -95,7 +95,7 @@ describe('the dialogs over the page (architecture.md § Web page, Dialogs)', () 
     expect(host.querySelector<HTMLTextAreaElement>('textarea.dialog-text')?.value).toBe('The draft');
     const input = { question: 'Add a comment', detail: 'Shown in History.', action: 'Add comment', text: null, choice: null };
 
-    draw(renderDialog({ kind: 'input', row: 'item:1', label: 'Add comment…', input, text: '', picked: '' }, false));
+    draw(renderDialog({ kind: 'input', row: 'item:1', action: { id: 'comment', label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes', confirm: null, input }, input, text: '', picked: '' }, false));
     expect(host.querySelector('textarea.dialog-input')?.getAttribute('rows')).toBe('3');
     expect(host.querySelector('.dialog-close')).toBeNull();
   });

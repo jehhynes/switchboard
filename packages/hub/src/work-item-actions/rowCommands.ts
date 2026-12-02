@@ -1,21 +1,21 @@
 // The list rows' commands from the web page (architecture.md § Web page): a row's controls, a pool ticket's controls, a drag in Ready for
 // review, Open in VS Code, a link opened in the default browser and Copy's drafted text.
-import type { PoolAction, RowAction, RowCommand, RowControl, RowMove, RowOpen, RowPaste } from '@switchboard/core/rowRoutes';
+import type { ControlName, PoolAction, RowAction, RowCommand, RowControl, RowMove, RowOpen, RowPaste } from '@switchboard/core/rowRoutes';
 import type { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import { outOfScope } from '../access/pageScopes.js';
 import type { PageScopes } from '../access/pageScopes.js';
 import type { PageActionExtra } from '../access/page.js';
 import { refusal } from '../conversation/conversation.js';
 import { doneOr } from '../routes/server.js';
-import type { ReplyTo, RouteReply } from '../routes/server.js';
+import type { ReplyTo, RouteReply, Why } from '../routes/server.js';
 
 export interface RowCommandsDeps {
   pageScopes: Pick<PageScopes, 'isPage' | 'scope'>;
   /**
-   * Runs one of the page's row actions (`PAGE_ACTIONS`) on a work item, after checking that its list row still offers it: why not, or null
-   * (architecture.md § Web page).
+   * Runs one of the page's row actions (`PAGE_ACTIONS`) on a work item, named by its ID or an older page's label, after checking that its list
+   * row still offers it: why not, with `not-offered` when it does not, or null (architecture.md § Web page).
    */
-  rowAction?(workItemId: number, label: string, extra: PageActionExtra): string | null;
+  rowAction?(workItemId: number, name: ControlName, extra: PageActionExtra): Why;
   /** A drafted text of a work item's row that Copy offers, by its label; null when the row offers none by that label. */
   rowPaste?(workItemId: number, label: string): Promise<string | null>;
   /** Runs the page's Open in VS Code for a work item's row by its label, after checking its row offers it now: why not, or null. */
@@ -25,8 +25,8 @@ export interface RowCommandsDeps {
    * checking that it holds the URL now: why not, or null.
    */
   rowOpen?(rowKey: string, url: string): string | null;
-  /** Runs one of a pool ticket's row controls, by its label, after checking that its list row still offers it: why not, or null. */
-  poolAction?(ticketId: number, label: string, extra: PageActionExtra): string | null;
+  /** Runs one of a pool ticket's row controls, named as `rowAction`'s are, after checking that its list row still offers it: why not, or null. */
+  poolAction?(ticketId: number, name: ControlName, extra: PageActionExtra): Why;
   /** Places a Ready for review work item after `after`, or first when null, as a drag in the list does (PRD R73): why not, or null. */
   rowMove?(workItemId: number, after: number | null): string | null;
 }
@@ -50,7 +50,7 @@ export class RowCommands {
   readonly #rowCommands = new Map<string, Promise<RouteReply<{ done: true }>>>();
 
   /**
-   * `row-action` (`ROW_ACTION`, architecture.md § Web page): one of the hub's row controls on the page's selected work item, named by its label,
+   * `row-action` (`ROW_ACTION`, architecture.md § Web page): one of the hub's row controls on the page's selected work item, named by its ID,
    * rechecked against its row when it runs. 403 for a key that is not a page's or another work item, 409 for a stale `scopeGen` and with the
    * refusal, such as a control the row no longer offers.
    */
@@ -73,7 +73,7 @@ export class RowCommands {
       return done;
     }
 
-    const why = this.deps.rowAction === undefined ? 'This hub runs no actions from the page.' : this.deps.rowAction(workItemId, control.label, controlExtra(control));
+    const why = this.deps.rowAction === undefined ? 'This hub runs no actions from the page.' : this.deps.rowAction(workItemId, nameOf(control), controlExtra(control));
     const answer = doneOr(why);
 
     keepLast(this.#rowActions, `${window} ${opId}`, answer);
@@ -96,7 +96,7 @@ export class RowCommands {
       return done;
     }
 
-    const why = this.deps.poolAction === undefined ? 'This hub runs no actions from the page.' : this.deps.poolAction(ticketId, control.label, controlExtra(control));
+    const why = this.deps.poolAction === undefined ? 'This hub runs no actions from the page.' : this.deps.poolAction(ticketId, nameOf(control), controlExtra(control));
     const answer = doneOr(why);
 
     keepLast(this.#rowActions, `${window} ${opId}`, answer);
@@ -229,6 +229,11 @@ export class RowCommands {
 
     return read.text === null ? { status: 409, body: { error: `The work item has no draft named ${label}.` } } : { status: 200, body: { text: read.text } };
   }
+}
+
+/** The control a `row-action` or `pool-action` body names: by its ID, else an older page's label. */
+function nameOf(control: ControlName): ControlName {
+  return 'id' in control ? { id: control.id } : { label: control.label };
 }
 
 /** What a row control sends on: left-out fields as null, and a Snooze comment trimmed, or null when blank. */

@@ -165,12 +165,12 @@ describe('the page on a phone', () => {
     expect(css).not.toMatch(/button\.row-main \{[^}]*display: none/);
 
     for (const label of ['Approve', 'Mark done', 'Resume', 'Open in Claude', 'Answer in terminal']) {
-      const main = { label, icon: 'check', group: 'main' } as PageAction;
-      const row = { workItemId: 1, ticketId: null, ticket: 'gh 1', url: '', links: [], actions: [{ label: 'Stop session', icon: 'debug-stop', group: 'state' } as PageAction, main], pastes: [], opens: [], history: null } as unknown as PageRow;
+      const main = { id: 'approve', label, icon: 'check', group: 'main' } as PageAction;
+      const row = { workItemId: 1, ticketId: null, ticket: 'gh 1', url: '', links: [], actions: [{ id: 'stop', label: 'Stop session', icon: 'debug-stop', group: 'state' } as PageAction, main], pastes: [], opens: [], history: null } as unknown as PageRow;
       const host = document.createElement('ul');
 
       host.innerHTML = html(menuRows(row, { acting: false, linkMenu: false, copyMenu: false }));
-      expect(host.querySelector('[data-action="row-action"]')?.getAttribute('data-label')).toBe(label);
+      expect(host.querySelector('[data-action="row-action"] .title')?.textContent).toBe(label);
     }
   });
 });

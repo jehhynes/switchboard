@@ -344,7 +344,7 @@ describe('the page', () => {
     speech();
     const { page, source } = start();
 
-    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { actions: [{ label: 'Mark done', action: 'done', icon: 'check', group: 'state', confirm: null, input: null }] })])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { actions: [{ id: 'mark-done' as const, label: 'Mark done', action: 'done', icon: 'check', group: 'state', confirm: null, input: null }] })])], scope, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
 
     const control = root.querySelector<HTMLElement>('.composer-mic button')!;
 

@@ -543,7 +543,7 @@ describe('the page in use', () => {
   it("closes the page's menus, not its sheets, when its window loses the focus, as to a press in a website's frame", async () => {
     const { page, source } = start();
     const asked = '1. Which port? {#port-choice}\n   - A) 1\n   - B) 2';
-    const actions = [{ label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, confirm: null, input: null }];
+    const actions = [{ id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, confirm: null, input: null }];
     const blur = () => window.dispatchEvent(new Event('blur'));
 
     hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions })])], items: [reply('r1', 2, { opening: asked })], questions: { sessionId: 's', since: 0, open: 1, oldest: 'reply:r1', drafts: {}, dismissed: [] } });
@@ -573,7 +573,7 @@ describe('the page in use', () => {
     expect(root.querySelector('.context-menu')).toBeNull();
 
     click('button.actions');
-    click('.actions-menu [data-label="Snooze…"]');
+    click('.actions-menu [data-id="snooze"]');
     blur();
     expect(root.querySelector('.dialog-title')!.textContent).toBe('Snooze');
     expect(root.querySelector('.dialog-subtitle')!.textContent).toBe('Fix it');
@@ -582,7 +582,7 @@ describe('the page in use', () => {
 
   it('sizes a menu to the room below its button, marks the edges it has rows past as it scrolls, and keeps its scroll over a redraw', () => {
     const { page, source } = start();
-    const actions = [{ label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, confirm: null, input: null }];
+    const actions = [{ id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, confirm: null, input: null }];
     const rect = (top: number, height: number) => ({ left: 300, right: 340, top, bottom: top + height, width: 40, height, x: 300, y: top, toJSON: () => ({}) }) as DOMRect;
     const isMenu = (node: Element) => node.classList.contains('actions-menu');
 

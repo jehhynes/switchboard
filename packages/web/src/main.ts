@@ -8,7 +8,7 @@ import { ARTIFACTS_SEEN, artifactShow, artifactUrl, openArtifactsSeen, parseArti
 import type { CardDraft, NewDraft, View } from './tabs/render.js';
 import type { ConsoleOptions, MountedConsole } from './console/console.js';
 import { LIGHT_SCHEME } from './console/console.js';
-import type { ArtifactView, ItemView, PageRow, ReplyView, ScreenPrompt } from '@switchboard/protocol';
+import type { ArtifactView, ItemView, PageAction, PageRow, ReplyView, ScreenPrompt } from '@switchboard/protocol';
 import { decodePageEvent, PAGE_EVENTS, TICK } from '@switchboard/protocol/events';
 import { mount, unmount } from './shell/island.js';
 import { device, tabStorage } from './shell/deviceStorage.js';
@@ -4422,7 +4422,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         draw();
         break;
       case 'row-action':
-        forRow(button!.dataset['row'] ?? '', () => chooseAction(button!.dataset['row'] ?? '', button!.dataset['label'] ?? ''));
+        forRow(button!.dataset['row'] ?? '', () => chooseAction(button!.dataset['row'] ?? '', button!.dataset['id'] ?? ''));
         break;
       case 'row-paste':
         forRow(button!.dataset['row'] ?? '', () => void copyPaste(button!.dataset['label'] ?? ''));
@@ -5218,11 +5218,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       const selected = state.scope?.workItemId ?? null;
       const row = state.groups.find((group) => group.key === 'review')?.rows.find((one) => one.workItemId !== null && one.workItemId === selected);
-      const label = up ? 'Move up' : 'Move down';
+      const action = row?.actions.find((one) => one.id === (up ? 'move-up' : 'move-down'));
 
-      if (row !== undefined && row.actions.some((action) => action.label === label)) {
+      if (row !== undefined && action !== undefined) {
         event.preventDefault();
-        void runAction(rowKey(row), label, {});
+        void runAction(rowKey(row), action, {});
       }
     },
     { signal: listening.signal },
@@ -5288,9 +5288,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    * A control of a row's menu, the header's for the open work item or a pool ticket's in the list: Snooze… opens its choices, one that asks first
    * its question, one with an input its text, any other runs at once.
    */
-  const chooseAction = (key: string, label: string): void => {
+  const chooseAction = (key: string, id: string): void => {
     const row = rowByKey(key);
-    const action = row?.actions.find((one) => one.label === label);
+    const action = row?.actions.find((one) => one.id === id);
 
     closeMenus();
 
@@ -5301,14 +5301,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     if (action.input !== null && action.input !== undefined) {
-      view.dialog = { kind: 'input', row: key, label: action.label, input: action.input, text: action.input.text ?? '', picked: action.input.choice?.value ?? '' };
+      view.dialog = { kind: 'input', row: key, action, input: action.input, text: action.input.text ?? '', picked: action.input.choice?.value ?? '' };
       draw();
       dialogHost.querySelector<HTMLTextAreaElement>('.dialog-input')?.focus();
       return;
     }
 
     if (action.action === 'snooze') {
-      view.dialog = { kind: 'snooze', row: key, label: action.label, title: row.title, choices: snoozeChoices(new Date(deps.now())), picked: '0', date: '', comment: '' };
+      view.dialog = { kind: 'snooze', row: key, action, title: row.title, choices: snoozeChoices(new Date(deps.now())), picked: '0', date: '', comment: '' };
     } else if (action.confirm !== null) {
       view.dialog = { kind: 'confirm', row: key, action };
       draw();
@@ -5316,7 +5316,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       dialogHost.querySelector<HTMLElement>('.dialog-foot [data-action="dialog-cancel"]')?.focus();
       return;
     } else {
-      void runAction(key, action.label, {});
+      void runAction(key, action, {});
     }
 
     draw();
@@ -5343,10 +5343,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     draw();
   };
   /**
-   * Runs a row's control, named by its label: `row-action` on the selected work item, or `pool-action` on a pool ticket; the hub checks again that
+   * Runs a row's control, named by its ID: `row-action` on the selected work item, or `pool-action` on a pool ticket; the hub checks again that
    * its row still offers it.
    */
-  const runAction = async (key: string, label: string, extra: Omit<RowControl, 'label'>): Promise<void> => {
+  const runAction = async (key: string, { id, label }: PageAction, extra: RowControl): Promise<void> => {
     const row = rowByKey(key);
 
     view.acting = true;
@@ -5356,8 +5356,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       row === null
         ? { failed: { status: 409, body: { error: 'This work item is no longer in the list.' } } }
         : row.workItemId !== null
-          ? await callRoute(ROW_ACTION, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), workItemId: row.workItemId, label, ...extra })
-          : await callRoute(POOL_ACTION, { opId: newOp(), ticketId: row.ticketId ?? -1, label, ...extra });
+          ? await callRoute(ROW_ACTION, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), workItemId: row.workItemId, id, ...extra })
+          : await callRoute(POOL_ACTION, { opId: newOp(), ticketId: row.ticketId ?? -1, id, ...extra });
 
     view.acting = false;
     view.dialog = null;
@@ -5372,7 +5372,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     if (dialog.kind === 'confirm') {
-      await runAction(dialog.row, dialog.action.label, {});
+      await runAction(dialog.row, dialog.action, {});
     } else if (dialog.kind === 'input') {
       if (!inputReady(dialog)) {
         dialogHost.querySelector<HTMLTextAreaElement>('.dialog-input')?.focus();
@@ -5381,7 +5381,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       const choice = dialog.input.choice !== null && dialog.picked !== dialog.input.choice.value ? dialog.picked : null;
 
-      await runAction(dialog.row, dialog.label, { text: dialog.text.trim(), ...(choice === null ? {} : { choice }) });
+      await runAction(dialog.row, dialog.action, { text: dialog.text.trim(), ...(choice === null ? {} : { choice }) });
     } else if (dialog.kind === 'snooze') {
       const picked = dialog.picked;
       const until = picked === 'date' ? snoozeDateUntil(dialog.date, dialog.choices) : (dialog.choices[Number(picked)]?.until ?? null);
@@ -5394,7 +5394,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       const comment = dialog.comment.trim();
 
-      await runAction(dialog.row, dialog.label, { until, ...(comment === '' ? {} : { comment }) });
+      await runAction(dialog.row, dialog.action, { until, ...(comment === '' ? {} : { comment }) });
     } else {
       view.dialog = null;
       draw();

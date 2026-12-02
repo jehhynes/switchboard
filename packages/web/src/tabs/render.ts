@@ -175,9 +175,9 @@ export interface NewDraft {
 
 /** A dialog: Delete's or Stop session's question, Snooze…'s choices, a control's text (and choice) as an input dialog asks for it, or a drafted text the clipboard refused. */
 export type Dialog =
-  | { kind: 'input'; row: string; label: string; input: NonNullable<PageAction['input']>; text: string; picked: string }
+  | { kind: 'input'; row: string; action: PageAction; input: NonNullable<PageAction['input']>; text: string; picked: string }
   | { kind: 'confirm'; row: string; action: PageAction }
-  | { kind: 'snooze'; row: string; label: string; title: string; choices: SnoozeChoice[]; picked: string; date: string; comment: string }
+  | { kind: 'snooze'; row: string; action: PageAction; title: string; choices: SnoozeChoice[]; picked: string; date: string; comment: string }
   | { kind: 'text'; title: string; text: string };
 
 export const newView = (): View => ({ open: new Set(), picker: false, cards: new Map(), artifact: null, requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, actions: false, linkMenu: false, copyMenu: false, rowMenu: null, dialog: null, acting: false, prompt: null, newDraft: null, tabMenu: false });

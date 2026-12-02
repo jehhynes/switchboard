@@ -148,6 +148,7 @@
           },
           "controls": [
             {
+              "id": "stop",
               "label": "Stop session",
               "glyph": "",
               "action": {
@@ -156,6 +157,7 @@
               }
             },
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -164,6 +166,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -172,6 +175,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -186,6 +190,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -468,6 +473,7 @@
           },
           "controls": [
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -476,6 +482,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -484,6 +491,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -498,6 +506,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -788,6 +797,7 @@
           },
           "controls": [
             {
+              "id": "stop",
               "label": "Stop session",
               "glyph": "",
               "action": {
@@ -796,6 +806,7 @@
               }
             },
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -804,6 +815,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -812,6 +824,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -826,6 +839,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -1136,6 +1150,7 @@
           },
           "controls": [
             {
+              "id": "stop",
               "label": "Stop session",
               "glyph": "",
               "action": {
@@ -1144,6 +1159,7 @@
               }
             },
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -1152,6 +1168,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -1160,6 +1177,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -1174,6 +1192,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -1484,6 +1503,7 @@
           },
           "controls": [
             {
+              "id": "stop",
               "label": "Stop session",
               "glyph": "",
               "action": {
@@ -1492,6 +1512,7 @@
               }
             },
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -1500,6 +1521,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -1508,6 +1530,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -1522,6 +1545,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -1827,6 +1851,7 @@
           },
           "controls": [
             {
+              "id": "stop",
               "label": "Stop session",
               "glyph": "",
               "action": {
@@ -1835,6 +1860,7 @@
               }
             },
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -1843,6 +1869,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -1851,6 +1878,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -1865,6 +1893,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -2157,6 +2186,7 @@
           },
           "controls": [
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -2165,6 +2195,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -2173,6 +2204,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -2187,6 +2219,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -2494,6 +2527,7 @@
           },
           "controls": [
             {
+              "id": "stop",
               "label": "Stop session",
               "glyph": "",
               "action": {
@@ -2502,6 +2536,7 @@
               }
             },
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -2510,6 +2545,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -2518,6 +2554,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -2532,6 +2569,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -2830,6 +2868,7 @@
           },
           "controls": [
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -2838,6 +2877,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -2846,6 +2886,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -2860,6 +2901,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -3170,6 +3212,7 @@
           },
           "controls": [
             {
+              "id": "stop",
               "label": "Stop session",
               "glyph": "",
               "action": {
@@ -3178,6 +3221,7 @@
               }
             },
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -3186,6 +3230,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -3194,6 +3239,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -3208,6 +3254,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -3500,6 +3547,7 @@
           },
           "controls": [
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -3508,6 +3556,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -3516,6 +3565,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -3530,6 +3580,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -3778,6 +3829,7 @@
           "terminal": null,
           "controls": [
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -3786,6 +3838,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -3794,6 +3847,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -3808,6 +3862,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -4062,6 +4117,7 @@
           },
           "controls": [
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -4070,6 +4126,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -4078,6 +4135,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -4092,6 +4150,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -4354,6 +4413,7 @@
           "terminal": null,
           "controls": [
             {
+              "id": "stop",
               "label": "Stop session",
               "glyph": "",
               "action": {
@@ -4362,6 +4422,7 @@
               }
             },
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -4370,6 +4431,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -4378,6 +4440,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -4392,6 +4455,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -4643,6 +4707,7 @@
           },
           "controls": [
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -4651,6 +4716,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -4659,6 +4725,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -4673,6 +4740,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -4965,6 +5033,7 @@
           },
           "controls": [
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -4973,6 +5042,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -4981,6 +5051,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -4995,6 +5066,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -5297,6 +5369,7 @@
           },
           "controls": [
             {
+              "id": "stop",
               "label": "Stop session",
               "glyph": "",
               "action": {
@@ -5305,6 +5378,7 @@
               }
             },
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -5313,6 +5387,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -5321,6 +5396,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -5335,6 +5411,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -5601,6 +5678,7 @@
           },
           "controls": [
             {
+              "id": "stop",
               "label": "Stop session",
               "glyph": "",
               "action": {
@@ -5609,6 +5687,7 @@
               }
             },
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -5617,6 +5696,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -5625,6 +5705,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -5639,6 +5720,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -5847,6 +5929,7 @@
           "terminal": null,
           "controls": [
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -5855,6 +5938,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -5863,6 +5947,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -6128,6 +6213,7 @@
           },
           "controls": [
             {
+              "id": "stop",
               "label": "Stop session",
               "glyph": "",
               "action": {
@@ -6136,6 +6222,7 @@
               }
             },
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -6144,6 +6231,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -6152,6 +6240,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -6166,6 +6255,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -6432,6 +6522,7 @@
           },
           "controls": [
             {
+              "id": "stop",
               "label": "Stop session",
               "glyph": "",
               "action": {
@@ -6440,6 +6531,7 @@
               }
             },
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -6448,6 +6540,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -6456,6 +6549,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -6470,6 +6564,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -6762,6 +6857,7 @@
           },
           "controls": [
             {
+              "id": "stop",
               "label": "Stop session",
               "glyph": "",
               "action": {
@@ -6770,6 +6866,7 @@
               }
             },
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -6778,6 +6875,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -6786,6 +6884,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -6800,6 +6899,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -7062,6 +7162,7 @@
           },
           "controls": [
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -7070,6 +7171,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -7078,6 +7180,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -7092,6 +7195,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -7329,6 +7433,7 @@
           "terminal": null,
           "controls": [
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -7337,6 +7442,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -7345,6 +7451,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -7359,6 +7466,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -7580,6 +7688,7 @@
           "terminal": null,
           "controls": [
             {
+              "id": "stop",
               "label": "Stop session",
               "glyph": "",
               "action": {
@@ -7588,6 +7697,7 @@
               }
             },
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -7596,6 +7706,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -7604,6 +7715,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -7618,6 +7730,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {
@@ -7866,6 +7979,7 @@
           },
           "controls": [
             {
+              "id": "mark-done",
               "label": "Mark done",
               "glyph": "",
               "action": {
@@ -7874,6 +7988,7 @@
               }
             },
             {
+              "id": "snooze",
               "label": "Snooze…",
               "glyph": "",
               "action": {
@@ -7882,6 +7997,7 @@
               }
             },
             {
+              "id": "comment",
               "label": "Add comment…",
               "glyph": "",
               "action": {
@@ -7896,6 +8012,7 @@
               }
             },
             {
+              "id": "delete",
               "label": "Delete",
               "glyph": "",
               "action": {

@@ -368,7 +368,7 @@ describe('the page in use', () => {
     // History has no tab until asked for, whether or not the row offers the ticket's History.
     hello(source, { artifacts: [], groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])] });
     expect(tabs()).toEqual(['Changes', 'Files', 'Console']);
-    hello(source, { artifacts: [], groups: [listGroup('progress', [listRow(1, { title: 'Fix it', history: { ticketId: 1, key: 'gh 1' }, actions: [{ label: 'Mark done', action: 'done', icon: 'check', group: 'state', confirm: null, input: null }] })])] });
+    hello(source, { artifacts: [], groups: [listGroup('progress', [listRow(1, { title: 'Fix it', history: { ticketId: 1, key: 'gh 1' }, actions: [{ id: 'mark-done' as const, label: 'Mark done', action: 'done', icon: 'check', group: 'state', confirm: null, input: null }] })])] });
     source.emit('artifact', { artifact: { path: 'chat/new.md', owner: 'chat', kind: 'note', title: 'New', ext: 'md', type: 'markdown', updatedAt: 1 } });
     expect(tabs()).toEqual(['Changes', 'Files', 'Console']);
     expect(root.querySelector('#detail .side-switch > :last-child')?.classList.contains('panel-max')).toBe(true);
@@ -1019,7 +1019,7 @@ describe('the page in use', () => {
     });
 
     const { page, source } = start();
-    const actions = [{ label: 'Mark done', action: 'done', icon: 'check', group: 'state' as const, confirm: null, input: null }];
+    const actions = [{ id: 'mark-done' as const, label: 'Mark done', action: 'done', icon: 'check', group: 'state' as const, confirm: null, input: null }];
 
     hello(source, { groups: [listGroup('progress', [listRow(1, { actions })])] });
     click('.header button.picker');

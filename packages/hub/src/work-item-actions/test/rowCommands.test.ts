@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Store } from '@switchboard/core';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
+import type { ControlName } from '@switchboard/core/rowRoutes';
 import { PageScopes } from '../../access/pageScopes.js';
 import { declaredMethods } from '../../routes/test/declared.js';
 import { WINDOWS, stored, world } from '../../conversation/test/conversationFixtures.js';
@@ -20,9 +21,9 @@ describe("the web page's row commands in the window scope rule (architecture.md 
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => `k${++keys}` });
     const rows = declaredMethods(new RowCommands({
       pageScopes: scopes,
-      rowAction: (workItemId, label, snooze) => {
-        actions.push([workItemId, label, snooze]);
-        return label === 'Approve' ? 'This work item can no longer do that.' : null;
+      rowAction: (workItemId, name, snooze) => {
+        actions.push([workItemId, name, snooze]);
+        return 'id' in name && name.id === 'approve' ? { error: 'This work item can no longer do that.', code: 'not-offered' } : null;
       },
       rowPaste: async (_workItemId, label) => {
         await Promise.resolve();
@@ -40,18 +41,18 @@ describe("the web page's row commands in the window scope rule (architecture.md 
         moves.push([workItemId, after]);
         return workItemId === 8 ? 'The work item is not in Ready for review.' : null;
       },
-      poolAction: (ticketId, label, extra) => {
-        pools.push([ticketId, label, extra]);
-        return label === 'Start' ? null : 'The ticket no longer offers this.';
+      poolAction: (ticketId, name, extra) => {
+        pools.push([ticketId, name, extra]);
+        return 'id' in name && name.id === 'start' ? null : 'The ticket no longer offers this.';
       },
       rowOpen: (rowKey, url) => {
         opens.push([rowKey, url]);
         return url === 'https://gone.test/' ? 'The work item no longer links to this.' : null;
       },
     }), { rowAction: ROW_ACTION, poolAction: POOL_ACTION, rowMove: ROW_MOVE, rowCommand: ROW_COMMAND, rowOpen: ROW_OPEN, rowPaste: ROW_PASTE });
-    const actions: Array<[number, string, { until: number | null; comment: string | null; text?: string | null; choice?: string | null }]> = [];
+    const actions: Array<[number, ControlName, { until: number | null; comment: string | null; text?: string | null; choice?: string | null }]> = [];
     const opens: Array<[string, string]> = [];
-    const pools: Array<[number, string, unknown]> = [];
+    const pools: Array<[number, ControlName, unknown]> = [];
     const moves: Array<[number, number | null]> = [];
     const commands: Array<[number, string]> = [];
     let duringPaste = () => {};
@@ -71,22 +72,25 @@ describe("the web page's row commands in the window scope rule (architecture.md 
     const page = openPage();
     const window = 'forged';
 
-    expect(rows.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, label: 'Start' }).status).toBe(403);
+    expect(rows.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, id: 'start' }).status).toBe(403);
     scopes.select(page.key, 3);
 
-    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 2, label: 'Start' }).status).toBe(403);
-    expect(rows.rowAction(window, { scopeGen: 1, opId: 'a', workItemId: 2, label: 'Start' }).status).toBe(403);
-    expect(rows.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, label: 'Start' })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 2, id: 'start' }).status).toBe(403);
+    expect(rows.rowAction(window, { scopeGen: 1, opId: 'a', workItemId: 2, id: 'start' }).status).toBe(403);
+    expect(rows.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, id: 'start' })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
     expect(actions).toEqual([]);
 
-    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, label: 'Snooze…', until: 5, comment: '  later ' })).toEqual({ status: 200, body: { done: true } });
-    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, label: 'Snooze…', until: 5 })).toEqual({ status: 200, body: { done: true } });
-    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'b', workItemId: 3, label: 'Approve' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.' } });
-    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'c', workItemId: 3, label: 'Add comment…', text: 'Asked Ana', choice: null }).status).toBe(200);
+    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, id: 'snooze', until: 5, comment: '  later ' })).toEqual({ status: 200, body: { done: true } });
+    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, id: 'snooze', until: 5 })).toEqual({ status: 200, body: { done: true } });
+    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'b', workItemId: 3, id: 'approve' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
+    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'c', workItemId: 3, id: 'comment', text: 'Asked Ana', choice: null }).status).toBe(200);
+    // A page from before IDs names the control by its label, which reaches the hub's check as a label.
+    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'd', workItemId: 3, label: 'Mark done' }).status).toBe(200);
     expect(actions).toEqual([
-      [3, 'Snooze…', { until: 5, comment: 'later', text: null, choice: null }],
-      [3, 'Approve', { until: null, comment: null, text: null, choice: null }],
-      [3, 'Add comment…', { until: null, comment: null, text: 'Asked Ana', choice: null }],
+      [3, { id: 'snooze' }, { until: 5, comment: 'later', text: null, choice: null }],
+      [3, { id: 'approve' }, { until: null, comment: null, text: null, choice: null }],
+      [3, { id: 'comment' }, { until: null, comment: null, text: 'Asked Ana', choice: null }],
+      [3, { label: 'Mark done' }, { until: null, comment: null, text: null, choice: null }],
     ]);
 
     expect(await rows.rowPaste(page.key, { scopeGen: 1, workItemId: 3, label: 'Reply' })).toEqual({ status: 200, body: { text: 'Dear Ana' } });
@@ -152,14 +156,14 @@ describe("the web page's row commands in the window scope rule (architecture.md 
     const page = openPage();
     const window = 'forged';
 
-    expect(rows.poolAction(window, { opId: 'a', ticketId: 9, label: 'Start' }).status).toBe(403);
+    expect(rows.poolAction(window, { opId: 'a', ticketId: 9, id: 'start' }).status).toBe(403);
     expect(pools).toEqual([]);
-    expect(rows.poolAction(page.key, { opId: 'a', ticketId: 9, label: 'Start' })).toEqual({ status: 200, body: { done: true } });
-    expect(rows.poolAction(page.key, { opId: 'a', ticketId: 9, label: 'Start' })).toEqual({ status: 200, body: { done: true } });
-    expect(rows.poolAction(page.key, { opId: 'b', ticketId: 9, label: 'Start with guidance…', text: 'Use staging', choice: 'dev:fix' })).toEqual({ status: 409, body: { error: 'The ticket no longer offers this.' } });
+    expect(rows.poolAction(page.key, { opId: 'a', ticketId: 9, id: 'start' })).toEqual({ status: 200, body: { done: true } });
+    expect(rows.poolAction(page.key, { opId: 'a', ticketId: 9, id: 'start' })).toEqual({ status: 200, body: { done: true } });
+    expect(rows.poolAction(page.key, { opId: 'b', ticketId: 9, id: 'start-with-guidance', text: 'Use staging', choice: 'dev:fix' })).toEqual({ status: 409, body: { error: 'The ticket no longer offers this.' } });
     expect(pools).toEqual([
-      [9, 'Start', { until: null, comment: null, text: null, choice: null }],
-      [9, 'Start with guidance…', { until: null, comment: null, text: 'Use staging', choice: 'dev:fix' }],
+      [9, { id: 'start' }, { until: null, comment: null, text: null, choice: null }],
+      [9, { id: 'start-with-guidance' }, { until: null, comment: null, text: 'Use staging', choice: 'dev:fix' }],
     ]);
   });
 

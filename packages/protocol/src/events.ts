@@ -4,6 +4,7 @@ import { decodeEvent } from '@switchboard/core/event';
 import type { Decoded, StreamEvent } from '@switchboard/core/event';
 import { absentOr, arrayOf, booleanSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from '@switchboard/core/schema';
 import type { Result, Schema } from '@switchboard/core/schema';
+import { ROW_ACTION_IDS } from '@switchboard/core/rowRoutes';
 import type { ArtifactView, ConversationEntry, InfoNotice, ItemView, MessageView, PageAction, PageGroup, PageHeader, PageNotice, PageRow, QuestionsView, ReplyView, ScopeView, SessionEntry, SessionState, SessionView, SourceGroup, StateView } from './index.js';
 
 const SESSION_STATES: SessionState[] = ['starting', 'running', 'waiting', 'idle', 'ended'];
@@ -16,7 +17,7 @@ export const pageRowSchema = viewOf<PageRow>({
   sourceKind: stringSchema,
   url: stringSchema,
   links: arrayOf(viewOf<PageRow['links'][number]>({ label: stringSchema, url: stringSchema })),
-  actions: arrayOf(viewOf<PageAction>({ label: stringSchema, action: stringSchema })),
+  actions: arrayOf(viewOf<PageAction>({ id: oneOf(...ROW_ACTION_IDS), label: stringSchema, action: stringSchema })),
   opens: arrayOf(viewOf<PageRow['opens'][number]>({ label: stringSchema })),
   details: arrayOf(viewOf<PageRow['details'][number]>({ text: stringSchema })),
   pastes: arrayOf(stringSchema),

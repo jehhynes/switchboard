@@ -108,6 +108,7 @@ describe('controlsOf', () => {
     const guided = controlsOf(unstarted).find((control) => control.label === 'Start with guidance…')!;
 
     expect(guided).toEqual({
+      id: 'start-with-guidance',
       label: 'Start with guidance…',
       icon: 'comment',
       message: { type: 'action', action: { type: 'start', workItemId: 7 } },
@@ -129,6 +130,7 @@ describe('controlsOf', () => {
     const adhoc = item(7, { status: 'unstarted', playbook: null, taskPrompt: 'Write hello.txt' });
 
     expect(controlsOf(adhoc).find((control) => control.label === 'Start with prompt…')).toEqual({
+      id: 'start-with-prompt',
       label: 'Start with prompt…',
       icon: 'edit',
       message: { type: 'action', action: { type: 'start', workItemId: 7 } },
@@ -144,6 +146,7 @@ describe('controlsOf', () => {
 
   it('asks for the text before Add comment… and posts it as the comment action (PRD R87)', () => {
     expect(controlsOf(item(7, { status: 'done' })).find((control) => control.label === 'Add comment…')).toEqual({
+      id: 'comment',
       label: 'Add comment…',
       icon: 'comment',
       message: { type: 'action', action: { type: 'comment', workItemId: 7 } },

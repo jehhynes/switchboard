@@ -5,6 +5,7 @@ import { activeSession, MARK_GLYPHS, MARK_TITLES, markOf, turnOf } from '@switch
 import type { Mark } from '@switchboard/core/group';
 import { snoozeChoices, wakeText } from '@switchboard/core/snooze';
 import type { SnoozeChoice } from '@switchboard/core/snooze';
+import type { RowActionId } from '@switchboard/core/rowRoutes';
 import { linkKey, linkView, type LinkView } from '@switchboard/core/linkKinds';
 import { heldTexts } from '../sessions/held.js';
 import type { HeldSession } from '../sessions/held.js';
@@ -147,6 +148,7 @@ export interface ListRow {
    * such as Start with guidance…'s playbook (PRD R35).
    */
   controls: {
+    id: RowActionId;
     label: string;
     glyph: string;
     action: Record<string, unknown>;
@@ -554,9 +556,10 @@ function terminalName(item: WorkItemView, windows: string, suffix: string): { na
 /** The controls the hub runs; Copy and the controls that open something are in `pastes` and `commands` (PRD R71). */
 function hubControls(controls: Control[]): ListRow['controls'] {
   return controls.flatMap((control) =>
-    control.message['type'] === 'action'
+    control.message['type'] === 'action' && control.id !== undefined
       ? [
           {
+            id: control.id,
             label: control.label,
             glyph: CONTROL_GLYPHS[control.icon],
             action: control.message['action'] as Record<string, unknown>,

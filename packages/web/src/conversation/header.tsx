@@ -55,7 +55,7 @@ export function menuRows(row: PageRow, view: Pick<View, 'acting' | 'linkMenu' | 
       </button>
     </li>
   );
-  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-label': action.label }, action.icon, action.label);
+  const act = (action: PageAction): VNode => item({ 'data-action': 'row-action', 'data-id': action.id }, action.icon, action.label);
   const grouped = (group: PageAction['group']): VNode[] => actions.filter((one) => one.group === group).map(act);
   // A link's label can be free text a session reported, so a long one is cut, whole in its tooltip.
   const link = (which: string, label: string, icon: string | null, classes = ''): VNode =>
@@ -118,7 +118,7 @@ function Actions({ row, view, workItem }: { row: PageRow | null; view: View; wor
   return (
     <>
       {main === undefined ? null : (
-        <button type="button" class="row-main" data-action="row-action" data-row={rowKey(row!)} data-label={main.label} disabled={waiting(view)} title={offlineTitle(view) ?? main.label}>
+        <button type="button" class="row-main" data-action="row-action" data-row={rowKey(row!)} data-id={main.id} disabled={waiting(view)} title={offlineTitle(view) ?? main.label}>
           <span class={`codicon codicon-${main.icon}`} aria-hidden="true"></span>
           <span class="row-main-label">{main.label}</span>
         </button>

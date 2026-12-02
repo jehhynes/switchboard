@@ -30,7 +30,7 @@ export const MAX_MESSAGE_CHARS = 10_000;
 
 /**
  * Why the hub refused a request, sent as a refusal's `code` beside its `error` text, so a client acts on the code and the text may change.
- * A refusal of the route's own work, such as a command the work item can no longer do, has text only.
+ * A refusal of the route's own work, such as the flow's refusal of a row action, has text only.
  */
 export const REFUSAL = {
   /** A request through a name, proxy or login the page is not served to (403). */
@@ -53,6 +53,8 @@ export const REFUSAL = {
   scopeChanged: 'scope-changed',
   /** A body or query the route's input does not parse (400). */
   invalidInput: 'invalid-input',
+  /** A row action its row does not offer now, or a row no longer listed (409). */
+  notOffered: 'not-offered',
 } as const;
 
 export type RefusalCode = (typeof REFUSAL)[keyof typeof REFUSAL];

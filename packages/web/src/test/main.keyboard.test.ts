@@ -57,12 +57,12 @@ beforeEach(() => {
 afterEach(() => { close?.(); vi.restoreAllMocks(); });
 
 it('selects only when a scope-bound menu control is chosen, waits for its matching scope and never acts on the old work item', async () => {
-  const action = { label: 'Mark done', action: 'done', icon: 'check', group: 'state' as const, confirm: null, input: null };
+  const action = { id: 'mark-done' as const, label: 'Mark done', action: 'done', icon: 'check', group: 'state' as const, confirm: null, input: null };
   const source = start([group('review', [row(1, { actions: [action] }), row(2, { actions: [action], url: 'https://example.test/2' })])]);
   const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, conversations: [], workItemId: id, cwd: 'D:/scratch', sessionId: null });
   source.emit('scope', { scope: scope(1) });
   key(el('.row[data-row="item:2"]'), 'ContextMenu');
-  const control = el('.row-menu [data-label="Mark done"]') as HTMLButtonElement;
+  const control = el('.row-menu [data-id="mark-done"]') as HTMLButtonElement;
   expect(control.disabled).toBe(false);
   expect(posts.filter((post) => post.url.endsWith('/select'))).toEqual([]);
   control.click();
@@ -70,29 +70,29 @@ it('selects only when a scope-bound menu control is chosen, waits for its matchi
   expect(posts.filter((post) => post.url.endsWith('/row-action'))).toEqual([]);
   source.emit('scope', { scope: scope(2) });
   await flush();
-  expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ workItemId: 2, scopeGen: 2, label: 'Mark done' });
+  expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ workItemId: 2, scopeGen: 2, id: 'mark-done' });
 });
 
 it('RowMenuControl_PhoneList_ActsInPlaceWithTheListShown', async () => {
   window.innerWidth = 375;
   history.replaceState(null, '', '#list');
   const actions = [
-    { label: 'Mark done', action: 'mark-done', icon: 'check', group: 'state' as const, confirm: null, input: null },
-    { label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, confirm: null, input: null },
-    { label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes' as const, confirm: null, input: { question: 'Add a comment', detail: '', action: 'Add comment', text: null, choice: null } },
+    { id: 'mark-done' as const, label: 'Mark done', action: 'mark-done', icon: 'check', group: 'state' as const, confirm: null, input: null },
+    { id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, confirm: null, input: null },
+    { id: 'comment' as const, label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes' as const, confirm: null, input: { question: 'Add a comment', detail: '', action: 'Add comment', text: null, choice: null } },
   ];
   const source = start([group('review', [row(1, { actions }), row(2, { actions, history: { ticketId: 2, key: 'gh 2' } })])]);
   const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: `Item ${id}`, scopeGen: id, conversations: [], workItemId: id, cwd: 'D:/scratch', sessionId: null });
-  const choose = (id: number, label: string): void => {
+  const choose = (id: number, control: string): void => {
     key(el(`.row[data-row="item:${id}"]`), 'ContextMenu');
-    el(label === 'History' ? '.row-menu [data-action="row-history"]' : `.row-menu [data-label="${label}"]`).click();
+    el(control === 'history' ? '.row-menu [data-action="row-history"]' : `.row-menu [data-id="${control}"]`).click();
   };
   const listing = (): boolean => root.classList.contains('listing');
   const selects = (): unknown[] => posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body['workItemId']);
   expect(document.documentElement.classList.contains('phone')).toBe(true);
 
   // Snooze… selects its row behind the list and opens its dialog over the list once the row's scope comes; Cancel leaves the list shown.
-  choose(2, 'Snooze…');
+  choose(2, 'snooze');
   expect(listing()).toBe(true);
   await flush();
   expect(selects()).toEqual([2]);
@@ -111,16 +111,16 @@ it('RowMenuControl_PhoneList_ActsInPlaceWithTheListShown', async () => {
   expect(location.hash).toBe('#list');
 
   // Mark done runs on its row's scope, the list still shown.
-  choose(1, 'Mark done');
+  choose(1, 'mark-done');
   await flush();
   source.emit('scope', { scope: scope(1) });
   await flush();
-  expect(posts.filter((post) => post.url.endsWith('/row-action')).map((post) => post.body)).toEqual([expect.objectContaining({ workItemId: 1, scopeGen: 1, label: 'Mark done' })]);
+  expect(posts.filter((post) => post.url.endsWith('/row-action')).map((post) => post.body)).toEqual([expect.objectContaining({ workItemId: 1, scopeGen: 1, id: 'mark-done' })]);
   expect(listing()).toBe(true);
   expect(document.activeElement).toBe(el('.row[data-row="item:1"]'));
 
   // Add comment…'s text dialog opens over the list too.
-  choose(2, 'Add comment…');
+  choose(2, 'comment');
   await flush();
   source.emit('scope', { scope: scope(2) });
   await flush();
@@ -129,14 +129,14 @@ it('RowMenuControl_PhoneList_ActsInPlaceWithTheListShown', async () => {
   el('.dialog-foot [data-action="dialog-cancel"]').click();
 
   // On the row whose work item is already selected behind the list, a control runs at once and the list stays.
-  choose(2, 'Snooze…');
+  choose(2, 'snooze');
   expect(el('.dialog-title').textContent).toBe('Snooze');
   expect(el('.dialog-subtitle').textContent).toBe('Item 2');
   expect(listing()).toBe(true);
   el('.dialog-foot [data-action="dialog-cancel"]').click();
 
   // History shows the work item, so it leaves the list.
-  choose(2, 'History');
+  choose(2, 'history');
   await flush();
   expect(listing()).toBe(false);
   expect(history.state).toEqual({ switchboardConversation: true });
@@ -146,7 +146,7 @@ it('RowMenuControl_Drawer_StaysOpenAndShowsARefusalInTheToast', async () => {
   window.innerWidth = 1024;
   localStorage.setItem('switchboard.listCollapsed', '1');
   history.replaceState(null, '', '#w=1');
-  const action = { label: 'Mark done', action: 'mark-done', icon: 'check', group: 'state' as const, confirm: null, input: null };
+  const action = { id: 'mark-done' as const, label: 'Mark done', action: 'mark-done', icon: 'check', group: 'state' as const, confirm: null, input: null };
   const source = start([group('review', [row(1, { actions: [action] }), row(2, { actions: [action] }), row(3, { actions: [action] })])]);
   const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: `Item ${id}`, scopeGen: id, conversations: [], workItemId: id, cwd: 'D:/scratch', sessionId: null });
   source.emit('scope', { scope: scope(1) });
@@ -154,16 +154,16 @@ it('RowMenuControl_Drawer_StaysOpenAndShowsARefusalInTheToast', async () => {
   el('.header > .list-toggle').click();
   expect(root.classList.contains('drawer-open')).toBe(true);
   key(el('.row[data-row="item:2"]'), 'ContextMenu');
-  el('.row-menu [data-label="Mark done"]').click();
+  el('.row-menu [data-id="mark-done"]').click();
   await flush();
   source.emit('scope', { scope: scope(2) });
   await flush();
-  expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ workItemId: 2, scopeGen: 2, label: 'Mark done' });
+  expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ workItemId: 2, scopeGen: 2, id: 'mark-done' });
   expect(root.classList.contains('drawer-open')).toBe(true);
   // A refused select shows in the toast, not in the conversation the drawer covers.
   refused = true;
   key(el('.row[data-row="item:3"]'), 'ContextMenu');
-  el('.row-menu [data-label="Mark done"]').click();
+  el('.row-menu [data-id="mark-done"]').click();
   await flush();
   await flush();
   expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('No longer available.');
@@ -245,10 +245,10 @@ it('does not cycle F8 behind a list-header sheet', () => {
 });
 
 it.each(['Escape', 'reconnect'])('cancels a deferred control on %s before a matching scope can arrive', async (cancel) => {
-  const action = { label: 'Mark done', action: 'done', icon: 'check', group: 'state' as const, confirm: null, input: null };
+  const action = { id: 'mark-done' as const, label: 'Mark done', action: 'done', icon: 'check', group: 'state' as const, confirm: null, input: null };
   const source = start([group('review', [row(1, { actions: [action] })])]);
   key(el('.row'), 'ContextMenu');
-  el('.row-menu [data-label="Mark done"]').click();
+  el('.row-menu [data-id="mark-done"]').click();
   if (cancel === 'Escape') key(root, 'Escape');
   else source.emit('hello', { key: 'new-page-key', scope: null, sessions: [], items: [] });
   source.emit('scope', { scope: { kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: 1, workItemId: 1, conversations: [], cwd: 'D:/scratch', sessionId: null } });
@@ -348,10 +348,10 @@ it('focuses a row without selecting it and leaves its link pills focusable', () 
 });
 
 it('opens a row menu whose first row is a write with nothing chosen, so Enter alone runs nothing', () => {
-  const done = { label: 'Mark done', action: 'done', icon: 'check', group: 'main', confirm: null, input: null } as unknown as PageRow['actions'][number];
+  const done = { id: 'mark-done' as const, label: 'Mark done', action: 'done', icon: 'check', group: 'main', confirm: null, input: null } as unknown as PageRow['actions'][number];
   start([group('progress', [row(1, { actions: [done] })])]);
   key(el('.row'), 'ContextMenu');
-  expect(el('.row-menu .menu-row').dataset['label']).toBe('Mark done');
+  expect(el('.row-menu .menu-row').dataset['id']).toBe('mark-done');
   expect(document.activeElement).toBe(el('.row-menu'));
   key(document.activeElement as HTMLElement, 'Enter');
   expect(posts.filter((post) => !post.url.endsWith('/page-focus'))).toEqual([]);
@@ -381,13 +381,13 @@ it.each(['ContextMenu', 'F10', 'right-click'])('opens a work-item menu with %s, 
 it('keeps a phone list and its menu shown without opening a conversation, and reports a refused menu control selection', async () => {
   window.innerWidth = 700;
   history.replaceState(null, '', '#list');
-  start([group('progress', [row(1, { url: 'https://example.test/1', actions: [{ label: 'Mark done', action: 'done', icon: 'check', group: 'state', confirm: null, input: null }] })])]);
+  start([group('progress', [row(1, { url: 'https://example.test/1', actions: [{ id: 'mark-done' as const, label: 'Mark done', action: 'done', icon: 'check', group: 'state', confirm: null, input: null }] })])]);
   refused = true;
   key(el('.row'), 'ContextMenu');
   expect(root.classList.contains('listing')).toBe(true);
   expect(root.querySelector('.row-menu')).not.toBeNull();
   expect(posts.filter((post) => post.url.endsWith('/select'))).toEqual([]);
-  el('.row-menu [data-label="Mark done"]').click();
+  el('.row-menu [data-id="mark-done"]').click();
   await flush();
   await flush();
   // The refused select behind the list shows in the toast, and the list stays, with no control run.

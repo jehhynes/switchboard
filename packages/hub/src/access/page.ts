@@ -11,6 +11,9 @@ import type { ListRow, SourceGroup, ListView } from '../read-model/listView.js';
 import { realInsideSync } from '../files/realPath.js';
 import type { PageNotice } from '../read-model/notices.js';
 import { CONTROL_GLYPHS } from '../read-model/rows.js';
+import { REFUSAL } from '@switchboard/core/route';
+import type { RefusalCode } from '@switchboard/core/route';
+import type { ControlName, RowActionId } from '@switchboard/core/rowRoutes';
 import type { RowGroup } from '../read-model/rows.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 
@@ -444,10 +447,11 @@ export interface PageInput {
 }
 
 /**
- * One control the page offers: its label, which names it in `row-action`, the action it runs, its codicon, its group in the row menu,
+ * One control the page offers: its ID, which names it in `row-action`, its label, the action it runs, its codicon, its group in the row menu,
  * what the page asks first, and the text it asks for.
  */
 export interface PageAction {
+  id: RowActionId;
   label: string;
   action: PageActionType;
   icon: string;
@@ -484,7 +488,7 @@ export function pageActions(row: Pick<ListRow, 'controls' | 'main' | 'ticket'>):
       const confirm = control.confirm ?? (action === 'stop' ? { question: `Stop the session for ${row.ticket}?`, detail: "Switchboard stops the session's process. The work item then waits for you: as Stopped by you, or for your approval if one was pending.", action: 'Stop session' } : null);
       const input = control.input === undefined ? null : { question: control.input.question, detail: control.input.detail, action: control.input.action, text: control.input.text ?? null, choice: control.input.choice === undefined ? null : { label: control.input.choice.label, value: control.input.choice.value, values: [...control.input.choice.values] } };
 
-      return { label: control.label, action, icon: CONTROL_ICONS.get(control.glyph) ?? 'circle-outline', group: groupOf(control), confirm, input };
+      return { id: control.id, label: control.label, action, icon: CONTROL_ICONS.get(control.glyph) ?? 'circle-outline', group: groupOf(control), confirm, input };
     })
     .sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
 }
@@ -497,19 +501,23 @@ export interface PageActionExtra {
   choice?: string | null;
 }
 
+/** Why the hub runs no control the row does not offer now. */
+const NOT_OFFERED = 'This work item can no longer do that.';
+
 /**
- * The action `row-action` posts for a work item's list row, by the control's label: the hub's own control's action, never the page's, with
- * Snooze's `until` and `comment`, and an input's text and changed choice set as the fields the hub's control names; why not when the row no longer offers it or the answer does not do (a text or a changed choice is needed, and a choice must be one
- * offered).
+ * The action `row-action` posts for a work item's list row, by the control's ID, or its label from a page from before IDs: the hub's own
+ * control's action, never the page's, with Snooze's `until` and `comment`, and an input's text and changed choice set as the fields the hub's
+ * control names; why not when the row does not offer it now (`not-offered`) or the answer does not do (a text or a changed choice is needed,
+ * and a choice must be one offered).
  */
-export function pageActionEvent(row: Pick<ListRow, 'controls' | 'main' | 'ticket'>, label: string, extra: PageActionExtra): { event: Record<string, unknown> } | { refused: string } {
-  const offered = pageActions(row).find((one) => one.label === label);
+export function pageActionEvent(row: Pick<ListRow, 'controls' | 'main' | 'ticket'>, name: ControlName, extra: PageActionExtra): { event: Record<string, unknown> } | { refused: string; code?: RefusalCode } {
+  const offered = pageActions(row).find((one) => ('id' in name ? one.id === name.id : one.label === name.label));
 
   if (offered === undefined) {
-    return { refused: 'This work item can no longer do that.' };
+    return { refused: NOT_OFFERED, code: REFUSAL.notOffered };
   }
 
-  const control = row.controls.find((one) => one.label === label)!;
+  const control = row.controls.find((one) => one.id === offered.id)!;
 
   if (offered.action === 'snooze') {
     return { event: { ...control.action, until: extra.until, ...(extra.comment === null ? {} : { comment: extra.comment }) } };

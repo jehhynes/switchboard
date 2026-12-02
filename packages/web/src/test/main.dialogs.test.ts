@@ -51,7 +51,7 @@ describe('the page in use', () => {
 
   it("keeps a row's sheet modal: Snooze starts on its first choice, the page under it is inert, and closing it from Cancel or an Escape on the page's body gives the focus back to Actions", async () => {
     const { page, source } = start();
-    const actions = [{ label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, confirm: null, input: null }];
+    const actions = [{ id: 'snooze' as const, label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, confirm: null, input: null }];
     // A press, as a pointer gives one, and the click after it; Safari's press does not focus a button.
     const press = (selector: string) => {
       root.querySelector(selector)!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
@@ -59,7 +59,7 @@ describe('the page in use', () => {
     };
     const snooze = () => {
       press('button.actions');
-      press('.actions-menu [data-label="Snooze…"]');
+      press('.actions-menu [data-id="snooze"]');
     };
 
     hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions })])] });
@@ -124,11 +124,11 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("asks for a control's text in an input sheet, with its choice, and sends the text and a changed choice by the control's label", async () => {
+  it("asks for a control's text in an input sheet, with its choice, and sends the text and a changed choice by the control's ID", async () => {
     const { page, source } = start();
-    const guided = { label: 'Start with guidance…', action: 'start', icon: 'comment', group: 'work' as const, confirm: null, input: { question: 'Start with guidance', detail: 'It ends the prompt.', action: 'Start', text: null, choice: { label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] } } };
-    const prompted = { label: 'Start with prompt…', action: 'start', icon: 'edit', group: 'main' as const, confirm: null, input: { question: 'Start with prompt', detail: 'The session runs it.', action: 'Start', text: 'Fix the build', choice: null } };
-    const comment = { label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes' as const, confirm: null, input: { question: 'Add comment', detail: 'Kept here.', action: 'Add', text: null, choice: null } };
+    const guided = { id: 'start-with-guidance' as const, label: 'Start with guidance…', action: 'start', icon: 'comment', group: 'work' as const, confirm: null, input: { question: 'Start with guidance', detail: 'It ends the prompt.', action: 'Start', text: null, choice: { label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] } } };
+    const prompted = { id: 'start-with-prompt' as const, label: 'Start with prompt…', action: 'start', icon: 'edit', group: 'main' as const, confirm: null, input: { question: 'Start with prompt', detail: 'The session runs it.', action: 'Start', text: 'Fix the build', choice: null } };
+    const comment = { id: 'comment' as const, label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes' as const, confirm: null, input: { question: 'Add comment', detail: 'Kept here.', action: 'Add', text: null, choice: null } };
     const type = (selector: string, value: string) => {
       const field = root.querySelector<HTMLTextAreaElement | HTMLSelectElement>(selector)!;
 
@@ -147,13 +147,13 @@ describe('the page in use', () => {
     type('.dialog-input', 'Fix the tests');
     root.querySelector('.dialog-input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
     await flush();
-    expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 1, label: 'Start with prompt…', text: 'Fix the tests' });
+    expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 1, id: 'start-with-prompt', text: 'Fix the tests' });
     expect(root.querySelector('.dialog')).toBeNull();
 
     click('button.actions');
     // Add comment… is its own group, before History's.
     expect(root.querySelectorAll('.actions-menu .menu-separator')).toHaveLength(3);
-    click('.actions-menu [data-label="Start with guidance…"]');
+    click('.actions-menu [data-id="start-with-guidance"]');
     expect(root.querySelector<HTMLSelectElement>('.dialog-select')!.value).toBe('dev:build');
     // Neither a text nor a changed choice: the button waits.
     expect(root.querySelector<HTMLButtonElement>('.dialog [data-action="dialog-go"]')!.disabled).toBe(true);
@@ -162,10 +162,10 @@ describe('the page in use', () => {
     posts = [];
     click('.dialog [data-action="dialog-go"]');
     await flush();
-    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ label: 'Start with guidance…', text: '', choice: 'dev:fix' });
+    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ id: 'start-with-guidance', text: '', choice: 'dev:fix' });
 
     click('button.actions');
-    click('.actions-menu [data-label="Add comment…"]');
+    click('.actions-menu [data-id="comment"]');
     type('.dialog-input', '   ');
     expect(root.querySelector<HTMLButtonElement>('.dialog [data-action="dialog-go"]')!.disabled).toBe(true);
     type('.dialog-input', ' Asked Ana ');
@@ -175,12 +175,12 @@ describe('the page in use', () => {
     posts = [];
     click('.dialog [data-action="dialog-go"]');
     await flush();
-    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ label: 'Add comment…', text: 'Asked Ana' });
+    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ id: 'comment', text: 'Asked Ana' });
     expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).not.toHaveProperty('choice');
 
     // Cancel posts nothing.
     click('button.actions');
-    click('.actions-menu [data-label="Add comment…"]');
+    click('.actions-menu [data-id="comment"]');
     posts = [];
     click('.dialog [data-action="dialog-cancel"]');
     expect(posts).toEqual([]);

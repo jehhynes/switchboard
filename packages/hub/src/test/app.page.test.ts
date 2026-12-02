@@ -19,7 +19,7 @@ import type { RuntimeDeps } from '../runtime.js';
 import { routeOf, temp, closers, noCli, fakeCodex, writeSettings, start } from './appFixtures.js';
 import { FOLDERS, NEW_SESSION } from '@switchboard/core/newSessionRoutes';
 import { SELECT } from '@switchboard/core/selectionRoutes';
-import { POOL_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN } from '@switchboard/core/rowRoutes';
 import { DONE_SEARCH } from '@switchboard/protocol/listHeaderRoutes';
 
 /** The needs-you alerts the hub shows as system notifications; no test shows a real one. */
@@ -247,7 +247,7 @@ describe('createHubApp', () => {
     expect(opened).toEqual(['https://github.com/o/r/pull/5']);
     expect(await routeOf(app, ROW_OPEN.path)({ window: page, opId: 'o2', workItemId: 1, url: 'https://evil.test/' })).toEqual({ status: 409, body: { error: 'This work item no longer links to this.' } });
     expect(await routeOf(app, ROW_OPEN.path)({ window: page, opId: 'o3', workItemId: 99, url: 'https://github.com/o/r/pull/5' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.' } });
-    expect(await routeOf(app, POOL_ACTION.path)({ window: page, opId: 'o4', ticketId: 99, label: 'Start' })).toEqual({ status: 409, body: { error: 'The ticket is no longer in the pool.' } });
+    expect(await routeOf(app, POOL_ACTION.path)({ window: page, opId: 'o4', ticketId: 99, id: 'start' })).toEqual({ status: 409, body: { error: 'The ticket is no longer in the pool.', code: 'not-offered' } });
 
     // Open in VS Code runs on the page's selected work item; an ad-hoc work item with no session has no window to open.
     expect(await routeOf(app, SELECT.path)({ window: page, opId: 'o5', workItemId: 1 })).toMatchObject({ status: 200 });
@@ -366,6 +366,56 @@ describe('createHubApp', () => {
       expect(opened.length - before).toBe(1);
     }
     held = null;
+  });
+
+  it("runs a row's control by its ID, or an older page's label, and refuses one its row does not offer now with not-offered (architecture.md § Web page)", async () => {
+    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+
+    closers.push(() => app.close());
+
+    for (const title of ['First', 'Second']) {
+      app.runtime.send({ type: 'adhoc', prompt: title, repoRoot: 'D:/scratch', start: false });
+      await app.activity.settled();
+    }
+
+    const page = app.page!.opened();
+    const status = (id: number) => {
+      const reader = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+      const item = reader.work.workItem(id);
+
+      reader.close();
+      return item?.status;
+    };
+
+    expect(await routeOf(app, SELECT.path)({ window: page, opId: 's1', workItemId: 1 })).toMatchObject({ status: 200 });
+    // An unstarted work item offers Mark done but not Approve.
+    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 1, opId: 'a1', workItemId: 1, id: 'approve' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 1, opId: 'a2', workItemId: 1, id: 'mark-done' })).toEqual({ status: 200, body: { done: true } });
+    await app.activity.settled();
+    expect(status(1)).toBe('done');
+    // Done now, it no longer offers Mark done.
+    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 1, opId: 'a3', workItemId: 1, id: 'mark-done' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
+    // An ID outside the declared set, and a body that names no control, do not parse.
+    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 1, opId: 'a4', workItemId: 1, id: 'Reopen' })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 1, opId: 'a5', workItemId: 1 })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
+
+    // A page from before IDs names the control by its label.
+    expect(await routeOf(app, SELECT.path)({ window: page, opId: 's2', workItemId: 2 })).toMatchObject({ status: 200 });
+    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 2, opId: 'a6', workItemId: 2, label: 'Mark done' })).toEqual({ status: 200, body: { done: true } });
+    await app.activity.settled();
+    expect(status(2)).toBe('done');
+    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 2, opId: 'a7', workItemId: 2, label: 'Mark done' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
+
+    // Done long ago, the selected work item leaves the list the hub builds, so no control of its row is offered.
+    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+
+    writer.work.updateWorkItem(2, { doneAt: Date.now() - 90 * 86_400_000 });
+    writer.close();
+    // Another work item builds a list without it.
+    app.runtime.send({ type: 'adhoc', prompt: 'Third', repoRoot: 'D:/scratch', start: false });
+    await app.activity.settled();
+    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 2, opId: 'a8', workItemId: 2, id: 'reopen' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.', code: 'not-offered' } });
   });
 
   it("moves a Ready for review row for the page as a drag does, and refuses a row or a place outside Ready for review (PRD R73)", async () => {

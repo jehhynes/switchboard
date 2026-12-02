@@ -171,19 +171,19 @@ const now = Date.now();
 const row = (id, title, patch = {}) => ({ workItemId: id, ticketId: id, title, priority: null, time: null, ticket: 'gh ' + id, ticketNumber: String(id), sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, host: null, actions: [], main: null, pastes: [], search: '', opens: [], band: null, history: null, ...patch });
 // Line 3 with a state's headline (architecture.md § States): one dimmed as of the last turn, one current, so the lists are as tall as a running list.
 const state = (text, tone) => ({ text, title: null, tone });
-const remove = { label: 'Delete', action: 'delete', icon: 'trash', group: 'state', confirm: { question: 'Delete Fix it?', detail: 'It goes for good.', action: 'delete' }, input: null };
+const remove = { id: 'delete', label: 'Delete', action: 'delete', icon: 'trash', group: 'state', confirm: { question: 'Delete Fix it?', detail: 'It goes for good.', action: 'delete' }, input: null };
 // The open work item's main control, which the header draws beside Actions: its icon alone on a phone.
-const approve = { label: 'Approve', action: 'approve', icon: 'check', group: 'main', confirm: null, input: null };
+const approve = { id: 'approve', label: 'Approve', action: 'approve', icon: 'check', group: 'main', confirm: null, input: null };
 // The menu views' work item offers as much as a real one awaiting approval, so its Actions and row menus are as long: on a phone on its side
 // taller than the room, so they scroll, and on a phone held upright and an iPad not.
-const control = (label, action, icon, group) => ({ label, action, icon, group, confirm: null, input: null });
+const control = (label, action, icon, group) => ({ id: action, label, action, icon, group, confirm: null, input: null });
 const asking = (label, action, icon) => ({ ...control(label, action, icon, 'asking'), confirm: { question: label + ' Fix it?', detail: 'It cannot be undone.', action } });
 // The modal views' work item offers Snooze… and an input dialog beside Delete.
 const comment = { ...control('Add comment…', 'comment', 'comment', 'notes'), input: { question: 'Add a comment to Fix it', detail: 'The comment shows in the tooltip of the row and in History.', action: 'Add comment', text: null, choice: null } };
 const inPlace = ${JSON.stringify(IN_PLACE)}.includes(view);
-const modalActions = ['snooze', 'comment'].includes(view) ? { actions: [approve, control('Snooze…', 'snooze', 'clock', 'state'), comment, remove] } : inPlace ? { actions: [approve, control('Snooze…', 'snooze', 'clock', 'state'), control('Mark done', 'done', 'pass', 'state'), comment, remove] } : {};
-const crowdedMenu = view?.endsWith('-menu') ? { actions: [approve, control('Snooze…', 'snooze', 'clock', 'state'), control('Mark done', 'done', 'pass', 'state'), control('Add comment…', 'comment', 'comment', 'notes'), asking('Stop session', 'stop', 'debug-stop'), { ...remove, group: 'asking' }], pastes: ['report', 'comment'], opens: [{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'file', file: 'D:/w/report.md' }], url: 'https://github.com/o/r/issues/1' } : {};
-const snooze = { label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state', confirm: null, input: null };
+const modalActions = ['snooze', 'comment'].includes(view) ? { actions: [approve, control('Snooze…', 'snooze', 'clock', 'state'), comment, remove] } : inPlace ? { actions: [approve, control('Snooze…', 'snooze', 'clock', 'state'), control('Mark done', 'mark-done', 'pass', 'state'), comment, remove] } : {};
+const crowdedMenu = view?.endsWith('-menu') ? { actions: [approve, control('Snooze…', 'snooze', 'clock', 'state'), control('Mark done', 'mark-done', 'pass', 'state'), control('Add comment…', 'comment', 'comment', 'notes'), asking('Stop session', 'stop', 'debug-stop'), { ...remove, group: 'asking' }], pastes: ['report', 'comment'], opens: [{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'file', file: 'D:/w/report.md' }], url: 'https://github.com/o/r/issues/1' } : {};
+const snooze = { id: 'snooze', label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state', confirm: null, input: null };
 // The links view's work item has a GitHub issue, a pull request and a web page, each an embedded link tab.
 const linked = view === 'links' ? { url: 'https://github.com/acme/app/issues/1', links: [{ label: 'PR #2', url: 'https://github.com/acme/app/pull/2', kind: 'pr', badge: '2', glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' }, mentioned: false }, { label: 'Design notes', url: 'https://example.com/notes', kind: 'url', badge: 'Design notes', glyph: '\u{eb15}', color: null, mentioned: false }] } : {};
 // The links view turns embedded link tabs on, with a stub for the browser extension's messaging that answers it embeds them; the page is
@@ -900,11 +900,11 @@ const OPEN = {
   // On a phone Playbooks and the namespace drill into their lists, the namespace's starting with its table; on a desktop they open in place.
   'settings-table': ['[data-action=list-more]', '[data-action=list-settings]', '.settings-nav-entry[data-key="playbooks"]', '.settings-nav-entry[data-key="namespace:dev"]', '.settings-nav-entry.item[data-page="namespace:dev"], .settings-page-title h2'],
   drawer: ['[data-action=drawer]'],
-  dialog: ['[data-action=actions]', '[data-action=row-action][data-label=Delete]'],
+  dialog: ['[data-action=actions]', '[data-action=row-action][data-id=delete]'],
   // Pair a device with more devices than fit, whose list scrolls in its own area.
   pair: ['[data-action=list-more]', '[data-action=list-devices]'],
-  snooze: ['[data-action=actions]', '[data-action=row-action][data-label="Snooze…"]'],
-  comment: ['[data-action=actions]', '[data-action=row-action][data-label="Add comment…"]'],
+  snooze: ['[data-action=actions]', '[data-action=row-action][data-id=snooze]'],
+  comment: ['[data-action=actions]', '[data-action=row-action][data-id=comment]'],
   'new-session': ['[data-action=list-new-session]'],
   folders: ['[data-action=list-new-session]', '[data-action=list-folder-toggle]', '[data-action=list-folder-browse]'],
   held: ['[data-action=list-more]', '[data-action=list-later-held]'],
@@ -949,9 +949,9 @@ const OPEN = {
   'more-menu': ['[data-action=list-more]'],
   'row-menu': [{ contextmenu: '#list .row[data-work-item="1"]' }],
   // A row menu's control for the work item not open, chosen in the list (IN_PLACE).
-  'row-snooze': [{ contextmenu: '#list .row[data-work-item="1"]' }, '.row-menu [data-action=row-action][data-label="Snooze…"]'],
-  'row-comment': [{ contextmenu: '#list .row[data-work-item="1"]' }, '.row-menu [data-action=row-action][data-label="Add comment…"]'],
-  'row-done': [{ contextmenu: '#list .row[data-work-item="1"]' }, '.row-menu [data-action=row-action][data-label="Mark done"]'],
+  'row-snooze': [{ contextmenu: '#list .row[data-work-item="1"]' }, '.row-menu [data-action=row-action][data-id=snooze]'],
+  'row-comment': [{ contextmenu: '#list .row[data-work-item="1"]' }, '.row-menu [data-action=row-action][data-id=comment]'],
+  'row-done': [{ contextmenu: '#list .row[data-work-item="1"]' }, '.row-menu [data-action=row-action][data-id=mark-done]'],
   // The tab strip's More menu, a grid rather than a list, with 20 artifacts.
   'tab-menu': ['.tab-more-button'],
   // The Changes tab's diffs, each file's header with its collapse chevron and Viewed tick.
@@ -1265,7 +1265,7 @@ const IN_PLACE_STATE = `(() => {
     listing: document.getElementById('root').classList.contains('listing'),
     list: box.width > 100 && box.height > 100 && getComputedStyle(list).visibility !== 'hidden' && list.checkVisibility(),
     selects: window.__posts.filter((post) => post.url.endsWith('/select')).map((post) => post.body.workItemId),
-    actions: window.__posts.filter((post) => post.url.endsWith('/row-action')).map((post) => post.body.workItemId + ' ' + post.body.label),
+    actions: window.__posts.filter((post) => post.url.endsWith('/row-action')).map((post) => post.body.workItemId + ' ' + post.body.id),
     dialog: document.querySelector('.dialog-title')?.textContent ?? null,
     subtitle: document.querySelector('.dialog-subtitle')?.textContent ?? null,
   };
@@ -1277,7 +1277,7 @@ function inPlaceFailures(view, size, s) {
   if (size.phone && !s.listing) out.push('the phone left the list for the conversation');
   if (!s.list) out.push('the list is not shown');
   if (s.selects.join() !== '1') out.push('the control selected ' + JSON.stringify(s.selects) + ', not work item 1 once');
-  if (view === 'row-done' && s.actions.join() !== '1 Mark done') out.push('Mark done posted ' + JSON.stringify(s.actions));
+  if (view === 'row-done' && s.actions.join() !== '1 mark-done') out.push('Mark done posted ' + JSON.stringify(s.actions));
   if (view === 'row-snooze' && (s.dialog !== 'Snooze' || s.subtitle !== 'Fix it')) out.push('the dialog is ' + JSON.stringify([s.dialog, s.subtitle]) + ', not Snooze over Fix it');
   if (view === 'row-comment' && s.dialog === null) out.push('no Add comment dialog');
   return out;

@@ -115,9 +115,9 @@ describe('listView', () => {
 
     const second = view.groups.find((group) => group.key === 'review')!.rows[1]!;
     expect(second.controls.filter((control) => control.action['type'] === 'move')).toEqual([
-      { label: 'Move to top', glyph: '\u{ebff}', action: { type: 'move', workItemId: 2, after: null } },
-      { label: 'Move up', glyph: '\u{eaa1}', action: { type: 'move', workItemId: 2, after: null } },
-      { label: 'Move down', glyph: '\u{ea9a}', action: { type: 'move', workItemId: 2, after: 3 } },
+      { id: 'move-to-top', label: 'Move to top', glyph: '\u{ebff}', action: { type: 'move', workItemId: 2, after: null } },
+      { id: 'move-up', label: 'Move up', glyph: '\u{eaa1}', action: { type: 'move', workItemId: 2, after: null } },
+      { id: 'move-down', label: 'Move down', glyph: '\u{ea9a}', action: { type: 'move', workItemId: 2, after: 3 } },
     ]);
     expect(view.groups.find((group) => group.key === 'progress')!.rows[0]!.controls.some((control) => control.action['type'] === 'move')).toBe(false);
   });
@@ -253,16 +253,18 @@ describe('listView', () => {
 
   it('gives a row only the controls the hub runs, with their actions', () => {
     expect(row(item(7, { status: 'awaiting-approval', worktree, pastes: [{ id: 1, workItemId: 7, label: 'Reply', file: 'D:/r.md', reportedAt: NOW }] })).controls).toEqual([
-      { label: 'Approve', glyph: '\u{eab2}', action: { type: 'approve', workItemId: 7 } },
-      { label: 'Mark done', glyph: '\u{eba4}', action: { type: 'mark-done', workItemId: 7 } },
-      { label: 'Snooze…', glyph: '\u{ec75}', action: { type: 'snooze', ticketId: 7 } },
+      { id: 'approve', label: 'Approve', glyph: '\u{eab2}', action: { type: 'approve', workItemId: 7 } },
+      { id: 'mark-done', label: 'Mark done', glyph: '\u{eba4}', action: { type: 'mark-done', workItemId: 7 } },
+      { id: 'snooze', label: 'Snooze…', glyph: '\u{ec75}', action: { type: 'snooze', ticketId: 7 } },
       {
+        id: 'comment',
         label: 'Add comment…',
         glyph: '\u{ea6b}',
         action: { type: 'comment', workItemId: 7 },
         input: { question: 'Add comment', detail: expect.stringContaining('it is not sent to the ticket.') as string, field: 'text', action: 'Add' },
       },
       {
+        id: 'delete',
         label: 'Delete',
         glyph: '\u{ea81}',
         action: { type: 'delete', workItemId: 7 },
@@ -308,7 +310,7 @@ describe('listView', () => {
     expect(listView(snapshot([failed]), NOW, W).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['unstarted']);
     expect(row(failed)).toMatchObject({ mark: { kind: 'failed', glyph: '\u{ea87}' }, stripe: null, turn: null, main: 'Retry', mainGlyph: '\u{eb37}' });
     expect(row(failed).details).toEqual([{ text: 'Timed out.', title: null, tone: 'warning' }]);
-    expect(row(failed).controls[0]).toEqual({ label: 'Retry', glyph: '\u{eb37}', action: { type: 'retry', workItemId: 7 } });
+    expect(row(failed).controls[0]).toEqual({ id: 'retry', label: 'Retry', glyph: '\u{eb37}', action: { type: 'retry', workItemId: 7 } });
 
     const started = item(7, { status: 'failed', error: 'Workspace not trusted', triage: triage() });
     expect(listView(snapshot([started]), NOW, W).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['blocked']);
@@ -452,7 +454,7 @@ describe('listView', () => {
     const [triaging, failed] = view.groups.find((group) => group.key === 'unstarted')!.rows;
 
     expect(triaging).toMatchObject({ key: 'ticket:4', playbook: 'dev:triage', mark: { kind: 'triaging', glyph: '\u{eb19}', title: 'Triaging' }, window: null, open: { type: 'url', url: 'https://github.com/o/r/issues/104' }, time: null });
-    expect(triaging!.controls).toEqual([{ label: 'Snooze…', glyph: '\u{ec75}', action: { type: 'snooze', ticketId: 4 } }]);
+    expect(triaging!.controls).toEqual([{ id: 'snooze', label: 'Snooze…', glyph: '\u{ec75}', action: { type: 'snooze', ticketId: 4 } }]);
     expect(triaging!.details).toEqual([{ text: 'Triaging', title: null, tone: null }]);
     expect(triaging!.main).toBeNull();
     expect(triaging!.commands).toEqual([{ label: 'History', glyph: '\u{ea82}', command: { type: 'history', ticketId: 4, key: 'gh 104' } }]);
