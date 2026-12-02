@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyOf, parseKey, refOf } from '../src/keys.js';
+import { keyOf, parseKey, refOf } from '../keys.js';
 
 describe('GitHub ticket keys (PRD R44)', () => {
   it('keeps bare numbers for the home repository and qualifies every other repository in lowercase', () => {

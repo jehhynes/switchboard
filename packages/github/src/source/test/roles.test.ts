@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseRoles, readRolesFile } from '../src/roles.js';
+import { parseRoles, readRolesFile } from '../roles.js';
 
 describe('parseRoles', () => {
   it('reads roles by lowercased login and leaves out entries without a roles list', () => {

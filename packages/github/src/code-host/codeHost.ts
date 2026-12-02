@@ -1,8 +1,8 @@
 import type { CodeHost, PullRequestsResult, PullRequestStatus, SourceSettings, StackQuery, StackResult } from '@switchboard/core';
-import { isRecord } from './board.js';
-import { spawnGh } from './gh.js';
-import type { Gh } from './gh.js';
-import { checkNodes, isChecks, ReadError } from './read.js';
+import { isRecord } from '../board.js';
+import { spawnGh } from '../gh.js';
+import type { Gh } from '../gh.js';
+import { checkNodes, isChecks, ReadError } from '../read.js';
 import { readPullNumberStack, readPullStack } from './stack.js';
 
 const UNEXPECTED = 'GitHub returned an unexpected response.';

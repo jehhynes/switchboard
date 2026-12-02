@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { describeGithub, GITHUB_FIELDS, parseGithubConfig } from '../src/config.js';
-import { ghArgs, ghError } from '../src/gh.js';
+import { describeGithub, GITHUB_FIELDS, parseGithubConfig } from '../config.js';
+import { ghArgs, ghError } from '../gh.js';
 
 const VALID = { repo: 'acme/widgets', logins: ['work-login'], project: { owner: 'acme', number: 3 }, assignedStatuses: ['⚒️ Dev'] };
 

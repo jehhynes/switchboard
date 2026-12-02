@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import type { Gh, GhResult } from '../src/gh.js';
-import { PULL_NUMBER_STACK_QUERY, PULL_STACK_QUERY, readPullNumberStack, readPullStack } from '../src/stack.js';
+import type { Gh, GhResult } from '../../gh.js';
+import { PULL_NUMBER_STACK_QUERY, PULL_STACK_QUERY, readPullNumberStack, readPullStack } from '../stack.js';
 
 /** Answers recorded from a published three-PR stack read from a second clone (mechanics M163), owner and repository scrubbed. */
 function recorded(name: string): GhResult {

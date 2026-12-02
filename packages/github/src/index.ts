@@ -2,16 +2,16 @@ import { homedir } from 'node:os';
 import type { Source, SourcePlugin, SourceSettings } from '@switchboard/core';
 import { describeGithub, GITHUB_FIELDS, parseGithubConfig } from './config.js';
 import { spawnGh } from './gh.js';
-import { readRolesFile } from './roles.js';
-import { GithubSource } from './source.js';
+import { readRolesFile } from './source/roles.js';
+import { GithubSource } from './source/source.js';
 
-export * from './codeHost.js';
+export * from './code-host/codeHost.js';
 export * from './config.js';
 export * from './gh.js';
-export * from './keys.js';
-export * from './roles.js';
-export * from './source.js';
-export * from './stack.js';
+export * from './source/keys.js';
+export * from './source/roles.js';
+export * from './source/source.js';
+export * from './code-host/stack.js';
 
 /** The GitHub source `name`, or why its settings are incomplete. */
 export function githubSource(name: string, settings: SourceSettings): { source: Source } | { error: string } {

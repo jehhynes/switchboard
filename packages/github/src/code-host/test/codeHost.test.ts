@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { githubGhPath, GithubCodeHost, githubRepo, readPullRequests } from '../src/codeHost.js';
-import type { Gh, GhResult } from '../src/gh.js';
+import { githubGhPath, GithubCodeHost, githubRepo, readPullRequests } from '../codeHost.js';
+import type { Gh, GhResult } from '../../gh.js';
 
 function fakeGh(...answers: GhResult[]) {
   return vi.fn<Gh>(async () => {

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { readAssignment, ASSIGNMENT_QUERY } from '../src/assignment.js';
-import { parseGithubConfig } from '../src/config.js';
-import type { Gh } from '../src/gh.js';
-import { GithubSource } from '../src/source.js';
+import { readAssignment, ASSIGNMENT_QUERY } from '../assignment.js';
+import { parseGithubConfig } from '../../config.js';
+import type { Gh } from '../../gh.js';
+import { GithubSource } from '../source.js';
 
 const parsed = parseGithubConfig({ repo: 'acme/widgets', logins: ['work-login', 'work-ai-login'], project: { owner: 'acme', number: 3, statusField: 'Status' }, assignedStatuses: ['Dev'] });
 if ('error' in parsed) throw new Error(parsed.error);

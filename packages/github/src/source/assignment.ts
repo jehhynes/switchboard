@@ -1,11 +1,11 @@
 import type { AssignmentLookup } from '@switchboard/core';
-import type { GithubConfig } from './config.js';
-import { inAssignedStatus } from './config.js';
-import type { Gh } from './gh.js';
+import type { GithubConfig } from '../config.js';
+import { inAssignedStatus } from '../config.js';
+import type { Gh } from '../gh.js';
 import { keyOf, ownerName, refOf } from './keys.js';
-import { boardItem, isRecord } from './board.js';
-import { checkNodes, ReadError } from './read.js';
-import type { ProjectItem } from './board.js';
+import { boardItem, isRecord } from '../board.js';
+import { checkNodes, ReadError } from '../read.js';
+import type { ProjectItem } from '../board.js';
 import type { IssueId } from './keys.js';
 
 export const ASSIGNMENT_QUERY = `query($owner:String!, $name:String!, $number:Int!, $status:String!, $before:String){

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { knownLinkView, linkKinds, linksIn, linkView } from '@switchboard/core/linkKinds';
 import type { LinkContext } from '@switchboard/core/linkKinds';
-import { githubIssue, githubPullRequest } from '../src/links.js';
+import { githubIssue, githubPullRequest } from '../links.js';
 
 linkKinds.add('github-pull-request', githubPullRequest);
 linkKinds.add('github-issue', githubIssue);

@@ -2,7 +2,7 @@ import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { spawnGh } from '../src/gh.js';
+import { spawnGh } from '../gh.js';
 
 describe('spawnGh', () => {
   it('reports a missing executable', async () => {

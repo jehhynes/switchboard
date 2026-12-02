@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Anchor, Ticket, TicketBlocker } from '@switchboard/core';
 import { describe, expect, it, vi } from 'vitest';
-import { parseGithubConfig } from '../src/config.js';
-import type { GithubConfig } from '../src/config.js';
-import type { Gh, GhResult } from '../src/gh.js';
-import { CONTEXT_QUERY, FIELD_QUERY, ISSUE_QUERY, ISSUES_QUERY, PULL_REQUEST_QUERY } from '../src/queries.js';
-import { ASSIGNMENT_QUERY } from '../src/assignment.js';
-import { GithubSource } from '../src/source.js';
+import { parseGithubConfig } from '../../config.js';
+import type { GithubConfig } from '../../config.js';
+import type { Gh, GhResult } from '../../gh.js';
+import { CONTEXT_QUERY, FIELD_QUERY, ISSUE_QUERY, ISSUES_QUERY, PULL_REQUEST_QUERY } from '../queries.js';
+import { ASSIGNMENT_QUERY } from '../assignment.js';
+import { GithubSource } from '../source.js';
 
 function fixture(name: string): unknown {
   return JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', `${name}.json`), 'utf8'));

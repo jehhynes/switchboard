@@ -71,7 +71,7 @@ async function view(stack: PageStack, refresh = false): Promise<StackView> {
 
 const names = (view: StackView) => view.links.map((link) => [link.name, link.relation, link.source]);
 
-/** A GitHub answer for the current branch's pull request, shaped as the recorded ones (packages/github/test/fixtures/stack). */
+/** A GitHub answer for the current branch's pull request, shaped as the recorded ones (packages/github/src/code-host/test/fixtures/stack). */
 function githubAnswer(pr: Record<string, unknown> | null, stack: Record<string, unknown>[] | null): GhResult {
   const pull = (one: Record<string, unknown>) => ({ state: 'OPEN', url: `https://github.com/o/r/pull/${String(one['number'])}`, isInMergeQueue: false, headRef: { name: one['headRefName'] }, headRepository: { nameWithOwner: 'o/r' }, ...one });
 
