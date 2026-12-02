@@ -532,7 +532,7 @@ export class Runtime {
 
     const { state, stateAt } = this.deps.store.sessions.session(id!)!;
 
-    this.track('a conversation is being read', () =>
+    this.track('conversations are being read', () =>
       read
         .catch((error: unknown) => {
           if (!this.stopped) this.deps.log(`conversation read before a turn end failed: ${String(error)}`, 'warn');

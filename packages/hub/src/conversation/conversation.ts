@@ -604,12 +604,14 @@ export class ConversationService {
 
   /**
    * Reads the conversation of a session whose replies may be held back and only read asynchronously, as a Codex thread's before its history is
-   * imported; null when nothing is held back, so its turn's end can be decided now (PRD R103).
+   * imported; null when nothing is held back, so its turn's end can be decided now (PRD R103). The read runs as an operation a hub restart
+   * waits for, as a poll does; while the hub is paused for a restart or stopping it reads nothing, so no read outlives the store.
    */
   catchUp(sessionId: string): Promise<void> | null {
     const session = this.#closed ? null : this.deps.store.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
-    return session === null || adapter?.pending?.(session) !== true || adapter.catchUp === undefined ? null : adapter.catchUp(session);
+    const read = adapter?.catchUp?.bind(adapter);
+    return session === null || adapter?.pending?.(session) !== true || read === undefined ? null : this.deps.activity.run(CONVERSATION_READ, () => read(session)).catch(ignorePaused);
   }
 
   #registered(provider: string): boolean {

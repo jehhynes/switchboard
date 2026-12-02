@@ -23,6 +23,8 @@ import { controlsOf, doneSince } from '../read-model/rows.js';
 import { dockView } from '../read-model/dock.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { T0, home, config, fail, issue, deferred, setup, fakeRunner, twoSessions, transcriptSession } from './runtimeFixtures.js';
+import { busyWith } from './helpers.js';
+import { HubRestart } from '../lifecycle/restart.js';
 
 describe('Code Mode sessions (PRD R93-R95)', () => {
   it('finishes the start check when the launch marker never arrives', async () => {
@@ -350,6 +352,46 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     expect(store.workItem(1)?.status).toBe('running');
     runtime.stop();
     service.stop();
+  });
+
+  it('puts off a restart onto a new build while a turn end waits for its conversation read, and restarts once the read ends (PRD R116)', async () => {
+    const { runtime, activity, store, service, session, lines, append } = await transcriptSession();
+    const logs: string[] = [];
+    const calls: string[] = [];
+    const restart = new HubRestart({
+      build: 'b1',
+      installed: () => 'b2',
+      pause: () => activity.pause(),
+      successor: async () => (calls.push('successor'), { pid: 42, cancel: () => calls.push('cancel'), exited: Promise.resolve() }),
+      handOver: async () => void calls.push('handOver'),
+      log: (line) => logs.push(line),
+    });
+
+    runtime.send({ type: 'marker', sessionId: session.id, state: 'idle', detail: null });
+    await restart.check();
+    expect(calls).toEqual([]);
+    expect(logs).toEqual(['hub: restart onto build b2 waits: conversations are being read']);
+
+    append(lines.question, lines.hooks, lines.duration);
+    await activity.settled();
+    expect(store.session(session.id)).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
+    await restart.check();
+    expect(calls).toEqual(['successor', 'handOver']);
+    runtime.stop();
+    await service.stop();
+  });
+
+  it('starts no conversation read for a turn end while the hub is paused, so none outlives the stopping hub\'s store', async () => {
+    const { runtime, activity, store, service, session, sleeps } = await transcriptSession();
+
+    activity.pause();
+    runtime.send({ type: 'marker', sessionId: session.id, state: 'idle', detail: null });
+    // A read that started would have waited for its first retry at once, then read the store after the hub closed it.
+    expect(sleeps).toEqual([]);
+    expect(busyWith(activity)).toEqual([]);
+    expect(store.session(session.id)?.state).toBe('running');
+    runtime.stop();
+    await service.stop();
   });
 
   it('gives a Code Mode session the conversation rules after a resume and with its contract after a compaction', async () => {
