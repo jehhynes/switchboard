@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked, workspaceGraph } from '../../../tools/check-plan.mjs';
+
+const REPO = fileURLToPath(new URL('../../..', import.meta.url));
+
+// The workspace graph in dependency order, cut down: hub takes web, the app takes hub and chrome.
+const WORKSPACES = [
+  { name: 'core', deps: [] },
+  { name: 'web', deps: ['core'] },
+  { name: 'chrome', deps: ['core'] },
+  { name: 'hub', deps: ['core', 'web'] },
+  { name: 'app', deps: ['hub', 'chrome'] },
+];
+const NARROW = { hub: { web: ['test/page.test.ts'] }, app: { web: ['test/install.test.ts'], chrome: ['test/install.test.ts'] } };
+
+describe('checkPlan', () => {
+  it('CheckPlan_NarrowedDependency_RunsOnlyTheListedFilesOfItsDependents', () => {
+    const plan = checkPlan(WORKSPACES, ['web'], NARROW);
+
+    expect([...plan.affected]).toEqual(['web']);
+    expect([...plan.partial]).toEqual([['hub', ['test/page.test.ts']], ['app', ['test/install.test.ts']]]);
+    expect([...plan.checked].sort()).toEqual(['app', 'hub', 'web']);
+    expect([...plan.toBuild].sort()).toEqual(['app', 'chrome', 'core', 'hub', 'web']);
+  });
+
+  it('CheckPlan_DependencyNotNarrowed_RunsEveryDependentInFull', () => {
+    expect([...checkPlan(WORKSPACES, ['core'], NARROW).affected].sort()).toEqual(['app', 'chrome', 'core', 'hub', 'web']);
+    expect(checkPlan(WORKSPACES, ['core'], NARROW).partial.size).toBe(0);
+    // Hub itself changed: the app runs in full, even though it narrows web too.
+    expect([...checkPlan(WORKSPACES, ['web', 'hub'], NARROW).affected].sort()).toEqual(['app', 'hub', 'web']);
+    expect([...checkPlan(WORKSPACES, ['chrome', 'web'], NARROW).partial]).toEqual([['hub', ['test/page.test.ts']], ['app', ['test/install.test.ts']]]);
+    expect([...checkPlan(WORKSPACES, ['web']).affected].sort()).toEqual(['app', 'hub', 'web']);
+  });
+
+  it('CheckPlan_WebChangedInThisRepository_TestsTheExtensionWhoseTestReadsItsTheme', () => {
+    const affected = checkPlan(loadWorkspaces(REPO), ['@switchboard/web']).affected;
+
+    expect(affected.has('@switchboard/chrome')).toBe(true);
+    expect(affected.has('@switchboard/hub-app')).toBe(true);
+    expect(affected.has('@switchboard/core')).toBe(false);
+  });
+});
+
+describe('workspaceGraph', () => {
+  it('WorkspaceGraph_ListedOutOfOrder_PutsEachAfterItsDependenciesAndDropsOutsidePackages', () => {
+    const graph = workspaceGraph([
+      { name: '@acme/app', deps: ['@acme/hub', 'vitest'] },
+      { name: '@acme/hub', deps: ['@acme/core', 'esbuild'] },
+      { name: '@acme/tools', deps: [] },
+      { name: '@acme/core', deps: [] },
+    ]);
+
+    expect(graph.map((w) => w.name)).toEqual(['@acme/tools', '@acme/core', '@acme/hub', '@acme/app']);
+    expect(graph.map((w) => w.deps)).toEqual([[], [], ['@acme/core'], ['@acme/hub']]);
+  });
+
+  it('WorkspaceGraph_Cycle_RefusesNamingItsWorkspaces', () => {
+    expect(() => workspaceGraph([
+      { name: '@acme/core', deps: [] },
+      { name: '@acme/hub', deps: ['@acme/core', '@acme/app'] },
+      { name: '@acme/app', deps: ['@acme/hub'] },
+    ])).toThrow('workspaces: a dependency cycle among @acme/hub, @acme/app');
+    expect(() => workspaceGraph([{ name: '@acme/core', deps: ['@acme/core'] }])).toThrow('dependency cycle among @acme/core');
+  });
+
+  it('WorkspaceGraph_DependencyInTheScopeThatIsNoWorkspace_Refuses', () => {
+    expect(() => workspaceGraph([{ name: '@acme/core', deps: [] }, { name: '@acme/hub', deps: ['@acme/core', '@acme/web'] }]))
+      .toThrow('workspaces: @acme/hub depends on @acme/web, which no workspace in package.json is');
+  });
+
+  it('LoadWorkspaces_ThisRepository_ListsEveryWorkspaceAfterItsDeclaredDependencies', () => {
+    const workspaces = loadWorkspaces(REPO);
+    const at = new Map(workspaces.map((w, n) => [w.name, n]));
+
+    expect(workspaces.length).toBeGreaterThan(10);
+    for (const w of workspaces) for (const d of w.deps) expect(at.get(d)).toBeLessThan(at.get(w.name)!);
+    // Declared in package.json: the app carries the extension's build; the extension's test reads the page's theme.css.
+    expect(workspaces.find((w) => w.name === '@switchboard/hub-app')!.deps).toContain('@switchboard/chrome');
+    expect(workspaces.find((w) => w.name === '@switchboard/chrome')!.deps).toContain('@switchboard/web');
+  });
+});
+
+describe('checkPlan in this repository', () => {
+  it('CheckPlan_StagedFileInCore_ChecksEveryWorkspaceThatDependsOnIt', () => {
+    const workspaces = loadWorkspaces(REPO);
+    const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/core/src/index.ts']).touched);
+
+    expect([...plan.affected].sort()).toEqual(workspaces.filter((w) => w.name !== '@switchboard/holder').map((w) => w.name).sort());
+    expect(plan.toBuild.has('@switchboard/holder')).toBe(true);
+  });
+
+  it('CheckPlan_StagedFileInTheHolder_LeavesOutWorkspacesThatDoNotDependOnIt', () => {
+    const workspaces = loadWorkspaces(REPO);
+    const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/holder/src/index.ts']).touched);
+
+    expect([...plan.affected].sort()).toEqual(['@switchboard/claude', '@switchboard/holder', '@switchboard/hub', '@switchboard/hub-app']);
+  });
+
+  it('CheckPlan_UnknownWorkspace_Refuses', () => {
+    expect(() => checkPlan(WORKSPACES, ['nope'])).toThrow('workspaces: nope is no workspace in package.json');
+    expect(() => checkPlan(WORKSPACES, ['web'], { hub: { webx: ['test/page.test.ts'] } })).toThrow('webx is no workspace');
+    expect(() => checkPlan(WORKSPACES, ['web'], { hubx: { web: ['test/page.test.ts'] } })).toThrow('hubx is no workspace');
+  });
+});
+
+describe('touchedWorkspaces', () => {
+  it('TouchedWorkspaces_Files_NamesTheirWorkspacesAndListsTheRest', () => {
+    const workspaces = [{ dir: 'packages/core', name: 'core' }, { dir: 'packages/web', name: 'web' }];
+    const { touched, outside } = touchedWorkspaces(workspaces, ['packages/web/src/a.ts', 'packages/core/b.ts', 'packages/web/c.ts', 'packages/webx/d.ts', 'tools/verify.mjs']);
+
+    expect([...touched]).toEqual(['web', 'core']);
+    expect(outside).toEqual(['packages/webx/d.ts', 'tools/verify.mjs']);
+  });
+
+  it('Unchecked_DocumentationAndTextOutsideEveryWorkspace_OnlyThem', () => {
+    const workspaces = [{ dir: 'packages/core' }];
+
+    expect(['docs/a.md', 'AGENTS.MD', 'notes.txt', 'packages/corex/a.md'].every((f) => unchecked(f, workspaces))).toBe(true);
+    expect(['a.mdx', 'md.ts', 'packages/core/src/a.ts', 'packages/core/test/fixtures/a.txt', 'packages/core/README.md'].some((f) => unchecked(f, workspaces))).toBe(false);
+  });
+});

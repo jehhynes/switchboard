@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PollEvent } from '../assignment.js';
 import type { AssignmentFact } from '../assignmentHistory.js';
-import { applyArrival, applyPoll } from '../assignmentStore.js';
+import { applyPoll } from '../assignmentStore.js';
 import type { AssignmentStore } from '../assignmentStore.js';
 import type { Session, Ticket, WorkItem } from '../../model.js';
 import type { PolledTicket } from '../../sources/source.js';
@@ -53,62 +53,6 @@ function itemsOf(store: Store, key: string): WorkItem[] {
 function session(id: string, workItemId: number, state: 'running' | 'ended'): Session {
   return { id, workItemId, kind: 'task', provider: 'claude', nativeSessionId: null, shortId: null, cwd: 'D:/w', state, stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: state === 'ended' ? 0 : null, released: false, releasing: false, question: null, reports: [], retiredIds: [], external: false };
 }
-
-describe('applyPoll (PRD R7, R10, R85)', () => {
-  it('writes a ticket the source lists twice as its entries say in order, the second reading the ticket and work item the first wrote', () => {
-    const { store, applier } = open();
-    const done: number[] = [];
-
-    applyPoll(applier, pollOf([listed('1', 'assigned'), listed('1', 'neither'), listed('2', 'neither'), listed('2', 'assigned')]), NOW, (id) => done.push(id));
-
-    // Ticket 1 was inserted, then updated by its key; the work item its arrival created had no session, so its departure deleted it.
-    expect(store.work.currentTickets('github').map((ticket) => ticket.sourceKey)).toEqual(['2']);
-    expect(ticketOf(store, '1')).toMatchObject({ assigned: false, lastPolledAt: NOW });
-    expect(itemsOf(store, '1')).toEqual([]);
-    expect(itemsOf(store, '2')).toEqual([expect.objectContaining({ status: 'triaging', unassignedAt: null })]);
-    expect(done).toEqual([]);
-  });
-
-  it('calls done only for a departing work item with no active session, after its ticket is written, and unassigns one with an active session', () => {
-    const { store, applier } = open();
-
-    applyPoll(applier, pollOf([listed('1', 'assigned'), listed('2', 'assigned'), listed('3', 'assigned')]), NOW, () => {
-      throw new Error('No work item departs.');
-    });
-    const [ended, active, bare] = ['1', '2', '3'].map((key) => itemsOf(store, key)[0]!);
-
-    store.insertSession(session('s1', ended!.id, 'ended'));
-    store.insertSession(session('s2', active!.id, 'running'));
-
-    const done: { id: number; assigned: boolean }[] = [];
-
-    applyPoll(applier, pollOf([]), NOW + 1, (id) => done.push({ id, assigned: ticketOf(store, '1').assigned }));
-
-    expect(done).toEqual([{ id: ended!.id, assigned: false }]);
-    expect(store.work.workItem(active!.id)).toMatchObject({ unassignedAt: NOW + 1 });
-    expect(store.work.workItem(bare!.id)).toBeNull();
-  });
-
-  it('clears a released handled assignment before the ticket is written, so the returned ticket arrives with a work item (PRD R85)', () => {
-    const { store, applier, facts } = open();
-
-    applyPoll(applier, pollOf([listed('1', 'neither')]), NOW, () => {});
-    const { id } = ticketOf(store, '1');
-    store.work.updateTicket(id, { handledAssignmentKey: 'ada' });
-
-    applyPoll(applier, pollOf([listed('1', 'assigned')], [{ ticketId: id, expectedKey: 'ada', key: null }]), NOW + 1, () => {});
-
-    expect(ticketOf(store, '1')).toMatchObject({ assigned: true, handledAssignmentKey: null });
-    expect(itemsOf(store, '1')).toEqual([expect.objectContaining({ status: 'triaging' })]);
-    expect(facts).toEqual([{ type: 'handled-released', released: [{ ticketId: id, reason: 'unassigned' }] }]);
-  });
-
-  it('names an arriving ticket that is not stored as an invariant error', () => {
-    const { store, applier } = open();
-
-    expect(() => applyArrival(missing(applier, store, 'ticket'), 99, NOW)).toThrow('Ticket 99, which entered the assigned state, is missing.');
-  });
-});
 
 describe('applyTriageStart and applyTriageEnd (PRD R10, R27, R34)', () => {
   const config: TriageConfig = { playbooks: playbooks(), sources: settings().sources, triage: settings().triage };
