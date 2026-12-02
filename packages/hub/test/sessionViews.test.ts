@@ -111,7 +111,8 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
       startPrompt: startPromptText(item),
       limit: limitTexts(item, T0),
     },
-    dock: { rows: dock.groups.flatMap((group) => group.rows), held: dock.held ?? null, open: openOf(item, 'C:/w') },
+    // The windows' files are joined with the platform's separator; the recording keeps forward slashes so it reads the same on every platform.
+    dock: forwardSlashes({ rows: dock.groups.flatMap((group) => group.rows), held: dock.held ?? null, open: openOf(item, 'C:/w') }),
     console: shown.noConsole,
     conversation: { hooks: sessionView(session, shown, true, true), withoutHooks: sessionView(session, shown, true, false), state: stateView(state, session, shown) },
     history: {
@@ -119,6 +120,11 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
       entries: historyView({ ...history, events: [started, ...history.events] }, T0, HISTORY_PROVIDERS).sections.flatMap((section) => section.entries.map(({ text, shortId, links }) => ({ text, shortId, links }))),
     },
   };
+}
+
+/** The value with every backslash in its text turned into a forward slash. */
+function forwardSlashes<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value).replaceAll('\\\\', '/')) as T;
 }
 
 describe('session views', () => {
