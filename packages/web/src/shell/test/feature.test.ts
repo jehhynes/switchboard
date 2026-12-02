@@ -10,6 +10,7 @@ describe('the page features (feature.ts)', () => {
     key: (event) => (calls.push(`${name} key ${event.key}`), takes.includes(event.key)),
     event: (type, before) => void calls.push(`${name} event ${type} ${String(before?.id)}`),
     hello: (shownItem) => void calls.push(`${name} hello ${String(shownItem)}`),
+    drawn: () => void calls.push(`${name} drawn`),
   });
   const button = (id: string): HTMLElement => Object.assign(document.createElement('button'), { id });
 
@@ -24,8 +25,9 @@ describe('the page features (feature.ts)', () => {
     features.follow(null);
     features.event('list', null);
     features.hello(7);
+    features.drawn();
 
-    expect(calls).toEqual(['b follow history', 'a follow history', 'b follow null', 'a follow null', 'b event list undefined', 'a event list undefined', 'b hello 7', 'a hello 7']);
+    expect(calls).toEqual(['b follow history', 'a follow history', 'b follow null', 'a follow null', 'b event list undefined', 'a event list undefined', 'b hello 7', 'a hello 7', 'b drawn', 'a drawn']);
   });
 
   it('offers a press or a key to the features in order, stopping at the first that takes it, and says when none did', () => {

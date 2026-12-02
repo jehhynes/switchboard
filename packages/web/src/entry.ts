@@ -1,6 +1,7 @@
 import { linkKinds } from '@switchboard/core/linkKinds';
 import { githubIssue, githubPullRequest } from '@switchboard/github/links';
-import { loadConsole, loadDiff, loadMermaid, startPage } from './main.js';
+import { loadConsole } from './console/consoleFeature.js';
+import { loadDiff, loadMermaid, startPage } from './main.js';
 
 // The link kinds link tabs and the Open link menu name links by, in the order a URL is tried.
 linkKinds.add('github-pull-request', githubPullRequest);

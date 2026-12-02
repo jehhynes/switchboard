@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h } from 'preact';
 import { CONSOLE_FONT_PX, CONSOLE_INPUT_CHARS, CONSOLE_KEYS, CONSOLE_MIN_FONT_PX, fittedFont, fittedSize, keptModes, LIGHT_SCHEME, mountConsole, withCtrl, XTERM_SCROLLBAR_PX } from '../console.js';
 import type { ConsoleOptions, ConsoleTerm, MountedConsole, TermOptions } from '../console.js';
-import { loadConsole, startPage } from '../../main.js';
-import type { ConsoleModule } from '../../main.js';
+import { startPage } from '../../main.js';
+import { loadConsole } from '../consoleFeature.js';
+import type { ConsoleModule } from '../consoleFeature.js';
 import { consoleNote, newView } from '../../tabs/render.js';
 import { drawSideSwitch, drawTabs } from '../../tabs/test/strips.js';
 import { newChanges } from '../../changes/changes.js';
@@ -1035,6 +1036,61 @@ describe('the Console tab', () => {
     expect(loadConsole).toHaveBeenCalledTimes(1);
     page.close();
     expect(mounts[1]!.disposed).toBe(true);
+  });
+
+  it('keeps the same console across a layout change, from the tab to the column and back', async () => {
+    const root = document.createElement('div');
+    const mounts: Array<{ host: HTMLElement; disposed: boolean }> = [];
+    const loadConsole = vi.fn(
+      async (): Promise<ConsoleModule | null> => ({
+        mount: (host): MountedConsole => {
+          const one = { host, disposed: false };
+
+          mounts.push(one);
+          return { dispose: () => (one.disposed = true) };
+        },
+      }),
+    );
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => hubAnswer(url, init, { done: true }), text: async () => '' }) as unknown as Response);
+    const width = window.innerWidth;
+
+    window.innerWidth = 900;
+    document.body.replaceChildren(root);
+
+    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadConsole });
+
+    try {
+      FakeSource.all[0]!.emit('hello', { type: 'hello', key: 'pk', groups: [], scope, sessions: [session()], items: [], more: false, status: null, artifacts: [] });
+      root.querySelector<HTMLElement>('[data-tab="console"]')!.click();
+      await tick();
+      expect(mounts).toHaveLength(1);
+
+      const host = mounts[0]!.host;
+
+      expect(host.parentElement).toBe(root.querySelector('#panel'));
+      // The wide page shows the Console in its column: the same console, moved, not mounted again.
+      window.innerWidth = 1920;
+      window.dispatchEvent(new Event('resize'));
+      await tick();
+      expect(root.classList.contains('wide')).toBe(true);
+      expect(root.querySelector('#detail .console')).toBe(host);
+      expect(root.querySelector('#panel .console')).toBeNull();
+      expect(mounts).toHaveLength(1);
+      expect(mounts[0]!.disposed).toBe(false);
+      // And back in the conversation's tabs on a narrower page.
+      window.innerWidth = 900;
+      window.dispatchEvent(new Event('resize'));
+      await tick();
+      expect(root.classList.contains('wide')).toBe(false);
+      expect(root.querySelector('#panel .console')).toBe(host);
+      expect(mounts).toHaveLength(1);
+      expect(mounts[0]!.disposed).toBe(false);
+    } finally {
+      page.close();
+      window.innerWidth = width;
+    }
+
+    expect(mounts[0]!.disposed).toBe(true);
   });
 
   it("loads the console for a Codex session as for a Claude one", async () => {

@@ -20,6 +20,8 @@ export interface PageFeature {
   event?(type: string, before: StateView | null): void;
   /** A `hello` showed the work item `shownItem`, after the work item's kept tabs and the route's tab are back. */
   hello?(shownItem: number | null): void;
+  /** After a draw of the shown work item's panes, so the feature can end what it drew that no pane shows now. */
+  drawn?(): void;
 }
 
 /** The features the page registers, each hook run feature by feature in the order registered; a press or a key stops at the first that takes it. */
@@ -34,6 +36,7 @@ export function pageFeatures() {
     key: (event: KeyboardEvent): boolean => features.some((one) => one.key?.(event) === true),
     event: (type: string, before: StateView | null): void => features.forEach((one) => one.event?.(type, before)),
     hello: (shownItem: number | null): void => features.forEach((one) => one.hello?.(shownItem)),
+    drawn: (): void => features.forEach((one) => one.drawn?.()),
     /** The features' parts of the shown work item's kept tabs, each under its name; none for a feature that keeps nothing now. */
     keep: (): Record<string, unknown> => {
       const set: Record<string, unknown> = {};

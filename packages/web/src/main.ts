@@ -4,9 +4,8 @@ import { BROWSER_EXTENSION_ID } from '@switchboard/core/hubRecord';
 import type { PageState } from './shell/model.js';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from '@switchboard/conversation/menuPlace';
 import { escape, renderMarkdown, webLink } from './markdown/markdown.js';
-import { ARTIFACTS_SEEN, artifactShow, artifactUrl, openArtifactsSeen, parseArtifactsSeen, unknownSeen, unreadArtifacts, bandOpen, closedArtifacts, collapsedGroups, firstSnoozeDay, GROUPS_KEY, inputReady, renderMicButton, markdownBody, newView, rowKey, snoozeDateUntil, consoleNote, hasConsole } from './tabs/render.js';
+import { ARTIFACTS_SEEN, artifactShow, artifactUrl, openArtifactsSeen, parseArtifactsSeen, unknownSeen, unreadArtifacts, bandOpen, closedArtifacts, collapsedGroups, firstSnoozeDay, GROUPS_KEY, inputReady, renderMicButton, markdownBody, newView, rowKey, snoozeDateUntil } from './tabs/render.js';
 import type { CardDraft, NewDraft, View } from './tabs/render.js';
-import type { ConsoleOptions, MountedConsole } from './console/console.js';
 import { LIGHT_SCHEME } from './console/console.js';
 import type { ArtifactView, ItemView, PageAction, PageRow, ReplyView, ScreenPrompt } from '@switchboard/protocol';
 import { decodePageEvent, PAGE_EVENTS, TICK } from '@switchboard/protocol/events';
@@ -39,7 +38,7 @@ import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import type { RowControl } from '@switchboard/core/rowRoutes';
-import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
+import { ANSWER, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import type { PromptKeyName } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
@@ -68,7 +67,8 @@ import { historyFeature } from './history/historyFeature.js';
 import { linksKind as newLinksKind, linksStrip } from './tabs/linkTabs.js';
 import { artifactsKind as newArtifactsKind } from './tabs/artifactTabs.js';
 import { fileKind as newFileKind } from './files/fileTabs.js';
-import { consoleKind as newConsoleKind } from './console/consoleTab.js';
+import { consoleFeature } from './console/consoleFeature.js';
+import type { ConsoleModule } from './console/consoleFeature.js';
 import type { Opening } from './shell/opening.js';
 import { LIST_HASH, parseRoute, parseScrolls, parseTabSets, ROUTE_KEY, routeHash, routing as routingSlice, SCROLL_KEY, startRoute, tabSetKey, TABS_KEY, withScroll, withTabSet } from './shell/route.js';
 import type { Route, ScrollPlace, TabSet } from './shell/route.js';
@@ -201,11 +201,6 @@ export interface PageDeps {
 export const SEND_RETRY_MS = 30_000;
 /** How many opened artifacts' drawn HTML the page keeps for its current scope (`artifactDocs`). */
 export const ARTIFACT_DOCS_KEPT = 8;
-
-/** What the console's script, `console.js`, offers once loaded (architecture.md § Web page). */
-export interface ConsoleModule {
-  mount(host: HTMLElement, options: ConsoleOptions): MountedConsole;
-}
 
 /**
  * The web page (architecture.md § Web page): the list of work items on the left; the selected one's conversation, History and artifacts tabs and
@@ -432,8 +427,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     iframe.open(url ?? (iframe.selected !== '' ? iframe.selected : frameLinks(row)[0]!.url));
     draw();
   };
-  /** Whether the Console tab shows: an active session, not ended, that the terminal holder may hold; otherwise its console would be blank, so there is no tab. */
-  const showConsole = (): boolean => hasConsole(state.session);
   /** The column's tab where no other applies: the first of its fallbacks that shows, else the last (`columnFallbacks`). */
   const sideFallback = (): TabKind => columnFallbacks.find((kind) => kind.shows()) ?? columnFallbacks.at(-1)!;
   /**
@@ -931,13 +924,21 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     openFile: (path, line) => openFileTab(path, line, false),
     choose: () => chooseTab(fileKind),
   });
-  const consoleKind: TabKind = newConsoleKind({
-    shows: () => showConsole(),
-    draw: (pane) => drawConsole(pane),
-    choose: () => chooseTab(consoleKind),
+  // The session's Console (consoleFeature.ts), which ends with the page.
+  const consoleKind: TabKind = features.add(consoleFeature({
+    post: (name, body, options) => post(name, body, false, options),
+    newOp: () => newOp(),
+    EventSource: deps.EventSource,
+    load: () => deps.loadConsole?.() ?? Promise.resolve(null),
+    signal: listening.signal,
+    key: () => state.key,
+    scope: () => state.scope,
+    session: () => state.session,
+    takePane: (pane) => takePane(pane),
+    choose: (kind) => chooseTab(kind),
     // History, while open, in place of a Console gone.
     fallback: () => historyKind,
-  });
+  })).kind;
   const tabKinds: readonly TabKind[] = [conversationKind, changesKind, filesKind, historyKind, linksKind, artifactsKind, fileKind, consoleKind];
   /** The column's tab where no other applies (`sideFallback`): History while it is open, else Changes, the column's first tab. */
   const columnFallbacks: readonly TabKind[] = [historyKind, changesKind];
@@ -2946,7 +2947,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     checkSeen();
     showWaiting();
     showWantedCard();
-    dropConsoles();
+    features.drawn();
     changes.drop();
     localFiles.drop();
   };
@@ -3369,87 +3370,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
     });
   };
-
-  // ---- The console ----
-  /** A pane's one line, for the console's host, which the console module draws into itself. */
-  const emptyLine = (text: string): HTMLElement => {
-    const line = document.createElement('p');
-
-    line.className = 'empty';
-    line.textContent = text;
-    return line;
-  };
-  // Each mounted console by its host, ended once its host leaves the page.
-  const consoles = new Map<HTMLElement, MountedConsole>();
-  let consoleLoad: Promise<ConsoleModule | null> | null = null;
-  const dropConsoles = (): void => {
-    for (const [host, mounted] of consoles) {
-      if (!root.contains(host)) {
-        consoles.delete(host);
-        mounted.dispose();
-      }
-    }
-  };
-  /** Draws the Console tab: the selected conversation's held session, mounted once per page key, scope generation, session and launch (architecture.md § Web page). */
-  function drawConsole(pane: HTMLElement): void {
-    const session = state.session;
-    const why = consoleNote(session);
-
-    if (why !== null || session === null || state.key === null) {
-      drawPane(pane, renderEmpty(why ?? 'Connecting to Switchboard…'));
-      return;
-    }
-
-    // The hub ends a console when the page's scope generation, session or launch changes, so the page mounts a new one then.
-    const id = `${state.key} ${state.scope?.scopeGen ?? ''} ${session.id} ${session.launch ?? ''}`;
-    const shownConsole = pane.querySelector<HTMLElement>(':scope > .console');
-
-    if (shownConsole?.dataset['console'] === id) {
-      return;
-    }
-
-    const host = document.createElement('div');
-
-    host.className = 'console';
-    host.dataset['console'] = id;
-    host.append(emptyLine('Loading the console…'));
-    takePane(pane);
-    pane.replaceChildren(host);
-    dropConsoles();
-
-    const key = state.key;
-    const sessionId = session.id;
-    const launch = session.launch;
-
-    consoleLoad ??= deps.loadConsole?.() ?? Promise.resolve(null);
-    void consoleLoad.then((module) => {
-      if (!root.contains(host)) {
-        return;
-      }
-
-      if (module === null) {
-        host.replaceChildren(emptyLine('The console could not be loaded. Reload the page to try again.'));
-        consoleLoad = null;
-        return;
-      }
-
-      host.replaceChildren();
-      consoles.set(
-        host,
-        module.mount(host, {
-          url: `/v1/conversation/console?window=${encodeURIComponent(key)}&sessionId=${encodeURIComponent(sessionId)}`,
-          EventSource: deps.EventSource,
-          type: async (data, size) => {
-            const answer = await callRoute(CONSOLE_INPUT, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), sessionId, launch, data, ...size });
-
-            return 'value' in answer ? null : String(answer.failed.body['error'] ?? `The keys were not sent to the session (status ${answer.failed.status}).`);
-          },
-          copy: (text) => void navigator.clipboard?.writeText(text).catch(() => undefined),
-          readOnly: state.scope?.earlier === true,
-        }),
-      );
-    });
-  }
 
   // ---- Seen ----
   const visibleSince = new Map<string, number>();
@@ -6024,12 +5944,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       toastBox.close();
       connection.close();
       clearInterval(connectionTick);
-
-      for (const mounted of consoles.values()) {
-        mounted.dispose();
-      }
-
-      consoles.clear();
     },
   };
 }
@@ -6061,36 +5975,6 @@ function flash(element: HTMLElement): void {
 
 function conversationEntry(state: unknown): boolean {
   return typeof state === 'object' && state !== null && (state as Record<string, unknown>)[CONVERSATION_ENTRY] === true;
-}
-
-/** The console script's and xterm.js styles' hashed names in the build this page was built with (`packages/web/assets.mjs`). */
-declare const __CONSOLE_JS__: string | undefined;
-declare const __XTERM_CSS__: string | undefined;
-
-/**
- * Loads the console's script and xterm.js's styles, of the build this page was built with, from the hub, the first time a console shows;
- * null when either cannot load, as after a hub update.
- */
-export function loadConsole(): Promise<ConsoleModule | null> {
-  return new Promise((resolve) => {
-    const styles = document.createElement('link');
-    const script = document.createElement('script');
-    let waiting = 2;
-    let failed = false;
-    const settle = (loaded: boolean) => {
-      failed ||= !loaded;
-      if (--waiting === 0) resolve(failed ? null : (globalThis as { switchboardConsole?: ConsoleModule }).switchboardConsole ?? null);
-    };
-
-    styles.rel = 'stylesheet';
-    styles.href = `/page/${typeof __XTERM_CSS__ === 'string' ? __XTERM_CSS__ : 'xterm.css'}`;
-    styles.onload = () => settle(true);
-    styles.onerror = () => settle(false);
-    script.src = `/page/${typeof __CONSOLE_JS__ === 'string' ? __CONSOLE_JS__ : 'console.js'}`;
-    script.onload = () => settle(true);
-    script.onerror = () => settle(false);
-    document.head.append(styles, script);
-  });
 }
 
 /** Mermaid's options: strict, drawn on demand, in its `default` theme while the operating system is light and its `dark` one otherwise. */
