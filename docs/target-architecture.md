@@ -73,6 +73,8 @@ A workspace exists for a runtime boundary or a separately built artifact. Everyt
 | `modules/github`, `modules/zoho`, `modules/claude`, `modules/codex` | One implementation each. GitHub registers a source kind, a code host and link kinds. |
 | `apps/hub` | The composition root and the CLI. |
 
+Node-side process helpers shared by the hub and holder live behind core's Node-only subpaths, separate from browser-safe `shared`. The holder imports only `@switchboard/core/answers` and nothing else from core.
+
 `domain` imports only `shared`. Modules import `shared` and `domain`. A module has a hub entry and, where it has link kinds, a browser-safe links entry. Nothing in `shared`, `domain`, `hub`, `web` or `extension` imports a module, except the three composition roots that list them: `apps/hub`, the page's entry file and the extension's entry files, the last two importing links entries only. A lint rule enforces this.
 
 ### 3.2 Interfaces and registries
@@ -129,10 +131,9 @@ Making a provider or code host loadable later means adding it to the loader; the
 | Record | Change from today |
 |---|---|
 | Ticket | Has an origin: a source's ticket (source name and key), a prompt, or a schedule (one ticket per schedule, keyed by its name; each run is a work item of it, R82). Prompts and schedules are domain concepts with their own requirements (R6, R68, R81, R82, R83), not sources: they have no poll and no triage context. Today they are source names, which is where the `'adhoc'` and `'schedule'` tests come from. |
-| Work item | Unchanged in meaning. An approval is a record of its own (prompt, summary, draft, whether a resumed run holds it), replacing the combinations of status, `approvalPrompt` and `approvalHeld` each consumer decodes ([model.ts:116](../packages/core/src/model.ts#L116)). |
+| Work item | Unchanged in meaning. An approval is a record of its own: prompt, summary, draft and state (`held`, `kept` or `none`). `held` means a resumed run holds it; `kept` preserves it for Reopen; `none` means neither. Waiting and approved are read from the work item's status ([model.ts](../packages/core/src/model.ts)). |
 | Session | The common record: ID, work item, kind, provider ID, launch, observed state and detail, outcome, timestamps, the reports its contract offers, its limit. Everything a provider needs to recover it is in the provider's own record (§8.2). `codeMode`, `withoutCodeMode`, `execution`, `lastTree`, `instructionsHash`, `retiredIds` and the rest leave the shared type. |
-| Hosted conversation | A relation from a ticket to its host folder or workspace file, filled by the importer for conversations started before 2026-11-24 (R102). The list groups by it and Open in VS Code opens it (R126). It replaces `hostWindow` on every ticket. |
-| Handled assignment | A relation of its own (reporting work item, target ticket, assignment key, ended time), written with its History entry, replacing reads of audit JSON (R85). |
+| Handled assignment | A relation of its own (reporting work item, target ticket, assignment key), written with its History entry, replacing reads of audit JSON (R85). Whether a registration has ended is derived from `tickets.handledAssignmentKey`: a registered key other than the current key has ended. The ticket's key is cleared only when the assignment ends; no ended time is stored. |
 | Schedule state | Per schedule: when it was last checked and the definition that check used, so a restart gives one catch-up run and a changed or re-added schedule does not run for past times (R82). |
 | Done check | A typed pending confirmation with an attempt token, replacing the English prefix in `outcomeDetail` (R10). |
 | Operation | `(actor, command, operation ID) → target and result`, written in the same transaction as what the command created (§4.4). |
@@ -160,7 +161,7 @@ Playbook kinds stay two domain types, task and triage, as a discriminated union 
 
 ### 4.3 History
 
-Each transition returns at most one typed fact per event, which its write records in the event's transaction, with the before-and-after changes R59 requires. The History view formats facts with one function per area, beside the transition that writes it; assignment's sits in [assignmentHistory.ts](../packages/core/src/transitions/assignmentHistory.ts), because assignment.ts cannot load in a browser. `@switchboard/core/facts` ([facts.ts](../packages/core/src/transitions/facts.ts)) picks the formatter by fact type for the hub's History ([history.ts](../packages/hub/src/read-model/history.ts)). Events logged before facts, and those of transitions that record none yet, are still worded from their changes. This replaces the logger that infers changes from column names ([store.ts:1036](../packages/core/src/db/store.ts#L1036)) and the central switches that reinterpret them ([history.ts:553](../packages/hub/src/read-model/history.ts#L553)). Current tables stay authoritative; History is an audit log, not an event-sourced state.
+Each transition returns at most one typed fact per event, which its write records in the event's transaction, with the before-and-after changes R59 requires. The History view formats facts with one function per area, beside the transition that writes it; formatters must load in a browser without persistence or Node dependencies. Assignment's formatter sits in [assignmentHistory.ts](../packages/core/src/transitions/assignmentHistory.ts); [assignment.ts](../packages/core/src/transitions/assignment.ts) can also load in a browser: its playbook import has browser-safe runtime dependencies and its source import is type-only. `@switchboard/core/facts` ([facts.ts](../packages/core/src/transitions/facts.ts)) picks the formatter by fact type for the hub's History ([history.ts](../packages/hub/src/read-model/history.ts)). Events logged before facts, and those of transitions that record none yet, are still worded from their changes. This replaces the logger that infers changes from column names ([store.ts:1036](../packages/core/src/db/store.ts#L1036)) and the central switches that reinterpret them ([history.ts:553](../packages/hub/src/read-model/history.ts#L553)). Current tables stay authoritative; History is an audit log, not an event-sourced state.
 
 ### 4.4 Persistence
 
@@ -178,20 +179,20 @@ Each owner declares its settings once, as a schema that carries what the editor 
 ```ts
 interface SettingsSchema<T> {
   parse(raw: unknown): { value: T; issues: readonly Issue[] }; // load, check and save
-  fields: readonly Field[];                                   // the editor: path, label, help, type, default, advanced
+  fields: readonly Field[];                                   // the editor: key, label, help, type, default, hint, advanced
 }
 interface Issue { path: string; message: string; scope: 'file' | 'source' | 'playbook' | 'warning' }
 ```
 
-`Field.type` is the closed set the editor draws today: text, integer, number, boolean, select, list, prompt. Issue scopes are today's failure rules (R42, R54): an invalid file keeps the last valid settings, an invalid source is disabled, an invalid playbook is omitted, a retired key warns. Issues carry the field path, so the editor no longer parses sentences.
+`Field.type` is the closed set text, integer, boolean, list, map, path, select. Fields carry optional `default` and `hint` values; `hint` replaces the default shown in an empty field. A `map` is set in settings.json, not drawn by the editor. Provider fields marked `advanced` go to Advanced: `path` fields under Programs, the rest under Experiments. Issue scopes are today's failure rules (R42, R54): an invalid file keeps the last valid settings, an invalid source is disabled, an invalid playbook is omitted, a retired key warns. Issues carry the field path, so the editor no longer parses sentences.
 
-The hub's own sections (sessions, triage, alerts, web, schedules, playbooks) are schemas in the hub. Each source kind and provider supplies its schema through its interface. The page's built-in field tables go: GitHub's and Zoho's fields come from the same declaration a plugin uses.
+The hub's own sections (sessions, triage, alerts, web, schedules, playbooks) are schemas in the hub. Each source kind and provider supplies its schema through its interface. The hub checks settings.json against each provider's declaration (`settings`, `ownsModel`) before the runtime starts. The page's built-in field tables go: GitHub's and Zoho's fields come from the same declaration a plugin uses.
 
 One file repository owns reading, the content hash, the atomic whole-file save, the watcher and the config folder. A reload builds a candidate — settings, playbooks, resolved source modules — and activates all of it or none; a later reload wins over an earlier one still resolving.
 
 ### 5.2 Playbooks and templates
 
-Unchanged in behavior: strict one-pass rendering, unknown variables refused, `session.id` filled at start. `ticket.number` comes from the source's ticket data, not from parsing the display ref ([flow.ts:2990](../packages/core/src/transitions/flow.ts#L2990)).
+Unchanged in behavior: strict one-pass rendering, unknown variables refused, `session.id` filled at start. `ticket.number` comes from the source's explicit optional `number` field; when omitted it renders empty, never parsed from the display ref ([source.ts](../packages/core/src/sources/source.ts), [flow.ts](../packages/core/src/transitions/flow.ts)).
 
 ### 5.3 Triage
 
@@ -199,21 +200,20 @@ The hub reads the source's context, adds the time, the earlier handled work (R80
 
 ### 5.4 Report tools
 
-A report tool is one descriptor. The CLI, the session's contract, the playbook editor's report checkboxes and History all derive from it.
+A report tool is one descriptor. The CLI, the session's contract, the playbook editor's report checkboxes and History all derive from it. Its argument and contract fields are:
 
 ```ts
-interface ReportTool<I, R extends keyof ReportReads> {
-  args: readonly ReportArg[]; // one declaration: CLI parsing, usage text, validation
-  offer: 'always' | 'playbook' | 'provider' | 'skill'; // stage, link, task; done, approval, worktree, playbook, paste; question; handled, ticket
-  contract: string | null;    // its lines in the session's contract; null for tools no contract lists (R68, R83)
-  check?(input: I, sessionId: string, read: ReportReaders): Promise<{ refused: string } | { input: I }>; // I/O before the transaction
-  reads?: readonly R[];       // the records its transition reads, which the hub loads and no others
-  apply?(records: ReportRecords<R>, input: I, now: number): Outcome<ReportChanges>; // the domain transition
-  history?(detail: Record<string, unknown>, ticketId: number): ReportLine; // its History line
+interface ReportTool {
+  args: readonly ReportArg[]; // CLI parsing, usage text, validation and the input type
+  offer: 'always' | 'playbook' | 'provider' | 'skill';
+  usage: boolean;            // whether CLI usage lists it
+  contract: string | null;    // null when no session contract lists it (R68, R83)
 }
 ```
 
-`check` refuses or returns the completed input: worktree adds the branch git reports for the path, and done adds whether a fresh read still lists the ticket as assigned (R10). Each descriptor with a transition declares the records it `reads` ([reportsStore.ts](../packages/core/src/reports/reportsStore.ts) loads only those); a tool without `apply` is still applied by the flow.
+`reportTool()` derives the input type from `args` and the fields `check` adds, and the transition's record type from `reads`. `check` receives parsed arguments; `apply` receives the completed input and declared records and returns `Outcome<ReportChanges>`. The optional `history` formatter supplies the report's History line.
+
+`check` runs I/O before the transaction and refuses or returns the completed input: worktree adds the branch git reports for the path, and done adds whether a fresh read still lists the ticket as assigned (R10). Each descriptor with a transition declares the records it `reads` ([reportsStore.ts](../packages/core/src/reports/reportsStore.ts) loads only those); a tool without `apply` is still applied by the flow.
 
 Common authorization runs around every tool: the session's contract lists it, the session is its work item's latest (R45), the caller is not a retired copy (R78) — checked before `check` and again in the transaction. The `question` tool, offered by `provider`, joins a session's contract when its provider's `questionReport` is true (§8.1); the stored contract then drives both authorization and the contract text, with no provider-name test ([flow.ts:348](../packages/core/src/transitions/flow.ts#L348)).
 
@@ -256,10 +256,11 @@ The sources service is one folder in the hub: it builds sources from settings, s
 
 ```ts
 interface CodeHost {
-  repositoryOf(remoteUrl: string): string | null;                       // which remotes are this host's (R128)
+  repositoryOf(url: string): string | null;                       // repository of this host's remote, issue or PR URL (R128)
   pullRequests(urls: readonly string[]): Promise<PullRequestsResult>;   // state, review, checks on link pills
-  stack(query: StackQuery): Promise<StackResult>;                       // native stack and PR base (R128)
+  stack(query: StackQuery, signal?: AbortSignal): Promise<StackResult>; // native stack and PR base (R128)
 }
+type StackQuery = { pullRequest: string } | { repository: string; headRepository: string; branch: string };
 ```
 
 A work item's code host is the first registered host that recognises one of its repository's remotes or its link. PR status for a Zoho case's linked pull request then works with every GitHub board off, and two boards no longer each read the same pull requests. The stack planner ranks evidence — the host's stack, the pull request's base, the clone's reflog, the remote default — and labels each with text the evidence carries, replacing `'github-stack' | 'pr-base' | 'reflog'` in the wire type ([protocol index.ts:457](../packages/protocol/src/index.ts#L457)).
@@ -277,11 +278,13 @@ interface LinkView {
   kind: 'pr' | 'issue' | 'url'; // what the page styles the pill as
   rowLabel: string; // in the row's menu and search: 'PR #63', or an issue key qualified as R27 requires
   badge: string;    // the pill's text after its glyph
-  glyph: string;    // the pill's codicon glyph
+  glyph: string;    // the pill's and tab's codicon glyph
+  tabLabel: string; // the link tab's label
+  color: { dark: string; light: string } | null; // pill and tab icon colours; null uses the page's plain style
 }
 ```
 
-A field another feature needs, such as a link tab's label, the tab group kind (R123), the code host that reads its status or whether Ready for review selects it first (R125), joins `LinkView` when that feature moves ([linkKinds.ts](../packages/core/src/links/linkKinds.ts)).
+A field another feature needs, such as the tab group kind (R123), the code host that reads its status or whether Ready for review selects it first (R125), joins `LinkView` when that feature moves ([linkKinds.ts](../packages/core/src/links/linkKinds.ts)).
 
 A ticket's own tab and pill use its source's icon and key from the row, not a link kind. Link kinds are browser-safe and used by all three runtimes: the hub (links found in Zoho text, R61; reported links, R52; routing status reads; row pills and search, R27, R63), the page (pills, link tabs, the Open link menu) and the extension (the tab group). They replace four GitHub URL parsers.
 
@@ -426,20 +429,22 @@ Every asynchronous operation runs under `Activity` with a deadline and ends in a
 A route is declared once, with its schema and its access policy together. The page imports the same declaration for its typed client.
 
 ```ts
-interface Route<I, O> {
-  method: 'POST';
+interface Route<I, O, M extends 'GET' | 'POST' = 'GET' | 'POST'> {
+  method: M;
   path: string;             // today's paths
   input: Schema<I>;
   response: Schema<O>;      // the JSON answer the page parses
-  access: { localOnly: boolean };
+  access: Access;
   timeoutMs: number;        // the page's deadline for it (R124)
 }
 interface StreamEvent<N extends string, T> { name: N; payload: Schema<T> }
 ```
 
-Every route declared so far is a page command ([route.ts](../packages/core/src/routes/route.ts)). `GET`, file and stream responses, the rest of `Access`, `retry` (only idempotent commands carrying an operation ID) and a server-built handler context join the declaration as the routes that need them move.
+A JSON route parses a `POST` body or a `GET` query. `FileRoute<I>` declares `method: 'GET'` and `response: 'file'`; `UploadRoute<I, O>` declares `method: 'POST'`, `request: 'bytes'`, a query schema and `maxBytes`, and answers JSON ([route.ts](../packages/core/src/routes/route.ts)). A route whose answer uses only core types is declared in core; one using protocol types is declared in `packages/protocol` until protocol is removed. The events and console streams are declared too, as a stream response kind, so no route is dispatched outside the declarations. Retries are limited to idempotent commands carrying an operation ID.
 
-`Access` is closed security meaning: which listener (page, extension loopback, control), which credential (none, bearer token, page cookie), local-only or not, and the scope needed (none, the page, the selected work item, its current session for writing). The server checks the policy and that the caller owns the page key before the handler runs; the handler receives a server-built context, never trust mixed into the body. The four command allowlists in [server.ts:131](../packages/hub/src/routes/server.ts#L131) are derived from the declarations. A refusal carries a stable code beside its text.
+`Access` is closed security meaning: which listener (page, extension loopback, control), which credential (none, bearer token, page cookie), local-only or not, and the scope needed (none, the page, the selected work item, its current session for writing). The server checks the policy and that the caller owns the page key before a page handler runs; each declared page handler receives a server-built `RouteContext { key: string; remote: boolean }`, never trust mixed into the body. The four command allowlists in [server.ts:131](../packages/hub/src/routes/server.ts#L131) are derived from the declarations. Only access, scope and input refusals carry a stable code from core's `REFUSAL` beside their text. A route's own domain refusals stay text-only. `RefusalStatus` includes 503 for an unavailable service.
+
+Extension routes declare `Access.extension` and take no page key. One declaration and handler serve both the loopback extension listener and the page listener, with a server-built `{ loopback: boolean }` context. The loopback listener checks the Host; the page listener checks the page cookie. A POST on either requires an extension Origin and JSON. Listener-specific response fields stay optional in the declaration: `IFRAME.origins` is sent only on loopback.
 
 Events are a closed list of declarations whose payloads both ends parse ([event.ts](../packages/core/src/routes/event.ts), [events.ts](../packages/protocol/src/events.ts)). The name is a type parameter, so a decoded frame is a discriminated union on `type`. A nested hub view, such as a row or a message, is checked on the fields the page keys on or iterates and otherwise kept whole. Reconnect still resynchronises from a full `hello`; there is no event replay.
 
@@ -494,26 +499,54 @@ The connection state machine, its timings, the offline and signed-out screens, t
 
 ### 11.2 Tabs
 
+The registry has two layers: `StripKind` supplies pure drawing shared with `header.tsx`; `TabKind` adds the pane and its actions. Each kind's factory takes its own inputs. The common context contains only the shown kind and layout:
+
 ```ts
-interface TabKind {
-  tabs(context: PaneContext): readonly TabView[]; // one for Chat or Changes; many for artifacts, files, links
-  open(route: string, context: PaneContext): string | null; // opens the tab an address names and returns its key; reads its legacy forms
-  render(tab: TabView, context: PaneContext): View;
+interface PaneContext { readonly shown: string; readonly layout: 'wide' | 'narrow' }
+interface StripKind {
+  tabs(context: PaneContext): readonly TabView[];
+  more?(context: PaneContext): readonly MoreRow[];
+}
+interface TabPane {
+  draw(host: HTMLElement): void;
+  classes?(): readonly string[];
+  leave?(host: HTMLElement): void;
+  keep?(places: Record<string, ScrollPlace>, workItemId: number, host: HTMLElement): Record<string, ScrollPlace>;
+}
+interface TabKind extends StripKind {
+  readonly id: string;
+  shows(): boolean;
+  readonly pane: TabPane;
+  select?(): void;
+  standIn?(): void;
+  show?(tab: TabView): void;
+  close?(tab: TabView): void;
+  readonly legacy?: Readonly<Record<string, string>>;
+  open(route: Route): boolean;
+  route(): Pick<Route, 't' | 'with'>;
+  readonly everyLayout?: true;
+  readonly saved?: { reopen(t: string): boolean } | { readonly openOn: OpenOn };
+  opens?(openOn: OpenOn | null): boolean;
+  opensFolded?(): boolean;
+  fallback?(): TabKind;
 }
 interface TabView {
-  key: string;            // identity across routes; a file and its artifact share one
-  order: number;          // Chat, Changes, Files, History, links, artifacts, files, Console
-  fit: number;            // which tabs stay whole in a crowded strip
-  label: string;
-  icon: string;
-  tooltip: string;
-  unread: boolean;        // the one unread dot (R100)
-  route: string | null;   // its part of the address: a file and line, an artifact path, a link URL
-  close: (() => void) | null; // History, links, artifacts, files
+  readonly id: string;
+  readonly fit: number;
+  readonly selected: boolean;
+  readonly unread: boolean;
+  readonly closable: boolean;
+  readonly subject: string;
+  tab(): VNode;
+  row(): VNode;
 }
 ```
 
-The shell owns the strip, More, fitting, keyboard, neighbour choice on close, folding into Chat on a narrow layout, work item selection and browser history; it offers an address to each kind's `open` in turn. The artifact kind also lists its closed artifacts for More. Which kind is the conversation is fixed at bootstrap. The `Tab`, `SideTab` and `DocTab` unions, both render switches and the route's prefix dispatch go.
+Kinds supply `tab()` and `row()` because their strip and More markup differs; a common label, icon and tooltip cannot describe it. `subject` identifies what a kind's action acts on. Tabs follow registry order and each kind's own order. `more` adds rows such as closed artifacts.
+
+A kind owns its opening rules: `everyLayout` keeps one choice across layouts; `saved` restores a work item's tab through `reopen` or remembers the tab every work item opens on through `openOn`; `opens` and `opensFolded` choose its initial opening. `fallback` names a substitute pane when the kind has nothing to show, and `standIn` opens a column fallback without making it an operator choice. The pane owns drawing, host classes, leaving and saved scroll places.
+
+The shell owns the strip, More, fitting, keyboard, neighbour choice on close, folding into Chat on a narrow layout, work item selection and browser history; it offers a parsed route object to each kind's `open` in turn. Which kind is the conversation is fixed at bootstrap. The `Tab`, `SideTab` and `DocTab` unions, both render switches and the route's prefix dispatch go.
 
 ### 11.3 List and header
 
