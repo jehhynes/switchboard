@@ -1,13 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Ticket } from '@switchboard/core';
-import { linksIn } from '@switchboard/core/linkKinds';
+import { linkKinds, linksIn } from '@switchboard/core/linkKinds';
+import { githubIssue, githubPullRequest } from '@switchboard/github/links';
 import { describe, expect, it, vi } from 'vitest';
 import { parseZohoConfig } from '../src/config.js';
 import type { ZohoConfig } from '../src/config.js';
 import type { DeskGet, DeskResult } from '../src/desk.js';
 import { TEAMS_TTL_MS, ZohoSource } from '../src/source.js';
 import { stripHtml } from '../src/text.js';
+
+// GitHub's link kinds, registered as the hub's composition root registers them, so the hub's link finder knows GitHub's links.
+linkKinds.add('github-pull-request', githubPullRequest);
+linkKinds.add('github-issue', githubIssue);
 
 const fixture = (name: string): unknown => JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', `${name}.json`), 'utf8'));
 

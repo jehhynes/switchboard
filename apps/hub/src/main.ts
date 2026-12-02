@@ -2,6 +2,8 @@ import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { answers, hubBundlePath, hubLogPath, lockAddress, logLine, reportTools, reportUsage, switchboardHome, usageLine } from '@switchboard/core';
 import type { LogLevel } from '@switchboard/core';
+import { linkKinds } from '@switchboard/core/linkKinds';
+import { githubIssue, githubPullRequest } from '@switchboard/github/links';
 import { execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { ATTACH_TIMEOUT_MS, BUILT_IN_PROVIDERS, buildOf, installRelease, isBuildFolder, loadConfigFolder, reportReady, runConfig, startSuccessor, bundleHome, killProcessTree, connectHolder, currentHolderBuild, createHubApp, dropColourOverrides, logWriter, findHub, gitBashRoot, handledBody, holdSupervisorLock, HubSupervisor, isSnapshotWorker, pendingHandover, postToHub, readStopped, recordedHubPid, registerTitle, reportBody, runAttach, runHolder, runAutostart, runSnapshotWorker, serveHub, START_FLAGS, START_WAIT_MS, startDetached, stopHub, stopSupervisor, supervisorAddress, supervisorOffPath, ticketBody } from '@switchboard/hub';
@@ -804,6 +806,10 @@ process.on('unhandledRejection', (error) => {
 
 // Every hub.js command, the supervisor and `start` included, so nothing it starts inherits them (mechanics M149).
 dropColourOverrides(process.env);
+
+// The link kinds, in the order a URL is tried, for the hub and its snapshot worker.
+linkKinds.add('github-pull-request', githubPullRequest);
+linkKinds.add('github-issue', githubIssue);
 
 // The hub runs its own bundle again as its snapshot worker (architecture.md § Hub lifecycle).
 if (isSnapshotWorker()) {

@@ -1,5 +1,6 @@
 import type { CodeHost, Link, LogLevel, PullRequestStatus, WorkItem, WorkItemStatus } from '@switchboard/core';
-import { linkKinds } from '@switchboard/core/linkKinds';
+import { registry } from '@switchboard/core/registry';
+import type { LinkKind } from '@switchboard/core/linkKinds';
 import { githubGhPath, GithubCodeHost } from '@switchboard/github';
 import type { Gh } from '@switchboard/github';
 import { describe, expect, it, vi } from 'vitest';
@@ -10,8 +11,10 @@ import { PULL_REQUESTS_FOCUS_MS, PullRequestStatuses } from '../src/pullRequests
 import { busyWith } from './helpers.js';
 import { config, FakeSource, setup, T0 } from './runtimeFixtures.js';
 
-// A code host GitHub knows nothing of, with its merge requests registered as a link kind, so these tests use no GitHub code.
+// A code host GitHub knows nothing of, with its merge requests a link kind the service is given, so these tests use no GitHub code.
 const MERGE_REQUEST = /^https:\/\/code\.example\.com\/([a-z]+\/[a-z]+)\/merge\/(\d+)(?:\/|$)/i;
+
+const linkKinds = registry<LinkKind>();
 
 linkKinds.add('acme-merge-request', {
   match(url) {
@@ -48,7 +51,7 @@ function service(codeHosts: CodeHost[], links: Record<number, string[]>, statuse
     workItemsWithStatus: (status: WorkItemStatus) => Object.keys(links).map(Number).filter((id) => (statuses[id] ?? 'running') === status).map((id) => ({ ticketId: id }) as WorkItem),
     linksFor: (ticketId: number) => (links[ticketId] ?? []).map((target) => ({ target }) as Link),
   };
-  const statusesService = new PullRequestStatuses({ codeHosts, store: { work }, activity, changed: () => changes++, now: () => now, log: (line, level) => logs.push([line, level]) });
+  const statusesService = new PullRequestStatuses({ codeHosts, linkKinds, store: { work }, activity, changed: () => changes++, now: () => now, log: (line, level) => logs.push([line, level]) });
 
   return { service: statusesService, activity, logs, changes: () => changes, advance: (ms: number) => (now += ms) };
 }

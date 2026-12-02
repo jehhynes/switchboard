@@ -1,8 +1,8 @@
 // The inventory of implementation names (docs/testing.md), which `npm run verify` checks
 // against tools/names-inventory.json:
 //
-// - Imports: no source file imports an implementation package except files of a composition root (apps/hub today) and
-//   tests, which assemble their subject. The inventory lists today's other importers; the list can only shrink.
+// - Imports: no source file imports an implementation package except files of a composition root (apps/hub, the tsc build's
+//   snapshot worker script, and the page's and the extension's entry files that list link kinds) and tests, which assemble their subject. The inventory lists today's other importers; the list can only shrink.
 // - Known names: per workspace, the comparisons of shared code with an implementation's name or flag and the union types
 //   that name one. A workspace's count must not rise. Implementation packages and composition roots are not shared code.
 //
@@ -17,7 +17,9 @@ import { loadWorkspaces } from './check-plan.mjs';
 
 export const INVENTORY = 'tools/names-inventory.json';
 export const IMPLEMENTATIONS = ['@switchboard/claude', '@switchboard/codex', '@switchboard/github', '@switchboard/zoho'];
-export const COMPOSITION_ROOTS = ['apps/hub'];
+/** Composition roots: a workspace's dir, or one entry file of a workspace that is otherwise shared code. */
+export const COMPOSITION_ROOTS = ['apps/hub', 'packages/hub/src/snapshotWorkerMain.ts', 'packages/web/src/entry.ts', 'extensions/chrome/src/background.ts'];
+const isRoot = (path) => COMPOSITION_ROOTS.some((root) => path === root || path.startsWith(`${root}/`));
 const NAMES = new Set(['claude', 'codex', 'github', 'zoho', 'adhoc', 'schedule', 'app-server']);
 const FLAGS = new Set(['codeMode', 'withoutCodeMode', 'execution']);
 
@@ -132,16 +134,16 @@ export function takeInventory(root) {
   const constants = new Set(workspaces.flatMap((w) => w.files.flatMap(nameConstants)));
 
   for (const w of workspaces) {
-    const shared = !IMPLEMENTATIONS.includes(w.name) && !COMPOSITION_ROOTS.includes(w.dir);
+    const shared = !IMPLEMENTATIONS.includes(w.name) && !isRoot(w.dir);
     if (shared) [counts[w.dir], places[w.dir]] = [0, []];
 
     for (const file of w.files) {
       const path = file.fileName;
       const found = scan(file, constants);
-      const outside = COMPOSITION_ROOTS.includes(w.dir) ? [] : found.imports.filter((p) => p !== w.name);
+      const outside = isRoot(path) ? [] : found.imports.filter((p) => p !== w.name);
 
       if (outside.length > 0) imports[path] = outside.sort();
-      if (shared) {
+      if (shared && !isRoot(path)) {
         counts[w.dir] += found.places.length;
         places[w.dir].push(...found.places.map((p) => ({ path, ...p })));
       }

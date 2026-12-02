@@ -1,7 +1,12 @@
 import { linkKinds, webLink } from '@switchboard/core/linkKinds';
+import { githubIssue, githubPullRequest } from '@switchboard/github/links';
 import { describe, expect, it } from 'vitest';
 import { answerLink, linkOpener, linkRequest, MAX_LINK, openLink, placedKinds, tabKind } from '../src/tabs.js';
 import type { Tab, Tabs } from '../src/tabs.js';
+
+// GitHub's link kinds, registered as the extension's background script registers them.
+linkKinds.add('github-pull-request', githubPullRequest);
+linkKinds.add('github-issue', githubIssue);
 
 describe('placedKinds', () => {
   function memory() {

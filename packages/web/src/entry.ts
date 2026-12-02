@@ -1,4 +1,10 @@
+import { linkKinds } from '@switchboard/core/linkKinds';
+import { githubIssue, githubPullRequest } from '@switchboard/github/links';
 import { loadConsole, loadDiff, loadMermaid, startPage } from './main.js';
+
+// The link kinds link tabs and the Open link menu name links by, in the order a URL is tried.
+linkKinds.add('github-pull-request', githubPullRequest);
+linkKinds.add('github-issue', githubIssue);
 
 // The page started: the boot screen in index.html (src/boot.js) gives way to the page's own.
 (window as unknown as { switchboardStarted: boolean }).switchboardStarted = true;

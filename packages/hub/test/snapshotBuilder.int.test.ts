@@ -28,6 +28,9 @@ describe('SnapshotBuilder', () => {
     const store = storeWithItem(path);
     const built: Built[] = [];
     const logs: string[] = [];
+
+    store.addLink({ ticketId: 1, label: 'Fix', target: 'https://github.com/acme/app/pull/12', reportedAt: T0, mentioned: false });
+
     const builder = new SnapshotBuilder({
       inputs,
       inThread: () => {
@@ -47,6 +50,8 @@ describe('SnapshotBuilder', () => {
     // What the worker read, as the store holds it.
     expect(built[0]!.snapshot.workItems.map((item) => [item.id, item.ticket.title, item.status])).toEqual([[1, 'Built in a worker', 'running']]);
     expect(built[0]!.dock.groups.flatMap((group) => group.rows).map((row) => [row.key, row.title])).toEqual([['item:1', 'Built in a worker']]);
+    // The worker knows GitHub's link kinds, as the main thread does.
+    expect(built[0]!.dock.groups.flatMap((group) => group.rows).flatMap((row) => row.links.map((link) => [link.kind, link.badge]))).toEqual([['pr', '12']]);
     expect(logs).toEqual([]);
     await builder.close();
     store.close();

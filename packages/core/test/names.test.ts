@@ -49,15 +49,16 @@ describe('checkNames', () => {
     write('packages/web/src/a.ts', "import type { Gh } from '@switchboard/github';\nimport { claudeFile } from '@switchboard/claude';\nexport const isClaude = (provider: string) => provider === 'claude';\n");
 
     expect(checkNames(root)).toEqual([
-      'packages/core/src/c.ts imports @switchboard/claude; only a composition root (apps/hub) may import an implementation package',
-      'packages/web/src/a.ts imports @switchboard/github; only a composition root (apps/hub) may import an implementation package',
-      'packages/web/src/b.ts imports @switchboard/claude; only a composition root (apps/hub) may import an implementation package',
-      'packages/web/src/d.js imports @switchboard/zoho; only a composition root (apps/hub) may import an implementation package',
+      'packages/core/src/c.ts imports @switchboard/claude; only a composition root (apps/hub, packages/hub/src/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/background.ts) may import an implementation package',
+      'packages/web/src/a.ts imports @switchboard/github; only a composition root (apps/hub, packages/hub/src/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/background.ts) may import an implementation package',
+      'packages/web/src/b.ts imports @switchboard/claude; only a composition root (apps/hub, packages/hub/src/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/background.ts) may import an implementation package',
+      'packages/web/src/d.js imports @switchboard/zoho; only a composition root (apps/hub, packages/hub/src/snapshotWorkerMain.ts, packages/web/src/entry.ts, extensions/chrome/src/background.ts) may import an implementation package',
     ]);
   });
 
-  it('passes an import in the composition root, a test, a build or the package itself', () => {
+  it('passes an import in a composition root, a root entry file included, a test, a build or the package itself', () => {
     write('apps/hub/src/main.ts', "import { claudeFile } from '@switchboard/claude';\nexport const isClaude = (p: string) => p === 'claude';\n");
+    write('packages/web/src/entry.ts', "import { githubIssue } from '@switchboard/github/links';\nexport const isGithub = (p: string) => p === 'github';\n");
     write('packages/web/test/a.test.ts', "import { claudeFile } from '@switchboard/claude';\nexpect(p === 'codex');\n");
     write('packages/web/src/a.test.ts', "import { claudeFile } from '@switchboard/claude';\n");
     write('packages/claude/src/more.ts', "import { claudeFile } from '@switchboard/claude';\nexport const c = (p: string) => p === 'codex';\n");

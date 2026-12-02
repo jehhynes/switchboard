@@ -1,3 +1,5 @@
+import { linkKinds } from '@switchboard/core/linkKinds';
+import { githubIssue, githubPullRequest } from '@switchboard/github/links';
 import { downloadedIcon, shortcutIconFile, shortcutRequest } from './shortcut.js';
 import { REMOTE_FILE, readLocalPage, readRoutes, readSnoozed } from './hub.js';
 import { readCards } from './pills.js';
@@ -7,6 +9,10 @@ import type { Tabs } from './tabs.js';
 import { IframeLauncher } from './iframeLaunch.js';
 import { IframeRules, iframeEnabled } from './iframe.js';
 import type { IframeLease } from './iframe.js';
+
+// The link kinds the tab group tells pages apart by, in the order a URL is tried.
+linkKinds.add('github-pull-request', githubPullRequest);
+linkKinds.add('github-issue', githubIssue);
 
 // The hub on this computer, or the one whose web page gave this copy (architecture.md § Browser extension).
 const routes = readRoutes((url) => fetch(url), chrome.runtime.getURL(REMOTE_FILE));

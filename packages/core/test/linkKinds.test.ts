@@ -1,64 +1,59 @@
 import { describe, expect, it } from 'vitest';
-import { knownLinkView, linksIn, linkView } from '../src/linkKinds.js';
-import type { LinkContext } from '../src/linkKinds.js';
+import { isPullRequest, knownLinkView, linkKey, linkKinds, linksIn, linkView, webLink } from '../src/linkKinds.js';
+import type { LinkContext, LinkKind } from '../src/linkKinds.js';
+import { registry } from '../src/registry.js';
 
-describe('linksIn', () => {
-  it('returns each distinct issue and pull request in order of first appearance, across texts', () => {
-    expect(
-      linksIn([
-        'See https://github.com/acme/widgets/pull/7/files and https://github.com/Acme/Widgets/issues/12#issuecomment-3.',
-        '<a href="https://github.com/acme/widgets/issues/12">https://github.com/acme/widgets/pull/7</a> https://github.com/other/repo.js/issues/12',
-      ]),
-    ).toEqual([
-      { label: 'Pull request #7', target: 'https://github.com/acme/widgets/pull/7', mentioned: true },
-      { label: 'Issue #12', target: 'https://github.com/acme/widgets/issues/12', mentioned: true },
-      { label: 'Issue #12', target: 'https://github.com/other/repo.js/issues/12', mentioned: true },
-    ]);
-  });
+const context: LinkContext = { label: 'Reported', repoKey: (repo, number) => ({ key: `${repo}#${number}`, home: false }) };
+const GITHUB_LINKS = ['https://github.com/acme/app/pull/7', 'https://github.com/acme/app/issues/12'];
 
-  it('ignores other URLs and malformed numbers', () => {
-    expect(
-      linksIn([
-        'https://www.example.com/issues/1 http://github.com/o/r/issues/2 https://github.com/o/r/blob/master/issues/3 https://github.com/orgs/o/projects/4',
-        'https://github.com/o/r/issues/new https://github.com/o/r/pull/5abc https://gist.github.com/o/r/issues/6 https://github.com/o/r/issues/',
-      ]),
-    ).toEqual([]);
-    expect(linksIn([])).toEqual([]);
-  });
-});
+// A code host GitHub knows nothing of: its merge requests, cut to the number.
+const MERGE_REQUEST = /^https:\/\/code\.example\.com\/(acme\/[a-z]+)\/merge\/(\d+)/;
+const mergeRequest: LinkKind = {
+  match(url) {
+    const match = MERGE_REQUEST.exec(url);
 
-describe('linksIn, beyond the GitHub patterns', () => {
-  it('finds a link that starts inside another URL, and cuts a URL at a quote or angle bracket', () => {
-    expect(linksIn(['https://example.com/?u=https://github.com/acme/app/issues/3 x', "<a href='https://github.com/acme/app/pull/4'>"])).toEqual([
-      { label: 'Issue #3', target: 'https://github.com/acme/app/issues/3', mentioned: true },
-      { label: 'Pull request #4', target: 'https://github.com/acme/app/pull/4', mentioned: true },
-    ]);
-  });
+    return match === null ? null : { key: `https://code.example.com/${match[1]!}/merge/${match[2]!}`, name: `Merge request ${match[2]!}` };
+  },
+  view: (url) => ({ ...webLink.view(url, { ...context, label: url }), kind: 'pr' }),
+};
 
-  it('finds the links in a long text of URL starts with no break between them', () => {
-    const text = `${'https://'.repeat(50_000)}github.com/acme/app/issues/9`;
+describe('link kinds with no kind registered', () => {
+  it('registers no GitHub kind and finds no GitHub link', () => {
+    expect(linkKinds.all()).toEqual([]);
+    expect(linksIn([GITHUB_LINKS.join(' ')])).toEqual([]);
 
-    expect(linksIn([text])).toEqual([{ label: 'Issue #9', target: 'https://github.com/acme/app/issues/9', mentioned: true }]);
-  });
-});
-
-describe('linkView', () => {
-  const homes: Record<string, string> = { 'acme/app': 'gh' };
-  const context: LinkContext = { label: 'Reported', repoKey: (repo, number) => (homes[repo] === undefined ? { key: `${repo}#${number}`, home: false } : { key: `${homes[repo]} ${number}`, home: true }) };
-
-  it('shows a pull request by its number, whatever follows it', () => {
-    expect(linkView('https://github.com/acme/app/pull/63/files', context)).toEqual({ kind: 'pr', rowLabel: 'PR #63', badge: '63', glyph: '\u{ea64}', tabLabel: '#63', color: { dark: '#a371f7', light: '#8250df' } });
-  });
-
-  it("names an issue by the row's repository key, its badge the number in a home repository and the key elsewhere", () => {
-    expect(linkView('https://github.com/Acme/App/issues/12#issuecomment-3', context)).toEqual({ kind: 'issue', rowLabel: 'gh 12', badge: '12', glyph: '\u{ea84}', tabLabel: '#12', color: { dark: '#f0f6fc', light: '#1f2328' } });
-    expect(linkView('https://github.com/acme/tools/issues/7', context)).toEqual({ kind: 'issue', rowLabel: 'acme/tools#7', badge: 'acme/tools#7', glyph: '\u{ea84}', tabLabel: '#7', color: { dark: '#f0f6fc', light: '#1f2328' } });
-  });
-
-  it('shows any other URL by its label, and knows no kind for it', () => {
-    for (const url of ['https://example.com/a', 'http://github.com/acme/app/pull/1', 'https://github.com/acme/app/issues/new', 'https://github.com/acme/app/pull/5abc', 'https://gist.github.com/acme/app/issues/6']) {
-      expect(linkView(url, context)).toEqual({ kind: 'url', rowLabel: 'Reported', badge: 'Reported', glyph: '\u{eb15}', tabLabel: 'Reported', color: null });
+    for (const url of GITHUB_LINKS) {
       expect(knownLinkView(url, context)).toBeNull();
+      expect(linkView(url, context)).toEqual({ kind: 'url', rowLabel: 'Reported', badge: 'Reported', glyph: '\u{eb15}', tabLabel: 'Reported', color: null });
+      expect(isPullRequest(url)).toBe(false);
+      expect(linkKey(`${url}/files`)).toBe(`${url}/files`);
     }
+  });
+});
+
+describe('link kinds passed in', () => {
+  const kinds = registry<LinkKind>();
+  kinds.add('acme-merge-request', mergeRequest);
+
+  it("names a pull request and its canonical key by the kinds given, leaving the root's registry alone", () => {
+    expect(isPullRequest('https://code.example.com/acme/app/merge/5/files', kinds)).toBe(true);
+    expect(linkKey('https://code.example.com/acme/app/merge/5/files', kinds)).toBe('https://code.example.com/acme/app/merge/5');
+    expect(isPullRequest('https://example.com/acme/app/merge/5', kinds)).toBe(false);
+    expect(linkKey('https://example.com/a', kinds)).toBe('https://example.com/a');
+    expect(isPullRequest('https://code.example.com/acme/app/merge/5')).toBe(false);
+  });
+});
+
+// The registry has no remove, so this runs last.
+describe('link kinds a root registers', () => {
+  it('finds links of the registered kinds in text, each once by canonical key, and draws them by their kind', () => {
+    linkKinds.add('acme-merge-request', mergeRequest);
+
+    expect(linksIn(['See https://code.example.com/acme/app/merge/5/files and https://github.com/acme/app/pull/7', '<https://code.example.com/acme/app/merge/5>'])).toEqual([
+      { label: 'Merge request 5', target: 'https://code.example.com/acme/app/merge/5', mentioned: true },
+    ]);
+    expect(knownLinkView('https://code.example.com/acme/app/merge/5', context)?.kind).toBe('pr');
+    expect(isPullRequest('https://code.example.com/acme/app/merge/5')).toBe(true);
+    expect(() => linkKinds.add('acme-merge-request', mergeRequest)).toThrow('acme-merge-request is already registered.');
   });
 });
