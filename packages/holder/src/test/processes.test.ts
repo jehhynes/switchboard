@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MemorySampler, killTree, procTable, treeOf, windowsTable } from '../processes.js';
 import type { ProcessRow, RunFile } from '../processes.js';
-import { until } from './fakes.js';
+import { until } from './hostFixtures.js';
 
 const temps: string[] = [];
 
