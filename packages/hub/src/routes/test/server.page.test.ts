@@ -22,6 +22,9 @@ import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } fro
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
 import type { ChangesList } from '@switchboard/protocol';
 import type { Route } from '@switchboard/core';
+import { BOARD_TICKETS, IFRAME, SNOOZE, SNOOZED, UNSNOOZE } from '@switchboard/core';
+import { handleExtensionRoute } from '../extension.js';
+import { declared } from './declared.js';
 import { artifactFile, PAIR_SCRIPT, PageAccess, pageCookie, PAGE_SESSION_MS } from '../../access/page.js';
 import { LOCAL_FILES_PAIRED_ONLY, localRoots, openLocalFile } from '../../files/localFiles.js';
 import { item, session } from '../../test/viewFixtures.js';
@@ -63,6 +66,20 @@ function send(port: number, method: string, path: string, headers: Record<string
     outbound.on('error', reject);
     outbound.end(body === undefined ? undefined : JSON.stringify(body));
   });
+}
+
+/** The 200 body of an extension route's read on the page listener, held to the route's declaration. */
+async function read(port: number, route: Route<unknown, unknown>, headers: Record<string, string>): Promise<unknown> {
+  const reply = await send(port, 'GET', route.path, headers);
+
+  return declared(route, { status: reply.status, body: JSON.parse(reply.body) }).body;
+}
+
+/** The 200 body of an extension route's post on the page listener, held to the route's declaration. */
+async function posted(port: number, route: Route<unknown, unknown>, headers: Record<string, string>, body: unknown): Promise<unknown> {
+  const reply = await send(port, 'POST', route.path, headers, body);
+
+  return declared(route, { status: reply.status, body: JSON.parse(reply.body) }).body;
 }
 
 /** A POST of raw bytes, answering its status and body; `length` replaces the Content-Length header, and null sends the body chunked. */
@@ -144,16 +161,6 @@ describe('the web page routes', () => {
       hubLog,
       browser: {
         iframeEnabled: () => iframe.enabled,
-        snoozed: () => ['https://github.com/o/r/issues/1'],
-        boardTickets: () => [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:new-dev', group: 'progress', snoozed: false, workItemId: 7 }],
-        snooze: (url, until) => {
-          browserPosts.push({ snooze: url, until });
-          return url.endsWith('/2') ? { refused: null } : null;
-        },
-        unsnooze: (url) => {
-          browserPosts.push({ unsnooze: url });
-          return url.endsWith('/2') ? { refused: null } : null;
-        },
         download: (origin) => zip([{ name: 'switchboard-extension/remote.json', body: Buffer.from(JSON.stringify({ origin })) }]),
       },
       asset: (name) => (name === 'diff/b1/diff.js' ? { mime: 'text/javascript; charset=utf-8', body: 'plain', immutable: true, gzip: gzipSync('plain') } : name === 'index.html' ? { mime: 'text/html; charset=utf-8', body: '<html>page {{build}}</html>' } : ['manifest.webmanifest', 'sw.js', 'switchboard-small.svg', 'page.js'].includes(name) ? { mime: 'text/plain', body: name } : null),
@@ -209,6 +216,19 @@ describe('the web page routes', () => {
       build: 'b7',
       ...(heartbeatMs === undefined ? {} : { heartbeatMs }),
       windowClosed: (key) => closed.push(key),
+      extensionRoutes: [
+        handleExtensionRoute(SNOOZED, async () => ({ status: 200, body: { urls: ['https://github.com/o/r/issues/1'] } })),
+        handleExtensionRoute(BOARD_TICKETS, async () => ({ status: 200, body: { cards: [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:new-dev', group: 'progress' as const, snoozed: false, workItemId: 7 }] } })),
+        handleExtensionRoute(SNOOZE, async ({ url, until }) => {
+          browserPosts.push({ snooze: url, until });
+          return url.endsWith('/2') ? { status: 200, body: { done: true } as const } : { status: 404, body: { error: `Switchboard has no ticket for ${url}.` } };
+        }),
+        handleExtensionRoute(UNSNOOZE, async ({ url }) => {
+          browserPosts.push({ unsnooze: url });
+          return url.endsWith('/2') ? { status: 200, body: { done: true } as const } : { status: 404, body: { error: `Switchboard has no ticket for ${url}.` } };
+        }),
+        handleExtensionRoute(IFRAME, async (_input, { loopback }) => ({ status: 200, body: loopback ? { enabled: iframe.enabled, origins: [] } : { enabled: iframe.enabled } })),
+      ],
       conversation: (key, write) => {
         write(`event: hello\ndata: {"key":"${key}"}\n\n`);
         return { close: () => {} };
@@ -847,8 +867,10 @@ describe('the web page routes', () => {
     expect((await send(server.port, 'GET', '/v1/browser/cards', ts)).status).toBe(401);
     expect((await send(server.port, 'GET', '/v1/browser/cards', { Cookie: phone })).status).toBe(401);
     expect((await send(server.port, 'GET', '/v1/browser/cards', { ...ts, Cookie: phone, 'Tailscale-User-Login': 'mallory@example.com' })).status).toBe(403);
-    expect(JSON.parse((await send(server.port, 'GET', '/v1/browser/cards', { ...ts, Cookie: phone })).body)).toEqual({ cards: [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:new-dev', group: 'progress', snoozed: false, workItemId: 7 }] });
-    expect(JSON.parse((await send(server.port, 'GET', '/v1/browser/snoozed', { ...ts, Cookie: phone })).body)).toEqual({ urls: ['https://github.com/o/r/issues/1'] });
+    expect(await read(server.port, BOARD_TICKETS, { ...ts, Cookie: phone })).toEqual({ cards: [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:new-dev', group: 'progress', snoozed: false, workItemId: 7 }] });
+    expect((await send(server.port, 'GET', '/v1/browser/snoozed', ts)).status).toBe(401);
+    expect((await send(server.port, 'GET', '/v1/browser/snoozed', { ...ts, Cookie: phone, 'Tailscale-User-Login': 'mallory@example.com' })).status).toBe(403);
+    expect(await read(server.port, SNOOZED, { ...ts, Cookie: phone })).toEqual({ urls: ['https://github.com/o/r/issues/1'] });
     expect((await send(server.port, 'GET', '/v1/browser/other', { ...ts, Cookie: phone })).status).toBe(404);
 
     // A post comes from an extension with JSON, never from a web page, the page's own origin included.
@@ -857,17 +879,53 @@ describe('the web page routes', () => {
     expect((await send(server.port, 'POST', '/v1/browser/snooze', { ...extension, Origin: 'https://pc.tail.ts.net' }, { url: 'https://github.com/o/r/issues/2', until: null })).status).toBe(403);
     expect((await send(server.port, 'POST', '/v1/browser/snooze', { ...extension, 'Content-Type': 'text/plain' }, { url: 'https://github.com/o/r/issues/2', until: null })).status).toBe(415);
     expect((await send(server.port, 'POST', '/v1/browser/snooze', { ...extension, Cookie: localCookie }, { url: 'https://github.com/o/r/issues/2', until: null })).status).toBe(401);
+    expect((await send(server.port, 'POST', '/v1/browser/cards', extension, {})).status).toBe(404);
+    expect((await send(server.port, 'GET', '/v1/browser/snooze', { ...ts, Cookie: phone })).status).toBe(404);
+    expect(JSON.parse((await send(server.port, 'POST', '/v1/browser/snooze', extension, { url: 'https://github.com/o/r/issues/2', until: 'soon' })).body)).toEqual({ error: 'Expected {url, until}, where until is epoch milliseconds or null.' });
     expect(browserPosts).toEqual([]);
-    expect(JSON.parse((await send(server.port, 'POST', '/v1/browser/snooze', extension, { url: 'https://github.com/o/r/issues/2', until: 5 })).body)).toEqual({ done: true });
+    expect((await send(server.port, 'POST', '/v1/browser/unsnooze', { ...extension, Origin: 'https://pc.tail.ts.net' }, { url: 'https://github.com/o/r/issues/2' })).status).toBe(403);
+    expect((await send(server.port, 'POST', '/v1/browser/unsnooze', { ...extension, Cookie: localCookie }, { url: 'https://github.com/o/r/issues/2' })).status).toBe(401);
+    expect(JSON.parse((await send(server.port, 'POST', '/v1/browser/unsnooze', extension, { url: 7 })).body)).toEqual({ error: 'Expected {url}.' });
+    expect(browserPosts).toEqual([]);
+    expect(await posted(server.port, SNOOZE, extension, { url: 'https://github.com/o/r/issues/2', until: 5 })).toEqual({ done: true });
+    expect(await posted(server.port, UNSNOOZE, extension, { url: 'https://github.com/o/r/issues/2' })).toEqual({ done: true });
     expect((await send(server.port, 'POST', '/v1/browser/unsnooze', { ...extension, Origin: 'moz-extension://5f1e' }, { url: 'https://github.com/o/r/issues/9' })).status).toBe(404);
-    expect(browserPosts).toEqual([{ snooze: 'https://github.com/o/r/issues/2', until: 5 }, { unsnooze: 'https://github.com/o/r/issues/9' }]);
+    expect(browserPosts).toEqual([{ snooze: 'https://github.com/o/r/issues/2', until: 5 }, { unsnooze: 'https://github.com/o/r/issues/2' }, { unsnooze: 'https://github.com/o/r/issues/9' }]);
+
+    // A device that remote access stops allowing while its post's body is read is refused before the handler runs.
+    for (const [path, body] of [['/v1/browser/snooze', { url: 'https://github.com/o/r/issues/2', until: null }], ['/v1/browser/unsnooze', { url: 'https://github.com/o/r/issues/2' }]] as const) {
+      const text = JSON.stringify(body);
+      const reply = new Promise<{ status: number; body: string }>((resolve, reject) => {
+        const outbound = request({ host: '127.0.0.1', port: server.port, method: 'POST', path, headers: { ...extension, 'Content-Length': String(text.length) } }, (response) => {
+          let answer = '';
+
+          response.setEncoding('utf8');
+          response.on('data', (chunk: string) => (answer += chunk));
+          response.on('end', () => resolve({ status: response.statusCode ?? 0, body: answer }));
+        });
+
+        outbound.on('error', reject);
+        outbound.write(text.slice(0, 5));
+        // The hub has checked the request's headers once it holds the first bytes of its body.
+        setTimeout(() => {
+          remoteAccess = { hosts: [], logins: [] };
+          outbound.end(text.slice(5));
+        }, 100);
+      });
+      const refused = await reply;
+
+      expect([refused.status, JSON.parse(refused.body)]).toEqual([403, { error: 'Remote access no longer allows this device.' }]);
+      remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
+    }
+
+    expect(browserPosts).toHaveLength(3);
 
     // Once remote access no longer allows the device, nothing is served to it.
     remoteAccess = { hosts: [], logins: [] };
     expect((await send(server.port, 'GET', '/v1/browser/iframe', { ...ts, Cookie: phone })).status).toBe(403);
     expect((await send(server.port, 'GET', '/v1/browser/cards', { ...ts, Cookie: phone })).status).toBe(403);
     expect((await send(server.port, 'POST', '/v1/browser/snooze', extension, { url: 'https://github.com/o/r/issues/2', until: null })).status).toBe(403);
-    expect(browserPosts).toHaveLength(2);
+    expect(browserPosts).toHaveLength(3);
   });
 
   it('ends a paired device\'s open page when remote access no longer allows its host or login, and keeps the others', async () => {

@@ -1,7 +1,8 @@
 import { frameUrl } from './iframeUrl.js';
-import { BROWSER_PORT } from '../hub.js';
+import { loopbackUrl, parsedAnswer } from '../hub.js';
 import type { HostAccess, HostRefusal } from './iframeHostAccess.js';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/hubRecord';
+import { IFRAME } from '@switchboard/core/extensionRoutes';
 export const IFRAME_HOST_PATH = '/iframeHost.html';
 export const IFRAME_EXTENSION_ORIGIN = `chrome-extension://${BROWSER_EXTENSION_ID}`;
 
@@ -60,16 +61,16 @@ async function probe(fetchUrl: (url: string) => Promise<Response>, origin: strin
     try { return { body: await response.json() }; } catch { return 'refused'; }
   };
   if (remote === null) {
-    const response = await read(`http://127.0.0.1:${BROWSER_PORT}/iframe`);
+    const response = await read(loopbackUrl(IFRAME));
     if (typeof response === 'string' || 'refused' in response) return response;
-    const state = response.body as { enabled?: unknown; origins?: unknown } | null;
-    if (state === null || !Array.isArray(state.origins) || !state.origins.includes(origin)) return 'refused';
-    if (state.enabled !== true) return state.enabled === false ? { refused: DISABLED } : 'refused';
+    const state = parsedAnswer(IFRAME, response.body);
+    if (state?.origins?.includes(origin) !== true) return 'refused';
+    if (!state.enabled) return { refused: DISABLED };
   }
-  const response = await read(`${origin}/v1/browser/iframe`);
+  const response = await read(`${origin}${IFRAME.path}`);
   if (typeof response === 'string' || 'refused' in response) return response;
-  const enabled = (response.body as { enabled?: unknown } | null)?.enabled;
-  return enabled === true ? 'enabled' : enabled === false ? { refused: DISABLED } : 'refused';
+  const state = parsedAnswer(IFRAME, response.body);
+  return state === null ? 'refused' : state.enabled ? 'enabled' : { refused: DISABLED };
 }
 
 export async function iframeAccess(fetchUrl: (url: string) => Promise<Response>, origin: string, remote: string | null): Promise<HostAccess> {
@@ -124,7 +125,7 @@ export interface IframeRulesDeps {
 }
 export const IFRAME_LEASE_MS = 90_000;
 /** The deadline for a hub check of the setting and sign-in. */
-export const HUB_CHECK_MS = 5_000;
+export const HUB_CHECK_MS = IFRAME.timeoutMs;
 
 export function iframeRule(tabId: number, host: string, id: number): IframeRule {
   const hostname = new URL(`http://${host}`).hostname;

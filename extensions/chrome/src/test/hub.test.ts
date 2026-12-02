@@ -14,13 +14,21 @@ describe('readSnoozed', () => {
     expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('http://127.0.0.1:47615/snoozed');
   });
 
-  it('returns null for a failed request, an error status or another body', async () => {
+  it('returns null for a failed request, an error status or another body, warning of a body its declaration refuses', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
     expect(await readSnoozed(async () => Promise.reject(new TypeError('Failed to fetch')))).toBeNull();
     expect(await readSnoozed(reply(404, '{"urls":[]}'))).toBeNull();
     expect(await readSnoozed(reply(200, 'not json'))).toBeNull();
     expect(await readSnoozed(reply(200, 'null'))).toBeNull();
     expect(await readSnoozed(reply(200, '{"urls":[1]}'))).toBeNull();
     expect(await readSnoozed(reply(200, '{}'))).toBeNull();
+    expect(warn.mock.calls).toEqual([
+      ['Switchboard: /v1/browser/snoozed answered in another form: Expected an object.'],
+      ['Switchboard: /v1/browser/snoozed answered in another form: urls: [0] Expected text.'],
+      ['Switchboard: /v1/browser/snoozed answered in another form: urls: Expected a list.'],
+    ]);
+    warn.mockRestore();
   });
 
 
@@ -69,8 +77,10 @@ describe('readLocalPage (PRD R69)', () => {
   it('returns null without a hub, for an error status, and for an origin that is not loopback http', async () => {
     expect(await readLocalPage(async () => Promise.reject(new TypeError('Failed to fetch')))).toBeNull();
     expect(await readLocalPage(reply(503, '{"origins":["http://127.0.0.1:47616"]}'))).toBeNull();
-    expect(await readLocalPage(reply(200, '{"origins":[]}'))).toBeNull();
-    expect(await readLocalPage(reply(200, '{"origins":["https://evil.example"]}'))).toBeNull();
+    expect(await readLocalPage(reply(200, '{"enabled":true,"origins":[]}'))).toBeNull();
+    expect(await readLocalPage(reply(200, '{"enabled":true,"origins":["https://evil.example"]}'))).toBeNull();
+    // A page listener's answer names no origins.
+    expect(await readLocalPage(reply(200, '{"enabled":true}'))).toBeNull();
     expect(await readLocalPage(reply(200, 'not json'))).toBeNull();
   });
 });

@@ -33,7 +33,9 @@ describe('readBoardTickets', () => {
     expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('http://127.0.0.1:47615/cards');
   });
 
-  it('returns null for a failed request, an older hub\'s 404 or another body', async () => {
+  it('returns null for a failed request, an older hub\'s 404 or another body, warning of a body its declaration refuses', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
     expect(await readBoardTickets(async () => Promise.reject(new TypeError('Failed to fetch')))).toBeNull();
     expect(await readBoardTickets(reply(404, '{"error":"not found"}'))).toBeNull();
     expect(await readBoardTickets(reply(200, 'not json'))).toBeNull();
@@ -49,6 +51,11 @@ describe('readBoardTickets', () => {
     expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, stripe: 'agent' }] })))).toBeNull();
     expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, workItemId: '7' }] })))).toBeNull();
     expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, workItemId: 1.5 }] })))).toBeNull();
+    expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, links: 'https://github.com/o/r/pull/3' }] })))).toBeNull();
+    // Every 200 body but the one that is not JSON.
+    expect(warn).toHaveBeenCalledTimes(13);
+    expect(warn).toHaveBeenLastCalledWith('Switchboard: /v1/browser/cards answered in another form: cards: [0] links: Expected a list.');
+    warn.mockRestore();
   });
 
   it("reads a work item's ID, null for a pool ticket (PRD R121), through the page's origin on another device", async () => {

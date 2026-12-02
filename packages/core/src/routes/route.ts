@@ -2,11 +2,16 @@
 import type { Schema } from './schema.js';
 
 /**
- * Who may call a route. Every declared route is the page's: it takes the page's cookie and a page key held by an open page stream of the same
- * sign-in and from the same place, and a `POST` an `Origin` equal to the page's own. `localOnly` refuses a paired device.
+ * Who may call a route. A page route takes the page's cookie and a page key held by an open page stream of the same sign-in and from the same
+ * place, and a `POST` an `Origin` equal to the page's own. `localOnly` refuses a paired device.
  */
 export interface Access {
   localOnly: boolean;
+  /**
+   * The browser extension's route instead (extensionRoutes.ts), which takes no page key: served on the loopback browser endpoint to a loopback
+   * Host, and on the page's origin with the page's cookie; a `POST` needs an extension's `Origin` and a JSON body on both.
+   */
+  extension?: true;
 }
 
 /** How long the page waits for an answer (architecture.md § Web page, Requests in time): a read, a command, and opening a work item. */

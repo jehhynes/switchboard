@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSyn
 import { join, resolve } from 'node:path';
 import type { Exec } from '@switchboard/claude';
 import { RetiredExecRunner } from '@switchboard/codex';
-import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, Store } from '@switchboard/core';
+import { IFRAME, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, SNOOZE, SNOOZED, Store, UNSNOOZE } from '@switchboard/core';
+import type { ExtensionRoute } from '@switchboard/core';
 import type { SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHubApp, parseAction, parseReport } from '../app.js';
@@ -16,6 +17,7 @@ import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../sessions/report.js';
 import { openStream, tempHome, until } from './helpers.js';
 import type { HubApp } from '../lifecycle/serve.js';
+import type { Reply } from '../routes/server.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
 import { SEND } from '@switchboard/protocol/sessionRoutes';
@@ -28,6 +30,18 @@ vi.mock('../alerts/systemAlerts.js', () => ({ systemNotifier: () => ({ notify: (
 beforeEach(() => {
   systemAlerts.length = 0;
 });
+
+
+/** The app's answer to an extension route, from the loopback endpoint unless `loopback` is false, held to the route's declaration. */
+function extension(app: HubApp, route: ExtensionRoute<unknown, unknown>, body: unknown = {}, loopback = true): Promise<Reply> {
+  const handler = app.extensionRoutes?.find((one) => one.route === route);
+
+  if (handler === undefined) {
+    throw new Error(`The app does not serve ${route.path}.`);
+  }
+
+  return handler.answer(body, { loopback }).then((reply) => declared(route, reply));
+}
 
 describe('createHubApp', () => {
   describe('plugin reloads', () => {
@@ -173,7 +187,7 @@ describe('createHubApp', () => {
     const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, now: () => 1000 } });
     closers.push(() => app.close());
 
-    expect(app.snoozedUrls()).toEqual(['https://github.com/o/r/issues/1', 'https://github.com/o/r/issues/2']);
+    expect(await extension(app, SNOOZED)).toEqual({ status: 200, body: { urls: ['https://github.com/o/r/issues/1', 'https://github.com/o/r/issues/2'] } });
   });
 
   it('snoozes and unsnoozes an assigned or pool ticket by URL, ignoring case, and finds no ticket out of scope (PRD R66)', async () => {
@@ -190,15 +204,31 @@ describe('createHubApp', () => {
     const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, now: () => 1000 } });
     closers.push(() => app.close());
 
-    expect(app.snoozeUrl('https://github.com/o/r/issues/1', 5000)).toEqual({ refused: null });
-    expect(app.snoozeUrl('https://github.com/O/r/issues/2', null)).toEqual({ refused: null });
-    expect(app.snoozeUrl('https://github.com/O/r/issues/3', null)).toBeNull();
-    expect(app.snoozeUrl('https://github.com/O/r/issues/1', 1000)).toEqual({ refused: 'The snooze time has passed.' });
-    expect(app.snoozedUrls()).toEqual(['https://github.com/O/r/issues/1', 'https://github.com/O/r/issues/2']);
+    const done = { status: 200, body: { done: true } };
 
-    expect(app.unsnoozeUrl('https://github.com/o/r/issues/1')).toEqual({ refused: null });
-    expect(app.unsnoozeUrl('https://github.com/O/r/issues/3')).toBeNull();
-    expect(app.snoozedUrls()).toEqual(['https://github.com/O/r/issues/2']);
+    expect(await extension(app, SNOOZE, { url: 'https://github.com/o/r/issues/1', until: 5000 })).toEqual(done);
+    expect(await extension(app, SNOOZE, { url: 'https://github.com/O/r/issues/2', until: null }, false)).toEqual(done);
+    expect(await extension(app, SNOOZE, { url: 'https://github.com/O/r/issues/3', until: null })).toEqual({ status: 404, body: { error: 'Switchboard has no ticket for https://github.com/O/r/issues/3.' } });
+    expect(await extension(app, SNOOZE, { url: 'https://github.com/O/r/issues/1', until: 1000 })).toEqual({ status: 409, body: { error: 'The snooze time has passed.' } });
+    expect(await extension(app, SNOOZE, { url: 'https://github.com/O/r/issues/1' })).toEqual({ status: 400, body: { error: 'Expected {url, until}, where until is epoch milliseconds or null.' } });
+    expect(await extension(app, SNOOZED)).toEqual({ status: 200, body: { urls: ['https://github.com/O/r/issues/1', 'https://github.com/O/r/issues/2'] } });
+
+    expect(await extension(app, UNSNOOZE, { url: 'https://github.com/o/r/issues/1' })).toEqual(done);
+    expect(await extension(app, UNSNOOZE, { url: 'https://github.com/O/r/issues/3' })).toEqual({ status: 404, body: { error: 'Switchboard has no ticket for https://github.com/O/r/issues/3.' } });
+    expect(await extension(app, UNSNOOZE, { url: '' })).toEqual({ status: 400, body: { error: 'Expected {url}.' } });
+    expect(await extension(app, SNOOZED)).toEqual({ status: 200, body: { urls: ['https://github.com/O/r/issues/2'] } });
+  });
+
+  it("answers the iframe check with web.iframeBrowser, naming the page's origins only on the loopback endpoint (PRD R125)", async () => {
+    writeSettings({ sessions: { installHooks: false }, web: { iframeBrowser: true, port: 4321 } });
+    const app = await start();
+
+    expect(await extension(app, IFRAME)).toEqual({ status: 200, body: { enabled: true, origins: ['http://127.0.0.1:4321', 'http://localhost:4321'] } });
+    expect(await extension(app, IFRAME, {}, false)).toEqual({ status: 200, body: { enabled: true } });
+    app.attachPageUrl!(async () => 'http://127.0.0.1:5555/page/');
+    expect(await extension(app, IFRAME)).toEqual({ status: 200, body: { enabled: true, origins: ['http://127.0.0.1:5555', 'http://localhost:5555'] } });
+    app.attachPageUrl!(() => Promise.reject(new Error('not served')));
+    expect(await extension(app, IFRAME)).toEqual({ status: 503, body: { error: "The web page's address is unknown: Error: not served", enabled: false, origins: [] } });
   });
 
   it("tells every page's Settings to read again when settings.json changes", async () => {

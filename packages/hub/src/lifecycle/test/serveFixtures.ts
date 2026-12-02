@@ -44,10 +44,6 @@ afterEach(async () => {
 export function pageApp(overrides: Partial<HubApp> = {}): HubApp {
   return {
     post: {},
-    snoozedUrls: () => [],
-    boardTickets: () => [],
-    snoozeUrl: () => null,
-    unsnoozeUrl: () => null,
     busy: () => false,
     page: { access: new PageAccess(Store.open(':memory:')), asset: () => null, opened: () => 'key-1', isPage: (key) => key === 'key-1', list: () => [], files: async () => null, artifact: () => null },
     conversation: (_key, write) => {

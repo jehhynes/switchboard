@@ -1,8 +1,8 @@
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
-import type { BoardTicket } from '@switchboard/core';
-import { handleSnooze, handleUnsnooze } from './browserSnooze.js';
-import type { SnoozeByUrl, UnsnoozeByUrl } from './browserSnooze.js';
+import { loopbackPath } from '@switchboard/core';
+import { answerExtension } from './extension.js';
+import type { ExtensionRouteHandler } from './extension.js';
 
 export interface BrowserServer {
   port: number;
@@ -10,37 +10,32 @@ export interface BrowserServer {
 }
 
 /**
- * Loopback endpoint for the Chrome extension: `GET /snoozed` lists the URLs of snoozed tickets (PRD R56),
- * `GET /cards` each ticket's playbook and group (PRD R67), `POST /snooze` snoozes one and `POST /unsnooze` ends its snooze (PRD R66). A browser extension
- * cannot read `hub.json`, so the port is fixed. It sends no CORS headers, so web pages cannot read it, and it refuses a
- * Host other than the loopback address, against DNS rebinding. `GET /iframe` vouches for configured page origins and the embedding setting.
+ * Loopback endpoint for the browser extension, serving each extension route at `/<name>` (packages/core/src/routes/extensionRoutes.ts). A
+ * browser extension cannot read `hub.json`, so the port is fixed. It sends no CORS headers, so web pages cannot read it, and it refuses a Host
+ * other than the loopback address, against DNS rebinding.
  */
-export function listenBrowser(port: number, snoozed: () => string[], boardTickets: () => BoardTicket[], snooze?: SnoozeByUrl, unsnooze?: UnsnoozeByUrl, iframe?: () => Promise<{ enabled: boolean; origins: string[] }>): Promise<BrowserServer> {
+export function listenBrowser(port: number, handlers: readonly ExtensionRouteHandler[]): Promise<BrowserServer> {
+  const routes = new Map(handlers.map((handler) => [loopbackPath(handler.route), handler]));
   const server: Server = createServer((request, response) => {
     const listening = (server.address() as { port: number }).port;
     const hosts = new Set([`127.0.0.1:${listening}`, `localhost:${listening}`]);
     // Split rather than parse, because `new URL` throws on a target such as `//[`, which would end the hub.
-    const path = (request.url ?? '').split('?')[0];
+    const [path = '', query = ''] = (request.url ?? '').split('?');
     const reply = (status: number, body: unknown) => {
       response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       response.end(JSON.stringify(body));
     };
+    const handler = routes.get(path);
 
     if (!hosts.has(request.headers.host ?? '')) {
       reply(403, { error: 'forbidden host' });
-    } else if (request.method === 'GET' && path === '/snoozed') {
-      reply(200, { urls: snoozed() });
-    } else if (request.method === 'GET' && path === '/cards') {
-      reply(200, { cards: boardTickets() });
-
-    } else if (request.method === 'GET' && path === '/iframe') {
-      void (iframe?.() ?? Promise.resolve({ enabled: false, origins: [] })).then((state) => reply(200, state), () => reply(503, { enabled: false, origins: [] }));
-    } else if (request.method === 'POST' && path === '/snooze' && snooze !== undefined) {
-      void handleSnooze(request, snooze).then(({ status, body }) => reply(status, body));
-    } else if (request.method === 'POST' && path === '/unsnooze' && unsnooze !== undefined) {
-      void handleUnsnooze(request, unsnooze).then(({ status, body }) => reply(status, body));
-    } else {
+    } else if (handler === undefined) {
       reply(404, { error: 'not found' });
+    } else {
+      answerExtension(handler, request, new URLSearchParams(query), { loopback: true }).then(
+        ({ status, body }) => reply(status, body),
+        (error: unknown) => reply(500, { error: String(error) }),
+      );
     }
   });
 

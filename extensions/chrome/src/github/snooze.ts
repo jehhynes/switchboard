@@ -1,5 +1,7 @@
 import { snoozeChoices } from '@switchboard/core/snooze';
-import { LOCAL_ROUTES } from '../hub.js';
+import { SNOOZE, UNSNOOZE } from '@switchboard/core/extensionRoutes';
+import type { ExtensionRoute } from '@switchboard/core/extensionRoutes';
+import { LOCAL_ROUTES, parsedAnswer } from '../hub.js';
 import type { HubRoutes } from '../hub.js';
 
 /** The hub's answer to a snooze or unsnooze: done, or the reason it was not. */
@@ -9,19 +11,19 @@ type FetchUrl = (url: string, init: RequestInit) => Promise<Response>;
 
 /** Posts a snooze to the hub (PRD R66). */
 export function postSnooze(fetchUrl: FetchUrl, url: string, until: number | null, routes: HubRoutes = LOCAL_ROUTES): Promise<SnoozeAnswer> {
-  return postHub(fetchUrl, routes.snooze, { url, until });
+  return postHub(fetchUrl, SNOOZE, routes.snooze, { url, until });
 }
 
 /** Posts an unsnooze to the hub, which ends the ticket's snooze (PRD R66). */
 export function postUnsnooze(fetchUrl: FetchUrl, url: string, routes: HubRoutes = LOCAL_ROUTES): Promise<SnoozeAnswer> {
-  return postHub(fetchUrl, routes.unsnooze, { url });
+  return postHub(fetchUrl, UNSNOOZE, routes.unsnooze, { url });
 }
 
 /**
  * The JSON content type is what the hub requires, because a web page cannot send it without a CORS preflight; the service
  * worker's host permission skips the preflight and its Origin is the extension's.
  */
-async function postHub(fetchUrl: FetchUrl, endpoint: string, body: unknown): Promise<SnoozeAnswer> {
+async function postHub(fetchUrl: FetchUrl, route: ExtensionRoute<unknown, { done: true }>, endpoint: string, body: unknown): Promise<SnoozeAnswer> {
   let response: Response;
 
   try {
@@ -31,7 +33,9 @@ async function postHub(fetchUrl: FetchUrl, endpoint: string, body: unknown): Pro
   }
 
   if (response.ok) {
-    return { done: true };
+    const done = parsedAnswer(route, await response.json().catch(() => null));
+
+    return done === null ? { error: `Switchboard answered ${response.status} in another form.` } : done;
   }
 
   const reply: unknown = await response.json().catch(() => null);

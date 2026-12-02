@@ -16,6 +16,7 @@ export default defineConfig({
     // A fresh context per file in a kept worker: jsdom costs far less to set up there than in a new process.
     pool: 'vmForks',
     include: ['src/**/test/**/*.test.ts'],
+    setupFiles: ['src/test/setup.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],

@@ -54,6 +54,9 @@ import { localRoots, mainCheckout, openPageFile, pasteText } from './files/local
 import { spawnEnvironment } from './lifecycle/processEnvironment.js';
 import { PageTargets } from './alerts/pageTargets.js';
 import type { PageBrowser } from './routes/server.js';
+import { BOARD_TICKETS, IFRAME, SNOOZE, SNOOZED, UNSNOOZE } from '@switchboard/core';
+import { handleExtensionRoute } from './routes/extension.js';
+import type { ExtensionRouteHandler } from './routes/extension.js';
 import { browserExtensionZip } from './install/browserExtension.js';
 import { CONFIG, NOTICE, SETTINGS, VIEWED } from '@switchboard/protocol/events';
 import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
@@ -906,21 +909,37 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     handleRoute(MARK_VIEWED, async (input, { key }) => pageChanges.viewedCommand({ ...input, window: key })),
   ];
 
-  // What the browser extension reads and posts, on the browser endpoint and through the web page's origin (architecture.md § Browser extension).
+  // What the browser extension reads and posts, on the loopback browser endpoint and through the web page's origin (architecture.md § Browser
+  // extension). A URL no ticket in scope has gets 404, and a snooze or unsnooze the core refuses 409 with its reason.
+  const byUrl = (url: string, act: (ticketId: number) => string | null): RouteReply<{ done: true }> => {
+    const ticket = store.work.ticketInScopeByUrl(url);
+
+    return ticket === null ? { status: 404, body: { error: `Switchboard has no ticket for ${url}.` } } : doneOr(act(ticket.id));
+  };
+  const extensionRoutes: ExtensionRouteHandler[] = [
+    handleExtensionRoute(SNOOZED, async () => ({ status: 200, body: { urls: store.work.snoozedTickets(deps.now()).flatMap((ticket) => (ticket.url === '' ? [] : [ticket.url])) } })),
+    handleExtensionRoute(BOARD_TICKETS, async () => ({ status: 200, body: { cards: boardTicketsOf(views().snapshot) } })),
+    handleExtensionRoute(SNOOZE, async ({ url, until }) => byUrl(url, (ticketId) => runtime.send({ type: 'snooze', ticketId, until }).refused)),
+    handleExtensionRoute(UNSNOOZE, async ({ url }) => byUrl(url, (ticketId) => runtime.send({ type: 'restore', ticketId }).refused)),
+    // The loopback endpoint also names this computer's page origins, which the extension checks a frame's page against and opens.
+    handleExtensionRoute(IFRAME, async (_input, { loopback }) => {
+      const enabled = config.settings.web.iframeBrowser;
+
+      if (!loopback) {
+        return { status: 200, body: { enabled } };
+      }
+
+      try {
+        const origin = new URL(await pageUrl()).origin;
+
+        return { status: 200, body: { enabled, origins: [origin, origin.replace('127.0.0.1', 'localhost')] } };
+      } catch (error) {
+        return { status: 503, body: { error: `The web page's address is unknown: ${String(error)}`, enabled: false, origins: [] } };
+      }
+    }),
+  ];
   const browser: PageBrowser = {
     iframeEnabled: () => config.settings.web.iframeBrowser,
-    snoozed: () => store.work.snoozedTickets(deps.now()).flatMap((ticket) => (ticket.url === '' ? [] : [ticket.url])),
-    boardTickets: () => boardTicketsOf(views().snapshot),
-    snooze: (url, until) => {
-      const ticket = store.work.ticketInScopeByUrl(url);
-
-      return ticket === null ? null : { refused: runtime.send({ type: 'snooze', ticketId: ticket.id, until }).refused };
-    },
-    unsnooze: (url) => {
-      const ticket = store.work.ticketInScopeByUrl(url);
-
-      return ticket === null ? null : { refused: runtime.send({ type: 'restore', ticketId: ticket.id }).refused };
-    },
     download: (origin) => browserExtensionZip(join(home, 'web'), origin),
   };
 
@@ -1106,10 +1125,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     attachRemote: (changed) => {
       remoteChanged = changed;
     },
-    snoozedUrls: () => browser.snoozed(),
-    boardTickets: () => browser.boardTickets(),
-    snoozeUrl: (url, until) => browser.snooze(url, until),
-    unsnoozeUrl: (url) => browser.unsnooze(url),
+    extensionRoutes,
     busy: () => runtime.hasActiveSessions(),
     pause: () => activity.pause(),
     // Stops admitting operations, stops the runtime's timers and watchers, waits for the running operations, conversation reads among them, and

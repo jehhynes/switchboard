@@ -32,6 +32,20 @@ describe('postSnooze (PRD R66)', () => {
   });
 });
 
+describe('postSnooze answered in another form', () => {
+  it('returns an error and warns when a 200 body is not what the snooze route declares', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    expect(await postSnooze(async () => new Response('{}', { status: 200 }), ISSUE, null)).toEqual({ error: 'Switchboard answered 200 in another form.' });
+    expect(await postUnsnooze(async () => new Response('not json', { status: 200 }), ISSUE)).toEqual({ error: 'Switchboard answered 200 in another form.' });
+    expect(warn.mock.calls).toEqual([
+      ['Switchboard: /v1/browser/snooze answered in another form: done: Expected true.'],
+      ['Switchboard: /v1/browser/unsnooze answered in another form: Expected an object.'],
+    ]);
+    warn.mockRestore();
+  });
+});
+
 describe('postSnooze and postUnsnooze on another device (PRD R121)', () => {
   it("post to the routes on the page's origin", async () => {
     const fetchUrl = vi.fn(async (_url: string, _init: RequestInit) => new Response('{"done":true}', { status: 200 }));

@@ -6,11 +6,12 @@ import { gzipSync } from 'node:zlib';
 import { pipeline } from 'node:stream';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core';
-import type { BoardTicket, HubIdentity, Route } from '@switchboard/core';
+import { EXTENSION_PATH } from '@switchboard/core';
+import type { HubIdentity, Route } from '@switchboard/core';
 import type { FileRoute, UploadRoute } from '@switchboard/core/route';
 import { Paused } from '../activity.js';
-import { handleSnooze, handleUnsnooze } from './browserSnooze.js';
-import type { SnoozeByUrl, UnsnoozeByUrl } from './browserSnooze.js';
+import { answerExtension, extensionRoutesByPath } from './extension.js';
+import type { ExtensionRouteHandler } from './extension.js';
 import { ARTIFACT_CSP, CONSOLE_QUEUE_BYTES, cookieValue, deviceId, deviceLabel, PAGE_COOKIE, PAGE_CSP, pageCookie, pageOrigin, PAIR_CSP, pairHtml, PUBLIC_PAGE_FILES, SIGNED_OUT_HTML } from '../access/page.js';
 import type { PageAccess, PageOrigin, RemoteAccess } from '../access/page.js';
 import { LOCAL_FILES_PAIRED_ONLY, rawMime } from '../files/localFiles.js';
@@ -41,7 +42,7 @@ export interface RouteContext {
 }
 
 /** The statuses a route handler refuses with: any but 200, so only a body of the route's declared response answers 200. */
-export type RefusalStatus = 400 | 403 | 404 | 409 | 500;
+export type RefusalStatus = 400 | 403 | 404 | 409 | 500 | 503;
 
 /** A refusal's body: why, with any detail the page reads beside it, such as a change route's `stale`, or each error of a settings draft. */
 export type RefusalBody = { error: string; [detail: string]: unknown } | { errors: string[] };
@@ -119,6 +120,8 @@ export interface HubServerOptions {
   post?: Record<string, (body: unknown) => Promise<Reply>>;
   /** The declared page commands, each answered only once the caller passes its access and owns the page key it names. */
   routes?: readonly RouteHandler[];
+  /** The browser extension's routes, served under `/v1/browser/` with the page's sign-in (architecture.md § Browser extension). */
+  extensionRoutes?: readonly ExtensionRouteHandler[];
   /** A page's conversation stream closed, so its page key dies. */
   windowClosed?: (key: string) => void;
   /** Opens a page's conversation stream for its page key, writing each SSE frame; null for a key no page holds. */
@@ -162,20 +165,13 @@ export interface PageRoutes {
    * null for any other.
    */
   localFile?(key: string, target: string, paired: boolean): Promise<LocalOpened | null>;
-  /** The browser extension's side of the page routes (architecture.md § Browser extension); without it the hub serves none of them. */
+  /** What the page's own routes need of the browser extension (architecture.md § Browser extension). */
   browser?: PageBrowser;
 }
 
-/**
- * What the browser extension reads and posts through the web page's origin on another device (PRD R121), as it does on the browser endpoint on
- * this computer, and the extension's download.
- */
+/** Whether the page lets the extension frame it, and the extension's download (PRD R121, R125). */
 export interface PageBrowser {
   iframeEnabled?(): boolean;
-  snoozed(): string[];
-  boardTickets(): BoardTicket[];
-  snooze: SnoozeByUrl;
-  unsnooze: UnsnoozeByUrl;
   /** The extension as a zip for a page on `origin`, an HTTPS origin for another device or null for this computer; null when none is installed. */
   download(origin: string | null): Buffer | null;
 }
@@ -420,6 +416,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
   const pageKeySessions = new Map<string, string | null>();
   // The declared page commands by path.
   const routes = new Map<string, RouteHandler>();
+  const extensionRoutes = extensionRoutesByPath(options.extensionRoutes ?? []);
 
   for (const handler of options.routes ?? []) {
     if (routes.has(handler.route.path)) {
@@ -493,7 +490,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
         ? `page: received an upload of ${size} from ${from}${retry}${mismatch ? `, though it declared ${declared} bytes` : ''}`
         : `page: refused an upload from ${from}${retry} (${outcome})${bytes > 0 ? ` after ${size}` : ''}`, outcome === '200' && !mismatch ? 'debug' : 'warn');
     };
-    const isPageRoute = path === '/' || path === '/page' || path.startsWith('/page/') || path === '/v1/page/list' || path === '/v1/page/hub-log' || path.startsWith('/v1/browser/') || path.startsWith('/v1/conversation/artifact/') || (path === '/v1/conversation/events' && url.searchParams.has('page')) || path === '/v1/conversation/files' || path === '/v1/conversation/console' || (request.method === 'GET' && routes.get(path)?.route.method === 'GET') || (path.startsWith('/v1/conversation/') && LOCAL_FILE_ROUTES.has(path.slice('/v1/conversation/'.length)));
+    const isPageRoute = path === '/' || path === '/page' || path.startsWith('/page/') || path === '/v1/page/list' || path === '/v1/page/hub-log' || path.startsWith(EXTENSION_PATH) || path.startsWith('/v1/conversation/artifact/') || (path === '/v1/conversation/events' && url.searchParams.has('page')) || path === '/v1/conversation/files' || path === '/v1/conversation/console' || (request.method === 'GET' && routes.get(path)?.route.method === 'GET') || (path.startsWith('/v1/conversation/') && LOCAL_FILE_ROUTES.has(path.slice('/v1/conversation/'.length)));
     const bearer = request.headers.authorization !== undefined;
     const cookiePost = request.method === 'POST' && !bearer && path.startsWith('/v1/conversation/') && (request.headers.cookie !== undefined || isUpload);
 
@@ -727,25 +724,16 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
 
     // The browser extension's routes through the page's origin, with the page's sign-in, which the extension's requests carry as the browser's
     // own (architecture.md § Browser extension). A post must come from an extension, as on the browser endpoint.
-    if (path.startsWith('/v1/browser/')) {
-      const browser = page.browser;
-      const route = path.slice('/v1/browser/'.length);
-      const allowed = <T>(run: () => T): T | { refused: string } => (stillAllowed() ? run() : { refused: 'Remote access no longer allows this device.' });
+    if (path.startsWith(EXTENSION_PATH)) {
+      const handler = extensionRoutes.get(path);
 
-      if (browser === undefined) {
+      if (handler === undefined) {
         json(response, 404, { error: 'not found' });
-      } else if (request.method === 'GET' && route === 'snoozed') {
-        json(response, 200, { urls: browser.snoozed() });
-      } else if (request.method === 'GET' && route === 'cards') {
-        json(response, 200, { cards: browser.boardTickets() });
-      } else if (request.method === 'GET' && route === 'iframe') {
-        json(response, 200, { enabled: browser.iframeEnabled?.() === true });
-      } else if (request.method === 'POST' && route === 'snooze') {
-        void handleSnooze(request, (url, until) => allowed(() => browser.snooze(url, until))).then(({ status, body }) => json(response, status, body));
-      } else if (request.method === 'POST' && route === 'unsnooze') {
-        void handleUnsnooze(request, (url) => allowed(() => browser.unsnooze(url))).then(({ status, body }) => json(response, status, body));
       } else {
-        json(response, 404, { error: 'not found' });
+        answerExtension(handler, request, url.searchParams, { loopback: false }, stillAllowed).then(
+          (reply) => json(response, reply.status, reply.body),
+          (error: unknown) => failed(response, error),
+        );
       }
 
       return true;

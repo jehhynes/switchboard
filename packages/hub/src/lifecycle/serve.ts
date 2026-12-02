@@ -6,10 +6,10 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { BROWSER_PORT, HUB_NAME, PROTOCOL, hubRecordPath, switchboardHome } from '@switchboard/core';
-import type { BoardTicket, HubRecord } from '@switchboard/core';
+import type { HubRecord } from '@switchboard/core';
 import { listenBrowser } from '../routes/browser.js';
 import type { BrowserServer } from '../routes/browser.js';
-import type { SnoozeByUrl, UnsnoozeByUrl } from '../routes/browserSnooze.js';
+import type { ExtensionRouteHandler } from '../routes/extension.js';
 import { findHub, readHubRecord } from './discover.js';
 import { holdHubLock, releaseHubLock } from './hubLock.js';
 import { clearHandover, HubRestart, installedBuild, pendingHandover, RESTART_CHECK_MS, TAKEOVER_WAIT_MS, writeHandover } from './restart.js';
@@ -31,14 +31,8 @@ export interface HubApp {
   page?: PageRoutes;
   /** The web page's fixed port, `web.port` as the hub started; 0 for none. */
   pagePort?(): number;
-  /** URLs of snoozed tickets, for the Chrome extension (PRD R56). */
-  snoozedUrls(): string[];
-  /** Each ticket's playbook and group, for the Chrome extension (PRD R67). */
-  boardTickets(): BoardTicket[];
-  /** Snoozes a ticket by URL for the Chrome extension (PRD R66). */
-  snoozeUrl: SnoozeByUrl;
-  /** Ends a ticket's snooze by URL for the Chrome extension (PRD R66). */
-  unsnoozeUrl: UnsnoozeByUrl;
+  /** The browser extension's routes, served on the loopback browser endpoint and the page's origin (architecture.md § Browser extension). */
+  extensionRoutes?: readonly ExtensionRouteHandler[];
   /** Gives the app the way to end the remote page streams that a change of remote access no longer allows. */
   attachRemote?(changed: () => void): void;
   /** Gives the app the local web page's URL once it is served, which a needs-you system notification opens (PRD R65). */
@@ -220,6 +214,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
       : {
           post: app.post,
           ...(app.routes === undefined ? {} : { routes: app.routes }),
+          ...(app.extensionRoutes === undefined ? {} : { extensionRoutes: app.extensionRoutes }),
           ...(app.windowClosed === undefined ? {} : { windowClosed: (key: string) => app.windowClosed!(key) }),
           ...(app.conversation === undefined ? {} : { conversation: (key: string, write: (frame: string) => void) => app.conversation!(key, write) }),
           ...(app.page === undefined ? {} : { page: app.page }),
@@ -243,10 +238,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
 
   if (app !== undefined && browserPort !== null) {
     // A taken port, such as one held by a second hub for another home, costs only the Chrome extension.
-    browser = await listenBrowser(browserPort, () => app.snoozedUrls(), () => app.boardTickets(), (url, until) => app.snoozeUrl(url, until), (url) => app.unsnoozeUrl(url), async () => {
-      const origin = new URL(await server.pageUrl()).origin;
-      return { enabled: app.page?.browser?.iframeEnabled?.() === true, origins: [origin, origin.replace('127.0.0.1', 'localhost')] };
-    }).catch((error: unknown) => {
+    browser = await listenBrowser(browserPort, app.extensionRoutes ?? []).catch((error: unknown) => {
       log(`hub: browser endpoint not served on 127.0.0.1:${browserPort}: ${String(error)}`, 'warn');
 
       return null;

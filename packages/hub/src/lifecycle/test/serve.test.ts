@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { createServer as createHttpServer, request } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
-import { hubRecordPath, parseHubRecord, SETTINGS_CHECK, Store, switchboardHome } from '@switchboard/core';
+import { BOARD_TICKETS, hubRecordPath, parseHubRecord, SETTINGS_CHECK, SNOOZE, SNOOZED, Store, switchboardHome, UNSNOOZE } from '@switchboard/core';
 import type { BoardTicket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findHub } from '../discover.js';
@@ -14,6 +14,7 @@ import { PageAccess } from '../../access/page.js';
 import { handoverPath, writeHandover } from '../restart.js';
 import { serveHub } from '../serve.js';
 import { handleRoute } from '../../routes/server.js';
+import { handleExtensionRoute } from '../../routes/extension.js';
 import { readStopped } from '../supervise.js';
 import type { HubApp, ServeResult, ServeOptions, Served } from '../serve.js';
 import { openStream, tempHome, until } from '../../test/helpers.js';
@@ -138,7 +139,7 @@ describe('serveHub', () => {
   it('refuses new requests once stopping and closes the app only after the requests it is answering', async () => {
     const events: string[] = [];
     let release: (() => void) | null = null;
-    const app: HubApp = { post: { '/slow': () => new Promise((done) => (release = () => (events.push('answered'), done({ status: 200, body: {} })))), '/fast': async () => ({ status: 200, body: {} }) }, snoozedUrls: () => [], boardTickets: () => [], snoozeUrl: () => null, unsnoozeUrl: () => null, busy: () => false, close: () => void events.push('app closed') };
+    const app: HubApp = { post: { '/slow': () => new Promise((done) => (release = () => (events.push('answered'), done({ status: 200, body: {} })))), '/fast': async () => ({ status: 200, body: {} }) }, busy: () => false, close: () => void events.push('app closed') };
     const hub = served(await serve({ app: async () => app, browserPort: null }));
     const slow = call(hub.record.port, 'POST', '/slow', hub.record.token, 5000, {});
 
@@ -249,7 +250,18 @@ describe('serveHub', () => {
 
   describe('browser endpoint', () => {
     const cards: BoardTicket[] = [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:qa-failure', group: 'blocked', snoozed: false }];
-    const app = (urls: string[], snoozeUrl: HubApp['snoozeUrl'] = () => null, unsnoozeUrl: HubApp['unsnoozeUrl'] = () => null): HubApp => ({ post: {}, snoozedUrls: () => urls, boardTickets: () => cards, snoozeUrl, unsnoozeUrl, busy: () => false, close: () => {} });
+    const done = { status: 200, body: { done: true } } as const;
+    const app = (urls: string[], snooze: (url: string, until: number | null) => void = () => {}, unsnooze: (url: string) => void = () => {}): HubApp => ({
+      post: {},
+      extensionRoutes: [
+        handleExtensionRoute(SNOOZED, async () => ({ status: 200, body: { urls } })),
+        handleExtensionRoute(BOARD_TICKETS, async () => ({ status: 200, body: { cards } })),
+        handleExtensionRoute(SNOOZE, async ({ url, until }) => (snooze(url, until), done)),
+        handleExtensionRoute(UNSNOOZE, async ({ url }) => (unsnooze(url), done)),
+      ],
+      busy: () => false,
+      close: () => {},
+    });
 
     async function freePort(): Promise<number> {
       const probe = createServer();
@@ -319,7 +331,7 @@ describe('serveHub', () => {
     it('passes a snooze and an unsnooze from the browser port to the app (PRD R66)', async () => {
       const calls: unknown[][] = [];
       const { port: browserPort } = await onFreePort(
-        async (port, log) => served(await serve({ browserPort: port, log, app: async () => app([], (url, until) => (calls.push(['snooze', url, until]), { refused: null }), (url) => (calls.push(['unsnooze', url]), { refused: null })) })),
+        async (port, log) => served(await serve({ browserPort: port, log, app: async () => app([], (url, until) => void calls.push(['snooze', url, until]), (url) => void calls.push(['unsnooze', url])) })),
         null,
       );
       const post = (path: string, body: unknown) =>

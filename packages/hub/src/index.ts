@@ -1,5 +1,5 @@
 export * from './routes/browser.js';
-export * from './routes/browserSnooze.js';
+export * from './routes/extension.js';
 export * from './install/bundle.js';
 export * from './lifecycle/client.js';
 export * from './lifecycle/discover.js';

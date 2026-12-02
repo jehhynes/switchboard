@@ -79,7 +79,13 @@ describe('host access probe', () => {
     for (const status of [502, 503, 504]) expect(await iframeAccess(async () => new Response('', { status }), origin, origin)).toBe('offline');
     expect(await iframeAccess(async () => { throw new Error('offline'); }, origin, origin)).toBe('offline');
     for (const status of [401, 403, 404, 500]) expect(await iframeAccess(async () => new Response('', { status }), origin, origin)).toBe('refused');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     for (const body of ['bad JSON', 'null', '{}', '{"enabled":false}']) expect(await iframeAccess(async () => new Response(body), origin, origin)).toBe('refused');
+    expect(warn.mock.calls).toEqual([
+      ['Switchboard: /v1/browser/iframe answered in another form: Expected an object.'],
+      ['Switchboard: /v1/browser/iframe answered in another form: enabled: Expected true or false.'],
+    ]);
+    warn.mockRestore();
     expect(await iframeAccess(async () => new Response('{"enabled":true}'), origin, origin)).toBe('enabled');
   });
   it('rejects another remote origin without fetching and requires both local checks', async () => {

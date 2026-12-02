@@ -21,10 +21,6 @@ import { home, running, serve, served, recordOnDisk } from './serveFixtures.js';
 describe('serveHub restart onto a new build', () => {
   const app = (quiet: () => string | null): HubApp => ({
     post: {},
-    snoozedUrls: () => [],
-    boardTickets: () => [],
-    snoozeUrl: () => null,
-    unsnoozeUrl: () => null,
     busy: () => false,
     pause: () => {
       const busy = quiet();

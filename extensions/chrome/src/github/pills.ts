@@ -1,27 +1,12 @@
 import { MARK_GLYPHS, MARK_TITLES } from '@switchboard/core/group';
 import type { BoardTicket, Group } from '@switchboard/core/group';
+import { BOARD_TICKETS } from '@switchboard/core/extensionRoutes';
 import { PROJECT, REFRESH_MS, issueKey, itemHref, tableRows } from './board.js';
-import { LOCAL_ROUTES } from '../hub.js';
+import { LOCAL_ROUTES, parsedAnswer } from '../hub.js';
 import type { HubRoutes } from '../hub.js';
 
 export const PILL = 'switchboard-pill';
 const GROUPS: Record<Group, string> = { blocked: 'Blocked on you', review: 'Ready for review', progress: 'In progress', unstarted: 'Unstarted', done: 'Done' };
-const STRIPES: ReadonlySet<unknown> = new Set(['error', 'warning', 'turn']);
-
-function isBoardTicket(value: unknown): value is BoardTicket {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-
-  const ticket = value as Record<string, unknown>;
-
-  return typeof ticket['url'] === 'string' && (ticket['playbook'] === null || typeof ticket['playbook'] === 'string') && typeof ticket['group'] === 'string' && Object.hasOwn(GROUPS, ticket['group']) && typeof ticket['snoozed'] === 'boolean' && isMark(ticket['mark']) && (ticket['stripe'] == null || STRIPES.has(ticket['stripe'])) && (ticket['workItemId'] == null || Number.isSafeInteger(ticket['workItemId']));
-}
-
-// A hub older than the mark sends none.
-function isMark(mark: unknown): boolean {
-  return mark === undefined || mark === null || (typeof mark === 'string' && Object.hasOwn(MARK_TITLES, mark));
-}
 
 /**
  * The hub's board tickets (`GET /cards`), or null when the hub does not answer or answers with something else, such as a hub older than
@@ -35,10 +20,7 @@ export async function readBoardTickets(fetchUrl: (url: string) => Promise<Respon
       return null;
     }
 
-    const body: unknown = await response.json();
-    const tickets = typeof body === 'object' && body !== null ? (body as { cards?: unknown }).cards : undefined;
-
-    return Array.isArray(tickets) && tickets.every(isBoardTicket) ? tickets : null;
+    return parsedAnswer(BOARD_TICKETS, await response.json())?.cards ?? null;
   } catch {
     return null;
   }
