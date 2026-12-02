@@ -107,7 +107,7 @@ Ground Control's [mechanics.md](../../ground-control/docs/mechanics.md) holds th
   - 2026-11-16: `GET /tickets/{id}` on a ticket in the trash returns 200 with its last status, such as `Open`, and `isTrashed` and `isDeleted` true; `/tickets/search` omits it, and `/tickets/{id}/history` answers 404 `URL_NOT_FOUND`.
   - One ticket's triage context came to 26,209 characters over 20 conversation entries.
   - The pool listed the 3 tickets oldest first. Each was triaged into `support:case` with a summary in the `<ask> — <intake type>, <immediacy>/<severity>` form; one was rated NON-BLOCKING and two BLOCKING. No work item or session was created, and nothing was written to Zoho.
-- **Fixtures:** `packages/zoho/test/fixtures`, built from these responses by whitelist: synthetic IDs, ticket numbers, names and text (synthetic 19-digit IDs except the operator's own and the two automations, ticket numbers from 900001, "Customer N" and "Agent N", same-length filler for every text, and only cf_queue kept as recorded).
+- **Fixtures:** `packages/zoho/src/test/fixtures`, built from these responses by whitelist: synthetic IDs, ticket numbers, names and text (synthetic 19-digit IDs except the operator's own and the two automations, ticket numbers from 900001, "Customer N" and "Agent N", same-length filler for every text, and only cf_queue kept as recorded).
 - **Superseded in part by M46:** the Zoho poll now filters the search by the escalation value instead of paging every Open ticket.
 - **Current use:** the Zoho source and the pool (architecture.md § Settings, § Flow).
 

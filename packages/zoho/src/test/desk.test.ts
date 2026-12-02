@@ -3,9 +3,9 @@ import type { Server } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseZohoConfig } from '../src/config.js';
-import type { ZohoConfig } from '../src/config.js';
-import { deskClient } from '../src/desk.js';
+import { parseZohoConfig } from '../config.js';
+import type { ZohoConfig } from '../config.js';
+import { deskClient } from '../desk.js';
 
 let server: Server | undefined;
 

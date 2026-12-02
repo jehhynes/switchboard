@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commandToken } from '../src/desk.js';
+import { commandToken } from '../desk.js';
 
 describe('commandToken', () => {
   it('returns what the command prints, and fails when it prints nothing or exits non-zero', async () => {
