@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hubBundlePath, switchboardHome } from '@switchboard/core';
-import { buildOf } from '@switchboard/hub';
+import { HolderLink, buildOf } from '@switchboard/hub';
+import type { HolderConnection } from '@switchboard/hub';
+import { PROTOCOL, parseHolderRecord, recordPath } from '@switchboard/holder';
 import { describeBuiltPrograms } from './builtPrograms.js';
 
 // apps/hub's standalone build, which npm run build writes and npm run install-local installs, copied outside the checkout so no node_modules of
@@ -36,7 +38,16 @@ function run(args: string[]): Promise<{ code: number | null; stdout: string; std
   return new Promise((resolve) => child.on('exit', (code) => resolve({ code, stdout, stderr })));
 }
 
-const manifestBuild = (dir: string): string => (JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as { build: string }).build;
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const manifestBuild =(dir: string): string => (JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as { build: string }).build;
 
 describe('the standalone build (npm run install-local)', () => {
   it('runs in place, as npm run install-local runs it, although apps/hub makes .js files modules', async () => {
@@ -71,6 +82,46 @@ describe('the standalone build (npm run install-local)', () => {
 
     // The installed copy is not a build folder.
     expect((await run([hubBundlePath(home), 'install', `--home=${home}`])).code).toBe(1);
+  }, 60_000);
+  it('starts the installed holder as the hub does, which welcomes a connection with its build', async () => {
+    const home = join(root, 'home-holder');
+
+    mkdirSync(home);
+    expect((await run([join(copy, 'hub.js'), 'install', `--home=${home}`])).code).toBe(0);
+
+    const holderHome = switchboardHome(home);
+    const link = new HolderLink({ home: holderHome, nodePath: () => process.execPath, log: () => undefined, now: Date.now, sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)) });
+    const log = (): string => (existsSync(link.logPath) ? readFileSync(link.logPath, 'utf8') : '');
+    const exited = async (pid: number): Promise<boolean> => {
+      for (const deadline = Date.now() + 10_000; alive(pid); await new Promise((resolve) => setTimeout(resolve, 50))) {
+        if (Date.now() > deadline) return false;
+      }
+
+      return true;
+    };
+
+    try {
+      const found = await link.find(true);
+
+      expect(found, log()).toHaveProperty('holder');
+
+      const { holder } = found as { holder: HolderConnection };
+
+      expect(holder.welcome).toMatchObject({ protocol: PROTOCOL, build: manifestBuild(join(BUILD, 'holder')) });
+      expect(holder.compatible).toBe(true);
+      await holder.shutdown();
+      expect(await exited(holder.welcome.pid)).toBe(true);
+    } finally {
+      link.close();
+
+      // A holder that started but failed the test is ended, so it holds no file of the home when the home is removed.
+      const record = existsSync(recordPath(holderHome)) ? parseHolderRecord(readFileSync(recordPath(holderHome), 'utf8')) : null;
+
+      if (record !== null && alive(record.pid)) {
+        process.kill(record.pid);
+        await exited(record.pid);
+      }
+    }
   }, 60_000);
   it("refuses a release without the holder's native module and leaves the installed release in place", async () => {
     const home = join(root, 'home-incomplete');

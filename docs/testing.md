@@ -68,7 +68,7 @@ Do not test type declarations, pass-through property bags, or simple settings re
 |---|---|---|
 | Package logic | Vitest with injected clocks, stores, sources and runners | Decisions and failures |
 | Hub server | Vitest with test-owned loopback listeners | Routes, streams and their refusals |
-| Built hub | Spawn the built hub under a temporary home | Startup, single instance, shutdown, and `hub.js install` from the standalone build into a temporary home |
+| Built hub | Spawn the built hub under a temporary home | Startup, single instance, shutdown, and `hub.js install` from the standalone build into a temporary home, then starting the installed holder as the hub does and reading its welcome |
 | Conversation | Vitest (`packages/conversation`) | Reading transcripts and screens, states, question cards, the composer's input and the shared markup |
 | Web page | Vitest/jsdom (`packages/web`) | The page's model, rendering, escaping, keys and requests, including the Chat, History, Changes and Console tabs |
 | Chrome extension | Vitest/jsdom with recorded board markup and an injected hub | Card marks, menus, popups, requests and refusals; the Switchboard tab group and the page's link requests, with fake Chrome calls |
