@@ -1,0 +1,1078 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { legacyDb } from './legacyDb.js';
+import { MIGRATIONS, RECENT_FOLDER_COUNT, Store } from '../store.js';
+
+describe('Store', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'switchboard-store-'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('gives a work item whose triage could not start a failed triage when upgrading, so it counts as failed at triage', () => {
+    const version = 32;
+    const path = join(dir, 'failed.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', '', 1, ''), (2, 'adhoc', '2', 'Two', '', 1, '');
+      INSERT INTO workItems (id, ticketId, playbook, taskPrompt, status, error, createdAt, statusAt) VALUES
+        (1, 1, NULL, NULL, 'failed', 'sources.github.triagePlaybook is not set.', 1, 5),
+        (2, 1, 'dev:question', NULL, 'failed', 'Workspace not trusted', 1, 6),
+        (3, 1, NULL, NULL, 'failed', 'Timed out.', 1, 7),
+        (4, 2, NULL, NULL, 'failed', 'Workspace not trusted', 1, 8),
+        (5, 1, NULL, NULL, 'unstarted', NULL, 1, 9),
+        (6, 1, 'dev:question', '/answer', 'failed', 'Triage playbook triage:github is not loaded.', 1, 12),
+        (7, 1, 'dev:question', '/answer', 'failed', 'Workspace not trusted', 1, 13);
+      INSERT INTO triages (ticketId, workItemId, startedAt, endedAt, playbook, error) VALUES (1, 3, 6, 7, NULL, 'Timed out.'), (1, 6, 2, 3, 'dev:question', NULL), (1, 7, 2, 3, 'dev:question', NULL);
+      INSERT INTO events (id, at, type, actor, ticketId, workItemId) VALUES (100, 11, 'retriage', 'operator', 1, 6), (101, 12, 'tick', 'hub', 1, 6), (102, 11, 'start', 'operator', 1, 7), (103, 13, 'session-start-failed', 'session', 1, 7);
+      INSERT INTO changes (eventId, ticketId, workItemId, entity, entityId, op, fields) VALUES
+        (100, 1, 6, 'workItem', '6', 'update', '{"status":["finished","triaging"]}'),
+        (101, 1, 6, 'workItem', '6', 'update', '{"status":["triaging","failed"],"error":[null,"Triage playbook triage:github is not loaded."]}'),
+        (102, 1, 7, 'workItem', '7', 'update', '{"status":["unstarted","triaging"]}'),
+        (102, 1, 7, 'workItem', '7', 'update', '{"status":["queued","running"]}'),
+        (103, 1, 7, 'workItem', '7', 'update', '{"status":["running","failed"]}');`);
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect(store.triagesFor(1)).toMatchObject([{ ticketId: 1, startedAt: 5, endedAt: 5, playbook: null, error: 'sources.github.triagePlaybook is not set.' }]);
+    expect(store.triagesFor(3)).toMatchObject([{ error: 'Timed out.' }]);
+    // A failed re-triage of a work item that kept its earlier playbook, which the log shows.
+    expect(store.triagesFor(6)).toMatchObject([{ playbook: 'dev:question', error: null }, { startedAt: 12, endedAt: 12, playbook: null, error: 'Triage playbook triage:github is not loaded.' }]);
+    expect(store.triagesFor(7)).toHaveLength(1);
+    expect([2, 4, 5].map((id) => store.triagesFor(id))).toEqual([[], [], []]);
+    store.close();
+  });
+
+  it("adds each ticket's repository as empty, the home repository, keeping keys and IDs, and lists the repositories polls record (PRD R44)", () => {
+    const version = 37;
+    const path = join(dir, `v${version}.db`);
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (7, 'github', '18941', 'One', '', 1, ''), (8, 'zoho', '5', 'Two', '', 1, '');`);
+    raw.close();
+    const store = Store.open(path);
+
+    expect([store.findTicket('github', '18941'), store.findTicket('zoho', '5')].map((ticket) => [ticket?.id, ticket?.repo])).toEqual([
+      [7, ''],
+      [8, ''],
+    ]);
+    expect(store.reposBySource()).toEqual({});
+
+    store.updateTicket(7, { repo: 'acme/widgets' });
+    const { id: _seven, ...seven } = store.ticket(7)!;
+    const { id: _eight, ...eight } = store.ticket(8)!;
+    store.insertTicket({ ...seven, sourceKey: 'acme/widgets-dashboard#63', repo: 'acme/widgets-dashboard', url: 'u63' });
+    store.insertTicket({ ...eight, source: 'personal', sourceKey: '4', repo: 'work-login/switchboard', url: 'u4' });
+    expect(store.reposBySource()).toEqual({ github: ['acme/widgets', 'acme/widgets-dashboard'], personal: ['work-login/switchboard'] });
+    // The home repository is the one a bare key records; filling records it for bare keys that record none, and nothing else.
+    expect(store.homeRepos()).toEqual({ github: 'acme/widgets', personal: 'work-login/switchboard' });
+    store.updateTicket(7, { repo: '' });
+    expect(store.homeRepos()).toEqual({ personal: 'work-login/switchboard' });
+    store.fillHomeRepo('github', 'acme/widgets');
+    store.fillHomeRepo('github', 'bob/widgets');
+    store.fillHomeRepo('nothing', 'bob/widgets');
+    // Recorded, it holds even when the source keeps only qualified keys.
+    store.updateTicket(7, { sourceKey: 'acme/widgets#18941' });
+    expect(store.homeRepos()).toEqual({ github: 'acme/widgets', personal: 'work-login/switchboard' });
+    store.updateTicket(7, { sourceKey: '18941' });
+    expect([store.ticket(7)?.repo, store.findTicket('github', 'acme/widgets-dashboard#63')?.repo, store.ticket(8)?.repo]).toEqual(['acme/widgets', 'acme/widgets-dashboard', '']);
+    expect(store.ticketByUrl('U63')?.sourceKey).toBe('acme/widgets-dashboard#63');
+    store.close();
+  });
+
+  it('drops Support volume when upgrading: other engineers\' ticket-only triages, queue fields, volume facts and classifications (PRD R84)', () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('DROP TABLE ticketClassifications'));
+    const path = join(dir, 'volume.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, inQueue, assigneeId, repoRoot) VALUES
+        (1, 'community', '1', 'Other', '', 0, 0, 1, 'other', ''), (2, 'zoho', '2', 'Pool', '', 0, 1, 1, NULL, ''), (3, 'github', '3', 'Gone', '', 0, 0, 0, NULL, '');
+      INSERT INTO triages (id, ticketId, startedAt, endedAt, playbook) VALUES (1, 1, 1, 2, 'support:defect'), (2, 2, 1, 2, 'support:defect'), (3, 3, 1, 2, 'dev:question');
+      INSERT INTO ticketClassifications VALUES (1, 'support:defect', NULL, NULL, 2);
+      INSERT INTO sourceStates (name, enabled, volumeStartedAt, volumeLastAt, volumeInterval) VALUES ('community', 1, 1, 5, 300000);
+      INSERT INTO events (id, at, type, actor, ticketId) VALUES (10, 3, 'poll', 'hub', 1), (11, 4, 'volume-worked', 'hub', 1), (12, 5, 'volume-gap', 'hub', NULL), (13, 6, 'poll', 'hub', 2);
+      INSERT INTO changes (eventId, ticketId, entity, entityId, op, fields) VALUES
+        (10, 1, 'ticket', '1', 'update', '{"inQueue":[true,false],"assigneeId":["other",null]}'),
+        (13, 2, 'ticket', '2', 'update', '{"pool":[false,true],"inQueue":[false,true]}');
+      INSERT INTO historyRevisions (ticketId, revision) VALUES (1, 4);`);
+    raw.close();
+
+    const store = Store.open(path);
+    expect([store.ticket(1)?.title, store.ticket(2)?.pool]).toEqual(['Other', true]);
+    expect([store.poolTriages(1), store.poolTriages(2).length, store.poolTriages(3).length]).toEqual([[], 1, 1]);
+    expect(store.enabledSources().has('community')).toBe(true);
+    // An open History tab that read the old changes reads them again.
+    expect([store.historyRevision(1), store.historyRevision(2), store.historyRevision(3)]).toEqual(['5', '1', '0']);
+    store.close();
+
+    const after = new DatabaseSync(path);
+    const columns = (table: string) => (after.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((column) => column.name);
+    expect(columns('tickets')).not.toContain('inQueue');
+    expect(columns('tickets')).not.toContain('assigneeId');
+    expect(columns('sourceStates')).toEqual(['name', 'enabled']);
+    expect(after.prepare("SELECT name FROM sqlite_master WHERE name IN ('ticketClassifications', 'currentQueue')").all()).toEqual([]);
+    expect(after.prepare('SELECT id, type FROM events WHERE id >= 10 ORDER BY id').all()).toEqual([{ id: 10, type: 'poll' }, { id: 13, type: 'poll' }]);
+    expect(after.prepare('SELECT ticketId, fields FROM changes ORDER BY id').all()).toEqual([{ ticketId: 2, fields: '{"pool":[false,true]}' }]);
+    after.close();
+  });
+
+  it('marks a version 31 link mentioned only when triage added it to a queue source ticket and no accepted session report named it (PRD R61)', () => {
+    const path = join(dir, 'v31.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, 31).join(';'));
+    raw.exec(`PRAGMA user_version = 31;
+      INSERT INTO sourceStates (name, enabled, volumeStartedAt) VALUES ('zoho', 1, 1);
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'zoho', '1', 'One', '', 1, ''), (2, 'github', '2', 'Two', '', 1, '');
+      INSERT INTO links (id, ticketId, label, target, reportedAt) VALUES
+        (1, 1, 'Issue #5', 'https://github.com/o/r/issues/5', 1),
+        (2, 1, 'Issue #6', 'https://github.com/o/r/issues/6', 1),
+        (3, 1, 'PR #7', 'https://github.com/o/r/pull/7', 1),
+        (4, 2, 'Pull request #8', 'https://github.com/o/r/pull/8', 1),
+        (5, 1, 'Issue #9', 'https://github.com/o/r/issues/9', 1);
+      INSERT INTO events (id, at, type, actor, ticketId, detail) VALUES
+        (101, 1, 'triage-succeeded', 'triage', 1, '{}'),
+        (102, 2, 'report', 'session', 1, '{"kind":"link","label":"Issue #6","target":"https://github.com/o/r/issues/6"}'),
+        (103, 2, 'report', 'session', 1, '{"kind":"link","label":"PR #7","target":"https://github.com/o/r/pull/7"}'),
+        (104, 1, 'triage-succeeded', 'triage', 2, '{}');
+      INSERT INTO events (id, at, type, actor, ticketId, detail, refused) VALUES
+        (105, 2, 'report', 'session', 1, '{"kind":"link","label":"Issue #9","target":"https://github.com/o/r/issues/9"}', 'Refused.');
+      INSERT INTO changes (eventId, ticketId, entity, entityId, op, fields) VALUES
+        (101, 1, 'link', '1', 'insert', '{}'), (101, 1, 'link', '2', 'insert', '{}'), (103, 1, 'link', '3', 'insert', '{}'), (104, 2, 'link', '4', 'insert', '{}'), (101, 1, 'link', '5', 'insert', '{}');`);
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect([...store.linksFor(1), ...store.linksFor(2)].map((link) => [link.id, link.mentioned])).toEqual([[1, true], [2, false], [3, false], [5, true], [4, false]]);
+    store.close();
+  });
+
+  it('marks the sessions the register event inserted as registered when upgrading, and no other (PRD R81)', () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('ADD COLUMN registered'));
+    const path = join(dir, 'registered.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'adhoc', '1', 'One', '', 1, ''), (2, 'adhoc', '2', 'Two', '', 1, '');
+      INSERT INTO workItems (id, ticketId, status, createdAt, statusAt) VALUES (1, 1, 'running', 1, 1), (2, 2, 'running', 2, 2);
+      INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES ('s1', 1, 'task', 'claude', 'D:/a', 'ended', 1, 1, 1), ('s2', 2, 'task', 'claude', 'D:/b', 'ended', 2, 2, 1);
+      INSERT INTO events (id, at, type, actor) VALUES (1001, 1, 'register', 'operator'), (1002, 2, 'adhoc', 'operator');
+      INSERT INTO changes (eventId, ticketId, workItemId, sessionId, entity, entityId, op, fields) VALUES
+        (1001, 1, 1, 's1', 'session', 's1', 'insert', '{}'), (1002, 2, 2, 's2', 'session', 's2', 'insert', '{}');`);
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect([store.session('s1'), store.session('s2')].map((session) => [session!.registered, session!.withoutCodeMode])).toEqual([[true, false], [false, false]]);
+    store.close();
+  });
+
+  it("keeps a task report's prompt as its reported prompt when upgrading, and none for another work item (PRD R68, R77)", () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('ADD COLUMN reportedPrompt'));
+    const path = join(dir, 'reported.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', '', 1, ''), (2, 'adhoc', '2', 'Two', '', 1, '');
+      INSERT INTO workItems (id, ticketId, playbook, taskPrompt, status, createdAt, statusAt, parentId) VALUES
+        (1, 1, 'dev:question', '/answer', 'running', 1, 1, NULL),
+        (2, 2, NULL, 'Fix the flaky test', 'unstarted', 2, 2, 1);`);
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect([store.workItem(1)!.reportedPrompt, store.workItem(2)!.reportedPrompt]).toEqual([null, 'Fix the flaky test']);
+    store.close();
+  });
+
+  it('Upgrade_SpeechAndPersonaColumns_DroppedKeepingPrimaryResponse', () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('RENAME COLUMN speak TO primaryResponse'));
+    const path = join(dir, 'speech.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'adhoc', '1', 'One', '', 1, '');
+      INSERT INTO workItems (id, ticketId, status, createdAt, statusAt) VALUES (1, 1, 'running', 1, 1);
+      INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released, personaId, personaVersion) VALUES ('s1', 1, 'task', 'claude', 'D:/a', 'idle', 1, 1, 0, 'orion', 'abc');
+      INSERT INTO replies (ord, id, sessionId, workItemId, at, kind, opening, source, withdrawn, speak, tone, spokenState, spokenAtMs, saidChars) VALUES (1, 'r1', 's1', 1, 1, 'reply', 'Done. More.', 'transcript', 0, 'Done.', 'calm', 'played', 900, 5);
+      INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text, provisional, withdrawn, spokenRequested, interruptedReplyId, interruptedSaid, interruptedRest) VALUES (2, 'm1', 's1', 1, 2, 'voice', 'hold on', 0, 0, 1, 'r1', 'Done', '');`);
+    raw.close();
+
+    expect(version).toBeGreaterThan(0);
+    const store = Store.open(path);
+
+    expect(store.session('s1')).not.toHaveProperty('personaId');
+    expect(store.session('s1')).not.toHaveProperty('personaVersion');
+    expect(store.reply('r1')).toMatchObject({ primaryResponse: 'Done.' });
+    for (const key of ['speak', 'tone', 'spokenState', 'spokenAtMs', 'saidChars']) {
+      expect(store.reply('r1')).not.toHaveProperty(key);
+    }
+    for (const key of ['spokenRequested', 'interrupted', 'interruptedReplyId']) {
+      expect(store.message('m1')).not.toHaveProperty(key);
+    }
+    store.close();
+  });
+
+  it('Upgrade_DictationColumns_DroppedKeepingVoiceOrigin', () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('DROP COLUMN pieces'));
+    const path = join(dir, 'dictation.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO messages (ord, id, sessionId, workItemId, at, origin, text, provisional, withdrawn, pieces, partial) VALUES (1, 'm1', 's1', 1, 2, 'voice', 'fix it', 0, 0, '[]', 1);
+      INSERT INTO pageSessions (hash, createdAt, usedAt, voice) VALUES ('p', 1, 2, 1);`);
+    raw.close();
+
+    expect(version).toBeGreaterThan(0);
+    const store = Store.open(path);
+
+    expect(store.message('m1')).toMatchObject({ origin: 'voice', text: 'fix it' });
+    expect(store.message('m1')).not.toHaveProperty('pieces');
+    expect(store.message('m1')).not.toHaveProperty('partial');
+    expect(store.pageSession('p')).toEqual({ hash: 'p', createdAt: 1, usedAt: 2, label: '', host: null, login: null });
+    store.close();
+  });
+
+  it('drops Continue in Background and the waiting fork when upgrading, keeping the session and the rest of its History', () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('DROP COLUMN movedAt'));
+    const path = join(dir, 'move.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', 'u', 1, ''), (2, 'github', '2', 'Two', 'u', 1, '');
+      INSERT INTO workItems (id, ticketId, status, createdAt, statusAt) VALUES (1, 1, 'running', 1, 1), (2, 2, 'running', 1, 1);
+      INSERT INTO sessions (id, workItemId, kind, provider, nativeSessionId, shortId, cwd, state, stateAt, startedAt, released, retiredIds, move, movedAt, pendingFork)
+        VALUES ('s1', 1, 'task', 'claude', 'n1', 'n1', 'D:/a', 'running', 1, 1, 1, 'n0', '{"id":"m1","pid":42,"phase":"waiting","at":5,"deadline":null}', 4, 'n2'),
+               ('s2', 2, 'task', 'claude', 'n3', 'n3', 'D:/b', 'idle', 1, 1, 0, '', NULL, NULL, NULL);
+      INSERT INTO events (id, at, type, actor, ticketId, workItemId, sessionId) VALUES (101, 5, 'fork', 'session', 1, 1, 's1'), (102, 6, 'session-state', 'session', 1, 1, 's1'), (103, 7, 'session-state', 'session', 2, 2, 's2');
+      INSERT INTO changes (eventId, ticketId, workItemId, sessionId, entity, entityId, op, fields) VALUES
+        (101, 1, 1, 's1', 'session', 's1', 'update', '{"pendingFork":[null,"n2"]}'),
+        (102, 1, 1, 's1', 'session', 's1', 'update', '{"state":["running","idle"],"pendingFork":["n2",null]}'),
+        (103, 2, 2, 's2', 'session', 's2', 'update', '{"state":["running","idle"]}');
+      INSERT INTO historyRevisions (ticketId, revision) VALUES (1, 3), (2, 1);`);
+    raw.close();
+
+    expect(version).toBeGreaterThan(0);
+    const store = Store.open(path);
+
+    expect(store.session('s1')).toMatchObject({ nativeSessionId: 'n1', state: 'running', released: true, retiredIds: ['n0'] });
+    for (const key of ['move', 'movedAt', 'pendingFork']) {
+      expect(store.session('s1')).not.toHaveProperty(key);
+    }
+    expect(store.session('s2')).toMatchObject({ nativeSessionId: 'n3', state: 'idle' });
+    // A page holding ticket 1's History reads it again; ticket 2's did not change.
+    expect([store.historyRevision(1), store.historyRevision(2)]).toEqual(['4', '1']);
+    store.close();
+
+    const migrated = new DatabaseSync(path);
+    expect(migrated.prepare('SELECT eventId, fields FROM changes WHERE eventId > 100 ORDER BY id').all()).toEqual([
+      { eventId: 102, fields: '{"state":["running","idle"]}' },
+      { eventId: 103, fields: '{"state":["running","idle"]}' },
+    ]);
+    // The event whose only change was the waiting fork goes with it, so History shows no empty entry.
+    expect(migrated.prepare('SELECT id FROM events WHERE id > 100 ORDER BY id').all()).toEqual([{ id: 102 }, { id: 103 }]);
+    migrated.close();
+  });
+
+  it('migrates a new file to the current version, in WAL mode, and reopens it without migrating again', () => {
+    const path = join(dir, 'switchboard.db');
+    const store = Store.open(path);
+
+    store.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: 5, repoRoot: '' });
+    store.close();
+
+    const raw = new DatabaseSync(path);
+    expect(raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: MIGRATIONS.length });
+    expect(raw.prepare('PRAGMA journal_mode').get()).toEqual({ journal_mode: 'wal' });
+    raw.close();
+
+    const reopened = Store.open(path);
+    expect(reopened.findTicket('github', '1')).toEqual({ id: 1, source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: 5, repoRoot: '', adhocKey: null, hostWindow: null, handledAssignmentKey: null, snoozeComment: null, blockers: [] });
+    reopened.close();
+  });
+
+  it('lists ad-hoc keys with the moved ones, and deletes a ticket only when nothing is on it (PRD R83)', () => {
+    const store = Store.open(':memory:');
+    const ticket = { ref: '', sourceId: null, title: 'T', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' };
+    const bare = store.insertTicket({ ...ticket, source: 'github', sourceKey: '115' });
+    const held = store.insertTicket({ ...ticket, source: 'github', sourceKey: '116' });
+
+    store.insertTicket({ ...ticket, source: 'adhoc', sourceKey: '2' });
+    store.insertTicket({ ...ticket, source: 'github', sourceKey: '117', adhocKey: '5' });
+    store.addLink({ ticketId: held.id, label: 'Issue', target: 'https://github.com/o/r/issues/1', reportedAt: 1, mentioned: false });
+
+    expect(store.adhocKeys().sort()).toEqual(['2', '5']);
+    expect(() => store.deleteBareTicket(held.id)).toThrow('Ticket 2 has work items, triages, a worktree or links.');
+    expect(store.ticket(held.id)).not.toBeNull();
+
+    store.deleteBareTicket(bare.id);
+    expect(store.ticket(bare.id)).toBeNull();
+    store.close();
+  });
+
+  it('moves a version 1 database to the current schema, keeping each triage with its ticket, unrated, without its summary and with no focus', () => {
+    const path = join(dir, 'v1.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS[0]!);
+    raw.exec('PRAGMA user_version = 1');
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (7, 'github', '1', 'One', 'u', 1, '')");
+    raw.exec("INSERT INTO workItems (id, ticketId, status, queuedAt, createdAt) VALUES (3, 7, 'awaiting-approval', NULL, 1)");
+    raw.exec("INSERT INTO triages (id, workItemId, summary, startedAt, endedAt) VALUES (5, 3, 'A summary.', 1, 2)");
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect(store.ticket(7)).toMatchObject({ pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null });
+    expect(store.ticket(7)).not.toHaveProperty('iceboxed');
+    // A work item waiting to be started is unstarted from migration 4 on (PRD R34).
+    expect(store.workItem(3)).toMatchObject({ status: 'unstarted' });
+    expect(store.work.approval(3)).toBeNull();
+    expect(store.workItem(3)).not.toHaveProperty('needsPick');
+    expect(store.triagesFor(3)).toEqual([{ id: 5, ticketId: 7, workItemId: 3, context: null, playbook: null, immediacy: null, severity: null, focus: null, model: null, startedAt: 1, endedAt: 2, error: null }]);
+    store.close();
+  });
+
+  it('moves a version 6 iceboxed ticket to an indefinite snooze, lists only timed snoozes that are due, and lists the snoozes in force', () => {
+    const path = join(dir, 'v6.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, 6).join(';'));
+    raw.exec('PRAGMA user_version = 6');
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, iceboxed, repoRoot) VALUES (7, 'zoho', '1', 'Cold', 'u', 0, 1, 1, ''), (8, 'zoho', '2', 'Warm', 'u', 0, 1, 0, '')");
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect(store.ticket(7)).toMatchObject({ snoozed: true, snoozedUntil: null });
+    expect(store.ticket(8)).toMatchObject({ snoozed: false, snoozedUntil: null });
+    expect(store.dueSnoozes(Number.MAX_SAFE_INTEGER)).toEqual([]);
+
+    store.updateTicket(8, { snoozed: true, snoozedUntil: 100 });
+    expect(store.dueSnoozes(99)).toEqual([]);
+    expect(store.dueSnoozes(100).map((ticket) => ticket.id)).toEqual([8]);
+    expect(store.snoozedTickets(99).map((ticket) => ticket.id)).toEqual([7, 8]);
+    expect(store.snoozedTickets(100).map((ticket) => ticket.id)).toEqual([7]);
+    store.close();
+  });
+
+  it('ends a version 10 snooze on a ticket out of the source scope, and keeps one on an assigned or pool ticket', () => {
+    const path = join(dir, 'v10.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, 10).join(';'));
+    raw.exec('PRAGMA user_version = 10');
+    raw.exec(
+      "INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, snoozed, snoozedUntil, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, 0, 1, 50, ''), (2, 'zoho', '2', 'b', 'u', 0, 1, 1, NULL, ''), (3, 'github', '3', 'c', 'u', 0, 0, 1, 50, '')",
+    );
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect([1, 2, 3].map((id) => [store.ticket(id)?.snoozed, store.ticket(id)?.snoozedUntil])).toEqual([
+      [true, 50],
+      [true, null],
+      [false, null],
+    ]);
+    store.close();
+  });
+
+  it('blocks a version 11 work item waiting on a pick session, keeping its error, points it at Triage again, and drops needsPick and failedStep', () => {
+    const path = join(dir, 'v11.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, 11).join(';'));
+    raw.exec('PRAGMA user_version = 11');
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, pool, repoRoot) VALUES (1, 'zoho', '1', 'a', 'u', 0, 1, '')");
+    raw.exec(
+      "INSERT INTO workItems (id, ticketId, playbook, status, failedStep, error, createdAt, statusAt, needsPick) VALUES (1, 1, 'support:case', 'blocked', 'pick', 'Stopped by you.', 1, 7, 1), (2, 1, 'support:case', 'setup', NULL, NULL, 1, 8, 1), (3, 1, 'support:case', 'done', NULL, NULL, 1, 9, 1), (4, 1, 'support:case', 'running', NULL, NULL, 1, 9, 0)",
+    );
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect([1, 2, 3, 4].map((id) => store.workItem(id))).toMatchObject([
+      { status: 'blocked', error: 'Stopped by you.' },
+      { status: 'blocked', error: 'Pick sessions were removed. Triage again triages the ticket, and its task claims it.' },
+      { status: 'done' },
+      { status: 'running' },
+    ]);
+    expect(store.workItem(1)).not.toHaveProperty('needsPick');
+    expect(store.workItem(1)).not.toHaveProperty('failedStep');
+    store.close();
+  });
+
+  it('moves a version 3 work item waiting to be started to unstarted, and keeps one with an approval report', () => {
+    const path = join(dir, 'v3.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, 3).join(';'));
+    raw.exec('PRAGMA user_version = 3');
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'One', 'u', 1, '')");
+    raw.exec("INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'awaiting-approval', 1), (2, 1, 'awaiting-approval', 1), (3, 1, 'running', 1)");
+    raw.exec("UPDATE workItems SET approvalPrompt = '/publish' WHERE id = 2");
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect([1, 2, 3].map((id) => store.workItem(id)?.status)).toEqual(['unstarted', 'awaiting-approval', 'running']);
+    expect([1, 2, 3].map((id) => store.work.approval(id)?.prompt ?? null)).toEqual([null, '/publish', null]);
+    store.close();
+  });
+
+  it('gives a version 4 ad-hoc ticket its #n reference and leaves polled ones for the next poll', () => {
+    const path = join(dir, 'v4.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, 4).join(';'));
+    raw.exec('PRAGMA user_version = 4');
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'adhoc', '3', 'a', '', 1, ''), (2, 'forum', '34295', 't', 'u', 0, '')");
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect([store.ticket(1)?.ref, store.ticket(2)?.ref]).toEqual(['#3', '']);
+    store.close();
+  });
+
+  it('estimates version 5 in-queue times from the times already stored', () => {
+    const path = join(dir, 'v5.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, 5).join(';'));
+    raw.exec('PRAGMA user_version = 5');
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'adhoc', '1', 'a', '', 1, ''), (2, 'github', '2', 'b', 'u', 1, '')");
+    raw.exec(
+      "INSERT INTO workItems (id, ticketId, status, queuedAt, createdAt, doneAt) VALUES (1, 1, 'running', NULL, 10, NULL), (2, 2, 'blocked', NULL, 20, NULL), (3, 2, 'done', NULL, 5, 9), (4, 2, 'queued', 40, 30, NULL)",
+    );
+    raw.exec(
+      "INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, endedAt, released) VALUES ('a', 1, 'task', 'claude', '', 'running', 12, 12, NULL, 0), ('b', 2, 'task', 'claude', '', 'ended', 25, 21, 25, 1), ('c', 4, 'task', 'claude', '', 'ended', 35, 31, 35, 1)",
+    );
+    raw.close();
+
+    const store = Store.open(path);
+
+    // An ad-hoc ticket entered scope with its first work item; a polled ticket waits for the next poll. A done item counts from its creation,
+    // and a queued retry from its queue time, not from its earlier session.
+    expect([store.ticket(1)?.scopeAt, store.ticket(2)?.scopeAt]).toEqual([10, null]);
+    expect([1, 2, 3, 4].map((id) => [store.workItem(id)?.statusAt, store.workItem(id)?.runStartedAt, store.workItem(id)?.scopeAt])).toEqual([
+      [12, 12, null],
+      [25, 21, null],
+      [9, 5, 5],
+      [40, 40, null],
+    ]);
+    store.close();
+  });
+
+  it('gives a version 7 approval its newest linked file as its report, and drops every local-file link', () => {
+    const path = join(dir, 'v7.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, 7).join(';'));
+    raw.exec('PRAGMA user_version = 7');
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, ''), (2, 'github', '2', 'b', 'u', 1, '')");
+    raw.exec("INSERT INTO workItems (id, ticketId, status, createdAt, approvalPrompt) VALUES (1, 1, 'awaiting-approval', 1, '/publish'), (2, 2, 'running', 1, NULL)");
+    raw.exec(
+      "INSERT INTO links (ticketId, label, target, reportedAt) VALUES (1, 'Old', 'D:\\wt\\round-1.md', 1), (1, 'New', 'D:\\wt\\round-2.md', 2), (1, 'PR', 'https://github.com/o/r/pull/3', 3), (2, 'Decisions', 'D:\\wt\\decisions.md', 1)",
+    );
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect([store.work.approval(1)?.draft, store.work.approval(2)]).toEqual(['D:\\wt\\round-2.md', null]);
+    expect([...store.linksFor(1), ...store.linksFor(2)].map((link) => link.target)).toEqual(['https://github.com/o/r/pull/3']);
+    store.close();
+  });
+
+  it('offers a version 8 session every report, as its prompt did', () => {
+    const path = join(dir, 'v8.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, 8).join(';'));
+    raw.exec('PRAGMA user_version = 8');
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, '')");
+    raw.exec("INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'running', 1)");
+    raw.exec("INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES ('s1', 1, 'task', 'claude', 'C:/r', 'running', 1, 1, 0)");
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect(store.session('s1')?.reports).toEqual(['stage', 'worktree', 'done', 'approval', 'link']);
+    store.updateSession('s1', { reports: ['stage', 'link'] });
+    expect(store.session('s1')?.reports).toEqual(['stage', 'link']);
+    store.updateSession('s1', { reports: [] });
+    expect(store.session('s1')?.reports).toEqual([]);
+    store.close();
+  });
+
+  it('gives a version 25 session no retired copies and no external flag, and keeps them across a reopen (PRD R78, R81)', () => {
+    const path = join(dir, 'v25.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, 25).join(';'));
+    raw.exec('PRAGMA user_version = 25');
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, '')");
+    raw.exec("INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'running', 1)");
+    raw.exec("INSERT INTO sessions (id, workItemId, kind, provider, nativeSessionId, shortId, cwd, state, stateAt, startedAt, released) VALUES ('s1', 1, 'task', 'claude', 'n1', 'n1', 'C:/r', 'running', 1, 1, 0)");
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect(store.session('s1')).toMatchObject({ retiredIds: [], external: false });
+    store.updateSession('s1', { nativeSessionId: 'n3', shortId: 'n3', retiredIds: ['n1', 'n2'], external: true });
+    store.close();
+
+    const reopened = Store.open(path);
+    expect(reopened.session('s1')).toMatchObject({ nativeSessionId: 'n3', retiredIds: ['n1', 'n2'], external: true });
+    reopened.close();
+  });
+
+  it('lists every native and retired ID of every session, ended ones too', () => {
+    const store = Store.open(':memory:');
+    const ticket = store.insertTicket({ source: 'adhoc', sourceKey: 'k', ref: '#k', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: 1, lastPolledAt: null, repoRoot: '' } as never);
+    const item = store.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: 1 } as never);
+    const session = { workItemId: item.id, kind: 'task', provider: 'claude', shortId: null, cwd: 'C:/r', stateAt: 1, startedAt: 1, released: false } as const;
+
+    expect(store.nativeSessionIds()).toEqual(new Set());
+    store.insertSession({ ...session, id: 's1', nativeSessionId: 'n3', state: 'ended', retiredIds: ['n1', 'n2'] } as never);
+    store.insertSession({ ...session, id: 's2', nativeSessionId: null, state: 'starting', retiredIds: [] } as never);
+    store.insertSession({ ...session, id: 's3', nativeSessionId: 't1', state: 'idle', retiredIds: [] } as never);
+
+    expect(store.nativeSessionIds()).toEqual(new Set(['n1', 'n2', 'n3', 't1']));
+    store.close();
+  });
+
+  it('drops the window bindings and keeps the host of every hosted conversation', () => {
+    const version = MIGRATIONS.indexOf('DROP TABLE windowBindings;');
+    const path = join(dir, 'window-bindings.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version}`);
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot, hostWindow) VALUES (1, 'adhoc', '1', 'a', '', 1, 'D:/w', 'C:/sb/windows/gh-7-widgets-655280.code-workspace'), (2, 'adhoc', '2', 'b', '', 1, 'D:/git/support', 'D:/git/support'), (3, 'adhoc', '3', 'c', '', 1, 'D:/w', 'a3f9c0de11b2a3f9c0de11b2')");
+    raw.exec("INSERT INTO windowBindings (file, workItemId, since, scopeGen, selectedWorkItemId) VALUES ('c:/sb/windows/gh-7-widgets-655280.code-workspace', 1, 1, 2, 1)");
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect([1, 2, 3].map((id) => store.ticket(id)?.hostWindow)).toEqual(['C:/sb/windows/gh-7-widgets-655280.code-workspace', 'D:/git/support', 'a3f9c0de11b2a3f9c0de11b2']);
+    store.close();
+
+    const check = new DatabaseSync(path);
+    expect(check.prepare("SELECT name FROM sqlite_master WHERE name = 'windowBindings'").all()).toEqual([]);
+    expect(check.prepare('PRAGMA user_version').get()).toEqual({ user_version: MIGRATIONS.length });
+    check.close();
+  });
+
+  it('gives an existing session no Code Mode and no launch, keeps them across a reopen, and leaves them out of the activity log (PRD R93)', () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('ADD COLUMN codeMode'));
+    const path = join(dir, 'code-mode.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version}`);
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, '')");
+    raw.exec("INSERT INTO workItems (id, ticketId, status, createdAt, statusAt) VALUES (1, 1, 'running', 1, 1)");
+    raw.exec("INSERT INTO sessions (id, workItemId, kind, provider, nativeSessionId, shortId, cwd, state, stateAt, startedAt, released) VALUES ('s1', 1, 'task', 'claude', 'n1', 'n1', 'C:/r', 'running', 1, 1, 0)");
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect(store.session('s1')).toMatchObject({ codeMode: false, launchId: null });
+    store.beginEvent({ at: 2, type: 'marker', actor: 'session', ticketId: 1, workItemId: 1, sessionId: 's1', detail: null });
+    store.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle' });
+    store.endEvent();
+
+    const changes = store.ticketHistory(1)!.events.flatMap((event) => event.changes);
+
+    expect(changes.map((change) => Object.keys(change.fields))).toEqual([['state']]);
+    store.close();
+
+    const reopened = Store.open(path);
+    expect(reopened.session('s1')).toMatchObject({ codeMode: true, launchId: 'launch-1' });
+    reopened.close();
+  });
+
+  it('clears the warning of a version 9 work item done because its ticket left the assigned state', () => {
+    const path = join(dir, 'v9.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, 9).join(';'));
+    raw.exec('PRAGMA user_version = 9');
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 0, '')");
+    raw.exec(
+      "INSERT INTO workItems (id, ticketId, status, createdAt, doneReason, warning) VALUES (1, 1, 'done', 1, 'unassigned', 'Left.'), (2, 1, 'done', 1, 'session', 'Kept.'), (3, 1, 'blocked', 1, NULL, 'Kept.')",
+    );
+    // A session keeps item 1 through migration 16, which deletes sessionless items done as unassigned.
+    raw.exec("INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES ('s1', 1, 'task', 'claude', 'c', 'ended', 1, 1, 1)");
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect([1, 2, 3].map((id) => store.workItem(id)?.warning)).toEqual([null, 'Kept.', 'Kept.']);
+    store.close();
+  });
+
+  it('refuses a database from a newer schema', () => {
+    const path = join(dir, 'newer.db');
+    const raw = legacyDb(path);
+    raw.exec('PRAGMA user_version = 99');
+    raw.close();
+
+    expect(() => Store.open(path)).toThrow(`The database is schema version 99, newer than this hub supports (${MIGRATIONS.length}).`);
+  });
+
+  it('gives a version 14 work item no parent, and lists the work items a parent created', () => {
+    const path = join(dir, 'v14.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, 14).join(';'));
+    raw.exec('PRAGMA user_version = 14');
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, '')");
+    raw.exec("INSERT INTO workItems (id, ticketId, status, createdAt) VALUES (1, 1, 'running', 1)");
+    raw.close();
+
+    const store = Store.open(path);
+    const { id: _, ...base } = store.workItem(1)!;
+    const child = store.insertWorkItem({ ...base, status: 'unstarted', parentId: 1 });
+    store.insertWorkItem({ ...base, status: 'unstarted', parentId: null });
+
+    expect(store.workItem(1)?.parentId).toBeNull();
+    expect(store.workItemsWithParent(1).map((item) => item.id)).toEqual([child.id]);
+    expect(store.workItemsWithParent(child.id)).toEqual([]);
+    store.close();
+  });
+
+  it('gives version 17 work items no held approval, and stores a held approval as a boolean', () => {
+    const path = join(dir, 'v17.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, 17).join(';'));
+    raw.exec('PRAGMA user_version = 17');
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, '')");
+    raw.exec("INSERT INTO workItems (id, ticketId, status, createdAt, approvalPrompt) VALUES (1, 1, 'awaiting-approval', 1, '/publish')");
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect(store.workItem(1)?.status).toBe('awaiting-approval');
+    expect(store.work.approval(1)?.held).toBe(false);
+    store.work.holdApproval(1, true);
+    expect(store.work.approval(1)?.held).toBe(true);
+    store.close();
+  });
+
+  it('makes a version 19 turn that finished without a done or approval report finished, and gives ready work items their readyAt', () => {
+    const path = join(dir, 'v19.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, 19).join(';'));
+    raw.exec('PRAGMA user_version = 19');
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, '')");
+    raw.exec(
+      `INSERT INTO workItems (id, ticketId, status, error, createdAt, statusAt, approvalPrompt) VALUES
+        (1, 1, 'blocked', 'The session finished its turn.', 1, 10, NULL), (2, 1, 'blocked', 'The session ended.', 1, 20, NULL),
+        (3, 1, 'blocked', 'Stopped by you.', 1, 30, NULL), (4, 1, 'awaiting-approval', NULL, 1, 40, '/publish'),
+        (5, 1, 'running', NULL, 1, 50, '/publish'), (6, 1, 'done', NULL, 1, 60, '/publish')`,
+    );
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect([1, 2, 3, 4, 5, 6].map((id) => [store.workItem(id)?.status, store.workItem(id)?.error, store.workItem(id)?.readyAt, store.workItem(id)?.orderAt])).toEqual([
+      ['finished', null, 10, null],
+      ['finished', null, 20, null],
+      ['blocked', 'Stopped by you.', null, null],
+      ['awaiting-approval', null, 40, null],
+      ['running', null, null, null],
+      ['done', null, null, null],
+    ]);
+    store.close();
+  });
+
+  it('keeps version 15 work items with their sessions, triages, pastes and parents, deletes sessionless childless ones done as unassigned, never reuses a deleted ID, and enforces foreign keys after', () => {
+    const path = join(dir, 'v15.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, 15).join(';'));
+    raw.exec('PRAGMA user_version = 15');
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, '')");
+    raw.exec(
+      "INSERT INTO workItems (id, ticketId, status, createdAt, statusAt, parentId, doneReason) VALUES (1, 1, 'done', 1, 2, NULL, 'unassigned'), (2, 1, 'unstarted', 3, 4, 1, NULL), " +
+        "(3, 1, 'triaging', 5, 5, NULL, NULL), (4, 1, 'done', 6, 6, NULL, 'operator'), (5, 1, 'done', 7, 7, NULL, 'unassigned'), (6, 1, 'done', 8, 8, NULL, 'unassigned'), (7, 1, 'done', 9, 9, 6, 'operator')",
+    );
+    raw.exec("INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES ('s1', 1, 'task', 'claude', 'c', 'ended', 1, 1, 1)");
+    raw.exec("INSERT INTO triages (ticketId, workItemId, startedAt) VALUES (1, 1, 1), (1, 3, 5), (1, 5, 7)");
+    raw.exec("INSERT INTO pastes (workItemId, label, file, reportedAt) VALUES (1, 'Reply', 'f', 1), (5, 'Reply', 'g', 7)");
+    raw.close();
+
+    const store = Store.open(path);
+
+    // Item 1 has a session and item 6 a child, so only item 5 is deleted, with its triage and paste.
+    expect(store.workItemsForTicket(1).map((item) => item.id)).toEqual([1, 2, 3, 4, 6, 7]);
+    expect(store.pastesFor(5)).toEqual([]);
+    expect(store.triagesFor(5)).toEqual([]);
+    expect(store.workItem(2)).toMatchObject({ status: 'unstarted', createdAt: 3, statusAt: 4, parentId: 1 });
+    expect(store.sessionsFor(1).map((session) => session.id)).toEqual(['s1']);
+    expect(store.triagesFor(1)).toHaveLength(1);
+    expect(store.pastesFor(1)).toHaveLength(1);
+
+    store.deleteWorkItem(3);
+    expect(store.workItem(3)).toBeNull();
+    expect(store.triagesFor(3)).toEqual([]);
+    const { id: _, ...base } = store.workItem(2)!;
+    expect(store.insertWorkItem({ ...base, parentId: null }).id).toBe(8);
+    const kept = store.sessionsFor(1)[0]!;
+    store.deleteWorkItem(1);
+    expect(store.workItem(1)).toBeNull();
+    expect(store.session('s1')).toBeNull();
+    expect(store.pastesFor(1)).toEqual([]);
+    expect(store.workItem(2)?.parentId).toBeNull();
+    expect(() => store.insertSession({ ...kept, id: 's2', workItemId: 99 })).toThrow(/FOREIGN KEY/);
+    store.close();
+  });
+
+  it('keeps each source off until it is turned on, and keeps the latest state across reopening', () => {
+    const path = join(dir, 'switchboard.db');
+    const store = Store.open(path);
+
+    expect(store.enabledSources()).toEqual(new Set());
+    store.setSourceEnabled('github', true);
+    store.setSourceEnabled('zoho', true);
+    store.setSourceEnabled('zoho', false);
+    store.close();
+
+    const reopened = Store.open(path);
+
+    expect(reopened.enabledSources()).toEqual(new Set(['github']));
+
+    reopened.setSourceEnabled('forum', true);
+    reopened.keepSourceStates(['forum', 'zoho']);
+    expect(reopened.enabledSources()).toEqual(new Set(['forum']));
+    reopened.keepSourceStates([]);
+    expect(reopened.enabledSources()).toEqual(new Set());
+    reopened.close();
+  });
+
+  it('finds the latest session with a Claude session ID', () => {
+    const path = join(dir, 'native.db');
+    Store.open(path).close();
+    const raw = new DatabaseSync(path);
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, '')");
+    raw.exec("INSERT INTO workItems (id, ticketId, status, createdAt, statusAt) VALUES (1, 1, 'running', 1, 1)");
+    raw.exec(
+      "INSERT INTO sessions (id, workItemId, kind, provider, nativeSessionId, cwd, state, stateAt, startedAt, released) VALUES " +
+        "('s1', 1, 'task', 'claude', 'n1', 'c', 'ended', 1, 1, 1), ('s2', 1, 'task', 'claude', 'n1', 'c', 'running', 2, 2, 0), ('s3', 1, 'task', 'claude', 'n2', 'c', 'running', 3, 3, 0)",
+    );
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect(store.sessionByNativeId('n1')?.id).toBe('s2');
+    expect(store.sessionByNativeId('n2')?.id).toBe('s3');
+    expect(store.sessionByNativeId('n3')).toBeNull();
+    store.close();
+  });
+
+  it('rolls back a transaction that throws', () => {
+    const store = Store.open(':memory:');
+
+    expect(() =>
+      store.transaction(() => {
+        store.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+        throw new Error('boom');
+      }),
+    ).toThrow('boom');
+    expect(store.tickets('github')).toEqual([]);
+
+    expect(store.transaction(() => store.insertTicket({ source: 'github', sourceKey: '2', ref: '#2', repo: '', sourceId: null, title: 'Two', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' }).id)).toBe(1);
+    expect(store.tickets('github')).toHaveLength(1);
+  });
+
+  it('finds an assigned or pool ticket by URL ignoring case, and no ticket out of scope or without a URL', () => {
+    const store = Store.open(':memory:');
+    const add = (sourceKey: string, url: string, assigned: boolean, pool: boolean) =>
+      store.insertTicket({ source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: sourceKey, url, assigned, pool, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' }).id;
+
+    add('1', 'https://github.com/o/r/issues/1', false, false);
+    const assigned = add('2', 'https://github.com/O/R/issues/2', true, false);
+    const pool = add('3', 'https://github.com/o/r/issues/3', false, true);
+    add('4', '', true, false);
+
+    expect(store.ticketInScopeByUrl('https://github.com/o/r/issues/2')?.id).toBe(assigned);
+    expect(store.ticketInScopeByUrl('https://github.com/o/r/issues/3')?.id).toBe(pool);
+    expect(store.ticketInScopeByUrl('https://github.com/o/r/issues/1')).toBeNull();
+    expect(store.ticketInScopeByUrl('')).toBeNull();
+    expect(store.ticketInScopeByUrl('https://github.com/o/r/issues/9')).toBeNull();
+  });
+
+  it('throws when an update matches no row', () => {
+    const store = Store.open(':memory:');
+
+    expect(() => store.updateTicket(9, { title: 'x' })).toThrow('No tickets row with id 9.');
+    expect(() => store.updateSession('nope', { released: true })).toThrow('No sessions row with id nope.');
+  });
+
+  it('reads a ticket\'s history: work items newest first, each with its sessions and triages, and pool triages, without contexts or prompts (PRD R59)', () => {
+    const path = join(dir, 'history.db');
+
+    Store.open(path).close();
+
+    const raw = new DatabaseSync(path);
+    raw.exec("INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot) VALUES (1, 'github', '1', 'a', 'u', 1, ''), (2, 'github', '2', 'b', 'u', 1, '')");
+    raw.exec(
+      "INSERT INTO workItems (id, ticketId, playbook, status, taskPrompt, createdAt) VALUES (1, 1, 'dev:review-pr', 'done', 'Review.', 10), (2, 1, 'dev:review-pr', 'running', 'Review again.', 20), (3, 2, 'dev:develop', 'running', NULL, 15)",
+    );
+    raw.exec(
+      "INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES ('t1', 1, 'task', 'claude', 'C:/r', 'ended', 1, 12, 0), ('s1', 1, 'setup', 'claude', 'C:/r', 'ended', 1, 11, 0), ('t2', 2, 'task', 'claude', 'C:/r', 'running', 1, 21, 0), ('x', 3, 'task', 'claude', 'C:/r', 'running', 1, 16, 0)",
+    );
+    raw.exec(
+      "INSERT INTO triages (id, ticketId, workItemId, context, playbook, startedAt, endedAt, error) VALUES (1, 1, 1, 'Context one.', 'dev:review-pr', 10, 11, NULL), (2, 1, NULL, 'Pool context.', NULL, 5, 6, 'Timed out.'), (3, 1, 2, 'Context two.', 'dev:review-pr', 20, 21, NULL), (4, 2, 3, 'Other.', 'dev:develop', 15, 16, NULL)",
+    );
+    raw.close();
+
+    const store = Store.open(path);
+    const history = store.ticketHistory(1)!;
+
+    expect(history.ticket.id).toBe(1);
+    expect(history.workItems.map((item) => [item.id, item.sessions.map((session) => session.id), item.triages.map((triage) => triage.id)])).toEqual([
+      [2, ['t2'], [3]],
+      [1, ['s1', 't1'], [1]],
+    ]);
+    expect(history.poolTriages).toEqual([{ id: 2, ticketId: 1, workItemId: null, playbook: null, immediacy: null, severity: null, focus: null, model: null, startedAt: 5, endedAt: 6, error: 'Timed out.' }]);
+    expect(history.workItems[0]).not.toHaveProperty('taskPrompt');
+    expect(history.workItems[0]!.triages[0]).not.toHaveProperty('context');
+    expect(store.ticketHistory(9)).toBeNull();
+    store.close();
+  });
+
+  it('replaces a ticket worktree link', () => {
+    const store = Store.open(':memory:');
+    const ticket = store.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+
+    store.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/a', branch: '1-a', linkedBy: 'convention' });
+    store.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/b', branch: null, linkedBy: 'report' });
+
+    expect(store.worktreeFor(ticket.id)).toEqual({ id: 1, ticketId: 1, path: 'D:/wt/b', branch: null, linkedBy: 'report' });
+  });
+
+  it("finds the newest work item at a linked worktree's path", () => {
+    const store = Store.open(':memory:');
+    const ticket = store.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+    const item = (id: number) => ({ ticketId: ticket.id, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
+
+    store.insertWorkItem(item(1));
+
+    const newer = store.insertWorkItem(item(2));
+
+    store.linkWorktree({ ticketId: ticket.id, path: '/wt/a', branch: '1-a', linkedBy: 'report' });
+    expect(store.workItemAtWorktree('/wt/a')).toEqual({ id: newer.id, title: 'One' });
+    expect(store.workItemAtWorktree('/wt/b')).toBeNull();
+    // On Windows a path stored with backslashes matches git's forward-slash spelling in any case, non-ASCII letters included.
+    store.linkWorktree({ ticketId: ticket.id, path: 'D:\\Wörk\\wt-c\\', branch: '1-c', linkedBy: 'report' });
+    expect(store.workItemAtWorktree('d:/wÖrk/WT-C', 'win32')).toEqual({ id: newer.id, title: 'One' });
+    expect(store.workItemAtWorktree('d:/wörk/wt', 'win32')).toBeNull();
+    // Elsewhere case and backslashes count; only a trailing slash does not.
+    store.linkWorktree({ ticketId: ticket.id, path: '/work/Wt-d/', branch: '1-d', linkedBy: 'report' });
+    expect(store.workItemAtWorktree('/work/Wt-d', 'linux')).toEqual({ id: newer.id, title: 'One' });
+    expect(store.workItemAtWorktree('/work/wt-d', 'linux')).toBeNull();
+  });
+
+  it.skipIf(process.platform === 'win32')('tells apart worktree paths that differ only in case off Windows', () => {
+    const store = Store.open(':memory:');
+    const ticket = (key: string, title: string) => store.insertTicket({ source: 'github', sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+    const item = (ticketId: number, id: number) => ({ ticketId, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
+    const upper = ticket('1', 'Upper');
+    const lower = ticket('2', 'Lower');
+    const upperItem = store.insertWorkItem(item(upper.id, 1));
+    // The newer work item is at the other path, so a case-insensitive match would find it first.
+    store.insertWorkItem(item(lower.id, 2));
+    store.linkWorktree({ ticketId: upper.id, path: '/work/Feature', branch: null, linkedBy: 'report' });
+    store.linkWorktree({ ticketId: lower.id, path: '/work/feature', branch: null, linkedBy: 'report' });
+
+    expect(store.workItemAtWorktree('/work/Feature')).toEqual({ id: upperItem.id, title: 'Upper' });
+  });
+
+  it('keeps one paste per label per work item, replacing its file in place (R60)', () => {
+    const store = Store.open(':memory:');
+    const ticket = store.insertTicket({ source: 'zoho', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+    const item = (id: number) => ({ ticketId: ticket.id, playbook: 'support:defect', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
+    const first = store.insertWorkItem(item(1));
+    const second = store.insertWorkItem(item(2));
+
+    store.setPaste({ workItemId: first.id, label: 'Customer reply', file: 'D:/case/draft-reply.md', reportedAt: 1 });
+    store.setPaste({ workItemId: first.id, label: 'Private note', file: 'D:/case/private-note.md', reportedAt: 2 });
+    store.setPaste({ workItemId: second.id, label: 'Customer reply', file: 'D:/case/other.md', reportedAt: 3 });
+    store.setPaste({ workItemId: first.id, label: 'Customer reply', file: 'D:/case/draft-reply-2.md', reportedAt: 4 });
+
+    expect(store.pastesFor(first.id)).toEqual([
+      { id: 1, workItemId: first.id, label: 'Customer reply', file: 'D:/case/draft-reply-2.md', reportedAt: 4 },
+      { id: 2, workItemId: first.id, label: 'Private note', file: 'D:/case/private-note.md', reportedAt: 2 },
+    ]);
+    expect(store.pastesFor(second.id).map((paste) => paste.file)).toEqual(['D:/case/other.md']);
+  });
+
+  it("keeps a work item's web page tabs, replaces them whole, reads a malformed closed list as none, and drops them with the work item", () => {
+    const path = join(dir, 'tabs.db');
+    const store = Store.open(path);
+
+    expect(store.pageTabs(7)).toBeNull();
+    store.setPageTabs(7, { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
+    expect(store.pageTabs(7)).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
+    store.setPageTabs(7, { tab: null, closed: [] });
+    expect(store.pageTabs(7)).toEqual({ tab: null, closed: [] });
+    expect(store.pageTabs(8)).toBeNull();
+    // A choice for every work item.
+    expect(store.pagePref('openOn')).toBeNull();
+    store.setPagePref('openOn', 'browser');
+    store.setPagePref('openOn', 'status');
+    expect(store.pagePref('openOn')).toBe('status');
+    store.close();
+
+    const raw = new DatabaseSync(path);
+
+    raw.exec("UPDATE pageTabs SET tab = 'status', closed = '[{\"path\":1},' WHERE workItemId = 7");
+    raw.close();
+
+    const again = Store.open(path);
+
+    expect(again.pageTabs(7)).toEqual({ tab: 'status', closed: [] });
+    again.deleteWorkItem(7);
+    expect(again.pageTabs(7)).toBeNull();
+    again.close();
+  });
+
+  it('ExternalArtifacts_NamedAgain_KeepFirstIdAndTimeWithLatestTitleAndGoWithTheWorkItem', () => {
+    const store = Store.open(':memory:');
+
+    expect(store.externalArtifacts(7)).toEqual([]);
+    expect(store.addExternalArtifact(7, 'D:\\r\\report.md', null, null, 10)).toBe(true);
+    expect(store.addExternalArtifact(7, 'D:\\r\\plan.md', 'Plan', 'plan', 11)).toBe(true);
+    expect(store.addExternalArtifact(7, 'D:\\r\\report.md', null, null, 12)).toBe(false);
+    expect(store.addExternalArtifact(7, 'D:\\r\\report.md', 'Report', 'research', 13)).toBe(true);
+    expect(store.addExternalArtifact(8, 'D:\\r\\report.md', null, null, 14)).toBe(true);
+    expect(store.externalArtifacts(7)).toEqual([
+      { id: 1, path: 'D:\\r\\report.md', title: 'Report', kind: 'research', at: 10 },
+      { id: 2, path: 'D:\\r\\plan.md', title: 'Plan', kind: 'plan', at: 11 },
+    ]);
+    store.deleteWorkItem(7);
+    expect(store.externalArtifacts(7)).toEqual([]);
+    expect(store.externalArtifacts(8)).toHaveLength(1);
+    store.close();
+  });
+
+  it('ExplorerFolders_LearnedTwice_KeptOncePerWorktreeAndSorted', () => {
+    const store = Store.open(':memory:');
+
+    expect(store.explorerFolders('D:\\wt\\a')).toEqual([]);
+    expect(store.addExplorerFolder('D:\\wt\\a', 'out/reports', 10)).toBe(true);
+    expect(store.addExplorerFolder('D:\\wt\\a', 'build/notes', 11)).toBe(true);
+    expect(store.addExplorerFolder('D:\\wt\\a', 'out/reports', 12)).toBe(false);
+    expect(store.addExplorerFolder('D:\\wt\\b', 'tmp', 13)).toBe(true);
+    expect(store.explorerFolders('D:\\wt\\a')).toEqual(['build/notes', 'out/reports']);
+    expect(store.explorerFolders('D:\\wt\\b')).toEqual(['tmp']);
+    store.close();
+  });
+
+  it('ViewedFilesMigration_ExistingTicks_KeepsThemForTheChangesToDisk', () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE viewedFilesScoped'));
+    const path = join(dir, 'viewed-scope.db');
+    const raw = legacyDb(path);
+
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO viewedFiles (workItemId, path, hash, at) VALUES (7, 'src/a.ts', 'h1', 10), (8, 'b.md', 'h2', 11);`);
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect(store.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h1']]));
+    expect(store.viewedFiles(8)).toEqual(new Map([['b.md', 'h2']]));
+    expect(store.viewedFiles(7, 'b..c')).toEqual(new Map());
+    store.close();
+  });
+
+  it('keeps the recent folders newest first, each once, up to RECENT_FOLDER_COUNT', () => {
+    const store = Store.open(':memory:');
+    const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+    expect(store.recentFolders()).toEqual([]);
+    store.rememberFolders(['D:/a', 'D:/b'], same);
+    store.rememberFolders(['d:/B'], same);
+    expect(store.recentFolders()).toEqual(['d:/B', 'D:/a']);
+    store.rememberFolders(Array.from({ length: 12 }, (_, i) => `D:/f${i}`), same);
+    expect(store.recentFolders()).toHaveLength(RECENT_FOLDER_COUNT);
+    expect(store.recentFolders()[0]).toBe('D:/f0');
+    store.setPagePref('recentFolders', '{broken');
+    expect(store.recentFolders()).toEqual([]);
+    store.close();
+  });
+
+  it("keeps a work item's viewed ticks by path at a content hash, clears one, and drops them with the work item", () => {
+    const store = Store.open(join(dir, 'viewed.db'));
+
+    expect(store.viewedFiles(7)).toEqual(new Map());
+    store.setViewedFile(7, 'src/a.ts', 'h1', 10);
+    store.setViewedFile(7, 'src/b.ts', 'h2', 11);
+    store.setViewedFile(7, 'src/a.ts', 'h3', 12);
+    store.setViewedFile(8, 'src/a.ts', 'other', 13);
+    expect(store.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h3'], ['src/b.ts', 'h2']]));
+    store.setViewedFile(7, 'src/b.ts', null, 14);
+    expect(store.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h3']]));
+    // A commit range's ticks are kept apart from the changes to disk, cleared on their own, and dropped with the work item too.
+    store.setViewedFile(7, 'src/a.ts', 'c1', 15, 'b..c');
+    store.setViewedFile(7, 'src/b.ts', 'c2', 15, 'b..c');
+    expect(store.viewedFiles(7, 'b..c')).toEqual(new Map([['src/a.ts', 'c1'], ['src/b.ts', 'c2']]));
+    expect(store.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h3']]));
+    store.setViewedFile(7, 'src/a.ts', null, 16, 'b..c');
+    expect(store.viewedFiles(7, 'b..c')).toEqual(new Map([['src/b.ts', 'c2']]));
+    expect(store.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h3']]));
+    store.deleteWorkItem(7);
+    expect(store.viewedFiles(7, 'b..c')).toEqual(new Map());
+    expect(store.viewedFiles(7)).toEqual(new Map());
+    expect(store.viewedFiles(8)).toEqual(new Map([['src/a.ts', 'other']]));
+    store.close();
+  });
+
+  it('keeps web page sign-ins by hash, records their use, forgets one or all, and trims the stale and the oldest past the limit', () => {
+    const store = Store.open(join(dir, 'pages.db'));
+
+    store.savePageSession('a', 100);
+    store.savePageSession('b', 200);
+    store.savePageSession('c', 300);
+    store.savePageSession('a', 400);
+    expect(store.pageSession('a')).toEqual({ hash: 'a', createdAt: 100, usedAt: 400, label: '', host: null, login: null });
+    expect(store.pageSession('missing')).toBeNull();
+    expect(store.pageSessions().map((one) => one.hash)).toEqual(['a', 'c', 'b']);
+    // Used before 250, or not among the 2 used last.
+    store.trimPageSessions(250, 2);
+    expect([store.pageSession('a'), store.pageSession('b'), store.pageSession('c')]).toEqual([{ hash: 'a', createdAt: 100, usedAt: 400, label: '', host: null, login: null }, null, { hash: 'c', createdAt: 300, usedAt: 300, label: '', host: null, login: null }]);
+    store.trimPageSessions(0, 1);
+    expect(store.pageSession('c')).toBeNull();
+    store.savePageSession('d', 500);
+    expect(store.deletePageSessions('a')).toBe(1);
+    expect(store.deletePageSessions('a')).toBe(0);
+    store.savePageSession('e', 600);
+    expect(store.deletePageSessions()).toBe(2);
+    expect(store.pageSession('e')).toBeNull();
+    store.close();
+  });
+
+  it('keeps a paired device with its name, host and login, and a later use changes only when it was used', () => {
+    const store = Store.open(join(dir, 'devices.db'));
+
+    store.savePageSession('p', 100, { label: 'Android · Chrome', host: 'pc.tailnet.ts.net', login: 'alex@example.com' });
+    store.savePageSession('p', 900, { label: 'other', host: 'other.ts.net', login: 'mallory@example.com' });
+    expect(store.pageSession('p')).toEqual({ hash: 'p', createdAt: 100, usedAt: 900, label: 'Android · Chrome', host: 'pc.tailnet.ts.net', login: 'alex@example.com' });
+    expect(store.pageSessions()).toEqual([store.pageSession('p')]);
+    store.close();
+  });
+
+  it('RenamePageSession_FromItsCurrentName_RenamesOnlyThen', () => {
+    const store = Store.open(join(dir, 'rename.db'));
+
+    store.savePageSession('p', 100);
+    expect(store.renamePageSession('p', 'Windows · Edge', 'Mac · Safari')).toBe(false);
+    expect(store.renamePageSession('p', '', 'Windows · Edge')).toBe(true);
+    // A second rename from the name it had loses to the first.
+    expect(store.renamePageSession('p', '', 'Linux · Firefox')).toBe(false);
+    expect(store.renamePageSession('missing', '', 'Windows · Edge')).toBe(false);
+    expect(store.pageSession('p')).toMatchObject({ label: 'Windows · Edge', usedAt: 100 });
+    store.close();
+  });
+
+});

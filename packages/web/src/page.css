@@ -1139,7 +1139,7 @@ a.sheet-button { display: inline-flex; align-items: center; text-decoration: non
 :where(html:not(.phone)) .detail .artifact-list, :where(html:not(.phone)) .detail .artifact-doc { max-width: none; }
 
 /* Session state icons (architecture.md § Conversation view): one size and weight, a 13 px glyph in a fixed 16 px column centred on the text,
-   muted unless the state needs the operator, a limit holds it, or it failed (IconTone in packages/core/src/group.ts). */
+   muted unless the state needs the operator, a limit holds it, or it failed (IconTone in packages/core/src/list/group.ts). */
 .codicon.state-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; font-size: 13px; line-height: 1; color: var(--vscode-descriptionForeground); }
 .codicon.state-icon.tone-attention { color: var(--vscode-editorWarning-foreground); }
 .codicon.state-icon.tone-error { color: var(--vscode-errorForeground); }

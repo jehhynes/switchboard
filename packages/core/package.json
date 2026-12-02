@@ -14,9 +14,9 @@
       "default": "./dist/time.js"
     },
     "./hubRecord": {
-      "source": "./src/hubRecord.ts",
-      "types": "./dist/hubRecord.d.ts",
-      "default": "./dist/hubRecord.js"
+      "source": "./src/home/hubRecord.ts",
+      "types": "./dist/home/hubRecord.d.ts",
+      "default": "./dist/home/hubRecord.js"
     },
     ".": {
       "source": "./src/index.ts",
@@ -24,24 +24,24 @@
       "default": "./dist/index.js"
     },
     "./group": {
-      "source": "./src/group.ts",
-      "types": "./dist/group.d.ts",
-      "default": "./dist/group.js"
+      "source": "./src/list/group.ts",
+      "types": "./dist/list/group.d.ts",
+      "default": "./dist/list/group.js"
     },
     "./facts": {
-      "source": "./src/facts.ts",
-      "types": "./dist/facts.d.ts",
-      "default": "./dist/facts.js"
+      "source": "./src/transitions/facts.ts",
+      "types": "./dist/transitions/facts.d.ts",
+      "default": "./dist/transitions/facts.js"
     },
     "./snooze": {
-      "source": "./src/snooze.ts",
-      "types": "./dist/snooze.d.ts",
-      "default": "./dist/snooze.js"
+      "source": "./src/list/snooze.ts",
+      "types": "./dist/list/snooze.d.ts",
+      "default": "./dist/list/snooze.js"
     },
     "./settings": {
-      "source": "./src/settings.ts",
-      "types": "./dist/settings.d.ts",
-      "default": "./dist/settings.js"
+      "source": "./src/settings/settings.ts",
+      "types": "./dist/settings/settings.d.ts",
+      "default": "./dist/settings/settings.js"
     },
     "./log": {
       "source": "./src/log.ts",
@@ -49,19 +49,19 @@
       "default": "./dist/log.js"
     },
     "./limit": {
-      "source": "./src/limit.ts",
-      "types": "./dist/limit.d.ts",
-      "default": "./dist/limit.js"
+      "source": "./src/transitions/limit.ts",
+      "types": "./dist/transitions/limit.d.ts",
+      "default": "./dist/transitions/limit.js"
     },
     "./icons": {
-      "source": "./src/icons.ts",
-      "types": "./dist/icons.d.ts",
-      "default": "./dist/icons.js"
+      "source": "./src/list/icons.ts",
+      "types": "./dist/list/icons.d.ts",
+      "default": "./dist/list/icons.js"
     },
     "./linkKinds": {
-      "source": "./src/linkKinds.ts",
-      "types": "./dist/linkKinds.d.ts",
-      "default": "./dist/linkKinds.js"
+      "source": "./src/links/linkKinds.ts",
+      "types": "./dist/links/linkKinds.d.ts",
+      "default": "./dist/links/linkKinds.js"
     },
     "./registry": {
       "source": "./src/registry.ts",
@@ -69,49 +69,49 @@
       "default": "./dist/registry.js"
     },
     "./reports": {
-      "source": "./src/reports.ts",
-      "types": "./dist/reports.d.ts",
-      "default": "./dist/reports.js"
+      "source": "./src/reports/reports.ts",
+      "types": "./dist/reports/reports.d.ts",
+      "default": "./dist/reports/reports.js"
     },
     "./schema": {
-      "source": "./src/schema.ts",
-      "types": "./dist/schema.d.ts",
-      "default": "./dist/schema.js"
+      "source": "./src/routes/schema.ts",
+      "types": "./dist/routes/schema.d.ts",
+      "default": "./dist/routes/schema.js"
     },
     "./event": {
-      "source": "./src/event.ts",
-      "types": "./dist/event.d.ts",
-      "default": "./dist/event.js"
+      "source": "./src/routes/event.ts",
+      "types": "./dist/routes/event.d.ts",
+      "default": "./dist/routes/event.js"
     },
     "./route": {
-      "source": "./src/route.ts",
-      "types": "./dist/route.d.ts",
-      "default": "./dist/route.js"
+      "source": "./src/routes/route.ts",
+      "types": "./dist/routes/route.d.ts",
+      "default": "./dist/routes/route.js"
     },
     "./settingsRoutes": {
-      "source": "./src/settingsRoutes.ts",
-      "types": "./dist/settingsRoutes.d.ts",
-      "default": "./dist/settingsRoutes.js"
+      "source": "./src/routes/settingsRoutes.ts",
+      "types": "./dist/routes/settingsRoutes.d.ts",
+      "default": "./dist/routes/settingsRoutes.js"
     },
     "./newSessionRoutes": {
-      "source": "./src/newSessionRoutes.ts",
-      "types": "./dist/newSessionRoutes.d.ts",
-      "default": "./dist/newSessionRoutes.js"
+      "source": "./src/routes/newSessionRoutes.ts",
+      "types": "./dist/routes/newSessionRoutes.d.ts",
+      "default": "./dist/routes/newSessionRoutes.js"
     },
     "./selectionRoutes": {
-      "source": "./src/selectionRoutes.ts",
-      "types": "./dist/selectionRoutes.d.ts",
-      "default": "./dist/selectionRoutes.js"
+      "source": "./src/routes/selectionRoutes.ts",
+      "types": "./dist/routes/selectionRoutes.d.ts",
+      "default": "./dist/routes/selectionRoutes.js"
     },
     "./rowRoutes": {
-      "source": "./src/rowRoutes.ts",
-      "types": "./dist/rowRoutes.d.ts",
-      "default": "./dist/rowRoutes.js"
+      "source": "./src/routes/rowRoutes.ts",
+      "types": "./dist/routes/rowRoutes.d.ts",
+      "default": "./dist/routes/rowRoutes.js"
     },
     "./sessionInputRoutes": {
-      "source": "./src/sessionInputRoutes.ts",
-      "types": "./dist/sessionInputRoutes.d.ts",
-      "default": "./dist/sessionInputRoutes.js"
+      "source": "./src/routes/sessionInputRoutes.ts",
+      "types": "./dist/routes/sessionInputRoutes.d.ts",
+      "default": "./dist/routes/sessionInputRoutes.js"
     }
   },
   "scripts": {

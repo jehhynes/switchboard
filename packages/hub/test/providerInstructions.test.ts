@@ -21,7 +21,7 @@ describe("the providers' instructions", () => {
   });
 
   it('give every contract the hub wrote before they moved into the providers, byte for byte', () => {
-    const contracts = fixture<{ provider: string; reports: string[]; contract: string }[]>('core/test/fixtures/contracts.json');
+    const contracts = fixture<{ provider: string; reports: string[]; contract: string }[]>('core/src/reports/test/fixtures/contracts.json');
     const tools = reportTools();
 
     expect(new Set(contracts.map((one) => one.provider))).toEqual(new Set(['claude', 'codex']));

@@ -11,11 +11,11 @@ export default defineConfig({
   test: {
     env: testTemp(),
     ...ciTimeouts,
-    include: ['test/**/*.test.ts'],
+    include: ['src/**/test/**/*.test.ts', 'test/**/*.test.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/index.ts'],
+      exclude: ['src/**/test/**', 'src/index.ts'],
       thresholds: { lines: 85, branches: 85, functions: 85, statements: 85 },
     },
   },

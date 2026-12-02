@@ -1,4 +1,4 @@
-import type { Provider } from './settings.js';
+import type { Provider } from './settings/settings.js';
 
 /** Work item statuses (PRD R34). */
 export type WorkItemStatus = 'triaging' | 'unstarted' | 'queued' | 'setup' | 'running' | 'awaiting-approval' | 'finished' | 'blocked' | 'failed' | 'done';

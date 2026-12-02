@@ -22,7 +22,7 @@ describe('the runs a change affects', () => {
     const files = [
       'packages/web/test/replyFade.test.ts',
       'packages/web/test/fixtures/sample.json',
-      'packages/core/test/icons.test.ts',
+      'packages/core/src/list/test/icons.test.ts',
       'packages/conversation/test/slices.test.ts',
       'packages/web/README.md',
       'packages/web/vitest.config.ts',
@@ -68,7 +68,7 @@ describe('the runs a change affects', () => {
       'packages/web/src/timeline.tsx',
       'packages/web/pin.mjs',
       'packages/web/build.mjs',
-      'packages/core/src/icons.ts',
+      'packages/core/src/list/icons.ts',
       'packages/core/icons/f700-hourglass.svg',
       'packages/protocol/src/index.ts',
       'packages/conversation/src/slices.ts',

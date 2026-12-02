@@ -1,4 +1,4 @@
-// The page's typed client: it calls a declared route (packages/core/src/route.ts) and parses the answer by the declaration.
+// The page's typed client: it calls a declared route (packages/core/src/routes/route.ts) and parses the answer by the declaration.
 import { PAGE_COMMAND_PATH } from '@switchboard/core/route';
 import type { Route } from '@switchboard/core/route';
 import { FAILURE_TEXT } from './request.js';
