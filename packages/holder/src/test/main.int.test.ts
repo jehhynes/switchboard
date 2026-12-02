@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { answers } from '@switchboard/core/answers';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HolderClient } from '../client.js';
+import { SCROLLBACK_LINES } from '../protocol.js';
 import { holderLockAddress, parseHolderRecord, recordPath } from '../record.js';
 import type { HolderRecord } from '../record.js';
 
@@ -163,6 +164,50 @@ describe('built holder', () => {
     await client.shutdown();
     expect(await holder.exited).toBe(0);
   }, 30_000);
+
+  it("answers a full scrollback's snapshot of a program's output, asked for as soon as the program has printed it, within the client's own 5-second deadline", async () => {
+    const home = newHome();
+
+    startHolder(home);
+
+    const found = await record(home);
+    // The default deadline: no caller adds a wait of its own.
+    const client = await HolderClient.connect({ port: found.port, token: found.token });
+    const printed = join(home, 'printed.txt');
+    const number = (n: number) => String(n).padStart(6, '0');
+    const last = SCROLLBACK_LINES + 1_999;
+    // Coloured, bold and underlined lines, 2,000 more than the scrollback keeps; the file says the program has written them all.
+    const program = `const line = (n) => '\\u001b[3' + (n % 8) + 'm' + String(n).padStart(6, '0') + ' ' + '\\u2588\\u2593 coloured output '.repeat(9) + '\\u001b[0m\\u001b[1;4m bold\\u001b[0m\\r\\n';
+      for (let n = 0; n <= ${last}; n += 500) process.stdout.write(Array.from({ length: Math.min(500, ${last} + 1 - n) }, (_, k) => line(n + k)).join(''));
+      process.stdout.write('', () => require('fs').writeFileSync(${JSON.stringify(printed)}, 'printed'));
+      setInterval(() => {}, 1000);`;
+
+    await client.spawn({ session: 's1', label: 'item 1', ...nodeProgram(program), cols: 200, rows: 50 });
+    await until(() => existsSync(printed), 'the program to print its output', 60_000);
+
+    // The holder can still be reading and parsing the output when the first snapshot is asked for, and the pseudo-terminal can pass on the
+    // last lines later, so the test asks again until it has them; every answer must come within the deadline.
+    const elapsedMs: number[] = [];
+    const deadline = Date.now() + 60_000;
+    let answers: [Awaited<ReturnType<HolderClient['snapshot']>>, Awaited<ReturnType<HolderClient['snapshot']>>, Awaited<ReturnType<HolderClient['screen']>>];
+
+    do {
+      const askedAt = performance.now();
+
+      answers = await Promise.all([client.snapshot('s1', SCROLLBACK_LINES), client.snapshot('s1', 0), client.screen('s1')]);
+      elapsedMs.push(performance.now() - askedAt);
+    } while (!answers[0].data.includes(number(last)) && Date.now() < deadline);
+
+    const [full, screen, plain] = answers;
+
+    expect(full.data).toContain(number(last));
+    expect(full.data).toContain(number(2_000 + 50));
+    expect(screen.data.length).toBeLessThan(full.data.length);
+    expect(plain.text).toContain(number(last));
+    expect(Math.max(...elapsedMs)).toBeLessThan(5_000);
+    await client.kill('s1');
+    client.close();
+  }, 150_000);
 
   it('exits by itself after the idle time with no live session, whatever clients are connected', async () => {
     const home = newHome();

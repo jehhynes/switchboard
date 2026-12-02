@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Attachment, HolderClient, Viewer } from '../client.js';
-import { SCROLLBACK_LINES } from '../protocol.js';
 import { TOKEN, startHost, until } from './hostFixtures.js';
 import { Raw } from './protocolClient.js';
 import type { TestHost } from './hostFixtures.js';
@@ -211,30 +210,6 @@ describe('snapshot', () => {
     // The attach resized the terminal and the client typed.
     await until(async () => expect((await client.snapshot('s1', 0)).rev).toBe(3));
     raw.socket.destroy();
-    client.close();
-  });
-
-  it("answers a full scrollback's snapshot, with the output just before it still to parse, within the client's own 5-second deadline", { timeout: 30_000 }, async () => {
-    const state = await started();
-    // The default deadline: no caller adds a wait of its own.
-    const client = await HolderClient.connect({ port: state.port, token: TOKEN });
-    const line = (n: number) => `\u001b[3${n % 8}m${String(n).padStart(6, '0')} ${'█▓ coloured output '.repeat(9)}\u001b[0m\u001b[1;4m bold\u001b[0m\r\n`;
-
-    await client.spawn(spawnRequest('s1', { cols: 200, rows: 50 }));
-
-    for (let n = 0; n < SCROLLBACK_LINES + 2_000; n += 500) {
-      state.ptys[0]!.emit(Array.from({ length: 500 }, (_, k) => line(n + k)).join(''));
-    }
-
-    const askedAt = performance.now();
-    const [full, screen, plain] = await Promise.all([client.snapshot('s1', SCROLLBACK_LINES), client.snapshot('s1', 0), client.screen('s1')]);
-    const elapsedMs = performance.now() - askedAt;
-
-    expect(full.data).toContain(String(SCROLLBACK_LINES + 1_999).padStart(6, '0'));
-    expect(full.data).toContain(String(2_000 + 50).padStart(6, '0'));
-    expect(screen.data.length).toBeLessThan(full.data.length);
-    expect(plain.text).toContain(String(SCROLLBACK_LINES + 1_999).padStart(6, '0'));
-    expect(elapsedMs).toBeLessThan(5_000);
     client.close();
   });
 
