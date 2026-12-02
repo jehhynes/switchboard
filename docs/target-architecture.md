@@ -670,7 +670,7 @@ Where a requirement, not the code, causes the complexity, simplifying means chan
 | Requirement | What it costs | Option |
 |---|---|---|
 | Every Claude session is an interactive `claude` in a terminal (R93–R97). | The largest share of provider code: screen reading with provisional copies, guarded typing, hooks, launch markers, identity changes, the holder. | The `environments` branch researched running Claude through its structured interface and reading events instead of a screen. That removes most of this and changes R93–R97. |
-| Records and settings of earlier hubs still load: hosted conversations (R102), sessions from `claude --bg` and `codex exec` (R93, R107), retired voice, dock and chrome-pane settings (R105–R113), old route forms. | Compatibility branches in the live model. | The design confines them to the importer and to parsers at the edge. Retiring them outright removes that code too. |
+| Records and settings of earlier hubs still load: sessions from `claude --bg` and `codex exec` (R93, R107), retired voice, dock and chrome-pane settings (R105–R113), old route forms. | Compatibility branches in the live model. | The design confines them to the importer and to parsers at the edge. Retiring them outright removes that code too. |
 | Registered sessions and fork following (R78, R81). | Identity relations, a second observation path for sessions Switchboard did not start. | Keep, or narrow to sessions Switchboard starts. |
 | Code Mode (R93), experimental. | A second start, resume and identity path inside the Claude module. | Keep behind the provider, or drop until it is stable. |
 

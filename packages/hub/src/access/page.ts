@@ -1,13 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { statSync } from 'node:fs';
-import { basename, join } from 'node:path';
-import { hostKey, isFolderHost } from '@switchboard/core';
+import { join } from 'node:path';
 import type { AccessQueries, PageDevice, ProviderDescriptor } from '@switchboard/core';
 import type { IncomingHttpHeaders } from 'node:http';
 import { ARTIFACT_SEGMENT, artifactType } from '@switchboard/conversation';
 import { PAGE_SCRIPT_HASHES } from '@switchboard/web';
-import { hostIsPath, windowOf } from '../read-model/dock.js';
+import { windowOf } from '../read-model/dock.js';
 import type { DockRow, DockSourceGroup, DockView } from '../read-model/dock.js';
 import { realInsideSync } from '../files/realPath.js';
 import type { PageNotice } from '../read-model/notices.js';
@@ -377,62 +376,18 @@ export function cookieValue(header: string | undefined, name: string): string | 
   return null;
 }
 
-/**
- * One group of the page's list (architecture.md § Web page): an item work item with the ad hoc conversations its window hosts, or the
- * conversations hosted by a folder or by an item window whose work item is not listed. `ids` lists the work items, a work item group's own
- * first.
- */
+/** One work item in the page's conversation selector. */
 export interface PageGroup {
-  kind: 'item' | 'folder' | 'window';
+  kind: 'item';
   title: string;
   ids: number[];
 }
 
-/**
- * The page's list: every work item that is not done, and `keep` when it is, each hosted conversation under its host, the newest group first and the hosted
- * conversations newest first after their host.
- */
-export function pageGroups(snapshot: Snapshot, windows: string, keep: number | null = null): PageGroup[] {
-  // A page's selected work item stays in its group when it is done, as a window keeps a selected conversation until another is selected.
-  const open = snapshot.workItems.filter((item) => item.status !== 'done' || item.id === keep);
-  const groups = new Map<string, PageGroup & { newest: number }>();
-  const hostOf = new Map<string, string>();
-
-  // A host that is no path, such as a web page's key, hosts nothing: the conversation is a group of its own.
-  const hostOfItem = (item: Snapshot['workItems'][number]): string | null => (item.host !== null && hostIsPath(item.host) ? item.host : null);
-
-  for (const item of [...open].sort((a, b) => b.id - a.id)) {
-    if (hostOfItem(item) !== null) {
-      continue;
-    }
-
-    groups.set(`item:${item.id}`, { kind: 'item', title: item.ticket.title, ids: [item.id], newest: item.id });
-
-    const file = windowOf(item, windows)?.file ?? null;
-
-    // The newest work item of a window is its host, as the window's primary is.
-    if (file !== null && !hostOf.has(hostKey(file))) {
-      hostOf.set(hostKey(file), `item:${item.id}`);
-    }
-  }
-
-  for (const item of [...open].sort((a, b) => b.id - a.id)) {
-    const host = hostOfItem(item);
-
-    if (host === null) {
-      continue;
-    }
-
-    const folder = isFolderHost(host);
-    const key = (folder ? undefined : hostOf.get(hostKey(host))) ?? `${folder ? 'folder' : 'window'}:${hostKey(host)}`;
-    const group = groups.get(key) ?? { kind: folder ? 'folder' : 'window', title: folder ? basename(host) || host : basename(host).replace(/\.code-workspace$/i, ''), ids: [], newest: item.id };
-
-    group.ids.push(item.id);
-    group.newest = Math.max(group.newest, item.id);
-    groups.set(key, group);
-  }
-
-  return [...groups.values()].sort((a, b) => b.newest - a.newest).map(({ kind, title, ids }) => ({ kind, title, ids }));
+/** Open work items, newest first, retaining the selected work item when done. */
+export function pageGroups(snapshot: Snapshot, _windows: string, keep: number | null = null): PageGroup[] {
+  return snapshot.workItems.filter((item) => item.status !== 'done' || item.id === keep)
+    .sort((a, b) => b.id - a.id)
+    .map((item) => ({ kind: 'item', title: item.ticket.title, ids: [item.id] }));
 }
 
 /**
@@ -463,7 +418,7 @@ export interface PageRow {
   stripe: DockRow['stripe'];
   /** A Ready for review row on the agent's turn, which the list dims. */
   dim: boolean;
-  /** A hosted conversation's host: its folder's or its window's name; null for other work items. */
+  /** Always null; retained for pages opened before R102 was withdrawn. */
   host: string | null;
   /** The hub's row controls the page offers for the row, in menu order (architecture.md § Web page). */
   actions: PageAction[];
@@ -618,9 +573,9 @@ export function pageReportOf(row: Pick<DockRow, 'commands'>): string | null {
   return typeof url === 'string' && url !== '' ? url : null;
 }
 
-/** The window the page's VS Code controls open: an item window's workspace file, or a folder-hosted conversation's folder; null for none. */
+/** The window the page's VS Code controls open: the work item's workspace file; null for none. */
 function destinationOf(row: Pick<DockRow, 'window'>): string | null {
-  return row.window?.file ?? row.window?.folder ?? null;
+  return row.window?.file ?? null;
 }
 
 /** What the row opens from the page: Open in VS Code when it has a window, then Open report when the row lists a draft, with or without a window. */
@@ -676,14 +631,9 @@ export interface PageListGroup {
   rows: PageRow[];
 }
 
-/** A host's name: a folder's last segment, or a workspace file's name without `.code-workspace`. */
-function hostTitle(host: string): string {
-  return isFolderHost(host) ? basename(host) || host : basename(host).replace(/\.code-workspace$/i, '');
-}
-
 /**
  * The page's list (architecture.md § Web page): the list view's groups in its order, with their titles, glyphs and empty texts, holding the
- * list view's rows where it puts them: the work items', hosted conversations included (every conversation is a work item), and the pool
+ * list view's rows where it puts them: the work items' and the pool
  * tickets' in Unstarted and Snoozed; `questions` counts a work item's waiting questions (`ConversationService.waitingQuestions`).
  */
 export function pageList(dock: Pick<DockView, 'groups'>, snapshot: Pick<Snapshot, 'workItems' | 'pool'>, questions: (item: Snapshot['workItems'][number]) => number = () => 0): PageListGroup[] {
@@ -699,9 +649,9 @@ export function pageList(dock: Pick<DockView, 'groups'>, snapshot: Pick<Snapshot
       const ticketId = Number(/^ticket:(\d+)$/.exec(row.key)?.[1] ?? NaN);
 
       if (item !== undefined) {
-        rows.push({ ...pageRow(row, item.id, item.host), questions: questions(item) });
+        rows.push({ ...pageRow(row, item.id), questions: questions(item) });
       } else if (pool.has(ticketId)) {
-        rows.push(pageRow(row, null, null, ticketId));
+        rows.push(pageRow(row, null, ticketId));
       }
     }
 
@@ -709,8 +659,8 @@ export function pageList(dock: Pick<DockView, 'groups'>, snapshot: Pick<Snapshot
   });
 }
 
-/** A work item's list view row as the page's list shows it, `host` being its hosted conversation's host or null; a pool ticket's with no work item and its `ticketId`. */
-export function pageRow(row: DockRow, workItemId: number | null, host: string | null, ticketId: number | null = null): PageRow {
+/** A work item's list view row as the page's list shows it; a pool ticket's with no work item and its `ticketId`. */
+export function pageRow(row: DockRow, workItemId: number | null, ticketId: number | null = null): PageRow {
   const actions = pageActions(row);
 
   return {
@@ -731,7 +681,7 @@ export function pageRow(row: DockRow, workItemId: number | null, host: string | 
     details: row.details,
     stripe: row.stripe,
     dim: row.dim,
-    host: host === null ? null : hostTitle(host),
+    host: null,
     actions,
     main: actions.some((one) => one.label === row.main && one.confirm === null) ? row.main : null,
     pastes: row.pastes.map((paste) => paste.label),

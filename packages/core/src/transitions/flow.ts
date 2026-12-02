@@ -35,7 +35,7 @@ export { nothingNew } from './triage.js';
 export type { HandledWork, TriageChoice } from './triage.js';
 
 export { ADHOC_SOURCE } from './adhoc.js';
-/** A hosted conversation's title until its first message titles it (architecture.md § Hosted conversations). */
+/** A standalone conversation's title until its first message titles it (architecture.md § Standalone sessions). */
 export const NEW_CONVERSATION_TITLE = 'New session';
 /** Why a Claude start is refused while hooks are off: a held session's state comes only from its hook markers (PRD R93). */
 export const NEEDS_HOOKS = 'Claude sessions need Install hooks turned on in Settings › Advanced.';
@@ -1306,7 +1306,7 @@ class Flow {
     } else if (TURN_ENDED.includes(state) && current.outcome === null && item.status === 'running') {
       const cause = state === 'failed' ? `The turn failed: ${detail ?? 'unknown error'}.` : null;
 
-      // A hosted conversation offers no done report, so a turn that ends leaves it open (architecture.md § Hosted conversations).
+      // A standalone conversation offers no done report, so a turn that ends leaves it open (architecture.md § Standalone sessions).
       // A turn that asked in a question card leaves the work item running, waiting on the answer (PRD R103).
       if (cause === null && (this.interactive(item) || detail === QUESTION_CARD)) {
         return;
@@ -2055,7 +2055,7 @@ class Flow {
 
   /**
    * Whether a turn of this Code Mode or Codex app-server task session that ends now would leave a question card unanswered and would otherwise
-   * settle its running work item as finished or blocked (PRD R103). A hosted conversation, an unassigned ticket, a held approval and a report
+   * settle its running work item as finished or blocked (PRD R103). A standalone conversation, an unassigned ticket, a held approval and a report
    * decide as before.
    */
   private asksInCard(session: Session): boolean {
@@ -2074,9 +2074,9 @@ class Flow {
     );
   }
 
-  /** Whether the work item is a hosted conversation, which offers no done report and stays open when a turn or its session ends. */
+  /** Whether the work item is a standalone conversation, which offers no done report and stays open when a turn or its session ends. */
   private interactive(item: WorkItem): boolean {
-    return item.interactive === true || this.store.work.host(item.ticketId) !== null;
+    return item.interactive === true;
   }
 
   private activeSession(item: WorkItem): Session | null {
@@ -2219,12 +2219,12 @@ class Flow {
 
     // A playbook runs its sessions in its own provider, else sessions.provider, the one its permission mode and model were checked against
     // (playbook.ts); an explicit choice applies only while the work item has no playbook, through queued starts and retries.
-    const hosted = this.interactive(item);
+    const interactive = this.interactive(item);
     const provider = fresh?.provider ?? (playbook === null ? (item.provider ?? sessions.provider) : (playbook.provider ?? sessions.provider));
     const instructions = this.context.instructions(provider);
     // A playbook's permission mode and model were checked against its own provider, so a new conversation in another takes the sessions' own.
     const launchPlaybook = fresh !== null && provider !== (playbook?.provider ?? sessions.provider) ? null : playbook;
-    const reports = sessionReports(this.context.reports, kind, approved && fresh === null, playbook, instructions?.questionReport === true).filter((report) => !hosted || (report !== 'done' && report !== 'approval'));
+    const reports = sessionReports(this.context.reports, kind, approved && fresh === null, playbook, instructions?.questionReport === true).filter((report) => !interactive || (report !== 'done' && report !== 'approval'));
     // Stored before the start, so a hub restarted during it finds the session.
     const launch = this.context.prepare(provider);
     // The guidance waits through a setup session and a failed start for the task session, and an approved prompt does not take it (PRD R77).
@@ -2262,7 +2262,7 @@ class Flow {
       ...(launch.withoutCodeMode === true ? { withoutCodeMode: true } : {}),
       ...(launch.execution === undefined ? {} : { execution: launch.execution }),
       launchId: launch.launchId ?? null,
-      promptless: hosted && prompt === '',
+      promptless: interactive && prompt === '',
     });
     this.setStatus(item.id, { status: kind === 'task' ? 'running' : 'setup', queuedAt: null, error: null });
     // An older app-server thread leaves its subscription (PRD R39); an older held Code Mode session keeps running (PRD R95).

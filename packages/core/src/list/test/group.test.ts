@@ -123,18 +123,18 @@ describe('a question card waiting on its answer (PRD R103)', () => {
 });
 
 describe('turnOf', () => {
-  it('leaves an idle hosted conversation open without a running mark or an agent turn', () => {
+  it('leaves an idle promptless standalone session without a turn until it runs a turn', () => {
     for (const state of ['idle', 'ended'] as const) {
-      const hosted = { ...item('running', state), sessions: [{ state, outcome: null, promptless: true }], doneReason: null, approvalSends: false, ticket: { snoozed: false } };
-      expect(groupOf(hosted)).toBe('progress');
-      expect(markOf(hosted)).toBe('idle');
-      expect(turnOf(hosted)).toBeNull();
-      expect(markOf({ ...hosted, sessions: [{ state: 'running', outcome: null, promptless: true }] })).toBe('running');
-      expect(turnOf({ ...hosted, sessions: [{ state: 'running', outcome: null, promptless: true }] })).toBe('agent');
-      expect(markOf({ ...hosted, sessions: [{ state: 'waiting', outcome: null, promptless: true }] })).toBe('question');
-      expect(markOf({ ...hosted, status: 'blocked' })).toBe('blocked');
-      expect(markOf({ ...hosted, status: 'done' })).toBe('done-session');
-      expect(markOf({ ...hosted, sessions: [{ state, outcome: null, promptless: false }] })).toBe('running');
+      const conversation = { ...item('running', state), sessions: [{ state, outcome: null, promptless: true }], doneReason: null, approvalSends: false, ticket: { snoozed: false } };
+      expect(groupOf(conversation)).toBe('progress');
+      expect(markOf(conversation)).toBe('idle');
+      expect(turnOf(conversation)).toBeNull();
+      expect(markOf({ ...conversation, sessions: [{ state: 'running', outcome: null, promptless: true }] })).toBe('running');
+      expect(turnOf({ ...conversation, sessions: [{ state: 'running', outcome: null, promptless: true }] })).toBe('agent');
+      expect(markOf({ ...conversation, sessions: [{ state: 'waiting', outcome: null, promptless: true }] })).toBe('question');
+      expect(markOf({ ...conversation, status: 'blocked' })).toBe('blocked');
+      expect(markOf({ ...conversation, status: 'done' })).toBe('done-session');
+      expect(markOf({ ...conversation, sessions: [{ state, outcome: null, promptless: false }] })).toBe('running');
     }
   });
   it("is the operator's in Blocked on you and on work awaiting review, else the agent's, and none outside the active groups (PRD R27)", () => {
@@ -256,7 +256,6 @@ describe('adhocLabel', () => {
     // A standalone session (PRD R122), with or without a first message, is not a registered session or an ad-hoc prompt.
     expect(adhocLabel({ parentId: null, prompted: false, interactive: true }, none)).toBe('session');
     expect(adhocLabel({ parentId: null, prompted: true, interactive: true }, none)).toBe('session');
-    expect(adhocLabel({ parentId: null, prompted: false, interactive: true, host: 'D:/git/support' }, none)).toBe('conversation');
   });
 });
 

@@ -112,7 +112,7 @@ export const STATUS_WORDS: Record<WorkItemStatus, string> = {
 };
 
 /** An ad-hoc work item's section title, by how it was made. */
-const ADHOC_SECTIONS: Record<ReturnType<typeof adhocLabel>, string> = { 'ad-hoc': 'Ad-hoc prompt', task: 'Follow-up task', registered: 'Registered session', conversation: 'Interactive session', session: 'Session' };
+const ADHOC_SECTIONS: Record<ReturnType<typeof adhocLabel>, string> = { 'ad-hoc': 'Ad-hoc prompt', task: 'Follow-up task', registered: 'Registered session', session: 'Session' };
 
 /** Statuses that wait for the operator. */
 const NEEDS_YOU: ReadonlySet<string> = new Set(['unstarted', 'awaiting-approval', 'finished', 'blocked', 'failed']);
@@ -909,7 +909,7 @@ export function historyView(history: TicketHistory, now: number, providers: Hist
   const waiting = waitingTimes(history, now);
   const sections: Section[] = history.workItems.map((item) => {
     // A moved ticket's ad-hoc work item is its first, because an ad-hoc ticket has one (PRD R83).
-    const playbook = item.playbook ?? (ticket.source === 'adhoc' || (ticket.adhocKey !== null && item.id === Math.min(...history.workItems.map((other) => other.id))) ? ADHOC_SECTIONS[adhocLabel({ ...item, host: history.host }, ticket)] : 'No playbook yet');
+    const playbook = item.playbook ?? (ticket.source === 'adhoc' || (ticket.adhocKey !== null && item.id === Math.min(...history.workItems.map((other) => other.id))) ? ADHOC_SECTIONS[adhocLabel(item, ticket)] : 'No playbook yet');
     const facts = [`Created ${timeText(item.createdAt, now)}`];
 
     if (item.doneAt !== null) {

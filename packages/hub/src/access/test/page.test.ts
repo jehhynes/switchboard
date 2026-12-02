@@ -357,37 +357,21 @@ describe('remote access', () => {
 });
 
 describe('pageGroups', () => {
-  it("lists each item work item with the conversations its window hosts, a folder's under the folder, and leaves done work out", () => {
-    const own = item(1, { ticket: { ...item(1).ticket, title: 'Fix the badge' }, sessions: [session({ id: 's1', workItemId: 1, cwd: 'D:/w1' })] });
-    const done = item(2, { status: 'done' });
-    const view = snapshot([own, done]);
-    const file = 'C:/sb/windows/x.code-workspace';
-    const hostedByItem = item(3, { ticket: { ...item(3).ticket, title: 'Aside' }, host: file });
-    const hostedByFolder = item(4, { ticket: { ...item(4).ticket, title: 'Folder chat' }, host: 'D:/git/support' });
-    const groups = pageGroups(snapshot([own, done, hostedByItem, hostedByFolder]), 'C:/sb/windows');
-
-    expect(groups.map((group) => group.ids).flat()).not.toContain(2);
-    expect(groups.find((group) => group.kind === 'folder')).toEqual({ kind: 'folder', title: 'support', ids: [4] });
-    // The hosted conversation's host window is not one of the listed work items' windows, so it is a group of its own.
-    expect(groups.find((group) => group.ids.includes(3))?.kind).toBe('window');
-    expect(groups.find((group) => group.ids.includes(1))).toEqual({ kind: 'item', title: 'Fix the badge', ids: [1] });
-    expect(view.workItems).toHaveLength(2);
-  });
-
-  it("lists a conversation whose host is no path, such as a web page's key, as a work item of its own, not under a group named after the key", () => {
-    const keyed = item(5, { ticket: { ...item(5).ticket, title: 'Page chat' }, host: 'a3f9c0de11b2a3f9c0de11b2' });
-
-    expect(pageGroups(snapshot([keyed]), 'C:/sb/windows')).toEqual([{ kind: 'item', title: 'Page chat', ids: [5] }]);
+  it('lists each work item separately, newest first, and keeps only the selected done item', () => {
+    const view = snapshot([item(1), item(2, { status: 'done' }), item(3)]);
+    expect(pageGroups(view, 'C:/sb/windows').map((group) => group.ids)).toEqual([[3], [1]]);
+    expect(pageGroups(view, 'C:/sb/windows', 2).map((group) => group.ids)).toEqual([[3], [2], [1]]);
+    expect(view.workItems.map((item) => item.id)).toEqual([1, 2, 3]);
   });
 });
 
 describe('pageList', () => {
   const WINDOWS = 'C:/sb/windows';
 
-  it("lists the list view's groups in its order with their titles and rows, work items only, hosted conversations where the list view puts them", () => {
+  it("lists the list view's groups in order with their titles and work item rows", () => {
     const own = item(1, { ticket: { ...item(1).ticket, title: 'Fix the badge' }, sessions: [session({ id: 's1', workItemId: 1, cwd: 'D:/w1' })] });
-    const byFolder = item(4, { ticket: { ...item(4).ticket, title: 'Folder chat' }, host: 'D:/git/support' });
-    const byWindow = item(5, { ticket: { ...item(5).ticket, title: 'Aside' }, host: 'C:/sb/windows/x.code-workspace' });
+    const byFolder = item(4, { ticket: { ...item(4).ticket, title: 'Folder chat' } });
+    const byWindow = item(5, { ticket: { ...item(5).ticket, title: 'Aside' } });
     const view = snapshot([own, byFolder, byWindow]);
     const dock = dockView(view, NOW, WINDOWS);
     const list = pageList(dock, view);
@@ -413,21 +397,21 @@ describe('pageList', () => {
 
     expect(dockRow7.terminal !== null || dockRow7.commands.some((one) => one.command['type'] === 'terminal')).toBe(true);
     expect([...page7.opens, ...page7.actions].map((one) => one.label)).not.toContain('Open in terminal');
-    // Each row in the list view's group, in its order, a hosted conversation with its host's name.
+    // Each row in the list view's group, in its order, with its ordinary playbook.
     expect(list.map((group) => group.rows.map((row) => row.workItemId))).toEqual([[], [1, 4, 5], [], []]);
-    expect(list.flatMap((group) => group.rows).filter((row) => row.host !== null).map((row) => [row.workItemId, row.host]).sort()).toEqual([[4, 'support'], [5, 'x']]);
+    expect(list.flatMap((group) => group.rows).filter((row) => row.host !== null).map((row) => [row.workItemId, row.host]).sort()).toEqual([]);
     expect(list.some((group) => (group.key as string) === 'conversations')).toBe(false);
   });
 
-  it('leaves out rows whose work item or pool ticket the snapshot lacks, and keeps a done hosted conversation in Done', () => {
-    const doneHosted = item(6, { status: 'done', ticket: { ...item(6).ticket, title: 'Old chat' }, host: 'D:/git/support' });
+  it('leaves out rows whose work item or pool ticket the snapshot lacks, and keeps a done work item in Done', () => {
+    const doneItem = item(6, { status: 'done', ticket: { ...item(6).ticket, title: 'Old chat' } });
     const row = (key: string) => ({ key, title: key, ticket: 'gh 1', sourceKind: 'github', playbook: 'dev', links: [], details: [], mark: null, stripe: null, dim: false, controls: [], main: null, pastes: [], commands: [] }) as unknown as DockView['groups'][number]['rows'][number];
     const dock = { groups: [{ key: 'unstarted', title: 'Unstarted', glyph: 'u', empty: 'Nothing waits to be started.', rows: [row('ticket:9'), row('item:77')] }, { key: 'done', title: 'Done', glyph: 'd', empty: null, rows: [row('item:6')] }] } as Pick<DockView, 'groups'>;
-    const list = pageList(dock, snapshot([doneHosted]));
+    const list = pageList(dock, snapshot([doneItem]));
 
     expect(list).toEqual([
       { key: 'unstarted', title: 'Unstarted', glyph: 'u', empty: 'Nothing waits to be started.', rows: [] },
-      { key: 'done', title: 'Done', glyph: 'd', empty: null, rows: [expect.objectContaining({ workItemId: 6, host: 'support' })] },
+      { key: 'done', title: 'Done', glyph: 'd', empty: null, rows: [expect.objectContaining({ workItemId: 6, host: null })] },
     ]);
   });
 });
@@ -586,8 +570,6 @@ describe('pageActions', () => {
     expect(pageCommandOf(windowless, 'Open in VS Code')).toEqual({ refused: 'This work item can no longer do that.' });
     // A row that is not awaiting approval has no report.
     expect(pageReportOf(rowOf(item(1, { worktree, approval: approvalOf(1, { draft: 'D:/git/wt/101/report.md' }) })))).toBeNull();
-    // A folder-hosted conversation opens its folder.
-    expect(pageCommandOf({ window: { name: 'f', title: 't', folders: ['D:/w'], file: null, hosted: true, folder: 'D:/w' }, commands: [] }, 'Open in VS Code')).toEqual({ destination: 'D:/w' });
   });
 
   it("opens only the row's own http or https ticket URL or link, unchanged but for the URL parser's form", () => {

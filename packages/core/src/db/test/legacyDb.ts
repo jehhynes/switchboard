@@ -13,10 +13,18 @@ export function legacyDb(path: string): DatabaseSync {
 }
 
 /**
- * Returns a database the current schema wrote to the schema before schedules had their own state: each schedule's definition in its ticket's
- * `sourceId` and its last check in the ticket's `lastPolledAt`, and a removed schedule's `sourceId` null.
+ * Restores the retired host relation before reversing earlier migrations, newest first.
  */
+export function withHostedConversations(db: DatabaseSync): void {
+  db.exec(`CREATE TABLE hostedConversations (
+    ticketId INTEGER PRIMARY KEY REFERENCES tickets(id) ON DELETE CASCADE,
+    host TEXT NOT NULL
+  );`);
+}
+
+/** Restore schedule definitions to their tickets, after restoring later schema changes. */
 export function withoutScheduleStates(db: DatabaseSync): void {
+  withHostedConversations(db);
   db.exec(`UPDATE tickets SET (sourceId, lastPolledAt) = (SELECT definition, checkedAt FROM scheduleStates WHERE name = tickets.sourceKey)
       WHERE source = 'schedule' AND sourceKey IN (SELECT name FROM scheduleStates);
     DROP TABLE scheduleStates;`);

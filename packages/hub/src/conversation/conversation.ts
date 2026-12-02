@@ -313,7 +313,7 @@ export interface ConversationServiceDeps {
   actor?(key: string): string | null;
   /** A state was stored from a reply, which the list row shows. */
   stateAdded?(): void;
-  /** A message was added to a work item's conversation, whose first titles a hosted conversation. */
+  /** A message was added to a work item's conversation, whose first titles a standalone conversation. */
   messageAdded?(workItemId: number, text: string): void;
   providerTitle?(workItemId: number, title: string, origin: 'provider-manual' | 'provider-auto'): void;
   /** Resumes an ended Codex app-server session before a message typed to it is sent (PRD R107); why not, or null. */

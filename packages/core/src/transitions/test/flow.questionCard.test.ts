@@ -94,7 +94,7 @@ describe('a turn that ends with an unanswered question card (PRD R103)', () => {
     h.store.close();
   });
 
-  it('settles as before for a background session, a hosted conversation, a report, an unassigned ticket, or a hub that reads no cards', () => {
+  it('settles as before for a background session, a standalone conversation, a report, an unassigned ticket, or a hub that reads no cards', () => {
     // A session Switchboard does not hold, such as one an earlier hub ran in the background, has no conversation the view reads.
     const background = harness({ codeMode: false });
     const [triage] = background.poll(issue('7'));
@@ -108,15 +108,15 @@ describe('a turn that ends with an unanswered question card (PRD R103)', () => {
     background.store.close();
 
     // A standalone session stays open between turns and shows no question.
-    const hosted = harness();
-    const conversation = hosted.act({ type: 'new-session', repoRoot: 'D:/folder' })[0] as Extract<FlowAction, { type: 'start-session' }>;
-    hosted.act({ type: 'session-started', sessionId: conversation.sessionId, nativeSessionId: 'n', shortId: 'n-short', launchId: 'launch-1' });
-    hosted.questionCards.add(conversation.sessionId);
-    hosted.act({ type: 'marker', sessionId: conversation.sessionId, state: 'running', detail: null });
-    hosted.act({ type: 'marker', sessionId: conversation.sessionId, state: 'idle', detail: null });
-    expect(hosted.store.session(conversation.sessionId)?.stateDetail).toBeNull();
-    expect(markOf(row(hosted))).toBe('idle');
-    hosted.store.close();
+    const standalone = harness();
+    const conversation = standalone.act({ type: 'new-session', repoRoot: 'D:/folder' })[0] as Extract<FlowAction, { type: 'start-session' }>;
+    standalone.act({ type: 'session-started', sessionId: conversation.sessionId, nativeSessionId: 'n', shortId: 'n-short', launchId: 'launch-1' });
+    standalone.questionCards.add(conversation.sessionId);
+    standalone.act({ type: 'marker', sessionId: conversation.sessionId, state: 'running', detail: null });
+    standalone.act({ type: 'marker', sessionId: conversation.sessionId, state: 'idle', detail: null });
+    expect(standalone.store.session(conversation.sessionId)?.stateDetail).toBeNull();
+    expect(markOf(row(standalone))).toBe('idle');
+    standalone.store.close();
 
     // An approval report decides the turn.
     const approved = harness();

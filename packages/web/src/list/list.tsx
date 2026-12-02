@@ -36,7 +36,7 @@ export function linkColor(color: { dark: string; light: string } | null): Record
 
 /**
  * A row of the list, drawn in three lines from the hub's dock row: line 1 the priority dot, the title, the questions waiting and the time; line 2 the
- * comment icon, the playbook with its namespace muted (or a hosted conversation's host), the ticket key as a pill in its source's colour with
+ * comment icon, the playbook with its namespace muted, the ticket key as a pill in its source's colour with
  * its source's logo in place of its source's label, the link pills and Returned; the page's CSS shrinks every pill to its icon where line 2 is narrow and leaves out the link
  * pills and Returned whole, from the last, where they do not fit (page.css, Line 2); line 3 the mark and the
  * details, a muted " · " between them, in their tones. The row's stripe is on its left edge.
@@ -53,9 +53,7 @@ function Row({ row, selected, menu, menuPoint, pillsOpen, movable, drag, index, 
     );
   const colon = row.playbook.indexOf(':');
   const playbook =
-    row.host !== null ? (
-      <span class="playbook host" title={`Hosted by ${row.host}`}>{row.host}</span>
-    ) : row.playbook === '' ? null : (
+    row.playbook === '' ? null : (
       <span class="playbook" title={row.playbook}>
         {colon === -1 ? null : <span class="namespace">{row.playbook.slice(0, colon + 1)}</span>}
         {row.playbook.slice(colon + 1)}

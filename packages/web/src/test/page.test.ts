@@ -620,7 +620,7 @@ describe('drawing', () => {
     const root = document.createElement('div');
     const groups = [
       listGroup('review', [listRow(1, { title: 'Fix <the> badge', stripe: 'turn', mark: { kind: 'review', glyph: '\u{ea70}', title: 'Review, then approve' } }), listRow(2, { dim: true, stripe: 'warning', sourceKind: 'zoho', ticket: 'zd 7', playbook: 'triage' })], { title: 'Ready for review' }),
-      listGroup('progress', [listRow(3, { mark: { kind: 'running', glyph: '\u{eb19}', title: 'Running' } }), listRow(4, { stripe: 'error', mark: { kind: 'failed', glyph: '\u{ea87}', title: 'Failed' } }), listRow(9, { title: 'Side chat', host: 'support', playbook: 'conversation' })]),
+      listGroup('progress', [listRow(3, { mark: { kind: 'running', glyph: '\u{eb19}', title: 'Running' } }), listRow(4, { stripe: 'error', mark: { kind: 'failed', glyph: '\u{ea87}', title: 'Failed' } }), listRow(9, { title: 'Side chat', playbook: 'session' })]),
       listGroup('unstarted', [], { empty: 'Nothing waits to be started.' }),
     ];
 
@@ -660,9 +660,8 @@ describe('drawing', () => {
     expect(root.querySelector('[data-work-item="3"]')!.className).toBe('row selected');
     expect(root.querySelector('[data-work-item="3"]')!.getAttribute('aria-current')).toBe('true');
     expect(root.querySelectorAll('[aria-current="true"]')).toHaveLength(1);
-    // A hosted conversation shows its host in the playbook's place; no row shows an unread count.
-    expect(root.querySelector('[data-work-item="9"] .playbook')!.textContent).toBe('support');
-    expect(root.querySelector('[data-work-item="9"] .playbook')!.classList.contains('host')).toBe(true);
+    // A standalone session shows its playbook label; no row shows an unread count.
+    expect(root.querySelector('[data-work-item="9"] .playbook')!.textContent).toBe('session');
     expect(root.querySelector('.count')).toBeNull();
     // The dropdown shows no count, and no dot for the selected conversation's own unread items.
     expect(html(renderHeader({ ...EMPTY, connected: true, scope: { ...scope, conversations: [{ ...scope.conversations[0]!, unread: 3 }] }, session: session(), unread: 3 }, { ...newView(), picker: true }))).not.toContain('class="count"');

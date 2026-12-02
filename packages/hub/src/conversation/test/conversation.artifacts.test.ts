@@ -507,33 +507,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(view.view.workItems).toHaveLength(3);
   });
 
-  it('lists a hosted conversation with its host, and gives the page the host group as its conversations', () => {
-    const { store, scopes, service, openPage, view } = setup();
-    const ticket = store.insertTicket({ source: 'adhoc', sourceKey: 'h', ref: '#h', sourceId: null, title: 'Side chat', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' });
-    const hosted = store.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: NOW } as never);
-    const snap = snapshot([...view.view.workItems, item(hosted.id, { ticketId: ticket.id, ticket: { ...view.current.ticket, id: ticket.id, title: 'Side chat' }, host: view.file })]);
-
-    view.view = snap;
-    scopes.update(snap);
-
-    const page = openPage();
-
-    // The hosted conversation is listed in the group the list view puts it in, under its host's name, as its host is.
-    expect(service.pageList().flatMap((group) => group.rows).find((row) => row.workItemId === hosted.id)).toMatchObject({ title: 'Side chat', host: expect.any(String) });
-    expect(service.pageList().map((group) => group.key)).not.toContain('conversations');
-    service.select(page.key, { workItemId: hosted.id });
-    expect(scopes.scope(page.key)?.conversations).toEqual([{ workItemId: 2, primary: true }, { workItemId: hosted.id, primary: false }]);
-    // Done while selected, it stays in its host's group.
-    const done = snapshot([...view.view.workItems.filter((one) => one.id !== hosted.id), item(hosted.id, { ticketId: ticket.id, status: 'done', ticket: { ...view.current.ticket, id: ticket.id, title: 'Side chat' }, host: view.file })]);
-
-    store.updateWorkItem(hosted.id, { status: 'done' });
-    view.view = done;
-    scopes.update(done);
-    expect(scopes.scope(page.key)?.conversations).toEqual([{ workItemId: 2, primary: true }, { workItemId: hosted.id, primary: false }]);
-    expect(service.select(page.key, { workItemId: 2 }).status).toBe(200);
-    expect(scopes.scope(page.key)).toMatchObject({ workItemId: 2, scopeGen: 2 });
-  });
-
   it("reports a page's focus only for a page key, and ends the page's key with its stream", () => {
     const { scopes, service, openPage, view, focus } = setup();
     const page = openPage();

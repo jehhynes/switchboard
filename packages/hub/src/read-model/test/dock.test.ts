@@ -745,43 +745,6 @@ describe('CONTROL_GLYPHS', () => {
 });
 
 describe('windowOf', () => {
-  it('shows an idle folder-hosted Codex conversation with the Idle mark and no turn', () => {
-    const host = 'D:\\git\\switchboard';
-    const hosted = item(22, { ticket: { ...item(22).ticket, source: 'adhoc', sourceKey: '22', url: '' }, host, focus: null, sessions: [session({ provider: 'codex', execution: 'app-server', promptless: true, state: 'idle', cwd: host })] });
-    const row = dockView(snapshot([hosted]), NOW, W).groups.flatMap(group => group.rows)[0]!;
-    expect(row.mark).toEqual({ kind: 'idle', glyph: '\u{ebb5}', title: 'Idle' });
-    expect(row.turn).toBeNull();
-    expect(row.window).toEqual({ name: 'switchboard', title: hosted.ticket.title, folders: [host], file: null, hosted: true, folder: host });
-    expect(row.open).toMatchObject({ type: 'session', provider: 'codex' });
-  });
-  it("opens a hosted conversation in its host's workspace file, which is not its own (architecture.md § Hosted conversations)", () => {
-    const host = 'C:/sb/windows/GH-7-widgets-655280.code-workspace';
-    const hosted = item(9, { ticket: { ...item(9).ticket, source: 'adhoc', sourceKey: '4', url: '' }, host, focus: null, sessions: [session({ cwd: 'D:/git/support' })] });
-    const primary = item(7, { sessions: [session({ cwd: 'D:/git/support' })] });
-
-    expect(windowOf(hosted, W)).toEqual({ name: 'GH-7-widgets-655280', title: hosted.ticket.title, folders: ['D:/git/support'], file: host, hosted: true });
-    expect(windowOf(primary, W)!.file).not.toBe(host);
-  });
-
-  it("opens a conversation whose host is no path, such as a web page's key, in its own folder, never in a workspace file named after the key", () => {
-    const key = 'a3f9c0de11b2a3f9c0de11b2a3f9c0de11b2a3f9c0de11b2';
-    const ticket = { ...item(9).ticket, source: 'adhoc', sourceKey: '4', url: '', repoRoot: 'D:/git/root' };
-    const hosted = item(9, { ticket, host: key, focus: null, sessions: [session({ cwd: 'D:\\git\\support' })] });
-
-    expect(windowOf(hosted, W)).toEqual({ name: 'support', title: hosted.ticket.title, folders: ['D:\\git\\support'], file: null, hosted: true, folder: 'D:\\git\\support' });
-    // Before its first session, its ticket's repository root.
-    expect(windowOf(item(9, { ticket, host: key, focus: null }), W)).toMatchObject({ folders: ['D:/git/root'], file: null, folder: 'D:/git/root' });
-    expect(windowOf(item(9, { ticket: { ...ticket, repoRoot: '' }, host: key, focus: null }), W)).toBeNull();
-  });
-
-  it('opens a folder-hosted conversation in its folder, with no workspace file, and never in the workspace file of a work item on that folder (architecture.md § Hosted conversations)', () => {
-    const host = 'D:\\git\\support';
-    const hosted = item(9, { ticket: { ...item(9).ticket, source: 'adhoc', sourceKey: '4', url: '' }, host, focus: null, sessions: [session({ cwd: host })] });
-    const primary = item(7, { sessions: [session({ cwd: host })] });
-
-    expect(windowOf(hosted, W)).toEqual({ name: 'support', title: hosted.ticket.title, folders: [host], file: null, hosted: true, folder: host });
-    expect(windowOf(primary, W)!.file).toMatch(/\.code-workspace$/);
-  });
 
   it('opens the latest session folder first, with the worktree second when the session ran elsewhere', () => {
     expect(windowOf(item(7, { worktree, sessions: [session({ cwd: 'D:\\git\\widgets\\.worktrees\\107-fix\\' })] }), W)).toEqual({
@@ -916,7 +879,6 @@ describe('workspace files', () => {
     expect(readFileSync(file, 'utf8')).toBe(workspaceText(window));
   });
 });
-
 
 describe('a row waiting on a usage limit (architecture.md § Rate limits)', () => {
   it('stays In progress on the agent\'s turn, with the Rate limited mark and when it resumes on line 3', () => {

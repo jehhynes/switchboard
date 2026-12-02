@@ -154,16 +154,16 @@ export interface TranscriptCheckpoint {
 }
 
 /**
- * Whether a host link or a window binding names a folder window's canonical folder rather than an item window's workspace file
- * (architecture.md § Window scope): item windows' files always end in `.code-workspace`.
+ * Whether a path names a folder rather than a workspace file (architecture.md § Hub lifecycle, Platforms):
+ * workspace files end in `.code-workspace`.
  */
 export function isFolderHost(host: string): boolean {
   return !/\.code-workspace$/i.test(host.replace(/[\\/]+$/, ''));
 }
 
 /**
- * How a window binding or a host link is compared: `windowFileKey`, except that a folder host keeps its case where the file system does, off
- * Windows and macOS, so two Linux folders that differ only in case stay two hosts (architecture.md § Window scope).
+ * How New session compares paths: `windowFileKey`, except that folders keep their case outside Windows and macOS,
+ * so two Linux folders that differ only in case stay distinct (architecture.md § Hub lifecycle, Platforms).
  */
 export function hostKey(host: string): string {
   const platform = (globalThis as { process?: { platform?: string } }).process?.platform;
@@ -172,7 +172,7 @@ export function hostKey(host: string): string {
   return isFolderHost(host) && platform !== 'win32' && platform !== 'darwin' ? host.replace(/(.)\/+$/, '$1') : windowFileKey(host);
 }
 
-/** How a workspace file is kept as a window binding and a host link: forward slashes, no trailing slash, lower case, so spellings of one file match. */
+/** How workspace file paths compare: forward slashes, no trailing slash, lower case, so spellings of one file match. */
 export function windowFileKey(file: string): string {
   return file.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase();
 }

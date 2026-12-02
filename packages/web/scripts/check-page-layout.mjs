@@ -6,7 +6,7 @@
 // a work item with more tabs than fit, the composer under each other tab and a maximized column with the mic on, a conversation with questions waiting, the long Actions, More actions, row and More tabs menus, and the list at 200, 260, 300, 330 and 420 px. Every tab shown keeps its label, no tab passes its strip,
 // a tab's unread dot, More's included, is a badge on its icon's top-right corner ringed in the tab's fill, clear of its label and close mark and taking no width, two unselected tabs side by side show a line or fills
 // at 1.25:1 between them, and the More menu lies above everything under it. Line 2 is one line, never wrapping and its items never
-// below one another, at several list widths down to 200 px; its playbook or host is cut, with an ellipsis and a tooltip naming it whole, only
+// below one another, at several list widths down to 200 px; its playbook is cut, with an ellipsis and a tooltip naming it whole, only
 // where it does not fit beside the comment icon and the key; a key shows its source's logo, GitHub's, Zoho's or a plugin's, in place of its source's label; every pill, the key included, shows its text where line 2 is 300 px wide or more and its icon alone under that,
 // its text kept for screen readers; the key never drops out; a link pill is whole, its icon alone or left out whole, never cut, the last
 // first; a pill left out is no keyboard stop, and a pill shown is one only in the list's Tab stop row; the pills change with the list's width alone, without a redraw; and line 2 paints the same while
@@ -224,7 +224,7 @@ const blocked = { key: 'blocked', title: 'Blocked on you', glyph: '\u{eaa2}', em
 const unstarted = { key: 'unstarted', title: 'Unstarted', glyph: '\u{eb09}', empty: 'Nothing to start. New work items wait here until their session starts.', rows: [] };
 const snoozed = { key: 'snoozed', title: 'Snoozed', glyph: '\u{ec75}', empty: null, rows: [row(9, 'Snoozed until Monday')] };
 const done = { key: 'done', title: 'Done', glyph: '\u{eba4}', empty: null, rows: [row(10, 'Finished', { band: 'Today' })] };
-const groups = [...(everyGroup ? [ready, blocked] : []), { key: 'progress', title: 'In progress', glyph: '\u{ea70}', empty: null, rows: [row(1, view === 'snooze' ? 'Call Center dialer stops receiving incoming calls when its registration lapses after the carrier rotates its SIP proxy and the softphone keeps the stale binding' : 'Fix it', { history: { ticketId: 1, key: 'gh 1' }, ...(hcase === 'waiting' ? { mark: { kind: 'permission', glyph: '\u{eb53}', title: 'Approve a permission' } } : {}), actions: [approve, snooze, remove], details: [state('2/5 fixing tests · 4m', 'dim')], ...linked, ...crowdedMenu, ...modalActions }), row(2, 'Another thing with questions waiting on the operator and a long title', { ...crowded, questions: 12 }), row(3, 'Hosted', { mark: { kind: 'limited', glyph: '\u{f700}', title: 'Usage limit' }, host: 'a-very-long-host-name.example.com', ticket: 'zoho 21510', ticketNumber: '21510', sourceKind: 'zoho', url: 'https://desk.zoho.com/t/21510', comment: { glyph: '\u{ea6b}', title: 'A comment' }, details: [state('reviewing the comments · 1m', null)] }), row(4, 'Short playbook', { ...short, questions: 1 }), ...(view?.startsWith('narrow') ? [] : [row(5, 'Many links', many)]), row(6, 'Ad hoc', adhoc), ...(view?.startsWith('narrow') ? [] : [row(7, 'Long key', { ticket: 'a-very-long-ad-hoc-repository-folder-name-for-testing 12345', ticketNumber: undefined, sourceKind: 'adhoc', comment: { glyph: '\u{ea6b}', title: 'A comment' }, playbook: 'dev:address-pr-review' })])].filter((one) => !(view?.startsWith('narrow') && one.workItemId === 1)) }, ...(everyGroup ? [unstarted, snoozed, done] : [])];
+const groups = [...(everyGroup ? [ready, blocked] : []), { key: 'progress', title: 'In progress', glyph: '\u{ea70}', empty: null, rows: [row(1, view === 'snooze' ? 'Call Center dialer stops receiving incoming calls when its registration lapses after the carrier rotates its SIP proxy and the softphone keeps the stale binding' : 'Fix it', { history: { ticketId: 1, key: 'gh 1' }, ...(hcase === 'waiting' ? { mark: { kind: 'permission', glyph: '\u{eb53}', title: 'Approve a permission' } } : {}), actions: [approve, snooze, remove], details: [state('2/5 fixing tests · 4m', 'dim')], ...linked, ...crowdedMenu, ...modalActions }), row(2, 'Another thing with questions waiting on the operator and a long title', { ...crowded, questions: 12 }), row(3, 'Session', { mark: { kind: 'limited', glyph: '\u{f700}', title: 'Usage limit' }, playbook: 'a-very-long-session-name.example.com', ticket: 'zoho 21510', ticketNumber: '21510', sourceKind: 'zoho', url: 'https://desk.zoho.com/t/21510', comment: { glyph: '\u{ea6b}', title: 'A comment' }, details: [state('reviewing the comments · 1m', null)] }), row(4, 'Short playbook', { ...short, questions: 1 }), ...(view?.startsWith('narrow') ? [] : [row(5, 'Many links', many)]), row(6, 'Ad hoc', adhoc), ...(view?.startsWith('narrow') ? [] : [row(7, 'Long key', { ticket: 'a-very-long-ad-hoc-repository-folder-name-for-testing 12345', ticketNumber: undefined, sourceKind: 'adhoc', comment: { glyph: '\u{ea6b}', title: 'A comment' }, playbook: 'dev:address-pr-review' })])].filter((one) => !(view?.startsWith('narrow') && one.workItemId === 1)) }, ...(everyGroup ? [unstarted, snoozed, done] : [])];
 // The list at its narrowest, 200 px, at 260 and 300 px, where line 2's pills show their icons alone, and at 330 and 420 px, where they show
 // their texts. Only its width is set: it keeps page.css's flex: 1 in the side column, which bounds its height so it scrolls.
 const narrow = view === 'narrow' ? 200 : view?.startsWith('narrow-') ? Number(view.slice(7)) : null;
@@ -516,7 +516,7 @@ const measure = `(() => {
     // Each line 2's items in order, each starting after the one before, so none sits below another.
     // Line 2 never wraps: the line is 18 px tall and every item lies inside it, none taller than one line.
     lines: [...document.querySelectorAll('#list .row-line:not(.row-details)')].filter(shown).map((line) => { const edge = line.getBoundingClientRect(); const items = [...line.children].map((one) => one.getBoundingClientRect()); return { row: line.closest('.row').querySelector('.row-title').textContent, oneLine: items.every((box, i) => i === 0 || box.left >= items[i - 1].right - 0.5), wrapped: edge.height > 18.5 || items.some((box) => box.height > 18.5 || box.top < edge.top - 0.5 || box.bottom > edge.top + 18.5) }; }),
-    // A playbook or host is cut only where its one-line width does not fit beside the comment icon and the key, each with its 6 px gap, and
+    // A playbook is cut only where its one-line width does not fit beside the comment icon and the key, each with its 6 px gap, and
     // then with an ellipsis, its tooltip naming it whole.
     names: [...document.querySelectorAll('#list .row-line .playbook')].filter(shown).map((name) => {
       const box = name.getBoundingClientRect();
@@ -530,12 +530,11 @@ const measure = `(() => {
       copy.remove();
       const beside = [...line.querySelectorAll(':scope > .comment, :scope > .pill')].reduce((sum, one) => sum + one.getBoundingClientRect().width + 6, 0);
       const style = getComputedStyle(name);
-      const host = name.classList.contains('host');
       // The lines its text takes, from its text's own boxes, so a wrap clipped inside its box counts too.
       const range = document.createRange();
       range.selectNodeContents(name);
       const textLines = new Set([...range.getClientRects()].filter((one) => one.width > 0).map((one) => Math.round(one.top))).size;
-      return { text: name.textContent, alone: icon !== null && icon.bottom <= box.top + 0.5, cut: name.scrollWidth > name.clientWidth + 0.5, past: box.right > edge.right + 0.5 || box.bottom > edge.bottom + 0.5, ellipsis: style.textOverflow === 'ellipsis' && style.whiteSpace === 'nowrap' && style.overflow === 'hidden', width: box.width, tooltip: name.title === (host ? 'Hosted by ' + name.textContent : name.textContent), textLines, fits: natural + beside <= edge.width - 0.5 };
+      return { text: name.textContent, alone: icon !== null && icon.bottom <= box.top + 0.5, cut: name.scrollWidth > name.clientWidth + 0.5, past: box.right > edge.right + 0.5 || box.bottom > edge.bottom + 0.5, ellipsis: style.textOverflow === 'ellipsis' && style.whiteSpace === 'nowrap' && style.overflow === 'hidden', width: box.width, tooltip: name.title === name.textContent, textLines, fits: natural + beside <= edge.width - 0.5 };
     }),
     // Each key's and issue link's logo, and whether its source label shows, which its logo stands for.
     keys: [...document.querySelectorAll('#list .row-line .pill.ticket, #list .row-line .pill.link.issue')].filter(shown).map((pill) => { const label = pill.querySelector('.key-label'); return { text: pill.querySelector('.pill-text').textContent, issue: pill.classList.contains('issue'), logo: pill.firstElementChild?.getAttribute('class') ?? null, label: label === null ? null : label.getBoundingClientRect().width > 1.5 }; }),
@@ -1454,12 +1453,12 @@ function failures(view, size, m) {
     if (line.wrapped) out.push('line 2 of ' + line.row + ' wraps onto a second line');
   }
   for (const name of m.names) {
-    if (name.past) out.push('line 2\'s playbook or host ' + name.text + ' passes its line');
-    if (name.textLines > 1) out.push('line 2\'s playbook or host ' + name.text + ' wraps onto ' + name.textLines + ' lines');
-    if (name.cut && name.fits) out.push('line 2\'s playbook or host ' + name.text + ' is cut though it fits beside the comment icon and the key');
-    if (name.cut && !name.ellipsis) out.push('line 2\'s playbook or host ' + name.text + ' is cut without an ellipsis');
-    if (name.cut && name.width < 24) out.push('line 2\'s playbook or host ' + name.text + ' is cut to ' + name.width.toFixed(1) + ' px');
-    if (!name.tooltip) out.push('line 2\'s playbook or host ' + name.text + ' has no tooltip naming it whole');
+    if (name.past) out.push('line 2\'s playbook ' + name.text + ' passes its line');
+    if (name.textLines > 1) out.push('line 2\'s playbook ' + name.text + ' wraps onto ' + name.textLines + ' lines');
+    if (name.cut && name.fits) out.push('line 2\'s playbook ' + name.text + ' is cut though it fits beside the comment icon and the key');
+    if (name.cut && !name.ellipsis) out.push('line 2\'s playbook ' + name.text + ' is cut without an ellipsis');
+    if (name.cut && name.width < 24) out.push('line 2\'s playbook ' + name.text + ' is cut to ' + name.width.toFixed(1) + ' px');
+    if (!name.tooltip) out.push('line 2\'s playbook ' + name.text + ' has no tooltip naming it whole');
     if (name.alone) out.push('line 2\'s comment icon is alone on a line above ' + name.text);
   }
   for (const pill of m.pills) {
@@ -1489,8 +1488,8 @@ function failures(view, size, m) {
       if (!m.keys.some((key) => key.logo === logo && key.label === false)) out.push('no key on line 2 shows its number after the logo ' + logo);
     }
   }
-  // At 200 px a long playbook or host is cut with an ellipsis rather than wrapping.
-  if (view === 'narrow' && !m.names.some((name) => name.cut)) out.push('no playbook or host on line 2 is cut at 200 px');
+  // At 200 px a long playbook is cut with an ellipsis rather than wrapping.
+  if (view === 'narrow' && !m.names.some((name) => name.cut)) out.push('no playbook on line 2 is cut at 200 px');
   // At 300 px the pills show their icons alone; at 330 px their texts, and some link pill fits whole.
   if (view === 'narrow-300' && !m.pills.some((pill) => !pill.ticket && pill.state === 'icon')) out.push('no link pill on line 2 shows its icon alone at 300 px');
   if (view === 'narrow-330' && !m.pills.some((pill) => !pill.ticket && pill.state === 'whole')) out.push('no link pill on line 2 shows whole at 330 px');

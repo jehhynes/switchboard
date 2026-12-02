@@ -432,8 +432,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
   // The web page's console of a held session (architecture.md § Web page).
   /**
-   * Open in VS Code from the page (architecture.md § Web page): writes the row's workspace file and starts VS Code on it, or on a folder-hosted
-   * conversation's folder, after checking the row offers it now; why not, or null. VS Code runs without the Switchboard extension, so the hub
+   * Open in VS Code from the page (architecture.md § Web page): writes the row's workspace file and starts VS Code on it, after checking the row offers it now; why not, or null. VS Code runs without the Switchboard extension, so the hub
    * leaves no command for the window.
    */
   const commandInWindow = async (workItemId: number, label: string): Promise<string | null> => {
@@ -445,31 +444,16 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     }
 
     const window = row!.window!;
-    let destination = built.destination;
+    const destination = built.destination;
 
-    if (window.file !== null && window.hosted !== true) {
+    if (window.file !== null) {
       try {
         writeWorkspaceFile(window, written);
       } catch (error) {
         deps.log(`workspace file ${window.file} not written: ${String(error)}`, 'warn');
         return `The workspace file was not written: ${(error as Error).message}`;
       }
-    } else if (window.file !== null) {
-      // A hosted conversation opens its host's window, whose file the host's own row writes; with no such row and no file, its own folder opens.
-      const host = views().dock.groups.flatMap((group) => group.rows).map((one) => one.window).find((one) => one !== null && one.hosted !== true && one.file !== null && hostKey(one.file) === hostKey(window.file!));
 
-      try {
-        if (host !== undefined && host !== null) {
-          writeWorkspaceFile(host, written);
-        }
-      } catch (error) {
-        deps.log(`workspace file ${window.file} not written: ${String(error)}`, 'warn');
-        return `The workspace file was not written: ${(error as Error).message}`;
-      }
-
-      if (!existsSync(window.file)) {
-        destination = window.folders[0] ?? destination;
-      }
     }
 
     try {
@@ -669,7 +653,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       const item = store.work.workItem(workItemId);
       const ticket = item === null ? null : store.work.ticket(item.ticketId);
 
-      if (ticket?.source === 'adhoc' && ticket.title === NEW_CONVERSATION_TITLE && (item?.interactive || store.work.host(ticket.id) !== null)) {
+      if (ticket?.source === 'adhoc' && ticket.title === NEW_CONVERSATION_TITLE && (item?.interactive)) {
         runtime.send({ type: 'conversation-title', workItemId, text });
       }
     },
@@ -825,7 +809,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       const found = doneSearch.search(store, views().snapshot, runtime.snapshotInputs(), text, since, windows);
       const rows = found.rows.flatMap((row) => {
         const item = store.work.workItem(Number(/^item:(\d+)$/.exec(row.key)?.[1]));
-        return item === null ? [] : [pageRow(row, item.id, store.work.host(item.ticketId))];
+        return item === null ? [] : [pageRow(row, item.id)];
       });
 
       return { status: 200, body: { rows, more: found.more } };

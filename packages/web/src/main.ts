@@ -4469,7 +4469,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const start = at < 0 ? (event.shiftKey ? rows.length : -1) : at;
     for (let step = 1; step <= rows.length; step++) {
       const entry = rows[((start + (event.shiftKey ? -step : step)) % rows.length + rows.length) % rows.length]!;
-      // A stripe is the hub's operator-turn signal; an idle hosted conversation has neither a stripe nor agent-turn dimming.
+      // A stripe is the hub's operator-turn signal.
       if (!['blocked', 'review'].includes(entry.group.key) || entry.row.stripe === null || entry.row.workItemId === null) continue;
       closeMenus();
       listFocus = rowKey(entry.row);

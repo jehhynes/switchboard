@@ -103,8 +103,8 @@ export function waitsOnCard(session: { state: Session['state']; stateDetail?: st
 /** `triage` is the work item's latest triage, or null when it has none. A caller without `stateDetail` gets no permission mark. */
 type Grouped = Pick<WorkItem, 'status' | 'readyAt'> & { sessions: (Pick<Session, 'state' | 'outcome' | 'promptless' | 'rateLimit'> & { stateDetail?: string | null })[]; triage: Pick<Triage, 'error'> | null };
 
-/** Hosted conversations remain open while their session waits for another message. */
-function idleConversation(item: Grouped): boolean {
+/** Standalone sessions remain open while their session waits for another message. */
+function idleStandalone(item: Grouped): boolean {
   const latest = item.sessions.at(-1);
   return item.status === 'running' && latest?.promptless === true && (latest.state === 'idle' || latest.state === 'ended');
 }
@@ -186,9 +186,9 @@ export function inReview(item: Pick<WorkItem, 'status' | 'readyAt'> & { triage: 
   return item.readyAt !== null && item.status !== 'done' && item.status !== 'unstarted' && item.status !== 'triaging' && !failedAtTriage(item);
 }
 
-/** Whose turn it is (PRD R27): idle hosted conversations have none; blocked work and review wait on the operator. */
+/** Whose turn it is (PRD R27): idle promptless sessions have none; blocked work and review wait on the operator. */
 export function turnOf(item: Grouped): 'operator' | 'agent' | null {
-  if (idleConversation(item)) return null;
+  if (idleStandalone(item)) return null;
   switch (groupOf(item)) {
     case 'blocked':
       return 'operator';
@@ -402,7 +402,7 @@ export function markOf(item: Grouped & Pick<WorkItem, 'doneReason'> & { approval
         return 'limited';
       }
 
-      if (idleConversation(item)) return 'idle';
+      if (idleStandalone(item)) return 'idle';
 
       return item.status === 'finished' ? 'finished' : item.status === 'queued' ? 'queued' : item.status === 'setup' ? 'setup' : 'running';
     case 'unstarted':
@@ -420,12 +420,12 @@ export function triageLabel(source: string, namespaces: Record<string, string>):
 }
 
 /**
- * The playbook slot of an ad-hoc work item, by how it was made: `conversation` for a hosted conversation, `task` from a session's task report,
+ * The playbook slot of an ad-hoc work item, by how it was made: `task` from a session's task report,
  * whose ticket's `sourceId` keeps it after Delete clears the parent, `session` for a standalone session (PRD R122), `registered` for a
  * registered session, else `ad-hoc`.
  */
-export function adhocLabel(item: { parentId: number | null; prompted: boolean; interactive?: boolean | undefined; host?: string | null }, ticket: { sourceId: string | null }): 'ad-hoc' | 'task' | 'registered' | 'conversation' | 'session' {
-  return item.host != null ? 'conversation' : item.parentId !== null || ticket.sourceId === 'task' ? 'task' : item.interactive === true ? 'session' : item.prompted ? 'ad-hoc' : 'registered';
+export function adhocLabel(item: { parentId: number | null; prompted: boolean; interactive?: boolean | undefined }, ticket: { sourceId: string | null }): 'ad-hoc' | 'task' | 'registered' | 'session' {
+  return item.parentId !== null || ticket.sourceId === 'task' ? 'task' : item.interactive === true ? 'session' : item.prompted ? 'ad-hoc' : 'registered';
 }
 
 /** The prompt a work item without a playbook runs, an ad-hoc or task one's (PRD R6, R68), which Start with prompt… edits and History shows; else null. */

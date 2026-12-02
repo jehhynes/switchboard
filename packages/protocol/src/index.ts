@@ -197,7 +197,7 @@ export interface PageRow {
   details: Array<{ text: string; title: string | null; tone: 'warning' | 'error' | 'dim' | null }>;
   stripe: 'error' | 'warning' | 'turn' | null;
   dim: boolean;
-  /** A hosted conversation's host's name; null for other work items. */
+  /** Always null; retained for pages opened before R102 was withdrawn. */
   host: string | null;
   /** The row's controls the page offers, in the row menu's order. */
   actions: PageAction[];
@@ -361,7 +361,7 @@ export interface PageAction {
   input: { question: string; detail: string; action: string; text: string | null; choice: { label: string; value: string; values: string[] } | null } | null;
 }
 
-/** One group of the page's list: a work item group (PRD R27), in its order, or `conversations`, the hosted conversations, last. */
+/** One group of the page's list, in its order (PRD R27). */
 export interface PageGroup {
   key: string;
   title: string;

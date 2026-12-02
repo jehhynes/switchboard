@@ -1,8 +1,8 @@
 import type { ProviderDescriptor, SourceIcon } from '@switchboard/core';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join, posix, win32 } from 'node:path';
-import { isFolderHost, stateStale, switchboardHome } from '@switchboard/core';
+import { dirname, join } from 'node:path';
+import { stateStale, switchboardHome } from '@switchboard/core';
 import type { Provider, PullRequestStatus } from '@switchboard/core';
 import { activeSession, MARK_GLYPHS, MARK_TITLES, markOf, turnOf } from '@switchboard/core/group';
 import type { Mark } from '@switchboard/core/group';
@@ -69,13 +69,6 @@ export interface DockWindow {
   folders: string[];
   /** The window's `.code-workspace` file, `<Switchboard home>/windows/<name>.code-workspace`; null for a folder window, which has none. */
   file: string | null;
-  /** A hosted conversation's host window (architecture.md § Hosted conversations), whose file its primary work item writes, not this row. */
-  hosted?: true;
-  /**
-   * A folder-hosted conversation's host: the folder window's canonical folder, opened with `code <folder>` and reached only by a folder window on
-   * it, never by an item window that holds the folder. Set only when `file` is null.
-   */
-  folder?: string;
 }
 
 /** Where the item windows' workspace files are, `<Switchboard home>/windows`. */
@@ -198,7 +191,7 @@ export interface DockRow {
   details: DockText[];
   /** The left stripe's colour (PRD R27): failed, blocked or asking, the operator's turn, or none on the agent's turn. */
   stripe: 'error' | 'warning' | 'turn' | null;
-  /** Whose turn it is on an unsnoozed active row; null for idle hosted conversations and other groups. F8 visits `operator` rows (PRD R73). */
+  /** Whose turn it is on an unsnoozed active row; null outside active groups. F8 visits `operator` rows (PRD R73). */
   turn: 'operator' | 'agent' | null;
   /** A Ready for review row on the agent's turn, which the list dims (PRD R27). */
   dim: boolean;
@@ -626,26 +619,6 @@ function progress(item: WorkItemView, now: number): DockText[] {
  */
 export function windowOf(item: WorkItemView, windows: string): DockWindow | null {
   const latest = item.sessions.at(-1);
-  const host = item.host === null || hostIsPath(item.host) ? item.host : null;
-
-  // A host that is no path, such as a web page's key, names no window: the conversation opens its own folder.
-  if (item.host !== null && host === null) {
-    const folder = latest?.cwd || item.ticket.repoRoot;
-
-    return folder === '' ? null : { name: folderName(folder), title: item.ticket.title, folders: [folder], file: null, hosted: true, folder };
-  }
-
-  // A hosted conversation has no window of its own: it opens its host's (architecture.md § Hosted conversations).
-  if (host !== null && isFolderHost(host)) {
-    return { name: folderName(host), title: item.ticket.title, folders: [host], file: null, hosted: true, folder: host };
-  }
-
-  if (host !== null) {
-    const name = (host.split(/[\\/]/).pop() ?? host).replace(/\.code-workspace$/i, '');
-
-    return { name, title: item.ticket.title, folders: [latest?.cwd ?? item.ticket.repoRoot], file: host, hosted: true };
-  }
-
   const first = latest?.cwd ?? item.worktree?.path ?? null;
 
   // A registered session lives in the operator's own window until it ends; an item window would open it again as a copy (PRD R81).
@@ -663,11 +636,6 @@ export function windowOf(item: WorkItemView, windows: string): DockWindow | null
   const name = key.replace(/[^A-Za-z0-9._-]+/g, '-');
 
   return { name, title: item.ticket.title, folders: worktree === null || inWorktree ? [first] : [first, worktree], file: join(windows, `${name}.code-workspace`) };
-}
-
-/** Whether a hosted conversation's host is a path, a workspace file or a folder, rather than a key that names no window, such as a web page's. */
-export function hostIsPath(host: string): boolean {
-  return win32.isAbsolute(host) || posix.isAbsolute(host);
 }
 
 /** The latest session, when Switchboard does not run it now. */

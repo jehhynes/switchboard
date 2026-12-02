@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hostKey } from '../conversation.js';
 
-describe('hostKey (architecture.md § Window scope)', () => {
+describe('hostKey (architecture.md § Hub lifecycle, Platforms)', () => {
   it('compares item files without case, and folder hosts without case only where the file system has none', () => {
     const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
 

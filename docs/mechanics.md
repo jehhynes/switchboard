@@ -1123,7 +1123,7 @@ Checked 2026-11-18 on Windows 11 with Codex CLI 0.167.0.
   - **Trust and other dialogs.** In the untrusted folder the folder trust dialog ("❯ No, exit" selected) came first and no hook fired; Down and Enter (Yes) led to "Allow external CLAUDE.md file imports?" for the operator's `~/.claude/AGENTS.md`, still with no hook, as in M70. Enter on the default "No, exit" printed "Claude Code didn't start because this folder isn't trusted." and exited.
 - **Pass criteria (slice 6a spike):** a prompt-less start comes up idle with Code Mode on; the contract and rules reach the first reply; a resume is idle and gets the contract hook's context; the trust prompt is told from a start. **Passed**, with one limit: a session with no message cannot be resumed.
 - **Not verified:** Linux; an automatic compaction of a prompt-less session.
-- **Current use:** the prompt-less hosted start (architecture.md § Code Mode sessions, Liveness and state and Start check; § Hosted conversations), including the restart, under its session ID and with no prompt, of a session that ended before its first message.
+- **Current use:** the promptless standalone start (architecture.md § Code Mode sessions, Liveness and state and Start check; § Standalone sessions), including the restart, under its session ID and with no prompt, of a session that ended before its first message.
 
 ## M88. Mentions, slash commands and images pasted into a Code Mode session, 2026-11-19
 
@@ -1197,12 +1197,12 @@ Checked 2026-11-18 on Windows 11 with Codex CLI 0.167.0.
 
 ## M93. Hosted conversation dock state and folder deployment, 2026-11-20
 
-- **Historical:** the dock and its folder-window switching were removed on 2026-11-24, with the VS Code extension; the row marks still hold, and the web page's Open in VS Code opens a folder-hosted conversation's folder.
+- **Historical:** the dock and its folder-window switching were removed on 2026-11-24, with the VS Code extension; hosted conversations were withdrawn on 2026-12-02 (PRD R102), replaced by standalone sessions and New session in this work item.
 - **Versions:** Codex CLI 0.170.0, VS Code 1.146.0 (`69047191fc427f2f92828279aae1d90d8eeda7ab`), Switchboard VSIX 0.0.0 with hub build `d70cb548c87f6d78`. The old dock binary was dated 2026-11-19 20:45, before folder support in `8f5b910`; the replacement was published from `159b184`, with no dock source changes in this fix.
 - **Evidence:** the operator's AdHoc 22 had an idle Codex app-server session and a `running` work item. The hub's dock stream marked its row Running and on the agent's turn. See architecture.md § Rows for the distinction between an open conversation and a working session.
 - **Folder click:** the hub sent `file: null`, `hosted: true` and the correct canonical folder. The installed dock predated folder-window switching and its assembly lacked `FolderWindow`. Publishing the current dock and restarting it resolved the mismatch. A forwarded `/dock/click` for AdHoc 22 left its session for the folder and that folder window claimed a `conversation` command. The Conversation view's accessibility tree showed the expected conversation and Idle.
 - **Limits:** the dock's tool window was not exposed by the desktop automation inventory, so this was a forwarded click, not a pointer click on its row. The screenshot helper captured another foreground window; the view check rests on its accessibility tree. The first integration run passed 106 tests and failed its theme-focus assertion; the rerun passed all 107 with no desktop automation or dock restart during the run.
-- **Current use:** PRD R27, R102 and R104: the row marks (architecture.md § Rows).
+- **Current use:** PRD R27: the row marks (architecture.md § Rows).
 
 ## M94. Dictation: capture, other apps' recording, recognition and turn detection, 2026-11-20
 
@@ -1629,7 +1629,7 @@ Current use: the console's resync after each fit ([architecture.md](architecture
 - **Method:** inspected the repository's recorded Claude transcript fixtures (`packages/claude/src/sessions/test/fixtures/fork-plain-copy.jsonl`), and generated Codex's installed app-server v2 schema with `codex app-server generate-json-schema` in a scratch directory. Compared the schema's `Thread`, `ThreadNameUpdatedNotification` and `thread/name/set` definitions with the hub adapters.
 - **Result:** Claude transcript `custom-title` entries have `customTitle`; recorded `ai-title` entries have `aiTitle`. An existing Switchboard session launched with `-n` has a `custom-title` equal to Switchboard's launch name, which must be ignored when adopting provider titles. Codex's `thread/name/updated` notification carries `threadId` and nullable `threadName`; a `Thread` returned by `thread/read` or `thread/resume` carries nullable `name`. `thread/name/set` takes a name that would otherwise be set by Switchboard itself.
 - **Not verified:** a live promptless Claude session without `-n` producing `ai-title`; which Codex client sets a thread name automatically rather than manually. The app-server notification does not say which did it.
-- **Current use:** interactive work items start without Switchboard setting a native title; the hub follows provider titles and keeps a short initial label until one appears (architecture.md § Hosted conversations and § Standalone sessions).
+- **Current use:** interactive work items start without Switchboard setting a native title; the hub follows provider titles and keeps a short initial label until one appears (architecture.md § Standalone sessions).
 
 ## M133. Native and page swipe previews in an iOS Home Screen app, 2026-11-22
 

@@ -22,7 +22,6 @@ function live(id: string, item: number, ticket: number, change: { state?: LiveSe
     rateLimit: change.rateLimit ?? null,
     item: { id: item, ticketId: ticket, status: change.status ?? 'running', playbook: change.playbook ?? 'dev:develop', interactive: change.interactive ?? false, latest: { id: change.latest ?? id, state, outcome: change.outcome ?? null, stateDetail: null } },
     ticket: { snoozed: change.snoozed ?? false },
-    host: change.host ?? null,
   };
 }
 
@@ -64,9 +63,9 @@ describe('slots (PRD R38)', () => {
     expect(nextStart(records(free, [queued(9, 9)], 1), NOW)).toBe(9);
   });
 
-  it('holds a slot for a hosted conversation only while its session is in a turn', () => {
-    expect(heldSlots([live('s1', 1, 1, { interactive: true, state: 'idle' }), live('s2', 2, 2, { host: 'acme.code-workspace', state: 'idle' })])).toBe(0);
-    expect(heldSlots([live('s1', 1, 1, { interactive: true, state: 'starting' }), live('s2', 2, 2, { host: 'acme.code-workspace', state: 'running' })])).toBe(2);
+  it('holds a slot for a standalone session only while it is in a turn', () => {
+    expect(heldSlots([live('s1', 1, 1, { interactive: true, state: 'idle' }), live('s2', 2, 2, { interactive: true, state: 'idle' })])).toBe(0);
+    expect(heldSlots([live('s1', 1, 1, { interactive: true, state: 'starting' }), live('s2', 2, 2, { interactive: true, state: 'running' })])).toBe(2);
   });
 });
 

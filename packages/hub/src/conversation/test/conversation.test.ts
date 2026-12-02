@@ -18,7 +18,7 @@ import { dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conve
 import { PROVIDERS } from '../../test/helpers.js';
 import { commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRouteCalls.js';
 
-describe('hosted conversations on the page (architecture.md § Window scope)', () => {
+describe('standalone sessions on the page (architecture.md § Window scope)', () => {
   function setup() {
     const store = Store.open(':memory:');
     const view = world();
@@ -43,23 +43,23 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
       log: (line) => logs.push(line),
     }));
     const logs: string[] = [];
-    const hosted: WorkItemView[] = [];
+    const standaloneItems: WorkItemView[] = [];
 
     stored(store, view);
 
-    /** An ad hoc conversation hosted by `host`, a workspace file or a folder, as an older hub's flow made one and the store keeps it, with its Code Mode session. */
-    const host = (hostWindow: string, sessionId: string, status = 'running') => {
+    /** A standalone session with a Code Mode session. */
+    const standalone = (sessionId: string, status = 'running') => {
       const ticket = store.insertTicket({ source: 'adhoc', sourceKey: sessionId, ref: `#${sessionId}`, sourceId: null, title: 'New session', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' });
       const workItem = store.insertWorkItem({ ticketId: ticket.id, playbook: null, status, createdAt: NOW, interactive: true } as never);
       const one = session({ id: sessionId, workItemId: workItem.id, cwd: 'D:/w12', codeMode: true, nativeSessionId: `n-${sessionId}`, state: 'idle' });
 
       store.insertSession(one as StoredSession);
-      hosted.push(item(workItem.id, { ticketId: ticket.id, status: status as WorkItemView['status'], ticket: { ...view.current.ticket, ...ticket }, host: hostWindow, worktree: null, focus: null, sessions: [one] }));
+      standaloneItems.push(item(workItem.id, { ticketId: ticket.id, status: status as WorkItemView['status'], ticket: { ...view.current.ticket, ...ticket }, worktree: null, focus: null, sessions: [one] }));
 
       return workItem.id;
     };
     const open = (workItemId: number) => {
-      const key = pageOn(scopes, snapshot([...view.view.workItems, ...hosted]), workItemId);
+      const key = pageOn(scopes, snapshot([...view.view.workItems, ...standaloneItems]), workItemId);
       const frames: Array<{ type: string; [field: string]: unknown }> = [];
 
       service.open(key, (frame) => frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
@@ -71,12 +71,12 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
       writeFileSync(join(projects, projectSlug('D:/w12'), `${native}.jsonl`), lines.map((line) => `${line}\n`).join(''));
     };
 
-    return { store, view, scopes, service, host, open, transcript, titles, logs };
+    return { store, view, scopes, service, standalone, open, transcript, titles, logs };
   }
 
   it('reads Claude automatic and manual titles from the transcript', async () => {
     const context = setup();
-    const id = context.host(context.view.file, 'titles');
+    const id = context.standalone('titles');
     context.transcript('n-titles', [JSON.stringify({ type: 'ai-title', aiTitle: 'Investigate build failure' })]);
     await context.service.poll();
     expect(context.titles).toEqual([{ workItemId: id, title: 'Investigate build failure', origin: 'provider-auto' }]);
@@ -90,7 +90,7 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
 
   it('sends the manual title when one read sees a /rename and then an automatic title (R122)', async () => {
     const context = setup();
-    const id = context.host(context.view.file, 'renamed');
+    const id = context.standalone('renamed');
     context.transcript('n-renamed', [JSON.stringify({ type: 'custom-title', customTitle: 'Build regression' }), JSON.stringify({ type: 'ai-title', aiTitle: 'Investigate build failure' })]);
     await context.service.poll();
     expect(context.titles).toEqual([{ workItemId: id, title: 'Build regression', origin: 'provider-manual' }]);
@@ -98,8 +98,8 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
 
   it('reads the title of a transcript the conversation cannot read, and the sessions after it, logging the failure once', async () => {
     const context = setup();
-    const first = context.host(context.view.file, 'big');
-    const second = context.host(context.view.file, 'small');
+    const first = context.standalone('big');
+    const second = context.standalone('small');
     context.transcript('n-big', [JSON.stringify({ type: 'ai-title', aiTitle: 'Too big to read' })]);
     context.transcript('n-small', [JSON.stringify({ type: 'ai-title', aiTitle: 'Read after it' })]);
     // As for a transcript over V8's string limit, which the conversation's read cannot decode (mechanics M165).
@@ -125,21 +125,20 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
     expect(context.logs.filter((line) => line.includes('conversation read failed'))).toEqual(['session big conversation read failed: RangeError: Cannot create a string longer than 0x1fffffe8 characters']);
   });
 
-  it("lists a hosted conversation with its host's work item, and refuses another page's sessions and a stale scope generation", async () => {
-    const { view, scopes, service, host, open } = setup();
-    // Both work items run in D:/w12, as Support work items share one folder; only the host link decides.
-    const mineHosted = host(view.file, 'h1');
-    const theirsHosted = host(view.otherFile, 'h2');
+  it("keeps work items separate and refuses another page's sessions and a stale scope generation", async () => {
+    const { scopes, service, standalone, open } = setup();
+    const mineSession = standalone('h1');
+    standalone('h2');
     const mine = open(2);
     const theirs = open(3);
 
-    expect(mine.frames[0]).toMatchObject({ type: 'hello', scope: { kind: 'page', workItemId: 2, sessionId: 's2', conversations: [{ workItemId: 2, primary: true, title: 'Issue <1>' }, { workItemId: mineHosted, primary: false, title: 'New session', sessionId: 'h1', state: 'idle', conversation: 'full', unread: 0, provider: 'claude' }] } });
-    expect((mine.frames[0]!['scope'] as { conversations: unknown[] }).conversations).toHaveLength(2);
-    expect(scopes.scope(theirs.key)?.conversations).toEqual([{ workItemId: 3, primary: true }, { workItemId: theirsHosted, primary: false }]);
+    expect(mine.frames[0]).toMatchObject({ type: 'hello', scope: { kind: 'page', workItemId: 2, sessionId: 's2', conversations: [{ workItemId: 2, primary: true, title: 'Issue <1>' }] } });
+    expect((mine.frames[0]!['scope'] as { conversations: unknown[] }).conversations).toHaveLength(1);
+    expect(scopes.scope(theirs.key)?.conversations).toEqual([{ workItemId: 3, primary: true }]);
 
-    // Selecting its hosted conversation raises the scope generation, and the page starts from that conversation's hello.
-    expect(service.select(mine.key, { workItemId: mineHosted })).toEqual({ status: 200, body: { scopeGen: 2 } });
-    expect(mine.frames.slice(-2)).toMatchObject([{ type: 'scope', scope: { workItemId: mineHosted, sessionId: 'h1', scopeGen: 2 } }, { type: 'hello', sessions: [{ id: 'h1' }], scope: { workItemId: mineHosted } }]);
+    // Selecting a standalone session raises the scope generation, and the page starts from that conversation's hello.
+    expect(service.select(mine.key, { workItemId: mineSession })).toEqual({ status: 200, body: { scopeGen: 2 } });
+    expect(mine.frames.slice(-2)).toMatchObject([{ type: 'scope', scope: { workItemId: mineSession, sessionId: 'h1', scopeGen: 2 } }, { type: 'hello', sessions: [{ id: 'h1' }], scope: { workItemId: mineSession } }]);
     expect(theirs.frames.filter((frame) => frame.type === 'scope')).toEqual([]);
 
     // Commands name the shown session only; the other page's, the earlier selection's, or one sent at an older generation are refused.
@@ -152,33 +151,33 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
     expect(service.select(mine.key, { workItemId: 999 })).toEqual({ status: 403, body: { error: 'Switchboard has no such work item, or that session is not one of its sessions.' } });
   });
 
-  it("gives a folder-hosted conversation's page only that folder's conversations, never the item work in the folder, and refuses each the other's sessions", async () => {
-    const { scopes, service, view, host, open } = setup();
-    const inFolder = host('D:/git/support', 'f1');
-    const inItem = host(view.file, 'a1');
+  it("isolates a standalone session from work items in the same folder", async () => {
+    const { scopes, service, standalone, open } = setup();
+    const inFolder = standalone('f1');
+    standalone('a1');
     const folder = open(inFolder);
     const itemPage = open(2);
 
-    expect(scopes.scope(folder.key)).toMatchObject({ kind: 'page', workItemId: inFolder, sessionId: 'f1', conversations: [{ workItemId: inFolder, primary: false }] });
-    expect(scopes.scope(itemPage.key)?.conversations).toEqual([{ workItemId: 2, primary: true }, { workItemId: inItem, primary: false }]);
+    expect(scopes.scope(folder.key)).toMatchObject({ kind: 'page', workItemId: inFolder, sessionId: 'f1', conversations: [{ workItemId: inFolder, primary: true }] });
+    expect(scopes.scope(itemPage.key)?.conversations).toEqual([{ workItemId: 2, primary: true }]);
     expect(service.history(folder.key, { scopeGen: 1, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(service.history(itemPage.key, { scopeGen: 1, sessionId: 'f1', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(await sendVia(service, { window: itemPage.key, scopeGen: 1, opId: 'h3', sessionId: 'f1', launch: null, text: 'hi' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
   });
 
   it('counts each conversation unread on its own and sends the dropdown when it changes, without moving the selection', async () => {
-    const { view, service, host, open, transcript } = setup();
-    const hosted = host(view.file, 'h1');
-    const mine = open(2);
+    const { service, standalone, open, transcript } = setup();
+    const standaloneItems = standalone('h1');
+    const mine = open(standaloneItems);
     const theirs = open(3);
 
-    transcript('n-h1', [JSON.stringify({ type: 'assistant', uuid: 'x1', timestamp: new Date(NOW).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: 'Hosted reply.' }] } })]);
+    transcript('n-h1', [JSON.stringify({ type: 'assistant', uuid: 'x1', timestamp: new Date(NOW).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: 'Standalone reply.' }] } })]);
     await service.poll();
 
-    expect(mine.frames.filter((frame) => frame.type === 'reply')).toEqual([]);
-    expect(mine.frames.filter((frame) => frame.type === 'unread')).toEqual([expect.objectContaining({ workItemId: hosted, count: 1 })]);
+    expect(mine.frames.filter((frame) => frame.type === 'reply')).toHaveLength(1);
+    expect(mine.frames.filter((frame) => frame.type === 'unread')).toEqual([expect.objectContaining({ workItemId: standaloneItems, count: 1 })]);
     service.conversationsChanged();
-    expect(mine.frames.filter((frame) => frame.type === 'conversations').at(-1)).toMatchObject({ conversations: [{ workItemId: 2, unread: 0 }, { workItemId: hosted, unread: 1 }] });
+    expect(mine.frames.filter((frame) => frame.type === 'conversations').at(-1)).toMatchObject({ conversations: [{ workItemId: standaloneItems, unread: 1 }] });
     expect(mine.frames.filter((frame) => frame.type === 'scope')).toEqual([]);
     expect(theirs.frames.filter((frame) => frame.type === 'unread' || frame.type === 'conversations')).toEqual([]);
   });

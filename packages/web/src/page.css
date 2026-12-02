@@ -294,10 +294,10 @@ svg.source-logo.custom { color: var(--source-icon-color); width: var(--source-ic
 .row-line .comment { color: var(--sb-row-muted); }
 /* Their texts sit at the line's top, and their icons and pills in its middle. */
 .row-line .playbook, .row-details .row-detail, .row-details .row-detail-separator { align-self: flex-start; }
-/* The playbook or host shows whole where it fits beside the comment icon and the key; otherwise it is cut with an ellipsis, its tooltip
+/* The playbook shows whole where it fits beside the comment icon and the key; otherwise it is cut with an ellipsis, its tooltip
    naming it whole, so line 2 never wraps (the operator's decision, 2026-11-25). */
 .row-line .playbook { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.row-line .namespace, .row-line .host { color: var(--sb-row-muted); }
+.row-line .namespace { color: var(--sb-row-muted); }
 /* Ticket keys, link badges and Returned as pills: 18 px tall with a 14 px icon and 12 px text, outlined with an 18% fill; the key in
    its source's colour (GitHub's white or black, Zoho green), a pull request purple, a link the ticket's text names grey, Returned in the
    warning status colour with its text in the warning text colour; a pill that opens a link fills more under the pointer. */

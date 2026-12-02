@@ -439,7 +439,7 @@ export const MIGRATIONS = [
   UPDATE statuses SET seenAt = at;`,
   // Every session is read as if it carries the current conversation rules, so no version is kept.
   `ALTER TABLE sessions DROP COLUMN rulesVersion;`,
-  // Hosted conversations (architecture.md § Hosted conversations): an ad hoc ticket's host window, a session started with no prompt, and a
+  // Retired hosted conversations (PRD R102): an ad hoc ticket's host window, a session started with no prompt, and a
   // window binding's selected conversation and the ticket and title it showed.
   `ALTER TABLE tickets ADD COLUMN hostWindow TEXT;
   ALTER TABLE sessions ADD COLUMN promptless INTEGER NOT NULL DEFAULT 0;
@@ -580,7 +580,7 @@ export const MIGRATIONS = [
     at INTEGER NOT NULL,
     UNIQUE (workItemId, path)
   );`,
-  // Window bindings served only VS Code windows. A hosted conversation keeps `tickets.hostWindow`, from which Open in VS Code finds its window.
+  // Retire the VS Code extension's window bindings.
   `DROP TABLE windowBindings;`,
   // States (architecture.md § States) replace statuses and the work item's stage. A status's first line becomes its headline and the rest its body,
   // in read order. A stage newer than its work item's newest status is kept with no session, since its writer was not recorded. Every copied
@@ -710,7 +710,7 @@ export const MIGRATIONS = [
   ALTER TABLE approvals ADD COLUMN state TEXT NOT NULL DEFAULT 'none' CHECK (state IN ('held', 'kept', 'none'));
   UPDATE approvals SET state = CASE WHEN stateBefore IN ('held', 'kept') THEN stateBefore ELSE 'none' END;
   ALTER TABLE approvals DROP COLUMN stateBefore;`,
-  // Hosted conversations (architecture.md § Hosted conversations): an older hub's ad hoc ticket's host window, moved off every ticket into a
+  // Retired hosted conversations (PRD R102): an older hub's ad hoc ticket's host window, moved off every ticket into a
   // relation no new ticket joins.
   `CREATE TABLE hostedConversations (
     ticketId INTEGER PRIMARY KEY REFERENCES tickets(id) ON DELETE CASCADE,
@@ -739,6 +739,8 @@ export const MIGRATIONS = [
   INSERT INTO scheduleStates (name, definition, checkedAt)
     SELECT sourceKey, sourceId, lastPolledAt FROM tickets WHERE source = 'schedule' AND sourceId IS NOT NULL AND lastPolledAt IS NOT NULL;
   UPDATE tickets SET sourceId = NULL, lastPolledAt = NULL WHERE source = 'schedule';`,
+  // Retired hosted conversations leave their tickets as ordinary ad hoc tickets (PRD R102).
+  `DROP TABLE hostedConversations;`,
 ];
 
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */
@@ -829,8 +831,6 @@ export interface HistoryEvent extends EventRecord {
 /** Everything recorded about a ticket, for History (PRD R59). */
 export interface TicketHistory {
   ticket: Ticket;
-  /** The window that hosts the ticket's conversation, for a hosted conversation; null otherwise. */
-  host: string | null;
   /** Newest first, each with its sessions, triages, pastes and kept states oldest first; no task prompt. */
   /**
    * `prompted`: the work item has a task prompt, which a registered session's lacks (PRD R81); `prompt`: the prompt of an ad-hoc or task work
@@ -1657,7 +1657,6 @@ export class Store {
 
     return {
       ticket,
-      host: this.work.host(ticketId),
       workItems,
       poolTriages: triages.filter((triage) => triage.workItemId === null),
       worktree: this.work.worktreeFor(ticketId),

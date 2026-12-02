@@ -368,69 +368,6 @@ describe('createHubApp', () => {
     held = null;
   });
 
-  it("opens a hosted conversation's Open in VS Code in its host's window, writing the host row's workspace file first, else in its own folder", async () => {
-    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
-    const opened: string[] = [];
-    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli }, launch: { openUrl: () => {}, openCode: (target) => { opened.push(target); } } });
-
-    closers.push(() => app.close());
-    app.runtime.send({ type: 'adhoc', prompt: 'The host', repoRoot: 'D:/scratch', start: false });
-    await app.activity.settled();
-
-    const worktree = join(temp.home, 'wt-host');
-    const aside = join(temp.home, 'aside');
-
-    mkdirSync(worktree, { recursive: true });
-    mkdirSync(aside, { recursive: true });
-
-    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
-    const hostTicket = (app.runtime.snapshot() as Snapshot).workItems[0]!.ticket.id;
-
-    writer.linkWorktree({ ticketId: hostTicket, path: worktree, branch: 'host', linkedBy: 'report' });
-    writer.close();
-    app.runtime.send({ type: 'adhoc', prompt: 'Rebuild', repoRoot: 'D:/scratch', start: false });
-    await app.activity.settled();
-
-    const hostFile = windowOf((app.runtime.snapshot() as Snapshot).workItems.find((one) => one.ticket.id === hostTicket)!, windowsDir(temp.home))!.file!;
-    const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
-    const hosted = store.insertTicket({ source: 'adhoc', sourceKey: '90', ref: '#90', repo: '', sourceId: null, title: 'Aside', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: aside });
-    const gone = store.insertTicket({ source: 'adhoc', sourceKey: '91', ref: '#91', repo: '', sourceId: null, title: 'Orphan', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: aside });
-    const hostedItem = store.insertWorkItem({ ticketId: hosted.id, playbook: null, status: 'unstarted', createdAt: 1 } as never);
-    const goneItem = store.insertWorkItem({ ticketId: gone.id, playbook: null, status: 'unstarted', createdAt: 2 } as never);
-
-    store.close();
-
-    // Only an older hub made hosted conversations; the migration that moved their hosts left rows like these.
-    const raw = new DatabaseSync(join(temp.home, '.switchboard', 'switchboard.db'));
-
-    raw.prepare('INSERT INTO hostedConversations (ticketId, host) VALUES (?, ?), (?, ?)').run(hosted.id, hostFile, gone.id, join(temp.home, 'gone.code-workspace'));
-    raw.close();
-    app.runtime.send({ type: 'adhoc', prompt: 'Rebuild again', repoRoot: 'D:/scratch', start: false });
-    await app.activity.settled();
-
-    const page = app.page!.opened();
-    let tries = 0;
-    const run = async (workItemId: number) => {
-      const selected = await routeOf(app, SELECT.path)({ window: page, opId: `s${++tries}`, workItemId });
-
-      return routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen: (selected.body as { scopeGen: number }).scopeGen, opId: `c${tries}`, workItemId, label: 'Open in VS Code' });
-    };
-
-    // A host file that cannot be written refuses, rather than open another window.
-    mkdirSync(hostFile, { recursive: true });
-    expect((await run(hostedItem.id)).status).toBe(409);
-    expect(opened).toEqual([]);
-    rmSync(hostFile, { recursive: true });
-
-    // The host's file was never written, since no list view went out; the hosted conversation writes it from the host's row and opens it.
-    expect(await run(hostedItem.id)).toEqual({ status: 200, body: { done: true } });
-    expect(opened).toEqual([hostFile]);
-    expect((JSON.parse(readFileSync(hostFile, 'utf8')) as { folders: unknown }).folders).toEqual([{ path: worktree }]);
-    // A host with no row and no file: the conversation's own folder.
-    expect(await run(goneItem.id)).toEqual({ status: 200, body: { done: true } });
-    expect(opened.at(-1)).toBe(aside);
-  });
-
   it("moves a Ready for review row for the page as a drag does, and refuses a row or a place outside Ready for review (PRD R73)", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });

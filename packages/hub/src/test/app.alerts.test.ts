@@ -110,7 +110,7 @@ describe('createHubApp', () => {
     expect(frames.some((frame) => frame.includes('event: needs\n'))).toBe(false);
   });
 
-  it("passes the flow's refusal of the page's New session on, and makes no folder-hosted conversation", async () => {
+  it("passes the flow's refusal of the page's New session on", async () => {
     writeSettings({ sessions: { installHooks: false, codeMode: true }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const app = await start(() => {});
 
