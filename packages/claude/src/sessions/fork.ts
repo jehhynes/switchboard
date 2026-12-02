@@ -11,8 +11,8 @@ interface Index {
   path: string;
   /** The project directory, by its lowercased name. */
   project: string;
-  /** The file's identity, so a replaced file is read again from the start. */
-  ino: number;
+  /** The file's identity, so a replaced file is read again from the start; a BigInt, as a Windows file ID exceeds 2^53. */
+  ino: bigint;
   createdAt: number;
   /** Bytes read, and the bytes of an incomplete last line. */
   offset: number;
@@ -58,7 +58,7 @@ export class Transcripts {
       }
 
       this.#missing.delete(sessionId);
-      index = { path, project: path.slice(this.projectsDir.length + 1, path.lastIndexOf('/')).toLowerCase(), ino: -1, createdAt: 0, offset: 0, rest: Buffer.alloc(0), key: null, ids: new Set() };
+      index = { path, project: path.slice(this.projectsDir.length + 1, path.lastIndexOf('/')).toLowerCase(), ino: -1n, createdAt: 0, offset: 0, rest: Buffer.alloc(0), key: null, ids: new Set() };
       this.#indexes.set(sessionId, index);
     }
 
@@ -111,13 +111,16 @@ export class Transcripts {
     }
 
     try {
-      const stat = fstatSync(fd);
+      // As BigInts: a Windows file ID exceeds 2^53, so as numbers a replaced file and its replacement can share one.
+      const stat = fstatSync(fd, { bigint: true });
+      // In milliseconds, as `Stats.birthtimeMs` gives it.
+      const createdAt = Number(stat.birthtimeNs / 1_000_000_000n) * 1000 + Number(stat.birthtimeNs % 1_000_000_000n) / 1_000_000;
 
-      if (stat.ino !== index.ino || stat.birthtimeMs !== index.createdAt || stat.size < index.offset) {
-        Object.assign(index, { ino: stat.ino, createdAt: stat.birthtimeMs, offset: 0, rest: Buffer.alloc(0), key: null, ids: new Set<string>() });
+      if (stat.ino !== index.ino || createdAt !== index.createdAt || Number(stat.size) < index.offset) {
+        Object.assign(index, { ino: stat.ino, createdAt, offset: 0, rest: Buffer.alloc(0), key: null, ids: new Set<string>() });
       }
 
-      const size = stat.size - index.offset;
+      const size = Number(stat.size) - index.offset;
 
       if (size <= 0) {
         return;

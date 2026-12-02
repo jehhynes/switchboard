@@ -1,10 +1,15 @@
-import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, fstatSync, mkdirSync, mkdtempSync, renameSync, rmSync, statSync, writeFileSync, type StatOptions } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '@switchboard/core';
 import { findForks, forkTargets, MISSING_RETRY_MS, relationOf, Transcripts } from '../fork.js';
 import type { RosterEntry } from '../roster.js';
+
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof import('node:fs')>();
+  return { ...fs, fstatSync: vi.fn(fs.fstatSync) };
+});
 
 // Forks recorded with the Claude VS Code extension's own fork code (fixtures/README.md, mechanics M36).
 const fixture = (name: string) => join(import.meta.dirname, 'fixtures', `fork-${name}.jsonl`);
@@ -119,6 +124,32 @@ describe('Transcripts', () => {
     index.pass();
     const restored = index.index(ORIGINAL, null)!;
     expect(restored).toMatchObject({ key: 'req_restored', ids: new Set(['req_restored', 'req_more']), createdAt: statSync(path).birthtimeMs });
+  });
+
+  it('reads a transcript again from the start when it is replaced by a file whose inode is equal only as a number, as NTFS file IDs above 2^53 are', async () => {
+    // Two file IDs observed for a file and the file created under its name after a rename; NTFS gave the second the first's birth time.
+    const [first, second] = [0x1d800000016d061n, 0x1d800000016d065n];
+    const born = 1_764_547_200_123_456_789n;
+    expect(Number(first)).toBe(Number(second));
+    const fs = await vi.importActual<typeof import('node:fs')>('node:fs');
+    /** The next fstat reports `ino` as the file's inode, and the birth time both files share. */
+    const fstatAs = (ino: bigint) =>
+      vi.mocked(fstatSync).mockImplementationOnce(((fd: number, options?: StatOptions) => {
+        const stat = fs.fstatSync(fd, options)!;
+        return Object.assign(stat, typeof stat.ino === 'bigint' ? { ino, birthtimeNs: born, birthtimeMs: born / 1_000_000n } : { ino: Number(ino), birthtimeMs: Number(born) / 1e6 });
+      }) as typeof fstatSync);
+    const path = file(ORIGINAL);
+    writeFileSync(path, assistantLine('req_old'));
+    const index = transcripts();
+
+    fstatAs(first);
+    expect(index.index(ORIGINAL, null)!.key).toBe('req_old');
+    writeFileSync(`${path}.new`, assistantLine('req_new', `,"pad":"${'x'.repeat(100)}"`));
+    rmSync(path);
+    renameSync(`${path}.new`, path);
+    index.pass();
+    fstatAs(second);
+    expect(index.index(ORIGINAL, null)).toMatchObject({ key: 'req_new', ids: new Set(['req_new']) });
   });
 
   it('keeps a character split across two writes', () => {
