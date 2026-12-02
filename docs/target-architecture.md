@@ -51,7 +51,7 @@ This document describes the eventual architecture of Switchboard. The rebuild ke
 
 - The dock projection layer and its row keys; workspace-file writing inside it.
 - Session fields of removed features: `move`, `movedAt`, `SessionMove` and `pendingFork` (Continue in Background, R89).
-- Retired runners that satisfy the live interface with refusals: the Claude follower's `start`, the legacy Codex exec runner ([sessionRunner.ts:34](../packages/claude/src/sessions/sessionRunner.ts#L34), [runner.ts:31](../packages/codex/src/sessions/runner.ts#L31)).
+- Retired runners that satisfy the live interface with refusals: the Claude follower's `start`, the legacy Codex exec runner ([externalSessionRunner.ts:34](../packages/claude/src/sessions/externalSessionRunner.ts#L34), [retiredExecRunner.ts:31](../packages/codex/src/sessions/retiredExecRunner.ts#L31)).
 - The migration history of removed features in the live schema ([store.ts:8](../packages/core/src/db/store.ts#L8)).
 - Unused members: `HubApp.snapshot()`, the app `handover` hooks, `PostContext.pageUrl`, `needsCount`, `RequestOptions.keepalive`, the single-kind `InstallKind`.
 - Stale instructions and comments: Show more and "cannot show AskUserQuestion" in the conversation rules ([conversationRules.ts:14](../packages/conversation/src/conversationRules.ts#L14)), mic comments in page.css, package descriptions of background runners.

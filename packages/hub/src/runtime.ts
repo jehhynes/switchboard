@@ -5,8 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, statSync, watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { CLAUDE, claudeProvider, ClaudeRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, HOOKS_REQUIRED, markerPass, pruneMarkers, readRoster, readTranscriptLaunch, readTranscriptLimit } from '@switchboard/claude';
-import { CODEX, codexProvider, CodexRunner, AppServer, AppServerRunner } from '@switchboard/codex';
+import { CLAUDE, claudeProvider, ExternalSessionRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, HOOKS_REQUIRED, markerPass, pruneMarkers, readRoster, readTranscriptLaunch, readTranscriptLimit } from '@switchboard/claude';
+import { CODEX, codexProvider, RetiredExecRunner, AppServer, AppServerRunner } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
 import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, Provider, Session, SessionRunner, Source, StartResult, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
 import { CONTINUE_TEXT, givesUp, keptFields, waitsOnLimit } from '@switchboard/core';
@@ -303,10 +303,10 @@ export class Runtime {
     this.runners = {
       claude:
         deps.runners?.claude ??
-        new ClaudeRunner({ claudePath, nodePath, exec: deps.exec, now: deps.now, home: this.home, claudeSettings: deps.claudeSettings, hooks }),
+        new ExternalSessionRunner({ claudePath, nodePath, exec: deps.exec, now: deps.now, home: this.home, claudeSettings: deps.claudeSettings, hooks }),
       codex:
         deps.runners?.codex ??
-        new CodexRunner({ codexPath, nodePath, home: this.home, codexHome: codex.home, env: codex.env }),
+        new RetiredExecRunner({ codexPath, nodePath, home: this.home, codexHome: codex.home, env: codex.env }),
       codexAppServer: deps.runners?.codexAppServer ?? this.codexAppServer,
       codeMode:
         deps.runners?.codeMode ??

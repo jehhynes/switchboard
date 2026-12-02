@@ -2,9 +2,9 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { CLAUDE_INSTRUCTIONS, ClaudeRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
+import { CLAUDE_INSTRUCTIONS, ExternalSessionRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
-import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, CODEX_SETTINGS, CodexRunner } from '@switchboard/codex';
+import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, CODEX_SETTINGS, RetiredExecRunner } from '@switchboard/codex';
 import type { Json } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store, UNCONFIRMED_DONE } from '@switchboard/core';
@@ -147,7 +147,7 @@ describe('forks (PRD R78)', () => {
 
   /** A Claude runner whose roster, markers and transcript answers the test sets. */
   function forking() {
-    const real = new ClaudeRunner({ claudePath: () => 'claude', exec: async () => ok('[]'), now: () => T0, home, claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
+    const real = new ExternalSessionRunner({ claudePath: () => 'claude', exec: async () => ok('[]'), now: () => T0, home, claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
     const state = {
       reads: 0,
       listed: true,
@@ -320,7 +320,7 @@ describe('registered sessions (PRD R81)', () => {
 
   /** A Claude runner whose roster lists `live` and whose transcripts relate a native ID to a session by `relation`. */
   function registering(live: Awaited<ReturnType<NonNullable<SessionRunner['live']>>>, relation: (native: string) => CopyRelation = () => 'unrelated') {
-    const real = new ClaudeRunner({ claudePath: () => 'claude', exec: async () => ok('[]'), now: () => T0, home, claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
+    const real = new ExternalSessionRunner({ claudePath: () => 'claude', exec: async () => ok('[]'), now: () => T0, home, claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
 
     return Object.assign(Object.create(real) as SessionRunner, { live: async () => live, relation });
   }
@@ -408,7 +408,7 @@ describe('ticket reports (PRD R83)', () => {
   const found = (open = true) => ({ ticket: { sourceKey: '115', ref: '#115', number: '115', repo: '', title: 'Snapshot wrapper', url: URL, open } });
 
   async function registered() {
-    const real = new ClaudeRunner({ claudePath: () => 'claude', exec: async () => ok('[]'), now: () => T0, home, claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
+    const real = new ExternalSessionRunner({ claudePath: () => 'claude', exec: async () => ok('[]'), now: () => T0, home, claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
     // `old-copy` is a copy a fork retired, and so is the registered copy once a fork named `fork-copy` continues it (PRD R78).
     const claude = Object.assign(Object.create(real) as SessionRunner, {
       live: async () => ({ shortId: '9273f594', cwd: 'D:/git/widgets' }),
@@ -422,7 +422,7 @@ describe('ticket reports (PRD R83)', () => {
   }
 
   it('asks each enabled source until one has the issue on its board, refuses when none has, and treats a failed read as a refusal (PRD R83)', async () => {
-    const real = new ClaudeRunner({ claudePath: () => 'claude', exec: async () => ok('[]'), now: () => T0, home, claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
+    const real = new ExternalSessionRunner({ claudePath: () => 'claude', exec: async () => ok('[]'), now: () => T0, home, claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
     const claude = Object.assign(Object.create(real) as SessionRunner, { live: async () => ({ shortId: '9273f594', cwd: 'D:/git/widgets' }), relation: (): CopyRelation => 'unrelated' });
     const cfg = config();
     cfg.settings.sources['personal'] = { ...cfg.settings.sources['github']! };

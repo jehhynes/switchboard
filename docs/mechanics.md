@@ -428,7 +428,7 @@ This entry moved, with the forum source it covered, to that source plugin's own 
   - The command printed `Registered as adhoc 1.` and the ad-hoc report contract. The store held a `running` work item with the stage, and the session `running`, released and external, with the roster's `cwd` (`d:\git\switchboard`, in the case the roster gives it) as its directory and the ticket's repo, after the roster read.
   - The second `register` exited 0 with `Already registered as adhoc 1.` and the same contract, and added no work item.
 - **Limits:** the end of a registered session, its turn end, a compaction and the row's click were not run.
-- **Current use:** the register command and `ClaudeRunner.live` (PRD R81, architecture.md § Session reports).
+- **Current use:** the register command and `ExternalSessionRunner.live` (PRD R81, architecture.md § Session reports).
 
 ## M38. Running on Linux under GNOME on Wayland
 
@@ -1955,7 +1955,7 @@ The offline startup limitation below is superseded by M145's verified-origin she
 ## M165. The cost of the hub's marker reads and transcript reads, 2026-11-26
 
 - **Versions:** Node.js 24.14.0 on Windows 11 Pro 10.0.26300, Intel Core Ultra 9 285K, temporary folders on C: (NTFS).
-- **Marker reads:** a scratch script, not committed, wrote N markers of the hook's shape into a temporary home, let them age 2.5 s, and timed `readMarkers` alone and one marker tick, `ClaudeRunner.markers` then `CodeModeRunner.markers` as `Runtime.readMarkers` calls them, with no file changed and with one marker replaced by rename before each tick, as a running session's hook does. The operator's own activity folder held 456 markers, which is where the first count comes from.
+- **Marker reads:** a scratch script, not committed, wrote N markers of the hook's shape into a temporary home, let them age 2.5 s, and timed `readMarkers` alone and one marker tick, `ExternalSessionRunner.markers` then `CodeModeRunner.markers` as `Runtime.readMarkers` calls them, with no file changed and with one marker replaced by rename before each tick, as a running session's hook does. The operator's own activity folder held 456 markers, which is where the first count comes from.
 
   | Markers | Before: `readMarkers` | Before: tick | After: `readMarkers` | After: tick | After: tick with one write |
   |---|---|---|---|---|---|

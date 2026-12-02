@@ -2,9 +2,9 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { ClaudeRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
+import { ExternalSessionRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
-import { CodexRunner } from '@switchboard/codex';
+import { RetiredExecRunner } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, reportTools, sessionViewOf, Store, UNCONFIRMED_DONE } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
@@ -206,8 +206,8 @@ export class FakeCodex {
   /** When set, each trust call waits here for its answer instead of answering `trustError`. */
   heldTrust: ((answer: string | null) => void)[] | null = null;
 
-  runner(): CodexRunner {
-    return new CodexRunner({
+  runner(): RetiredExecRunner {
+    return new RetiredExecRunner({
       codexPath: () => 'codex',
       home: join(home, '.switchboard'),
       codexHome: join(home, '.codex'),

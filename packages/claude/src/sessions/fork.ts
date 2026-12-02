@@ -1,7 +1,7 @@
 import { closeSync, fstatSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
 import type { CopyRelation, Session } from '@switchboard/core';
 import { projectSlug } from './transcript.js';
-import type { RosterEntry } from './runner.js';
+import type { RosterEntry } from './roster.js';
 
 /** How long a transcript that was not found waits before it is looked for again. */
 export const MISSING_RETRY_MS = 60_000;

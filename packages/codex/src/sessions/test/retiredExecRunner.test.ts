@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CODEX_HOOK_SOURCE } from '../../hooks/hooks.js';
-import { CodexRunner, EXEC_RETIRED } from '../runner.js';
+import { RetiredExecRunner, EXEC_RETIRED } from '../retiredExecRunner.js';
 
 let home: string;
 let codexHome: string;
@@ -24,8 +24,8 @@ class Fake {
   /** Switchboard homes whose hub holds its lock. */
   runningHubs = new Set<string>();
 
-  runner(): CodexRunner {
-    return new CodexRunner({
+  runner(): RetiredExecRunner {
+    return new RetiredExecRunner({
       codexPath: () => 'codex',
       home,
       codexHome,

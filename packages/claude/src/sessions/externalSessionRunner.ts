@@ -5,12 +5,12 @@ import { findForks, forkTargets, relationOf, Transcripts } from './fork.js';
 import { markerState } from '../hooks/hooks.js';
 import type { Marker } from '../hooks/hooks.js';
 import { installHooks, readMarkers } from '../hooks/install.js';
-import { observe, observeForks, readRoster, stopSession } from './runner.js';
+import { observe, observeForks, readRoster, stopSession } from './roster.js';
 
 /** Why the runner of sessions Switchboard does not hold refuses to start one: every Claude session it starts is held (PRD R93). */
 export const NOT_HELD = "Switchboard starts Claude sessions only in its terminal holder.";
 
-export interface ClaudeRunnerDeps {
+export interface ExternalSessionRunnerDeps {
   /** Read at each use, so a change to `sessions.claudePath` applies to the next command. */
   claudePath(): string;
   exec: Exec;
@@ -30,10 +30,10 @@ export interface ClaudeRunnerDeps {
  * through `claude agents` until they end (PRD R81), and ended ones an earlier hub ran in Claude's background service, which it stops with `claude stop`
  * when the hub ends them at startup. It starts none, and it installs the Claude hooks every Claude session reads.
  */
-export class ClaudeRunner implements SessionRunner {
+export class ExternalSessionRunner implements SessionRunner {
   private readonly transcripts: Transcripts;
 
-  constructor(private readonly deps: ClaudeRunnerDeps) {
+  constructor(private readonly deps: ExternalSessionRunnerDeps) {
     this.transcripts = new Transcripts(`${dirname(deps.claudeSettings).replaceAll('\\', '/')}/projects`, deps.now);
   }
 

@@ -8,7 +8,7 @@ import type { Roles, RolesResult } from './roles.js';
 import { NO_ISSUE, readAssigned, readAssignment } from './assignment.js';
 import { keyOf, ownerName, parseKey, refOf } from './keys.js';
 import { boardItem, isProject, isRecord } from '../board.js';
-import { absentOr, checkNodes, isActor, isChecks, nodesOf, ReadError } from '../read.js';
+import { absentOr, checkNodes, isActor, isChecks, nodesOf, ResponseError } from '../response.js';
 import type { ProjectItem, ProjectRef } from '../board.js';
 import type { IssueId } from './keys.js';
 
@@ -133,7 +133,7 @@ function isComment(comment: Record<string, unknown>): boolean {
 /** Throws naming the field when a search issue lacks its title, link or one of the lists the poll reads, or holds a malformed entry. */
 function checkSearchIssue(node: Record<string, unknown>, ref: string): void {
   if (typeof node.title !== 'string' || typeof node.url !== 'string') {
-    throw new ReadError(`GitHub returned ${ref} in the search without its title or link.`);
+    throw new ResponseError(`GitHub returned ${ref} in the search without its title or link.`);
   }
 
   checkNodes(node.assignees, `the assignees of ${ref}`, `an assignee of ${ref}`, 'login', (assignee) => typeof assignee.login === 'string');
@@ -141,7 +141,7 @@ function checkSearchIssue(node: Record<string, unknown>, ref: string): void {
   // GitHub answers null for a blocker the token cannot see.
   for (const blocker of nodesOf(node.blockedBy, `the blockers of ${ref}`)) {
     if (blocker !== null && !(isRecord(blocker) && typeof blocker.number === 'number' && typeof blocker.title === 'string' && typeof blocker.url === 'string' && typeof blocker.state === 'string' && isRecord(blocker.repository) && typeof blocker.repository.nameWithOwner === 'string')) {
-      throw new ReadError(`GitHub returned a blocker of ${ref} without its number, title, link, state or repository.`);
+      throw new ResponseError(`GitHub returned a blocker of ${ref} without its number, title, link, state or repository.`);
     }
   }
 
@@ -177,13 +177,13 @@ function checkContextIssue(issue: ContextIssue, ref: string): void {
 
 function checkClosingPullRequest(pr: unknown, ref: string): void {
   if (!isRecord(pr) || typeof pr.number !== 'number') {
-    throw new ReadError(`GitHub returned a pull request closing ${ref} without its number.`);
+    throw new ResponseError(`GitHub returned a pull request closing ${ref} without its number.`);
   }
 
   const of = `pull request #${pr.number}`;
 
   if (typeof pr.title !== 'string' || typeof pr.url !== 'string' || typeof pr.state !== 'string' || typeof pr.isDraft !== 'boolean' || typeof pr.updatedAt !== 'string' || typeof pr.body !== 'string' || !isActor(pr.author)) {
-    throw new ReadError(`GitHub returned ${of} without its title, link, state, draft flag, update time, body or author.`);
+    throw new ResponseError(`GitHub returned ${of} without its title, link, state, draft flag, update time, body or author.`);
   }
 
   checkNodes(pr.reviewRequests, `the review requests of ${of}`, `a review request of ${of}`, 'reviewer', ({ requestedReviewer: reviewer }) => reviewer === null || (isRecord(reviewer) && absentOr(reviewer.login, 'string') && absentOr(reviewer.slug, 'string')));
@@ -203,7 +203,7 @@ function checkClosingPullRequest(pr: unknown, ref: string): void {
 
     // The counts tell the operator's activity line whether older entries were not read.
     if (isRecord(connection) && typeof connection.totalCount !== 'number') {
-      throw new ReadError(`GitHub returned ${name} of ${of} without their count.`);
+      throw new ResponseError(`GitHub returned ${name} of ${of} without their count.`);
     }
 
     checkNodes(connection, `${name} of ${of}`, `${entry} of ${of}`, 'time or author', valid);
@@ -234,7 +234,7 @@ export class GithubSource implements Source {
     try {
       return await this.readIssues(current);
     } catch (error) {
-      return { error: error instanceof ReadError ? error.message : UNEXPECTED };
+      return { error: error instanceof ResponseError ? error.message : UNEXPECTED };
     }
   }
 
@@ -242,7 +242,7 @@ export class GithubSource implements Source {
     try {
       return await this.readContext(ticket);
     } catch (error) {
-      return { error: error instanceof ReadError ? error.message : UNEXPECTED };
+      return { error: error instanceof ResponseError ? error.message : UNEXPECTED };
     }
   }
 
@@ -292,7 +292,7 @@ export class GithubSource implements Source {
     try {
       return await this.checkPullRequest(ticket, this.idOf(ticket), { repo: pr.repo.toLowerCase(), number: pr.number });
     } catch (error) {
-      return { error: error instanceof ReadError ? error.message : UNEXPECTED };
+      return { error: error instanceof ResponseError ? error.message : UNEXPECTED };
     }
   }
 
@@ -352,11 +352,11 @@ export class GithubSource implements Source {
     const closing = pr.closingIssuesReferences;
 
     if (typeof pr.headRefName !== 'string') {
-      throw new ReadError(`GitHub returned pull request #${number} without its branch.`);
+      throw new ResponseError(`GitHub returned pull request #${number} without its branch.`);
     }
 
     if (!isRecord(closing) || !isRecord(closing.pageInfo) || typeof closing.pageInfo.hasNextPage !== 'boolean') {
-      throw new ReadError(`GitHub returned the closing issues of pull request #${number} without their page state.`);
+      throw new ResponseError(`GitHub returned the closing issues of pull request #${number} without their page state.`);
     }
 
     checkNodes(closing, `the closing issues of pull request #${number}`, `a closing issue of pull request #${number}`, 'number or repository', (issue) => typeof issue.number === 'number' && isRecord(issue.repository) && typeof issue.repository.nameWithOwner === 'string');

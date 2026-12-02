@@ -2,7 +2,7 @@ import type { CodeHost, PullRequestsResult, PullRequestStatus, SourceSettings, S
 import { isRecord } from '../board.js';
 import { spawnGh } from '../gh.js';
 import type { Gh } from '../gh.js';
-import { checkNodes, isChecks, ReadError } from '../read.js';
+import { checkNodes, isChecks, ResponseError } from '../response.js';
 import { readPullNumberStack, readPullStack } from './stack.js';
 
 const UNEXPECTED = 'GitHub returned an unexpected response.';
@@ -56,7 +56,7 @@ export function pullRequestStatus(node: PullRequestNode): PullRequestStatus {
 /** The status read of the pull request at `url`, null when GitHub has no such repository or pull request; throws for a malformed one. */
 function pullRequestNodeOf(answer: unknown, url: string): PullRequestNode | null {
   if (answer === undefined) {
-    throw new ReadError(`GitHub returned the pull request reads without ${url}.`);
+    throw new ResponseError(`GitHub returned the pull request reads without ${url}.`);
   }
 
   const node = isRecord(answer) ? answer.pullRequest : answer;
@@ -66,7 +66,7 @@ function pullRequestNodeOf(answer: unknown, url: string): PullRequestNode | null
   }
 
   if (!isRecord(node) || typeof node.state !== 'string' || typeof node.isDraft !== 'boolean' || !(node.reviewDecision === null || typeof node.reviewDecision === 'string')) {
-    throw new ReadError(`GitHub returned pull request ${url} without its state, draft flag, review decision or checks.`);
+    throw new ResponseError(`GitHub returned pull request ${url} without its state, draft flag, review decision or checks.`);
   }
 
   checkNodes(node.commits, `the commits of pull request ${url}`, `pull request ${url}`, 'state, draft flag, review decision or checks', (one) => isRecord(one.commit) && isChecks(one.commit.statusCheckRollup));
@@ -117,7 +117,7 @@ export async function readPullRequests(gh: Gh, urls: readonly string[]): Promise
       });
     }
   } catch (error) {
-    return { error: error instanceof ReadError ? error.message : UNEXPECTED };
+    return { error: error instanceof ResponseError ? error.message : UNEXPECTED };
   }
 
   return { statuses };

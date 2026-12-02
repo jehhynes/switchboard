@@ -4,7 +4,7 @@ import { inAssignedStatus } from '../config.js';
 import type { Gh } from '../gh.js';
 import { keyOf, ownerName, refOf } from './keys.js';
 import { boardItem, isRecord } from '../board.js';
-import { checkNodes, ReadError } from '../read.js';
+import { checkNodes, ResponseError } from '../response.js';
 import type { ProjectItem } from '../board.js';
 import type { IssueId } from './keys.js';
 
@@ -52,7 +52,7 @@ async function readIssue(config: GithubConfig, gh: Gh, { repo, number }: IssueId
   if (issue === null) return { issue, names: [], assigned: false, onBoard: false };
   const ref = refOf(config.repo, repo, number);
   for (const [list, name] of [['assignees', 'the assignees'], ['projectItems', 'the project items'], ['timelineItems', 'the assignment events']] as const) {
-    if (!isRecord(issue[list]) || !isRecord(issue[list].pageInfo)) throw new ReadError(`GitHub returned ${name} of ${ref} without their page state.`);
+    if (!isRecord(issue[list]) || !isRecord(issue[list].pageInfo)) throw new ResponseError(`GitHub returned ${name} of ${ref} without their page state.`);
   }
   if (typeof issue.id !== 'string' || issue.number !== number || typeof issue.title !== 'string' || typeof issue.url !== 'string' || !['OPEN', 'CLOSED'].includes(issue.state) || typeof issue.updatedAt !== 'string' || issue.assignees.pageInfo.hasNextPage !== false) {
     return { error: 'GitHub returned incomplete assignment data.' };
@@ -86,7 +86,7 @@ export async function readAssigned(config: GithubConfig, gh: Gh, id: IssueId): P
     }
     return { assigned: read.assigned };
   } catch (error) {
-    return { error: error instanceof ReadError ? error.message : 'GitHub returned unexpected assignment data.' };
+    return { error: error instanceof ResponseError ? error.message : 'GitHub returned unexpected assignment data.' };
   }
 }
 
@@ -132,6 +132,6 @@ export async function readAssignment(config: GithubConfig, gh: Gh, id: IssueId, 
     }
     return { error: `Could not establish the operator assignment for ${ref}; assignment history is incomplete.` };
   } catch (error) {
-    return { error: error instanceof ReadError ? error.message : 'GitHub returned unexpected assignment data.' };
+    return { error: error instanceof ResponseError ? error.message : 'GitHub returned unexpected assignment data.' };
   }
 }

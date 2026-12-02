@@ -4,9 +4,9 @@ import { delimiter, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { Exec, ExecResult } from '../../exec.js';
 import type { Marker } from '../../hooks/hooks.js';
-import { entryFor, observe, observeForks, readRoster, rosterState } from '../runner.js';
+import { entryFor, observe, observeForks, readRoster, rosterState } from '../roster.js';
 import { PERMISSION_PROMPT } from '@switchboard/core';
-import type { RosterEntry } from '../runner.js';
+import type { RosterEntry } from '../roster.js';
 
 const AGENTS = readFileSync(join(import.meta.dirname, 'fixtures', 'agents.json'), 'utf8');
 const ENTRIES = JSON.parse(AGENTS) as RosterEntry[];

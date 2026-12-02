@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '@switchboard/core';
 import type { Exec, ExecResult } from '../../exec.js';
-import { ClaudeRunner, NOT_HELD } from '../sessionRunner.js';
-import type { ClaudeRunnerDeps } from '../sessionRunner.js';
+import { ExternalSessionRunner, NOT_HELD } from '../externalSessionRunner.js';
+import type { ExternalSessionRunnerDeps } from '../externalSessionRunner.js';
 
 const ran = (patch: Partial<ExecResult>): ExecResult => ({ code: 0, stdout: '', stderr: '', missing: false, timedOut: false, ...patch });
 
@@ -41,8 +41,8 @@ function session(patch: Partial<Session> = {}): Session {
   };
 }
 
-function runner(exec: Exec, patch: Partial<ClaudeRunnerDeps> = {}): ClaudeRunner {
-  return new ClaudeRunner({
+function runner(exec: Exec, patch: Partial<ExternalSessionRunnerDeps> = {}): ExternalSessionRunner {
+  return new ExternalSessionRunner({
     claudePath: () => 'claude',
     exec,
     now: () => 0,
@@ -61,7 +61,7 @@ function marker(event: string, at: number): void {
 
 const ENTRY = { id: '1a2b3c4d', sessionId: '1a2b3c4d-0000-4000-8000-000000000000', pid: 5, kind: 'background', cwd: 'D:/git/widgets', state: 'working' };
 
-describe('ClaudeRunner', () => {
+describe('ExternalSessionRunner', () => {
   it('observes a session in a tab with the hook marker state, never one in the background service, and reports a failed read', async () => {
     marker('Stop', 7);
     const exec = vi
@@ -144,7 +144,7 @@ describe('ClaudeRunner', () => {
   });
 });
 
-describe('ClaudeRunner.live (PRD R81)', () => {
+describe('ExternalSessionRunner.live (PRD R81)', () => {
   const NATIVE = '9273f594-1111-4222-8333-444455556666';
 
   it('finds the session the roster lists with a process by its full native ID, with its directory, and a tab by its first 8 characters', async () => {
