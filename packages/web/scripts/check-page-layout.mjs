@@ -2171,6 +2171,22 @@ try {
         if (shots !== null) {
           mkdirSync(shots, { recursive: true });
           await settle(evaluate);
+        }
+        if (view === 'file-tab-code') {
+          const unread = await evaluate(`(() => {
+            const seen = JSON.parse(localStorage.getItem('switchboard.artifactsSeen') ?? '{}')['1'] ?? {};
+            return {
+              artifacts: artifacts.map(({ path, updatedAt }) => ({ path, updatedAt, seenAt: seen[path] ?? null })),
+              tabs: [...document.querySelectorAll('.tabs .artifact-tab, .tabs .file-tab, .tabs .tab-more-button')].map((node) => ({
+                id: node.dataset.id ?? 'more', visible: node.checkVisibility(), unread: node.querySelector('.unread-dot') !== null,
+                label: (node.querySelector('[role=tab]') ?? node).getAttribute('aria-label'),
+              })),
+            };
+          })()`);
+
+          console.log('     ' + name + ' unread: ' + JSON.stringify(unread));
+        }
+        if (shots !== null) {
           writeFileSync(join(shots, name.replaceAll(' ', '-') + '.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
         }
         console.log((found.length === 0 ? 'ok   ' : 'FAIL ') + name);
