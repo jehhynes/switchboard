@@ -10,7 +10,7 @@ import { hubLogPath, hubRecordPath, parseHubRecord } from '@switchboard/core';
 import type { HubRecord } from '@switchboard/core';
 import { afterEach, beforeEach } from 'vitest';
 
-export const main = join(import.meta.dirname, '..', 'dist', 'main.js');
+export const main = join(import.meta.dirname, '..', '..', 'dist', 'main.js');
 
 /** The files of a stand-in build folder, by release part. */
 const RELEASE_PARTS: Record<string, string[]> = {

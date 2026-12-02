@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // Unit tests import each package's source by its `source` condition (docs/testing.md); these check what the build gives everything else.
-const ROOT = resolve(import.meta.dirname, '..', '..', '..');
+const ROOT = resolve(import.meta.dirname, '..', '..', '..', '..');
 
 type Target = string | Record<string, string>;
 

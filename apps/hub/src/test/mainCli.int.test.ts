@@ -10,7 +10,7 @@ useTestHome();
 
 describe('hub entry point', () => {
   it('prints the report usage text it printed before the report registry, and the ticket and handled commands their own line', async () => {
-    const usage = JSON.parse(readFileSync(new URL('../../../packages/core/test/fixtures/reportUsage.json', import.meta.url), 'utf8')) as { all: string; handled: string; ticket: string };
+    const usage = JSON.parse(readFileSync(new URL('../../../../packages/core/test/fixtures/reportUsage.json', import.meta.url), 'utf8')) as { all: string; handled: string; ticket: string };
 
     expect(await start('report', 'blocked', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.all });
     expect(await start('report', 'stage', 's1').exited).toMatchObject({ code: 1, stdout: '', stderr: usage.all });

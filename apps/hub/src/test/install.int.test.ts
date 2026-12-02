@@ -10,7 +10,7 @@ import { describeBuiltPrograms } from './builtPrograms.js';
 
 // apps/hub's standalone build, which npm run build writes and npm run install-local installs, copied outside the checkout so no node_modules of
 // the repository can be reached.
-const BUILD = join(import.meta.dirname, '..', 'dist', 'install');
+const BUILD = join(import.meta.dirname, '..', '..', 'dist', 'install');
 let root: string;
 let copy: string;
 
