@@ -51,7 +51,7 @@ This document describes the eventual architecture of Switchboard. The rebuild ke
 
 - The dock projection layer and its row keys; workspace-file writing inside it.
 - Session fields of removed features: `move`, `movedAt`, `SessionMove` and `pendingFork` (Continue in Background, R89).
-- Retired runners that satisfy the live interface with refusals: the Claude follower's `start`, the legacy Codex exec runner ([sessionRunner.ts:34](../packages/claude/src/sessionRunner.ts#L34), [runner.ts:31](../packages/codex/src/runner.ts#L31)).
+- Retired runners that satisfy the live interface with refusals: the Claude follower's `start`, the legacy Codex exec runner ([sessionRunner.ts:34](../packages/claude/src/sessionRunner.ts#L34), [runner.ts:31](../packages/codex/src/sessions/runner.ts#L31)).
 - The migration history of removed features in the live schema ([store.ts:8](../packages/core/src/store.ts#L8)).
 - Unused members: `HubApp.snapshot()`, the app `handover` hooks, `PostContext.pageUrl`, `needsCount`, `RequestOptions.keepalive`, the single-kind `InstallKind`.
 - Stale instructions and comments: Show more and "cannot show AskUserQuestion" in the conversation rules ([rules.ts:14](../packages/conversation/src/rules.ts#L14)), mic comments in page.css, package descriptions of background runners.
@@ -375,7 +375,7 @@ The reply grammar — aside, rewrite, details, state, artifact, withdraw, questi
 
 **Claude** keeps its verified mechanics, inside its module: one transcript reader — one file identity, one decode per line, one rule for truncation, replacement and a changed native ID — feeds every consumer: conversation items, titles, delivery confirmation, skills, context, limits, turn boundaries. Each consumer states where it starts: the conversation at registration or adoption, a title from the earlier manual title, context from a bounded tail, delivery from the paste. The reader works in bounded batches that yield, since a long backlog blocks the hub today (mechanics M165). Screen reading stays a provisional input that the transcript later confirms or withdraws (R96). Guarded typing stays (R97).
 
-**Codex** keeps its app-server client, with one importer per thread that reconciles history and live events, decodes the fields it uses, treats an unknown status as "not observed" rather than idle ([appServerRunner.ts:465](../packages/codex/src/appServerRunner.ts#L465)), and observes sessions concurrently.
+**Codex** keeps its app-server client, with one importer per thread that reconciles history and live events, decodes the fields it uses, treats an unknown status as "not observed" rather than idle ([appServerRunner.ts:465](../packages/codex/src/app-server/appServerRunner.ts#L465)), and observes sessions concurrently.
 
 ### 8.6 Terminal holder
 

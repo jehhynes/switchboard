@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answeredSettings, settingsDifferences, startSettings, threadSettings } from '../src/threadSettings.js';
+import { answeredSettings, settingsDifferences, startSettings, threadSettings } from '../threadSettings.js';
 
 describe('thread settings (mechanics M108)', () => {
   it("reads a settings update as thread/start names it, and Switchboard's start settings from its permission mode", () => {

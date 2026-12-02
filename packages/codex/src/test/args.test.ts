@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { codexPrompt, modeArgs, tomlString } from '../src/args.js';
-import { isCodexPermissionMode } from '../src/settings.js';
+import { codexPrompt, modeArgs, tomlString } from '../args.js';
+import { isCodexPermissionMode } from '../settings.js';
 
 
 describe('modeArgs', () => {

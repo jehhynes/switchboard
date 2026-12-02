@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { codexHookCommands, codexMarkerState, parseCodexMarker, planCodexHooks } from '../src/hooks.js';
-import type { CodexMarker } from '../src/hooks.js';
+import { codexHookCommands, codexMarkerState, parseCodexMarker, planCodexHooks } from '../hooks.js';
+import type { CodexMarker } from '../hooks.js';
 
 const HOOK = 'C:/Users/operator/.switchboard/codex-hook.mjs';
 const CONTRACT = 'C:/Users/operator/.switchboard/contract.mjs';

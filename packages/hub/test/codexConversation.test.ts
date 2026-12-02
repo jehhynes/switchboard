@@ -12,7 +12,7 @@ import { item, session, snapshot } from './views.js';
 import { PROVIDERS } from './helpers.js';
 import { answerVia, commandsVia, contextDetailsVia, sendVia } from './sessionRoutes.js';
 
-const recorded = JSON.parse(readFileSync(new URL('../../codex/test/fixtures/app-server.json', import.meta.url), 'utf8')) as { user: Json; reply: Json; question: Json };
+const recorded = JSON.parse(readFileSync(new URL('../../codex/src/test/fixtures/app-server.json', import.meta.url), 'utf8')) as { user: Json; reply: Json; question: Json };
 const closes: Array<() => void> = [];
 afterEach(() => closes.splice(0).forEach(close => close()));
 

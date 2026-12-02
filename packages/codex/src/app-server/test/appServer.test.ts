@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AppServer, AppServerError, object, writeSocket } from '../src/appServer.js';
+import { AppServer, AppServerError, object, writeSocket } from '../appServer.js';
 import type WebSocket from 'ws';
-import type { Json } from '../src/appServer.js';
-import { AppServerRunner, permissionOptions, threadState } from '../src/appServerRunner.js';
+import type { Json } from '../appServer.js';
+import { AppServerRunner, permissionOptions, threadState } from '../appServerRunner.js';
 import type { Session, StartAction } from '@switchboard/core';
 import { PERMISSION_PROMPT } from '@switchboard/core';
 import { mkdtempSync, rmSync } from 'node:fs';

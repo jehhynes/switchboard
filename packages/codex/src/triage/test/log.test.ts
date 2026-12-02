@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { failureMessage, lastErrorLine, parseRunLog } from '../src/log.js';
+import { failureMessage, lastErrorLine, parseRunLog } from '../log.js';
 
-const fixture = (name: string) => readFileSync(join(import.meta.dirname, 'fixtures', name), 'utf8');
+const fixture = (name: string) => readFileSync(join(import.meta.dirname, '..', '..', 'test', 'fixtures', name), 'utf8');
 
 describe('parseRunLog', () => {
   it('reads the thread, the turn start and a completed turn, skipping the warning items', () => {

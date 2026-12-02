@@ -3,10 +3,10 @@ import { createHash } from 'node:crypto';
 import { extname, resolve } from 'node:path';
 import type { LimitReading, LiveState, MarkerReading, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult, StopReason, StopFailure } from '@switchboard/core';
 import { artifactsDir, PERMISSION_PROMPT } from '@switchboard/core';
-import { isCodexPermissionMode } from './settings.js';
+import { isCodexPermissionMode } from '../settings.js';
 import { AppServer, AppServerError, object } from './appServer.js';
 import type { Json } from './appServer.js';
-import { codexPrompt } from './args.js';
+import { codexPrompt } from '../args.js';
 import { answeredSettings, startSettings } from './threadSettings.js';
 import type { ThreadSettings } from './threadSettings.js';
 

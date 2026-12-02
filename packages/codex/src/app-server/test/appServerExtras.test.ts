@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AppServerRunner, codexInput, notMaterialized } from '../src/appServerRunner.js';
-import { AppServerError } from '../src/appServer.js';
-import type { AppServer, Json } from '../src/appServer.js';
+import { AppServerRunner, codexInput, notMaterialized } from '../appServerRunner.js';
+import { AppServerError } from '../appServer.js';
+import type { AppServer, Json } from '../appServer.js';
 
 const clean:Array<()=>void>=[];afterEach(()=>clean.splice(0).forEach(f=>f()));
 describe('Codex structured inputs',()=>{

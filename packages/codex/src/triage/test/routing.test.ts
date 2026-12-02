@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'smol-toml';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { codexRouting } from '../src/routing.js';
+import { codexRouting } from '../routing.js';
 
 let dir: string;
 const configWith = (text: string): string => {

@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ExecResult } from '@switchboard/core';
-import { classifyCodex } from '../src/classifier.js';
-import type { CodexClassifyInput } from '../src/classifier.js';
+import { classifyCodex } from '../classifier.js';
+import type { CodexClassifyInput } from '../classifier.js';
 
 let home: string;
 let configDir: string;
 let input: CodexClassifyInput;
-const ok: ExecResult = { code: 0, stdout: readFileSync(join(import.meta.dirname, 'fixtures/classifier-output.jsonl'), 'utf8'), stderr: '', missing: false, timedOut: false };
+const ok: ExecResult = { code: 0, stdout: readFileSync(join(import.meta.dirname, '../../test/fixtures/classifier-output.jsonl'), 'utf8'), stderr: '', missing: false, timedOut: false };
 beforeEach(() => {
   home = mkdtempSync(join(tmpdir(), 'triage-codex-'));
   configDir = mkdtempSync(join(tmpdir(), 'triage-codex-config-'));

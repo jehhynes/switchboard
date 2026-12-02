@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { trustEdit, trustExchange } from '../src/trust.js';
+import { trustEdit, trustExchange } from '../trust.js';
 import { EDIT, LISTED, OURS } from './trustFixtures.js';
 
 

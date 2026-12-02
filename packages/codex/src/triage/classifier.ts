@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { classifierPrompt, classifierSchema, validateClassification } from '@switchboard/core';
 import type { ClassifyInput, ClassifyResult, Exec } from '@switchboard/core';
-import { modeArgs } from './args.js';
+import { modeArgs } from '../args.js';
 import { lastErrorLine, parseRunLog } from './log.js';
 import { codexRouting } from './routing.js';
 

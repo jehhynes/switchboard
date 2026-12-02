@@ -1,8 +1,8 @@
 import { join } from 'node:path';
 import { onPath } from '@switchboard/core';
 import type { Exec, ModelChoice, ProviderDeclaration, ProviderKind, SessionLaunch } from '@switchboard/core';
-import type { AppServer } from './appServer.js';
-import { classifyCodex } from './classifier.js';
+import type { AppServer } from './app-server/appServer.js';
+import { classifyCodex } from './triage/classifier.js';
 import { CODEX_INSTRUCTIONS } from './instructions.js';
 import { CODEX_SETTINGS, codexOwnsModel } from './settings.js';
 import { codexView } from './view.js';

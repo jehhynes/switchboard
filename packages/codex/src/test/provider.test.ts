@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '@switchboard/core';
 import type { ClassifyInput, Exec, Settings } from '@switchboard/core';
-import { CODEX_MODELS_MS, codexLaunch, codexModelChoices, codexProvider, withConfigured } from '../src/provider.js';
+import { CODEX_MODELS_MS, codexLaunch, codexModelChoices, codexProvider, withConfigured } from '../provider.js';
 
 const settings = (model: string, codexPath = 'codex'): Settings => ({ ...DEFAULT_SETTINGS, sessions: { ...DEFAULT_SETTINGS.sessions, codexPath, codex: { ...DEFAULT_SETTINGS.sessions.codex, model } } });
 const INPUT: ClassifyInput = { systemPrompt: 'Classify.', choices: [{ name: 'dev:build', description: 'Build', focus: null }], rates: false, focusIds: [], context: '[ticket] Fix a typo.', model: null, timeoutSeconds: 12, cwd: tmpdir() };
