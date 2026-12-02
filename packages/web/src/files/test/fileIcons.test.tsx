@@ -6,7 +6,7 @@ import { FileIcon, fileIconClass, iconOf, iconStyles, languageOf, resetFileIcons
 import type { FileIconMap } from '../fileIcons.js';
 import { startPage } from '../../main.js';
 import { html } from '../../test/html.js';
-import { drawAtOnce } from '../../test/frame.js';
+import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { hubAnswer } from '../../test/pageFixtures.js';
 
 const MAP = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../seti/file-icons.json'), 'utf8')) as FileIconMap;

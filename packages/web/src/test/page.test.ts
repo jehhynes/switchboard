@@ -26,7 +26,7 @@ import { renderMarkdown } from '../markdown/markdown.js';
 import { startPage } from '../main.js';
 import { DETAIL_MIN } from '../shell/layout.js';
 import type { MessageView, PageRow, ReplyView, SessionView, StateView } from '@switchboard/protocol';
-import { drawAtOnce } from './frame.js';
+import { drawAtOnce } from './drawAtOnce.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, PROVIDERS, hubAnswer } from './pageFixtures.js';
 
 /** History with no ticket History: the head and the pinned state alone. */

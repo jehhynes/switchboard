@@ -1,6 +1,6 @@
 // The page's state: one store with a slice per owning feature (architecture.md § Web page, State). The owner alone holds its slice's
 // writer and writes it; other features read it through the selectors the owner exports, and subscribe to it through the `subscribe` the
-// owner exports. src/shell/test/slices.test.ts refuses a writer outside its owner.
+// owner exports. src/shell/test/store.test.ts refuses a writer outside its owner.
 import { useLayoutEffect, useReducer } from 'preact/hooks';
 
 /** What a slice's owner exports for others to read it: its value and its changes. */

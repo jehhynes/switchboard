@@ -1,9 +1,9 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
-import { timeline } from '../model.js';
-import { SENT_NOTE_MS, startPage } from '../../main.js';
-import { drawAtOnce } from '../../test/frame.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, hubAnswer } from '../../test/pageFixtures.js';
-import { FakeRecognition } from '../../test/speech.js';
+import { timeline } from '../shell/model.js';
+import { SENT_NOTE_MS, startPage } from '../main.js';
+import { drawAtOnce } from './drawAtOnce.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, hubAnswer } from './pageFixtures.js';
+import { FakeRecognition } from './fakeRecognition.js';
 
 describe('the page', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;

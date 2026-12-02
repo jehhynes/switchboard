@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodePageEvent, PAGE_EVENTS } from '@switchboard/protocol/events';
 import { startPage } from '../main.js';
-import { drawAtOnce } from './frame.js';
+import { drawAtOnce } from './drawAtOnce.js';
 import { artifact, FakeSource, listGroup, listRow, message, scope, session, hubAnswer } from './pageFixtures.js';
 
 describe('the page stream events', () => {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { ComponentChild } from 'preact';
 import { stampTime } from '@switchboard/conversation/messageMeta';
-import { mount } from '../island.js';
-import { EMPTY } from '../model.js';
-import type { PageState } from '../model.js';
+import { mount } from '../../shell/island.js';
+import { EMPTY } from '../../shell/model.js';
+import type { PageState } from '../../shell/model.js';
 import { newView, renderMicButton } from '../../tabs/render.js';
 import { FileBody } from '../../files/fileView.js';
 import { renderHistory } from '../../history/history.js';
@@ -11,7 +11,7 @@ import type { HistoryHead } from '../../history/history.js';
 import { renderTimeline } from '../../conversation/timeline.js';
 import { renderHeader } from '../../conversation/header.js';
 import { renderShared } from '../../conversation/composer.js';
-import { renderMarkdown } from '../../markdown/markdown.js';
+import { renderMarkdown } from '../markdown.js';
 import type { MessageView, ReplyView, SessionView, StateView } from '@switchboard/protocol';
 
 // The shared renderers (messageMeta, replyBody, voiceControls, providerIcons) and the page's Markdown return HTML, which a part must draw

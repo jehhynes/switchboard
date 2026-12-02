@@ -4,7 +4,7 @@ import type { LocalFileData } from '../localLinks.js';
 import { renderMarkdown } from '../../markdown/markdown.js';
 import type { DiffModule } from '../../diff/types.js';
 import { LINK_ANSWER_MS, startPage } from '../../main.js';
-import { drawAtOnce } from '../../test/frame.js';
+import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { hubAnswer } from '../../test/pageFixtures.js';
 
 class FakeSource {

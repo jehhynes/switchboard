@@ -1,11 +1,11 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
-import { timeline } from '../model.js';
-import { collapsedGroups } from '../../tabs/render.js';
-import { startPage } from '../../main.js';
-import { BACKOFF_MS, JITTER } from '../../connection/connection.js';
-import { drawAtOnce } from '../../test/frame.js';
-import { message, reply, session, scope, listRow, listGroup, resizeTo, FakeSource, hubAnswer } from '../../test/pageFixtures.js';
-import { FakeRecognition } from '../../test/speech.js';
+import { timeline } from '../shell/model.js';
+import { collapsedGroups } from '../tabs/render.js';
+import { startPage } from '../main.js';
+import { BACKOFF_MS, JITTER } from '../connection/connection.js';
+import { drawAtOnce } from './drawAtOnce.js';
+import { message, reply, session, scope, listRow, listGroup, resizeTo, FakeSource, hubAnswer } from './pageFixtures.js';
+import { FakeRecognition } from './fakeRecognition.js';
 
 describe('the page', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;

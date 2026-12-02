@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { timeline } from '../model.js';
-import { html } from '../../test/html.js';
-import { CHAT_MIN, DRAWER_HIDE_MS, DRAWER_REVEAL_MS, loadMermaid, SIDE_MAX, startPage, SWIPE_OPEN } from '../../main.js';
-import { drawAtOnce } from '../../test/frame.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, hubAnswer } from '../../test/pageFixtures.js';
+import { timeline } from '../shell/model.js';
+import { html } from './html.js';
+import { CHAT_MIN, DRAWER_HIDE_MS, DRAWER_REVEAL_MS, loadMermaid, SIDE_MAX, startPage, SWIPE_OPEN } from '../main.js';
+import { drawAtOnce } from './drawAtOnce.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, hubAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;

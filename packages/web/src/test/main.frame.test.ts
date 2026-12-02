@@ -1,7 +1,7 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
 import { html } from './html.js';
 import { loadMermaid, startPage } from '../main.js';
-import { drawAtOnce } from './frame.js';
+import { drawAtOnce } from './drawAtOnce.js';
 import { showToast } from '../shell/toast.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, hubAnswer } from './pageFixtures.js';
 

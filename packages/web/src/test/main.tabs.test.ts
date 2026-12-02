@@ -1,11 +1,11 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
-import { linkTarget } from '../../files/localLinks.js';
-import { renderList, sourceIcons } from '../../list/list.js';
-import { html } from '../../test/html.js';
-import { CHAT_MAX, CHAT_MIN, loadMermaid, SIDE_MAX, SIDE_MIN, startPage } from '../../main.js';
-import { drawAtOnce } from '../../test/frame.js';
-import type { DiffModule } from '../../diff/types.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, hubAnswer } from '../../test/pageFixtures.js';
+import { linkTarget } from '../files/localLinks.js';
+import { renderList, sourceIcons } from '../list/list.js';
+import { html } from './html.js';
+import { CHAT_MAX, CHAT_MIN, loadMermaid, SIDE_MAX, SIDE_MIN, startPage } from '../main.js';
+import { drawAtOnce } from './drawAtOnce.js';
+import type { DiffModule } from '../diff/types.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, hubAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;

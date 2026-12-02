@@ -5,7 +5,7 @@ import { bareKey, filterGroups, FOLDER_CHECK_MS, isKey, OTHER_MODEL, rangeSince,
 import { html } from '../../test/html.js';
 import type { SearchView } from '../listHeader.js';
 import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
-import { drawAtOnce } from '../../test/frame.js';
+import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { PROVIDERS, hubAnswer } from '../../test/pageFixtures.js';
 
 class FakeSource {

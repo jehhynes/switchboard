@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { mount } from '../../shell/island.js';
-import { renderHeader, renderSideSwitch, renderTabs } from '../../conversation/header.js';
-import { newChanges } from '../../changes/changes.js';
-import { EMPTY, stateIcon } from '../../shell/model.js';
-import type { PageState } from '../../shell/model.js';
-import { newView } from '../render.js';
+import { mount } from '../shell/island.js';
+import { renderHeader, renderSideSwitch, renderTabs } from '../conversation/header.js';
+import { newChanges } from '../changes/changes.js';
+import { EMPTY, stateIcon } from '../shell/model.js';
+import type { PageState } from '../shell/model.js';
+import { newView } from '../tabs/render.js';
 import { PAGE_ASSETS } from '@switchboard/web';
-import type { TabFit } from '../tabs.js';
-import { frameLink } from '../iframeBrowser.js';
+import type { TabFit } from '../tabs/tabs.js';
+import { frameLink } from '../tabs/iframeBrowser.js';
 import type { ComponentChild } from 'preact';
 import type { ArtifactView, SessionView } from '@switchboard/protocol';
 

@@ -7,7 +7,7 @@ import { startPage } from '../../main.js';
 import type { StackData, StackLink } from '@switchboard/protocol';
 import { fullTime } from '@switchboard/conversation/messageMeta';
 import { setUseCommitterDate, usesCommitterDate } from '../commitDate.js';
-import { drawAtOnce } from '../../test/frame.js';
+import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { hubAnswer } from '../../test/pageFixtures.js';
 
 class FakeSource {

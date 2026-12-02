@@ -1,0 +1,189 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { html } from './html.js';
+import { loadMermaid, startPage } from '../main.js';
+import { drawAtOnce } from './drawAtOnce.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, hubAnswer } from './pageFixtures.js';
+
+describe('the page in use', () => {
+  let posts: Array<{ url: string; body: Record<string, unknown> }>;
+  let root: HTMLElement;
+  let answers: Record<string, { status: number; body: unknown; text?: string; wait?: Promise<void> }>;
+  let installed: boolean;
+
+  beforeEach(() => {
+    posts = [];
+    // The list rows' commands answer as the hub's do.
+    answers = { '/row-action': { status: 200, body: { done: true } }, '/pool-action': { status: 200, body: { done: true } }, '/row-move': { status: 200, body: { done: true } }, '/row-command': { status: 200, body: { done: true } } };
+    installed = false;
+    root = document.createElement('div');
+    document.body.replaceChildren(root);
+    localStorage.clear();
+    history.replaceState(null, '', '#');
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  const start = (loadDiagrams: () => Promise<boolean> = async () => false, deps: Partial<Parameters<typeof startPage>[1]> = {}) => {
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
+      posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
+
+      const name = Object.keys(answers).find((one) => url.includes(one));
+      const answer = name === undefined ? { status: 200, body: hubAnswer(url, init) } : answers[name]!;
+
+      await answer.wait;
+
+      return { status: answer.status, ok: answer.status === 200, json: async () => answer.body, text: async () => answer.text ?? '' } as unknown as Response;
+    });
+    const mermaid = vi.fn(loadDiagrams);
+    const opened: string[] = [];
+    const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadMermaid: mermaid, openUrl: (url) => opened.push(url), standalone: () => installed, ...deps });
+
+    return { page, source: FakeSource.last!, mermaid, opened };
+  };
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const click = (selector: string) => root.querySelector<HTMLElement>(selector)!.click();
+  const hello = (source: FakeSource, patch: Record<string, unknown> = {}) =>
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(2, { title: 'Side', host: 'w' })])], scope: { ...scope, conversations: [...scope.conversations, { ...scope.conversations[0]!, workItemId: 2, title: 'Side', primary: false }] }, sessions: [session()], items: [message('m1', 1), reply('r1', 2, { unread: true, opening: '1. Port?\n   - A) 1\n   - B) 2', answers: 'm1' })], more: true, state: { id: 'st-r1', sessionId: 's', at: 5_000, headline: 'Working on it', body: '```mermaid\ngraph TD; A-->B;\n```', stale: null, unread: true }, artifacts: [artifact('chat/plan.md', 'markdown', 'md'), artifact('chat/p.html', 'html', 'html')], unread: 1, voice: { enabled: true, here: false, error: null }, ...patch });
+
+  it("keeps a row's sheet modal: Snooze starts on its first choice, the page under it is inert, and closing it from Cancel or an Escape on the page's body gives the focus back to Actions", async () => {
+    const { page, source } = start();
+    const actions = [{ label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state' as const, confirm: null, input: null }];
+    // A press, as a pointer gives one, and the click after it; Safari's press does not focus a button.
+    const press = (selector: string) => {
+      root.querySelector(selector)!.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      click(selector);
+    };
+    const snooze = () => {
+      press('button.actions');
+      press('.actions-menu [data-label="Snooze…"]');
+    };
+
+    hello(source, { groups: [listGroup('review', [listRow(1, { title: 'Fix it', actions })])] });
+    snooze();
+    expect(root.querySelector('.dialog-title')!.textContent).toBe('Snooze');
+    expect(root.querySelector('.dialog-subtitle')!.textContent).toBe('Fix it');
+    expect(document.activeElement).toBe(root.querySelector('.dialog input[name="snooze"]'));
+    expect(root.querySelector('#head')!.closest('[inert]')).not.toBeNull();
+    expect(root.querySelector('.side')!.closest('[inert]')).not.toBeNull();
+    expect(root.querySelector('.dialog')!.closest('[inert]')).toBeNull();
+    expect(root.querySelector('#toast')!.closest('[inert]')).toBeNull();
+    press('.dialog [data-action="dialog-cancel"]');
+    expect(root.querySelector('.dialog')).toBeNull();
+    expect(root.querySelector('[inert]')).toBeNull();
+    expect(document.activeElement).toBe(root.querySelector('button.actions'));
+
+    // A press on the dialog's text leaves the focus on the page's body; Escape there still closes the dialog.
+    snooze();
+    (document.activeElement as HTMLElement).blur();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(root.querySelector('.dialog')).toBeNull();
+    expect(document.activeElement).toBe(root.querySelector('button.actions'));
+    page.close();
+  });
+  it('opens a Copy submenu of the labels for several drafts, copies the one chosen with "Copied <label>.", and shows a draft the clipboard refused to copy by hand', async () => {
+    const { page, source } = start();
+    let allowed = true;
+    const clipboard = vi.fn(async () => (allowed ? undefined : Promise.reject(new Error('NotAllowedError'))));
+
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: clipboard }, configurable: true });
+    hello(source, { groups: [listGroup('review', [listRow(1, { pastes: ['Reply', 'Summary'] })])] });
+    click('button.actions');
+    // One Copy item, closed, in place of an item per draft.
+    expect([...root.querySelectorAll('.actions-menu .menu-row')].map((row) => row.textContent)).toEqual(['Copy', 'History']);
+    expect(root.querySelector('.actions-menu [data-action="copy-menu"]')!.getAttribute('aria-expanded')).toBe('false');
+    click('.actions-menu [data-action="copy-menu"]');
+    expect(root.querySelector('.actions-menu [data-action="copy-menu"]')!.getAttribute('aria-expanded')).toBe('true');
+    expect([...root.querySelectorAll('.actions-menu .submenu-row')].map((row) => row.textContent)).toEqual(['Reply', 'Summary']);
+
+    answers['/row-paste'] = { status: 200, body: { text: 'Done: the fix.' } };
+    click('.actions-menu .submenu-row[data-label="Summary"]');
+    await flush();
+    await flush();
+    expect(posts.find((post) => post.url.endsWith('/row-paste'))?.body).toMatchObject({ workItemId: 1, label: 'Summary' });
+    expect(clipboard).toHaveBeenCalledWith('Done: the fix.');
+    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Copied Summary.');
+    // The menu closed with its submenu, which opens closed next time.
+    expect(root.querySelector('.actions-menu')).toBeNull();
+    click('button.actions');
+    expect(root.querySelector('.actions-menu .submenu-row')).toBeNull();
+
+    // A refused clipboard confirms nothing: the dialog shows the text to copy.
+    allowed = false;
+    click('.actions-menu [data-action="copy-menu"]');
+    click('.actions-menu .submenu-row[data-label="Reply"]');
+    await flush();
+    await flush();
+    await flush();
+    expect(root.querySelector('.dialog-title')?.textContent).toBe('Copy Reply');
+    expect(root.querySelector<HTMLTextAreaElement>('.dialog-text')?.value).toBe('Done: the fix.');
+    expect(root.querySelector('.toast-text')?.textContent).not.toBe('Copied Reply.');
+    page.close();
+  });
+
+  it("asks for a control's text in an input sheet, with its choice, and sends the text and a changed choice by the control's label", async () => {
+    const { page, source } = start();
+    const guided = { label: 'Start with guidance…', action: 'start', icon: 'comment', group: 'work' as const, confirm: null, input: { question: 'Start with guidance', detail: 'It ends the prompt.', action: 'Start', text: null, choice: { label: 'Playbook', value: 'dev:build', values: ['dev:build', 'dev:fix'] } } };
+    const prompted = { label: 'Start with prompt…', action: 'start', icon: 'edit', group: 'main' as const, confirm: null, input: { question: 'Start with prompt', detail: 'The session runs it.', action: 'Start', text: 'Fix the build', choice: null } };
+    const comment = { label: 'Add comment…', action: 'comment', icon: 'comment', group: 'notes' as const, confirm: null, input: { question: 'Add comment', detail: 'Kept here.', action: 'Add', text: null, choice: null } };
+    const type = (selector: string, value: string) => {
+      const field = root.querySelector<HTMLTextAreaElement | HTMLSelectElement>(selector)!;
+
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    answers['/row-action'] = { status: 200, body: { done: true } };
+    hello(source, { groups: [listGroup('unstarted', [listRow(1, { title: 'Fix it', actions: [prompted, guided, comment], main: 'Start with prompt…' })])] });
+    // A main control that asks for text opens its dialog, with the text it starts with.
+    click('.header .row-main');
+    expect(root.querySelector('.dialog-title')!.textContent).toBe('Start with prompt');
+    expect(root.querySelector<HTMLTextAreaElement>('.dialog-input')!.value).toBe('Fix the build');
+    expect(document.activeElement).toBe(root.querySelector('.dialog-input'));
+    type('.dialog-input', 'Fix the tests');
+    root.querySelector('.dialog-input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+    await flush();
+    expect(posts.filter((post) => post.url.endsWith('/row-action')).at(-1)?.body).toMatchObject({ workItemId: 1, label: 'Start with prompt…', text: 'Fix the tests' });
+    expect(root.querySelector('.dialog')).toBeNull();
+
+    click('button.actions');
+    // Add comment… is its own group, before History's.
+    expect(root.querySelectorAll('.actions-menu .menu-separator')).toHaveLength(3);
+    click('.actions-menu [data-label="Start with guidance…"]');
+    expect(root.querySelector<HTMLSelectElement>('.dialog-select')!.value).toBe('dev:build');
+    // Neither a text nor a changed choice: the button waits.
+    expect(root.querySelector<HTMLButtonElement>('.dialog [data-action="dialog-go"]')!.disabled).toBe(true);
+    type('.dialog-select', 'dev:fix');
+    expect(root.querySelector<HTMLButtonElement>('.dialog [data-action="dialog-go"]')!.disabled).toBe(false);
+    posts = [];
+    click('.dialog [data-action="dialog-go"]');
+    await flush();
+    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ label: 'Start with guidance…', text: '', choice: 'dev:fix' });
+
+    click('button.actions');
+    click('.actions-menu [data-label="Add comment…"]');
+    type('.dialog-input', '   ');
+    expect(root.querySelector<HTMLButtonElement>('.dialog [data-action="dialog-go"]')!.disabled).toBe(true);
+    type('.dialog-input', ' Asked Ana ');
+    // A stream event redraws the page; the text stays.
+    source.emit('list', { groups: [listGroup('unstarted', [listRow(1, { title: 'Fix it', actions: [prompted, guided, comment], main: 'Start with prompt…' })])] });
+    expect(root.querySelector<HTMLTextAreaElement>('.dialog-input')!.value).toBe(' Asked Ana ');
+    posts = [];
+    click('.dialog [data-action="dialog-go"]');
+    await flush();
+    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ label: 'Add comment…', text: 'Asked Ana' });
+    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).not.toHaveProperty('choice');
+
+    // Cancel posts nothing.
+    click('button.actions');
+    click('.actions-menu [data-label="Add comment…"]');
+    posts = [];
+    click('.dialog [data-action="dialog-cancel"]');
+    expect(posts).toEqual([]);
+    page.close();
+  });
+});

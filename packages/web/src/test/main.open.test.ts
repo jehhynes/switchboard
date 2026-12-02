@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { timeAt } from '@switchboard/core/time';
-import { timeline } from '../model.js';
-import { html } from '../../test/html.js';
-import { loadMermaid, startPage, SEND_RETRY_MS } from '../../main.js';
-import { BACKOFF_MS, GRACE_MS, JITTER } from '../../connection/connection.js';
-import { NAVIGATION_MS } from '../../connection/request.js';
-import { drawAtOnce } from '../../test/frame.js';
-import { message, sendAnswer, reply, session, scope, listRow, listGroup, artifact, FakeSource, hubAnswer } from '../../test/pageFixtures.js';
+import { timeline } from '../shell/model.js';
+import { html } from './html.js';
+import { loadMermaid, startPage, SEND_RETRY_MS } from '../main.js';
+import { BACKOFF_MS, GRACE_MS, JITTER } from '../connection/connection.js';
+import { NAVIGATION_MS } from '../connection/request.js';
+import { drawAtOnce } from './drawAtOnce.js';
+import { message, sendAnswer, reply, session, scope, listRow, listGroup, artifact, FakeSource, hubAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;

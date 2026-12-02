@@ -12,7 +12,7 @@ import { html } from '../../test/html.js';
 import { EMPTY } from '../../shell/model.js';
 import type { SessionView } from '@switchboard/protocol';
 import { PAGE_ASSETS } from '../../../dist/index.js';
-import { drawAtOnce } from '../../test/frame.js';
+import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { hubAnswer } from '../../test/pageFixtures.js';
 
 class FakeSource {

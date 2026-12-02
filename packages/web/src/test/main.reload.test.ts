@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { timeline } from '../shell/model.js';
 import { renderMicButton } from '../tabs/render.js';
 import { html } from './html.js';
-import { FakeRecognition } from './speech.js';
+import { FakeRecognition } from './fakeRecognition.js';
 import { SEND_RETRY_MS } from '../main.js';
 import { loadMermaid, startPage } from '../main.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../connection/connection.js';
 import { NAVIGATION_MS } from '../connection/request.js';
-import { drawAtOnce } from './frame.js';
+import { drawAtOnce } from './drawAtOnce.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, PROVIDERS, hubAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {

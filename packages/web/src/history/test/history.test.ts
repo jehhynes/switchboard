@@ -4,7 +4,7 @@ import { earlierLabel, EMPTY_HISTORY_UI, entryShown, expandable, historyAction, 
 import type { HistoryHead, HistoryOpen } from '../history.js';
 import { html } from '../../test/html.js';
 import type { HistoryCategory, HistoryEntry, HistoryView, PageGroup, PageRow, StateView } from '@switchboard/protocol';
-import { drawAtOnce } from '../../test/frame.js';
+import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { resizeTo, hubAnswer } from '../../test/pageFixtures.js';
 
 class FakeSource {

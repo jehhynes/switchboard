@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Dictation, dictationError, speechRecognition } from '../dictation.js';
-import { FakeRecognition } from '../../test/speech.js';
+import { FakeRecognition } from '../../test/fakeRecognition.js';
 
 const deps = () => ({ lang: () => 'en-GB', interim: vi.fn<(text: string) => void>(), final: vi.fn<(text: string) => void>(), changed: vi.fn<() => void>(), failed: vi.fn<(error: string) => void>() });
 

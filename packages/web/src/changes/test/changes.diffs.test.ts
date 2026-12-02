@@ -5,7 +5,7 @@ import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import { keepWrap, storedWrap } from '../../files/wrapPreference.js';
 import type { PageRow } from '@switchboard/protocol';
-import { drawAtOnce } from '../../test/frame.js';
+import { drawAtOnce } from '../../test/drawAtOnce.js';
 import { hubAnswer } from '../../test/pageFixtures.js';
 
 class FakeSource {

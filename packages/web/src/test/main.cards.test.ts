@@ -1,11 +1,11 @@
 import { join } from 'node:path';
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
-import { timeline } from '../../shell/model.js';
+import { timeline } from '../shell/model.js';
 import { parseQuestions } from '@switchboard/conversation/questions';
-import { html } from '../../test/html.js';
-import { COMMENT_SETTLE_MS, loadMermaid, startPage } from '../../main.js';
-import { drawAtOnce } from '../../test/frame.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, hubAnswer } from '../../test/pageFixtures.js';
+import { html } from './html.js';
+import { COMMENT_SETTLE_MS, loadMermaid, startPage } from '../main.js';
+import { drawAtOnce } from './drawAtOnce.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, hubAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { PageGroup, PageRow } from '@switchboard/protocol';
 import { startPage } from '../main.js';
-import { drawAtOnce } from './frame.js';
+import { drawAtOnce } from './drawAtOnce.js';
 import { PAGE_ASSETS } from '@switchboard/web';
 import { hubAnswer } from './pageFixtures.js';
 

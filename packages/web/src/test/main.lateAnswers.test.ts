@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { startPage } from '../main.js';
-import { drawAtOnce } from './frame.js';
+import { drawAtOnce } from './drawAtOnce.js';
 import { message, sendAnswer, reply, session, scope, FakeSource, hubAnswer } from './pageFixtures.js';
-import { FakeRecognition } from './speech.js';
+import { FakeRecognition } from './fakeRecognition.js';
 
 describe('the page against late answers', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;

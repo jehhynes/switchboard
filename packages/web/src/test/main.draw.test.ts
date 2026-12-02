@@ -3,9 +3,9 @@ import MarkdownIt from 'markdown-it';
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ARTIFACT_DOCS_KEPT, startPage } from '../main.js';
 import type { MessageView, ReplyView } from '@switchboard/protocol';
-import { drawAtOnce } from './frame.js';
+import { drawAtOnce } from './drawAtOnce.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, hubAnswer } from './pageFixtures.js';
-import { FakeRecognition } from './speech.js';
+import { FakeRecognition } from './fakeRecognition.js';
 
 describe('drawing the page', () => {
   let root: HTMLElement;
