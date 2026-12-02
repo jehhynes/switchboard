@@ -1,6 +1,6 @@
 import { frameUrl } from './iframeUrl.js';
 import { BROWSER_PORT } from '../hub.js';
-import type { HostAccess, HostRefusal } from './hostStartup.js';
+import type { HostAccess, HostRefusal } from './iframeHostAccess.js';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/hubRecord';
 export const IFRAME_HOST_PATH = '/iframeHost.html';
 export const IFRAME_EXTENSION_ORIGIN = `chrome-extension://${BROWSER_EXTENSION_ID}`;

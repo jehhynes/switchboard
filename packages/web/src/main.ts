@@ -3913,7 +3913,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    if (hostSelection.waiting() !== null && hostSelection.waiting()!.item !== workItemId) hostSelection.drop();
+    if (hostSelection.waiting() !== null && hostSelection.waiting()!.workItemId !== workItemId) hostSelection.drop();
     const listing = view.list || wanted() === null;
     // The phone's list stays in the conversation's place.
     const stay = behind && listing && isPhone();
@@ -4040,7 +4040,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** After a select's answer has changed the selection: a refusal says why, under the work item's placeholder or in the toast. */
   const answeredSelect = (asked: number, outcome: Answered, error: string): void => {
-    if (outcome !== 'taken' && hostSelection.waiting()?.item === asked) hostSelection.drop();
+    if (outcome !== 'taken' && hostSelection.waiting()?.workItemId === asked) hostSelection.drop();
     if (outcome !== 'taken' && rowControl.waitsFor(`item:${asked}`)) rowControl.take();
 
     if (outcome === 'failed') {
@@ -5944,7 +5944,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     });
   const applyHostSelection = (): void => {
     const request = hostSelection.waiting();
-    if (request === null || !iframe.ready || state.scope?.workItemId !== request.item || wanted() !== request.item) return;
+    if (request === null || !iframe.ready || state.scope?.workItemId !== request.workItemId || wanted() !== request.workItemId) return;
     hostSelection.drop();
     iframe.follow(selectedRow(state));
     if (request.url !== null) openBrowserLink(request.url);

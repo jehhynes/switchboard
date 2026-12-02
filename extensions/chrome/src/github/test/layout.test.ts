@@ -41,8 +41,8 @@ function ruleSelectors(attribute: string): string[] {
 
 afterEach(() => {
   document.body.innerHTML = '';
-  html().removeAttribute(LAYOUT_ATTRIBUTES.sidebar);
-  html().removeAttribute(LAYOUT_ATTRIBUTES.wide);
+  html().removeAttribute(LAYOUT_ATTRIBUTES.sidebarHidden);
+  html().removeAttribute(LAYOUT_ATTRIBUTES.fullWidth);
 });
 
 describe('isConversationPage', () => {
@@ -65,7 +65,7 @@ describe('isConversationPage', () => {
 
 describe('readLayout', () => {
   it('reads off when the storage throws', () => {
-    expect(readLayout({ getItem: () => { throw new DOMException('denied', 'SecurityError'); } })).toEqual({ sidebar: false, wide: false });
+    expect(readLayout({ getItem: () => { throw new DOMException('denied', 'SecurityError'); } })).toEqual({ sidebarHidden: false, fullWidth: false });
   });
 });
 
@@ -78,37 +78,37 @@ describe('pageStorage', () => {
     const blocked = Object.defineProperty({}, 'localStorage', { get: () => { throw new DOMException('denied', 'SecurityError'); } }) as Window;
     const storage = pageStorage(blocked);
 
-    storage.setItem(LAYOUT_KEYS.sidebar, 'true');
+    storage.setItem(LAYOUT_KEYS.sidebarHidden, 'true');
 
-    expect(readLayout(storage)).toEqual({ sidebar: false, wide: false });
+    expect(readLayout(storage)).toEqual({ sidebarHidden: false, fullWidth: false });
   });
 });
 
 describe('applyLayout', () => {
   it('sets the attribute of each setting that is on, on a conversation page', () => {
-    applyLayout(document, ISSUE_PATH, { sidebar: true, wide: false });
+    applyLayout(document, ISSUE_PATH, { sidebarHidden: true, fullWidth: false });
 
-    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebar)).toBe(true);
-    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.wide)).toBe(false);
+    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebarHidden)).toBe(true);
+    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.fullWidth)).toBe(false);
 
-    applyLayout(document, ISSUE_PATH, { sidebar: false, wide: true });
+    applyLayout(document, ISSUE_PATH, { sidebarHidden: false, fullWidth: true });
 
-    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebar)).toBe(false);
-    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.wide)).toBe(true);
+    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebarHidden)).toBe(false);
+    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.fullWidth)).toBe(true);
   });
 
   it('removes both on any other page, so a project board keeps its width', () => {
-    applyLayout(document, ISSUE_PATH, { sidebar: true, wide: true });
-    applyLayout(document, '/orgs/acme/projects/1', { sidebar: true, wide: true });
+    applyLayout(document, ISSUE_PATH, { sidebarHidden: true, fullWidth: true });
+    applyLayout(document, '/orgs/acme/projects/1', { sidebarHidden: true, fullWidth: true });
 
-    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebar)).toBe(false);
-    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.wide)).toBe(false);
+    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebarHidden)).toBe(false);
+    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.fullWidth)).toBe(false);
   });
 });
 
 describe('content.css', () => {
   it('hides the issue sidebar and the pull request sidebar, and nothing else', () => {
-    const selectors = ruleSelectors(LAYOUT_ATTRIBUTES.sidebar);
+    const selectors = ruleSelectors(LAYOUT_ATTRIBUTES.sidebarHidden);
     const hidden = (page: string) => {
       document.body.innerHTML = page;
       return selectors.flatMap((selector) => [...document.querySelectorAll(selector)]);
@@ -129,7 +129,7 @@ describe('content.css', () => {
   });
 
   it('lifts each width cap the fixtures record and leaves the sidebar and header alone', () => {
-    const selectors = ruleSelectors(LAYOUT_ATTRIBUTES.wide);
+    const selectors = ruleSelectors(LAYOUT_ATTRIBUTES.fullWidth);
     const widened = (page: string) => {
       document.body.innerHTML = page;
       return new Set(selectors.flatMap((selector) => [...document.querySelectorAll(selector)]).map((element) => element.className.split(' ')[0]));
@@ -144,7 +144,7 @@ describe('content.css', () => {
 describe('placeButtons', () => {
   it("puts both buttons in a pull request's tab row", () => {
     document.body.innerHTML = PULL;
-    placeButtons(document, PULL_PATH, { sidebar: false, wide: false });
+    placeButtons(document, PULL_PATH, { sidebarHidden: false, fullWidth: false });
 
     const buttons = group()!;
 
@@ -161,26 +161,26 @@ describe('placeButtons', () => {
 
   it('shows each pressed setting and the glyph for undoing it', () => {
     document.body.innerHTML = ISSUE;
-    placeButtons(document, ISSUE_PATH, { sidebar: true, wide: true });
+    placeButtons(document, ISSUE_PATH, { sidebarHidden: true, fullWidth: true });
 
-    expect(buttonFor('sidebar').getAttribute('aria-pressed')).toBe('true');
-    expect(buttonFor('sidebar').title).toBe('Show the sidebar (Switchboard)');
-    expect(buttonFor('sidebar').textContent).toBe('\u{ec00}');
-    expect(buttonFor('wide').title).toBe('Limit the width (Switchboard)');
-    expect(buttonFor('wide').textContent).toBe('\u{eb4d}');
+    expect(buttonFor('sidebarHidden').getAttribute('aria-pressed')).toBe('true');
+    expect(buttonFor('sidebarHidden').title).toBe('Show the sidebar (Switchboard)');
+    expect(buttonFor('sidebarHidden').textContent).toBe('\u{ec00}');
+    expect(buttonFor('fullWidth').title).toBe('Limit the width (Switchboard)');
+    expect(buttonFor('fullWidth').textContent).toBe('\u{eb4d}');
   });
 
   it('hides the sidebar button on a pull request tab with no sidebar', () => {
     document.body.innerHTML = COMMITS;
-    placeButtons(document, `${PULL_PATH}/commits`, { sidebar: true, wide: false });
+    placeButtons(document, `${PULL_PATH}/commits`, { sidebarHidden: true, fullWidth: false });
 
-    expect(buttonFor('sidebar').hidden).toBe(true);
-    expect(buttonFor('wide').hidden).toBe(false);
+    expect(buttonFor('sidebarHidden').hidden).toBe(true);
+    expect(buttonFor('fullWidth').hidden).toBe(false);
   });
 
   it("puts them at the end of the row of actions beside an issue's title, after New issue, and not in the narrow window's row", () => {
     document.body.innerHTML = ISSUE;
-    placeButtons(document, ISSUE_PATH, { sidebar: false, wide: false });
+    placeButtons(document, ISSUE_PATH, { sidebarHidden: false, fullWidth: false });
 
     const groups = [...document.querySelectorAll(`.${LAYOUT_BUTTONS}`)];
 
@@ -191,43 +191,43 @@ describe('placeButtons', () => {
 
   it('moves the buttons from an issue to the tab row of a pull request rendered in its place', () => {
     document.body.innerHTML = ISSUE;
-    placeButtons(document, ISSUE_PATH, { sidebar: false, wide: false });
+    placeButtons(document, ISSUE_PATH, { sidebarHidden: false, fullWidth: false });
     document.body.insertAdjacentHTML('beforeend', PULL);
-    placeButtons(document, PULL_PATH, { sidebar: false, wide: false });
+    placeButtons(document, PULL_PATH, { sidebarHidden: false, fullWidth: false });
 
     expect([...document.querySelectorAll(`.${LAYOUT_BUTTONS}`)].map((element) => element.parentElement?.className)).toEqual([expect.stringContaining('prc-PageHeader-Navigation-')]);
   });
 
   it('puts them in the tab row on a pull request tab with no sidebar', () => {
     document.body.innerHTML = COMMITS;
-    placeButtons(document, `${PULL_PATH}/commits`, { sidebar: false, wide: false });
+    placeButtons(document, `${PULL_PATH}/commits`, { sidebarHidden: false, fullWidth: false });
 
     expect(group()!.parentElement?.className).toContain('prc-PageHeader-Navigation-');
   });
 
   it('removes the buttons on another page, and adds none without a tab row or issue header', () => {
     document.body.innerHTML = PULL;
-    placeButtons(document, PULL_PATH, { sidebar: false, wide: false });
-    placeButtons(document, '/acme/app/pulls', { sidebar: false, wide: false });
+    placeButtons(document, PULL_PATH, { sidebarHidden: false, fullWidth: false });
+    placeButtons(document, '/acme/app/pulls', { sidebarHidden: false, fullWidth: false });
 
     expect(group()).toBeNull();
 
     document.querySelector('nav[aria-label="Pull request"]')!.remove();
-    placeButtons(document, PULL_PATH, { sidebar: false, wide: false });
+    placeButtons(document, PULL_PATH, { sidebarHidden: false, fullWidth: false });
 
     expect(group()).toBeNull();
   });
 
   it('moves the buttons when GitHub replaces their row', () => {
     document.body.innerHTML = PULL;
-    placeButtons(document, PULL_PATH, { sidebar: false, wide: false });
+    placeButtons(document, PULL_PATH, { sidebarHidden: false, fullWidth: false });
 
     const row = document.querySelector('[class*="prc-PageHeader-Navigation-"]')!;
     const fresh = row.cloneNode(true) as Element;
 
     fresh.querySelector(`.${LAYOUT_BUTTONS}`)!.remove();
     row.replaceWith(fresh);
-    placeButtons(document, PULL_PATH, { sidebar: false, wide: false });
+    placeButtons(document, PULL_PATH, { sidebarHidden: false, fullWidth: false });
 
     expect(group()!.parentElement).toBe(fresh);
     expect(document.querySelectorAll(`.${LAYOUT_BUTTONS}`)).toHaveLength(1);
@@ -238,13 +238,13 @@ describe('placeButtons', () => {
     ['an issue', ISSUE, ISSUE_PATH],
   ])('makes no mutation on %s when nothing changed', async (_, page, path) => {
     document.body.innerHTML = page;
-    placeButtons(document, path, { sidebar: true, wide: false });
+    placeButtons(document, path, { sidebarHidden: true, fullWidth: false });
 
     const records: MutationRecord[] = [];
     const observer = new MutationObserver((found) => records.push(...found));
 
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
-    placeButtons(document, path, { sidebar: true, wide: false });
+    placeButtons(document, path, { sidebarHidden: true, fullWidth: false });
     await Promise.resolve();
     observer.disconnect();
 
@@ -270,33 +270,33 @@ describe('watchLayout', () => {
     const storage = new MemoryStorage();
     let path = PULL_PATH;
 
-    storage.setItem(LAYOUT_KEYS.wide, 'true');
+    storage.setItem(LAYOUT_KEYS.fullWidth, 'true');
     // Only "true" turns a setting on.
-    storage.setItem(LAYOUT_KEYS.sidebar, 'yes');
+    storage.setItem(LAYOUT_KEYS.sidebarHidden, 'yes');
     document.body.innerHTML = PULL;
     stop = watchLayout(document, storage, () => path).stop;
 
-    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.wide)).toBe(true);
-    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebar)).toBe(false);
-    expect(buttonFor('sidebar').getAttribute('aria-pressed')).toBe('false');
+    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.fullWidth)).toBe(true);
+    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebarHidden)).toBe(false);
+    expect(buttonFor('sidebarHidden').getAttribute('aria-pressed')).toBe('false');
 
-    buttonFor('sidebar').querySelector('span')!.click();
+    buttonFor('sidebarHidden').querySelector('span')!.click();
 
-    expect(storage.getItem(LAYOUT_KEYS.sidebar)).toBe('true');
-    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebar)).toBe(true);
-    expect(buttonFor('sidebar').getAttribute('aria-pressed')).toBe('true');
+    expect(storage.getItem(LAYOUT_KEYS.sidebarHidden)).toBe('true');
+    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebarHidden)).toBe(true);
+    expect(buttonFor('sidebarHidden').getAttribute('aria-pressed')).toBe('true');
 
-    buttonFor('wide').click();
+    buttonFor('fullWidth').click();
 
-    expect(storage.getItem(LAYOUT_KEYS.wide)).toBe('false');
-    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.wide)).toBe(false);
+    expect(storage.getItem(LAYOUT_KEYS.fullWidth)).toBe('false');
+    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.fullWidth)).toBe(false);
 
     // Another issue keeps the hidden sidebar.
     path = ISSUE_PATH;
     document.body.innerHTML = ISSUE;
     await vi.advanceTimersByTimeAsync(50);
 
-    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebar)).toBe(true);
+    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebarHidden)).toBe(true);
     expect(group()).not.toBeNull();
   });
 
@@ -304,7 +304,7 @@ describe('watchLayout', () => {
     const storage = new MemoryStorage();
     let path = PULL_PATH;
 
-    storage.setItem(LAYOUT_KEYS.sidebar, 'true');
+    storage.setItem(LAYOUT_KEYS.sidebarHidden, 'true');
     document.body.innerHTML = PULL;
     stop = watchLayout(document, storage, () => path).stop;
     group()!.remove();
@@ -317,7 +317,7 @@ describe('watchLayout', () => {
     await vi.advanceTimersByTimeAsync(50);
 
     expect(group()).toBeNull();
-    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebar)).toBe(false);
+    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebarHidden)).toBe(false);
   });
 
   it('follows a change saved in another tab and ignores other keys', () => {
@@ -325,14 +325,14 @@ describe('watchLayout', () => {
 
     document.body.innerHTML = ISSUE;
     stop = watchLayout(document, storage, () => ISSUE_PATH).stop;
-    storage.setItem(LAYOUT_KEYS.wide, 'true');
+    storage.setItem(LAYOUT_KEYS.fullWidth, 'true');
     window.dispatchEvent(new StorageEvent('storage', { key: 'unrelated' }));
 
-    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.wide)).toBe(false);
+    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.fullWidth)).toBe(false);
 
-    window.dispatchEvent(new StorageEvent('storage', { key: LAYOUT_KEYS.wide }));
+    window.dispatchEvent(new StorageEvent('storage', { key: LAYOUT_KEYS.fullWidth }));
 
-    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.wide)).toBe(true);
+    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.fullWidth)).toBe(true);
   });
 
   it('keeps the setting when the storage refuses the write', () => {
@@ -340,9 +340,9 @@ describe('watchLayout', () => {
 
     document.body.innerHTML = ISSUE;
     stop = watchLayout(document, storage, () => ISSUE_PATH).stop;
-    buttonFor('sidebar').click();
+    buttonFor('sidebarHidden').click();
 
-    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebar)).toBe(false);
+    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.sidebarHidden)).toBe(false);
   });
 
   it('ignores clicks outside the buttons and stops watching', async () => {
@@ -374,19 +374,19 @@ describe('startLayout', () => {
   it('applies the saved layout at once and places the buttons once the DOM is parsed', () => {
     const storage = new MemoryStorage();
 
-    storage.setItem(LAYOUT_KEYS.wide, 'true');
+    storage.setItem(LAYOUT_KEYS.fullWidth, 'true');
     document.body.innerHTML = ISSUE;
     Object.defineProperty(document, 'readyState', { value: 'loading', configurable: true });
     stop = startLayout(document, storage, () => ISSUE_PATH).stop;
 
-    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.wide)).toBe(true);
+    expect(html().hasAttribute(LAYOUT_ATTRIBUTES.fullWidth)).toBe(true);
     expect(group()).toBeNull();
 
     document.dispatchEvent(new Event('DOMContentLoaded'));
 
     expect(group()).not.toBeNull();
-    buttonFor('sidebar').click();
-    expect(storage.getItem(LAYOUT_KEYS.sidebar)).toBe('true');
+    buttonFor('sidebarHidden').click();
+    expect(storage.getItem(LAYOUT_KEYS.sidebarHidden)).toBe('true');
   });
 
   it('places the buttons at once on a parsed page, and watches nothing once stopped', () => {
@@ -399,9 +399,9 @@ describe('startLayout', () => {
 
     stop();
     stop = undefined;
-    buttonFor('sidebar').click();
+    buttonFor('sidebarHidden').click();
 
-    expect(storage.getItem(LAYOUT_KEYS.sidebar)).toBeNull();
+    expect(storage.getItem(LAYOUT_KEYS.sidebarHidden)).toBeNull();
   });
 
   it('never watches a page stopped before its DOM was parsed', () => {

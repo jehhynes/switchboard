@@ -1,4 +1,4 @@
-import type { FrameHole, HostPlacement } from './iframeHostView.js';
+import type { FrameHole, HostPlacement } from './iframeHostController.js';
 
 /**
  * The clip-path that cuts `holes` (viewport pixels) out of a frame at `left`, `top` sized `width` by `height`, or '' with none. The even-odd
@@ -62,19 +62,19 @@ export function holesClip(left: number, top: number, width: number, height: numb
 
 /** Frames stay attached while hidden, so tab changes preserve their documents. */
 export class IframeFrames {
-  #item: number | null = null;
+  #workItemId: number | null = null;
   #urls = new Set<string>();
   readonly frames = new Map<string, HTMLIFrameElement>();
   constructor(private readonly host: HTMLElement) {}
-  reconcile(item: number | null, urls: string[]): void {
+  reconcile(workItemId: number | null, urls: string[]): void {
     this.#urls = new Set(urls);
     for (const [url, frame] of this.frames) {
-      if (item !== this.#item || !this.#urls.has(url)) {
+      if (workItemId !== this.#workItemId || !this.#urls.has(url)) {
         frame.remove();
         this.frames.delete(url);
       }
     }
-    this.#item = item;
+    this.#workItemId = workItemId;
   }
   show(view: HostPlacement | null): void {
     const selected = view !== null && this.#urls.has(view.url) ? view : null;

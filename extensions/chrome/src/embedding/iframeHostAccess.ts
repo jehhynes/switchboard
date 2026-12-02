@@ -5,7 +5,7 @@ export interface HostRefusal {
   refused: string;
 }
 
-export interface HostStartupDeps {
+export interface IframeHostAccessDeps {
   probe(): Promise<HostAccess | HostRefusal>;
   remembered(): Promise<boolean>;
   remember(value: boolean): Promise<void>;
@@ -16,16 +16,16 @@ export interface HostStartupDeps {
 }
 
 /** An earlier verification permits only the cached shell; website frames still need live authority. */
-export class HostStartup {
+export class IframeHostAccess {
   #pending: Promise<void> | null = null;
   #stopped = false;
-  constructor(private readonly deps: HostStartupDeps) {}
-  check(): Promise<void> {
+  constructor(private readonly deps: IframeHostAccessDeps) {}
+  refresh(): Promise<void> {
     if (this.#pending !== null || this.#stopped) return Promise.resolve();
-    this.#pending = this.#check().finally(() => { this.#pending = null; });
+    this.#pending = this.#refresh().finally(() => { this.#pending = null; });
     return this.#pending;
   }
-  async #check(): Promise<void> {
+  async #refresh(): Promise<void> {
     try {
       const probed = await this.deps.probe();
       const access = typeof probed === 'string' ? probed : 'refused';

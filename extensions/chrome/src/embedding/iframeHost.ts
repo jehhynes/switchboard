@@ -1,15 +1,15 @@
-import { HostStartup } from './hostStartup.js';
+import { IframeHostAccess } from './iframeHostAccess.js';
 import { readRoutes, REMOTE_FILE } from '../hub.js';
 import { iframePage, iframeProbe } from './iframe.js';
 import { HostFocus } from './hostFocus.js';
 import { consumeSelection } from './iframeSelection.js';
 import { IframeFrames } from './iframeFrames.js';
-import { IframeHostController } from './iframeHostView.js';
+import { IframeHostController } from './iframeHostController.js';
 const app = document.querySelector<HTMLIFrameElement>('#app')!;
 const frames = new IframeFrames(document.body);
 const note = document.querySelector<HTMLElement>('#note')!;
 const origin = new URL(location.href).searchParams.get('origin');
-let startup: HostStartup | null = null;
+let hostAccess: IframeHostAccess | null = null;
 const controller = new IframeHostController({
   origin: origin ?? '',
   appWindow: () => app.contentWindow,
@@ -18,9 +18,9 @@ const controller = new IframeHostController({
   title: (value) => {
     document.title = value;
   },
-  leave: () => void startup?.leave(),
+  leave: () => void hostAccess?.leave(),
   show: (view) => frames.show(view),
-  reconcile: (item, urls) => frames.reconcile(item, urls),
+  reconcile: (workItemId, urls) => frames.reconcile(workItemId, urls),
   ack: () => { if (origin !== null) app.contentWindow?.postMessage({ type: 'switchboard-iframe-holes' }, origin); },
 });
 let appLoaded = false;
@@ -58,7 +58,7 @@ void (async () => {
     return;
   }
   const saved = `iframe-host:${origin}`;
-  startup = new HostStartup({
+  hostAccess = new IframeHostAccess({
     probe: () => iframeProbe((url) => fetch(url, { credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(3_000) }), origin, routes.origin),
     remembered: async () => (await chrome.storage.local.get(saved))[saved] === true,
     remember: async (value) => value ? chrome.storage.local.set({ [saved]: true }) : chrome.storage.local.remove(saved),
@@ -73,7 +73,7 @@ void (async () => {
     note: (text) => { note.textContent = text ?? ''; note.hidden = text === null; },
     leave: () => location.replace(`${origin}/page/`),
   });
-  await startup.check();
-  setInterval(() => void startup?.check(), 5_000);
-  window.addEventListener('online', () => void startup?.check());
+  await hostAccess.refresh();
+  setInterval(() => void hostAccess?.refresh(), 5_000);
+  window.addEventListener('online', () => void hostAccess?.refresh());
 })();

@@ -1,38 +1,38 @@
-import { IframeHostController } from '../iframeHostView.js';
+import { IframeHostController } from '../iframeHostController.js';
 import { describe, expect, it, vi } from 'vitest';
-import { HostStartup, type HostAccess, type HostRefusal } from '../hostStartup.js';
+import { IframeHostAccess, type HostAccess, type HostRefusal } from '../iframeHostAccess.js';
 import { iframeAccess, iframeEnabled, iframeProbe, REASON_MS } from '../iframe.js';
 
 describe('host offline shell', () => {
   function rig() {
     let access: HostAccess | HostRefusal = 'enabled', remembered = false;
     const authority = vi.fn(), shell = vi.fn(), note = vi.fn();
-    const startup = new HostStartup({ probe: async () => access, remembered: async () => remembered,
+    const hostAccess = new IframeHostAccess({ probe: async () => access, remembered: async () => remembered,
       remember: async (value) => { remembered = value; }, authority, shell, note, leave: vi.fn() });
-    return { startup, authority, shell, note, access: (value: HostAccess | HostRefusal) => { access = value; }, remembered: () => remembered };
+    return { hostAccess, authority, shell, note, access: (value: HostAccess | HostRefusal) => { access = value; }, remembered: () => remembered };
   }
   it('remembers live verification and opens only the cached shell offline, then restores authority', async () => {
     const r = rig();
-    await r.startup.check();
+    await r.hostAccess.refresh();
     expect(r.remembered()).toBe(true); expect(r.authority).toHaveBeenLastCalledWith(true);
-    r.access('offline'); await r.startup.check();
+    r.access('offline'); await r.hostAccess.refresh();
     expect(r.shell).toHaveBeenLastCalledWith(true); expect(r.authority).toHaveBeenLastCalledWith(false); expect(r.note).toHaveBeenLastCalledWith(null);
-    r.access('enabled'); await r.startup.check(); expect(r.authority).toHaveBeenLastCalledWith(true);
+    r.access('enabled'); await r.hostAccess.refresh(); expect(r.authority).toHaveBeenLastCalledWith(true);
   });
   it('refuses unknown offline origins and forgets trust on an explicit rejection', async () => {
-    const r = rig(); r.access('offline'); await r.startup.check();
+    const r = rig(); r.access('offline'); await r.hostAccess.refresh();
     expect(r.shell).toHaveBeenLastCalledWith(false); expect(r.authority).toHaveBeenLastCalledWith(false);
     expect(r.note).toHaveBeenLastCalledWith('Cannot reach Switchboard. Connect once to verify this hub, then retry.');
-    r.access('enabled'); await r.startup.check();
-    r.access('refused'); await r.startup.check(); expect(r.remembered()).toBe(false); expect(r.shell).toHaveBeenLastCalledWith(false);
-    r.access('offline'); await r.startup.check(); expect(r.shell).toHaveBeenLastCalledWith(false);
+    r.access('enabled'); await r.hostAccess.refresh();
+    r.access('refused'); await r.hostAccess.refresh(); expect(r.remembered()).toBe(false); expect(r.shell).toHaveBeenLastCalledWith(false);
+    r.access('offline'); await r.hostAccess.refresh(); expect(r.shell).toHaveBeenLastCalledWith(false);
   });
   it('shows a refusal’s cause, or the general note without one, and forgets trust either way', async () => {
-    const r = rig(); await r.startup.check(); expect(r.remembered()).toBe(true);
-    r.access({ refused: 'Switchboard refused: The page is not served as this name.' }); await r.startup.check();
+    const r = rig(); await r.hostAccess.refresh(); expect(r.remembered()).toBe(true);
+    r.access({ refused: 'Switchboard refused: The page is not served as this name.' }); await r.hostAccess.refresh();
     expect(r.note).toHaveBeenLastCalledWith('Switchboard refused: The page is not served as this name.');
     expect(r.remembered()).toBe(false); expect(r.shell).toHaveBeenLastCalledWith(false); expect(r.authority).toHaveBeenLastCalledWith(false);
-    r.access('refused'); await r.startup.check();
+    r.access('refused'); await r.hostAccess.refresh();
     expect(r.note).toHaveBeenLastCalledWith('Sign in to Switchboard and enable Embedded browser tabs, then retry.');
   });
   it('clears offline trust before leaving through a settings message, even with a save in flight', async () => {
@@ -42,32 +42,32 @@ describe('host offline shell', () => {
     let exiting = Promise.resolve();
     const controller = new IframeHostController({ origin: 'https://pc.tail.ts.net', appWindow: () => source,
       now: () => 0, show: vi.fn(), title: vi.fn(), reconcile: vi.fn(), viewport: () => ({ width: 900, height: 700 }), ack: vi.fn(),
-      leave: () => { exiting = startup.leave(); } });
-    const startup = new HostStartup({ probe: async () => 'enabled', remembered: async () => saved,
+      leave: () => { exiting = hostAccess.leave(); } });
+    const hostAccess = new IframeHostAccess({ probe: async () => 'enabled', remembered: async () => saved,
       remember: async (value) => {
         if (value) await new Promise<void>((done) => { finish = done; });
         saved = value;
       }, authority: (value) => value ? controller.allow() : controller.block(), shell: vi.fn(), note: vi.fn(), leave: navigate });
-    const checking = startup.check();
+    const checking = hostAccess.refresh();
     await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
     expect(controller.message({ source, origin: 'https://pc.tail.ts.net', data: { type: 'switchboard-iframe-disabled' } })).toBe(true);
     expect(navigate).not.toHaveBeenCalled();
     finish(); await checking; await exiting;
     expect(saved).toBe(false); expect(navigate).toHaveBeenCalledTimes(1);
-    await startup.check(); expect(saved).toBe(false);
+    await hostAccess.refresh(); expect(saved).toBe(false);
   });
   it('does not navigate if saved trust cannot be cleared', async () => {
     const navigate = vi.fn(), authority = vi.fn();
-    const startup = new HostStartup({ probe: async () => 'enabled', remembered: async () => true,
+    const hostAccess = new IframeHostAccess({ probe: async () => 'enabled', remembered: async () => true,
       remember: async () => { throw new Error('storage'); }, authority, shell: vi.fn(), note: vi.fn(), leave: navigate });
-    await startup.leave(); expect(authority).toHaveBeenCalledWith(false); expect(navigate).not.toHaveBeenCalled();
+    await hostAccess.leave(); expect(authority).toHaveBeenCalledWith(false); expect(navigate).not.toHaveBeenCalled();
   });
   it('serializes probes and fails closed when saved state cannot be read', async () => {
     let finish!: (value: HostAccess) => void;
     const probe = vi.fn(() => new Promise<HostAccess>((done) => { finish = done; }));
     const authority = vi.fn(), shell = vi.fn(), note = vi.fn();
-    const startup = new HostStartup({ probe, remembered: async () => { throw new Error('storage'); }, remember: vi.fn(), authority, shell, note, leave: vi.fn() });
-    const pending = startup.check(); await startup.check(); expect(probe).toHaveBeenCalledTimes(1);
+    const hostAccess = new IframeHostAccess({ probe, remembered: async () => { throw new Error('storage'); }, remember: vi.fn(), authority, shell, note, leave: vi.fn() });
+    const pending = hostAccess.refresh(); await hostAccess.refresh(); expect(probe).toHaveBeenCalledTimes(1);
     finish('offline'); await pending; expect(authority).toHaveBeenLastCalledWith(false); expect(shell).toHaveBeenLastCalledWith(false);
     expect(note).toHaveBeenLastCalledWith('Cannot read the extension’s saved hub. Reload the extension and retry.');
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hostPlacement } from '../iframeHostView.js';
+import { hostPlacement } from '../iframeHostController.js';
 const placement = { type: 'switchboard-iframe', url: 'https://github.com/o/r', left: 100, top: 50, width: 600, height: 400 };
 describe('extension host frame placement', () => {
   it('accepts only bounded web rectangles and explicit reload', () => {
@@ -46,7 +46,7 @@ describe('extension host frame placement', () => {
       expect(hostPlacement({ ...placement, ...extra }, 900, 700)).toBeNull();
   });
 });
-import { IframeHostController } from '../iframeHostView.js';
+import { IframeHostController } from '../iframeHostController.js';
 import { vi } from 'vitest';
 
 describe('extension host messages', () => {

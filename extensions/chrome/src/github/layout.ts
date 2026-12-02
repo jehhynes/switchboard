@@ -1,5 +1,5 @@
 /** The two page settings the buttons switch: the right sidebar hidden, and the content at the window's full width. */
-export type LayoutSetting = 'sidebar' | 'wide';
+export type LayoutSetting = 'sidebarHidden' | 'fullWidth';
 
 export type Layout = Record<LayoutSetting, boolean>;
 
@@ -7,10 +7,10 @@ export type Layout = Record<LayoutSetting, boolean>;
  * Each setting's key in github.com's localStorage, which every repository's pages share. localStorage rather than chrome.storage,
  * because the Firefox build has no `storage` permission and a script at document_start must read it before GitHub paints.
  */
-export const LAYOUT_KEYS: Record<LayoutSetting, string> = { sidebar: 'switchboard-sidebar-hidden', wide: 'switchboard-full-width' };
+export const LAYOUT_KEYS: Record<LayoutSetting, string> = { sidebarHidden: 'switchboard-sidebar-hidden', fullWidth: 'switchboard-full-width' };
 
 /** The attribute on `<html>` that content.css reads for each setting. */
-export const LAYOUT_ATTRIBUTES: Record<LayoutSetting, string> = { sidebar: 'data-switchboard-sidebar-hidden', wide: 'data-switchboard-full-width' };
+export const LAYOUT_ATTRIBUTES: Record<LayoutSetting, string> = { sidebarHidden: 'data-switchboard-sidebar-hidden', fullWidth: 'data-switchboard-full-width' };
 
 /** An issue, or any tab of a pull request, such as `/pull/1/files`. */
 const CONVERSATION = /^\/[^/]+\/[^/]+\/(?:issues|pull)\/\d+(?:\/|$)/;
@@ -22,12 +22,12 @@ export const LAYOUT_BUTTONS = 'switchboard-layout-buttons';
 
 /** Each button's codicon (as `MARK_GLYPHS`) and tooltip, by whether its setting is on. */
 const BUTTONS: Record<LayoutSetting, { name: string; on: { glyph: string; title: string }; off: { glyph: string; title: string } }> = {
-  sidebar: {
+  sidebarHidden: {
     name: 'Hide sidebar',
     on: { glyph: '\u{ec00}', title: 'Show the sidebar (Switchboard)' }, // layout-sidebar-right-off
     off: { glyph: '\u{ebf4}', title: 'Hide the sidebar (Switchboard)' }, // layout-sidebar-right
   },
-  wide: {
+  fullWidth: {
     name: 'Full width',
     on: { glyph: '\u{eb4d}', title: 'Limit the width (Switchboard)' }, // screen-normal
     off: { glyph: '\u{eb4c}', title: 'Use the full width (Switchboard)' }, // screen-full
@@ -59,14 +59,14 @@ export function readLayout(storage: Pick<Storage, 'getItem'>): Layout {
     }
   };
 
-  return { sidebar: read('sidebar'), wide: read('wide') };
+  return { sidebarHidden: read('sidebarHidden'), fullWidth: read('fullWidth') };
 }
 
 /** Sets each attribute that is on, on an issue or pull request page only, and removes the rest; an unchanged attribute is left alone. */
 export function applyLayout(doc: Document, path: string, layout: Layout): void {
   const conversation = isConversationPage(path);
 
-  for (const setting of ['sidebar', 'wide'] as const) {
+  for (const setting of ['sidebarHidden', 'fullWidth'] as const) {
     const name = LAYOUT_ATTRIBUTES[setting];
     const on = conversation && layout[setting];
 
@@ -111,7 +111,7 @@ function syncButtons(group: Element, layout: Layout, hasSidebar: boolean): void 
       glyph.textContent = state.glyph;
     }
 
-    if (element.hidden !== (setting === 'sidebar' && !hasSidebar)) {
+    if (element.hidden !== (setting === 'sidebarHidden' && !hasSidebar)) {
       element.hidden = !element.hidden;
     }
   }
@@ -149,7 +149,7 @@ export function placeButtons(doc: Document, path: string, layout: Layout): void 
     existing?.remove();
     group = doc.createElement('span');
     group.className = LAYOUT_BUTTONS;
-    group.append(button(doc, 'sidebar'), button(doc, 'wide'));
+    group.append(button(doc, 'sidebarHidden'), button(doc, 'fullWidth'));
 
     // The tab row's own right-hand content floats right, so the group goes first to float at the row's right end; the issue's is a flex row.
     if (host.matches(TAB_ROW)) {
