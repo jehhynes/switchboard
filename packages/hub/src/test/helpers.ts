@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { SessionRunner } from '@switchboard/core';
 import type { Activity } from '../activity.js';
 
 /** The built-in providers as the hub registers them, with a stand-in mark. */
@@ -97,4 +98,17 @@ export function busyWith(activity: Activity): readonly string[] {
   paused.resume();
 
   return paused.busy;
+}
+
+/** A stand-in for the Codex app-server runner, whose starts give the session a thread at once, so no test starts a Codex daemon (PRD R107). */
+export function appServerRunner(): SessionRunner {
+  return {
+    start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),
+    observe: async (sessions) => ({ sessions: sessions.filter((session) => session.state !== 'ended').map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) }),
+    markers: () => new Map(),
+    isBackground: async () => true,
+    stop: async () => null,
+    reconcile: async () => [],
+    installHooks: async () => null,
+  };
 }

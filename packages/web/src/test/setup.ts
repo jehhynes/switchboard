@@ -2,6 +2,7 @@ import { TransformStream } from 'node:stream/web';
 import { linkKinds } from '@switchboard/core/linkKinds';
 import { githubIssue, githubPullRequest } from '@switchboard/github/links';
 import { afterEach, beforeEach, vi } from 'vitest';
+import { UNDECLARED } from '../../scripts/browser-process.mjs';
 
 // GitHub's link kinds, registered as the page's entry file (src/entry.ts) registers them.
 linkKinds.add('github-pull-request', githubPullRequest);
@@ -45,7 +46,6 @@ vi.mock('../main.js', async (importOriginal) => {
  * declaration refuses fails its test, so a fake cannot drift from the route it stands in for; a test that sends one on purpose replaces
  * `console.warn` with its own implementation, which never reaches this one.
  */
-const UNDECLARED = /^Switchboard: (.+ answered in another form|the hub sent an event in another form): /;
 let undeclared: string[] = [];
 let consoleWarn: typeof console.warn | null = null;
 

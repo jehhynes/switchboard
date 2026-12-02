@@ -3,7 +3,6 @@ import { delimiter, join, resolve } from 'node:path';
 import type { Exec } from '@switchboard/claude';
 import { RetiredExecRunner } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
-import type { SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHubApp, parseAction, parseReport } from '../app.js';
 import { windowOf, windowsDir } from '../read-model/dock.js';
@@ -15,7 +14,7 @@ import { declared } from '../routes/test/declared.js';
 import { SOURCE_SET } from '@switchboard/protocol/listHeaderRoutes';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../sessions/report.js';
-import { tempHome, until } from './helpers.js';
+import { appServerRunner, tempHome, until } from './helpers.js';
 import type { HubApp } from '../lifecycle/serve.js';
 import type { RuntimeDeps } from '../runtime.js';
 
@@ -68,18 +67,9 @@ export const noCli: Exec = async (file, args) => {
  * test starts a real `codex` (testing.md § Codex app-server).
  */
 export function fakeCodex(): NonNullable<RuntimeDeps['runners']> {
-  const codexAppServer: SessionRunner = {
-    start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),
-    observe: async (sessions) => ({ sessions: sessions.filter((session) => session.state !== 'ended').map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) }),
-    markers: () => new Map(),
-    isBackground: async () => true,
-    stop: async () => null,
-    reconcile: async () => [],
-    installHooks: async () => null,
-  };
   const codex = new RetiredExecRunner({ codexPath: () => 'codex', nodePath: () => 'node', home: join(temp.home, '.switchboard'), codexHome: join(temp.home, '.codex'), env: {}, trust: async () => null });
 
-  return { codexAppServer, codex };
+  return { codexAppServer: appServerRunner(), codex };
 }
 
 export function writeSettings(settings: unknown): void {

@@ -8,10 +8,7 @@ import type { Playbook } from '../../settings/playbook.js';
 import { DEFAULT_SETTINGS } from '../../settings/settings.js';
 import type { Settings, SourceIdentity } from '../../settings/settings.js';
 import { Store } from '../../db/store.js';
-import { PROVIDERS, providerSettings } from '../../providers/test/providers.js';
-// The built-in providers' instructions are data with no import but core's types, so the flow's tests tell sessions what the real ones do.
-import { CLAUDE_INSTRUCTIONS } from '../../../../claude/src/sessions/instructions.js';
-import { CODEX_INSTRUCTIONS } from '../../../../codex/src/sessions/instructions.js';
+import { BUILT_IN_SESSIONS, PROVIDERS, providerSettings } from '../../providers/test/providers.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12, 0, 0);
 export const MINUTE = 60_000;
@@ -92,20 +89,14 @@ export class Harness {
     this.playbooks = options.playbooks ?? playbooks();
   }
 
-  /** The built-in providers' choices for a new session, as `claudeLaunch` and `codexLaunch` make them, with this harness's UUIDs. */
+  /** The built-in providers' choices for a new session, with this harness's UUIDs; none for another provider. */
   prepare(provider: string): SessionLaunch {
-    const uuid = () => `uuid-${++this.#uuids}`;
-
-    if (provider === 'claude') {
-      return { codeMode: true, nativeSessionId: uuid(), launchId: uuid(), ...(this.settings.sessions.codeMode ? {} : { withoutCodeMode: true }) };
-    }
-
-    return provider === 'codex' ? { execution: 'app-server', launchId: uuid() } : {};
+    return BUILT_IN_SESSIONS[provider]?.prepare(this.settings, () => `uuid-${++this.#uuids}`) ?? {};
   }
 
-  /** What the built-in providers' sessions are told about asking: `CLAUDE_INSTRUCTIONS` and `CODEX_INSTRUCTIONS`. */
+  /** What the built-in providers' sessions are told about asking. */
   instructions(provider: string): Pick<ProviderInstructions, 'questionReport' | 'ask'> | undefined {
-    return provider === 'claude' ? CLAUDE_INSTRUCTIONS : provider === 'codex' ? CODEX_INSTRUCTIONS : undefined;
+    return BUILT_IN_SESSIONS[provider]?.instructions;
   }
 
   send(event: FlowEvent): FlowResult {

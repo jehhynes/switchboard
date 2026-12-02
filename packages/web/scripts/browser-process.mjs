@@ -67,12 +67,15 @@ export function removeTemp(dir, { rm = rmSync, warn = console.warn } = {}) {
   }
 }
 
+/** The page's warning that an answer or event does not parse by its declaration (src/connection/call.ts, src/main.ts). */
+export const UNDECLARED = /^Switchboard: (.+ answered in another form|the hub sent an event in another form): /;
+
 /**
- * The page's warning that a check's fake hub gave an answer or event its declaration refuses (src/connection/call.ts, src/main.ts), from a
- * DevTools message once `Runtime.enable` was sent; null for any other message. A check fails on it, so its fake hub cannot drift from the routes.
+ * The page's warning that a check's fake hub gave an answer or event its declaration refuses, from a DevTools message once `Runtime.enable` was
+ * sent; null for any other message. A check fails on it, so its fake hub cannot drift from the routes.
  */
 export function undeclaredAnswer(message) {
   const text = message.method === 'Runtime.consoleAPICalled' && message.params.type === 'warning' ? message.params.args?.[0]?.value : undefined;
 
-  return typeof text === 'string' && /^Switchboard: (.+ answered in another form|the hub sent an event in another form): /.test(text) ? text : null;
+  return typeof text === 'string' && UNDECLARED.test(text) ? text : null;
 }

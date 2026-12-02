@@ -5,6 +5,7 @@ import { delimiter, join } from 'node:path';
 import { ExternalSessionRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
 import { RetiredExecRunner } from '@switchboard/codex';
+import { describeGithub, GithubSource, parseGithubConfig } from '@switchboard/github';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, reportTools, sessionViewOf, Store, UNCONFIRMED_DONE } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
@@ -24,7 +25,7 @@ import { Activity } from '../activity.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
 import { dockView } from '../read-model/dock.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
-import { PROVIDERS } from './helpers.js';
+import { appServerRunner, PROVIDERS } from './helpers.js';
 import { declaredAnswers } from '../conversation/test/sessionRouteCalls.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12);
@@ -59,7 +60,7 @@ export function config(patch: Partial<Settings['sessions']> = {}): Config {
     settings: {
       ...DEFAULT_SETTINGS,
       sessions: { ...DEFAULT_SETTINGS.sessions, installHooks: false, ...patch },
-      sources: { github: { kind: 'github', pollIntervalSeconds: 300, repoRoot: 'D:/git/widgets', triagePlaybook: 'triage:github', setupPrompt: '', namespace: '', options: {} } },
+      sources: { github: { kind: 'github', pollIntervalSeconds: 300, repoRoot: 'D:/git/widgets', triagePlaybook: 'triage:github', setupPrompt: '', namespace: '', options: { repo: 'acme/widgets' }, identity: describeGithub({ repo: 'acme/widgets' }) } },
     },
     settingsError: null,
     settingsWarnings: [],
@@ -181,12 +182,26 @@ export class FakeSource implements Source {
   /** The repository each branch was read in. */
   branchRepos: string[] = [];
 
+  /** The home repository, whose issues keep bare keys, as the source's `repo` option sets it. */
+  home = 'acme/widgets';
+
+  /** GitHub's own keying, with its default branch pattern. */
   keyOfBranch(branch: string, repo: string): string | null {
     this.branchRepos.push(repo);
-    const number = /^(\d+)-/.exec(branch)?.[1] ?? null;
-    return number === null || repo === '' || repo === 'acme/widgets' ? number : `${repo}#${number}`;
+    return new GithubSource({ ...GITHUB.config, repo: this.home }, async () => { throw new Error('unexpected gh call'); }).keyOfBranch(branch, repo);
   }
 }
+
+/** A valid GitHub source's settings, whose home repository a {@link FakeSource} replaces. */
+const GITHUB = (() => {
+  const parsed = parseGithubConfig({ repo: 'acme/widgets', logins: ['alice'], project: { owner: 'acme', number: 1 } });
+
+  if ('error' in parsed) {
+    throw new Error(parsed.error);
+  }
+
+  return parsed;
+})();
 
 export const issue = (key: string): PolledTicket => ({ sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title: `Issue ${key}`, url: `u/${key}`, assigned: true, pool: false, sortAt: null, enteredAt: null });
 
@@ -284,19 +299,6 @@ export function heldRunner(cli: FakeCli, hooks: () => boolean): SessionRunner {
   };
 }
 
-/** A stand-in for the Codex app-server runner, whose starts give the session a thread at once, so no test starts a Codex daemon (PRD R107). */
-export function appServerRunner(): SessionRunner {
-  return {
-    start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),
-    observe: async (sessions) => ({ sessions: sessions.filter((session) => session.state !== 'ended').map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) }),
-    markers: () => new Map(),
-    isBackground: async () => true,
-    stop: async () => null,
-    reconcile: async () => [],
-    installHooks: async () => null,
-  };
-}
-
 /** A null `codex` leaves the runtime to build its own Codex runner. */
 export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['runners'], codex: FakeCodex | null = new FakeCodex(), named: Record<string, FakeSource> = {}, extra: Partial<RuntimeDeps> = {}) {
   const store = Store.open(':memory:');
@@ -320,7 +322,7 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
       store,
       exec: cli.exec,
       git: cli.git,
-      makeSource: (name, settings) => (named[name] !== undefined ? { source: named[name] } : settings.kind === 'github' ? { source } : null),
+      makeSource: (name, settings) => (named[name] !== undefined ? { source: named[name] } : settings.kind === 'github' ? { source: Object.assign(source, { home: String(settings.options['repo']).toLowerCase() }) } : null),
       now,
       sleep: (ms) => (ms === REPORT_CHECK_MS ? late.promise : ms === RECHECK_MS ? recheck.promise : Promise.resolve()),
       newSessionId: () => `s${++ids}`,

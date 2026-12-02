@@ -4,6 +4,7 @@ import { CHANGES, DIFF, FILE_RAW, TREE } from '@switchboard/protocol/changeRoute
 import { call, read, routeUrl } from '../call.js';
 import type { Post, Posted } from '../call.js';
 import { FAILURE_TEXT } from '../request.js';
+import { UNDECLARED } from '../../../scripts/browser-process.mjs';
 
 /** A post that records what it was given and answers `answer`. */
 function posting(answer: Posted) {
@@ -123,6 +124,17 @@ describe("the typed client's reads", () => {
     }
 
     expect(warn).toHaveBeenCalledWith('Switchboard: /v1/conversation/tree answered in another form: ignored: Expected a list.');
+    warn.mockRestore();
+  });
+
+  it("warns of an answer the declaration does not read in the form the web tests' setup and the browser checks watch for", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await call(posting({ status: 200, body: {} }).post, SETTINGS_READ, {});
+    await read(requesting(() => responding(200, [])).deps, TREE, 'pk', {});
+    await call(posting({ status: 409, body: { error: 'Stale.' } }).post, SETTINGS_READ, {});
+
+    expect(warn.mock.calls.map(([text]) => UNDECLARED.test(String(text)))).toEqual([true, true]);
     warn.mockRestore();
   });
 

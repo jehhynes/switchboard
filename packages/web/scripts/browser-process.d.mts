@@ -18,4 +18,5 @@ export function stopBrowser(
   deps?: { platform?: string; run?: (command: string, args: string[], options: object) => unknown; warn?: (line: string) => void },
 ): Promise<void>;
 export function removeTemp(dir: string, deps?: { rm?: (dir: string, options: object) => void; warn?: (line: string) => void }): void;
+export const UNDECLARED: RegExp;
 export function undeclaredAnswer(message: { id?: number; method?: string; params?: { type?: string; args?: Array<{ value?: unknown }> } }): string | null;

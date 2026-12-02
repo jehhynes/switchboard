@@ -1,16 +1,27 @@
-import type { ProviderDeclarations, ProviderSessionView } from '../provider.js';
+import type { ProviderDeclarations, ProviderKind, ProviderSessionView } from '../provider.js';
 import type { Session } from '../../model.js';
-// The built-in providers' declarations are data with no import but core's types, so core's tests check settings.json against the real ones.
+// Core cannot depend on the provider packages, which depend on it, so core's tests take the built-in providers' real declarations, launches and
+// instructions from their source files, imported here only.
 import { CLAUDE_SETTINGS, claudeOwnsModel } from '../../../../claude/src/settings.js';
 import { CODEX_SETTINGS, codexOwnsModel } from '../../../../codex/src/settings.js';
 import { claudeView } from '../../../../claude/src/view.js';
 import { codexView } from '../../../../codex/src/view.js';
+import { claudeLaunch } from '../../../../claude/src/provider.js';
+import { codexLaunch } from '../../../../codex/src/provider.js';
+import { CLAUDE_INSTRUCTIONS } from '../../../../claude/src/sessions/instructions.js';
+import { CODEX_INSTRUCTIONS } from '../../../../codex/src/sessions/instructions.js';
 
 /** Claude and Codex as the hub registers them, without their icons. */
 export const PROVIDERS: ProviderDeclarations = [
   ['claude', { label: 'Claude', icon: '', settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView }],
   ['codex', { label: 'Codex', icon: '', settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView }],
 ];
+
+/** What Claude and Codex choose for a new session and tell it, as the hub registers them. */
+export const BUILT_IN_SESSIONS: Record<string, Pick<ProviderKind, 'prepare' | 'instructions'>> = {
+  claude: { prepare: claudeLaunch, instructions: CLAUDE_INSTRUCTIONS },
+  codex: { prepare: (_settings, newUuid) => codexLaunch(newUuid), instructions: CODEX_INSTRUCTIONS },
+};
 
 /** A provider's settings by ID. */
 export const providerSettings = (id: string) => PROVIDERS.find(([one]) => one === id)?.[1].settings;

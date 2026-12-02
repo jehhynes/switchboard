@@ -4,6 +4,7 @@ import { decodePageEvent, PAGE_EVENTS } from '@switchboard/protocol/events';
 import { startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { artifact, FakeSource, listGroup, listRow, message, scope, session, hubAnswer } from './pageFixtures.js';
+import { UNDECLARED } from '../../scripts/browser-process.mjs';
 
 describe('the page stream events', () => {
   it('decodes a declared event without the frame fields, refuses a malformed one by the field that failed, and knows no undeclared event', () => {
@@ -55,6 +56,8 @@ describe('the page stream events', () => {
       source.emit('message', { message: { ...message('m2', 2), ord: 'second' } });
       source.emit('list', { groups: [listGroup('progress', [listRow(1, { title: 7 as unknown as string })])] });
       expect(warn.mock.calls).toEqual([['Switchboard: the hub sent an event in another form: message: message: ord: Expected a number.'], ['Switchboard: the hub sent an event in another form: list: groups: [0] rows: [0] title: Expected text.']]);
+      // The form the web tests' setup and the browser checks watch for.
+      expect(warn.mock.calls.filter(([text]) => UNDECLARED.test(String(text)))).toHaveLength(2);
       expect(shown()).toEqual(['m1']);
       expect(root.querySelector('#list')!.textContent).toContain('Fix it');
 
