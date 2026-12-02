@@ -308,7 +308,7 @@ export function withBriefReplies(value: Json): Json {
 }
 
 /** Reads settings.json for the settings editor, valid or not. */
-export function readConfigFile(configDir: string): SettingsFile {
+export function readSettingsFile(configDir: string): SettingsFile {
   const path = settingsPath(configDir);
   const text = readText(path);
   const file: SettingsFile = { path, version: fileVersion(text), value: {}, error: null };

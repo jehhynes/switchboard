@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findHub } from '../discover.js';
 import { buildOf } from '../../install/bundle.js';
 import { call } from '../http.js';
-import { holdLock, releaseLock } from '../lock.js';
+import { holdHubLock, releaseHubLock } from '../hubLock.js';
 import { PageAccess } from '../../access/page.js';
 import { handoverPath, writeHandover } from '../restart.js';
 import { serveHub } from '../serve.js';
@@ -57,12 +57,12 @@ describe('serveHub restart onto a new build', () => {
     mkdirSync(switchboardHome(home), { recursive: true });
     await first.stop('test');
 
-    const lock = await holdLock(home);
+    const lock = await holdHubLock(home);
 
     try {
       expect(await serve({ takeover: 1, restart: { bundle: join(home, 'none.js'), successor: async () => ({ error: 'unused' }), takeoverWaitMs: 200 } })).toEqual({ refused: 'the hub (pid 1) did not hand over the hub lock within 0.2 seconds' });
     } finally {
-      await releaseLock(lock!);
+      await releaseHubLock(lock!);
     }
   });
 

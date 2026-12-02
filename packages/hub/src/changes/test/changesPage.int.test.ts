@@ -5,7 +5,7 @@ import { COMMIT_GONE, PageChanges } from '../changes.js';
 import type { ChangesView } from '../changes.js';
 import { nodeGit } from '../git.js';
 import type { Git } from '../git.js';
-import type { WindowScope } from '../../access/windows.js';
+import type { PageScope } from '../../access/pageScopes.js';
 import { busyRepo, isolateGit, lines, removeRepos, twoCommits } from './gitFixture.js';
 import { CHANGES, DIFF, FILE, MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
 import { declared } from '../../routes/test/declared.js';
@@ -17,7 +17,7 @@ afterAll(() => removeRepos());
 const gitTimeout = { timeout: process.platform === 'win32' ? 15_000 : 5_000 };
 
 describe('PageChanges', gitTimeout, () => {
-  const scope = (cwd: string | null, scopeGen = 1): WindowScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, conversations: [], workItemId: 7, cwd, sessionId: 's1' });
+  const scope = (cwd: string | null, scopeGen = 1): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, conversations: [], workItemId: 7, cwd, sessionId: 's1' });
 
   it("answers the page's selected conversation's changes with the scope generation it read them for", async () => {
     const repo = busyRepo();
@@ -55,7 +55,7 @@ describe('PageChanges', gitTimeout, () => {
   });
 
   it('refuses a key that is not a page, a page with no selection, and one with no folder', async () => {
-    const changes = (isPage: boolean, shown: WindowScope | null) => new PageChanges({ isPage: () => isPage, scope: () => shown }).changes('p1');
+    const changes = (isPage: boolean, shown: PageScope | null) => new PageChanges({ isPage: () => isPage, scope: () => shown }).changes('p1');
 
     expect(await changes(false, scope('x'))).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
     expect(await changes(true, null)).toEqual({ status: 403, body: { error: 'This page has no work item open, so that was not done. Open one and try again.' } });
@@ -72,7 +72,7 @@ describe('PageChanges', gitTimeout, () => {
 });
 
 describe('PageChanges reuses the list read', gitTimeout, () => {
-  const scope = (cwd: string, scopeGen = 1): WindowScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, conversations: [], workItemId: 7, cwd, sessionId: 's1' });
+  const scope = (cwd: string, scopeGen = 1): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, conversations: [], workItemId: 7, cwd, sessionId: 's1' });
   /** nodeGit, recording each invocation's arguments. */
   const recording = () => {
     const calls: string[][] = [];
@@ -235,7 +235,7 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
 });
 
 describe('viewed ticks', gitTimeout, () => {
-  const scope = (cwd: string, scopeGen = 1): WindowScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, conversations: [], workItemId: 7, cwd, sessionId: 's1' });
+  const scope = (cwd: string, scopeGen = 1): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, conversations: [], workItemId: 7, cwd, sessionId: 's1' });
 
   it("gives each row its content's blob ID, or deleted, and marks a row viewed only at the hash it was ticked at", { timeout: 30_000 }, async () => {
     const repo = busyRepo();

@@ -3,7 +3,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FOLDERS, NEW_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
-import { chooseProvider, newSessionRoutes } from '../newSession.js';
+import { providerChoiceError, newSessionRoutes } from '../newSession.js';
 import type { RouteContext } from '../../routes/server.js';
 import { declared } from '../../routes/test/declared.js';
 import { PROVIDERS } from '../../test/helpers.js';
@@ -110,7 +110,7 @@ describe("the New session form's routes (PRD R122)", () => {
     expect(await answer(NEW_SESSION.path, { opId: 's10', folder, provider: 'claude', prompt: 'refuse' })).toEqual({ status: 409, body: { error: 'Code Mode sessions need hooks.' } });
     expect(created).toHaveLength(5);
     expect(shown).toHaveLength(4);
-    expect([chooseProvider([]), chooseProvider(['Claude']), chooseProvider(['Ada', 'Ben', 'Claude'])]).toEqual(['No provider is registered.', 'Choose Claude.', 'Choose Ada, Ben or Claude.']);
+    expect([providerChoiceError([]), providerChoiceError(['Claude']), providerChoiceError(['Ada', 'Ben', 'Claude'])]).toEqual(['No provider is registered.', 'Choose Claude.', 'Choose Ada, Ben or Claude.']);
   });
 
   it('keeps a paired device to folders in the recent folders, repo roots and worktrees, and lists folders without dot folders, build output or links out', async () => {

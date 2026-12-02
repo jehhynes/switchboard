@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findHub } from '../discover.js';
 import { buildOf } from '../../install/bundle.js';
 import { call } from '../http.js';
-import { holdLock, releaseLock } from '../lock.js';
+import { holdHubLock, releaseHubLock } from '../hubLock.js';
 import { PageAccess } from '../../access/page.js';
 import { handoverPath, writeHandover } from '../restart.js';
 import { serveHub } from '../serve.js';
@@ -75,13 +75,13 @@ describe('serveHub', () => {
   it('refuses when another process holds the lock but no hub answers', async () => {
     mkdirSync(switchboardHome(home), { recursive: true });
 
-    const lock = await holdLock(home);
+    const lock = await holdHubLock(home);
 
     try {
       expect(await serve({ waitMs: 200 })).toEqual({ refused: "another process holds the hub's lock but does not answer. It usually clears when that process exits; if it repeats, the lines above say which hub holds it" });
       expect(recordOnDisk()).toBeNull();
     } finally {
-      await releaseLock(lock!);
+      await releaseHubLock(lock!);
     }
   });
 

@@ -1,6 +1,6 @@
 import { DEFAULT_SETTINGS, Store } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DoneSearch, monthBand, SEARCH_LIMIT, searchWords } from '../dockSearch.js';
+import { DoneSearch, monthBand, SEARCH_LIMIT, searchWords } from '../doneSearch.js';
 import { doneSince } from '../rows.js';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { buildSnapshot } from '../snapshot.js';

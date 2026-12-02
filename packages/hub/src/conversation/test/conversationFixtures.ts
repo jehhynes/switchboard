@@ -12,8 +12,8 @@ import type { ConversationAdapter, ConversationChanged } from '../conversationAd
 import type { InputOutcome } from '@switchboard/conversation';
 import { dockView, windowOf } from '../../read-model/dock.js';
 import { canonicalFolder } from '../../new-session/folders.js';
-import { WindowScopes } from '../../access/windows.js';
-import type { WindowScope } from '../../access/windows.js';
+import { PageScopes } from '../../access/pageScopes.js';
+import type { PageScope } from '../../access/pageScopes.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { pageList } from '../../access/page.js';
 import { questionIndex } from '../questions.js';
@@ -62,7 +62,7 @@ export function stored(store: Store, view: ReturnType<typeof world>): void {
 
 
 /** A page key showing the work item, as a page has once it selected it (architecture.md § Web page). */
-export function pageOn(scopes: WindowScopes, view: Snapshot, workItemId: number): string {
+export function pageOn(scopes: PageScopes, view: Snapshot, workItemId: number): string {
   scopes.update(view);
 
   const key = scopes.openPage();
@@ -141,7 +141,7 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ConversationServ
   const store = Store.open(':memory:');
   const view = world();
   let keys = 0;
-  const scopes = new WindowScopes({ store, windows: WINDOWS, newKey: () => `k${++keys}` });
+  const scopes = new PageScopes({ store, windows: WINDOWS, newKey: () => `k${++keys}` });
   const projects = join(dir, 'projects');
   const logs: string[] = [];
   let id = 0;
@@ -151,7 +151,7 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ConversationServ
     declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity,
       store,
-      windows: scopes,
+      pageScopes: scopes,
       projectsDir: projects,
       claudeConfig: join(dir, '.claude.json'),
       screen: async (session) => held.screen(session),

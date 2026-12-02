@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checkSettings, fileVersion, loadConfig, readConfigFile, saveSettings, sourceOptionsError } from '../config.js';
+import { checkSettings, fileVersion, loadConfig, readSettingsFile, saveSettings, sourceOptionsError } from '../config.js';
 import { pluginSet } from '../../sources/plugins.js';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import type { SourcePlugin } from '@switchboard/core';
@@ -167,15 +167,15 @@ describe('sourceOptionsError', () => {
   });
 });
 
-describe('readConfigFile', () => {
+describe('readSettingsFile', () => {
   it('gives an empty object and no version without a settings file', () => {
-    expect(readConfigFile(configDir())).toEqual({ path: settingsFile(), version: null, value: {}, error: null });
+    expect(readSettingsFile(configDir())).toEqual({ path: settingsFile(), version: null, value: {}, error: null });
   });
 
   it('reports settings that are not JSON', () => {
     write(settingsFile(), '{ nope');
 
-    const file = readConfigFile(configDir());
+    const file = readSettingsFile(configDir());
 
     expect(file).toMatchObject({ value: null, version: fileVersion('{ nope') });
     expect(file.error).toMatch(/^settings\.json is not valid JSON: /);
@@ -186,7 +186,7 @@ describe('readConfigFile', () => {
       const text = JSON.stringify({ sessions: { installHooks: false }, voice });
 
       write(settingsFile(), text);
-      const file = readConfigFile(configDir());
+      const file = readSettingsFile(configDir());
 
       expect(file.version).toBe(fileVersion(text));
       expect(readFileSync(settingsFile(), 'utf8')).toBe(text);
@@ -338,12 +338,12 @@ describe('loadConfig between sources', () => {
 
 describe('saveSettings', () => {
   it('writes formatted JSON over the version it was read at, and creates a missing file', () => {
-    expect(saveSettings(configDir(), { sessions: { concurrency: 1 } }, null, BUILT_IN_PROVIDERS, new Set(['github']))).toEqual({ errors: [], version: readConfigFile(configDir()).version });
+    expect(saveSettings(configDir(), { sessions: { concurrency: 1 } }, null, BUILT_IN_PROVIDERS, new Set(['github']))).toEqual({ errors: [], version: readSettingsFile(configDir()).version });
     expect(readFileSync(settingsFile(), 'utf8')).toBe('{\n  "sessions": {\n    "concurrency": 1\n  }\n}\n');
 
-    const version = readConfigFile(configDir()).version;
+    const version = readSettingsFile(configDir()).version;
 
-    expect(saveSettings(configDir(), { sources: { github: GITHUB } }, version, BUILT_IN_PROVIDERS, new Set(['github']))).toEqual({ errors: [], version: readConfigFile(configDir()).version });
+    expect(saveSettings(configDir(), { sources: { github: GITHUB } }, version, BUILT_IN_PROVIDERS, new Set(['github']))).toEqual({ errors: [], version: readSettingsFile(configDir()).version });
     expect(JSON.parse(readFileSync(settingsFile(), 'utf8'))).toEqual({ sources: { github: GITHUB } });
   });
 
@@ -364,7 +364,7 @@ describe('saveSettings', () => {
       version: null,
     });
     expect(readFileSync(settingsFile(), 'utf8')).toBe('{}');
-    expect(saveSettings(configDir(), { playbooks: { 'dev:develop': TASK } }, fileVersion('{}'), BUILT_IN_PROVIDERS, new Set(['github']))).toEqual({ errors: [], version: readConfigFile(configDir()).version });
+    expect(saveSettings(configDir(), { playbooks: { 'dev:develop': TASK } }, fileVersion('{}'), BUILT_IN_PROVIDERS, new Set(['github']))).toEqual({ errors: [], version: readSettingsFile(configDir()).version });
     expect(JSON.parse(readFileSync(settingsFile(), 'utf8'))).toEqual({ playbooks: { 'dev:develop': TASK } });
   });
 });

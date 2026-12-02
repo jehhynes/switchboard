@@ -17,7 +17,7 @@ import type { Config } from '../settings/config.js';
 import type { Git } from '../changes/git.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
-import { WindowScopes } from '../access/windows.js';
+import { PageScopes } from '../access/pageScopes.js';
 import { ATTACH_RESERVATION_MS, INPUT_SETTLE_MS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, BUILT_IN_PROVIDERS, repoKeysOf, Runtime, SESSION_ENDED, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { Activity } from '../activity.js';
@@ -316,7 +316,7 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
   const activity = extra.activity ?? new Activity();
   const runtime = new Runtime(
     {
-      home,
+      userHome: home,
       store,
       exec: cli.exec,
       git: cli.git,
@@ -386,7 +386,7 @@ export async function transcriptSession() {
   const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
     activity: context.activity,
     store,
-    windows: new WindowScopes({ store, windows: join(home, 'windows'), newKey: () => 'k' }),
+    pageScopes: new PageScopes({ store, windows: join(home, 'windows'), newKey: () => 'k' }),
     projectsDir: join(home, 'projects'),
     claudeConfig: join(home, '.claude.json'),
     screen: async () => null,

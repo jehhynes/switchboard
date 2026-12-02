@@ -4,7 +4,7 @@ import type { PageChangesDeps } from './changes.js';
 import type { RouteReply } from '../routes/server.js';
 import { nodeGit, startGit } from './git.js';
 import type { Git, SpawnGit } from './git.js';
-import type { WindowScope } from '../access/windows.js';
+import type { PageScope } from '../access/pageScopes.js';
 import { SEARCH_EXPECTED, TREE_EXPECTED } from '@switchboard/protocol/changeRoutes';
 import { DEFAULT_EXPLORER_FOLDERS, HIDDEN_NAMES, hiddenPath, shownIgnored } from './explorer.js';
 
@@ -96,7 +96,7 @@ export function globPattern(glob: string): RegExp | null {
 export interface PageTreeDeps extends Pick<PageChangesDeps, 'isPage' | 'scope'> {
   git?: Git;
   /** The ignored folders Explore shows for the scope (`explorerFolders`); without it, the defaults. */
-  folders?: (scope: WindowScope) => Promise<string[]>;
+  folders?: (scope: PageScope) => Promise<string[]>;
   /** Starts `git grep`; tests replace it. */
   spawnGit?: SpawnGit;
 }
@@ -127,11 +127,11 @@ export class PageTree {
     return dir === null ? this.#top(key, scope) : this.#folder(key, scope, dir);
   }
 
-  #folders(scope: WindowScope): Promise<string[]> {
+  #folders(scope: PageScope): Promise<string[]> {
     return this.deps.folders?.(scope) ?? Promise.resolve([...DEFAULT_EXPLORER_FOLDERS]);
   }
 
-  async #top(key: string, scope: WindowScope): Promise<RouteReply<TreeView & { scopeGen: number }>> {
+  async #top(key: string, scope: PageScope): Promise<RouteReply<TreeView & { scopeGen: number }>> {
     const git = this.deps.git ?? nodeGit;
     const [listed, status, folders] = await Promise.all([
       git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], scope.cwd!),
@@ -156,7 +156,7 @@ export class PageTree {
     return { status: 200, body, etag: etagOf(body) };
   }
 
-  async #folder(key: string, scope: WindowScope, dir: string): Promise<RouteReply<TreeView & { scopeGen: number }>> {
+  async #folder(key: string, scope: PageScope, dir: string): Promise<RouteReply<TreeView & { scopeGen: number }>> {
     const git = this.deps.git ?? nodeGit;
     const folders = await this.#folders(scope);
     const real = shownIgnored(folders, `${dir}/`) ? await entryInside(scope.cwd!, dir, 'folder') : null;

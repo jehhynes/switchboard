@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { appendFileSync, closeSync, fstatSync, mkdirSync, openSync, statSync } from 'node:fs';
 import { hubLogPath, rotateLog, switchboardHome } from '@switchboard/core';
-import { spawnEnvironment } from './spawn.js';
+import { spawnEnvironment } from './processEnvironment.js';
 
 /** The serving flags `hub.js start` passes on to the hub it starts (architecture.md § Hub lifecycle). */
 export const START_FLAGS = ['config', 'browser-port', 'page-port', 'idle-ms', 'code-mode-idle-ms'] as const;

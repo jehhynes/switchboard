@@ -12,7 +12,7 @@ import type { Snapshot, SnapshotInputs, WorkItemView } from './snapshot.js';
 /** The most rows one search answers; the page says there are more. */
 export const SEARCH_LIMIT = 100;
 
-export interface DockSearch {
+export interface DoneSearchResult {
   /** The matching Done rows, newest first, each in a band named by its month, such as `October 2026`. */
   rows: DockRow[];
   /** Whether more rows matched than `SEARCH_LIMIT`. */
@@ -39,7 +39,7 @@ export class DoneSearch {
   /** `providers` show each found work item's sessions. */
   constructor(private readonly providers: ProviderDeclarations) {}
 
-  search(store: Store, snapshot: Snapshot, inputs: SnapshotInputs, text: string, since: number, windows: string): DockSearch {
+  search(store: Store, snapshot: Snapshot, inputs: SnapshotInputs, text: string, since: number, windows: string): DoneSearchResult {
     const words = searchWords(text);
     const until = doneSince(inputs.now);
 

@@ -5,7 +5,7 @@ import { PageConsole } from '../console.js';
 import { CONSOLE_INPUT_CHARS } from '@switchboard/core/sessionInputRoutes';
 import type { HeldViewHandlers } from '../../runtime.js';
 import { BUILT_IN_PROVIDERS, SESSION_RELAUNCHED } from '../../runtime.js';
-import type { WindowScope } from '../../access/windows.js';
+import type { PageScope } from '../../access/pageScopes.js';
 import { consoleInputVia } from '../../conversation/test/sessionRoutes.js';
 
 const held = (patch: Partial<Session> = {}): Session => ({ id: 's1', provider: 'claude', nativeSessionId: null, shortId: null, codeMode: true, launchId: 'L1', execution: null, state: 'idle', ...patch }) as unknown as Session;
@@ -13,7 +13,7 @@ const held = (patch: Partial<Session> = {}): Session => ({ id: 's1', provider: '
 const noConsole = (session: Session): string | null => sessionViewOf(BUILT_IN_PROVIDERS, session).noConsole;
 
 function setup() {
-  const scopes = new Map<string, Partial<WindowScope>>([['page-1', { sessionId: 's1', scopeGen: 3 }]]);
+  const scopes = new Map<string, Partial<PageScope>>([['page-1', { sessionId: 's1', scopeGen: 3 }]]);
   const sessions = new Map<string, Session>([['s1', held()]]);
   const calls: string[] = [];
   const views: Array<{ session: string; handlers: HeldViewHandlers; closed: boolean }> = [];
@@ -23,7 +23,7 @@ function setup() {
   let writeError: string | null = null;
   const pageConsole = new PageConsole({
     isPage: (key) => key.startsWith('page-'),
-    scope: (key) => (scopes.get(key) as WindowScope | undefined) ?? null,
+    scope: (key) => (scopes.get(key) as PageScope | undefined) ?? null,
     session: (id) => sessions.get(id) ?? null,
     providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
     view: async (session, handlers) => {

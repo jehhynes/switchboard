@@ -9,8 +9,8 @@ import { openFile } from '../files/openFile.js';
 import { realInside } from '../files/realPath.js';
 import { nodeGit } from './git.js';
 import type { Git, GitResult } from './git.js';
-import { outOfScope } from '../access/windows.js';
-import type { WindowScope } from '../access/windows.js';
+import { outOfScope } from '../access/pageScopes.js';
+import type { PageScope } from '../access/pageScopes.js';
 import type { FileReply, Refusal, RouteReply } from '../routes/server.js';
 import { DIFF_EXPECTED, FILE_EXPECTED, RANGE_EXPECTED, VIEWED_EXPECTED } from '@switchboard/protocol/changeRoutes';
 
@@ -747,14 +747,14 @@ export type Ticked = RouteReply<{ path: string; hash: string; viewed: boolean }>
 
 export interface PageChangesDeps {
   isPage(key: string): boolean;
-  scope(key: string): WindowScope | null;
+  scope(key: string): PageScope | null;
   git?: Git;
   /** The work items' viewed ticks (the store's `viewedFiles`), by tick scope (`WorktreeChanges.tickScope`); without them no file shows as viewed. */
   viewed?: { list(workItemId: number, scope: string): Map<string, string>; set(workItemId: number, scope: string, path: string, hash: string | null): void };
   /** Tells the other pages showing a work item that a tick changed, as a `viewed` event. */
   viewedChanged?(workItemId: number, from: string, payload: { path: string; hash: string; viewed: boolean; scope: string }): void;
   /** The ignored folders Explore shows for a scope (`explorerFolders`), whose files the file view reads too; without it, none. */
-  folders?(scope: WindowScope): Promise<string[]>;
+  folders?(scope: PageScope): Promise<string[]>;
 }
 
 /** The hub's `file` answer: a file read whole, on disk or at the base, for the page's file view. */
@@ -919,7 +919,7 @@ async function readRaw(root: string, at: { path: string; ref: string | null }, g
 const RANGE_REFUSED: Refusal = { status: 400, body: { error: RANGE_EXPECTED } };
 
 /** Why a page key gets no changes: not a page's, or no selected conversation with a folder yet. */
-export function unscoped(deps: PageChangesDeps, key: string): Refusal | WindowScope {
+export function unscoped(deps: PageChangesDeps, key: string): Refusal | PageScope {
   const known = deps.isPage(key);
   const scope = known ? deps.scope(key) : null;
 
@@ -945,7 +945,7 @@ async function topOf(folder: string, git: Git): Promise<{ root: string } | { err
 }
 
 /** Whether the page still shows the conversation it asked for, after the reads. */
-export function same(deps: PageChangesDeps, key: string, scope: WindowScope): boolean {
+export function same(deps: PageChangesDeps, key: string, scope: PageScope): boolean {
   const now = deps.scope(key);
 
   return now !== null && now.scopeGen === scope.scopeGen && now.cwd === scope.cwd && now.workItemId === scope.workItemId;
@@ -1027,7 +1027,7 @@ async function stillHolds(read: WorktreeChanges, paths: string[], git: Git): Pro
 export class PageChanges {
   constructor(private readonly deps: PageChangesDeps) {}
 
-  async #folders(scope: WindowScope): Promise<string[]> {
+  async #folders(scope: PageScope): Promise<string[]> {
     return (await this.deps.folders?.(scope)) ?? [];
   }
 
@@ -1037,7 +1037,7 @@ export class PageChanges {
    */
   readonly #reads = new Map<string, { scopeGen: number; cwd: string; workItemId: number | null; range: string; read: Promise<WorktreeChanges | { error: string; stale?: true }> }>();
 
-  #keep(key: string, scope: WindowScope, range: ChangeRange, read: Promise<WorktreeChanges | { error: string; stale?: true }>): void {
+  #keep(key: string, scope: PageScope, range: ChangeRange, read: Promise<WorktreeChanges | { error: string; stale?: true }>): void {
     this.#reads.delete(key);
     this.#reads.set(key, { scopeGen: scope.scopeGen, cwd: scope.cwd!, workItemId: scope.workItemId, range: `${range.from} ${range.to}`, read });
 
@@ -1053,7 +1053,7 @@ export class PageChanges {
    */
   async #fromRead<T>(
     key: string,
-    scope: WindowScope,
+    scope: PageScope,
     range: ChangeRange,
     use: (read: WorktreeChanges, kept: boolean) => Promise<T | null>,
     rows: (read: WorktreeChanges) => string[] = () => [],

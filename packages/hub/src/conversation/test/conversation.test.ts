@@ -13,8 +13,8 @@ import { SessionConversation } from '@switchboard/conversation';
 import type { InputOutcome, UsageWindow } from '@switchboard/conversation';
 import { dockView, windowOf } from '../../read-model/dock.js';
 import { canonicalFolder } from '../../new-session/folders.js';
-import { WindowScopes } from '../../access/windows.js';
-import type { WindowScope } from '../../access/windows.js';
+import { PageScopes } from '../../access/pageScopes.js';
+import type { PageScope } from '../../access/pageScopes.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { pageList } from '../../access/page.js';
 import { questionIndex } from '../questions.js';
@@ -31,7 +31,7 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
     const store = Store.open(':memory:');
     const view = world();
     let keys = 0;
-    const scopes = new WindowScopes({ store, windows: WINDOWS, newKey: () => `k${++keys}` });
+    const scopes = new PageScopes({ store, windows: WINDOWS, newKey: () => `k${++keys}` });
     const projects = join(dir, 'projects');
     const held = new FakeHeld();
     let id = 0;
@@ -39,7 +39,7 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
     const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
-      windows: scopes,
+      pageScopes: scopes,
       projectsDir: projects,
       claudeConfig: join(dir, '.claude.json'),
       screen: async (session) => held.screen(session),
@@ -193,7 +193,7 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
 });
 
 describe('refusal', () => {
-  const shown: WindowScope = { kind: 'page', key: 'p', folder: null, title: 'T', scopeGen: 2, conversations: [], workItemId: 1, cwd: null, sessionId: 's1' };
+  const shown: PageScope = { kind: 'page', key: 'p', folder: null, title: 'T', scopeGen: 2, conversations: [], workItemId: 1, cwd: null, sessionId: 's1' };
 
   it('says which scope fact failed: a key no page holds, a page with nothing open, another session, or a stale generation', () => {
     expect(refusal({ known: false, scope: null }, 2, 's1')).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
@@ -231,14 +231,14 @@ describe('ConversationService', () => {
     const store = Store.open(':memory:');
     const view = world();
     let keys = 0;
-    const scopes = new WindowScopes({ store, windows: WINDOWS, newKey: () => `k${++keys}` });
+    const scopes = new PageScopes({ store, windows: WINDOWS, newKey: () => `k${++keys}` });
     const projects = join(dir, 'projects');
     const logs: string[] = [];
     let id = 0;
     const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
-      windows: scopes,
+      pageScopes: scopes,
       projectsDir: projects,
       claudeConfig: join(dir, '.claude.json'),
       screen: async (session) => held.screen(session),
@@ -667,8 +667,8 @@ describe('the Claude conversation poll (mechanics M165)', () => {
         waiting.push({ session, answer: () => { open--; resolve({ data: '', cols: 40, rows: 5, rev: 1, keyAt: null }); } });
       });
     };
-    const scopes = new WindowScopes({ store, windows: WINDOWS, newKey: () => 'k1' });
-    const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session), activity: new Activity(), store, windows: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), hooks: () => true, now: () => NOW, newId: () => '1', log: () => {} }));
+    const scopes = new PageScopes({ store, windows: WINDOWS, newKey: () => 'k1' });
+    const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session), activity: new Activity(), store, pageScopes: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), hooks: () => true, now: () => NOW, newId: () => '1', log: () => {} }));
     const ticket = store.insertTicket({ source: 'adhoc', sourceKey: 'busy', ref: '#busy', sourceId: null, title: 'Busy', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' } as never);
     const workItem = store.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: NOW } as never);
 

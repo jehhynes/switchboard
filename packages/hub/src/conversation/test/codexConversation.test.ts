@@ -7,7 +7,7 @@ import { CodexConversationAdapter } from '../codexConversation.js';
 import { Activity } from '../../activity.js';
 import { ConversationService, sessionView } from '../conversation.js';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
-import { WindowScopes } from '../../access/windows.js';
+import { PageScopes } from '../../access/pageScopes.js';
 import { item, session, snapshot } from '../../test/views.js';
 import { PROVIDERS } from '../../test/helpers.js';
 import { answerVia, commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRoutes.js';
@@ -23,7 +23,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>) {
   for (const one of [first,second]) {
     store.insertTicket(one.ticket as never); store.insertWorkItem({ticketId:one.ticketId,playbook:null,status:'running',createdAt:1_000} as never); store.insertSession(one.sessions[0]!);
   }
-  const scopes=new WindowScopes({store,windows:'C:/sb/windows',newKey:()=>`key-${++keys}`});
+  const scopes=new PageScopes({store,windows:'C:/sb/windows',newKey:()=>`key-${++keys}`});
   scopes.update(snapshot([first,second]));
   const key=scopes.openPage();
   const other=scopes.openPage();
@@ -36,7 +36,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>) {
   let windows:Json[]=[];
   const runner={usageWindows:()=>windows,startSettings:()=>start,subscription:()=>0,configure:vi.fn(async()=>{}),restoreInstructions:vi.fn(async()=>{}),follow:vi.fn(async()=>({status:{type:'idle'}})),history:vi.fn(async(threadId:string)=>threadId==='thread-1'?turns:[]),send:vi.fn(async()=>{})};
   const frames:Json[]=[];const others:Json[]=[];const titles:string[]=[];let adapter:CodexConversationAdapter;
-  const service=declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,windows:scopes,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve:async()=>{throw new Error('Codex must not reserve terminal input');},write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},hooks:()=>false,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:changed=>[adapter=new CodexConversationAdapter({store,server:server as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,newId:()=>String(++id),log:()=>{},requestsChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)},changed)]}));
+  const service=declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,pageScopes:scopes,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve:async()=>{throw new Error('Codex must not reserve terminal input');},write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},hooks:()=>false,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:changed=>[adapter=new CodexConversationAdapter({store,server:server as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,newId:()=>String(++id),log:()=>{},requestsChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)},changed)]}));
   service.open(key,frame=>frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   service.open(other,frame=>others.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   closes.push(()=>{service.stop();store.close();});

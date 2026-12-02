@@ -105,8 +105,8 @@ function runnerKey(session: { provider: Provider; codeMode?: boolean; execution?
 }
 
 export interface RuntimeDeps {
-  /** The operator's home; the Switchboard home is `<home>/.switchboard`. */
-  home: string;
+  /** The operator's home directory; the Switchboard home is `<userHome>/.switchboard`. */
+  userHome: string;
   /** The folder holding settings.json. */
   configDir: string;
   store: Store;
@@ -251,7 +251,7 @@ export class Runtime {
     this.holder = new HolderLink({ home: this.home, nodePath: () => this.config.settings.sessions.nodePath, log: (line, level) => deps.log(line, level), now: deps.now, sleep: deps.sleep, gone: () => this.holderGone(), ...deps.holder });
 
     const hooks = () => this.config.settings.sessions.installHooks;
-    const codex = deps.codex ?? { home: join(deps.home, '.codex'), env: {} };
+    const codex = deps.codex ?? { home: join(deps.userHome, '.codex'), env: {} };
     this.codexHome = codex.home;
     const claudePath = () => this.config.settings.sessions.claudePath;
     const nodePath = () => this.config.settings.sessions.nodePath;
@@ -343,7 +343,7 @@ export class Runtime {
   }
 
   get home(): string {
-    return switchboardHome(this.deps.home);
+    return switchboardHome(this.deps.userHome);
   }
 
   /** The report command prefix sessions run (architecture.md § Session reports). */

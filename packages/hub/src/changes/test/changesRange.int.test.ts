@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { COMMIT_GONE, MAX_COMMITS, PageChanges, parseRange, readChanges, readDiff, readFileView } from '../changes.js';
 import { nodeGit } from '../git.js';
 import type { ChangesView, WorktreeChanges } from '../changes.js';
-import type { WindowScope } from '../../access/windows.js';
+import type { PageScope } from '../../access/pageScopes.js';
 import { busyRepo, isolateGit, lines, makeRepo, removeRepos, twoCommits } from './gitFixture.js';
 
 beforeAll(() => isolateGit());
@@ -152,7 +152,7 @@ describe('readChanges with a range', gitTimeout, () => {
 });
 
 describe('PageChanges with a range', gitTimeout, () => {
-  const scope = (cwd: string): WindowScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen: 1, conversations: [], workItemId: 7, cwd, sessionId: 's1' });
+  const scope = (cwd: string): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen: 1, conversations: [], workItemId: 7, cwd, sessionId: 's1' });
 
   it('PageChanges_Uncommitted_AnswersTheListDiffsAndFilesAgainstHead', { timeout: 30_000 }, async () => {
     const repo = busyRepo();

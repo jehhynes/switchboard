@@ -37,10 +37,10 @@ import { openFileSync } from '../files/openFile.js';
 import { realInsideSync, realPathSync, under } from '../files/realPath.js';
 import { writeUpload } from './uploads.js';
 import { CATEGORIES, historyView } from '../read-model/history.js';
-import { chooseProvider } from '../new-session/newSession.js';
+import { providerChoiceError } from '../new-session/newSession.js';
 import type { PageActionExtra, PageFile, PageHeader, PageListGroup } from '../access/page.js';
-import { GONE_ITEM, NOT_IN_SESSION, outOfScope, PAGE_GONE } from '../access/windows.js';
-import type { ConversationRef, WindowScope, WindowScopes } from '../access/windows.js';
+import { GONE_ITEM, NOT_IN_SESSION, outOfScope, PAGE_GONE } from '../access/pageScopes.js';
+import type { ConversationRef, PageScope, PageScopes } from '../access/pageScopes.js';
 import { ClaudeConversationAdapter } from './claudeConversation.js';
 import { SessionTitles } from './sessionTitles.js';
 import type { ConversationAdapter, ConversationChanged, DeliveryOutcome, NativeRequest } from './conversationAdapter.js';
@@ -266,7 +266,7 @@ export interface ConversationEntry {
 }
 
 /** The scope a window is sent: its conversations as dropdown entries. */
-export type ScopeView = Omit<WindowScope, 'conversations'> & { conversations: ConversationEntry[] };
+export type ScopeView = Omit<PageScope, 'conversations'> & { conversations: ConversationEntry[] };
 
 /** Why a message waiting to be typed is no longer typed into its session. */
 export const NEWER_SESSION = 'A newer session of this work item started; the message was not sent.';
@@ -278,7 +278,7 @@ export interface ConversationServiceDeps {
   store: Store;
   /** The hub's running operations: each typed message runs under it from when it is stored until its outcome (architecture.md § Hub lifecycle). */
   activity: Activity;
-  windows: WindowScopes;
+  pageScopes: PageScopes;
   /** Claude's `projects` folder, under `CLAUDE_CONFIG_DIR` or `~/.claude`. */
   projectsDir: string;
   /** Codex's home, `CODEX_HOME` or `~/.codex`, whose `session_index.jsonl` names its threads; without it a Codex session has no CLI name. */
@@ -422,17 +422,17 @@ export class ConversationService {
   }
 
   /** Whether the key is a connected page's, and its scope, for `refusal`. */
-  #page(window: string): { known: boolean; scope: WindowScope | null } {
-    const known = this.deps.windows.isPage(window);
+  #page(window: string): { known: boolean; scope: PageScope | null } {
+    const known = this.deps.pageScopes.isPage(window);
 
-    return { known, scope: known ? this.deps.windows.scope(window) : null };
+    return { known, scope: known ? this.deps.pageScopes.scope(window) : null };
   }
 
   /** The 403 for a request outside the page's scope, saying which fact failed (`outOfScope`). */
   #outside(window: unknown): { status: 403; body: { error: string } } {
-    const known = typeof window === 'string' && this.deps.windows.isPage(window);
+    const known = typeof window === 'string' && this.deps.pageScopes.isPage(window);
 
-    return outOfScope(known, known ? this.deps.windows.scope(window as string) : null);
+    return outOfScope(known, known ? this.deps.pageScopes.scope(window as string) : null);
   }
 
   /**
@@ -548,10 +548,10 @@ export class ConversationService {
    */
   #titlesChanged(): void {
     if (this.#closed) return;
-    const pages = [...this.#streams.keys()].filter((key) => this.deps.windows.isPage(key));
+    const pages = [...this.#streams.keys()].filter((key) => this.deps.pageScopes.isPage(key));
 
     for (const key of pages) {
-      for (const ref of this.deps.windows.scope(key)?.conversations ?? []) {
+      for (const ref of this.deps.pageScopes.scope(key)?.conversations ?? []) {
         for (const session of this.deps.store.sessions.sessionsFor(ref.workItemId)) this.#titles.title(session);
       }
     }
@@ -579,7 +579,7 @@ export class ConversationService {
     let changed = false;
     const read = new Map<string, string>();
     for (const key of this.#streams.keys()) {
-      const id = this.deps.windows.scope(key)?.sessionId;
+      const id = this.deps.pageScopes.scope(key)?.sessionId;
       const session = id == null ? null : this.deps.store.sessions.session(id);
       if (session === null) continue;
       if (!read.has(session.id)) read.set(session.id, JSON.stringify(this.#adapter(session)?.context?.(session) ?? null));
@@ -613,8 +613,8 @@ export class ConversationService {
   }
 
   /** The refusal of a provider that is not registered, which names the registered ones. */
-  #chooseProvider(): string {
-    return chooseProvider(this.deps.providers().map((one) => one.label));
+  #providerChoiceError(): string {
+    return providerChoiceError(this.deps.providers().map((one) => one.label));
   }
 
   #adapter(session: Session): ConversationAdapter | undefined { return this.#adapters.find(adapter => adapter.supports(session)); }
@@ -645,7 +645,7 @@ export class ConversationService {
   #changed(sessionId: string, change: ConversationChange, also?: string, extra: { giveBack?: true } = {}): void {
     if (this.#closed) return;
     if (change.type === 'state') {
-      this.#stateChanged(this.deps.windows.showing(sessionId));
+      this.#stateChanged(this.deps.pageScopes.showing(sessionId));
       this.#unreadChanged(sessionId);
       // The list row shows the work item's state.
       this.deps.stateAdded?.();
@@ -658,7 +658,7 @@ export class ConversationService {
     }
 
     const item = change.type === 'message' ? itemView({ type: 'message', ...change.message }) : itemView({ type: 'reply', ...change.reply });
-    const keys = new Set(this.deps.windows.showing(sessionId));
+    const keys = new Set(this.deps.pageScopes.showing(sessionId));
 
     if (change.type === 'message' && change.message.delivery !== 'not-sent' && !change.message.withdrawn && change.message.workItemId !== null) {
       this.deps.messageAdded?.(change.message.workItemId, change.message.text);
@@ -837,7 +837,7 @@ export class ConversationService {
       this.#listChanged();
     }
 
-    const keys = this.deps.windows.showing(sessionId).filter((key) => this.#streams.has(key));
+    const keys = this.deps.pageScopes.showing(sessionId).filter((key) => this.#streams.has(key));
 
     if (keys.length === 0) {
       return;
@@ -1006,7 +1006,7 @@ export class ConversationService {
     const session = this.deps.store.sessions.session(sessionId);
 
     if (session !== null && this.deps.store.sessions.sessionsFor(session.workItemId).at(-1)?.id === sessionId) {
-      for (const key of this.deps.windows.listing(session.workItemId)) {
+      for (const key of this.deps.pageScopes.listing(session.workItemId)) {
         const shown = `${key} ${session.workItemId}`;
 
         if (this.#streams.has(key) && this.#unreadShown.get(shown) !== count) {
@@ -1053,7 +1053,7 @@ export class ConversationService {
   }
 
   /** The scope as the window is sent it, with its conversations as dropdown entries. */
-  scopeView(scope: WindowScope | null): ScopeView | null {
+  scopeView(scope: PageScope | null): ScopeView | null {
     return scope === null ? null : { ...scope, conversations: this.entries(scope.conversations) };
   }
 
@@ -1081,7 +1081,7 @@ export class ConversationService {
 
   /** Sends each page its list when it or its header changed. */
   #listChanged(): void {
-    const pages = [...this.#streams.keys()].filter((key) => this.deps.windows.isPage(key));
+    const pages = [...this.#streams.keys()].filter((key) => this.deps.pageScopes.isPage(key));
 
     if (pages.length === 0) {
       return;
@@ -1107,7 +1107,7 @@ export class ConversationService {
    * a key that is not a page's or another work item.
    */
   pageTabs(window: string, { workItemId: id, tab, close: closing, reopen, openOn, opId }: TabsChange): ReplyTo<typeof PAGE_TABS> {
-    if (!this.deps.windows.isPage(window) || this.deps.windows.scope(window)?.workItemId !== id) {
+    if (!this.deps.pageScopes.isPage(window) || this.deps.pageScopes.scope(window)?.workItemId !== id) {
       return this.#outside(window);
     }
 
@@ -1126,7 +1126,7 @@ export class ConversationService {
     for (const key of this.pages()) {
       // The sender too, with its request's opId, so it knows which `tabs` first carries its change: the stream's order makes the last `tabs`
       // the hub's latest, whichever device's request came first.
-      if (this.deps.windows.scope(key)?.workItemId === id) {
+      if (this.deps.pageScopes.scope(key)?.workItemId === id) {
         this.#send(key, TABS, { workItemId: id, tabs, ...(key === window && opId !== undefined ? { opId } : {}) });
       }
     }
@@ -1147,13 +1147,13 @@ export class ConversationService {
    * refusal, such as a control the row no longer offers.
    */
   rowAction(window: string, { scopeGen, opId, workItemId, ...control }: RowAction): ReplyTo<typeof ROW_ACTION> {
-    const scope = this.deps.windows.isPage(window) ? this.deps.windows.scope(window) : null;
+    const scope = this.deps.pageScopes.isPage(window) ? this.deps.pageScopes.scope(window) : null;
 
     if (scope === null || scope.workItemId !== workItemId) {
       return this.#outside(window);
     }
 
-    const refused = refusal({ known: this.deps.windows.isPage(window), scope }, scopeGen, null);
+    const refused = refusal({ known: this.deps.pageScopes.isPage(window), scope }, scopeGen, null);
 
     if (refused !== null) {
       return refused;
@@ -1178,7 +1178,7 @@ export class ConversationService {
    * runs. 403 for a key that is not a page's, 409 with why not. A repeated `opId` answers the first result.
    */
   poolAction(window: string, { opId, ticketId, ...control }: PoolAction): ReplyTo<typeof POOL_ACTION> {
-    if (!this.deps.windows.isPage(window)) {
+    if (!this.deps.pageScopes.isPage(window)) {
       return this.#outside(window);
     }
 
@@ -1201,7 +1201,7 @@ export class ConversationService {
    * answers the first result.
    */
   rowMove(window: string, { opId, workItemId, after }: RowMove): ReplyTo<typeof ROW_MOVE> {
-    if (!this.deps.windows.isPage(window)) {
+    if (!this.deps.pageScopes.isPage(window)) {
       return this.#outside(window);
     }
 
@@ -1223,13 +1223,13 @@ export class ConversationService {
    * refused as `row-action` is. A repeated `opId` answers the first result.
    */
   async rowCommand(window: string, { scopeGen, opId, workItemId, label }: RowCommand): Promise<ReplyTo<typeof ROW_COMMAND>> {
-    const scope = this.deps.windows.isPage(window) ? this.deps.windows.scope(window) : null;
+    const scope = this.deps.pageScopes.isPage(window) ? this.deps.pageScopes.scope(window) : null;
 
     if (scope === null || scope.workItemId !== workItemId) {
       return this.#outside(window);
     }
 
-    const refused = refusal({ known: this.deps.windows.isPage(window), scope }, scopeGen, null);
+    const refused = refusal({ known: this.deps.pageScopes.isPage(window), scope }, scopeGen, null);
 
     if (refused !== null) {
       return refused;
@@ -1268,7 +1268,7 @@ export class ConversationService {
    * URL the row no longer holds. A repeated `opId` answers the first result.
    */
   rowOpen(window: string, open: RowOpen): ReplyTo<typeof ROW_OPEN> {
-    if (!this.deps.windows.isPage(window)) {
+    if (!this.deps.pageScopes.isPage(window)) {
       return this.#outside(window);
     }
 
@@ -1513,13 +1513,13 @@ export class ConversationService {
 
   /** `row-paste` (`ROW_PASTE`): the drafted text Copy offers on the page's selected work item, as `{text}`; it only reads. */
   async rowPaste(window: string, { scopeGen, workItemId, label }: RowPaste): Promise<ReplyTo<typeof ROW_PASTE>> {
-    const scope = this.deps.windows.isPage(window) ? this.deps.windows.scope(window) : null;
+    const scope = this.deps.pageScopes.isPage(window) ? this.deps.pageScopes.scope(window) : null;
 
     if (scope === null || scope.workItemId !== workItemId) {
       return this.#outside(window);
     }
 
-    const refused = refusal({ known: this.deps.windows.isPage(window), scope }, scopeGen, null);
+    const refused = refusal({ known: this.deps.pageScopes.isPage(window), scope }, scopeGen, null);
 
     if (refused !== null) {
       return refused;
@@ -1534,8 +1534,8 @@ export class ConversationService {
     }
 
     // The page can select another work item or close while the draft is read.
-    const now = this.deps.windows.isPage(window) ? this.deps.windows.scope(window) : null;
-    const moved = refusal({ known: this.deps.windows.isPage(window), scope: now }, scopeGen, null);
+    const now = this.deps.pageScopes.isPage(window) ? this.deps.pageScopes.scope(window) : null;
+    const moved = refusal({ known: this.deps.pageScopes.isPage(window), scope: now }, scopeGen, null);
 
     if (moved !== null) {
       return moved;
@@ -1553,7 +1553,7 @@ export class ConversationService {
    * needs-you alerts (architecture.md § Web page); 403 for a key that is not a page's.
    */
   pageFocus(window: string, { focused, notify }: Focus): ReplyTo<typeof PAGE_FOCUS> {
-    if (!this.deps.windows.isPage(window)) {
+    if (!this.deps.pageScopes.isPage(window)) {
       return this.#outside(window);
     }
 
@@ -1566,7 +1566,7 @@ export class ConversationService {
    * inside its artifact folder; null outside it or with no selection.
    */
   artifactFile(key: string, name: string): ArtifactServed | null {
-    const scope = this.deps.windows.scope(key);
+    const scope = this.deps.pageScopes.scope(key);
     const external = EXTERNAL_NAME.exec(name);
 
     if (external !== null) {
@@ -1582,7 +1582,7 @@ export class ConversationService {
    * a key that is no page's.
    */
   pageArtifactAt(key: string, real: string): string | null {
-    const scope = this.deps.windows.isPage(key) ? this.deps.windows.scope(key) : null;
+    const scope = this.deps.pageScopes.isPage(key) ? this.deps.pageScopes.scope(key) : null;
 
     if (scope?.workItemId == null) {
       return null;
@@ -1681,7 +1681,7 @@ export class ConversationService {
 
   /** The `@` picker's files under the selected conversation's folder (architecture.md § Web page); null with no selection. */
   async files(key: string, query: string): Promise<PageFile[] | null> {
-    const scope = this.deps.windows.scope(key);
+    const scope = this.deps.pageScopes.scope(key);
 
     return scope?.cwd == null ? null : findFiles(scope.cwd, query);
   }
@@ -1691,8 +1691,8 @@ export class ConversationService {
    * selected conversation's current session can take a message, at the `scopeGen` the page showed. `{path, image}`, or why not.
    */
   pageUpload(key: string, scopeGen: number, name: string, bytes: Uint8Array): { status: number; body: unknown } {
-    const scope = this.deps.windows.isPage(key) ? this.deps.windows.scope(key) : null;
-    const refused = refusal({ known: this.deps.windows.isPage(key), scope }, scopeGen, null);
+    const scope = this.deps.pageScopes.isPage(key) ? this.deps.pageScopes.scope(key) : null;
+    const refused = refusal({ known: this.deps.pageScopes.isPage(key), scope }, scopeGen, null);
 
     if (refused !== null) {
       return refused;
@@ -1726,7 +1726,7 @@ export class ConversationService {
   /** Sends each window its dropdown when an entry changed while its selection did not: a conversation added or done, a title, state or count. */
   conversationsChanged(): void {
     for (const key of this.#streams.keys()) {
-      const scope = this.deps.windows.scope(key);
+      const scope = this.deps.pageScopes.scope(key);
 
       if (scope === null) {
         continue;
@@ -1749,14 +1749,14 @@ export class ConversationService {
    * operator, each with its needs-you message, and whether the page plays the needs-you sound. A key that is not a page's gets nothing.
    */
   pageNeeds(key: string, items: Array<{ workItemId: number; message: string }>, sound: boolean): void {
-    if (this.deps.windows.isPage(key)) {
+    if (this.deps.pageScopes.isPage(key)) {
       this.#send(key, NEEDS, { items, sound });
     }
   }
 
   /** The keys of the pages with an open stream. */
   pages(): string[] {
-    return [...this.#streams.keys()].filter((key) => this.deps.windows.isPage(key));
+    return [...this.#streams.keys()].filter((key) => this.deps.pageScopes.isPage(key));
   }
 
   /** Sends an event to a window's conversation streams, such as `settings`. */
@@ -1779,7 +1779,7 @@ export class ConversationService {
 
   /** Opens a window's conversation stream with its `hello`; null for a key no connected window holds. */
   open(key: string, write: (frame: string) => void): { close(): void } | null {
-    if (!this.deps.windows.has(key)) {
+    if (!this.deps.pageScopes.has(key)) {
       return null;
     }
 
@@ -1791,7 +1791,7 @@ export class ConversationService {
     this.#streams.set(key, streams);
     send(HELLO, hello);
 
-    const showing = this.deps.windows.scope(key)?.sessionId ?? null;
+    const showing = this.deps.pageScopes.scope(key)?.sessionId ?? null;
     const left = showing === null ? undefined : this.#leftOpen.get(showing);
     const owed = showing === null ? undefined : this.#toGiveBack.get(showing);
 
@@ -1836,9 +1836,9 @@ export class ConversationService {
 
   /** The window's scope, its work item's sessions, and its current session's newest items. */
   hello(key: string): Hello {
-    const scope = this.deps.windows.scope(key);
+    const scope = this.deps.pageScopes.scope(key);
     // A page learns its key, which its commands name, and its list from its own stream (architecture.md § Web page).
-    const pageHello = this.deps.windows.isPage(key) ? this.#pageHello(key) : {};
+    const pageHello = this.deps.pageScopes.isPage(key) ? this.#pageHello(key) : {};
 
     if (scope === null) {
       this.#stateShown.delete(key);
@@ -1879,12 +1879,12 @@ export class ConversationService {
       unread,
       artifactsDir: folder?.dir ?? null,
       // The artifact folder's files, then the work item's external artifacts.
-      artifacts: [...(folder?.list() ?? []), ...(this.deps.windows.isPage(key) && scope.workItemId !== null ? (this.#external.get(scope.workItemId)?.list() ?? []) : [])].sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path)),
+      artifacts: [...(folder?.list() ?? []), ...(this.deps.pageScopes.isPage(key) && scope.workItemId !== null ? (this.#external.get(scope.workItemId)?.list() ?? []) : [])].sort((a, b) => b.updatedAt - a.updatedAt || a.path.localeCompare(b.path)),
       questions: scope.sessionId === null ? null : this.#questionsHello(key, scope.sessionId),
       ...this.#settingsHello(),
       ...pageHello,
       // A page's tabs for its work item, kept for every device (architecture.md § Web page).
-      ...(this.deps.windows.isPage(key) && scope.workItemId !== null ? { tabs: this.deps.store.pageState.pageTabs(scope.workItemId), openOn: openOnPref(this.deps.store.pageState.pagePref('openOn')) } : {}),
+      ...(this.deps.pageScopes.isPage(key) && scope.workItemId !== null ? { tabs: this.deps.store.pageState.pageTabs(scope.workItemId), openOn: openOnPref(this.deps.store.pageState.pagePref('openOn')) } : {}),
     };
   }
 
@@ -1895,7 +1895,7 @@ export class ConversationService {
    * does not know.
    */
   pageHistory(window: string, { ticketId }: { ticketId: number }): ReplyTo<typeof TICKET_HISTORY> {
-    if (!this.deps.windows.isPage(window)) {
+    if (!this.deps.pageScopes.isPage(window)) {
       return this.#outside(window);
     }
 
@@ -1914,7 +1914,7 @@ export class ConversationService {
       return { status: 400, body: { error: 'Expected {window}.' } };
     }
 
-    if (!this.deps.windows.isPage(body['window'])) {
+    if (!this.deps.pageScopes.isPage(body['window'])) {
       return this.#outside(body['window']);
     }
 
@@ -1942,7 +1942,7 @@ export class ConversationService {
    * The artifact folder of a window's work item (architecture.md § Artifacts), in the folder of its current session, or of its worktree before
    * the first: watched while a window that shows the work item has a stream, `key` included, which may be opening.
    */
-  #artifactFolder(scope: WindowScope, key?: string): ArtifactFolder | null {
+  #artifactFolder(scope: PageScope, key?: string): ArtifactFolder | null {
     this.#followArtifacts(key);
 
     return scope.workItemId === null ? null : (this.#artifacts.get(scope.workItemId) ?? null);
@@ -1954,13 +1954,13 @@ export class ConversationService {
     const paged = new Set<number>();
 
     for (const key of new Set([...this.#streams.keys(), ...(opening === undefined ? [] : [opening])])) {
-      const scope = this.deps.windows.scope(key);
+      const scope = this.deps.pageScopes.scope(key);
 
       if (scope?.cwd != null && scope.workItemId !== null) {
         wanted.set(scope.workItemId, artifactsDir(scope.cwd, scope.workItemId));
       }
 
-      if (scope?.workItemId != null && this.deps.windows.isPage(key)) {
+      if (scope?.workItemId != null && this.deps.pageScopes.isPage(key)) {
         paged.add(scope.workItemId);
       }
     }
@@ -2012,7 +2012,7 @@ export class ConversationService {
   /** Sends an external artifact's change to the pages that show its work item. */
   #externalChanged(workItemId: number, change: { artifact: Artifact } | { path: string; removed: true }): void {
     for (const key of this.#streams.keys()) {
-      if (this.deps.windows.isPage(key) && this.deps.windows.scope(key)?.workItemId === workItemId) {
+      if (this.deps.pageScopes.isPage(key) && this.deps.pageScopes.scope(key)?.workItemId === workItemId) {
         this.#send(key, ARTIFACT, artifactChange(change));
       }
     }
@@ -2025,7 +2025,7 @@ export class ConversationService {
     }
 
     for (const key of this.#streams.keys()) {
-      const scope = this.deps.windows.scope(key);
+      const scope = this.deps.pageScopes.scope(key);
 
       if (scope?.workItemId === workItemId && scope.cwd !== null && artifactsDir(scope.cwd, workItemId) === dir) {
         this.#send(key, ARTIFACT, artifactChange(change));
@@ -2037,7 +2037,7 @@ export class ConversationService {
    * The state of a window's scope (architecture.md § States): its current session's latest, else its work item's latest from another session or
    * the migration, never unread; else null.
    */
-  state(scope: WindowScope): StateView | null {
+  state(scope: PageScope): StateView | null {
     const own = scope.sessionId === null ? null : this.deps.store.conversations.latestState(scope.sessionId);
     const latest = own ?? (scope.workItemId === null ? null : this.deps.store.conversations.workItemState(scope.workItemId));
 
@@ -2052,7 +2052,7 @@ export class ConversationService {
   /** Sends each of the windows its state again when it changed: a new or updated state, a mark seen, or its session's turn or end. */
   #stateChanged(keys: Iterable<string>): void {
     for (const key of keys) {
-      const scope = this.deps.windows.scope(key);
+      const scope = this.deps.pageScopes.scope(key);
 
       if (scope === null || !this.#streams.has(key)) {
         continue;
@@ -2081,7 +2081,7 @@ export class ConversationService {
   /** Tells each window whose work item or current session changed, which then starts from empty with a fresh `hello`. */
   scopesChanged(keys: string[]): void {
     for (const key of keys) {
-      this.#send(key, SCOPE, { scope: this.scopeView(this.deps.windows.scope(key)) });
+      this.#send(key, SCOPE, { scope: this.scopeView(this.deps.pageScopes.scope(key)) });
       this.#send(key, HELLO, this.hello(key));
     }
 
@@ -2106,7 +2106,7 @@ export class ConversationService {
   }
 
   /** The session a window shows, as it is sent: an earlier session the page chose is read-only, with no request to answer. */
-  #shownView(scope: WindowScope, session: Session): SessionView {
+  #shownView(scope: PageScope, session: Session): SessionView {
     const view = this.#view(session, true, this.deps.hooks());
 
     if (scope.earlier !== true) {
@@ -2119,7 +2119,7 @@ export class ConversationService {
   /** Sends each window its current session when its view differs from the one it was last sent. */
   #sendSessions(): void {
     for (const key of this.#streams.keys()) {
-      const scope = this.deps.windows.scope(key);
+      const scope = this.deps.pageScopes.scope(key);
       const session = scope?.sessionId == null ? null : this.deps.store.sessions.session(scope.sessionId);
 
       if (session === null) {
@@ -2156,13 +2156,13 @@ export class ConversationService {
       return { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.' } };
     }
 
-    const scope = this.deps.windows.scope(window);
+    const scope = this.deps.pageScopes.scope(window);
 
     if (scope === null) {
       return this.#outside(window);
     }
 
-    const refused = refusal({ known: this.deps.windows.isPage(window), scope }, scopeGen, sessionId);
+    const refused = refusal({ known: this.deps.pageScopes.isPage(window), scope }, scopeGen, sessionId);
 
     if (refused !== null) {
       return refused;
@@ -2409,7 +2409,7 @@ export class ConversationService {
       const gone = { ...message, delivery: 'not-sent' as const, error: outcome.error, provisional: false };
 
       // A window that closed while the message was settled gets it when a window shows the session again.
-      if (giveBack && this.deps.windows.showing(message.sessionId).every((key) => !this.#streams.has(key))) {
+      if (giveBack && this.deps.pageScopes.showing(message.sessionId).every((key) => !this.#streams.has(key))) {
         this.#toGiveBack.set(message.sessionId, [...(this.#toGiveBack.get(message.sessionId) ?? []), gone]);
       }
 
@@ -2482,7 +2482,7 @@ export class ConversationService {
     }
 
     if (marked.states.length > 0) {
-      this.#stateChanged(this.deps.windows.showing(sessionId));
+      this.#stateChanged(this.deps.pageScopes.showing(sessionId));
     }
 
     this.#unreadChanged(sessionId);
@@ -2496,13 +2496,13 @@ export class ConversationService {
    * unknown key or work item, or a session that is not the work item's. Not refused for a stale `scopeGen`, since it names its whole target.
    */
   select(window: string, { workItemId, sessionId }: Select): ReplyTo<typeof SELECT> {
-    if (!this.deps.windows.select(window, workItemId, sessionId ?? null)) {
-      return { status: 403, body: { error: this.deps.windows.isPage(window) ? GONE_ITEM : PAGE_GONE } };
+    if (!this.deps.pageScopes.select(window, workItemId, sessionId ?? null)) {
+      return { status: 403, body: { error: this.deps.pageScopes.isPage(window) ? GONE_ITEM : PAGE_GONE } };
     }
 
     this.scopesChanged([window]);
 
-    return { status: 200, body: { scopeGen: this.deps.windows.scope(window)?.scopeGen ?? null } };
+    return { status: 200, body: { scopeGen: this.deps.pageScopes.scope(window)?.scopeGen ?? null } };
   }
 
   /**
@@ -2518,9 +2518,9 @@ export class ConversationService {
     if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof opId !== 'string' || opId === '' || opId.length > 200 || typeof text !== 'string' || text.length > MAX_MESSAGE_CHARS) {
       return { status: 400, body: { error: 'Expected {window, scopeGen, opId, text, provider?}.' } };
     }
-    if (provider !== undefined && (typeof provider !== 'string' || !this.#registered(provider))) return { status: 400, body: { error: this.#chooseProvider() } };
+    if (provider !== undefined && (typeof provider !== 'string' || !this.#registered(provider))) return { status: 400, body: { error: this.#providerChoiceError() } };
 
-    const scope = this.deps.windows.isPage(window) ? this.deps.windows.scope(window) : null;
+    const scope = this.deps.pageScopes.isPage(window) ? this.deps.pageScopes.scope(window) : null;
     // Kept by opId alone, since a page that reconnects retries under a new key and scope generation; answered only to a page that shows the
     // same work item.
     const earlier = this.#itemSessions.get(opId);
@@ -2529,7 +2529,7 @@ export class ConversationService {
       return { status: 200, body: earlier };
     }
 
-    const refused = refusal({ known: this.deps.windows.isPage(window), scope: scope?.workItemId == null ? null : scope }, scopeGen, null);
+    const refused = refusal({ known: this.deps.pageScopes.isPage(window), scope: scope?.workItemId == null ? null : scope }, scopeGen, null);
 
     if (refused !== null) {
       return refused;
@@ -2555,7 +2555,7 @@ export class ConversationService {
     }
 
     // The page shows the new session, its current one, even when it showed an earlier one when New conversation… was chosen.
-    this.deps.windows.select(window, workItemId);
+    this.deps.pageScopes.select(window, workItemId);
     this.scopesChanged([window]);
     this.conversationsChanged();
 
@@ -2569,8 +2569,8 @@ export class ConversationService {
    * and with 409 when the window's work item changed since `scopeGen`.
    */
   history(window: string, { scopeGen, sessionId, before, limit }: ConversationHistoryRequest): ReplyTo<typeof CONVERSATION_HISTORY> {
-    const scope = this.deps.windows.scope(window);
-    const refused = refusal({ known: this.deps.windows.isPage(window), scope }, scopeGen, sessionId, true);
+    const scope = this.deps.pageScopes.scope(window);
+    const refused = refusal({ known: this.deps.pageScopes.isPage(window), scope }, scopeGen, sessionId, true);
 
     if (refused !== null) {
       return refused;
@@ -2670,7 +2670,7 @@ function controlExtra({ until, comment, text, choice }: RowControl): PageActionE
  * Why a command is refused: a session outside the window's scope, a scope generation that is no longer the window's, or, unless it only `reads`,
  * a command for an earlier session the page shows.
  */
-export function refusal(page: { known: boolean; scope: WindowScope | null }, scopeGen: number, sessionId: string | null, reads = false): { status: 403 | 409; body: { error: string } } | null {
+export function refusal(page: { known: boolean; scope: PageScope | null }, scopeGen: number, sessionId: string | null, reads = false): { status: 403 | 409; body: { error: string } } | null {
   const { scope } = page;
 
   if (!page.known || scope === null || (sessionId !== null && scope.sessionId !== sessionId)) {

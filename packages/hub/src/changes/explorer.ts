@@ -5,7 +5,7 @@ import type { PageStateQueries, Settings, WorkQueries } from '@switchboard/core'
 import { ignoredByGit } from './changes.js';
 import { nodeGit } from './git.js';
 import type { Git } from './git.js';
-import type { WindowScope } from '../access/windows.js';
+import type { PageScope } from '../access/pageScopes.js';
 
 /**
  * Which folders git ignores the Changes tree's Explore shows (operator decision 2026-11-27; architecture.md § Web page, Changes): `.wip`, which
@@ -58,7 +58,7 @@ export interface ExplorerDeps {
 }
 
 /** The folders git ignores that Explore shows in the selected conversation's folder: the defaults, the work item's artifact folder, its source's and the learned ones. */
-export async function explorerFolders(deps: ExplorerDeps, scope: WindowScope): Promise<string[]> {
+export async function explorerFolders(deps: ExplorerDeps, scope: PageScope): Promise<string[]> {
   if (scope.cwd == null) {
     return [...DEFAULT_EXPLORER_FOLDERS];
   }

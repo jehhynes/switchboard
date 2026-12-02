@@ -10,7 +10,7 @@ import { nodeGit } from '../git.js';
 import type { Git } from '../git.js';
 import { MAX_LINKS, PageStack } from '../stack.js';
 import type { PageStackDeps, StackView } from '../stack.js';
-import type { WindowScope } from '../../access/windows.js';
+import type { PageScope } from '../../access/pageScopes.js';
 import { isolateGit, makeRepo } from './gitFixture.js';
 import { STACK } from '@switchboard/protocol/changeRoutes';
 import { declared } from '../../routes/test/declared.js';
@@ -51,7 +51,7 @@ function stackRepo() {
   return { root: repo.root, git, at, commit, sha, together };
 }
 
-const scope = (cwd: string, patch: Partial<WindowScope> = {}): WindowScope => ({ kind: 'page', key: 'p', folder: cwd, title: '', scopeGen: 1, conversations: [], workItemId: 7, cwd, sessionId: null, ...patch });
+const scope = (cwd: string, patch: Partial<PageScope> = {}): PageScope => ({ kind: 'page', key: 'p', folder: cwd, title: '', scopeGen: 1, conversations: [], workItemId: 7, cwd, sessionId: null, ...patch });
 
 /** A page's stack reads; `gh` registers the GitHub code host reading through it. */
 function page(cwd: string, { gh, ...patch }: Partial<PageStackDeps> & { gh?: (repo: string) => Gh } = {}) {
@@ -60,7 +60,7 @@ function page(cwd: string, { gh, ...patch }: Partial<PageStackDeps> & { gh?: (re
 
   return {
     stack: new PageStack({ isPage: (key) => key === 'p', scope: () => current, codeHosts, ...patch }),
-    move: (next: Partial<WindowScope>) => (current = { ...current, ...next }),
+    move: (next: Partial<PageScope>) => (current = { ...current, ...next }),
   };
 }
 

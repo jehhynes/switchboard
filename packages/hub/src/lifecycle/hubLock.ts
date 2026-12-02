@@ -16,7 +16,7 @@ function listenOn(address: string): Promise<Server | null> {
 }
 
 /** Hold the hub lock for a home, or null when another live process holds it. */
-export async function holdLock(home: string): Promise<Server | null> {
+export async function holdHubLock(home: string): Promise<Server | null> {
   const address = lockAddress(home);
   const held = await listenOn(address);
 
@@ -34,6 +34,6 @@ export async function holdLock(home: string): Promise<Server | null> {
   return listenOn(address);
 }
 
-export function releaseLock(lock: Server): Promise<void> {
+export function releaseHubLock(lock: Server): Promise<void> {
   return new Promise((done) => lock.close(() => done()));
 }

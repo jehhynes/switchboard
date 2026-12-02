@@ -6,8 +6,8 @@ import { BASE_REFS, etagOf } from './changes.js';
 import type { RouteReply } from '../routes/server.js';
 import { nodeGit } from './git.js';
 import type { Git } from './git.js';
-import { outOfScope } from '../access/windows.js';
-import type { WindowScope } from '../access/windows.js';
+import { outOfScope } from '../access/pageScopes.js';
+import type { PageScope } from '../access/pageScopes.js';
 
 /**
  * The Changes tab's stacked bases (PRD R128, architecture.md § Web page, Changes): the branches the current branch was stacked on, found only
@@ -82,7 +82,7 @@ const SHA = /^[0-9a-f]{40,64}$/;
 
 export interface PageStackDeps {
   isPage(key: string): boolean;
-  scope(key: string): WindowScope | null;
+  scope(key: string): PageScope | null;
   git?: Git;
   /** The registered code hosts; a branch's pull request is read from the first that recognises its link or a remote. */
   codeHosts?: readonly CodeHost[];
@@ -525,7 +525,7 @@ export class PageStack {
     return { status: 200, body, etag: etagOf(body) };
   }
 
-  async #read(scope: WindowScope, refresh: boolean): Promise<Answer | { error: string }> {
+  async #read(scope: PageScope, refresh: boolean): Promise<Answer | { error: string }> {
     const root = scope.cwd!;
     const key = await stateKey(root, this.#git);
     const flightKey = `${root}\n${scope.workItemId ?? ''}\n${refresh ? 'refresh' : ''}\n${key ?? Math.random()}`;
@@ -541,7 +541,7 @@ export class PageStack {
     return flight;
   }
 
-  async #fly(scope: WindowScope, key: string | null, refresh: boolean): Promise<Answer | { error: string }> {
+  async #fly(scope: PageScope, key: string | null, refresh: boolean): Promise<Answer | { error: string }> {
     const root = scope.cwd!;
 
     for (let attempt = 0; ; attempt++) {

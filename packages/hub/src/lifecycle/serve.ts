@@ -11,7 +11,7 @@ import { listenBrowser } from '../routes/browser.js';
 import type { BrowserServer } from '../routes/browser.js';
 import type { SnoozeByUrl, UnsnoozeByUrl } from '../routes/browserSnooze.js';
 import { findHub, readHubRecord } from './discover.js';
-import { holdLock, releaseLock } from './lock.js';
+import { holdHubLock, releaseHubLock } from './hubLock.js';
 import { clearHandover, HubRestart, installedBuild, pendingHandover, RESTART_CHECK_MS, TAKEOVER_WAIT_MS, writeHandover } from './restart.js';
 import type { Successor } from './restart.js';
 import { listenHub } from '../routes/server.js';
@@ -160,11 +160,11 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
     return { existing: waited };
   }
 
-  let lock = await holdLock(home);
+  let lock = await holdHubLock(home);
 
   // A start that checked before the old hub named its successor can still take the lock that hub releases; it gives the lock back to the successor.
   if (lock !== null && options.takeover === undefined && pendingHandover(home) !== null) {
-    await releaseLock(lock);
+    await releaseHubLock(lock);
 
     const successor = await awaitSuccessor();
 
@@ -172,7 +172,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
       return { existing: successor };
     }
 
-    lock = await holdLock(home);
+    lock = await holdHubLock(home);
   }
 
   // A successor waits for the hub it takes over from to let go of the lock, unless another hub took it meanwhile.
@@ -188,7 +188,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
     }
 
     await new Promise((done) => setTimeout(done, 50));
-    lock = await holdLock(home);
+    lock = await holdHubLock(home);
   }
 
   if (lock === null) {
@@ -365,7 +365,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
       await new Promise((done) => setImmediate(done));
       await app?.close();
       unclaim();
-      await releaseLock(hubLock);
+      await releaseHubLock(hubLock);
     })();
 
     return stopping;

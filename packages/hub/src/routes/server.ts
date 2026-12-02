@@ -16,7 +16,7 @@ import type { PageAccess, PageOrigin, RemoteAccess } from '../access/page.js';
 import { MAX_UPLOAD_BYTES } from '../conversation/uploads.js';
 import { LOCAL_FILES_PAIRED_ONLY, rawMime } from '../files/localFiles.js';
 import type { LocalOpened } from '../files/localFiles.js';
-import { OTHER_SIGN_IN, PAGE_GONE } from '../access/windows.js';
+import { OTHER_SIGN_IN, PAGE_GONE } from '../access/pageScopes.js';
 import { openFileSync } from '../files/openFile.js';
 import type { OpenedFd } from '../files/openFile.js';
 import { HUB_LOG_LINES, HUB_LOG_MAX_LINES } from '../log/hubLog.js';

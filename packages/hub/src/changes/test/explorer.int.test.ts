@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS } from '@switchboard/core';
 import type { Settings } from '@switchboard/core';
 import { DEFAULT_EXPLORER_FOLDERS, explorerFolders, hiddenPath, insideFolders, learnExplorerFolder, shownIgnored } from '../explorer.js';
 import type { ExplorerDeps } from '../explorer.js';
-import type { WindowScope } from '../../access/windows.js';
+import type { PageScope } from '../../access/pageScopes.js';
 import { isolateGit, makeRepo } from './gitFixture.js';
 
 beforeAll(() => isolateGit());
@@ -39,7 +39,7 @@ function deps(source = 'github', folders: string[] = []): ExplorerDeps & { learn
   };
 }
 
-const scopeOf = (cwd: string | null, workItemId: number | null = 7): WindowScope => ({ kind: 'page', key: 'p', folder: cwd ?? '', title: '', scopeGen: 1, conversations: [], workItemId, cwd, sessionId: null });
+const scopeOf = (cwd: string | null, workItemId: number | null = 7): PageScope => ({ kind: 'page', key: 'p', folder: cwd ?? '', title: '', scopeGen: 1, conversations: [], workItemId, cwd, sessionId: null });
 
 describe('explorer folder rules', () => {
   it('hides .git and node_modules at any depth, in any case', () => {

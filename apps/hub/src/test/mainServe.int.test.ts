@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { switchboardHome } from '@switchboard/core';
-import { holdLock, releaseLock } from '@switchboard/hub';
+import { holdHubLock, releaseHubLock } from '@switchboard/hub';
 import { describe, expect, it } from 'vitest';
 import { home, useTestHome, start, record, recorded, status, until, stopAndWait } from './hubProcess.js';
 
@@ -86,7 +86,7 @@ describe('hub entry point', () => {
   it('exits 1 when another process holds the lock and no hub answers', async () => {
     mkdirSync(switchboardHome(home), { recursive: true });
 
-    const lock = await holdLock(home);
+    const lock = await holdHubLock(home);
 
     try {
       // A short wait for a hub to answer, in place of the 5 seconds a start waits.
@@ -96,7 +96,7 @@ describe('hub entry point', () => {
       expect(refused.stderr).toMatch(stamped('warn', "hub: did not start: another process holds the hub's lock but does not answer. It usually clears when that process exits; if it repeats, the lines above say which hub holds it."));
       expect(record()).toBeNull();
     } finally {
-      await releaseLock(lock!);
+      await releaseHubLock(lock!);
     }
   });
 

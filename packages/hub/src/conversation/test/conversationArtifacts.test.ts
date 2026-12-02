@@ -14,8 +14,8 @@ import type { ConversationAdapter, ConversationChanged } from '../conversationAd
 import type { InputOutcome } from '@switchboard/conversation';
 import { dockView, windowOf } from '../../read-model/dock.js';
 import { canonicalFolder } from '../../new-session/folders.js';
-import { WindowScopes } from '../../access/windows.js';
-import type { WindowScope } from '../../access/windows.js';
+import { PageScopes } from '../../access/pageScopes.js';
+import type { PageScope } from '../../access/pageScopes.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { pageList } from '../../access/page.js';
 import { questionIndex } from '../questions.js';
@@ -38,7 +38,7 @@ describe('ConversationService artifacts', () => {
     const view = { done, current, other, file: windowOf(current, WINDOWS)!.file!, otherFile: windowOf(other, WINDOWS)!.file!, view: snapshot([done, current, other]) };
     const store = Store.open(':memory:');
     let keys = 0;
-    const scopes = new WindowScopes({ store, windows: WINDOWS, newKey: () => `k${++keys}` });
+    const scopes = new PageScopes({ store, windows: WINDOWS, newKey: () => `k${++keys}` });
     const held = new FakeHeld();
     const logged: string[] = [];
     const tagged: Array<[string, string]> = [];
@@ -50,7 +50,7 @@ describe('ConversationService artifacts', () => {
         return [];
       },
       store,
-      windows: scopes,
+      pageScopes: scopes,
       projectsDir: join(dir, 'projects'),
       claudeConfig: join(dir, '.claude.json'),
       screen: async (one) => held.screen(one),
@@ -296,14 +296,14 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const store = Store.open(':memory:');
     const view = world();
     let keys = 0;
-    const scopes = new WindowScopes({ store, windows: WINDOWS, newKey: () => `k${++keys}` });
+    const scopes = new PageScopes({ store, windows: WINDOWS, newKey: () => `k${++keys}` });
     const held = new FakeHeld();
     const focus: Array<[string, boolean]> = [];
     let id = 0;
     const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
-      windows: scopes,
+      pageScopes: scopes,
       projectsDir: join(dir, 'projects'),
       codexHome: join(dir, 'codex'),
       claudeConfig: join(dir, '.claude.json'),
@@ -971,11 +971,11 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     let refuse: string | null = null;
     const store = Store.open(':memory:');
     const view = world();
-    const scopes = new WindowScopes({ store, windows: WINDOWS, newKey: () => 'pk' });
+    const scopes = new PageScopes({ store, windows: WINDOWS, newKey: () => 'pk' });
     const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
-      windows: scopes,
+      pageScopes: scopes,
       projectsDir: join(dir, 'projects'),
       claudeConfig: join(dir, '.claude.json'),
       screen: async () => null,

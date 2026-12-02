@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findHub } from '../discover.js';
 import { buildOf } from '../../install/bundle.js';
 import { call } from '../http.js';
-import { holdLock, releaseLock } from '../lock.js';
+import { holdHubLock, releaseHubLock } from '../hubLock.js';
 import { PageAccess } from '../../access/page.js';
 import { handoverPath, writeHandover } from '../restart.js';
 import { serveHub } from '../serve.js';

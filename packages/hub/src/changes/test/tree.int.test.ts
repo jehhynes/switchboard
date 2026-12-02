@@ -10,7 +10,7 @@ import type { PageTreeDeps, SearchView, TreeView } from '../tree.js';
 import { readDiskFile } from '../changes.js';
 import { nodeGit } from '../git.js';
 import type { Git } from '../git.js';
-import type { WindowScope } from '../../access/windows.js';
+import type { PageScope } from '../../access/pageScopes.js';
 import { isolateGit, makeRepo } from './gitFixture.js';
 import { SEARCH, TREE } from '@switchboard/protocol/changeRoutes';
 import { declared } from '../../routes/test/declared.js';
@@ -20,9 +20,9 @@ beforeAll(() => isolateGit());
 const gitTimeout = { timeout: process.platform === 'win32' ? 30_000 : 10_000 };
 
 function page(cwd: string, patch: Partial<PageTreeDeps> = {}) {
-  let current: WindowScope = { kind: 'page', key: 'p', folder: cwd, title: '', scopeGen: 1, conversations: [], workItemId: 7, cwd, sessionId: null };
+  let current: PageScope = { kind: 'page', key: 'p', folder: cwd, title: '', scopeGen: 1, conversations: [], workItemId: 7, cwd, sessionId: null };
 
-  return { tree: new PageTree({ isPage: (key) => key === 'p', scope: () => current, ...patch }), move: (next: Partial<WindowScope>) => (current = { ...current, ...next }) };
+  return { tree: new PageTree({ isPage: (key) => key === 'p', scope: () => current, ...patch }), move: (next: Partial<PageScope>) => (current = { ...current, ...next }) };
 }
 
 function repo() {

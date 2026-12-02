@@ -12,8 +12,8 @@ import type { ConversationAdapter, ConversationChanged } from '../conversationAd
 import type { InputOutcome } from '@switchboard/conversation';
 import { dockView, windowOf } from '../../read-model/dock.js';
 import { canonicalFolder } from '../../new-session/folders.js';
-import { WindowScopes } from '../../access/windows.js';
-import type { WindowScope } from '../../access/windows.js';
+import { PageScopes } from '../../access/pageScopes.js';
+import type { PageScope } from '../../access/pageScopes.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { pageList } from '../../access/page.js';
 import { questionIndex } from '../questions.js';

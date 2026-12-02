@@ -32,7 +32,7 @@ export interface NewSessionDeps {
 }
 
 /** The refusal of a provider that is not registered, which names the registered ones, as "Choose Claude or Codex.". */
-export function chooseProvider(labels: readonly string[]): string {
+export function providerChoiceError(labels: readonly string[]): string {
   return labels.length === 0 ? 'No provider is registered.' : `Choose ${labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}`}.`;
 }
 
@@ -73,7 +73,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       const providers = deps.providers();
 
       if (!providers.some((one) => one.id === provider)) {
-        return { status: 400, body: { error: chooseProvider(providers.map((one) => one.label)) } };
+        return { status: 400, body: { error: providerChoiceError(providers.map((one) => one.label)) } };
       }
 
       const message = prompt?.trim() ?? '';

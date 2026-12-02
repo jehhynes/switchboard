@@ -5,8 +5,8 @@ import type { Session, ProviderSessionView } from '@switchboard/core';
 import { refusal } from '../conversation/conversation.js';
 import { SESSION_RELAUNCHED } from '../runtime.js';
 import type { HeldViewHandlers } from '../runtime.js';
-import { outOfScope } from '../access/windows.js';
-import type { WindowScope } from '../access/windows.js';
+import { outOfScope } from '../access/pageScopes.js';
+import type { PageScope } from '../access/pageScopes.js';
 
 /** How often open consoles are checked against their page's scope, so one whose page moved on, or whose session was replaced, ends. */
 export const CONSOLE_CHECK_MS = 1_000;
@@ -15,7 +15,7 @@ const ANSWERS_KEPT = 200;
 
 export interface PageConsoleDeps {
   isPage(key: string): boolean;
-  scope(key: string): WindowScope | null;
+  scope(key: string): PageScope | null;
   session(id: string): Session | null;
   /** The session as its provider shows it, which says why it has no console. */
   providerView(session: Session): ProviderSessionView;

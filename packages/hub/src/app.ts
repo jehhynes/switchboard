@@ -13,9 +13,9 @@ import { linksIn } from '@switchboard/core/linkKinds';
 import { Activity } from './activity.js';
 import { findBash } from './sources/bash.js';
 import { boardTicketsOf } from './read-model/boardTickets.js';
-import { DoneSearch } from './read-model/dockSearch.js';
+import { DoneSearch } from './read-model/doneSearch.js';
 import { dockView, windowsDir, writeWorkspaceFile } from './read-model/dock.js';
-import { checkErrors, filePluginPaths, loadConfig, noKind, pluginPaths, readConfigFile, saveSettings, settingsIssues } from './settings/config.js';
+import { checkErrors, filePluginPaths, loadConfig, noKind, pluginPaths, readSettingsFile, saveSettings, settingsIssues } from './settings/config.js';
 import { PluginRegistry } from './sources/plugins.js';
 import type { Config } from './settings/config.js';
 import type { HubApp } from './lifecycle/serve.js';
@@ -31,7 +31,7 @@ import { buildSnapshot } from './read-model/snapshot.js';
 import type { Snapshot } from './read-model/snapshot.js';
 import { SnapshotBuilder } from './read-model/snapshotBuilder.js';
 import type { Built } from './read-model/snapshotBuilder.js';
-import { WindowScopes } from './access/windows.js';
+import { PageScopes } from './access/pageScopes.js';
 import { tailscaleIdentity } from './access/tailscale.js';
 import { markHubLog, readLog } from './log/hubLog.js';
 import { labelSessions } from './log/logLabels.js';
@@ -52,7 +52,7 @@ import { keptDismissals, Notices } from './read-model/notices.js';
 import type { Notice } from './read-model/notices.js';
 import { systemNotifier } from './alerts/systemAlerts.js';
 import { localRoots, mainCheckout, openPageFile, pasteText } from './files/localFiles.js';
-import { spawnEnvironment } from './lifecycle/spawn.js';
+import { spawnEnvironment } from './lifecycle/processEnvironment.js';
 import { PageTargets } from './alerts/pageTargets.js';
 import type { PageBrowser } from './routes/server.js';
 import { browserExtensionZip } from './install/browserExtension.js';
@@ -192,7 +192,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   await plugins.use(filePluginPaths(configDir, providers) ?? []);
   let config = loadConfig(configDir, providers, undefined, store.work.homeRepos(), plugins.current);
   const deps: RuntimeDeps = {
-    home: options.home,
+    userHome: options.home,
     configDir,
     store,
     exec: spawnExec,
@@ -382,7 +382,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     send: (key, notice) => conversation.notify(key, NOTICE, { notice }),
   });
   // Each window sees only its own work item (architecture.md § Window scope); views are built off the main thread and published whole.
-  const scopes = new WindowScopes({
+  const scopes = new PageScopes({
     store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) },
     windows,
   });
@@ -519,7 +519,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     reports: deps.reports,
     adapters: changed => [new CodexConversationAdapter({ server: runtime.codexServer, runner: runtime.codexAppServer, store, now: deps.now, newId: randomUUID, log: deps.log, requestsChanged: () => conversation.sessionsChanged(), providerTitle: (workItemId, title, origin) => runtime.send({ type: 'conversation-title', workItemId, text: title, origin }) }, changed)],
     store,
-    windows: scopes,
+    pageScopes: scopes,
     switchboardHome: home,
     artifactTagged: (cwd, real) => {
       void learnExplorerFolder(explorer, cwd, real).then(
@@ -729,7 +729,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     handleRoute(SETTINGS_READ, async () => ({
       status: 200,
       body: {
-        settings: readConfigFile(configDir),
+        settings: readSettingsFile(configDir),
         configDir,
         // The permission modes of all providers, and of the one with ID codex, for a page opened before the hub drew provider settings; until Z0.
         permissionModes: [...new Set(runtime.providers.all().flatMap(([, provider]) => provider.settings.permissionModes))],

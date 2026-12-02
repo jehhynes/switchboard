@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dropColourOverrides, spawnEnvironment } from '../spawn.js';
+import { dropColourOverrides, spawnEnvironment } from '../processEnvironment.js';
 
 describe('dropColourOverrides', () => {
   it('removes NO_COLOR and FORCE_COLOR in any case and keeps the rest', () => {

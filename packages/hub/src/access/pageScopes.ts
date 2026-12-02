@@ -21,7 +21,7 @@ export const OTHER_SIGN_IN = "This page's connection belongs to another sign-in 
  * The 403 for a request outside a page's scope (architecture.md § Window scope), saying which of the scope rule's facts failed: the key is no
  * connected page's (`known` false), the page has no work item open (`scope` null), or the request names something the page does not show.
  */
-export function outOfScope(known: boolean, scope: WindowScope | null): { status: 403; body: { error: string } } {
+export function outOfScope(known: boolean, scope: PageScope | null): { status: 403; body: { error: string } } {
   return { status: 403, body: { error: !known ? PAGE_GONE : scope === null ? NOTHING_OPEN : NOT_SHOWN } };
 }
 
@@ -32,7 +32,7 @@ export interface ConversationRef {
 }
 
 /** What a web page may see: its conversations, and of the selected one its work item and current session (architecture.md § Window scope). */
-export interface WindowScope {
+export interface PageScope {
   /** The web page, bound to the work item it selected (architecture.md § Web page). */
   kind: 'page';
   /** The page key, which every conversation route names. */
@@ -55,7 +55,7 @@ export interface WindowScope {
   earlier?: true;
 }
 
-export interface WindowScopesDeps {
+export interface PageScopesDeps {
   store: {
     workItem(id: number): Pick<WorkItem, 'id' | 'ticketId' | 'status'> | null;
     ticket(id: number): { title: string; repoRoot: string } | null;
@@ -86,12 +86,12 @@ interface Page {
  * The scope rule (architecture.md § Window scope): each web page's conversation stream gets a page key, bound to nothing until it selects a work
  * item, and then to that work item's group in the page's list. Never kept in the store, so a reload starts unbound.
  */
-export class WindowScopes {
+export class PageScopes {
   readonly #pages = new Map<string, Page>();
   /** The latest snapshot, which a page's `select` reads its work item's window and group from. */
   #snapshot: Snapshot | null = null;
 
-  constructor(private readonly deps: WindowScopesDeps) {}
+  constructor(private readonly deps: PageScopesDeps) {}
 
   /** Registers a web page's conversation stream and returns its page key (architecture.md § Web page). */
   openPage(): string {
@@ -189,7 +189,7 @@ export class WindowScopes {
   }
 
   /** The page's scope, or null for an unknown key or a page with no selection. */
-  scope(key: string): WindowScope | null {
+  scope(key: string): PageScope | null {
     const page = this.#pages.get(key);
 
     return page === undefined || page.selected === null
