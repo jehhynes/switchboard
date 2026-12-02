@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, openSync, renameSync, rmSync, symlinkSync, writ
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { handleFileRoute, handleRoute, handleUpload, LOCAL_PAGE_COMMANDS, PAGE_COMMANDS, listenHub } from '../server.js';
+import { handleFileRoute, handleRoute, handleUpload, PAGE_COMMANDS, listenHub } from '../server.js';
 import { zip } from '../../install/browserExtension.js';
 import { unzip } from '../../install/test/unzip.js';
 import type { HubServer, PageRoutes } from '../server.js';
@@ -20,6 +20,7 @@ import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } f
 import { ANSWER, CONSOLE_INPUT, CONSOLE_INPUT_CHARS, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
+import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
 import type { ChangesList } from '@switchboard/protocol';
 import type { Route } from '@switchboard/core';
 import { BOARD_TICKETS, IFRAME, SNOOZE, SNOOZED, UNSNOOZE } from '@switchboard/core';
@@ -235,13 +236,7 @@ describe('the web page routes', () => {
       },
       post: {
         '/v1/conversation/new-conversation': async () => ({ status: 200, body: {} }),
-        '/v1/conversation/page-holder-restart': async (body) => {
-          posted.push(body);
-          return { status: 200, body: { started: true } };
-        },
-        '/holder/open': async (body) => { posted.push(body); return { status: 200, body: { done: true } }; },
-        '/holder/list': async (body) => { posted.push(body); return { status: 200, body: { held: [] } }; },
-        '/holder/stop': async (body) => { posted.push(body); return { status: 200, body: { stopped: 's' } }; },
+        '/v1/conversation/page-conversation': async (body) => { posted.push(body); return { status: 200, body: { workItemId: 4 } }; },
       },
       routes: [
         ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE, SEND, CARD_DRAFT, CARD_DISMISS, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED].map((route: Route<unknown, unknown>) =>
@@ -266,6 +261,11 @@ describe('the web page routes', () => {
           return { status: 200, body: { path: 'C:\\Temp\\a.txt', image: false } };
         }),
         ...[DIFF, FILE, STACK, TREE, SEARCH].map((route: Route<unknown, unknown>) => handleRoute(route, async () => ({ status: 409, body: { error: 'This conversation has no folder yet.' } }))),
+        // Background sessions, answered as the hub answers them.
+        handleRoute(HELD_LIST, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { held: [] } }; }),
+        handleRoute(HELD_STOP, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { stopped: input.id } }; }),
+        handleRoute(HELD_OPEN, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { opening: true } }; }),
+        handleRoute(HOLDER_RESTART, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { started: true } }; }),
       ],
     });
 
@@ -416,7 +416,7 @@ describe('the web page routes', () => {
     expect(installed).toEqual([true]);
     expect(await server.pageUrl()).toBe(`http://127.0.0.1:${port}/page/`);
 
-    const post = (path: string, origin: string, headers: Record<string, string> = { Cookie: cookie }) => send(port, 'POST', path, { 'Content-Type': 'application/json', Origin: origin, ...headers }, { window: 'page-1', opId: 'o1', workItemId: 4 });
+    const post = (path: string, origin: string, headers: Record<string, string> = { Cookie: cookie }) => send(port, 'POST', path, { 'Content-Type': 'application/json', Origin: origin, ...headers }, { window: 'page-1', opId: 'o1', workItemId: 4, id: 'h1' });
 
     // The list header's commands are page commands too, under the same cookie and origin checks.
     expect((await post('/v1/conversation/page-poll', `http://127.0.0.1:${port}`)).status).toBe(200);
@@ -436,8 +436,8 @@ describe('the web page routes', () => {
     for (const command of ['held-list', 'held-stop', 'held-open']) {
       const answer = await post(`/v1/conversation/${command}`, `http://127.0.0.1:${port}`);
       expect(answer.status).toBe(200);
-      expect(JSON.parse(answer.body)).toEqual(command === 'held-list' ? { held: [] } : command === 'held-stop' ? { stopped: 's' } : { done: true });
-      expect(posted.at(-1)).toEqual({ window: 'page-1', opId: 'o1', workItemId: 4 });
+      expect(JSON.parse(answer.body)).toEqual(command === 'held-list' ? { held: [] } : command === 'held-stop' ? { stopped: 'h1' } : { opening: true });
+      expect(posted.at(-1)).toEqual(command === 'held-list' ? {} : { id: 'h1' });
       expect((await post(`/v1/conversation/${command}`, `http://127.0.0.1:${server.port}`)).status).toBe(403);
       expect((await post(`/v1/conversation/${command}`, `http://127.0.0.1:${port}`, { Cookie: 'sb_page=forged' })).status).toBe(401);
     }
@@ -701,27 +701,60 @@ describe('the web page routes', () => {
     // A code typed on this computer is not a link.
     expect((await send(server.port, 'GET', `/page?code=${code}`, {})).status).toBe(403);
 
-    // A paired device posts from its own origin and may not pair, list devices, drive the browser pane, open a link, a held terminal or VS Code on this computer, restart the holder, or use Settings.
-    expect((await post('held-list', { ...ts, Cookie: phone, Origin: here })).status).toBe(403);
-    expect((await post('held-list', { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' })).status).toBe(200);
+    // The phone's own page, page-2, whose stream a sign-out ends.
+    let ended = false;
+    const phoneStream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { ...ts, Cookie: phone } }, (response) => {
+      response.resume();
+      response.on('end', () => (ended = true));
+    });
+
+    phoneStream.on('error', () => {});
+    phoneStream.end();
+    await until(() => (server.clients() === 2 ? true : null));
+
+    const fromPhone = (command: string, body: Record<string, unknown> = {}, origin = 'https://pc.tail.ts.net') => post(command, { ...ts, Cookie: phone, Origin: origin }, { window: 'page-2', ...body });
+    const local = { settings: {}, value: {}, version: null, scopeGen: 1, opId: 'o1', workItemId: 4, label: 'Open in VS Code', url: 'https://example.com/', id: 'h1' };
+
+    // A paired device posts from its own origin and may not pair, list devices, sign a device out, drive the browser pane, open a link, a held terminal or VS Code on this computer, restart the holder, or use Settings.
+    expect((await fromPhone('held-list', {}, here)).status).toBe(403);
+    expect((await fromPhone('held-list')).status).toBe(200);
     for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-open', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']) {
-      const refused = await post(command, { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' });
+      const refused = await fromPhone(command, local);
 
       expect(refused.status).toBe(403);
       expect(JSON.parse(refused.body)).toEqual({ error: 'Do this from the page on the computer that runs Switchboard.' });
     }
 
-    // A paired device lists and stops held sessions.
+    // A paired device lists and stops held sessions, from its own page only.
+    expect(JSON.parse((await fromPhone('held-list')).body)).toEqual({ held: [] });
+    expect(JSON.parse((await fromPhone('held-stop', { id: 'h1' })).body)).toEqual({ stopped: 'h1' });
     for (const command of ['held-list', 'held-stop']) {
-      expect((await post(command, { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' })).status).toBe(200);
+      const other = await post(command, { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { id: 'h1' });
+
+      expect(other.status).toBe(403);
+      expect(JSON.parse(other.body)).toEqual({ error: "This page's connection belongs to another sign-in or address. Reload the page." });
     }
 
-    // This computer's page still opens links and VS Code, restarts the holder and uses Settings.
+    // This computer's page still opens links and VS Code, restarts the holder and uses Settings, from its own page only.
     for (const command of ['held-open', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']) {
-      expect((await post(command, { Cookie: localCookie, Origin: here }, { settings: {}, value: {}, version: null, scopeGen: 1, opId: 'o1', workItemId: 4, label: 'Open in VS Code', url: 'https://example.com/' })).status).toBe(200);
+      expect((await post(command, { Cookie: localCookie, Origin: here }, local)).status).toBe(200);
     }
 
-    expect([...LOCAL_PAGE_COMMANDS]).toEqual(['held-open', 'page-pair', 'page-devices', 'page-device-revoke', 'page-holder-restart']);
+    const handled = posted.length;
+    const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
+
+    for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-list', 'held-stop', 'held-open', 'page-holder-restart']) {
+      // From another origin, naming the phone's page, a page key no page holds or none.
+      expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: 'http://localhost:1' }, local)).body)).toEqual({ error: 'The page posts only from its own origin.' });
+      expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: here }, { ...local, window: 'page-2' })).body)).toEqual({ error: "This page's connection belongs to another sign-in or address. Reload the page." });
+      expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: here }, { ...local, window: 'page-9' })).body)).toEqual({ error: gone });
+      expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: here }, { ...local, window: undefined })).body)).toEqual({ error: gone });
+      expect((await post(command, { Cookie: 'sb_page=forged', Origin: here }, local)).status).toBe(401);
+    }
+
+    expect(posted).toHaveLength(handled);
+
+    expect(PAGE_COMMANDS).toEqual(new Set(['page-conversation', 'page-trace']));
     // The hub's dictation was removed with its commands.
     for (const command of ['talk-here', 'mic', 'mic-timing', 'composer', 'page-voice-state', 'page-voice-ticket', 'page-device-voice', 'page-voice-enroll', 'page-voice-computer']) {
       expect(PAGE_COMMANDS.has(command)).toBe(false);
@@ -748,6 +781,10 @@ describe('the web page routes', () => {
     }
     // And a changed file's viewed tick.
     expect(PAGE_COMMANDS.has('viewed')).toBe(false);
+    // And pairing, the devices and Background sessions'.
+    for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-list', 'held-stop', 'held-open', 'page-holder-restart']) {
+      expect(PAGE_COMMANDS.has(command)).toBe(false);
+    }
 
     const devices = JSON.parse((await post('page-devices', { Cookie: localCookie, Origin: here })).body) as { devices: Array<{ id: string; label: string; host: string | null; login: string | null; current: boolean }> };
 
@@ -759,19 +796,11 @@ describe('the web page routes', () => {
     expect(JSON.parse((await send(server.port, 'POST', '/page/devices', { Authorization: `Bearer ${server.token}` })).body).devices).toHaveLength(3);
 
     // Revoking the phone ends its open page and leaves the others signed in.
-    let ended = false;
-    const phoneStream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { ...ts, Cookie: phone } }, (response) => {
-      response.resume();
-      response.on('end', () => (ended = true));
-    });
-
-    phoneStream.on('error', () => {});
-    phoneStream.end();
-    await until(() => (server.clients() === 2 ? true : null));
-
     const phoneId = devices.devices[1]!.id;
 
-    expect((await post('page-device-revoke', { Cookie: localCookie, Origin: here }, { id: 'zz' })).status).toBe(400);
+    expect(JSON.parse((await post('page-device-revoke', { Cookie: localCookie, Origin: here }, { id: 'zz' })).body)).toEqual({ error: 'Expected {window, id}, a device ID of 8 hex characters.' });
+    expect(JSON.parse((await post('page-device-revoke', { Cookie: localCookie, Origin: here }, { id: 'ffffffff' })).body)).toEqual({ error: 'No device has the ID ffffffff.' });
+    expect(ended).toBe(false);
     expect(JSON.parse((await post('page-device-revoke', { Cookie: localCookie, Origin: here }, { id: phoneId })).body)).toEqual({ revoked: 1 });
     await until(() => (ended ? true : null));
     expect((await send(server.port, 'GET', '/v1/page/list', { ...ts, Cookie: phone })).status).toBe(401);
@@ -973,7 +1002,7 @@ describe('the web page routes', () => {
       slow.write('{"window":');
       return { slow, answer: () => answered };
     };
-    const generic = slowly('/v1/conversation/held-list');
+    const generic = slowly('/v1/conversation/page-conversation');
     const declared = slowly(SOURCE_SET.path);
 
     await new Promise((done) => setTimeout(done, 50));

@@ -34,8 +34,9 @@ const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, '../sett
  * An answer the hub gives to a page command that succeeds, for a fake that answers every command: `select`, `seen`, `page-focus` and `page-tabs`
  * answer as their declarations say (selectionRoutes.ts, viewRoutes.ts), with nothing else kept, and so do the shown session's routes
  * (sessionInputRoutes.ts, sessionRoutes.ts), the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts), for a worktree
- * with no changes on a detached HEAD whose files are empty, a ticket's History with nothing recorded (viewRoutes.ts) and an empty
- * settings.json with no errors (settingsRoutes.ts), and a file attached as text (sessionInputRoutes.ts); other commands answer `other`. The test setup fails a test whose answer a declaration
+ * with no changes on a detached HEAD whose files are empty, a ticket's History with nothing recorded (viewRoutes.ts), an empty
+ * settings.json with no errors (settingsRoutes.ts), a file attached as text (sessionInputRoutes.ts), no background sessions, which stop, open
+ * and restart (heldRoutes.ts), and no signed-in devices beside a pairing link (deviceRoutes.ts); other commands answer `other`. The test setup fails a test whose answer a declaration
  * refuses (setup.ts).
  */
 export const hubAnswer = (url: string, init?: unknown, other: Record<string, unknown> = {}): Record<string, unknown> => {
@@ -86,6 +87,20 @@ export const hubAnswer = (url: string, init?: unknown, other: Record<string, unk
       return { settings: { path: 'C:/cfg/settings.json', version: 'v1', value: {}, error: null }, providers: ['claude', 'codex'], providerLabels: { claude: 'Claude', codex: 'Codex' }, providerSettings: PROVIDER_SETTINGS, templateVariables: [], sourceKinds: ['github', 'zoho'], sourceLabels: { github: 'GitHub', zoho: 'Zoho Desk' }, sourceFields: SOURCE_FIELDS, inUse: {}, enabled: {}, configDir: 'C:/cfg' };
     case 'page-settings-check':
       return { errors: [], warnings: [], issues: [] };
+    case 'held-list':
+      return { held: [] };
+    case 'held-stop':
+      return { stopped: sent['id'] };
+    case 'held-open':
+      return { opening: true };
+    case 'page-holder-restart':
+      return { started: true };
+    case 'page-pair':
+      return { url: `https://pc.tail.ts.net/page?t=${'a'.repeat(64)}`, code: 'ABCD-EFGH', host: 'pc.tail.ts.net', expiresAt: 5 * 60_000 };
+    case 'page-devices':
+      return { devices: [] };
+    case 'page-device-revoke':
+      return { revoked: 1 };
     case 'stack':
       return { scopeGen: scope.scopeGen, repo: 'w', root: 'D:/w', branch: null, head: 'c'.repeat(40), commitIds: [], infos: [], more: false, incomplete: false, github: { state: 'none', observedAt: null }, links: [], main: { ref: null, behind: null, fetchedAt: null } };
     default:

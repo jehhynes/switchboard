@@ -9,6 +9,8 @@ import { BROWSER_EXTENSION_ID } from '@switchboard/core';
 import { EXTENSION_PATH } from '@switchboard/core';
 import type { HubIdentity, Route } from '@switchboard/core';
 import type { FileRoute, UploadRoute } from '@switchboard/core/route';
+import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/core/deviceRoutes';
+import type { DeviceView, Pairing } from '@switchboard/core/deviceRoutes';
 import { Paused } from '../activity.js';
 import { answerExtension, extensionRoutesByPath } from './extension.js';
 import type { ExtensionRouteHandler } from './extension.js';
@@ -189,26 +191,13 @@ const megabytes = (bytes: number): number => Math.floor(bytes / (1024 * 1024));
 const GZIP_MIN_BYTES = 1024;
 
 /**
- * The conversation commands a page may post with its cookie. Its New conversation… is `page-conversation`, a new session of the work item
- * the page shows.
- * `held-list`, `held-stop` and `held-open` share the holder routes after the page's origin and key checks.
- * The hub itself answers `page-pair`, `page-devices` and `page-device-revoke` (architecture.md § Remote access).
+ * The conversation commands a page may post with its cookie that are not declared routes. Its New conversation… is `page-conversation`, a new
+ * session of the work item the page shows.
  */
-export const PAGE_COMMANDS = new Set(['held-list', 'held-stop', 'held-open', 'page-conversation', 'page-holder-restart', 'page-pair', 'page-devices', 'page-device-revoke', 'page-trace']);
-
-/**
- * The page commands a device that reaches the page through a remote host may not post (architecture.md § Remote access): pairing and the device
- * list, so a paired device cannot pair others or sign this computer out;
- * opening a held session's terminal app on this computer, and restarting the terminal holder. A declared route says so in its access instead,
- * as Settings', `row-open`'s and `row-command`'s do.
- */
-export const LOCAL_PAGE_COMMANDS = new Set(['held-open', 'page-pair', 'page-devices', 'page-device-revoke', 'page-holder-restart']);
+export const PAGE_COMMANDS = new Set(['page-conversation', 'page-trace']);
 
 /** The page routes only the hub token reaches, which the page's own routes never answer. */
 const HUB_PAGE_ROUTES = new Set(['/page/link', '/page/revoke', '/page/pair', '/page/devices']);
-
-/** The page commands the hub answers itself: pairing a device and the device list (architecture.md § Remote access). */
-const DEVICE_COMMANDS = new Set(['page-pair', 'page-devices', 'page-device-revoke']);
 
 /** Why a pairing link cannot be made with no remote host and login. */
 export const REMOTE_OFF = 'Pairing a device needs remote access: turn on Tailscale, or set the allowed hosts and logins, on the Devices page of Settings, and run tailscale serve.';
@@ -414,17 +403,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
 
   // The sign-in each open page key's stream opened with, so a page route names a key of its own sign-in (architecture.md § Remote access).
   const pageKeySessions = new Map<string, string | null>();
-  // The declared page commands by path.
-  const routes = new Map<string, RouteHandler>();
   const extensionRoutes = extensionRoutesByPath(options.extensionRoutes ?? []);
-
-  for (const handler of options.routes ?? []) {
-    if (routes.has(handler.route.path)) {
-      throw new Error(`${handler.route.path} is declared twice.`);
-    }
-
-    routes.set(handler.route.path, handler);
-  }
 
   /** Ends the open page streams of one sign-in, by its stored key, or of every sign-in. */
   const endPages = (session?: string): void => {
@@ -435,20 +414,19 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
     }
   };
   /** A pairing link for the first remote host (architecture.md § Remote access), or why not while remote access is off. */
-  const pairing = (): Reply => {
+  const pairing = (): RouteReply<Pairing> => {
     const remote = page?.remote?.() ?? { hosts: [], logins: [] };
     const host = remote.hosts[0];
 
     return host === undefined || remote.logins.length === 0 || page === undefined ? { status: 409, body: { error: REMOTE_OFF } } : { status: 200, body: page.access.pair(host) };
   };
-  /** The remembered sign-ins, with `current` on the one a Cookie header holds. */
-  const devices = (cookie?: string): Reply => {
-    const current = page?.access.sessionOf(cookie) ?? null;
-
-    return { status: 200, body: { devices: (page?.access.devices() ?? []).map((one) => ({ ...one, current: current !== null && deviceId(current) === one.id })) } };
-  };
+  /** The remembered sign-ins, with `current` on the caller's own, by its stored key, or on none for null. */
+  const devices = (current: string | null): RouteReply<{ devices: DeviceView[] }> => ({
+    status: 200,
+    body: { devices: (page?.access.devices() ?? []).map((one) => ({ ...one, current: current !== null && deviceId(current) === one.id })) },
+  });
   /** Signs one device out by its ID and ends its open pages. */
-  const revokeDevice = (id: unknown): Reply => {
+  const revokeDevice = (id: unknown): RouteReply<{ revoked: number }> => {
     if (typeof id !== 'string' || !/^[0-9a-f]{8}$/i.test(id)) {
       return { status: 400, body: { error: 'Expected {id}, a device ID of 8 hex characters.' } };
     }
@@ -462,15 +440,21 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
     endPages(hash);
     return { status: 200, body: { revoked: 1 } };
   };
-  /** A device command the page posts, which the hub answers itself; null for any other command. */
-  const devicesRoute = (command: string, body: unknown, cookie: string | undefined): Reply | null =>
-    command === 'page-pair'
-      ? pairing()
-      : command === 'page-devices'
-        ? devices(cookie)
-        : command === 'page-device-revoke'
-          ? revokeDevice((body as { id?: unknown } | null)?.id)
-          : null;
+  // The declared page commands by path, among them the device routes the hub answers itself, whose caller is the page key's sign-in.
+  const routes = new Map<string, RouteHandler>();
+  const deviceRoutes = [
+    handleRoute(PAIR, async () => pairing()),
+    handleRoute(DEVICES, async (_input, { key }) => devices(pageKeySessions.get(key) ?? null)),
+    handleRoute(DEVICE_REVOKE, async ({ id }) => revokeDevice(id)),
+  ];
+
+  for (const handler of [...(options.routes ?? []), ...(page === undefined ? [] : deviceRoutes)]) {
+    if (routes.has(handler.route.path)) {
+      throw new Error(`${handler.route.path} is declared twice.`);
+    }
+
+    routes.set(handler.route.path, handler);
+  }
 
   /** The web page's routes (architecture.md § Web page); false for any other request. */
   const servePage = (request: IncomingMessage, response: ServerResponse, url: URL): boolean => {
@@ -1008,22 +992,15 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
 
     // A command a page posts: from the page's own origin, naming a page key, and only a conversation command.
     const command = path.slice('/v1/conversation/'.length);
-    // Held-session controls share the `/holder/*` handlers, behind the page's origin and key checks.
-    const heldRoute = ({ 'held-list': '/holder/list', 'held-stop': '/holder/stop', 'held-open': '/holder/open' } as Record<string, string>)[command];
-    const handler = options.post?.[heldRoute ?? path];
+    const handler = options.post?.[path];
 
-    if (request.method !== 'POST' || !PAGE_COMMANDS.has(command) || (handler === undefined && !DEVICE_COMMANDS.has(command))) {
+    if (request.method !== 'POST' || !PAGE_COMMANDS.has(command) || handler === undefined) {
       json(response, 404, { error: 'not found' });
       return true;
     }
 
     if (request.headers.origin !== origin.origin) {
       json(response, 403, { error: 'The page posts only from its own origin.' });
-      return true;
-    }
-
-    if (remote && LOCAL_PAGE_COMMANDS.has(command)) {
-      json(response, 403, { error: 'Do this from the page on the computer that runs Switchboard.' });
       return true;
     }
 
@@ -1041,14 +1018,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
           return;
         }
 
-        const own = devicesRoute(command, body, request.headers.cookie);
-
-        if (own !== null) {
-          json(response, own.status, own.body);
-          return;
-        }
-
-        handler!(body).then(
+        handler(body).then(
           (reply) => json(response, reply.status, reply.body),
           (error: unknown) => failed(response, error),
         );
@@ -1129,7 +1099,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
 
       json(response, reply.status, reply.body);
     } else if (request.method === 'POST' && path === '/page/devices' && page !== undefined) {
-      const reply = devices();
+      const reply = devices(null);
 
       json(response, reply.status, reply.body);
     } else if (request.method === 'POST' && path === '/shutdown') {

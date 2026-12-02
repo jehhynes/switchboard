@@ -317,10 +317,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       pageList: () => pageList(dockView(view.view, NOW, WINDOWS), view.view),
       pageFocused: (key, focused) => focus.push([key, focused]),
       pageHeader: () => header,
-      restartHolder: (detail) => {
-        restarts.push(detail);
-        return pollRefusal;
-      },
       rowAction: (workItemId, label, snooze) => {
         actions.push([workItemId, label, snooze]);
         return label === 'Approve' ? 'This work item can no longer do that.' : null;
@@ -357,9 +353,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       log: () => {},
     }));
     const actions: Array<[number, string, { until: number | null; comment: string | null; text?: string | null; choice?: string | null }]> = [];
-    let pollRefusal: string | null = null;
-    const refusePoll = (why: string | null) => void (pollRefusal = why);
-    const restarts: Array<string | undefined> = [];
     let header: PageHeader = { notices: [], sources: [{ kind: 'github', label: 'GitHub', enabled: true, title: 'gh: on\nClick to stop polling gh', sources: [{ name: 'gh', enabled: true }] }], repoRoots: ['D:/w1'], schedules: [{ name: 'nightly', playbook: 'dev:sweep' }], providers: [] };
     const setHeader = (next: typeof header) => void (header = next);
     const opens: Array<[string, string]> = [];
@@ -384,21 +377,8 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       return { key, frames };
     };
 
-    return { store, view, scopes, service, openPage, focus, actions, opens, commands, pools, moves, resumed, refuseResume, held, setHeader, refusePoll, restarts, whilePasting };
+    return { store, view, scopes, service, openPage, focus, actions, opens, commands, pools, moves, resumed, refuseResume, held, setHeader, whilePasting };
   }
-
-  it("runs the list header's Restart and resume for a page key only, answering the hub's refusal (architecture.md § Restarting the holder)", () => {
-    const { service, openPage, refusePoll, restarts, scopes, view } = setup();
-    const page = openPage();
-    const window = 'forged';
-
-    expect(service.pageHolderRestart({ window: page.key, detail: 'Restarting stops the held session.' })).toEqual({ status: 200, body: { started: true } });
-    refusePoll('The terminal holder is already restarting.');
-    expect(service.pageHolderRestart({ window: page.key })).toEqual({ status: 409, body: { error: 'The terminal holder is already restarting.' } });
-    expect(service.pageHolderRestart({ window }).status).toBe(403);
-    expect(service.pageHolderRestart({}).status).toBe(400);
-    expect(restarts).toEqual(['Restarting stops the held session.', undefined]);
-  });
 
   it("sends the list's header with the list, and again when only the header changes", () => {
     const { service, openPage, setHeader, scopes, view } = setup();

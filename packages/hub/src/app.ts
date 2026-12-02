@@ -65,6 +65,7 @@ import { newSessionRoutes } from './new-session/newSession.js';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
+import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
@@ -574,7 +575,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
       return pageHeader(built.dock, notices.header(allNotices(built)));
     },
-    restartHolder: (detail) => restartHolder(detail),
     // The page's row actions run the hub's own controls, rechecked against the row as it is now (architecture.md § Web page).
     rowAction: (workItemId, label, extra) => {
       const row = dockRowOf(views().dock, workItemId);
@@ -724,6 +724,20 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     }
 
     return runtime.restartHolder();
+  };
+  /** Opens the held session `id` in the terminal app through its attach client (architecture.md § Opening a session). */
+  const openHeld = async (id: string): Promise<RouteReply<{ opening: true }>> => {
+    await runtime.listHeld();
+    const held = builder.buildNow().dock.held?.find((one) => one.session === id);
+    if (held === undefined) return { status: 404, body: { error: `No held session ${id}.` } };
+    if (held.terminal === null) return { status: 409, body: { error: 'This background session has no terminal to open.' } };
+    if (launch.openTerminal === undefined) return { status: 409, body: { error: 'This hub cannot open the terminal app.' } };
+    try {
+      await launch.openTerminal({ ...held.terminal, ...terminalRun(held.terminal) });
+      return { status: 200, body: { opening: true } };
+    } catch (error) {
+      return { status: 409, body: { error: `The terminal did not start: ${(error as Error).message}` } };
+    }
   };
   const views = (): Built => (builder.inThread && builder.dirty ? builder.buildNow() : (builder.latest() ?? builder.buildNow()));
 
@@ -884,6 +898,22 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     handleRoute(ROW_COMMAND, async (input, { key }) => conversation.rowCommand(key, input)),
     handleRoute(ROW_OPEN, async (input, { key }) => conversation.rowOpen(key, input)),
     handleRoute(ROW_PASTE, async (input, { key }) => conversation.rowPaste(key, input)),
+    // Background sessions (PRD R94): listed, one stopped as any Stop does or opened in the terminal app, and Restart and resume of an older holder.
+    handleRoute(HELD_LIST, async () => {
+      await runtime.listHeld();
+      return { status: 200, body: { held: builder.buildNow().dock.held ?? [] } };
+    }),
+    handleRoute(HELD_STOP, async ({ id }) => {
+      const result = await runtime.stopHeld(id);
+
+      return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
+    }),
+    handleRoute(HELD_OPEN, async ({ id }) => openHeld(id)),
+    handleRoute(HOLDER_RESTART, async ({ detail }): Promise<ReplyTo<typeof HOLDER_RESTART>> => {
+      const refused = restartHolder(detail);
+
+      return refused === null ? { status: 200, body: { started: true } } : { status: 409, body: { error: refused } };
+    }),
     // A message or a card's answers sent, a card's draft kept and a question dismissed, a native request answered, a resume, the prompt its
     // terminal shows and a key on it, the console's keys, a file the composer attaches, the context meter's details and the slash commands.
     handleRoute(SEND, async (input, { key }) => conversation.send(key, input)),
@@ -1005,22 +1035,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       },
       // hub.js holder list and stop (PRD R94).
       '/holder/list': async () => ({ status: 200, body: { sessions: await runtime.listHeld(), holder: runtime.heldHolder(), installed: runtime.holderInstalled(), held: builder.buildNow().dock.held ?? [] } }),
-      '/holder/open': async (body) => {
-        if (!isRecord(body) || typeof body['id'] !== 'string' || body['id'] === '') {
-          return { status: 400, body: { error: 'Expected {id}.' } };
-        }
-        await runtime.listHeld();
-        const held = builder.buildNow().dock.held?.find((one) => one.session === body['id']);
-        if (held === undefined) return { status: 404, body: { error: `No held session ${body['id']}.` } };
-        if (held.terminal === null) return { status: 409, body: { error: 'This background session has no terminal to open.' } };
-        if (launch.openTerminal === undefined) return { status: 409, body: { error: 'This hub cannot open the terminal app.' } };
-        try {
-          await launch.openTerminal({ ...held.terminal, ...terminalRun(held.terminal) });
-          return { status: 200, body: { opening: true } };
-        } catch (error) {
-          return { status: 409, body: { error: `The terminal did not start: ${(error as Error).message}` } };
-        }
-      },
+      '/holder/open': async (body) => (isRecord(body) && typeof body['id'] === 'string' && body['id'] !== '' ? openHeld(body['id']) : { status: 400, body: { error: 'Expected {id}.' } }),
       '/holder/stop': async (body) => {
         if (!isRecord(body) || typeof body['id'] !== 'string' || body['id'] === '') {
           return { status: 400, body: { error: 'Expected {id}.' } };
@@ -1062,7 +1077,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         deps.log(`page trace: ${JSON.stringify(body).slice(0, 16000)}`);
         return { status: 200, body: {} };
       },
-      '/v1/conversation/page-holder-restart': async (body) => (isRecord(body) ? conversation.pageHolderRestart(body) : { status: 400, body: { error: 'Expected {window}.' } }),
     },
     windowClosed: (key) => {
       pageSignIns.delete(key);

@@ -122,6 +122,16 @@
       "source": "./src/routes/extensionRoutes.ts",
       "types": "./dist/routes/extensionRoutes.d.ts",
       "default": "./dist/routes/extensionRoutes.js"
+    },
+    "./deviceRoutes": {
+      "source": "./src/routes/deviceRoutes.ts",
+      "types": "./dist/routes/deviceRoutes.d.ts",
+      "default": "./dist/routes/deviceRoutes.js"
+    },
+    "./heldRoutes": {
+      "source": "./src/routes/heldRoutes.ts",
+      "types": "./dist/routes/heldRoutes.d.ts",
+      "default": "./dist/routes/heldRoutes.js"
     }
   },
   "scripts": {

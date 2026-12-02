@@ -720,6 +720,33 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
   });
 
+  it("shows an answer of Background sessions' and Pair a device's routes the page cannot read as a failure, never as rows, a code or devices", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { page, source } = start();
+
+    hello(source, { header: header({ notices: [orphans] }) });
+    answers['/held-list'] = { status: 200, body: { held: [{ session: 'orphan' }] } };
+    review();
+    await flush();
+    expect(root.querySelectorAll('.held-row')).toHaveLength(0);
+    expect(root.querySelector('.dialog-error')?.textContent).toBe('That did not work. Try again.');
+    click('#list-dialog .dialog-close');
+
+    answers['/page-pair'] = { status: 200, body: { url: 'https://pc.tail.ts.net/page', code: 'ABCD-EFGH' } };
+    answers['/page-devices'] = { status: 200, body: { devices: [{ id: '0123abcd', label: 'Android · Chrome' }] } };
+    click('.more-actions');
+    click('.more-menu [data-action="list-devices"]');
+    await flush();
+    await flush();
+    expect(root.querySelector('#list-dialog svg.pair-qr')).toBeNull();
+    expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('That did not work. Try again.');
+    expect(root.querySelectorAll('#list-dialog .device')).toHaveLength(0);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/held-list answered in another form: held: \[0\] item: /));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/page-pair answered in another form: host: /));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/page-devices answered in another form: devices: \[0\] host: /));
+    page.close();
+  });
+
   it('offers a shortcut download on this computer and on a paired device, without a local hub command', () => {
     for (const local of [true, false]) {
       const { page, source } = start(local); hello(source);

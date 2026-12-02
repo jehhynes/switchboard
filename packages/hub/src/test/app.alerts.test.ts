@@ -21,6 +21,7 @@ import { routeOf, temp, closers, noCli, writeSettings, start, needingIn } from '
 import { NEW_SESSION } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SELECT } from '@switchboard/core/selectionRoutes';
 import { NOTICE_DISMISS } from '@switchboard/protocol/listHeaderRoutes';
+import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
 
 /** The needs-you alerts the hub shows as system notifications; no test shows a real one. */
 const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
@@ -252,6 +253,55 @@ describe('createHubApp', () => {
     expect(lock).toBe(false);
   });
 
+  it("answers Background sessions' page routes as the holder routes do, listing only the rows, and refuses a stale or malformed restart confirmation (PRD R94)", async () => {
+    writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
+    const kills: string[] = [];
+    const entry = { session: 'orphan-1', label: 'switchboard · ad-hoc · adhoc 9 9273f594-1111', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null };
+    const connection = {
+      welcome: { protocol: 1, build: 'b', pid: 4243 },
+      compatible: true,
+      spawn: async () => ({ session: 's', pid: 1 }),
+      list: async () => (kills.length === 0 ? [entry] : []),
+      kill: async (session: string) => {
+        kills.push(session);
+        return 0;
+      },
+      screen: async () => ({ head: '', text: '' }),
+      shutdown: async () => {
+        lock = false;
+      },
+      onClose: () => {},
+      close: () => {},
+    };
+    let lock = true;
+
+    writeFileSync(join(temp.home, '.switchboard', 'holder.json'), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
+    mkdirSync(join(temp.home, '.switchboard', 'holder', 'cccccccccccccccc'), { recursive: true });
+    writeFileSync(join(temp.home, '.switchboard', 'holder', 'cccccccccccccccc', 'holder.js'), '');
+    writeFileSync(join(temp.home, '.switchboard', 'holder', 'current.json'), JSON.stringify({ build: 'cccccccccccccccc' }));
+    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
+    closers.push(() => app.close());
+    const page = { window: 'page-1' };
+
+    expect(await routeOf(app, HELD_LIST.path)(page)).toEqual({ status: 200, body: { held: [expect.objectContaining({ item: 'No work item', session: 'orphan-1', state: 'live', terminal: null, exited: false })] } });
+    expect(await routeOf(app, HELD_STOP.path)({ ...page, id: '' })).toEqual({ status: 400, body: { error: 'Expected {window, id}.' } });
+    expect(await routeOf(app, HELD_STOP.path)({ ...page, id: 'nope' })).toEqual({ status: 404, body: { error: 'No held session nope.' } });
+    expect(await routeOf(app, HELD_OPEN.path)(page)).toEqual({ status: 400, body: { error: 'Expected {window, id}.' } });
+    expect(await routeOf(app, HELD_OPEN.path)({ ...page, id: 'missing' })).toEqual({ status: 404, body: { error: 'No held session missing.' } });
+    expect(await routeOf(app, HELD_OPEN.path)({ ...page, id: 'orphan-1' })).toEqual({ status: 409, body: { error: 'This background session has no terminal to open.' } });
+    expect(kills).toEqual([]);
+    expect(await routeOf(app, HELD_STOP.path)({ ...page, id: '9273f594' })).toEqual({ status: 200, body: { stopped: 'orphan-1' } });
+    expect(kills).toEqual(['orphan-1']);
+    expect(await routeOf(app, HELD_LIST.path)(page)).toEqual({ status: 200, body: { held: [] } });
+    // A confirmation the view no longer asks is refused, and so is one that is not text, which would otherwise skip the check.
+    expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'Restarting stops the held session.' })).toEqual({ status: 409, body: { error: 'The background sessions changed since you were asked. Press Restart and resume again to see them.' } });
+    expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 5 })).toEqual({ status: 400, body: { error: 'Expected {window, detail?}.' } });
+    expect(await routeOf(app, HOLDER_RESTART.path)(page)).toEqual({ status: 200, body: { started: true } });
+    expect(await routeOf(app, HOLDER_RESTART.path)(page)).toEqual({ status: 409, body: { error: 'The terminal holder is already restarting.' } });
+    await vi.waitFor(() => expect((app.runtime.snapshot() as Snapshot).holder?.restart).toMatchObject({ state: 'done' }));
+    expect(lock).toBe(false);
+  });
+
   it("runs hub.js with sessions.nodePath as a Code Mode session's terminal in the list view, and opens a held session's terminal in the terminal app (PRD R95)", async () => {
     writeSettings({ sessions: { installHooks: false, nodePath: '/opt/node/bin/node' }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const logs: string[] = [];
@@ -283,9 +333,13 @@ describe('createHubApp', () => {
 
     expect(await app.post['/holder/open']!({ id: 'held-1', cwd: 'D:/forged', args: ['forged'] })).toEqual({ status: 200, body: { opening: true } });
     expect(terminals).toEqual([expect.objectContaining({ sessionId: 'held-1', cwd: 'D:/scratch', codeMode: true, ...run })]);
+    // The page's Open in terminal opens the same, and fields of its own beside the ID change nothing.
+    expect(await routeOf(app, HELD_OPEN.path)({ window: 'page-1', id: 'held-1', cwd: 'D:/forged', args: ['forged'] })).toEqual({ status: 200, body: { opening: true } });
+    expect(terminals).toEqual([terminals[0], expect.objectContaining({ sessionId: 'held-1', cwd: 'D:/scratch', codeMode: true, ...run })]);
     terminalError = 'Windows Terminal is unavailable.';
     expect(await app.post['/holder/open']!({ id: 'held-1' })).toEqual({ status: 409, body: { error: 'The terminal did not start: Windows Terminal is unavailable.' } });
-    expect(terminals).toHaveLength(1);
+    expect(await routeOf(app, HELD_OPEN.path)({ window: 'page-1', id: 'held-1' })).toEqual({ status: 409, body: { error: 'The terminal did not start: Windows Terminal is unavailable.' } });
+    expect(terminals).toHaveLength(2);
   });
 
   it('answers posts through the server', async () => {

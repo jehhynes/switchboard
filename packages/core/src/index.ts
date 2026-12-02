@@ -48,3 +48,5 @@ export * from './routes/selectionRoutes.js';
 export * from './routes/rowRoutes.js';
 export * from './routes/sessionInputRoutes.js';
 export * from './routes/extensionRoutes.js';
+export * from './routes/deviceRoutes.js';
+export * from './routes/heldRoutes.js';

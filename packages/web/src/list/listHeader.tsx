@@ -14,6 +14,10 @@ import type { NoticeAction, PageGroup, PageHeader, PageNotice, PageRow, SourceGr
 import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import type { FolderPlaces } from '@switchboard/core/newSessionRoutes';
+import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/core/deviceRoutes';
+import type { DeviceView, Pairing } from '@switchboard/core/deviceRoutes';
+import { HELD_LIST, HELD_OPEN, HELD_STOP, HOLDER_RESTART } from '@switchboard/core/heldRoutes';
+import type { HeldView } from '@switchboard/core/heldRoutes';
 import { call } from '../connection/call.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import type { DotView } from '../connection/connectionView.js';
@@ -22,11 +26,8 @@ import { device } from '../shell/deviceStorage.js';
 type Answer = { status: number; body: Record<string, unknown> };
 
 /** A session in the hub's dock view (PRD R94). */
-export interface HeldRow {
-  session: string; item: string; nativeSessionId: string; cwd: string; state: string;
-  idle: string; memory: string; clients: number; orphan: boolean; exited: boolean;
-  terminal: object | null;
-}
+/** A row of Background sessions, as the hub lists it. */
+export type HeldRow = HeldView;
 
 export interface ListHeaderDeps {
   fetch?: typeof fetch;
@@ -54,23 +55,10 @@ export interface ListHeaderDeps {
   connection?(): DotView | null;
 }
 
-/** A pairing link the hub gave out (architecture.md § Remote access): its URL, its code and when both stop working. */
-export interface Pairing {
-  url: string;
-  code: string;
-  host: string;
-  expiresAt: number;
-}
+export type { Pairing };
 
 /** A signed-in device as the hub lists it (architecture.md § Remote access). */
-export interface Device {
-  id: string;
-  label: string;
-  host: string | null;
-  login: string | null;
-  usedAt: number;
-  current: boolean;
-}
+export type Device = DeviceView;
 
 /** How long after the last key the New session form asks the hub about a typed folder. */
 export const FOLDER_CHECK_MS = 300;
@@ -1423,13 +1411,13 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     dialog.error = null;
     redraw();
 
-    const [pairing, devices] = await Promise.all([deps.post('page-pair', {}), deps.post('page-devices', {})]);
+    const [pairing, devices] = await Promise.all([call(deps.post, PAIR, {}), call(deps.post, DEVICES, {})]);
 
     dialog.busy = false;
-    dialog.pairing = pairing.status === 200 ? (pairing.body as unknown as Pairing) : null;
+    dialog.pairing = 'value' in pairing ? pairing.value : null;
     dialog.copied = null;
-    dialog.error = pairing.status === 200 ? null : String(pairing.body['error'] ?? 'Switchboard did not give a code.');
-    dialog.devices = devices.status === 200 ? ((devices.body['devices'] as Device[] | undefined) ?? []) : (dialog.devices ?? []);
+    dialog.error = 'value' in pairing ? null : String(pairing.failed.body['error'] ?? 'Switchboard did not give a code.');
+    dialog.devices = 'value' in devices ? devices.value.devices : (dialog.devices ?? []);
     redraw();
   };
   /** Pair a device…: a new pairing link and the signed-in devices. */
@@ -1442,7 +1430,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     await pairAgain(dialog);
   };
   /** Signs one device out, then lists the devices again. */
-  const changeDevice = async (command: 'page-device-revoke', body: Record<string, unknown>, failed: string): Promise<void> => {
+  const revokeDevice = async (id: string): Promise<void> => {
     const dialog = view.dialog;
 
     if (dialog?.kind !== 'devices' || dialog.busy) {
@@ -1453,15 +1441,14 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     dialog.error = null;
     redraw();
 
-    const answer = await deps.post(command, body);
-    const devices = await deps.post('page-devices', {});
+    const answer = await call(deps.post, DEVICE_REVOKE, { id });
+    const devices = await call(deps.post, DEVICES, {});
 
     dialog.busy = false;
-    dialog.error = answer.status === 200 ? null : String(answer.body['error'] ?? failed);
-    dialog.devices = devices.status === 200 ? ((devices.body['devices'] as Device[] | undefined) ?? []) : dialog.devices;
+    dialog.error = 'value' in answer ? null : String(answer.failed.body['error'] ?? 'The device was not signed out.');
+    dialog.devices = 'value' in devices ? devices.value.devices : dialog.devices;
     redraw();
   };
-  const revokeDevice = (id: string): Promise<void> => changeDevice('page-device-revoke', { id }, 'The device was not signed out.');
   let heldTimer: ReturnType<typeof setTimeout> | null = null;
   let heldRead = 0;
   const refreshHeld = async (dialog: Extract<HeaderDialog, { kind: 'held' }>): Promise<void> => {
@@ -1469,17 +1456,17 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     if (heldTimer !== null) clearTimeout(heldTimer);
     dialog.refreshing = true;
     const read = ++heldRead;
-    const answer = await deps.post('held-list', {});
+    const answer = await call(deps.post, HELD_LIST, {});
     dialog.refreshing = false;
     if (view.dialog !== dialog) return;
     if (read !== heldRead) {
       void refreshHeld(dialog);
       return;
     }
-    if (answer.status === 200) {
-      dialog.rows = (answer.body['held'] as HeldRow[] | undefined) ?? [];
+    if ('value' in answer) {
+      dialog.rows = answer.value.held;
       dialog.listError = null;
-    } else dialog.listError = String(answer.body['error'] ?? 'Background sessions could not be listed.');
+    } else dialog.listError = String(answer.failed.body['error'] ?? 'Background sessions could not be listed.');
     redraw();
     heldTimer = setTimeout(() => { if (dialog.stopping === null) void refreshHeld(dialog); }, 5000);
   };
@@ -1491,10 +1478,10 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     dialog.error = null;
     dialog.result = null;
     redraw();
-    const answer = await deps.post(command, { id });
+    const answer = command === 'held-stop' ? await call(deps.post, HELD_STOP, { id }) : await call(deps.post, HELD_OPEN, { id });
     if (view.dialog !== dialog) return;
     dialog.busy = false;
-    if (answer.status !== 200) dialog.error = String(answer.body['error'] ?? 'Switchboard did not answer.');
+    if ('failed' in answer) dialog.error = String(answer.failed.body['error'] ?? 'Switchboard did not answer.');
     else dialog.result = command === 'held-stop' ? `Stopped background session ${id}.` : 'Opening terminal…';
     dialog.stopping = null;
     redraw();
@@ -1528,12 +1515,12 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     redraw();
 
     if (dialog.kind === 'holder') {
-      const answer = await deps.post('page-holder-restart', { detail: holderRestart(shown)?.confirm.detail ?? '' });
+      const answer = await call(deps.post, HOLDER_RESTART, { detail: holderRestart(shown)?.confirm.detail ?? '' });
 
       dialog.busy = false;
-      dialog.error = answer.status === 200 ? null : String(answer.body['error'] ?? 'Switchboard did not answer.');
+      dialog.error = 'value' in answer ? null : String(answer.failed.body['error'] ?? 'Switchboard did not answer.');
 
-      if (answer.status === 200 && view.dialog === dialog) {
+      if ('value' in answer && view.dialog === dialog) {
         view.dialog = null;
       }
 

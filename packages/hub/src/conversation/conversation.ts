@@ -324,8 +324,6 @@ export interface ConversationServiceDeps {
   pageList?(): PageListGroup[];
   /** The web page's list header: the configured sources (architecture.md § Web page). */
   pageHeader?(): PageHeader;
-  /** Restarts a terminal holder from an older build and resumes its sessions: why not, or null once it started. */
-  restartHolder?(detail?: string): string | null;
   /** The registered providers, in display order, which a new session may name (PRD R22). */
   providers(): ReadonlyArray<{ id: string; label: string }>;
   /** A session as its provider shows it: its short ID, whether it takes messages, and why not. */
@@ -1909,25 +1907,6 @@ export class ConversationService {
     return history === null ? { status: 409, body: { error: `Unknown ticket ${String(ticketId)}.` } } : { status: 200, body: { view: historyView(history, this.deps.now(), { view: (session) => this.deps.providerView(session), label: (id) => this.deps.providers().find((one) => one.id === id)?.label ?? id }, this.deps.reports), categories: [...CATEGORIES] } };
   }
 
-
-  /**
-   * `page-holder-restart {window, detail}` (architecture.md § Restarting the holder): the list header's Restart and resume, which restarts a terminal
-   * holder from an older build and resumes its sessions; `detail` is the confirmation the operator accepted. 403 for a key that is not a page's, 409 with the hub's refusal.
-   */
-  pageHolderRestart(body: Record<string, unknown>): { status: number; body: unknown } {
-    if (typeof body['window'] !== 'string') {
-      return { status: 400, body: { error: 'Expected {window}.' } };
-    }
-
-    if (!this.deps.pageScopes.isPage(body['window'])) {
-      return this.#outside(body['window']);
-    }
-
-    const detail = typeof body['detail'] === 'string' ? body['detail'] : undefined;
-    const why = this.deps.restartHolder === undefined ? 'Switchboard cannot restart background sessions from this page.' : this.deps.restartHolder(detail);
-
-    return why === null ? { status: 200, body: { started: true } } : { status: 409, body: { error: why } };
-  }
 
   #pageHello(key: string): Record<string, unknown> {
     const event = this.#pageListEvent();

@@ -2,6 +2,7 @@
 // hub's config routes as page commands. Its state, fields and pages are in settingsModel.ts.
 import type { VNode } from 'preact';
 import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@switchboard/core/settingsRoutes';
+import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/core/deviceRoutes';
 import type { SettingsSaved } from '@switchboard/core/settingsRoutes';
 import { call } from '../connection/call.js';
 import type { Called } from '../connection/call.js';
@@ -115,12 +116,12 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
 
     const [first, listed] = await (async () => {
       if (action.revoke !== undefined) {
-        const answer = await deps.post('page-device-revoke', { id: action.revoke });
+        const answer = await call(deps.post, DEVICE_REVOKE, { id: action.revoke });
 
-        return [answer, await deps.post('page-devices', {})] as const;
+        return [answer, await call(deps.post, DEVICES, {})] as const;
       }
 
-      return action.pair === true ? Promise.all([deps.post('page-pair', {}), deps.post('page-devices', {})]) : Promise.all([null, deps.post('page-devices', {})]);
+      return Promise.all([action.pair === true ? call(deps.post, PAIR, {}) : null, call(deps.post, DEVICES, {})]);
     })();
 
     if (mine !== remoteSeq) {
@@ -128,15 +129,15 @@ export function settings(host: HTMLElement, deps: SettingsDeps): Settings {
     }
 
     remote.busy = false;
-    remote.devices = listed.status === 200 ? ((listed.body['devices'] as Device[] | undefined) ?? []) : (remote.devices ?? []);
-    remote.error = listed.status === 200 ? null : String(listed.body['error'] ?? 'Switchboard did not list the devices.');
+    remote.devices = 'value' in listed ? listed.value.devices : (remote.devices ?? []);
+    remote.error = 'value' in listed ? null : String(listed.failed.body['error'] ?? 'Switchboard did not list the devices.');
 
-    if (first !== null && first.status !== 200) {
-      remote.error = String(first.body['error'] ?? (action.pair === true ? 'Switchboard did not give a code.' : 'The device was not signed out.'));
+    if (first !== null && 'failed' in first) {
+      remote.error = String(first.failed.body['error'] ?? (action.pair === true ? 'Switchboard did not give a code.' : 'The device was not signed out.'));
     }
 
     if (action.pair === true) {
-      remote.pairing = first?.status === 200 ? (first.body as unknown as Pairing) : null;
+      remote.pairing = first !== null && 'value' in first && 'url' in first.value ? first.value : null;
       remote.copied = null;
     }
 
