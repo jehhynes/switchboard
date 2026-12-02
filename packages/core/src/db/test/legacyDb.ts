@@ -12,8 +12,19 @@ export function legacyDb(path: string): DatabaseSync {
   return db;
 }
 
-/** Returns a database the current schema wrote to the schema before commands that create work kept their operations. */
+/**
+ * Returns a database the current schema wrote to the schema before schedules had their own state: each schedule's definition in its ticket's
+ * `sourceId` and its last check in the ticket's `lastPolledAt`, and a removed schedule's `sourceId` null.
+ */
+export function withoutScheduleStates(db: DatabaseSync): void {
+  db.exec(`UPDATE tickets SET (sourceId, lastPolledAt) = (SELECT definition, checkedAt FROM scheduleStates WHERE name = tickets.sourceKey)
+      WHERE source = 'schedule' AND sourceKey IN (SELECT name FROM scheduleStates);
+    DROP TABLE scheduleStates;`);
+}
+
+/** Returns a database the current schema wrote to the schema before commands that create work kept their operations, and schedules their state, which came later. */
 export function withoutOperations(db: DatabaseSync): void {
+  withoutScheduleStates(db);
   db.exec('DROP TABLE operations;');
 }
 

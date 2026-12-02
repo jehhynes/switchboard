@@ -932,32 +932,33 @@ class Flow {
 
   /**
    * PRD R82: keeps a ticket for each schedule, and gives each schedule that came due since the last tick a work item, unless it has an open one.
-   * The ticket's `lastPolledAt` is when its schedule was last checked, so a time that passed while the hub was stopped runs once at the next tick,
-   * and its `sourceId` is the schedule's `scheduleText`, so a schedule added again or moved starts from now instead of catching up.
+   * A schedule's state holds when it was last checked and its `scheduleText` then, so a time that passed while the hub was stopped runs once
+   * at the next tick, and a schedule changed or added again starts from now instead of catching up.
    */
   runSchedules(): void {
     const configured = this.context.settings.schedules;
 
-    for (const ticket of this.store.work.tickets(SCHEDULE_SOURCE)) {
-      if (configured[ticket.sourceKey] === undefined && ticket.sourceId !== null) {
-        this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: ticket.id, workItemId: null, sessionId: null, detail: { name: ticket.sourceKey } });
-        this.store.work.updateTicket(ticket.id, { sourceId: null });
+    for (const { name } of this.store.schedules.states()) {
+      if (configured[name] === undefined) {
+        this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: this.store.work.findTicket(SCHEDULE_SOURCE, name)?.id ?? null, workItemId: null, sessionId: null, detail: { name, removed: true } }, true);
+        this.store.schedules.remove(name);
       }
     }
 
     for (const [name, schedule] of Object.entries(configured)) {
-      this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: this.store.work.findTicket(SCHEDULE_SOURCE, name)?.id ?? null, workItemId: null, sessionId: null, detail: { name } });
+      const known = this.store.work.findTicket(SCHEDULE_SOURCE, name);
+      const state = this.store.schedules.state(name);
+      const when = scheduleText(schedule);
+      // A new ticket's first sighting says the schedule began; History says when a known one's definition changed or it came back.
+      const changed = known !== null && state?.definition !== when;
+
+      this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: known?.id ?? null, workItemId: null, sessionId: null, detail: changed ? { name, runs: when } : { name } }, changed);
 
       const ticket = this.scheduleTicket(name, schedule);
       const due = latestDue(schedule, this.now);
-      const when = scheduleText(schedule);
-      const checked = ticket.sourceId === when ? ticket.lastPolledAt : null;
+      const checked = state?.definition === when ? state.checkedAt : null;
 
-      if (ticket.sourceId !== when) {
-        this.store.work.updateTicket(ticket.id, { sourceId: when });
-      }
-
-      this.store.work.updateTicket(ticket.id, { lastPolledAt: this.now });
+      this.store.schedules.save({ name, definition: when, checkedAt: this.now });
 
       if (due === null || checked === null || due <= checked) {
         continue;
@@ -989,13 +990,14 @@ class Flow {
     this.insertRun(ticket, schedule, true);
   }
 
-  /** The schedule's ticket, titled by its playbook's description, made when first seen. */
+  /** The schedule's ticket, titled by its playbook's description, made when first seen, which is the schedule's first check. */
   private scheduleTicket(name: string, schedule: ScheduleSettings): Ticket {
     const title = this.context.playbooks.get(schedule.playbook)?.description || name;
     const known = this.store.work.findTicket(SCHEDULE_SOURCE, name);
 
     if (known === null) {
-      return this.store.work.insertTicket({ source: SCHEDULE_SOURCE, sourceKey: name, ref: name, sourceId: scheduleText(schedule), title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: this.now, lastPolledAt: this.now, repoRoot: schedule.repoRoot });
+      this.store.schedules.save({ name, definition: scheduleText(schedule), checkedAt: this.now });
+      return this.store.work.insertTicket({ source: SCHEDULE_SOURCE, sourceKey: name, ref: name, sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: this.now, lastPolledAt: null, repoRoot: schedule.repoRoot });
     }
 
     if (known.title !== title || known.repoRoot !== schedule.repoRoot) {

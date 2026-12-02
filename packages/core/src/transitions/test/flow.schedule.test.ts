@@ -1,4 +1,9 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { MIGRATIONS, Store } from '../../db/store.js';
+import { legacyDb, withoutScheduleStates } from '../../db/test/legacyDb.js';
 import type { ScheduleSettings } from '../../settings/settings.js';
 import { Harness, MINUTE, playbooks, settings } from './flowHarness.js';
 
@@ -33,7 +38,8 @@ describe('schedules (PRD R82)', () => {
 
     tick(h, at(15, 10));
 
-    expect(ticket(h)).toMatchObject({ source: 'schedule', sourceKey: 'cleanup', ref: 'cleanup', repo: '', title: 'Remove finished worktrees', url: '', assigned: true, repoRoot: 'D:/git/widgets', lastPolledAt: at(15, 10) });
+    expect(ticket(h)).toMatchObject({ source: 'schedule', sourceKey: 'cleanup', ref: 'cleanup', repo: '', title: 'Remove finished worktrees', url: '', assigned: true, repoRoot: 'D:/git/widgets' });
+    expect(h.store.schedules.state('cleanup')).toEqual({ name: 'cleanup', definition: 'every week on fri at 12:00', checkedAt: at(15, 10) });
     expect(ticket(h, 'review')).toMatchObject({ title: 'Measure review outcomes', repoRoot: 'D:/git/research' });
     expect(items(h)).toEqual([]);
   });
@@ -102,7 +108,7 @@ describe('schedules (PRD R82)', () => {
 
     tick(h, at(16, 12, 3));
     expect(items(h)).toEqual([]);
-    expect(ticket(h).sourceId).toBe('every week on fri at 12:02');
+    expect(h.store.schedules.state('cleanup')?.definition).toBe('every week on fri at 12:02');
 
     tick(h, at(23, 12, 2));
     expect(items(h)).toHaveLength(1);
@@ -114,16 +120,16 @@ describe('schedules (PRD R82)', () => {
     h.settings = settings();
     tick(h, at(15, 11));
 
-    expect(ticket(h).sourceId).toBeNull();
+    expect(h.store.schedules.state('cleanup')).toBeNull();
 
     h.settings = settings({ schedules: { cleanup: WEEKLY } });
     tick(h, at(23, 13));
 
     expect(items(h)).toEqual([]);
-    expect(h.store.ticketHistory(ticket(h).id)!.events.filter((event) => event.type === 'schedule').map((event) => event.changes.map((change) => change.fields['sourceId']).filter(Boolean))).toEqual([
-      [[null, 'every week on fri at 12:00']],
-      [['every week on fri at 12:00', null]],
-      [[null, 'every week on fri at 12:00']],
+    expect(h.store.ticketHistory(ticket(h).id)!.events.filter((event) => event.type === 'schedule').map((event) => event.detail)).toEqual([
+      { name: 'cleanup' },
+      { name: 'cleanup', removed: true },
+      { name: 'cleanup', runs: 'every week on fri at 12:00' },
     ]);
   });
 
@@ -144,6 +150,8 @@ describe('schedules (PRD R82)', () => {
 
     expect(actions).toMatchObject([{ type: 'start-session', cwd: 'D:/git/research' }]);
     expect(items(h, 'review')).toMatchObject([{ playbook: 'ops:review', status: 'running' }]);
+    // Run now first saw the schedule, so the next tick says no change of definition.
+    expect(h.store.schedules.state('review')).toEqual({ name: 'review', definition: 'by hand', checkedAt: h.now });
     expect(h.send({ type: 'run-schedule', name: 'review' }).refused).toBe('review already has an open work item.');
     expect(h.send({ type: 'run-schedule', name: 'nightly' }).refused).toBe('settings.json has no schedule named nightly.');
     expect(h.store.ticketHistory(ticket(h, 'review').id)!.events.map((event) => `${event.type}/${event.actor}`)).toEqual(['run-schedule/operator', 'run-schedule/operator']);
@@ -203,5 +211,61 @@ describe('schedules (PRD R82)', () => {
 
     h.now = at(17, 6) + MINUTE;
     expect(h.act({ type: 'tick' })).toMatchObject([{ type: 'start-session' }]);
+  });
+
+  it('catches up once, and runs no past time of a changed or re-added schedule, after the migration and a restart', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'switchboard-schedules-'));
+    const path = join(dir, 'old.db');
+    const daily = (hour: number): ScheduleSettings => ({ playbook: 'ops:review', repoRoot: 'D:/git/research', every: 'day', day: null, at: hour * 60 });
+    let store = Store.open(path);
+
+    try {
+      const before = new Harness({ settings: settings({ schedules: { cleanup: WEEKLY, review: daily(9), nightly: daily(2) } }), playbooks: playbooks(undefined, OPS), store });
+      tick(before, at(15, 10));
+      before.settings = settings({ schedules: { cleanup: WEEKLY, review: daily(9) } });
+      tick(before, at(15, 11));
+      store.close();
+
+      // The schema before schedule states: the definition in the ticket's sourceId and the last check in its lastPolledAt, null once removed.
+      const raw = legacyDb(path);
+      withoutScheduleStates(raw);
+      // A removed schedule kept its last check, as the old hub cleared only its sourceId.
+      raw.exec(`PRAGMA user_version = ${MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE scheduleStates'))};
+        UPDATE tickets SET lastPolledAt = ${at(15, 10)} WHERE sourceKey = 'nightly'`);
+      expect(raw.prepare("SELECT sourceKey, sourceId, lastPolledAt FROM tickets WHERE source = 'schedule' ORDER BY sourceKey").all().map((row) => ({ ...row }))).toEqual([
+        { sourceKey: 'cleanup', sourceId: 'every week on fri at 12:00', lastPolledAt: at(15, 11) },
+        { sourceKey: 'nightly', sourceId: null, lastPolledAt: at(15, 10) },
+        { sourceKey: 'review', sourceId: 'every day at 09:00', lastPolledAt: at(15, 11) },
+      ]);
+      raw.close();
+
+      // Restarted a week later with review moved to 10:00 and nightly added again.
+      store = Store.open(path);
+      const after = new Harness({ settings: settings({ schedules: { cleanup: WEEKLY, review: daily(10), nightly: daily(2) } }), playbooks: playbooks(undefined, OPS), store });
+      expect(store.schedules.states()).toEqual([
+        { name: 'cleanup', definition: 'every week on fri at 12:00', checkedAt: at(15, 11) },
+        { name: 'review', definition: 'every day at 09:00', checkedAt: at(15, 11) },
+      ]);
+      expect([ticket(after), ticket(after, 'review'), ticket(after, 'nightly')].map((one) => [one.sourceId, one.lastPolledAt])).toEqual([[null, null], [null, null], [null, null]]);
+
+      tick(after, at(23, 13));
+
+      expect(items(after)).toHaveLength(1);
+      expect(items(after, 'review')).toEqual([]);
+      expect(items(after, 'nightly')).toEqual([]);
+      expect(['cleanup', 'review', 'nightly'].map((name) => after.store.ticketHistory(ticket(after, name).id)!.events.filter((event) => event.type === 'schedule').at(-1)!.detail)).toEqual([
+        { name: 'cleanup', dueAt: at(23, 12), skipped: false },
+        { name: 'review', runs: 'every day at 10:00' },
+        { name: 'nightly', runs: 'every day at 02:00' },
+      ]);
+
+      tick(after, at(24, 10, 1));
+
+      expect(items(after, 'review')).toHaveLength(1);
+      expect(items(after, 'nightly')).toHaveLength(1);
+    } finally {
+      store.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

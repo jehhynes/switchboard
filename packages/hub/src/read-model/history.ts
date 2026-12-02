@@ -381,6 +381,7 @@ class Builder {
         case 'ticket.pool':
           lines.push(after === true ? 'Entered the pool' : 'Left the pool');
           break;
+        // Hubs before schedule states logged a schedule's change of definition and its removal as its ticket's sourceId.
         case 'ticket.sourceId':
           if (this.history.ticket.source === 'schedule') {
             lines.push(after === null ? 'The schedule was removed from settings.json' : `Runs ${str(after)}`);
@@ -467,7 +468,8 @@ class Builder {
     const entry = ended
       ? { ...base, ...this.handledEndedHeadline(skip) }
       : { ...base, ...(foreign ? { refused: null } : event.fact !== null ? this.fact(event.fact, skip) : this.headline(event, detail, skip, sessionChange, state)) };
-    const lines = changes.flatMap((change) => this.changeLines(change, skip));
+    // The change lines, then any lines the headline added after them.
+    const lines = [...changes.flatMap((change) => this.changeLines(change, skip)), ...entry.lines];
 
     for (const change of changes) {
       if (change.entity === 'session' && change.sessionId !== null && 'state' in change.fields) {
@@ -714,8 +716,16 @@ class Builder {
       case 'wake':
         skip.add('snoozed');
         return { category: 'ticket', icon: 'bell', text: 'Snooze ended' };
-      // A schedule's change of title or directory has no headline; its change lines say it (PRD R82).
+      // A schedule's change of title, directory or timing, or its removal, has no headline; its lines say it, the timing's after the change lines (PRD R82).
       case 'schedule':
+        if (detail['removed'] === true) {
+          return { lines: ['The schedule was removed from settings.json'] };
+        }
+
+        if (typeof detail['runs'] === 'string') {
+          return { lines: [`Runs ${detail['runs']}`] };
+        }
+
         if (typeof detail['dueAt'] !== 'number') {
           return {};
         }

@@ -119,6 +119,32 @@ describe('History model', () => {
     expect(texts(view.sections.at(-1)!.entries)).toEqual(['Switchboard first saw the ticket, assigned to you', `The schedule came due at ${timeText(T0 + 25 * 60 * MINUTE)}; it made no work item, because one is still open`]);
   });
 
+  it('says when a schedule changed, was removed from settings.json and came back (PRD R82)', () => {
+    const store = Store.open(':memory:');
+    const cleanup = { playbook: 'dev:question', repoRoot: 'D:/git/widgets', every: 'day' as const, day: null, at: 10 * 60 };
+    const tick = (now: number, schedules: Settings['schedules']) => {
+      const settings: Settings = { ...SETTINGS, schedules };
+      store.transaction(() => handle(store, { type: 'tick' }, { now, settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => 's1', newUuid: () => 'uuid', prepare: () => claudeLaunch(settings, () => 'uuid'), providerSettings: () => CLAUDE_SETTINGS, instructions: () => CLAUDE_INSTRUCTIONS }));
+    };
+
+    tick(T0, { cleanup });
+    tick(T0 + MINUTE, { cleanup: { ...cleanup, at: 11 * 60 } });
+    tick(T0 + 2 * MINUTE, {});
+    tick(T0 + 3 * MINUTE, { cleanup: { ...cleanup, every: null, at: null } });
+    tick(T0 + 4 * MINUTE, { cleanup: { ...cleanup, playbook: 'triage:github', at: 12 * 60 } });
+
+    const view = historyView(JSON.parse(JSON.stringify(store.ticketHistory(1))) as TicketHistory, T0 + 4 * MINUTE, HISTORY_PROVIDERS);
+
+    // A title changed with the timing heads the entry, the timing under it.
+    expect(view.sections.flatMap((section) => section.entries.map((entry) => [entry.text, ...entry.lines]))).toEqual([
+      ['Switchboard first saw the ticket, assigned to you'],
+      ['Runs every day at 11:00'],
+      ['The schedule was removed from settings.json'],
+      ['Runs by hand'],
+      ['Title: Answer a question → Triage', 'Runs every day at 12:00'],
+    ]);
+  });
+
   it("shows an ad-hoc work item's prompt, the edited one after Start with prompt…, and no prompt for a playbook's or a registered session (PRD R59, R77)", () => {
     const run = new Run();
 

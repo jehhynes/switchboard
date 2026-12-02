@@ -7,6 +7,7 @@ import { ownPrompt } from '../list/group.js';
 import type { ConversationMessage, ConversationReply, ConversationState, TranscriptCheckpoint } from '../conversation/conversation.js';
 import { ConversationQueries } from './conversation.js';
 import { HandledAssignmentQueries } from './handledAssignments.js';
+import { ScheduleStateQueries } from './scheduleStates.js';
 import { OperationQueries } from './operations.js';
 import type { ConversationItem, ExternalArtifact, QuestionDismissal, ReplyBlock } from './conversation.js';
 import { AccessQueries } from './access.js';
@@ -728,6 +729,16 @@ export const MIGRATIONS = [
     PRIMARY KEY (actor, command, opId)
   );
   CREATE INDEX operationsByAt ON operations (at);`,
+  // A schedule's last check and the definition it used (PRD R82), moved off its ticket's lastPolledAt and sourceId. A removed schedule, whose
+  // sourceId was cleared, has no state, so adding it again starts from then.
+  `CREATE TABLE scheduleStates (
+    name TEXT PRIMARY KEY,
+    definition TEXT NOT NULL,
+    checkedAt INTEGER NOT NULL
+  );
+  INSERT INTO scheduleStates (name, definition, checkedAt)
+    SELECT sourceKey, sourceId, lastPolledAt FROM tickets WHERE source = 'schedule' AND sourceId IS NOT NULL AND lastPolledAt IS NOT NULL;
+  UPDATE tickets SET sourceId = NULL, lastPolledAt = NULL WHERE source = 'schedule';`,
 ];
 
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */
@@ -888,6 +899,8 @@ export class Store {
   readonly handled: HandledAssignmentQueries;
   /** Commands that created work, by sign-in, command and operation ID. */
   readonly operations: OperationQueries;
+  /** Each schedule's last check, written outside the activity log beside the schedule event that logs its changes. */
+  readonly schedules: ScheduleStateQueries;
   /** The event whose writes are logged; its ID is null until it is stored. */
   #event: (EventRecord & { id: number | null }) | null = null;
 
@@ -906,6 +919,7 @@ export class Store {
     this.conversations = new ConversationQueries(db, this.sessions);
     this.handled = new HandledAssignmentQueries(db);
     this.operations = new OperationQueries(db);
+    this.schedules = new ScheduleStateQueries(db);
   }
 
   /** Opens or creates the database and applies pending migrations. Use `:memory:` in tests. */
