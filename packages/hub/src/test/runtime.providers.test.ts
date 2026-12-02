@@ -22,7 +22,7 @@ import { ATTACH_RESERVATION_MS, BUILT_IN_PROVIDERS, INPUT_SETTLE_MS, PULL_REQUES
 import type { RuntimeDeps } from '../runtime.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
-import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
+import { questionIndex, questionsSince, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { T0, home, playbook, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup } from './runtimeFixtures.js';
 import { PROVIDERS } from './helpers.js';
 import { CodexConversationAdapter } from '../conversation/codexConversation.js';
@@ -807,11 +807,20 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
     expect(h.store.conversations.latestReplies('s1', 10).map((reply) => reply.opening)).toEqual([question.text]);
+    // The work item waits on the operator's answer: it stays running, its row is Blocked on you with the Answer a question mark, and the card's question is open.
+    const waiting = () => {
+      expect(h.store.work.workItem(h.item)?.status).toBe('running');
+      const blocked = listView(h.runtime.snapshot(), T0, 'W').groups.find((group) => group.key === 'blocked');
+      expect(blocked?.rows.find((row) => row.key === `item:${h.item}`)).toMatchObject({ mark: { kind: 'question', title: 'Answer a question' }, turn: 'operator' });
+      expect(questionCardOpen(h.store, 's1', questionsSince(h.store.pageState, T0))).toBe(true);
+    };
+    waiting();
 
     // A later roster read finds the turn already settled and changes nothing.
     await h.runtime.readRoster();
     await h.activity.settled();
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
+    waiting();
     expect(h.unexpected).toEqual([]);
     await h.close();
   });

@@ -164,6 +164,32 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     runtime.stop();
   });
 
+  it('forgets the state a marker or roster entry showed for a session once it ends, keeping a live one', async () => {
+    const { runtime, activity, store } = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() });
+
+    runtime.send({ type: 'adhoc', prompt: 'first', repoRoot: 'D:/git/widgets', start: true });
+    runtime.send({ type: 'adhoc', prompt: 'second', repoRoot: 'D:/git/widgets', start: true });
+    await activity.settled();
+    const [first, second] = store.sessions.activeSessions().map((session) => session.id) as [string, string];
+    // What the runtime holds per session for its held turn ends; read directly, since nothing outside the runtime shows it.
+    const observed = (runtime as unknown as { observed: Map<string, unknown> }).observed;
+
+    runtime.send({ type: 'marker', sessionId: first, state: 'running', detail: null });
+    runtime.send({ type: 'roster', sessions: [{ sessionId: second, state: 'running', detail: null }], checked: [second] });
+    expect([...observed.keys()].sort()).toEqual([first, second].sort());
+
+    // The first session's process is gone from the roster, which ends it.
+    runtime.send({ type: 'roster', sessions: [{ sessionId: second, state: 'running', detail: null }], checked: [first, second] });
+    await activity.settled();
+    expect(store.sessions.session(first)?.state).toBe('ended');
+    expect([...observed.keys()]).toEqual([second]);
+
+    // A marker the ended session's process left behind is not kept either.
+    runtime.send({ type: 'marker', sessionId: first, state: 'idle', detail: null });
+    expect([...observed.keys()]).toEqual([second]);
+    runtime.stop();
+  });
+
   it.each([false, true])('drops a deferred turn end after shutdown, including a rejected read (%s)', async (reject) => {
     const { runtime, activity, store, logs } = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() });
     runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });

@@ -213,7 +213,7 @@ export class Runtime {
   private readonly holder: HolderLink;
   /** Code Mode sessions whose end runs now, so a retry does not end one twice and an attach waits for it (PRD R95). */
   private readonly ending = new Map<string, Promise<void>>();
-  /** The state each session's latest marker or roster entry showed, so a held turn end yields to a later state, such as its next turn (`deferTurnEnds`). */
+  /** The state each live session's latest marker or roster entry showed, so a held turn end yields to a later state, such as its next turn (`deferTurnEnds`); `apply` drops a session once it ends. */
   private readonly observed = new Map<string, SessionState>();
   /** Attach reservations: until when each defers its session's end, for the client to connect (PRD R95). */
   private readonly reservations = new Map<string, number>();
@@ -597,6 +597,13 @@ export class Runtime {
 
       return handled;
     });
+
+    // An ended or deleted session has no turn end to hold, so its observed state goes; any event can end a session.
+    for (const id of this.observed.keys()) {
+      const session = this.deps.store.sessions.session(id);
+
+      if (session === null || session.state === 'ended') this.observed.delete(id);
+    }
 
     // The event is in the store, so an action a pause for a restart holds back runs once the hub resumes, as after a failed handover.
     for (const action of result.actions) {
