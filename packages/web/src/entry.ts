@@ -6,7 +6,7 @@ import { loadConsole, loadDiff, loadMermaid, startPage } from './main.js';
 linkKinds.add('github-pull-request', githubPullRequest);
 linkKinds.add('github-issue', githubIssue);
 
-// The page started: the boot screen in index.html (src/boot.js) gives way to the page's own.
+// The page started: the boot screen in index.html (src/app-shell/boot.js) gives way to the page's own.
 (window as unknown as { switchboardStarted: boolean }).switchboardStarted = true;
 document.getElementById('boot')?.remove();
 

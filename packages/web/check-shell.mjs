@@ -138,11 +138,11 @@ if (browsers.length === 0) {
 const markOf = (pkg) => /const ICON =\s*'([^']+)'/.exec(readFileSync(fileURLToPath(new URL(`../${pkg}/src/provider.ts`, import.meta.url)), 'utf8'))[1];
 const PROVIDERS = [{ id: 'claude', label: 'Claude', icon: markOf('claude') }, { id: 'codex', label: 'Codex', icon: markOf('codex') }];
 
-const SOURCE_FIELDS = JSON.parse(readFileSync(new URL('./test/fixtures/sourceFields.json', import.meta.url), 'utf8'));
+const SOURCE_FIELDS = JSON.parse(readFileSync(new URL('./src/settings/test/fixtures/sourceFields.json', import.meta.url), 'utf8'));
 // Claude's and Codex's settings as the hub sends them, offering the modes this check offered before the providers declared them.
 const OFFERED_MODES = { claude: ['default', 'auto'], codex: ['default'] };
 const PROVIDER_SETTINGS = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./test/fixtures/providerSettings.json', import.meta.url), 'utf8'))).map(([id, settings]) => [
+  Object.entries(JSON.parse(readFileSync(new URL('./src/settings/test/fixtures/providerSettings.json', import.meta.url), 'utf8'))).map(([id, settings]) => [
     id,
     { ...settings, permissionModes: OFFERED_MODES[id], fields: settings.fields.map((field) => (field.key === settings.launch.permissionMode ? { ...field, options: OFFERED_MODES[id] } : field)) },
   ]),

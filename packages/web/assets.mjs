@@ -53,14 +53,14 @@ export async function pageAssets(bundle, diffBuild) {
   const codiconCss = read(join(codicons, 'codicon.css'), 'utf8').replace(/url\("\.\/codicon\.ttf(\?[^"]*)?"\)/, `url("./${shell['codicon.ttf']}")`) + extraIconCss(`./${shell[ICON_FONT]}`);
   // The console's script and xterm.js's styles, loaded only when a console first shows, by the hashed names of this build, so a page open
   // across a hub update fails to load them rather than load another build's.
-  const consoleJs = await bundle('src/consoleEntry.ts');
+  const consoleJs = await bundle('src/console/consoleEntry.ts');
   const consoleName = hashedName('console.js', consoleJs);
   const xtermCss = read(require.resolve('@xterm/xterm/css/xterm.css'), 'utf8');
   const xtermName = hashedName('xterm.css', xtermCss);
   // The page imports the diff viewer and the console from the build it was built with (`__DIFF_BUILD__`, `__CONSOLE_JS__`, `__XTERM_CSS__`).
   const pageJs = await bundle('src/entry.ts', { __DIFF_BUILD__: JSON.stringify(diffBuild), __CONSOLE_JS__: JSON.stringify(consoleName), __XTERM_CSS__: JSON.stringify(xtermName) });
   // The bubbles' and the composer's styles the Conversation view shares come first, so the page's own rules can build on them.
-  const pageCss = ['@switchboard/conversation/bubbles.css', '@switchboard/conversation/composer.css', '@switchboard/conversation/picker.css', '@switchboard/conversation/menu.css', '@switchboard/conversation/questionCard.css'].map((name) => read(require.resolve(name), 'utf8')).join('') + read('src/page.css', 'utf8') + read('src/settings.css', 'utf8') + read('src/changes.css', 'utf8');
+  const pageCss = ['@switchboard/conversation/bubbles.css', '@switchboard/conversation/composer.css', '@switchboard/conversation/picker.css', '@switchboard/conversation/menu.css', '@switchboard/conversation/questionCard.css'].map((name) => read(require.resolve(name), 'utf8')).join('') + read('src/page.css', 'utf8') + read('src/settings/settings.css', 'utf8') + read('src/changes/changes.css', 'utf8');
 
   shell['codicon.css'] = hashedName('codicon.css', codiconCss);
   shell['theme.css'] = hashedName('theme.css', theme);
@@ -69,15 +69,15 @@ export async function pageAssets(bundle, diffBuild) {
 
   // The boot script, inline in index.html so it runs before any file loads, which the page's CSP allows by its hash: it shows Can't reach
   // Switchboard when page.js or a stylesheet fails to load, or the page has not started within 8 s.
-  const boot = read('src/boot.js', 'utf8').trim();
-  const indexHtml = Object.entries(shell).reduce((page, [name, hashed]) => page.replaceAll(`{{${name}}}`, hashed), html('src/index.html').replace('{{boot}}', () => boot));
-  // What the service worker keeps for each build (src/sw.ts): the page and its shell's files, the icons and the manifest.
+  const boot = read('src/app-shell/boot.js', 'utf8').trim();
+  const indexHtml = Object.entries(shell).reduce((page, [name, hashed]) => page.replaceAll(`{{${name}}}`, hashed), html('src/app-shell/index.html').replace('{{boot}}', () => boot));
+  // What the service worker keeps for each build (src/app-shell/sw.ts): the page and its shell's files, the icons and the manifest.
   const icons = {
     'switchboard-small.svg': binary('image/svg+xml', '../../assets/brand/switchboard-small.svg'),
-    'icon-192.png': binary('image/png', 'src/icon-192.png'),
-    'icon-512.png': binary('image/png', 'src/icon-512.png'),
-    'icon-maskable-512.png': binary('image/png', 'src/icon-maskable-512.png'),
-    'apple-touch-icon.png': binary('image/png', 'src/apple-touch-icon.png'),
+    'icon-192.png': binary('image/png', 'src/app-shell/icon-192.png'),
+    'icon-512.png': binary('image/png', 'src/app-shell/icon-512.png'),
+    'icon-maskable-512.png': binary('image/png', 'src/app-shell/icon-maskable-512.png'),
+    'apple-touch-icon.png': binary('image/png', 'src/app-shell/apple-touch-icon.png'),
   };
   const precache = ['/page/', ...[...Object.values(shell), 'manifest.webmanifest', ...Object.keys(icons)].map((name) => `/page/${name}`)];
   const shellVersion = hashOf(indexHtml + JSON.stringify(shell) + JSON.stringify(icons));
@@ -94,11 +94,11 @@ export async function pageAssets(bundle, diffBuild) {
     'codicon.css': shellText('codicon.css', 'text/css; charset=utf-8', codiconCss),
     'codicon.ttf': { ...binary('font/ttf', join(codicons, 'codicon.ttf')), hashed: shell['codicon.ttf'] },
     [ICON_FONT]: { ...binary('font/ttf', join(ICONS_DIR, ICON_FONT)), hashed: shell[ICON_FONT] },
-    // VS Code's Seti file icons (src/seti/LICENSE.txt), which the page loads the first time it draws a file's icon (src/fileIcons.tsx).
+    // VS Code's Seti file icons (src/seti/LICENSE.txt), which the page loads the first time it draws a file's icon (src/files/fileIcons.tsx).
     'file-icons.json': text('application/json', JSON.stringify({ ...JSON.parse(read('src/seti/file-icons.json', 'utf8')), license: read('src/seti/LICENSE.txt', 'utf8') })),
     'seti.woff': binary('font/woff', 'src/seti/seti.woff'),
     'manifest.webmanifest': text('application/manifest+json', JSON.stringify(manifest)),
-    'sw.js': text('text/javascript; charset=utf-8', await bundle('src/swEntry.ts', { __SHELL__: JSON.stringify(precache), __SHELL_VERSION__: JSON.stringify(shellVersion) })),
+    'sw.js': text('text/javascript; charset=utf-8', await bundle('src/app-shell/swEntry.ts', { __SHELL__: JSON.stringify(precache), __SHELL_VERSION__: JSON.stringify(shellVersion) })),
     ...icons,
   };
 

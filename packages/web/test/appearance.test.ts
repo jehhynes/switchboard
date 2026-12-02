@@ -20,7 +20,7 @@ describe('the runs a change affects', () => {
 
   it('runs nothing for the page workspaces’ tests, Markdown, test configs and the baseline record', () => {
     const files = [
-      'packages/web/test/replyFade.test.ts',
+      'packages/web/src/conversation/test/replyFade.test.ts',
       'packages/web/test/fixtures/sample.json',
       'packages/core/src/list/test/icons.test.ts',
       'packages/conversation/test/slices.test.ts',
@@ -46,12 +46,12 @@ describe('the runs a change affects', () => {
   });
 
   it('runs only the fade run for replyFade.ts or check-fade.mjs', () => {
-    expect(runsFor(['packages/web/src/replyFade.ts']).runs).toEqual(['fade']);
+    expect(runsFor(['packages/web/src/conversation/replyFade.ts']).runs).toEqual(['fade']);
     expect(runsFor(['packages/web/check-fade.mjs']).runs).toEqual(['fade']);
   });
 
   it('runs only the offline run for the connection, the service worker and the boot screen', () => {
-    for (const file of ['src/connection.ts', 'src/sw.ts', 'src/swEntry.ts', 'src/boot.js', 'check-offline.mjs']) {
+    for (const file of ['src/connection/connection.ts', 'src/app-shell/sw.ts', 'src/app-shell/swEntry.ts', 'src/app-shell/boot.js', 'check-offline.mjs']) {
       expect(runsFor(['packages/web/' + file]).runs).toEqual(['offline']);
     }
   });
@@ -65,7 +65,7 @@ describe('the runs a change affects', () => {
       'packages/web/src/page.css',
       'packages/web/src/theme.css',
       'packages/web/src/main.ts',
-      'packages/web/src/timeline.tsx',
+      'packages/web/src/conversation/timeline.tsx',
       'packages/web/pin.mjs',
       'packages/web/build.mjs',
       'packages/core/src/list/icons.ts',
@@ -85,18 +85,18 @@ describe('the runs a change affects', () => {
   });
 
   it('joins each file’s runs in the order the runs capture, and names each file’s own runs', () => {
-    const choice = runsFor(['apps/hub/src/main.ts', 'packages/web/src/replyFade.ts', 'packages/web/src/connection.ts']);
+    const choice = runsFor(['apps/hub/src/main.ts', 'packages/web/src/conversation/replyFade.ts', 'packages/web/src/connection/connection.ts']);
 
     expect(choice.runs).toEqual(['offline', 'fade']);
     expect(choice.files).toEqual([
       { file: 'apps/hub/src/main.ts', runs: [] },
-      { file: 'packages/web/src/replyFade.ts', runs: ['fade'] },
-      { file: 'packages/web/src/connection.ts', runs: ['offline'] },
+      { file: 'packages/web/src/conversation/replyFade.ts', runs: ['fade'] },
+      { file: 'packages/web/src/connection/connection.ts', runs: ['offline'] },
     ]);
   });
 
   it('reads Windows path separators as git’s', () => {
-    expect(runsFor(['packages\\web\\src\\replyFade.ts']).runs).toEqual(['fade']);
+    expect(runsFor(['packages\\web\\src\\conversation\\replyFade.ts']).runs).toEqual(['fade']);
   });
 
   it('runs nothing when no file changed', () => {

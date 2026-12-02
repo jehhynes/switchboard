@@ -2650,7 +2650,7 @@ export function typedText(message: ConversationMessage, codeMode: boolean): stri
 
 /** Why a command for a conversation the window no longer shows is refused. */
 // Kept as it is: an open page of an older build compares it to keep a send's opId for a retry; the page shows its own words for it
-// (packages/web/src/request.ts).
+// (packages/web/src/connection/request.ts).
 export const CONVERSATION_CHANGED = "The window's conversation changed.";
 
 /** How many not-sent `opId`s the service remembers, for a `send` repeated after its message left the conversation. */

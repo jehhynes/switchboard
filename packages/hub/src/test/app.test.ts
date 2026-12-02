@@ -584,12 +584,12 @@ describe('createHubApp', () => {
     expect(read.sourceKinds).toEqual(['github', 'zoho', 'forum']);
     expect(read.sourceLabels['forum']).toBe('Forum forum');
     // GitHub's and Zoho's declarations are the ones the page's tests and its browser checks draw.
-    const declared = JSON.parse(readFileSync(join(import.meta.dirname, '../../../web/test/fixtures/sourceFields.json'), 'utf8')) as Record<string, unknown>;
+    const declared = JSON.parse(readFileSync(join(import.meta.dirname, '../../../web/src/settings/test/fixtures/sourceFields.json'), 'utf8')) as Record<string, unknown>;
     expect(read.sourceFields).toEqual({ ...declared, forum: [{ key: 'userId', label: 'User ID', type: 'text' }] });
     expect(Object.keys(declared)).toEqual(['github', 'zoho']);
     // So are Claude's and Codex's settings; a page opened before the page drew them reads the modes as it did, and one opened before it
     // placed their fields reads each field's place.
-    const providers = JSON.parse(readFileSync(join(import.meta.dirname, '../../../web/test/fixtures/providerSettings.json'), 'utf8')) as Record<string, { fields: Array<Record<string, unknown>> }>;
+    const providers = JSON.parse(readFileSync(join(import.meta.dirname, '../../../web/src/settings/test/fixtures/providerSettings.json'), 'utf8')) as Record<string, { fields: Array<Record<string, unknown>> }>;
     const sent = read.providerSettings as Record<string, { fields: Array<Record<string, unknown>> }>;
     expect(Object.fromEntries(Object.entries(sent).map(([id, settings]) => [id, { ...settings, fields: settings.fields.map(({ place: _, ...field }) => field) }]))).toEqual(providers);
     expect(Object.fromEntries(Object.entries(sent).map(([id, { fields }]) => [id, Object.fromEntries(fields.map((field) => [field.key, field['place']]))]))).toEqual({

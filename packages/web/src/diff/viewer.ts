@@ -6,7 +6,7 @@ import { CodeView, processFile, registerCustomTheme } from '@pierre/diffs';
 import type { CodeViewDiffItem, CodeViewItem, CodeViewOptions, FileDiffMetadata } from '@pierre/diffs';
 import { getOrCreateWorkerPoolSingleton } from '@pierre/diffs/worker';
 import type { WorkerPoolManager } from '@pierre/diffs/worker';
-import { largeReason } from '../changesWindow.js';
+import { largeReason } from '../changes/changesWindow.js';
 import type { ChangesMount, ChangesMountOptions, ChangesRowInput, DiffData, DiffMount, DiffMountOptions, FileData, FileMount, FileMountOptions, LineRange, RowContent } from './types.js';
 
 registerCustomTheme('sb-dark-2026', () => import('./themes/sb-dark-2026.json').then((module) => module.default as never));

@@ -26,12 +26,12 @@ const NOT_LOADED = [/\/test\//, /\.md$/, /\/vitest\.config\.ts$/, /\/tsconfig\.t
 /** Files only some runs exercise, as testing.md § Required checks maps them; every other page file affects every run. */
 const SOME_RUNS = {
   'packages/web/check-shell.mjs': ALL.filter((name) => name === 'shell' || name.startsWith('history-')),
-  'packages/web/src/replyFade.ts': ['fade'],
+  'packages/web/src/conversation/replyFade.ts': ['fade'],
   'packages/web/check-fade.mjs': ['fade'],
-  'packages/web/src/connection.ts': ['offline'],
-  'packages/web/src/sw.ts': ['offline'],
-  'packages/web/src/swEntry.ts': ['offline'],
-  'packages/web/src/boot.js': ['offline'],
+  'packages/web/src/connection/connection.ts': ['offline'],
+  'packages/web/src/app-shell/sw.ts': ['offline'],
+  'packages/web/src/app-shell/swEntry.ts': ['offline'],
+  'packages/web/src/app-shell/boot.js': ['offline'],
   'packages/web/check-offline.mjs': ['offline'],
   'packages/web/check-console.mjs': ['console'],
 };

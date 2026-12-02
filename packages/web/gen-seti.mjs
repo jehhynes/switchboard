@@ -64,9 +64,9 @@ for (const folder of readdirSync(join(app, 'extensions')).sort()) {
     for (const name of language.filenames ?? []) names[name.toLowerCase()] = language.id;
     for (const extension of language.extensions ?? []) extensions[extension.toLowerCase()] = language.id;
     for (const pattern of language.filenamePatterns ?? []) {
-      // src/fileIcons.tsx reads only `**`, `*` and `?`.
+      // src/files/fileIcons.tsx reads only `**`, `*` and `?`.
       if (/[{}[\]]/.test(pattern)) {
-        throw new Error(`${folder} registers the glob ${pattern}, which src/fileIcons.tsx cannot read.`);
+        throw new Error(`${folder} registers the glob ${pattern}, which src/files/fileIcons.tsx cannot read.`);
       }
 
       patterns.push([pattern.toLowerCase(), language.id]);
