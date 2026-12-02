@@ -41,15 +41,4 @@ describe('takeLock', () => {
       `\\\\.\\pipe\\switchboard-holder-install-${createHash('sha256').update(win32.resolve('c:\\users\\ada\\.switchboard')).digest('hex').slice(0, 16)}`,
     );
   });
-
-  it.skipIf(process.platform === 'win32')('throws when the older socket file cannot be listened on, releasing the lock it took', async () => {
-    const dir = temp();
-
-    await expect(takeLock(dir, 'install', 0, join(dir, 'missing', 'install.sock'))).rejects.toThrow(/listen/);
-
-    const lock = await takeLock(dir, 'install', 0);
-
-    expect(lock).not.toBeNull();
-    await lock!.release();
-  });
 });

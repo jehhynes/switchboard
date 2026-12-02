@@ -135,8 +135,7 @@ export async function installRelease(dist: string, home: string): Promise<{ hub:
 
   try {
     mkdirSync(board, { recursive: true });
-    // Older builds lock with a socket file on macOS.
-    lock = await takeLock(board, 'release-install', 0, process.platform === 'darwin' ? join(board, 'release-install.sock') : undefined);
+    lock = await takeLock(board, 'release-install', 0);
   } catch (error) {
     return { error: `The install lock of ${board} could not be taken: ${(error as Error).message}` };
   }

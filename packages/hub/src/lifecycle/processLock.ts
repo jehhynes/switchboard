@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
-import { closeSync, constants, openSync, rmSync } from 'node:fs';
+import { closeSync, constants, openSync } from 'node:fs';
 import { createServer } from 'node:net';
 import type { Server } from 'node:net';
 import { join, resolve, win32 } from 'node:path';
-import { answers } from '@switchboard/core';
 
 /** macOS's open(2) flag for an exclusive flock(2) lock, which Node's fs.constants lacks. */
 const O_EXLOCK = 0x20;
@@ -53,22 +52,6 @@ function lockFile(path: string): number | null {
   }
 }
 
-/**
- * A socket file outlives a crashed process, so it is removed when nothing answers on it. Two processes that both find it so can both take it,
- * so only the holder of a lock that rules this out takes one.
- */
-async function socketFile(path: string): Promise<Server | null> {
-  const server = await listen(path);
-
-  if (server !== null || (await answers(path))) {
-    return server;
-  }
-
-  rmSync(path, { force: true });
-
-  return listen(path);
-}
-
 function release(held: Held): Promise<void> {
   if (typeof held === 'number') {
     closeSync(held);
@@ -93,45 +76,11 @@ async function poll(take: () => Promise<Held | null> | Held | null, deadline: nu
 /**
  * Takes the lock `name` of `dir`, waiting up to `waitMs` while another holder has it. Answers the held lock, or null when it is still taken;
  * throws when the lock cannot be taken for another reason. A lock is taken once, even by the process that holds it.
- *
- * `older` is a socket file that older builds lock the same thing with. It is taken too, after the lock itself, so an older process and this one
- * exclude each other; two processes of this build never contend for it, since each takes it only while holding the lock.
  */
-export async function takeLock(dir: string, name: string, waitMs: number, older?: string): Promise<Lock | null> {
+export async function takeLock(dir: string, name: string, waitMs: number): Promise<Lock | null> {
   const deadline = Date.now() + waitMs;
   const address = lockAddress(dir, name);
-  const held: Held[] = [];
+  const lock = await poll(() => (process.platform === 'win32' || process.platform === 'linux' ? listen(address) : lockFile(address)), deadline);
 
-  try {
-    const lock = await poll(() => (process.platform === 'win32' || process.platform === 'linux' ? listen(address) : lockFile(address)), deadline);
-
-    if (lock === null) {
-      return null;
-    }
-
-    held.push(lock);
-
-    if (older !== undefined) {
-      const olderLock = await poll(() => socketFile(older), deadline);
-
-      if (olderLock === null) {
-        await release(lock);
-        return null;
-      }
-
-      held.push(olderLock);
-    }
-
-    return { release: async () => {
-      for (const part of [...held].reverse()) {
-        await release(part);
-      }
-    } };
-  } catch (error) {
-    for (const part of [...held].reverse()) {
-      await release(part);
-    }
-
-    throw error;
-  }
+  return lock === null ? null : { release: () => release(lock) };
 }

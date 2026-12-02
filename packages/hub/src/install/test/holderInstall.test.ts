@@ -2,8 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createServer } from 'node:net';
-import { currentHolderBuild, installHolder, olderInstallLock, reserveHolderBuild } from '../holderInstall.js';
+import { currentHolderBuild, installHolder, reserveHolderBuild } from '../holderInstall.js';
 import { lockAddress } from '../../lifecycle/processLock.js';
 
 const temps: string[] = [];
@@ -127,23 +126,6 @@ describe('installHolder', () => {
     expect(await installHolder(carried(BUILD_A, 'second'), home)).toEqual({ build: BUILD_A });
     expect(readFileSync(join(home, 'holder', BUILD_A, 'holder.js'), 'utf8')).toBe('second');
     expect(existsSync(join(home, 'holder', BUILD_A, 'node_modules', 'node-pty', 'package.json'))).toBe(true);
-  });
-
-  it('waits while an older hub holds the install lock', async () => {
-    const home = temp();
-
-    mkdirSync(join(home, 'holder'), { recursive: true });
-
-    const other = createServer();
-
-    // An older build locks the same named pipe on Windows and a socket file elsewhere.
-    await new Promise<void>((done) => other.listen(process.platform === 'win32' ? lockAddress(home, 'holder-install') : olderInstallLock(home), () => done()));
-
-    let released = false;
-
-    setTimeout(() => other.close(() => (released = true)), 300);
-    expect(await installHolder(carried(BUILD_A), home)).toEqual({ build: BUILD_A });
-    expect(released).toBe(true);
   });
 
   it('lets two installs at once take turns, leaving the current build whole', async () => {

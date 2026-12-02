@@ -1,5 +1,5 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { parseHolderRecord, recordPath } from '@switchboard/holder';
 import { takeLock } from '../lifecycle/processLock.js';
 import type { Lock } from '../lifecycle/processLock.js';
@@ -93,21 +93,13 @@ function alive(pid: number): boolean {
   }
 }
 
-/**
- * The socket file older builds lock a home's holder install with on Linux and macOS. An install takes it too, after the install lock, so it and
- * an older running hub that reserves a build take turns; on Windows both builds lock the same named pipe.
- */
-export function olderInstallLock(home: string): string {
-  return join(resolve(home), HOLDER_DIR, 'install.sock');
-}
-
 /** Runs `work` while holding the install lock of the home, so windows activating at once and a hub reserving a build take turns. */
 async function withInstallLock<T>(home: string, work: () => T, waitMs = LOCK_WAIT_MS): Promise<T | { error: string }> {
   let lock: Lock | null = null;
 
   try {
     mkdirSync(join(home, HOLDER_DIR), { recursive: true });
-    lock = await takeLock(home, 'holder-install', waitMs, process.platform === 'win32' ? undefined : olderInstallLock(home));
+    lock = await takeLock(home, 'holder-install', waitMs);
 
     if (lock === null) {
       return { error: 'Another window is installing the terminal holder.' };
