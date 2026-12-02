@@ -99,12 +99,17 @@ export interface ArtifactsTabInput extends ArtifactsStripInput {
   gone(): void;
   /** Chooses the tab of an artifact. */
   choose(path: string): void;
+  /** Shows the tab of an artifact kept for the work item again, as no choice of the operator's. */
+  reopen(path: string): void;
   /** Closes an artifact's tab for the work item, on every device. */
   close(path: string): void;
 }
 
 /** The artifacts' kind: the artifact shown in the address's `t`, and kept for the work item while chosen. */
 export function artifactsKind(input: ArtifactsTabInput): TabKind {
+  /** Whether an artifact's tab can show: the work item has it and its tab is not closed. */
+  const applies = (path: string): boolean => input.artifacts().some((one) => one.path === path) && !input.closed().has(path);
+
   return {
     ...artifactsStrip(input),
     id: 'artifacts',
@@ -124,7 +129,7 @@ export function artifactsKind(input: ArtifactsTabInput): TabKind {
 
       const path = route.t.slice('artifact:'.length);
 
-      if (input.artifacts().some((one) => one.path === path) && !input.closed().has(path)) {
+      if (applies(path)) {
         input.openTab(path);
       } else {
         input.gone();
@@ -135,6 +140,15 @@ export function artifactsKind(input: ArtifactsTabInput): TabKind {
     route: () => ({ t: `artifact:${input.open() ?? ''}` }),
     show: (tab) => input.choose(tab.subject),
     close: (tab) => input.close(tab.subject),
-    saved: 'work item',
+    // Kept for the work item, and shown again while the work item has it and it is not closed.
+    saved: {
+      reopen: (t) => {
+        const path = t.startsWith('artifact:') ? t.slice('artifact:'.length) : null;
+
+        if (path === null || !applies(path)) return false;
+        input.reopen(path);
+        return true;
+      },
+    },
   };
 }

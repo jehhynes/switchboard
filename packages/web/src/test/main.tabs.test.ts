@@ -247,6 +247,44 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it('opens a work item on the tab the hub keeps for it while that still applies, Console or an artifact, else on Changes', async () => {
+    window.innerWidth = 1920;
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+
+    const { page, source } = start();
+
+    hello(source, { scope: null });
+    const column = () => root.querySelector('#detail [role="tab"][aria-selected="true"] .tab-label')?.textContent;
+    // Each opens another work item from its row, so its kept tab is read anew, with no tabs this device kept for it.
+    const open = async (workItemId: number, patch: Record<string, unknown>) => {
+      localStorage.removeItem('switchboard.tabs');
+      click(`[data-work-item="${workItemId}"]`);
+      await flush();
+      hello(source, { scope: { ...scope, conversations: [...scope.conversations, { ...scope.conversations[0]!, workItemId: 2, title: 'Side', primary: false }], workItemId }, ...patch });
+    };
+
+    await open(1, { tabs: { tab: 'console', closed: [] } });
+    expect(column()).toBe('Console');
+    // A session that has ended has no console.
+    await open(2, { tabs: { tab: 'console', closed: [] }, sessions: [session({ state: 'ended' })] });
+    expect(column()).toBe('Changes');
+    await open(1, { tabs: { tab: 'artifact:chat/plan.md', closed: [] } });
+    expect(column()).toBe('chat/plan.md');
+    // Closed on another device while it shows: the column's fallback takes its place, and is the tab this device keeps for the work item.
+    source.emit('tabs', { workItemId: 1, tabs: { tab: null, closed: [{ path: 'chat/plan.md', updatedAt: 1_500 }] } });
+    expect(column()).toBe('Changes');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(JSON.parse(localStorage.getItem('switchboard.tabs')!)['w1'].side).toBe('diff');
+    // Closed on every device, or gone from the work item.
+    await open(2, { tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/plan.md', updatedAt: 1_500 }] } });
+    expect(column()).toBe('Changes');
+    await open(1, { tabs: { tab: 'artifact:chat/gone.md', closed: [] } });
+    expect(column()).toBe('Changes');
+    page.close();
+  });
+
   it('counts the artifacts a work item has when this device first sees it as opened, and marks only later ones', () => {
     window.innerWidth = 1920;
     onTestFinished(() => {

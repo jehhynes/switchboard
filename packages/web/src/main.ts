@@ -37,7 +37,6 @@ import type { Route as Declared } from '@switchboard/core/route';
 import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
-import type { TabsChange } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import type { RowControl } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
@@ -60,7 +59,7 @@ import { dotView, renderBanner, renderScreen, renderUpdate } from './connection/
 import type { ConnectionView } from './connection/connectionView.js';
 import { renderOpening, renderOpeningHead, renderOpeningSide, renderOpeningTabs } from './shell/opening.js';
 import { fitting, opened as openedSlice, stripTabs } from './tabs/tabs.js';
-import type { TabKind, TabView } from './tabs/tabs.js';
+import type { OpenOn, TabKind, TabView } from './tabs/tabs.js';
 import { conversationKind as newConversationKind } from './conversation/conversationTab.js';
 import { changesKind as newChangesKind, filesKind as newFilesKind } from './changes/changesTabs.js';
 import { historyKind as newHistoryKind } from './history/historyTab.js';
@@ -451,8 +450,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   let historyFor: number | null = null;
   /** Whether the History tab shows: open for the open work item. */
   const historyShown = (): boolean => historyFor !== null && historyFor === state.scope?.workItemId;
-  /** The column's tab where no other applies: History while it is open, else Changes, the column's first tab. */
-  const sideFallback = (): TabKind => (historyShown() ? historyKind : changesKind);
+  /** The column's tab where no other applies: the first of its fallbacks that shows, else the last (`columnFallbacks`). */
+  const sideFallback = (): TabKind => columnFallbacks.find((kind) => kind.shows()) ?? columnFallbacks.at(-1)!;
   /**
    * The kind whose pane the conversation's pane shows: always the conversation while the column has its own place, and the conversation in place
    * of a kind with nothing to show (`TabKind.shows`), but the kind's own fallback while that has something to show (`TabKind.fallback`).
@@ -500,37 +499,29 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** The artifacts whose tabs are closed for the open work item. */
   const closedNow = (): Set<string> => closedArtifacts(state.artifacts, savedTabs?.workItemId === state.scope?.workItemId ? (savedTabs?.closed ?? []) : []);
-      const browserUseful = (): boolean => {
-    const row = selectedRow(state);
-
-    return browserTab() && (iframe.ready) && row !== null && itemLinks();
-  };
-  const browserFirst = (): boolean => browserUseful() && state.session === null;
   /**
-   * The tab a work item opens on where the column folds into the conversation's tabs: Chat, or Browser for a work item with no session yet,
-   * as an unstarted one, whose Chat tab is empty, while it has links to show (PRD R109).
+   * The tab a work item opens on where the column folds into the conversation's tabs: Chat, or the kind that opens in its place
+   * (`TabKind.opensFolded`), Browser for a work item with no session yet while it has links to show (PRD R109).
    */
-  const foldedTab = (): TabKind => (browserFirst() ? linksKind : conversationKind);
+  const foldedTab = (): TabKind => tabKinds.find((kind) => kind.opensFolded?.() === true) ?? conversationKind;
   /** The tab every work item opens on, History or Browser, as the operator last chose it on any device; null before any choice. */
-  let openOn: NonNullable<TabsChange['openOn']> | null = null;
+  let openOn: OpenOn | null = null;
   /**
-   * The tabs a work item opens on: Console or an artifact kept for it while it still applies; otherwise Browser when embedded tabs has links of
-   * the work item to show and the operator last chose Browser, or the work item has no state yet, or before any choice when it also has no
-   * session yet, or History is closed; otherwise History while it is open, else Changes (`sideFallback`). That is the column's tab; where the
-   * column folds into the conversation's tabs, the work item opens on the Chat tab, or on Browser while it has no session yet (`foldedTab`).
+   * The tabs a work item opens on: the tab the hub keeps for it while it still applies (`TabKind.saved`), Console or an artifact; otherwise
+   * the kind a work item opens on (`TabKind.opens`), Browser as its kind decides; otherwise the column's fallback (`sideFallback`). That is the
+   * column's tab; where the column folds into the conversation's tabs, the work item opens on the Chat tab, or on the kind that opens in its
+   * place (`foldedTab`) when the column opens on a kind of its own choosing.
    */
   const openTabs = (): void => {
     const saved = savedTabs?.workItemId === state.scope?.workItemId ? savedTabs?.tab : null;
-    const path = saved?.startsWith('artifact:') === true ? saved.slice('artifact:'.length) : null;
-    const kept: TabKind | null = saved === 'console' && showConsole() ? consoleKind : path !== null && state.artifacts.some((one) => one.path === path) && !closedNow().has(path) ? artifactsKind : null;
-    // A work item with no state yet opens on Browser whatever was chosen before.
-    const reported = state.state !== null;
-    const browser = openOn === 'browser' || !reported || !historyShown() ? browserUseful() : openOn === null && browserFirst();
-    const chosen: TabKind = kept ?? (browser ? linksKind : sideFallback());
 
-    sideKind = chosen;
-    tabKind = !wide() ? (chosen === linksKind ? foldedTab() : conversationKind) : chosen === historyKind || chosen === changesKind ? conversationKind : chosen;
-    view.artifact = chosen === artifactsKind ? path : null;
+    // A kept artifact's kind shows it again (`reopen`).
+    view.artifact = null;
+    const kept = saved == null ? undefined : tabKinds.find((kind) => kind.saved !== undefined && 'reopen' in kind.saved && kind.saved.reopen(saved));
+    const first = kept === undefined ? tabKinds.find((kind) => kind.opens?.(openOn) === true) : undefined;
+
+    sideKind = kept ?? first ?? sideFallback();
+    tabKind = wide() ? (kept ?? first ?? conversationKind) : first !== undefined ? foldedTab() : conversationKind;
   };
   /**
    * Keeps the operator's choice in the hub, for every device: History or Browser as the tab every work item opens on, and Console or an artifact for
@@ -545,7 +536,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    if (shown.saved !== 'work item') {
+    if ('openOn' in shown.saved) {
       openOn = shown.saved.openOn;
       savedTabs = { workItemId, tab: null, closed: savedTabs?.workItemId === workItemId ? savedTabs.closed : [] };
       void callRoute(PAGE_TABS, { workItemId, tab: null, openOn });
@@ -855,6 +846,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     close: () => void (historyFor = null),
     choose: () => chooseTab(historyKind),
   });
+  /** Whether the work item's links can show in embedded tabs. */
+  const browserUseful = (): boolean => browserTab() && iframe.ready && selectedRow(state) !== null && itemLinks();
   const linksKind: TabKind = newLinksKind({
     links: () => (browserTab() ? iframe.tabs : undefined),
     link: () => iframe.selected,
@@ -866,6 +859,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     },
     openLink: (url) => openLinkTab(url, '', false),
     choose: () => chooseTab(linksKind),
+    useful: () => browserUseful(),
+    ahead: () => state.state === null || !historyShown(),
+    first: () => browserUseful() && state.session === null,
   });
   const artifactsKind: TabKind = newArtifactsKind({
     artifacts: () => state.artifacts,
@@ -920,6 +916,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       view.artifact = path;
       chooseTab(artifactsKind);
     },
+    reopen: (path) => void (view.artifact = path),
     close: (path) => {
       setClosed(path, true);
 
@@ -944,6 +941,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     fallback: () => historyKind,
   });
   const tabKinds: readonly TabKind[] = [conversationKind, changesKind, filesKind, historyKind, linksKind, artifactsKind, fileKind, consoleKind];
+  /** The column's tab where no other applies (`sideFallback`): History while it is open, else Changes, the column's first tab. */
+  const columnFallbacks: readonly TabKind[] = [historyKind, changesKind];
   /** A pool ticket's strip: its link tabs alone, as it has no conversation, changes, artifacts or session. */
   const poolLinks = linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true });
   /** A route with the tab an older address names (`TabKind.legacy`) named as it is now. */
@@ -2865,12 +2864,14 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    // While History is closed the column falls back to Changes (`sideFallback`), whose list is read the first time it shows; opening it draws
-    // the page, and is no choice of the operator's.
-    if (side && sideTab() === changesKind && !changes.view.tab) {
+    // The column's fallback with nothing to show yet, as Changes while History is closed (`sideFallback`), whose list is read the first time it
+    // shows, opens as a fallback (`TabKind.standIn`); opening it draws the page, and is no choice of the operator's.
+    const standIn = sideTab().shows() ? undefined : sideTab().standIn;
+
+    if (side && standIn !== undefined) {
       const chosen = tabChosen;
 
-      changes.openChanges(null);
+      standIn();
       tabChosen = chosen;
       changesFallback = true;
       return;
@@ -4520,7 +4521,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     if (chosen !== null) {
       leaving(chosen);
       chooseTab(chosen);
-      view.artifact = chosen === artifactsKind ? view.artifact : null;
+      // Artifacts have no fixed tab, so a fixed tab chosen shows none.
+      view.artifact = null;
       draw();
       saveTab();
       return;
@@ -6248,9 +6250,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       // The artifact shown here closed on another device, as a `tabs` event or a new `hello` tells: History shows in its place, or the conversation
       // where the column folds into the conversation's strip. A `tabs` event only reconciles, so it moves nothing else and keeps no choice.
       if ((type === 'tabs' || type === 'hello') && view.artifact !== null && closedNow().has(view.artifact)) {
+        // The kind that showed it shows nothing now.
+        const sideShowed = sideKind.shows();
+        const tabShowed = tabKind.shows();
+
         view.artifact = null;
-        sideKind = sideKind === artifactsKind ? sideFallback() : sideKind;
-        tabKind = tabKind === artifactsKind ? conversationKind : tabKind;
+        sideKind = sideShowed && !sideKind.shows() ? sideFallback() : sideKind;
+        tabKind = tabShowed && !tabKind.shows() ? conversationKind : tabKind;
       }
 
       const shownItem = state.scope?.workItemId ?? null;

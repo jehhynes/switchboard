@@ -34,7 +34,8 @@ export function consoleKind(input: ConsoleTabInput): TabKind {
       return true;
     },
     route: () => ({ t: 'console' }),
-    saved: 'work item',
+    // Kept for the work item, and shown again while the session still has one.
+    saved: { reopen: (t) => t === 'console' && input.shows() },
     fallback: input.fallback,
   };
 }

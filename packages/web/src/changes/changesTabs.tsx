@@ -45,6 +45,8 @@ export function changesKind(changes: ChangesPart): TabKind {
     id: 'diff',
     shows: () => changes.view.tab,
     pane: { draw: (host) => changes.drawDiff(host), classes: () => ['diff-pane'] },
+    // The column's fallback, read the first time it shows.
+    standIn: () => changes.openChanges(null),
     open: (route) => {
       if (route.t !== 'changes') return false;
       changes.openChanges(route.with?.['f'] ?? null);
