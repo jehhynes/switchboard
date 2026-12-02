@@ -1,5 +1,4 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
-import { approvalStateAfter } from '../model.js';
 import type { Approval, ApprovalState, Comment, DoneReason, Immediacy, Link, Paste, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '../model.js';
 import type { Provider } from '../settings/settings.js';
 import type { NewTicket, NewTriage, NewWorkItem } from '../transitions/domain.js';
@@ -268,7 +267,6 @@ export class WorkQueries {
   readonly #approval: StatementSync;
   readonly #setApproval: StatementSync;
   readonly #setApprovalState: StatementSync;
-  readonly #resetApproval: StatementSync;
   readonly #commentsFor: StatementSync;
   readonly #setPaste: StatementSync;
   readonly #findPaste: StatementSync;
@@ -349,9 +347,6 @@ export class WorkQueries {
       'INSERT OR REPLACE INTO approvals (workItemId, prompt, summary, draft, state) VALUES (:workItemId, :prompt, :summary, :draft, :state)',
     );
     this.#setApprovalState = db.prepare('UPDATE approvals SET state = ? WHERE workItemId = ?');
-    this.#resetApproval = db.prepare(
-      'UPDATE approvals SET state = :state WHERE workItemId = :id AND (SELECT status FROM workItems WHERE id = :id) IS NOT :status',
-    );
     this.#addComment = db.prepare('INSERT INTO comments (workItemId, at, text) VALUES (?, ?, ?)');
     this.#commentsFor = db.prepare('SELECT * FROM comments WHERE workItemId = ? ORDER BY id');
     this.#setPaste = db.prepare(
@@ -515,12 +510,7 @@ export class WorkQueries {
     return { id: this.#insert('workItems', WORK_ITEM, item), ...item };
   }
 
-  /** A change of status also resets the work item's approval to the state the new status leaves it in, whoever writes the status. */
   updateWorkItem(id: number, patch: Partial<NewWorkItem>): void {
-    if (patch.status !== undefined) {
-      this.#resetApproval.run({ id, status: patch.status, state: approvalStateAfter(patch.status) });
-    }
-
     this.#update('workItems', WORK_ITEM, id, patch);
   }
 
@@ -657,7 +647,7 @@ export class WorkQueries {
     this.#setApproval.run(writeRow('approvals', APPROVAL, approval));
   }
 
-  /** Sets where the work item's approval stands, as when a run holds it or a done work item keeps it; does nothing without one. */
+  /** Sets whether a run holds the work item's approval or a done work item keeps it; does nothing without one. */
   setApprovalState(workItemId: number, state: ApprovalState): void {
     this.#setApprovalState.run(state, workItemId);
   }

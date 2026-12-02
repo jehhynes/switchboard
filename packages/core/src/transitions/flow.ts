@@ -9,7 +9,7 @@ import { backoff, givesUp, limitFor, MAX_ATTEMPTS, providerLimitUntil, SETUP_AT_
 import { latestDue, SCHEDULE_SOURCE, scheduleText } from './schedule.js';
 import { isRootPattern, repoOf, repoRoots, samePath, ticketRoot } from '../git/repo.js';
 import type { PermissionMode, Provider, ScheduleSettings, Settings } from '../settings/settings.js';
-import type { LimitReading, Session, SessionKind, SessionState, Ticket, WorkItem, WorkItemStatus } from '../model.js';
+import type { ApprovalState, LimitReading, Session, SessionKind, SessionState, Ticket, WorkItem, WorkItemStatus } from '../model.js';
 import { statusChangePatch, UNSNOOZED } from './domain.js';
 import type { StatusPatch } from './domain.js';
 import { keptWhenDone, returnsToApproval } from './approval.js';
@@ -1322,7 +1322,7 @@ class Flow {
     } else if (resumed && (item.status === 'blocked' || item.status === 'finished')) {
       this.store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
       this.setStatus(item.id, { status: 'running', error: null });
-    } else if (state === 'running' && detail === null && this.store.work.approval(item.id)?.state === 'waiting') {
+    } else if (state === 'running' && detail === null && item.status === 'awaiting-approval' && this.store.work.approval(item.id) !== null) {
       // The operator gave the session more work after its approval report; the report waits until the run ends (PRD R34).
       // A turn that ends with background tasks stays `running` with a detail, so the next prompt or tool call still counts.
       this.store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
@@ -1986,22 +1986,22 @@ class Flow {
   // Status changes
 
   /**
-   * The flow's status changes come here, so statusAt, runStartedAt and readyAt stay true (PRD R27). The status write resets the work item's
-   * approval; a change that holds it for a run, or keeps it on a done work item, says so (`approval`).
+   * The flow's status changes come here, so statusAt, runStartedAt and readyAt stay true (PRD R27). A change of status sets whether a run holds
+   * the work item's approval or the done work item keeps it (`approval`), so neither outlives the status it was set with.
    */
-  private setStatus(id: number, patch: StatusPatch, approval?: 'held' | 'kept'): void {
+  private setStatus(id: number, patch: StatusPatch, approval: ApprovalState = 'none'): void {
     const before = this.store.work.workItem(id)!;
 
     this.store.work.updateWorkItem(id, statusChangePatch(before, patch, this.now));
 
-    if (approval !== undefined && before.status !== patch.status) {
+    if (before.status !== patch.status) {
       this.store.work.setApprovalState(id, approval);
     }
   }
 
   /** Whether a run of the work item that ends now, or its stop, returns it to its approval (PRD R34, R40). */
   private returnsToApproval(item: WorkItem): boolean {
-    return returnsToApproval(this.store.work.approval(item.id));
+    return returnsToApproval(item, this.store.work.approval(item.id));
   }
 
   /** A run or stop ended without a report: the earlier approval waits again, with the cause when the run did not finish. */
@@ -2020,7 +2020,7 @@ class Flow {
     // A done report, settled now or awaiting its recheck, covers the publication; any other ending keeps a waiting or approved-but-unstarted
     // approval for Reopen (PRD R86).
     const reported = reason === 'session' || (latest !== undefined && awaitsRecheck(current, latest));
-    const kept = keptWhenDone(this.store.work.approval(item.id), reported);
+    const kept = keptWhenDone(current, this.store.work.approval(item.id), reported);
 
     this.setStatus(item.id, { status: 'done', doneAt: this.now, doneReason: reason, warning, queuedAt: null, scopeAt }, kept ? 'kept' : undefined);
     this.endHeldSessions(item.id);

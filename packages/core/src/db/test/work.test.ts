@@ -422,7 +422,7 @@ describe('WorkQueries', () => {
     const ticket = work.insertTicket(NEW_TICKET);
     const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
     const other = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
-    const approval = { workItemId: item.id, prompt: '/publish', summary: 'Post the reply', draft: 'D:/acme/reply.md', state: 'waiting' as const };
+    const approval = { workItemId: item.id, prompt: '/publish', summary: 'Post the reply', draft: 'D:/acme/reply.md', state: 'none' as const };
 
     log.writes.length = 0;
     work.setApproval(approval);
@@ -430,41 +430,16 @@ describe('WorkQueries', () => {
     expect(work.approval(item.id)).toEqual({ ...approval, state: 'held' });
 
     work.setApproval({ ...approval, prompt: '/publish v2', summary: null, draft: null });
-    expect(work.approval(item.id)).toEqual({ workItemId: item.id, prompt: '/publish v2', summary: null, draft: null, state: 'waiting' });
+    expect(work.approval(item.id)).toEqual({ workItemId: item.id, prompt: '/publish v2', summary: null, draft: null, state: 'none' });
     // Setting the state of a work item without an approval changes nothing.
     work.setApprovalState(other.id, 'held');
     expect(work.approval(other.id)).toBeNull();
     expect(() => work.setApproval({ ...approval, workItemId: 99 })).toThrow(/FOREIGN KEY/);
-    expect(() => work.setApprovalState(item.id, 'gone' as ApprovalState)).toThrow(/CHECK constraint/);
+    // The states that stored the status are gone.
+    for (const stale of ['gone', 'waiting', 'approved', 'idle']) {
+      expect(() => work.setApprovalState(item.id, stale as ApprovalState)).toThrow(/CHECK constraint/);
+    }
     expect(log.writes).toEqual([]);
-  });
-
-  it('resets an approval to the state each new status leaves it in, whoever writes the status, and keeps it while the status stays', () => {
-    const work = new WorkQueries(db, recordingLog());
-    const ticket = work.insertTicket(NEW_TICKET);
-    const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, status: 'running' });
-    const other = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, status: 'running' });
-    const state = () => work.approval(item.id)?.state;
-
-    work.setApproval({ workItemId: item.id, prompt: '/publish', summary: null, draft: null, state: 'waiting' });
-    work.setApprovalState(item.id, 'held');
-    work.updateWorkItem(item.id, { error: 'Stopped by you.' });
-    work.updateWorkItem(item.id, { status: 'running' });
-    expect(state()).toBe('held');
-
-    work.updateWorkItem(item.id, { status: 'blocked' });
-    expect(state()).toBe('idle');
-    work.updateWorkItem(item.id, { status: 'awaiting-approval' });
-    expect(state()).toBe('waiting');
-    work.updateWorkItem(item.id, { status: 'queued' });
-    expect(state()).toBe('approved');
-    work.setApprovalState(item.id, 'kept');
-    work.updateWorkItem(item.id, { status: 'done' });
-    expect(state()).toBe('idle');
-
-    // A work item without an approval gets none, and another work item's approval stays.
-    work.updateWorkItem(other.id, { status: 'awaiting-approval' });
-    expect([work.approval(other.id), state()]).toEqual([null, 'idle']);
   });
 
   it('deletes a work item with its triages, pastes, comments and approval, leaving its children no parent, and nothing else of the ticket', () => {

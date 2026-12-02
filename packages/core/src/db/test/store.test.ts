@@ -691,7 +691,7 @@ describe('Store', () => {
     const store = Store.open(path);
 
     expect(store.workItem(1)?.status).toBe('awaiting-approval');
-    expect(store.work.approval(1)?.state).toBe('waiting');
+    expect(store.work.approval(1)?.state).toBe('none');
     store.work.setApprovalState(1, 'held');
     expect(store.work.approval(1)?.state).toBe('held');
     store.close();

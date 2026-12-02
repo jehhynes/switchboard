@@ -1,7 +1,7 @@
 import { statusChangePatch } from './domain.js';
 import type { NewWorkItem, Outcome } from './domain.js';
 import type { HistoryLine } from './historyLine.js';
-import type { Approval, WorkItem } from '../model.js';
+import type { Approval, ApprovalState, WorkItem } from '../model.js';
 
 /**
  * A work item's approval (PRD R23, R31): what Approve does, and how a resumed run, a stop, Mark done and Reopen treat it (PRD R34, R40, R86).
@@ -28,13 +28,14 @@ export interface ApproveRecords {
   approval: Approval | null;
 }
 
-/** A work item's writes, such as a new status with the times that change with it. */
-export interface WorkItemChanges {
+/** What Approve writes: the new status with the times that change with it, and the approval, which no run holds once approved. */
+export interface ApproveChanges {
   workItem: { id: number; patch: Partial<NewWorkItem> };
+  approvalState: ApprovalState;
 }
 
 /** PRD R31: Approve queues a task session that runs the approved prompt, as every later start of the work item does. */
-export function approve({ item, approval }: ApproveRecords, event: ApproveEvent, now: number): Outcome<WorkItemChanges, ApprovalFact> {
+export function approve({ item, approval }: ApproveRecords, event: ApproveEvent, now: number): Outcome<ApproveChanges, ApprovalFact> {
   if (item === null) {
     return { refused: `Unknown work item ${event.workItemId}.` };
   }
@@ -43,25 +44,28 @@ export function approve({ item, approval }: ApproveRecords, event: ApproveEvent,
     return { refused: 'The work item is done.' };
   }
 
-  if (approval?.state !== 'waiting') {
+  if (item.status !== 'awaiting-approval' || approval === null) {
     return { refused: 'The work item is not awaiting approval.' };
   }
 
-  return { changes: { workItem: { id: item.id, patch: statusChangePatch(item, { status: 'queued', queuedAt: now, error: null }, now) } }, fact: { type: 'approved' } };
+  return {
+    changes: { workItem: { id: item.id, patch: statusChangePatch(item, { status: 'queued', queuedAt: now, error: null }, now) }, approvalState: 'none' },
+    fact: { type: 'approved' },
+  };
 }
 
 /**
  * Whether the end of a run of the work item, or its stop, returns it to its approval (PRD R34, R40): the run held the approval, or the work
  * item still waits on it. A stop is not a decision on the approval, so Approve stays offered.
  */
-export function returnsToApproval(approval: Pick<Approval, 'state'> | null): boolean {
-  return approval?.state === 'waiting' || approval?.state === 'held';
+export function returnsToApproval(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'state'> | null): boolean {
+  return approval !== null && (item.status === 'awaiting-approval' || approval.state === 'held');
 }
 
 /**
  * Whether a work item becoming done keeps its approval for Reopen (PRD R86): it waited, a run held it, or it was approved and not yet started.
  * A done report, settled or awaiting its recheck (`reported`), covers the publication.
  */
-export function keptWhenDone(approval: Pick<Approval, 'state'> | null, reported: boolean): boolean {
-  return !reported && (returnsToApproval(approval) || approval?.state === 'approved');
+export function keptWhenDone(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'state'> | null, reported: boolean): boolean {
+  return !reported && approval !== null && (returnsToApproval(item, approval) || item.status === 'queued');
 }

@@ -358,7 +358,7 @@ const approval = reportTool({
     return {
       changes: {
         ...(awaitsRecheck(latest, session) ? { doneCheckDropped: session.id } : {}),
-        approval: { workItemId: latest.id, prompt: input.prompt, summary: input.summary, draft: input.report, state: 'waiting' },
+        approval: { workItemId: latest.id, prompt: input.prompt, summary: input.summary, draft: input.report, state: 'none' },
         workItem: { id: latest.id, patch: statusChangePatch(latest, { status: 'awaiting-approval', error: null }, now) },
       },
     };

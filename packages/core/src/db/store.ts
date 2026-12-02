@@ -702,6 +702,12 @@ export const MIGRATIONS = [
   `ALTER TABLE tickets ADD COLUMN number TEXT NOT NULL DEFAULT '';
   UPDATE tickets SET number = substr(ref, instr(ref, '#') + 1)
     WHERE instr(ref, '#') > 0 AND (repo <> '' OR source IN (SELECT source FROM sourceHomes));`,
+  // An approval's state keeps only what its work item's status does not say: held by a run or kept by a done work item (PRD R34, R86).
+  // Waiting and approved were the statuses `awaiting-approval` and `queued` stored again.
+  `ALTER TABLE approvals RENAME COLUMN state TO stateBefore;
+  ALTER TABLE approvals ADD COLUMN state TEXT NOT NULL DEFAULT 'none' CHECK (state IN ('held', 'kept', 'none'));
+  UPDATE approvals SET state = CASE WHEN stateBefore IN ('held', 'kept') THEN stateBefore ELSE 'none' END;
+  ALTER TABLE approvals DROP COLUMN stateBefore;`,
 ];
 
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */

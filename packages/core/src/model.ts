@@ -176,24 +176,14 @@ export interface Approval {
 }
 
 /**
- * Where an approval stands (PRD R23, R31, R34, R86):
- * - `waiting`: the work item is `awaiting-approval`.
- * - `approved`: Approve queued its run, which has not started.
+ * What an approval holds beyond the work item's status, which says whether it waits (`awaiting-approval`) or is approved and not yet started
+ * (`queued`) (PRD R23, R31, R34, R86):
  * - `held`: a resumed session runs on it; the run ending without a report returns the work item to `awaiting-approval` (PRD R34).
  * - `kept`: the work item became done, other than by a done report, while the approval waited, was held or was approved, so Reopen restores
  *   it (PRD R86).
- * - `idle`: none of these, as once its approved run has started.
+ * - `none`: neither. Each status change sets it, so neither outlives the status it was set with.
  */
-export const APPROVAL_STATES = ['waiting', 'approved', 'held', 'kept', 'idle'] as const;
-export type ApprovalState = (typeof APPROVAL_STATES)[number];
-
-/**
- * The state a change of the work item's status leaves its approval in. Every status write applies it, so no state outlives the status it was
- * set for; a change that holds or keeps the approval sets `held` or `kept` after it.
- */
-export function approvalStateAfter(status: WorkItemStatus): ApprovalState {
-  return status === 'awaiting-approval' ? 'waiting' : status === 'queued' ? 'approved' : 'idle';
-}
+export type ApprovalState = 'held' | 'kept' | 'none';
 
 /** A drafted text the operator pastes into the source by hand, such as a customer reply; Copy puts the file's text on the clipboard (PRD R60). */
 export interface Paste {

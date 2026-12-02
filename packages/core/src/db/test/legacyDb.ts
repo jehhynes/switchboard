@@ -12,8 +12,31 @@ export function legacyDb(path: string): DatabaseSync {
   return db;
 }
 
-/** Returns a database the current schema wrote to the schema before tickets stored their number. */
+/**
+ * Returns a database the current schema wrote to the schema whose approval state also stored the status: `waiting` while
+ * `awaiting-approval`, `approved` while `queued`, and `idle` for any other status with no held or kept approval.
+ */
+export function withStatusApprovalStates(db: DatabaseSync): void {
+  db.exec(`ALTER TABLE approvals RENAME COLUMN state TO stateAfter;
+    ALTER TABLE approvals ADD COLUMN state TEXT NOT NULL DEFAULT 'idle' CHECK (state IN ('waiting', 'approved', 'held', 'kept', 'idle'));
+    UPDATE approvals SET state = (
+      SELECT CASE
+        WHEN approvals.stateAfter <> 'none' THEN approvals.stateAfter
+        WHEN w.status = 'awaiting-approval' THEN 'waiting'
+        WHEN w.status = 'queued' THEN 'approved'
+        ELSE 'idle'
+      END
+      FROM workItems w WHERE w.id = approvals.workItemId
+    );
+    ALTER TABLE approvals DROP COLUMN stateAfter;`);
+}
+
+/**
+ * Returns a database the current schema wrote to the schema before tickets stored their number, and before approval states stopped storing
+ * the status, which came later.
+ */
 export function withoutTicketNumbers(db: DatabaseSync): void {
+  withStatusApprovalStates(db);
   db.exec(`ALTER TABLE tickets DROP COLUMN number;`);
 }
 
