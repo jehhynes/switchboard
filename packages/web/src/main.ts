@@ -6130,17 +6130,29 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         }
 
         // A new stream has a new key, unbound: the page selects its work item again.
-        if (state.key !== keyBefore) {
-          focusSent = null;
-          reportFocus(true);
-        }
+        const fresh = state.key !== keyBefore;
 
-        if (state.key !== keyBefore) {
+        if (fresh) {
           rebound = true;
           selection.rebind();
         }
 
-        selection.ask();
+        const resume = (): void => {
+          if (fresh) {
+            focusSent = null;
+            reportFocus(true);
+          }
+
+          selection.ask();
+        };
+
+        // An offline page refuses its own commands, and the connection marks itself live only once the page has read its hello, so after an
+        // outage past the grace period these go once the hello's handling ends.
+        if (connection.state === 'offline') {
+          queueMicrotask(resume);
+        } else {
+          resume();
+        }
       }
 
       // An open History reads again soon after the list changed, as the History tab does after a stream state.

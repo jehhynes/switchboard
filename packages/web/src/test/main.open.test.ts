@@ -248,6 +248,28 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it('selects the open work item again on the new stream after a reconnect past the grace period, with no failure shown', async () => {
+    vi.useFakeTimers();
+    history.replaceState(null, '', '#w=1');
+
+    const { page, source } = start();
+
+    hello(source);
+    await vi.advanceTimersByTimeAsync(0);
+    source.emit('error', {});
+    await vi.advanceTimersByTimeAsync(GRACE_MS);
+    expect(root.querySelector('.conn-banner')).not.toBeNull();
+
+    const before = posts.length;
+    const next = FakeSource.last!;
+
+    next.emit('hello', { key: 'pk2', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(posts.slice(before).filter((post) => post.url.endsWith('/select')).map((post) => post.body)).toEqual([expect.objectContaining({ window: 'pk2', workItemId: 1 })]);
+    expect(root.querySelector('#toast .toast-text')?.textContent ?? '').toBe('');
+    page.close();
+  });
+
   it("shows Can't reach Switchboard in the page's place when it never connected, tries at once on Try now, and goes once a hello comes", async () => {
     vi.useFakeTimers();
     answers['/page/ping'] = { status: 503, body: {} };
