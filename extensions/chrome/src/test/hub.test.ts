@@ -1,15 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BROWSER_PORT as HUB_BROWSER_PORT } from '@switchboard/core';
+import { EXTENSION_PORT as HUB_EXTENSION_PORT } from '@switchboard/core';
 import { IFRAME, SNOOZED } from '@switchboard/core/extensionRoutes';
 import { describe, expect, it, vi } from 'vitest';
-import { BROWSER_PORT, LOCAL_ROUTES, readLocalPage, readRoutes, readSnoozed, remoteRoutes } from '../hub.js';
+import { EXTENSION_PORT, LOCAL_ROUTES, readLocalPage, readRoutes, readSnoozed, remoteRoutes } from '../hub.js';
 import { atDeadline, hungHub, stalledHub } from './deadline.js';
 
 const reply = (status: number, body: string) => async () => new Response(body, { status });
 
 describe('readSnoozed', () => {
-  it('reads the URL list from the hub\'s browser endpoint', async () => {
+  it('reads the URL list from the hub\'s extension port', async () => {
     const fetchUrl = vi.fn(reply(200, '{"urls":["https://github.com/o/r/issues/1"]}'));
 
     expect(await readSnoozed(fetchUrl)).toEqual(['https://github.com/o/r/issues/1']);
@@ -76,7 +76,7 @@ describe('readSnoozed', () => {
   it('uses the hub\'s port, which the manifest permits', () => {
     const manifest = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'manifest.json'), 'utf8'));
 
-    expect(BROWSER_PORT).toBe(HUB_BROWSER_PORT);
+    expect(EXTENSION_PORT).toBe(HUB_EXTENSION_PORT);
     expect(manifest.host_permissions).toEqual(['http://*/*', 'https://*/*']);
   });
 });
@@ -94,7 +94,7 @@ describe('readLocalPage (PRD R69)', () => {
     expect(await readLocalPage(reply(503, '{"origins":["http://127.0.0.1:47616"]}'))).toBeNull();
     expect(await readLocalPage(reply(200, '{"enabled":true,"origins":[]}'))).toBeNull();
     expect(await readLocalPage(reply(200, '{"enabled":true,"origins":["https://evil.example"]}'))).toBeNull();
-    // A page listener's answer names no origins.
+    // A page port's answer names no origins.
     expect(await readLocalPage(reply(200, '{"enabled":true}'))).toBeNull();
     expect(await readLocalPage(reply(200, 'not json'))).toBeNull();
   });

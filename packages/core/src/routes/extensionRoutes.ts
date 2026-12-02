@@ -1,4 +1,4 @@
-// The browser extension's routes (architecture.md § Browser extension), each served on the hub's loopback browser endpoint under its name and
+// The browser extension's routes (architecture.md § Browser extension), each served on the hub's extension port under its name and
 // on the web page's origin under `/v1/browser/`. The extension's service worker calls them; the page does not.
 import { MARK_TITLES } from '../list/group.js';
 import type { BoardTicket, Group, Mark } from '../list/group.js';
@@ -7,18 +7,18 @@ import type { Route } from './route.js';
 import { absentOr, arrayOf, booleanSchema, expecting, nullOr, numberSchema, objectOf, oneOf, stringSchema, trueSchema } from './schema.js';
 import type { Schema } from './schema.js';
 
-/** Where the extension's routes live on the web page's origin, each under its name; the loopback endpoint serves each at `/<name>`. */
+/** Where the extension's routes live on the web page's origin, each under its name; the extension port serves each at `/<name>`. */
 export const EXTENSION_PATH = '/v1/browser/';
 
-/** An extension route's path on the loopback browser endpoint. */
+/** An extension route's path on the extension port. */
 export function loopbackPath(route: ExtensionRoute<unknown, unknown>): string {
   return `/${route.path.slice(EXTENSION_PATH.length)}`;
 }
 
-/** A route of the browser extension's, which the hub serves on both listeners. */
+/** A route of the browser extension's, which the hub serves on both ports. */
 export type ExtensionRoute<I, O, M extends 'GET' | 'POST' = 'GET' | 'POST'> = Route<I, O, M> & { access: { extension: true } };
 
-/** No page key, from this computer's loopback endpoint or with the page's sign-in from a paired device. */
+/** No page key, from this computer's extension port or with the page's sign-in from a paired device. */
 const access = { localOnly: false, extension: true } as const;
 
 /** A read's query, whose parameters the hub ignores. */
@@ -86,11 +86,11 @@ export const UNSNOOZE: ExtensionRoute<{ url: string }, { done: true }, 'POST'> =
 export type IframeState = {
   /** Whether embedded link tabs are on (`web.iframeBrowser`, PRD R125). */
   enabled: boolean;
-  /** The web page's origins on this computer, which the extension embeds and opens; sent on the loopback endpoint only. */
+  /** The web page's origins on this computer, which the extension embeds and opens; sent on the extension port only. */
   origins?: string[];
 };
 
-/** Whether embedded link tabs are on, and on the loopback endpoint the page origins the hub vouches for (PRD R69, R125). */
+/** Whether embedded link tabs are on, and on the extension port the page origins the hub vouches for (PRD R69, R125). */
 export const IFRAME: ExtensionRoute<Record<string, never>, IframeState, 'GET'> = {
   method: 'GET',
   path: `${EXTENSION_PATH}iframe`,

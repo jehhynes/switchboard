@@ -1,4 +1,4 @@
-export * from './routes/browser.js';
+export * from './routes/extensionPort.js';
 export * from './routes/extension.js';
 export * from './install/bundle.js';
 export * from './lifecycle/client.js';

@@ -38,7 +38,7 @@ export async function until<T>(what: () => T | null | Promise<T | null>, within 
 }
 
 /**
- * Opens an event stream on the hub's port with `headers`, calling `onEvent` with each named event and its data line; null when the hub refuses it.
+ * Opens an event stream on the control port with `headers`, calling `onEvent` with each named event and its data line; null when the hub refuses it.
  * `onEnd` runs once when the hub ends it.
  */
 export function openStream(port: number, path: string, headers: Record<string, string>, onEvent?: (event: string, data: string) => void, onEnd?: () => void): Promise<{ close(): void } | null> {

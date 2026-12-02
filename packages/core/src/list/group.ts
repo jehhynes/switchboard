@@ -433,7 +433,7 @@ export function ownPrompt(item: Pick<WorkItem, 'playbook' | 'taskPrompt'>): stri
   return item.playbook === null ? item.taskPrompt : null;
 }
 
-/** A ticket on the browser endpoint's `GET /cards` (PRD R67). `url` is the ticket's URL as stored. */
+/** A ticket on the extension port's `GET /cards` (PRD R67). `url` is the ticket's URL as stored. */
 export interface BoardTicket {
   url: string;
   /** The playbook the list row shows, `<namespace>:triage` during triage, or null before triage chooses one. */

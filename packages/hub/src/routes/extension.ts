@@ -1,11 +1,11 @@
-// The browser extension's declared routes (packages/core/src/routes/extensionRoutes.ts) with their handlers, which the loopback browser endpoint
+// The browser extension's declared routes (packages/core/src/routes/extensionRoutes.ts) with their handlers, which the extension port
 // and the web page's origin both serve (architecture.md § Browser extension).
 import type { IncomingMessage } from 'node:http';
 import { REFUSAL } from '@switchboard/core';
 import type { ExtensionRoute } from '@switchboard/core';
 import type { Reply, RouteReply } from './server.js';
 
-/** Where an extension route's request came: the loopback browser endpoint, or the web page's origin. */
+/** Where an extension route's request came: the extension port, or the web page's origin. */
 export interface ExtensionContext {
   loopback: boolean;
 }
@@ -64,7 +64,7 @@ function readBody(request: IncomingMessage): Promise<string | null> {
 
 /**
  * Reads the JSON body of a request from the Chrome or Firefox extension's background script, or the refusal for any other sender. A web page
- * cannot send it: its JSON content type needs a CORS preflight, which fails because neither listener sends CORS headers, and its Origin is not
+ * cannot send it: its JSON content type needs a CORS preflight, which fails because neither port sends CORS headers, and its Origin is not
  * an extension. A body that is not a JSON object reads as `{}`, which the route's input refuses.
  */
 async function readExtensionBody(request: IncomingMessage): Promise<{ body: unknown } | { reply: Reply }> {
@@ -96,7 +96,7 @@ async function readExtensionBody(request: IncomingMessage): Promise<{ body: unkn
 }
 
 /**
- * Answers a request for an extension route on either listener, once the listener has checked its Host or sign-in: 404 for another method, a
+ * Answers a request for an extension route on either port, once the port has checked its Host or sign-in: 404 for another method, a
  * `GET` with its query as input, a `POST` from an extension with its JSON body. `allowed`, checked once a body is read, refuses a paired device
  * that remote access no longer allows.
  */

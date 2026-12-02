@@ -275,7 +275,7 @@ describe('serveHub', () => {
     expect(exit).toHaveBeenCalledWith(0);
   });
 
-  describe('browser endpoint', () => {
+  describe('extension port', () => {
     const cards: BoardTicket[] = [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:qa-failure', group: 'blocked', snoozed: false }];
     const done = { status: 200, body: { done: true } } as const;
     const app = (urls: string[], snooze: (url: string, until: number | null) => void = () => {}, unsnooze: (url: string) => void = () => {}): HubApp => ({
@@ -341,30 +341,30 @@ describe('serveHub', () => {
       return bound;
     }
 
-    it('serves the app\'s snoozed URLs and cards on the browser port and stops serving them when stopped', async () => {
-      const { port: browserPort, hub } = await onFreePort(async (port, log) => served(await serve({ browserPort: port, log, app: async () => app(['https://github.com/o/r/issues/1']) })), null);
-      const reply = await call(browserPort, 'GET', '/snoozed', null);
+    it('serves the app\'s snoozed URLs and cards on the extension port and stops serving them when stopped', async () => {
+      const { port: extensionPort, hub } = await onFreePort(async (port, log) => served(await serve({ browserPort: port, log, app: async () => app(['https://github.com/o/r/issues/1']) })), null);
+      const reply = await call(extensionPort, 'GET', '/snoozed', null);
 
       expect(reply?.status).toBe(200);
       expect(JSON.parse(reply!.body)).toEqual({ urls: ['https://github.com/o/r/issues/1'] });
-      expect(JSON.parse((await call(browserPort, 'GET', '/cards', null))!.body)).toEqual({
+      expect(JSON.parse((await call(extensionPort, 'GET', '/cards', null))!.body)).toEqual({
         cards: [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:qa-failure', group: 'blocked', snoozed: false }],
       });
 
       await hub.stop('test');
-      expect(await released(browserPort)).toBe(true);
+      expect(await released(extensionPort)).toBe(true);
     });
 
-    it('passes a snooze and an unsnooze from the browser port to the app (PRD R66)', async () => {
+    it('passes a snooze and an unsnooze from the extension port to the app (PRD R66)', async () => {
       const calls: unknown[][] = [];
-      const { port: browserPort } = await onFreePort(
+      const { port: extensionPort } = await onFreePort(
         async (port, log) => served(await serve({ browserPort: port, log, app: async () => app([], (url, until) => void calls.push(['snooze', url, until]), (url) => void calls.push(['unsnooze', url])) })),
         null,
       );
       const post = (path: string, body: unknown) =>
         new Promise<number>((resolve, reject) => {
           const headers = { 'Content-Type': 'application/json', Origin: 'chrome-extension://abc' };
-          const outbound = request({ host: '127.0.0.1', port: browserPort, method: 'POST', path, headers }, (response) => {
+          const outbound = request({ host: '127.0.0.1', port: extensionPort, method: 'POST', path, headers }, (response) => {
             response.resume();
             resolve(response.statusCode ?? 0);
           });
@@ -391,7 +391,7 @@ describe('serveHub', () => {
       await hub.stop('test');
       expect(await released(pagePort)).toBe(true);
 
-      // pagePort 0 in the options serves the page on the hub's port alone, so it logs no web page port.
+      // pagePort 0 in the options serves the page on the control port alone, so it logs no web page port.
       const log = vi.fn();
       const other = served(await serve({ browserPort: null, log, pagePort: 0, app: async () => ({ ...app([]), page, pagePort: () => pagePort }) }));
 
@@ -402,17 +402,17 @@ describe('serveHub', () => {
       await other.stop('test');
     });
 
-    it('logs a taken browser port and serves the hub anyway', async () => {
+    it('logs a taken extension port and serves the hub anyway', async () => {
       const holder = createServer();
 
       await new Promise<void>((done) => holder.listen(0, '127.0.0.1', done));
 
-      const browserPort = (holder.address() as { port: number }).port;
+      const extensionPort = (holder.address() as { port: number }).port;
       const log = vi.fn();
-      const hub = served(await serve({ browserPort, log, app: async () => app([]) }));
+      const hub = served(await serve({ browserPort: extensionPort, log, app: async () => app([]) }));
 
       expect(await findHub(home)).toEqual(hub.record);
-      expect(log).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^hub: browser endpoint not served on 127\\.0\\.0\\.1:${browserPort}: .*EADDRINUSE`)), 'warn');
+      expect(log).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^hub: extension port not served on 127\\.0\\.0\\.1:${extensionPort}: .*EADDRINUSE`)), 'warn');
       await new Promise((done) => holder.close(done));
     });
   });

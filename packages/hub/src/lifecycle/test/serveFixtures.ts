@@ -20,8 +20,8 @@ import { openStream, tempHome, until } from '../../test/helpers.js';
 export let home: string;
 export let remove: () => void;
 export const running: Served[] = [];
-/** Listeners a test started, closed after it. */
-export const listeners: HttpServer[] = [];
+/** Servers a test started, closed after it. */
+export const servers: HttpServer[] = [];
 
 beforeEach(() => {
   ({ home, remove } = tempHome());
@@ -32,9 +32,9 @@ afterEach(async () => {
     await served.stop('test ended');
   }
 
-  for (const listener of listeners.splice(0)) {
-    listener.closeAllConnections();
-    await new Promise((done) => listener.close(done));
+  for (const server of servers.splice(0)) {
+    server.closeAllConnections();
+    await new Promise((done) => server.close(done));
   }
 
   remove();
@@ -81,12 +81,12 @@ export function served(result: ServeResult): Served {
   return result.served;
 }
 
-/** A record of a hub that no longer answers: its port is this test's listener, which answers as something other than a hub. */
+/** A record of a hub that no longer answers: its port is this test's server, which answers as something other than a hub. */
 export async function writeStale(): Promise<void> {
   const other = createHttpServer((_request, response) => response.writeHead(404).end('not a hub'));
 
   await new Promise<void>((done) => other.listen(0, '127.0.0.1', done));
-  listeners.push(other);
+  servers.push(other);
   mkdirSync(switchboardHome(home), { recursive: true });
   writeFileSync(
     hubRecordPath(home),

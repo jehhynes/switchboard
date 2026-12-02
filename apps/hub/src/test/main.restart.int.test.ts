@@ -56,7 +56,7 @@ describe('hub entry point', () => {
       expect(after.build).not.toBe(before.build);
       expect(old.stdout).toContain(`info  hub: restarting from build ${before.build} onto build ${after.build} (it is installed)`);
       expect(old.stdout).toContain(`debug hub: pid ${after.pid} took over with build ${after.build}`);
-      expect(readFileSync(hubLogPath(home), 'utf8')).toContain(`hub: started on build ${after.build}, listening on 127.0.0.1:${after.port} as pid ${after.pid}`);
+      expect(readFileSync(hubLogPath(home), 'utf8')).toContain(`hub: started on build ${after.build}, control port on 127.0.0.1:${after.port} as pid ${after.pid}`);
       // The successor took the lock: a hub started meanwhile waited for it instead.
       expect(readFileSync(hubLogPath(home), 'utf8')).not.toContain('a second start found the hub already running');
 

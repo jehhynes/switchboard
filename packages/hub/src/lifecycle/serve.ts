@@ -5,10 +5,10 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
-import { BROWSER_PORT, HUB_NAME, PROTOCOL, hubRecordPath, switchboardHome } from '@switchboard/core';
+import { EXTENSION_PORT, HUB_NAME, PROTOCOL, hubRecordPath, switchboardHome } from '@switchboard/core';
 import type { HubRecord } from '@switchboard/core';
-import { listenBrowser } from '../routes/browser.js';
-import type { BrowserServer } from '../routes/browser.js';
+import { listenExtension } from '../routes/extensionPort.js';
+import type { ExtensionPort } from '../routes/extensionPort.js';
 import type { ExtensionRouteHandler } from '../routes/extension.js';
 import { findHub, readHubRecord } from './discover.js';
 import { holdHubLock, releaseHubLock } from './hubLock.js';
@@ -31,7 +31,7 @@ export interface HubApp {
   page?: PageRoutes;
   /** The web page's fixed port, `web.port` as the hub started; 0 for none. */
   pagePort?(): number;
-  /** The browser extension's routes, served on the loopback browser endpoint and the page's origin (architecture.md § Browser extension). */
+  /** The browser extension's routes, served on the extension port and the page's origin (architecture.md § Browser extension). */
   extensionRoutes?: readonly ExtensionRouteHandler[];
   /** Gives the app the way to end the remote page streams that a change of remote access no longer allows. */
   attachRemote?(changed: () => void): void;
@@ -56,9 +56,9 @@ export interface ServeOptions {
   configDir: string;
   /** Exit after this long with no connected client, for tests; without it the hub runs until it is stopped. */
   idleMs?: number;
-  /** The browser endpoint's port; null serves none. Defaults to `BROWSER_PORT`. */
+  /** The extension port; null serves none. Defaults to `EXTENSION_PORT`. */
   browserPort?: number | null;
-  /** The web page's fixed port in place of the app's `web.port`; 0 serves the page only on the hub's port. */
+  /** The web page's fixed port in place of the app's `web.port`; 0 serves the page only on the control port. */
   pagePort?: number;
   /** How long a hub that lost the lock waits for the holder's record. */
   waitMs?: number;
@@ -227,19 +227,19 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
   const pagePort = options.pagePort ?? app?.pagePort?.() ?? 0;
 
   if (app?.page !== undefined && pagePort > 0) {
-    // A taken port leaves the page on the hub's own port, whose links then say so.
+    // A taken port leaves the page on the control port, whose links then say so.
     void server.listenPage(pagePort).then((error) =>
-      log(error === null ? `page: served on http://127.0.0.1:${pagePort}/page/` : `page: not served on 127.0.0.1:${pagePort}: ${error}; it is on the hub's port ${server.port}, which changes at each start`, error === null ? 'debug' : 'warn'),
+      log(error === null ? `page: served on http://127.0.0.1:${pagePort}/page/` : `page: not served on 127.0.0.1:${pagePort}: ${error}; it is on the control port ${server.port}, which changes at each start`, error === null ? 'debug' : 'warn'),
     );
   }
 
-  const browserPort = options.browserPort === undefined ? BROWSER_PORT : options.browserPort;
-  let browser: BrowserServer | null = null;
+  const extensionPort = options.browserPort === undefined ? EXTENSION_PORT : options.browserPort;
+  let extension: ExtensionPort | null = null;
 
-  if (app !== undefined && browserPort !== null) {
+  if (app !== undefined && extensionPort !== null) {
     // A taken port, such as one held by a second hub for another home, costs only the Chrome extension.
-    browser = await listenBrowser(browserPort, app.extensionRoutes ?? []).catch((error: unknown) => {
-      log(`hub: browser endpoint not served on 127.0.0.1:${browserPort}: ${String(error)}`, 'warn');
+    extension = await listenExtension(extensionPort, app.extensionRoutes ?? []).catch((error: unknown) => {
+      log(`hub: extension port not served on 127.0.0.1:${extensionPort}: ${String(error)}`, 'warn');
 
       return null;
     });
@@ -362,7 +362,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
         await new Promise((done) => setTimeout(done, 20));
       }
 
-      await browser?.close();
+      await extension?.close();
       // Closing the server ends the streams, whose close handlers still read the app's store, such as the pane's tabs of a page that closes; the
       // app closes after them.
       await server.close();
@@ -375,7 +375,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
     return stopping;
   };
 
-  log(`hub: started on build ${build}, listening on 127.0.0.1:${server.port} as pid ${process.pid}`);
+  log(`hub: started on build ${build}, control port on 127.0.0.1:${server.port} as pid ${process.pid}`);
 
   return { served: { record, stop } };
 }

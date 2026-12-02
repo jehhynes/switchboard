@@ -3,13 +3,13 @@ import { createServer } from 'node:net';
 import { BOARD_TICKETS, IFRAME, SNOOZE, SNOOZED, UNSNOOZE } from '@switchboard/core';
 import type { BoardTicket, IframeState } from '@switchboard/core';
 import { afterEach, describe, expect, it } from 'vitest';
-import { listenBrowser } from '../browser.js';
-import type { BrowserServer } from '../browser.js';
+import { listenExtension } from '../extensionPort.js';
+import type { ExtensionPort } from '../extensionPort.js';
 import { handleExtensionRoute } from '../extension.js';
 import type { ExtensionRouteHandler } from '../extension.js';
 import type { RouteReply } from '../server.js';
 
-let server: BrowserServer | null = null;
+let server: ExtensionPort | null = null;
 
 afterEach(async () => {
   await server?.close();
@@ -48,22 +48,22 @@ function routes(given: { snoozed?: () => string[]; cards?: () => BoardTicket[]; 
 
 const DONE: Done = { status: 200, body: { done: true } };
 
-describe('listenBrowser', () => {
+describe('listenExtension', () => {
   it('vouches for the actual iframe page origins only, with no CORS and a refused rebound Host', async () => {
-    server = await listenBrowser(0, routes({ iframe: async () => ({ enabled: true, origins: ['http://127.0.0.1:4000', 'http://localhost:4000'] }) }));
+    server = await listenExtension(0, routes({ iframe: async () => ({ enabled: true, origins: ['http://127.0.0.1:4000', 'http://localhost:4000'] }) }));
     const response = await get(server.port, '/iframe');
     expect(JSON.parse(response.body)).toEqual({ enabled: true, origins: ['http://127.0.0.1:4000', 'http://localhost:4000'] });
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
     expect((await get(server.port, '/iframe', 'evil.test')).status).toBe(403);
     expect((await get(server.port, '/v1/browser/iframe')).status).toBe(404);
-    await server.close(); server = await listenBrowser(0, routes({ iframe: () => Promise.reject(new Error('no page')) }));
+    await server.close(); server = await listenExtension(0, routes({ iframe: () => Promise.reject(new Error('no page')) }));
     const failed = await get(server.port, '/iframe');
     expect([failed.status, JSON.parse(failed.body)]).toEqual([500, { error: 'Error: no page' }]);
   });
   it('lists the snoozed URLs on each request, with no CORS header', async () => {
     let urls = ['https://github.com/o/r/issues/1'];
 
-    server = await listenBrowser(0, routes({ snoozed: () => urls }));
+    server = await listenExtension(0, routes({ snoozed: () => urls }));
 
     const first = await get(server.port, '/snoozed');
 
@@ -82,7 +82,7 @@ describe('listenBrowser', () => {
       { url: 'https://github.com/o/r/issues/2', playbook: null, group: 'unstarted', snoozed: true, links: [] },
     ];
 
-    server = await listenBrowser(0, routes({ cards: () => cards }));
+    server = await listenExtension(0, routes({ cards: () => cards }));
 
     const first = await get(server.port, '/cards');
 
@@ -104,7 +104,7 @@ describe('listenBrowser', () => {
 
 
   it('refuses another Host, another path and another method', async () => {
-    server = await listenBrowser(0, routes({ snoozed: () => ['https://github.com/o/r/issues/1'] }));
+    server = await listenExtension(0, routes({ snoozed: () => ['https://github.com/o/r/issues/1'] }));
 
     expect((await get(server.port, '/snoozed', `rebound.example:${server.port}`)).status).toBe(403);
     expect((await get(server.port, '/snoozed', '127.0.0.1:1')).status).toBe(403);
@@ -145,7 +145,7 @@ describe('listenBrowser', () => {
     it('snoozes the ticket for an extension origin with a JSON body, with no CORS header', async () => {
       const fake = snoozing(() => DONE);
 
-      server = await listenBrowser(0, routes({ snooze: fake.snooze }));
+      server = await listenExtension(0, routes({ snooze: fake.snooze }));
 
       const timed = await post(server.port, JSON.stringify({ url: ISSUE, until: 1_800_000_000_000 }), { Origin: EXTENSION, 'Content-Type': JSON_TYPE });
       const indefinite = await post(server.port, JSON.stringify({ url: ISSUE, until: null }), { Origin: EXTENSION, 'Content-Type': 'application/json; charset=utf-8' });
@@ -162,7 +162,7 @@ describe('listenBrowser', () => {
     });
 
     it("answers the handler's refusal with its status", async () => {
-      server = await listenBrowser(0, routes({ snooze: (url) => (url === ISSUE ? { status: 409, body: { error: 'The snooze time has passed.' } } : { status: 404, body: { error: `Switchboard has no ticket for ${url}.` } }) }));
+      server = await listenExtension(0, routes({ snooze: (url) => (url === ISSUE ? { status: 409, body: { error: 'The snooze time has passed.' } } : { status: 404, body: { error: `Switchboard has no ticket for ${url}.` } }) }));
 
       const unknown = await post(server.port, JSON.stringify({ url: 'https://github.com/o/r/issues/2', until: null }), { Origin: EXTENSION, 'Content-Type': JSON_TYPE });
       const past = await post(server.port, JSON.stringify({ url: ISSUE, until: 1 }), { Origin: EXTENSION, 'Content-Type': JSON_TYPE });
@@ -175,7 +175,7 @@ describe('listenBrowser', () => {
       const fake = snoozing(() => DONE);
       const body = JSON.stringify({ url: ISSUE, until: null });
 
-      server = await listenBrowser(0, routes({ snooze: fake.snooze }));
+      server = await listenExtension(0, routes({ snooze: fake.snooze }));
 
       expect((await post(server.port, body, { Origin: 'https://github.com', 'Content-Type': JSON_TYPE })).status).toBe(403);
       expect((await post(server.port, body, { Origin: 'null', 'Content-Type': JSON_TYPE })).status).toBe(403);
@@ -193,7 +193,7 @@ describe('listenBrowser', () => {
       const fake = snoozing(() => DONE);
       const headers = { Origin: EXTENSION, 'Content-Type': JSON_TYPE };
 
-      server = await listenBrowser(0, routes({ snooze: fake.snooze }));
+      server = await listenExtension(0, routes({ snooze: fake.snooze }));
 
       for (const body of ['{', '[]', 'null', JSON.stringify({ until: null }), JSON.stringify({ url: '', until: null }), JSON.stringify({ url: ISSUE }), JSON.stringify({ url: ISSUE, until: 'tomorrow' }), `{"url":"${ISSUE}","until":1e999}`, JSON.stringify({ url: ISSUE, until: null, pad: 'x'.repeat(20_000) })]) {
         const reply = await post(server.port, body, headers);
@@ -205,7 +205,7 @@ describe('listenBrowser', () => {
     });
 
     it('serves no snooze route when the hub gives no snooze handler', async () => {
-      server = await listenBrowser(0, routes({}));
+      server = await listenExtension(0, routes({}));
 
       expect((await post(server.port, JSON.stringify({ url: ISSUE, until: null }), { Origin: EXTENSION, 'Content-Type': JSON_TYPE })).status).toBe(404);
       expect((await post(server.port, JSON.stringify({ url: ISSUE }), { Origin: EXTENSION, 'Content-Type': JSON_TYPE }, '/unsnooze')).status).toBe(404);
@@ -222,7 +222,7 @@ describe('listenBrowser', () => {
         const fake = unsnoozing((url) => (url === ISSUE ? DONE : url.endsWith('/3') ? { status: 409, body: { error: 'Unknown ticket.' } } : { status: 404, body: { error: `Switchboard has no ticket for ${url}.` } }));
         const headers = { Origin: EXTENSION, 'Content-Type': JSON_TYPE };
 
-        server = await listenBrowser(0, routes({ unsnooze: fake.unsnooze }));
+        server = await listenExtension(0, routes({ unsnooze: fake.unsnooze }));
 
         const done = await post(server.port, JSON.stringify({ url: ISSUE }), headers, '/unsnooze');
         const unknown = await post(server.port, JSON.stringify({ url: 'https://github.com/o/r/issues/2' }), headers, '/unsnooze');
@@ -239,7 +239,7 @@ describe('listenBrowser', () => {
         const fake = unsnoozing(() => DONE);
         const body = JSON.stringify({ url: ISSUE });
 
-        server = await listenBrowser(0, routes({ unsnooze: fake.unsnooze }));
+        server = await listenExtension(0, routes({ unsnooze: fake.unsnooze }));
 
         expect((await post(server.port, body, { Origin: 'https://github.com', 'Content-Type': JSON_TYPE }, '/unsnooze')).status).toBe(403);
         expect((await post(server.port, body, { 'Content-Type': JSON_TYPE }, '/unsnooze')).status).toBe(403);
@@ -263,7 +263,7 @@ describe('listenBrowser', () => {
 
     const port = (holder.address() as { port: number }).port;
 
-    await expect(listenBrowser(port, routes({}))).rejects.toThrow(/EADDRINUSE/);
+    await expect(listenExtension(port, routes({}))).rejects.toThrow(/EADDRINUSE/);
     await new Promise((done) => holder.close(done));
   });
 });

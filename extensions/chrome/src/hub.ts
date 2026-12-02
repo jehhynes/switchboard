@@ -1,12 +1,12 @@
 import { BOARD_TICKETS, IFRAME, SNOOZE, SNOOZED, UNSNOOZE, loopbackPath } from '@switchboard/core/extensionRoutes';
 import type { ExtensionRoute } from '@switchboard/core/extensionRoutes';
 
-/** The hub's browser endpoint port; equal to `BROWSER_PORT` in @switchboard/core and the manifest's host permission. */
-export const BROWSER_PORT = 47615;
+/** The hub's extension port; equal to `EXTENSION_PORT` in @switchboard/core and the manifest's host permission. */
+export const EXTENSION_PORT = 47615;
 
-/** An extension route's address on this computer's loopback browser endpoint. */
+/** An extension route's address on this computer's extension port. */
 export function loopbackUrl(route: ExtensionRoute<unknown, unknown>): string {
-  return `http://127.0.0.1:${BROWSER_PORT}${loopbackPath(route)}`;
+  return `http://127.0.0.1:${EXTENSION_PORT}${loopbackPath(route)}`;
 }
 
 /**
@@ -60,7 +60,7 @@ export interface HubRoutes {
   unsnooze: string;
 }
 
-/** The hub on this computer: its loopback browser endpoint. */
+/** The hub on this computer: its extension port. */
 export const LOCAL_ROUTES: HubRoutes = {
   origin: null,
   snoozed: loopbackUrl(SNOOZED),

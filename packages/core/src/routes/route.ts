@@ -8,7 +8,7 @@ import type { Schema } from './schema.js';
 export interface Access {
   localOnly: boolean;
   /**
-   * The browser extension's route instead (extensionRoutes.ts), which takes no page key: served on the loopback browser endpoint to a loopback
+   * The browser extension's route instead (extensionRoutes.ts), which takes no page key: served on the extension port to a loopback
    * Host, and on the page's origin with the page's cookie; a `POST` needs an extension's `Origin` and a JSON body on both.
    */
   extension?: true;

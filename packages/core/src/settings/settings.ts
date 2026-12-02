@@ -136,7 +136,7 @@ export interface ViewSettings {
 
 /** The web page (architecture.md § Web page). */
 export interface WebSettings {
-  /** The port the hub serves the page on, read at hub start, so an installed page keeps its address; 0 serves it only on the hub's own port. */
+  /** The port the hub serves the page on, read at hub start, so an installed page keeps its address; 0 serves it only on the control port. */
   port: number;
   /** Embedded browser experiment; off by default. */
   iframeBrowser: boolean;

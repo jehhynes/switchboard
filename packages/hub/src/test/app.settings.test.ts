@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 
 
-/** The app's answer to an extension route, from the loopback endpoint unless `loopback` is false, held to the route's declaration. */
+/** The app's answer to an extension route, from the extension port unless `loopback` is false, held to the route's declaration. */
 function extension(app: HubApp, route: ExtensionRoute<unknown, unknown>, body: unknown = {}, loopback = true): Promise<Reply> {
   const handler = app.extensionRoutes?.find((one) => one.route === route);
 
@@ -219,7 +219,7 @@ describe('createHubApp', () => {
     expect(await extension(app, SNOOZED)).toEqual({ status: 200, body: { urls: ['https://github.com/O/r/issues/2'] } });
   });
 
-  it("answers the iframe check with web.iframeBrowser, naming the page's origins only on the loopback endpoint (PRD R125)", async () => {
+  it("answers the iframe check with web.iframeBrowser, naming the page's origins only on the extension port (PRD R125)", async () => {
     writeSettings({ sessions: { installHooks: false }, web: { iframeBrowser: true, port: 4321 } });
     const app = await start();
 

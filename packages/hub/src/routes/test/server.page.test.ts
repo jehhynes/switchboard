@@ -69,14 +69,14 @@ function send(port: number, method: string, path: string, headers: Record<string
   });
 }
 
-/** The 200 body of an extension route's read on the page listener, held to the route's declaration. */
+/** The 200 body of an extension route's read on the page port, held to the route's declaration. */
 async function read(port: number, route: Route<unknown, unknown>, headers: Record<string, string>): Promise<unknown> {
   const reply = await send(port, 'GET', route.path, headers);
 
   return declared(route, { status: reply.status, body: JSON.parse(reply.body) }).body;
 }
 
-/** The 200 body of an extension route's post on the page listener, held to the route's declaration. */
+/** The 200 body of an extension route's post on the page port, held to the route's declaration. */
 async function posted(port: number, route: Route<unknown, unknown>, headers: Record<string, string>, body: unknown): Promise<unknown> {
   const reply = await send(port, 'POST', route.path, headers, body);
 
@@ -400,7 +400,7 @@ describe('the web page routes', () => {
     expect(exchange.status).toBe(303);
     expect((await send(port, 'GET', '/page/', { Cookie: cookie })).status).toBe(200);
     expect((await send(port, 'GET', '/page/', { Cookie: cookie, Host: `localhost:${port}` })).status).toBe(200);
-    // The hub's own port is another address for the page listener.
+    // The control port is another address for the page port.
     expect((await send(port, 'GET', '/page/', { Cookie: cookie, Host: `127.0.0.1:${server.port}` })).status).toBe(403);
     expect((await send(port, 'GET', '/status', { Authorization: `Bearer ${server.token}` })).status).toBe(404);
     expect((await send(port, 'POST', '/page/link', { Authorization: `Bearer ${server.token}` })).status).toBe(404);
@@ -445,7 +445,7 @@ describe('the web page routes', () => {
     stream.destroy();
   });
 
-  it('links to the hub port with a notice once a taken fixed port stays taken, and takes one that frees up in time', async () => {
+  it('links to the control port with a notice once a taken fixed port stays taken, and takes one that frees up in time', async () => {
     await serve();
 
     const holder = createServer();

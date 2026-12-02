@@ -388,8 +388,8 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
     });
   };
 
-  // The hub's port, known once the server listens, and the page's fixed port once its listener listens, or why it does not.
-  let ownPort = 0;
+  // The control port and page port once their servers listen, or why the page port does not.
+  let controlPort = 0;
   let pageServer: Server | null = null;
   let pagePort: number | null = null;
   let pageNotice: string | null = null;
@@ -710,7 +710,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
     }
 
     // The browser extension's routes through the page's origin, with the page's sign-in, which the extension's requests carry as the browser's
-    // own (architecture.md § Browser extension). A post must come from an extension, as on the browser endpoint.
+    // own (architecture.md § Browser extension). A post must come from an extension, as on the extension port.
     if (path.startsWith(EXTENSION_PATH)) {
       const handler = extensionRoutes.get(path);
 
@@ -1032,7 +1032,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
     return true;
   };
 
-  /** A listener on the page's fixed port, which serves the page's routes and nothing else. */
+  /** A server on the page port, which serves the page's routes and nothing else. */
   const listenPageOnce = (port: number): Promise<Server> =>
     new Promise((resolve, reject) => {
       const one = createServer((request, response) => {
@@ -1074,7 +1074,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
       // A one-time link to the web page, which `hub.js web` hands out (architecture.md § Web page), on the page's
       // fixed port once it is known whether the page listens there.
       void pageReady.then(() =>
-        json(response, 200, { url: `http://127.0.0.1:${pagePort ?? ownPort}/page?t=${page.access.token()}`, ...(pageNotice === null ? {} : { notice: pageNotice }) }),
+        json(response, 200, { url: `http://127.0.0.1:${pagePort ?? controlPort}/page?t=${page.access.token()}`, ...(pageNotice === null ? {} : { notice: pageNotice }) }),
       );
     } else if (request.method === 'POST' && path === '/page/revoke' && page !== undefined) {
       // Signs every browser out of the web page and ends the open pages' streams (architecture.md § Web page).
@@ -1148,10 +1148,10 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
       const address = server.address();
       const port = typeof address === 'object' && address !== null ? address.port : 0;
 
-      ownPort = port;
+      controlPort = port;
 
       resolve({
-        pageUrl: () => pageReady.then(() => `http://127.0.0.1:${pagePort ?? ownPort}/page/`),
+        pageUrl: () => pageReady.then(() => `http://127.0.0.1:${pagePort ?? controlPort}/page/`),
         port,
         token,
         clients: () => streams.size,
@@ -1187,7 +1187,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
                 return null;
               } catch (error) {
                 if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE' || Date.now() >= deadline) {
-                  pageNotice = `The web page is not on port ${wanted} (${String(error)}), so this link names the hub's own port, which changes at each hub start, and an installed page cannot reach it. Free port ${wanted} or set web.port in settings.json, then restart the hub.`;
+                  pageNotice = `The web page is not on port ${wanted} (${String(error)}), so this link names the control port, which changes at each hub start, and an installed page cannot reach it. Free port ${wanted} or set web.port in settings.json, then restart the hub.`;
                   return String(error);
                 }
 

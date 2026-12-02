@@ -52,7 +52,7 @@ describe('findHub', () => {
     }
   });
 
-  it('rejects a listener that is not a Switchboard hub', async () => {
+  it('rejects a server that is not a Switchboard hub', async () => {
     const server = await listenHub({ identity: { hub: 'something-else', protocol: 1, version: '0.1.0', pid: 4321 }, onShutdown: () => {} });
 
     try {

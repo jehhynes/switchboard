@@ -1,5 +1,5 @@
 import type { PageRow } from '@switchboard/protocol';
-import { BROWSER_EXTENSION_ID, BROWSER_PORT } from '@switchboard/core/hubRecord';
+import { BROWSER_EXTENSION_ID, EXTENSION_PORT } from '@switchboard/core/hubRecord';
 import { knownLinkView, type LinkContext, type LinkView } from '@switchboard/core/linkKinds';
 import type { Store } from '../shell/store.js';
 
@@ -13,7 +13,7 @@ export function frameUrl(url: string): boolean {
     const value = new URL(url);
     const loopback = (host: string): boolean => host === '127.0.0.1' || host === 'localhost';
     const hub = new URL(location.href);
-    if (value.origin === hub.origin || (loopback(value.hostname) && (value.port === String(BROWSER_PORT) || (loopback(hub.hostname) && value.protocol === hub.protocol && value.port === hub.port)))) return false;
+    if (value.origin === hub.origin || (loopback(value.hostname) && (value.port === String(EXTENSION_PORT) || (loopback(hub.hostname) && value.protocol === hub.protocol && value.port === hub.port)))) return false;
     return url.length <= 2048 && (value.protocol === 'http:' || value.protocol === 'https:') && value.username === '' && value.password === '';
   } catch {
     return false;

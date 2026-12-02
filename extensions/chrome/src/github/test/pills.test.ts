@@ -28,7 +28,7 @@ const working: BoardTicket = { url: 'https://github.com/github/roadmap/issues/10
 describe('readBoardTickets', () => {
   const body = JSON.stringify({ cards: [needs, { url: 'https://desk.example.test/1', playbook: null, group: 'unstarted', snoozed: true }] });
 
-  it('reads the cards from the hub\'s browser endpoint', async () => {
+  it('reads the cards from the hub\'s extension port', async () => {
     const fetchUrl = vi.fn(reply(200, body));
 
     expect(await readBoardTickets(fetchUrl)).toEqual([needs, { url: 'https://desk.example.test/1', playbook: null, group: 'unstarted', snoozed: true }]);

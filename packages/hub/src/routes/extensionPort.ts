@@ -4,17 +4,17 @@ import { loopbackPath } from '@switchboard/core';
 import { answerExtension } from './extension.js';
 import type { ExtensionRouteHandler } from './extension.js';
 
-export interface BrowserServer {
+export interface ExtensionPort {
   port: number;
   close(): Promise<void>;
 }
 
 /**
- * Loopback endpoint for the browser extension, serving each extension route at `/<name>` (packages/core/src/routes/extensionRoutes.ts). A
+ * Extension port, serving each extension route at `/<name>` (packages/core/src/routes/extensionRoutes.ts). A
  * browser extension cannot read `hub.json`, so the port is fixed. It sends no CORS headers, so web pages cannot read it, and it refuses a Host
  * other than the loopback address, against DNS rebinding.
  */
-export function listenBrowser(port: number, handlers: readonly ExtensionRouteHandler[]): Promise<BrowserServer> {
+export function listenExtension(port: number, handlers: readonly ExtensionRouteHandler[]): Promise<ExtensionPort> {
   const routes = new Map(handlers.map((handler) => [loopbackPath(handler.route), handler]));
   const server: Server = createServer((request, response) => {
     const listening = (server.address() as { port: number }).port;
