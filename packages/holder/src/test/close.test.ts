@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closePseudoTerminal, releasePseudoTerminal } from '../src/close.js';
+import { closePseudoTerminal, releasePseudoTerminal } from '../close.js';
 
 /** A node-pty Windows terminal as far as the close reads it. */
 function windowsPty(agent: Record<string, unknown>): { pty: unknown; calls: unknown[][] } {

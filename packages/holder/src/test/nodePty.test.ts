@@ -1,8 +1,8 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ptyFactory } from '../src/nodePty.js';
-import type { NodePtyModule } from '../src/nodePty.js';
-import type { Pty } from '../src/host.js';
+import { ptyFactory } from '../nodePty.js';
+import type { NodePtyModule } from '../nodePty.js';
+import type { Pty } from '../host.js';
 
 const OPTIONS = { cwd: 'D:/work', env: { A: '1' }, cols: 100, rows: 30 };
 

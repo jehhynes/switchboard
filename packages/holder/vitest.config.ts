@@ -11,12 +11,12 @@ export default defineConfig({
   test: {
     env: testTemp(),
     ...ciTimeouts,
-    include: ['test/**/*.test.ts'],
+    include: ['src/**/test/**/*.test.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      // main.ts runs only in the built holder, which test/built.int.test.ts spawns.
-      exclude: ['src/index.ts', 'src/main.ts'],
+      // main.ts runs only in the built holder, which src/test/built.int.test.ts spawns.
+      exclude: ['src/**/test/**', 'src/index.ts', 'src/main.ts'],
       thresholds: { lines: 85, branches: 85, functions: 85, statements: 85 },
     },
   },

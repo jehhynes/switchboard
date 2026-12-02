@@ -1,9 +1,9 @@
 import { createServer } from 'node:net';
 import type { Server, Socket } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { HolderClient, HolderError } from '../src/client.js';
-import { LineReader, MAX_LINE_BYTES, PROTOCOL, encode } from '../src/protocol.js';
-import type { ClientMessage, HostMessage } from '../src/protocol.js';
+import { HolderClient, HolderError } from '../client.js';
+import { LineReader, MAX_LINE_BYTES, PROTOCOL, encode } from '../protocol.js';
+import type { ClientMessage, HostMessage } from '../protocol.js';
 
 const TOKEN = 'a'.repeat(64);
 

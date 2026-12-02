@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { Attachment, HolderClient } from '../src/client.js';
+import { Attachment, HolderClient } from '../client.js';
 import { Raw, TOKEN, startHost, until } from './fakes.js';
 import type { TestHost } from './fakes.js';
 import headless from '@xterm/headless';
-import { mouseEncoding } from '../src/host.js';
+import { mouseEncoding } from '../host.js';
 
 let current: TestHost | null = null;
 

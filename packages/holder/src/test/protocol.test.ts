@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LineReader, chunkData, parseClientMessage } from '../src/protocol.js';
+import { LineReader, chunkData, parseClientMessage } from '../protocol.js';
 
 describe('LineReader', () => {
   it('joins a line split across chunks and returns each complete line', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { holderLockAddress, parseHolderRecord } from '../src/record.js';
+import { holderLockAddress, parseHolderRecord } from '../record.js';
 
 describe('parseHolderRecord', () => {
   const record = { protocol: 1, build: 'b', port: 5000, token: 'ab', pid: 7, startedAt: '2026-11-18T00:00:00.000Z' };

@@ -3,11 +3,11 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { HolderClient } from '../src/client.js';
-import { parseHolderRecord, recordPath } from '../src/record.js';
-import type { HolderRecord } from '../src/record.js';
+import { HolderClient } from '../client.js';
+import { parseHolderRecord, recordPath } from '../record.js';
+import type { HolderRecord } from '../record.js';
 
-const MAIN = join(import.meta.dirname, '..', 'dist', 'main.js');
+const MAIN = join(import.meta.dirname, '..', '..', 'dist', 'main.js');
 const homes: string[] = [];
 const pids: number[] = [];
 

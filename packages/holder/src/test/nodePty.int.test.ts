@@ -1,10 +1,10 @@
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
-import { HolderClient } from '../src/client.js';
-import { closePseudoTerminal, releasePseudoTerminal } from '../src/close.js';
-import { Host } from '../src/host.js';
-import { loadNodePty } from '../src/nodePty.js';
-import { killTree } from '../src/processes.js';
+import { HolderClient } from '../client.js';
+import { closePseudoTerminal, releasePseudoTerminal } from '../close.js';
+import { Host } from '../host.js';
+import { loadNodePty } from '../nodePty.js';
+import { killTree } from '../processes.js';
 
 const TOKEN = 'b'.repeat(64);
 let host: Host | null = null;

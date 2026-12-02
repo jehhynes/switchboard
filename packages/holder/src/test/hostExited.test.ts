@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import headless from '@xterm/headless';
-import { Attachment, HolderClient } from '../src/client.js';
+import { Attachment, HolderClient } from '../client.js';
 import { Raw, TOKEN, startHost, until } from './fakes.js';
 import type { TestHost } from './fakes.js';
 

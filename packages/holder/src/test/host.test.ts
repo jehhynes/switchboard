@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { Attachment, HolderClient, HolderError } from '../src/client.js';
+import { Attachment, HolderClient, HolderError } from '../client.js';
 import { FakePty, Raw, TOKEN, startHost, until } from './fakes.js';
 import type { TestHost } from './fakes.js';
-import type { Pty } from '../src/host.js';
+import type { Pty } from '../host.js';
 
 let current: TestHost | null = null;
 

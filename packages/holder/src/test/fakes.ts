@@ -1,9 +1,9 @@
 import { connect } from 'node:net';
 import { vi } from 'vitest';
 import type { Socket } from 'node:net';
-import { Host } from '../src/host.js';
-import type { Disposable, HostOptions, Pty } from '../src/host.js';
-import { LineReader } from '../src/protocol.js';
+import { Host } from '../host.js';
+import type { Disposable, HostOptions, Pty } from '../host.js';
+import { LineReader } from '../protocol.js';
 
 export class FakePty implements Pty {
   readonly writes: string[] = [];
