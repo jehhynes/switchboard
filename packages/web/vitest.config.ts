@@ -20,7 +20,7 @@ export default defineConfig({
     // @pierre/diffs loads its themes with a dynamic import, which fails in a vm context, so the diff viewer's tests run in their own process.
     // The state rule's type checker runs about ten times slower in a vm context.
     poolMatchGlobs: [['**/test/{changesViewer,diffCacheKeys,diffViewer,slices}.test.ts', 'forks']],
-    include: ['src/**/test/**/*.test.{ts,tsx}', 'test/**/*.test.{ts,tsx}'],
+    include: ['src/**/test/**/*.test.{ts,tsx}', 'scripts/test/**/*.test.ts', 'test/**/*.test.{ts,tsx}'],
     setupFiles: ['src/test/setup.ts'],
     coverage: {
       provider: 'v8',

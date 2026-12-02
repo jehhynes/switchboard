@@ -18,11 +18,11 @@
     "build": "node build.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --coverage",
-    "check:console": "node check-console.mjs",
-    "check:shell": "node check-shell.mjs",
-    "check:offline": "node check-offline.mjs",
-    "check:fade": "node check-fade.mjs",
-    "appearance": "node appearance.mjs"
+    "check:console": "node scripts/check-console.mjs",
+    "check:shell": "node scripts/check-page-layout.mjs",
+    "check:offline": "node scripts/check-connection-recovery.mjs",
+    "check:fade": "node scripts/check-reply-fade.mjs",
+    "appearance": "node scripts/appearance.mjs"
   },
   "devDependencies": {
     "@pierre/diffs": "1.6.4",

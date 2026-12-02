@@ -1,9 +1,9 @@
-// File type icons (architecture.md § Web page): VS Code's Seti file icon theme, its font and mapping copied by gen-seti.mjs, picked for a file name as
+// File type icons (architecture.md § Web page): VS Code's Seti file icon theme, its font and mapping copied by generate-seti-icons.mjs, picked for a file name as
 // VS Code picks it. The mapping and the font load the first time an icon is asked for; until then, and when they cannot load, a file shows the
 // generic file codicon. Any list of files on the page draws its icons with `FileIcon` or `fileIconClass`.
 import type { VNode } from 'preact';
 
-/** The mapping gen-seti.mjs writes to src/seti/file-icons.json, which the hub serves as /page/file-icons.json. */
+/** The mapping generate-seti-icons.mjs writes to src/seti/file-icons.json, which the hub serves as /page/file-icons.json. */
 export interface FileIconMap {
   source: string;
   /** The icon of a file nothing else matches. */

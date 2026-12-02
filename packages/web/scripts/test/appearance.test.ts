@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { acceptShots } from '../appearanceAccept.mjs';
-import { RUNS, runsFor } from '../appearanceRuns.mjs';
+import { acceptShots } from '../appearance-accept.mjs';
+import { RUNS, runsFor } from '../appearance-runs.mjs';
 import { encodePng, hashPng, type Image } from '../png.mjs';
 
 const ALL = RUNS.map((run) => run.name);
@@ -42,22 +42,22 @@ describe('the runs a change affects', () => {
   });
 
   it('runs only the console run for check-console.mjs', () => {
-    expect(runsFor(['packages/web/check-console.mjs']).runs).toEqual(['console']);
+    expect(runsFor(['packages/web/scripts/check-console.mjs']).runs).toEqual(['console']);
   });
 
-  it('runs only the fade run for replyFade.ts or check-fade.mjs', () => {
+  it('runs only the fade run for replyFade.ts or check-reply-fade.mjs', () => {
     expect(runsFor(['packages/web/src/conversation/replyFade.ts']).runs).toEqual(['fade']);
-    expect(runsFor(['packages/web/check-fade.mjs']).runs).toEqual(['fade']);
+    expect(runsFor(['packages/web/scripts/check-reply-fade.mjs']).runs).toEqual(['fade']);
   });
 
   it('runs only the offline run for the connection, the service worker and the boot screen', () => {
-    for (const file of ['src/connection/connection.ts', 'src/pwa/sw.ts', 'src/pwa/swEntry.ts', 'src/pwa/boot.js', 'check-offline.mjs']) {
+    for (const file of ['src/connection/connection.ts', 'src/pwa/sw.ts', 'src/pwa/swEntry.ts', 'src/pwa/boot.js', 'scripts/check-connection-recovery.mjs']) {
       expect(runsFor(['packages/web/' + file]).runs).toEqual(['offline']);
     }
   });
 
-  it('runs the shell and History runs, but not offline or fade, for check-shell.mjs', () => {
-    expect(runsFor(['packages/web/check-shell.mjs']).runs).toEqual(['shell', ...HISTORY]);
+  it('runs the shell and History runs, but not offline or fade, for check-page-layout.mjs', () => {
+    expect(runsFor(['packages/web/scripts/check-page-layout.mjs']).runs).toEqual(['shell', ...HISTORY]);
   });
 
   it('runs every run for a shared file', () => {
@@ -66,7 +66,7 @@ describe('the runs a change affects', () => {
       'packages/web/src/theme.css',
       'packages/web/src/main.ts',
       'packages/web/src/conversation/timeline.tsx',
-      'packages/web/pin.mjs',
+      'packages/web/scripts/screenshot-environment.mjs',
       'packages/web/build.mjs',
       'packages/core/src/list/icons.ts',
       'packages/core/icons/f700-hourglass.svg',

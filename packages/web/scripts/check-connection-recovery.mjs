@@ -2,7 +2,7 @@
 // hub behind `tailscale serve` (502), one that hangs, a dropped stream for 1 s and for 10 s, the latter also on a desktop, where the list dims too, a half-open stream, a failed and a slow open, a
 // send whose answer is lost, a restart onto the same and another build, with Update ready clear of the conversation's last item, a failed page.js, a lost sign-in, the route, scroll and draft after a reload, and
 // opening a work item on a wide page, a narrower one and a phone with no column moving.
-// The offline banner, Signed out and Update ready show at each size check-shell.mjs draws, in both schemes (sizes).
+// The offline banner, Signed out and Update ready show at each size check-page-layout.mjs draws, in both schemes (sizes).
 // Each scenario prints ok or FAIL with why; --shots <dir> saves a screenshot of each; --only <a,b> and --skip <a,b> run only those scenarios or
 // all but those; --assets <dist/index.js> runs against another build of the page, as the one before a change. Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -10,8 +10,8 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { launchBrowser, removeTemp, stopBrowser } from './browserProfile.mjs';
-import { pinArgs, pinPage, settle } from './pin.mjs';
+import { launchBrowser, removeTemp, stopBrowser } from './browser-process.mjs';
+import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
 
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const shots = arg('--shots');
@@ -160,7 +160,7 @@ const base = 'http://127.0.0.1:' + server.address().port + '/page/';
 const dir = mkdtempSync(join(tmpdir(), 'sb-offline-check-'));
 const launch = launchBrowser(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank']);
 const PHONE = { width: 393, height: 793, deviceScaleFactor: 2, mobile: true };
-/** check-shell.mjs's sizes: an iPhone upright and on its side, an iPad on its side and the 1800 and 1920 px desktops with a mouse. */
+/** check-page-layout.mjs's sizes: an iPhone upright and on its side, an iPad on its side and the 1800 and 1920 px desktops with a mouse. */
 const SIZES = {
   'iphone-portrait': { width: 393, height: 793, deviceScaleFactor: 3, mobile: true },
   'iphone-landscape': { width: 852, height: 393, deviceScaleFactor: 3, mobile: true },

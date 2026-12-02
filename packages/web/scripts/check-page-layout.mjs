@@ -35,11 +35,11 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PAGE_ASSETS } from './dist/index.js';
-import { launchBrowser, removeTemp, stopBrowser } from './browserProfile.mjs';
-import { pinArgs, pinPage, settle } from './pin.mjs';
+import { PAGE_ASSETS } from '../dist/index.js';
+import { launchBrowser, removeTemp, stopBrowser } from './browser-process.mjs';
+import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
 
-const DIFF_DIR = fileURLToPath(new URL('./dist/diff/', import.meta.url));
+const DIFF_DIR = fileURLToPath(new URL('../dist/diff/', import.meta.url));
 
 /**
  * Settings' views: each page, by the navigation entries pressed to reach it. On a phone a list's entry drills into its list and on a desktop
@@ -135,14 +135,14 @@ if (browsers.length === 0) {
 
 // The providers as the hub describes them, each with its package's own mark, read from its source rather than imported, as the page runs no
 // provider code.
-const markOf = (pkg) => /const ICON =\s*'([^']+)'/.exec(readFileSync(fileURLToPath(new URL(`../${pkg}/src/provider.ts`, import.meta.url)), 'utf8'))[1];
+const markOf = (pkg) => /const ICON =\s*'([^']+)'/.exec(readFileSync(fileURLToPath(new URL(`../../${pkg}/src/provider.ts`, import.meta.url)), 'utf8'))[1];
 const PROVIDERS = [{ id: 'claude', label: 'Claude', icon: markOf('claude') }, { id: 'codex', label: 'Codex', icon: markOf('codex') }];
 
-const SOURCE_FIELDS = JSON.parse(readFileSync(new URL('./src/settings/test/fixtures/sourceFields.json', import.meta.url), 'utf8'));
+const SOURCE_FIELDS = JSON.parse(readFileSync(new URL('../src/settings/test/fixtures/sourceFields.json', import.meta.url), 'utf8'));
 // Claude's and Codex's settings as the hub sends them, offering the modes this check offered before the providers declared them.
 const OFFERED_MODES = { claude: ['default', 'auto'], codex: ['default'] };
 const PROVIDER_SETTINGS = Object.fromEntries(
-  Object.entries(JSON.parse(readFileSync(new URL('./src/settings/test/fixtures/providerSettings.json', import.meta.url), 'utf8'))).map(([id, settings]) => [
+  Object.entries(JSON.parse(readFileSync(new URL('../src/settings/test/fixtures/providerSettings.json', import.meta.url), 'utf8'))).map(([id, settings]) => [
     id,
     { ...settings, permissionModes: OFFERED_MODES[id], fields: settings.fields.map((field) => (field.key === settings.launch.permissionMode ? { ...field, options: OFFERED_MODES[id] } : field)) },
   ]),
@@ -988,7 +988,7 @@ const CONTEXT_DETAILS = `(() => {
 })()`;
 
 /** The hourglass's outline, from the SVG the extra icons' font is built from (packages/core/icons). */
-const HOURGLASS_PATH = /<path d="([^"]+)"/.exec(readFileSync(new URL('../core/icons/f700-hourglass.svg', import.meta.url), 'utf8'))[1];
+const HOURGLASS_PATH = /<path d="([^"]+)"/.exec(readFileSync(new URL('../../core/icons/f700-hourglass.svg', import.meta.url), 'utf8'))[1];
 
 /**
  * The usage limit's hourglass (architecture.md § Web page, Extra icons): the extra icons' face of the codicon family loaded, U+F700 drawn through
@@ -1714,7 +1714,7 @@ try {
         await wait(200);
         // The diff viewer loads its modules and draws each file's header after the tab opens.
         if (view === 'diffs') await evaluate('new Promise((done) => { const end = Date.now() + 10000; const wait = () => (document.querySelector(".diff-chevron") || Date.now() > end ? setTimeout(done, 300) : setTimeout(wait, 100)); wait(); })');
-        // A shot's view is measured once it has settled (pin.mjs), as a loaded machine can still be fitting a strip or loading the diff viewer.
+        // A shot's view is measured once it has settled (screenshot-environment.mjs), as a loaded machine can still be fitting a strip or loading the diff viewer.
         await settle(evaluate);
         // The file viewer counts a wrapped line it has not measured as one row, and a loaded machine can leave lines below the fold unmeasured,
         // which makes the content's estimated height shorter and the scroll bar's thumb longer. A shot scrolls each file view to its end and

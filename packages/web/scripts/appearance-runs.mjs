@@ -7,12 +7,12 @@
 export const RUNS = [
   {
     name: 'shell',
-    script: 'check-shell.mjs',
+    script: 'check-page-layout.mjs',
     parts: ['dark', 'light'].flatMap((scheme) => ['iphone-portrait', 'iphone-landscape', 'ipad', 'desktop'].map((size) => ({ name: scheme + '-' + size, args: ['--schemes', scheme, '--sizes', size] }))),
   },
-  ...['ended', 'turn', 'waiting', 'filter'].map((one) => ({ name: 'history-' + one, script: 'check-shell.mjs', parts: [{ name: 'all', args: ['--views', 'history', '--history-case', one] }] })),
-  { name: 'offline', script: 'check-offline.mjs', parts: [{ name: 'main', args: ['--skip', 'sizes'] }, { name: 'sizes', args: ['--only', 'sizes'] }] },
-  { name: 'fade', script: 'check-fade.mjs', parts: [{ name: 'all', args: [] }] },
+  ...['ended', 'turn', 'waiting', 'filter'].map((one) => ({ name: 'history-' + one, script: 'check-page-layout.mjs', parts: [{ name: 'all', args: ['--views', 'history', '--history-case', one] }] })),
+  { name: 'offline', script: 'check-connection-recovery.mjs', parts: [{ name: 'main', args: ['--skip', 'sizes'] }, { name: 'sizes', args: ['--only', 'sizes'] }] },
+  { name: 'fade', script: 'check-reply-fade.mjs', parts: [{ name: 'all', args: [] }] },
   { name: 'console', script: 'check-console.mjs', parts: [{ name: 'all', args: [] }] },
 ];
 
@@ -25,15 +25,15 @@ const PAGE_FILES = ['package.json', 'package-lock.json', 'tsconfig.base.json'];
 const NOT_LOADED = [/\/test\//, /\.md$/, /\/vitest\.config\.ts$/, /\/tsconfig\.test\.json$/, /^packages\/web\/appearance\.json$/];
 /** Files only some runs exercise, as testing.md § Required checks maps them; every other page file affects every run. */
 const SOME_RUNS = {
-  'packages/web/check-shell.mjs': ALL.filter((name) => name === 'shell' || name.startsWith('history-')),
+  'packages/web/scripts/check-page-layout.mjs': ALL.filter((name) => name === 'shell' || name.startsWith('history-')),
   'packages/web/src/conversation/replyFade.ts': ['fade'],
-  'packages/web/check-fade.mjs': ['fade'],
+  'packages/web/scripts/check-reply-fade.mjs': ['fade'],
   'packages/web/src/connection/connection.ts': ['offline'],
   'packages/web/src/pwa/sw.ts': ['offline'],
   'packages/web/src/pwa/swEntry.ts': ['offline'],
   'packages/web/src/pwa/boot.js': ['offline'],
-  'packages/web/check-offline.mjs': ['offline'],
-  'packages/web/check-console.mjs': ['console'],
+  'packages/web/scripts/check-connection-recovery.mjs': ['offline'],
+  'packages/web/scripts/check-console.mjs': ['console'],
 };
 
 /** The runs each changed file affects, by its path from the repository root, and the runs any of them affects, in RUNS' order. */

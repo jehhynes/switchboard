@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
-import { launchBrowser, removeTemp, stopBrowser } from '../browserProfile.mjs';
+import { launchBrowser, removeTemp, stopBrowser } from '../browser-process.mjs';
 
 /** A spawned browser: `pid` is undefined for one that failed to start, as Node leaves it. */
 class FakeBrowser extends EventEmitter {

@@ -6,9 +6,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { PAGE_ASSETS } from './dist/index.js';
-import { launchBrowser, removeTemp, stopBrowser } from './browserProfile.mjs';
-import { pinArgs, pinPage, settle } from './pin.mjs';
+import { PAGE_ASSETS } from '../dist/index.js';
+import { launchBrowser, removeTemp, stopBrowser } from './browser-process.mjs';
+import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
 
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
 

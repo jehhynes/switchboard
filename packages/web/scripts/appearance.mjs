@@ -1,15 +1,15 @@
-// Captures the page's appearance (testing.md § Appearance baseline): runs check-shell.mjs, its History cases, check-offline.mjs and
-// check-fade.mjs with --shots, which pins the clock, fonts and rendering (pin.mjs), and compares the shots against a baseline.
-//   node appearance.mjs              captures into appearance/current and compares it against appearance/baseline, or, where that folder is
-//                                    missing, against the hashes in appearance.json
-//   node appearance.mjs --baseline   captures every run and, when every check passes, makes it appearance/baseline and writes
-//                                    appearance.json from it
-//   --runs <a,b>                     captures only those runs (RUNS' names) and compares only their shots
-//   --since <commit>                 captures only the runs the files changed since that commit affect (appearanceRuns.mjs), and none
-//                                    when no changed file is one the page or the checks load
-//   --tolerance <n>                  a pixel differs when a channel differs by more than n (default 0)
-//   --threshold <n>                  a shot changed when more than n pixels differ (default 0)
-//   --accept <shot>... --reason <t>  takes those shots from appearance/current as the baseline and records why in appearance.json
+// Captures the page's appearance (testing.md § Appearance baseline): runs check-page-layout.mjs, its History cases, check-connection-recovery.mjs and
+// check-reply-fade.mjs with --shots, which pins the clock, fonts and rendering (screenshot-environment.mjs), and compares the shots against a baseline.
+//   node scripts/appearance.mjs             captures into appearance/current and compares it against appearance/baseline, or, where that folder is
+//                                           missing, against the hashes in appearance.json
+//   node scripts/appearance.mjs --baseline  captures every run and, when every check passes, makes it appearance/baseline and writes
+//                                           appearance.json from it
+//   --runs <a,b>                            captures only those runs (RUNS' names) and compares only their shots
+//   --since <commit>                        captures only the runs the files changed since that commit affect (appearance-runs.mjs), and none
+//                                           when no changed file is one the page or the checks load
+//   --tolerance <n>                         a pixel differs when a channel differs by more than n (default 0)
+//   --threshold <n>                         a shot changed when more than n pixels differ (default 0)
+//   --accept <shot>... --reason <t>         takes those shots from appearance/current as the baseline and records why in appearance.json
 // Exits 1 when a check fails or a shot changed, was added or is missing; each changed shot gets an image in appearance/diff, its changed
 // pixels red over a faded copy of the new shot. The folder appearance/ is git-ignored; appearance.json is committed.
 // Run `npm run build` first; the browser is SWITCHBOARD_CHROME, else Chrome or Edge where they install.
@@ -17,14 +17,15 @@ import { spawn, execFileSync } from 'node:child_process';
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { acceptShots } from './appearanceAccept.mjs';
-import { RUNS, runsFor } from './appearanceRuns.mjs';
-import { fonts } from './pin.mjs';
+import { acceptShots } from './appearance-accept.mjs';
+import { RUNS, runsFor } from './appearance-runs.mjs';
+import { fonts } from './screenshot-environment.mjs';
 import { comparePng, decodePng, encodePng, hashPng } from './png.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const ROOT = join(HERE, 'appearance');
-const MANIFEST = join(HERE, 'appearance.json');
+const PACKAGE = join(HERE, '..');
+const ROOT = join(PACKAGE, 'appearance');
+const MANIFEST = join(PACKAGE, 'appearance.json');
 
 const arg = (name) => (process.argv.includes(name) ? (process.argv[process.argv.indexOf(name) + 1] ?? null) : null);
 const baseline = process.argv.includes('--baseline');
@@ -112,7 +113,7 @@ const inRun = (name) => chosen === null || chosen.includes(name.split('/')[0]);
 const capture = (run, part, dir) =>
   new Promise((done) => {
     const log = createWriteStream(dir + (run.parts.length === 1 ? '' : '.' + part.name) + '.log');
-    const child = spawn(process.execPath, [join(HERE, run.script), ...part.args, '--shots', dir], { cwd: HERE, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [join(HERE, run.script), ...part.args, '--shots', dir], { cwd: PACKAGE, stdio: ['ignore', 'pipe', 'pipe'] });
 
     child.stdout.pipe(log);
     child.stderr.pipe(log);

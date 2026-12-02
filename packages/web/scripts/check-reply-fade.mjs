@@ -9,9 +9,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PAGE_ASSETS } from './dist/index.js';
-import { launchBrowser, removeTemp, stopBrowser } from './browserProfile.mjs';
-import { pinArgs, pinPage, settle } from './pin.mjs';
+import { PAGE_ASSETS } from '../dist/index.js';
+import { launchBrowser, removeTemp, stopBrowser } from './browser-process.mjs';
+import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
 
 const SIZES = [
   { name: 'desktop', width: 1280, height: 900, scale: 1, mobile: false },

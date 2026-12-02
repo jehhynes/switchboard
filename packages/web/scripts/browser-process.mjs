@@ -1,4 +1,4 @@
-// Starts and ends a check's headless browser and removes its temp folder (check-console.mjs, check-fade.mjs, check-offline.mjs, check-shell.mjs).
+// Starts and ends a check's headless browser and removes its temp folder (check-console.mjs, check-reply-fade.mjs, check-connection-recovery.mjs, check-page-layout.mjs).
 import { spawn as nodeSpawn, spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 
