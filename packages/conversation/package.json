@@ -14,50 +14,50 @@
       "default": "./dist/index.js"
     },
     "./questions": {
-      "source": "./src/questions.ts",
-      "types": "./dist/questions.d.ts",
-      "default": "./dist/questions.js"
+      "source": "./src/questions/questions.ts",
+      "types": "./dist/questions/questions.d.ts",
+      "default": "./dist/questions/questions.js"
     },
     "./providerIcons": {
-      "source": "./src/providerIcons.ts",
-      "types": "./dist/providerIcons.d.ts",
-      "default": "./dist/providerIcons.js"
+      "source": "./src/page/providerIcons.ts",
+      "types": "./dist/page/providerIcons.d.ts",
+      "default": "./dist/page/providerIcons.js"
     },
     "./voiceControls": {
-      "source": "./src/voiceControls.ts",
-      "types": "./dist/voiceControls.d.ts",
-      "default": "./dist/voiceControls.js"
+      "source": "./src/page/voiceControls.ts",
+      "types": "./dist/page/voiceControls.d.ts",
+      "default": "./dist/page/voiceControls.js"
     },
     "./messageMeta": {
-      "source": "./src/messageMeta.ts",
-      "types": "./dist/messageMeta.d.ts",
-      "default": "./dist/messageMeta.js"
+      "source": "./src/page/messageMeta.ts",
+      "types": "./dist/page/messageMeta.d.ts",
+      "default": "./dist/page/messageMeta.js"
     },
     "./contextMeter": {
-      "source": "./src/contextMeter.ts",
-      "types": "./dist/contextMeter.d.ts",
-      "default": "./dist/contextMeter.js"
+      "source": "./src/page/contextMeter.ts",
+      "types": "./dist/page/contextMeter.d.ts",
+      "default": "./dist/page/contextMeter.js"
     },
     "./replyBody": {
-      "source": "./src/replyBody.ts",
-      "types": "./dist/replyBody.d.ts",
-      "default": "./dist/replyBody.js"
+      "source": "./src/page/replyBody.ts",
+      "types": "./dist/page/replyBody.d.ts",
+      "default": "./dist/page/replyBody.js"
     },
     "./questionCard": {
-      "source": "./src/questionCard.ts",
-      "types": "./dist/questionCard.d.ts",
-      "default": "./dist/questionCard.js"
+      "source": "./src/questions/questionCard.ts",
+      "types": "./dist/questions/questionCard.d.ts",
+      "default": "./dist/questions/questionCard.js"
     },
     "./menuPlace": {
-      "source": "./src/menuPlace.ts",
-      "types": "./dist/menuPlace.d.ts",
-      "default": "./dist/menuPlace.js"
+      "source": "./src/page/menuPlace.ts",
+      "types": "./dist/page/menuPlace.d.ts",
+      "default": "./dist/page/menuPlace.js"
     },
-    "./bubbles.css": "./src/bubbles.css",
-    "./composer.css": "./src/composer.css",
-    "./picker.css": "./src/picker.css",
-    "./menu.css": "./src/menu.css",
-    "./questionCard.css": "./src/questionCard.css"
+    "./bubbles.css": "./src/page/bubbles.css",
+    "./composer.css": "./src/page/composer.css",
+    "./picker.css": "./src/page/picker.css",
+    "./menu.css": "./src/page/menu.css",
+    "./questionCard.css": "./src/questions/questionCard.css"
   },
   "scripts": {
     "build": "tsc -b",

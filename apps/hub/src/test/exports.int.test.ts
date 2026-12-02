@@ -51,6 +51,6 @@ describe("the packages' export maps after a build", () => {
       .map((line) => line.split(' ') as [string, string]);
 
     expect(loaded.map(([name]) => name)).toEqual(specifiers);
-    for (const [name, url] of loaded) expect(url, name).toMatch(/\/dist\/[^/]+\.js$/);
+    for (const [name, url] of loaded) expect(url, name).toMatch(/\/dist\/[\w/-]+\.js$/);
   });
 });

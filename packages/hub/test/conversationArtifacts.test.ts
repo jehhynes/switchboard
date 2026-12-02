@@ -814,7 +814,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
   it("shows the page its session's permission prompt from the screen and presses only that prompt's keys, under the input reservation", async () => {
     const { store, service, openPage, held } = setup();
     const page = openPage();
-    const prompt = readFileSync(join(import.meta.dirname, '..', '..', 'conversation', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
+    const prompt = readFileSync(join(import.meta.dirname, '..', '..', 'conversation', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
     const ask = (body: Record<string, unknown> = {}) => promptVia(service, { window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3', ...body });
     const press = (key: string, opId: string, id: string) => promptKeyVia(service, { window: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
 
@@ -854,7 +854,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
   it('presses a prompt key through the holder only while its screen is the one checked, so output after the check refuses it', async () => {
     const { store, service, openPage, held } = setup();
     const page = openPage();
-    const prompt = readFileSync(join(import.meta.dirname, '..', '..', 'conversation', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
+    const prompt = readFileSync(join(import.meta.dirname, '..', '..', 'conversation', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
     const typed: string[] = [];
     let emit: (data: string) => void = () => undefined;
     const host = new Host({
@@ -905,7 +905,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
   it("shows the page a start prompt, such as folder trust, and answers an unnumbered option with the arrows and Enter (R41)", async () => {
     const { store, service, openPage, held } = setup();
     const page = openPage();
-    const trust = readFileSync(join(import.meta.dirname, '..', '..', 'conversation', 'test', 'fixtures', 'prompts', 'trust.txt'), 'utf8').split('\n');
+    const trust = readFileSync(join(import.meta.dirname, '..', '..', 'conversation', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'trust.txt'), 'utf8').split('\n');
     const ask = () => promptVia(service, { window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' });
     const press = (key: string, opId: string, id: string) => promptKeyVia(service, { window: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
 

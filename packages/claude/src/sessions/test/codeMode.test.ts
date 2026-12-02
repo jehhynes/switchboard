@@ -128,7 +128,7 @@ describe('Code Mode command', () => {
     expect(RULES).toContain('Never use one to gather a description or details');
     expect(RULES).toContain("Never ask one while the operator is mid-thought, such as after a dictated message that stops unfinished.");
     expect(RULES).toContain('act on your clear recommendation and say what you chose instead of asking');
-    // The shape the parser reads (packages/conversation/src/questions.ts): ids, topics, context, described options, at most four.
+    // The shape the parser reads (packages/conversation/src/questions/questions.ts): ids, topics, context, described options, at most four.
     expect(RULES).toContain('{#source-registered}');
     expect(RULES).toContain("- A) Register on save (recommended) — keeps today's behaviour");
     expect(RULES).toContain('never its position such as `{#q1}`');

@@ -9,7 +9,7 @@ import type { PageState } from '../src/model.js';
 import type { ArtifactView, MessageView, SessionView } from '@switchboard/protocol';
 
 const css = readFileSync(join(import.meta.dirname, '../src/page.css'), 'utf8');
-const cardCss = readFileSync(join(import.meta.dirname, '../../conversation/src/questionCard.css'), 'utf8');
+const cardCss = readFileSync(join(import.meta.dirname, '../../conversation/src/questions/questionCard.css'), 'utf8');
 /** The declarations of the stylesheet's first rule whose selector list is exactly `selector`. */
 const rule = (sheet: string, selector: string): string => {
   const start = sheet.indexOf(`\n${selector} {`);

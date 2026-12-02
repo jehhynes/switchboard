@@ -1,15 +1,15 @@
 import type { LogLevel } from '@switchboard/core';
 import { createHash } from 'node:crypto';
 import type { ConversationMessage, ConversationQueries, ConversationReply, ConversationState, TranscriptCheckpoint } from '@switchboard/core';
-import { ScreenHold } from './screenHold.js';
-import type { HoldOptions, Via } from './screenHold.js';
-import { ScreenReader } from './screenReader.js';
-import { pasteText } from './input.js';
-import { drawnKeysOf, keyOf, parseReply, stripAside, stripMessageTags } from './tags.js';
-import type { ArtifactTag } from './tags.js';
-import { imageLines, imagePasted, parseLine, readHead, readLines, readLinesBefore, transcriptEnd } from './transcript.js';
-import type { TranscriptEntry } from './transcript.js';
-import type { ScreenRead } from './screen.js';
+import { ScreenHold } from './replies/screenHold.js';
+import type { HoldOptions, Via } from './replies/screenHold.js';
+import { ScreenReader } from './terminal/screenReader.js';
+import { pasteText } from './terminal/input.js';
+import { drawnKeysOf, keyOf, parseReply, stripAside, stripMessageTags } from './replies/tags.js';
+import type { ArtifactTag } from './replies/tags.js';
+import { imageLines, imagePasted, parseLine, readHead, readLines, readLinesBefore, transcriptEnd } from './transcript/transcript.js';
+import type { TranscriptEntry } from './transcript/transcript.js';
+import type { ScreenRead } from './terminal/screen.js';
 import { ConversationLog } from './log.js';
 
 /** The conversation queries the conversation layer makes; the hub passes the store's. */

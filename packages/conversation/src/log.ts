@@ -1,8 +1,8 @@
 import type { ConversationMessage, ConversationReply } from '@switchboard/core';
-import { parseReply } from './tags.js';
-import type { ArtifactTag, ReplyState } from './tags.js';
+import { parseReply } from './replies/tags.js';
+import type { ArtifactTag, ReplyState } from './replies/tags.js';
 import type { ConversationDeps } from './conversation.js';
-import type { Via } from './screenHold.js';
+import type { Via } from './replies/screenHold.js';
 
 /** Shared conversation storage, reply tags, states and rewrites. Native IDs make history replay idempotent. */
 export class ConversationLog {
