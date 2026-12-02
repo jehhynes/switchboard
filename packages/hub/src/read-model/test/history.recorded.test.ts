@@ -10,7 +10,7 @@ const { DEFAULT_SETTINGS, Store, handle, parsePlaybook, reportTools } = await im
 const { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch } = await import('@switchboard/claude');
 const { BUILT_IN_PROVIDERS } = await import('../../runtime.js');
 const { historyView } = await import('../history.js');
-const { HISTORY_PROVIDERS } = await import('../../test/views.js');
+const { HISTORY_PROVIDERS } = await import('../../test/viewFixtures.js');
 
 afterAll(() => {
   if (zone === undefined) {

@@ -25,7 +25,7 @@ import { controlsOf, doneSince } from '../read-model/rows.js';
 import { dockView } from '../read-model/dock.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { PROVIDERS } from './helpers.js';
-import { declaredAnswers } from '../conversation/test/sessionRoutes.js';
+import { declaredAnswers } from '../conversation/test/sessionRouteCalls.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12);
 

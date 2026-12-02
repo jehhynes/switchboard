@@ -6,7 +6,7 @@ import { CONSOLE_INPUT_CHARS } from '@switchboard/core/sessionInputRoutes';
 import type { HeldViewHandlers } from '../../runtime.js';
 import { BUILT_IN_PROVIDERS, SESSION_RELAUNCHED } from '../../runtime.js';
 import type { PageScope } from '../../access/pageScopes.js';
-import { consoleInputVia } from '../../conversation/test/sessionRoutes.js';
+import { consoleInputVia } from '../../conversation/test/sessionRouteCalls.js';
 
 const held = (patch: Partial<Session> = {}): Session => ({ id: 's1', provider: 'claude', nativeSessionId: null, shortId: null, codeMode: true, launchId: 'L1', execution: null, state: 'idle', ...patch }) as unknown as Session;
 /** Why the page has no console for `session`, as its provider says. */

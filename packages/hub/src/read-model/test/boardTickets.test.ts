@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { boardTicketsOf } from '../boardTickets.js';
 import type { PoolView, Snapshot, WorkItemView } from '../../runtime.js';
 import type { ShownSession } from '../snapshot.js';
-import { session as shown } from '../../test/views.js';
+import { session as shown } from '../../test/viewFixtures.js';
 import { PROVIDER_LABELS, PROVIDERS } from '../../test/helpers.js';
 
 function ticket(id: number, source: string, url: string, snoozed = false): Ticket {

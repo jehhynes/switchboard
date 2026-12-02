@@ -26,7 +26,7 @@ import {
   limitTime,
 } from '../rows.js';
 import type { WorkItemView } from '../../runtime.js';
-import { item, NOW, pool, session, snapshot, triage } from '../../test/views.js';
+import { item, NOW, pool, session, snapshot, triage } from '../../test/viewFixtures.js';
 
 describe('ad hoc key', () => {
   it('shows the folder name before the stored sequence', () => {

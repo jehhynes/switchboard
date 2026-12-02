@@ -14,7 +14,7 @@ const { controlsOf, limitTexts, mainControl, mainTitle, startPromptText, termina
 const { BUILT_IN_PROVIDERS } = await import('../../runtime.js');
 const { buildSnapshot } = await import('../snapshot.js');
 const { inputs, T0 } = await import('./snapshotFixtures.js');
-const { HISTORY_PROVIDERS } = await import('../../test/views.js');
+const { HISTORY_PROVIDERS } = await import('../../test/viewFixtures.js');
 
 afterAll(() => {
   if (zone === undefined) {

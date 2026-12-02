@@ -19,13 +19,13 @@ import { pageList } from '../../access/page.js';
 import { questionIndex } from '../questions.js';
 import { questionCardOpen } from '../../runtime.js';
 import type { PageHeader } from '../../access/page.js';
-import { NOW, item, session, snapshot } from '../../test/views.js';
+import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { dir, stored, pageOn, FakeHeld, settled, setupSend } from './conversationFixtures.js';
 import { busyWith } from '../../test/helpers.js';
 import { HubRestart } from '../../lifecycle/restart.js';
 import { decodePageEvent, SETTINGS } from '@switchboard/protocol/events';
-import { sendVia } from './sessionRoutes.js';
+import { sendVia } from './sessionRouteCalls.js';
 
 describe('ConversationService send', { timeout: 20_000 }, () => {
 

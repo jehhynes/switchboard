@@ -18,10 +18,10 @@ import { pageList } from '../../access/page.js';
 import { questionIndex } from '../questions.js';
 import { questionCardOpen } from '../../runtime.js';
 import type { PageHeader } from '../../access/page.js';
-import { NOW, item, session, snapshot } from '../../test/views.js';
+import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { stored, FakeHeld, settled, setupSend } from './conversationFixtures.js';
-import { sendVia } from './sessionRoutes.js';
+import { sendVia } from './sessionRouteCalls.js';
 
 describe('ConversationService send', { timeout: 20_000 }, () => {
   describe('question cards (PRD R103)', () => {

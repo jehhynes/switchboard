@@ -1,30 +1,22 @@
-import { appendFileSync, closeSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
-import { join, sep } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { backgroundDetail, CONVERSATION_RETENTION, PERMISSION_PROMPT, sessionViewOf, Store } from '@switchboard/core';
-import type { ConversationMessage, Session as StoredSession } from '@switchboard/core';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { backgroundDetail, PERMISSION_PROMPT, sessionViewOf, Store } from '@switchboard/core';
+import type { Session as StoredSession } from '@switchboard/core';
 import { BACKGROUND_DETAIL, projectSlug } from '@switchboard/claude';
-import { ConversationService, refusal, sessionView, typedText } from '../conversation.js';
+import { ConversationService, refusal, sessionView } from '../conversation.js';
 import { Activity } from '../../activity.js';
 import type { ConversationServiceDeps } from '../conversation.js';
-import type { ConversationAdapter, ConversationChanged } from '../conversationAdapter.js';
 import { SessionConversation } from '@switchboard/conversation';
-import type { InputOutcome, UsageWindow } from '@switchboard/conversation';
-import { dockView, windowOf } from '../../read-model/dock.js';
-import { canonicalFolder } from '../../new-session/folders.js';
+import type { UsageWindow } from '@switchboard/conversation';
 import { PageScopes } from '../../access/pageScopes.js';
 import type { PageScope } from '../../access/pageScopes.js';
-import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
-import { pageList } from '../../access/page.js';
-import { questionIndex } from '../questions.js';
-import { BUILT_IN_PROVIDERS, questionCardOpen } from '../../runtime.js';
-import type { PageHeader } from '../../access/page.js';
-import { NOW, item, session, snapshot } from '../../test/views.js';
-import { openPageFile } from '../../files/localFiles.js';
+import type { WorkItemView } from '../../read-model/snapshot.js';
+import { BUILT_IN_PROVIDERS } from '../../runtime.js';
+import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conversationFixtures.js';
 import { PROVIDERS } from '../../test/helpers.js';
-import { commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRoutes.js';
+import { commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRouteCalls.js';
 
 describe('hosted conversations on the page (architecture.md § Window scope)', () => {
   function setup() {
@@ -201,28 +193,6 @@ describe('refusal', () => {
     expect(refusal({ known: true, scope: shown }, 2, 's2')).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
     expect(refusal({ known: true, scope: shown }, 1, 's1')).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
     expect(refusal({ known: true, scope: shown }, 2, 's1')).toBeNull();
-  });
-});
-
-describe('canonicalFolder', () => {
-  it('gives every spelling of a folder, by a link or in another case, its one real path, and none to a path that is no folder or is named like a workspace file', () => {
-    const support = join(dir, 'Support');
-    const link = join(dir, 'support-link');
-
-    mkdirSync(support);
-    symlinkSync(support, link, 'junction');
-
-    const real = canonicalFolder(support)!;
-
-    for (const spelling of [link, `${support}${sep}`, ...(process.platform === 'win32' ? [support.toUpperCase(), support.toLowerCase()] : [])]) {
-      expect(canonicalFolder(spelling)).toBe(real);
-    }
-
-    writeFileSync(join(dir, 'a.txt'), '');
-    mkdirSync(join(dir, 'odd.code-workspace'));
-    expect(canonicalFolder(join(dir, 'missing'))).toBeNull();
-    expect(canonicalFolder(join(dir, 'a.txt'))).toBeNull();
-    expect(canonicalFolder(join(dir, 'odd.code-workspace'))).toBeNull();
   });
 });
 

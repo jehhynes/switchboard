@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { rowFor } from '../../alerts/needs.js';
-import type { PoolView, WorkItemView } from '../snapshot.js';
-import { item, NOW, snapshot, triage } from '../../test/views.js';
+import { rowFor } from '../needs.js';
+import type { PoolView, WorkItemView } from '../../read-model/snapshot.js';
+import { item, NOW, snapshot, triage } from '../../test/viewFixtures.js';
 
 describe('rowFor (PRD R49, R65)', () => {
   const worktree = { id: 1, ticketId: 1, path: 'D:/git/widgets-wt/101-fix', branch: '101-fix', linkedBy: 'report' as const };

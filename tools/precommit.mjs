@@ -80,7 +80,7 @@ if (names.length > 0) {
 // dependency runs only these test files of the dependent, and its own dependents
 // run no tests for it unless listed here too. The full verify runs the rest.
 const narrow = {
-  '@switchboard/hub': { '@switchboard/web': ['src/access/test/page.test.ts', 'src/install/test/pageAssets.test.ts'] },
+  '@switchboard/hub': { '@switchboard/web': ['src/access/test/page.test.ts', 'src/install/test/pageAssets.test.ts', 'src/routes/test/server.page.test.ts'] },
 };
 
 const { affected, partial, checked, toBuild } = checkPlan(workspaces, touched, narrow);

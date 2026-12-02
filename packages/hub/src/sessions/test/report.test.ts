@@ -5,7 +5,7 @@ import { parseReport } from '../../app.js';
 import { historyView } from '../../read-model/history.js';
 import { reportBody } from '../report.js';
 import { T0, issue, setup } from '../../test/runtimeFixtures.js';
-import { HISTORY_PROVIDERS } from '../../test/views.js';
+import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 
 /** A report no built-in code knows: its descriptor alone parses it, offers it, checks it, applies it and words it in History. */
 const ACME: ReportTool = {

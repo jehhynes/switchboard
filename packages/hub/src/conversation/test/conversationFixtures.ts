@@ -19,10 +19,10 @@ import { pageList } from '../../access/page.js';
 import { questionIndex } from '../questions.js';
 import { BUILT_IN_PROVIDERS, questionCardOpen } from '../../runtime.js';
 import type { PageHeader } from '../../access/page.js';
-import { NOW, item, session, snapshot } from '../../test/views.js';
+import { NOW, item, session, snapshot } from '../../test/viewFixtures.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { PROVIDERS } from '../../test/helpers.js';
-import { declaredAnswers } from './sessionRoutes.js';
+import { declaredAnswers } from './sessionRouteCalls.js';
 
 export let dir: string;
 

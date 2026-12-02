@@ -8,9 +8,9 @@ import { Activity } from '../../activity.js';
 import { ConversationService, sessionView } from '../conversation.js';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { PageScopes } from '../../access/pageScopes.js';
-import { item, session, snapshot } from '../../test/views.js';
+import { item, session, snapshot } from '../../test/viewFixtures.js';
 import { PROVIDERS } from '../../test/helpers.js';
-import { answerVia, commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRoutes.js';
+import { answerVia, commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRouteCalls.js';
 
 const recorded = JSON.parse(readFileSync(new URL('../../../../codex/src/test/fixtures/app-server.json', import.meta.url), 'utf8')) as { user: Json; reply: Json; question: Json };
 const closes: Array<() => void> = [];

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { browserExtensionZip, installBrowserExtension, zip } from '../browserExtension.js';
-import { unzip } from './zip.js';
+import { unzip } from './unzip.js';
 
 /** An extension's `dist/chrome` as extensions/chrome builds it. */
 function built(): string {

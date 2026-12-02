@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { needsMessage, needsReason, newlyNeeding } from '../needs.js';
 import type { Snapshot, WorkItemView } from '../../read-model/snapshot.js';
 import { PROVIDER_LABELS, PROVIDERS } from '../../test/helpers.js';
-import { approvalOf, session as shown } from '../../test/views.js';
+import { approvalOf, session as shown } from '../../test/viewFixtures.js';
 
 const NOW = Date.UTC(2026, 9, 7, 12);
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { durationText, historyView, outcomeText, sessionOpen, timeText } from '../history.js';
 import type { Entry } from '../history.js';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
-import { HISTORY_PROVIDERS } from '../../test/views.js';
+import { HISTORY_PROVIDERS } from '../../test/viewFixtures.js';
 
 const T0 = new Date(2026, 9, 7, 9, 0, 0).getTime();
 const MINUTE = 60_000;

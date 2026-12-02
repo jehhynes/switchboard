@@ -10,7 +10,7 @@ import { CONTROL_GLYPHS } from '../rows.js';
 import type { HeldSession } from '../../sessions/held.js';
 import type { Notice } from '../notices.js';
 import type { Snapshot, WorkItemView } from '../../runtime.js';
-import { approvalOf, item, NOW, pool, session, snapshot, triage, workState } from '../../test/views.js';
+import { approvalOf, item, NOW, pool, session, snapshot, triage, workState } from '../../test/viewFixtures.js';
 
 /** Where the tests' item windows keep their workspace files. */
 const W = 'C:\\Users\\op\\.switchboard\\windows';
