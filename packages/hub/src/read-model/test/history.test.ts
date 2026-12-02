@@ -339,7 +339,7 @@ describe('History model', () => {
 
     expect(entries.find((entry) => entry.text.startsWith('Session abc12345 started'))).toMatchObject({ text: 'Session abc12345 started in Code Mode', links: [link] });
     expect(entries.filter((entry) => entry.links.length > 0).map((entry) => entry.links)).toEqual([[link], [link]]);
-    // A background session's start keeps its wording, and so does one held without Code Mode, whose link names no Code Mode.
+    // A Claude background session's start keeps its wording, and so does one held without Code Mode, whose link names no Code Mode.
     expect(texts(historyView(approvedRun().history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries)).toContain('Session abc12345 started');
     run.store.updateSession('s1', { withoutCodeMode: true });
     const plain = historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries;
@@ -389,21 +389,21 @@ describe('History model', () => {
       [event('reply-failed', 'hub', { message: 'no such session' }, [change('workItem', 'update', { error: [null, 'Answer failed: no such session'] })]), { text: 'Sending your answer failed', detail: 'no such session', lines: [], tone: 'error', category: 'session' }],
       [event('answer', 'operator', { answer: 'Birch\n bark' }, [], null), { text: 'You answered: Birch bark', category: 'you', tone: 'accent' }],
       [event('open-question', 'operator', null, [], null), { text: 'You opened the question in its session', category: 'you' }],
-      [event('background', 'operator', null, [], null), { text: 'You asked to continue the session in the background', category: 'you' }],
+      [event('background', 'operator', null, [], null), { text: 'You asked to continue as a Claude background session', category: 'you' }],
       [
         event('session-resumed', 'hub', { shortId: 'abc12345' }, [change('session', 'update', { released: [true, false], shortId: ['abc12345', 'abc12345'] }, { sessionId: 's1' })]),
-        { text: 'Session abc12345 continues in the background', lines: [], category: 'session' },
+        { text: 'Session abc12345 continues as a Claude background session', lines: [], category: 'session' },
       ],
       [
         event('resume-failed', 'hub', { message: 'Claude started a copy as 4df6b678.' }, [
           change('session', 'update', { state: ['running', 'ended'], outcome: [null, 'failed'], released: [true, true] }, { sessionId: 's1' }),
           change('workItem', 'update', { status: ['running', 'blocked'], error: [null, 'Continue in Background failed: Claude started a copy as 4df6b678.'] }),
         ]),
-        { text: 'Continuing in the background failed', detail: 'Claude started a copy as 4df6b678.', lines: ['Status: Running → Blocked'], tone: 'error' },
+        { text: 'Continuing as a Claude background session failed', detail: 'Claude started a copy as 4df6b678.', lines: ['Status: Running → Blocked'], tone: 'error' },
       ],
       [
         event('held-resumed', 'hub', { launchId: 'launch-2' }, [change('session', 'update', { state: ['ended', 'idle'], released: [true, false], endedAt: [5, null] }, { sessionId: 's1' })]),
-        { text: 'Session abc12345 resumed as a background session', lines: [], category: 'session' },
+        { text: 'Session abc12345 resumed as a held session', lines: [], category: 'session' },
       ],
       [event('move-cancelled', 'hub', null, []), { text: 'Session abc12345 stayed in its tab, whose process did not exit', lines: [], category: 'session' }],
       [

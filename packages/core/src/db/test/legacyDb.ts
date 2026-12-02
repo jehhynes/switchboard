@@ -50,7 +50,7 @@ export function withTicketHostWindows(db: DatabaseSync): void {
 
 /**
  * Returns a database the current schema wrote to the schema whose approval state also stored the status: `waiting` while
- * `awaiting-approval`, `approved` while `queued`, and `idle` for any other status with no held or kept approval; and hosts in
+ * `awaiting-approval`, `approved` while `queued`, and `idle` for any other status with no pending or kept approval; and hosts in
  * `tickets.hostWindow`, which came later.
  */
 export function withStatusApprovalStates(db: DatabaseSync): void {
@@ -79,7 +79,7 @@ export function withoutTicketNumbers(db: DatabaseSync): void {
 }
 
 /**
- * Returns a database the current schema wrote to the schema before approvals had a state: a held flag, set for a held or kept approval, and no ticket numbers, which came later.
+ * Returns a database the current schema wrote to the schema before approvals had a state: a held flag, set for a pending or kept approval, and no ticket numbers, which came later.
  */
 export function withoutApprovalStates(db: DatabaseSync): void {
   withoutTicketNumbers(db);

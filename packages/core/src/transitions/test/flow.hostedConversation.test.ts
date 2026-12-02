@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { heldSlots } from '../starts.js';
+import { usedSlots } from '../starts.js';
 import { liveSessions } from '../startsStore.js';
 import { Harness, settings } from './flowHarness.js';
 
@@ -25,14 +25,14 @@ describe('empty standalone sessions (PRD R122)', () => {
     const sessionId = conversation(h);
 
     expect(h.store.session(sessionId)).toMatchObject({ state: 'idle' });
-    expect(heldSlots(liveSessions(h.store))).toBe(0);
+    expect(usedSlots(liveSessions(h.store))).toBe(0);
 
     h.act({ type: 'marker', sessionId, state: 'running', detail: null });
-    expect(heldSlots(liveSessions(h.store))).toBe(1);
+    expect(usedSlots(liveSessions(h.store))).toBe(1);
 
     h.act({ type: 'marker', sessionId, state: 'idle', detail: null });
     expect(h.item(1)).toMatchObject({ status: 'running', error: null });
-    expect(heldSlots(liveSessions(h.store))).toBe(0);
+    expect(usedSlots(liveSessions(h.store))).toBe(0);
 
     h.act({ type: 'roster', sessions: [], checked: [sessionId] } as never);
     expect(h.store.session(sessionId)?.state).toBe('ended');

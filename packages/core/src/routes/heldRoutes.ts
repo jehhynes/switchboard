@@ -1,4 +1,4 @@
-// The page's routes for background sessions (architecture.md § Visibility of held sessions, § Restarting the holder): the held sessions
+// The page's routes for held sessions (architecture.md § Visibility of held sessions, § Restarting the holder): the held sessions
 // listed, one stopped or opened in the terminal app, and Restart and resume. Opening a terminal and restarting the holder act on this computer,
 // so they are local-only.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
@@ -7,7 +7,7 @@ import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSc
 import type { Schema } from './schema.js';
 
 /**
- * A row of Background sessions (PRD R94): the work item's key or `No work item`, the session IDs, folder, state, idle time, memory and attached
+ * A row of Held sessions (PRD R94): the work item's key or `No work item`, the session IDs, folder, state, idle time, memory and attached
  * terminals; `terminal` is what Open in terminal runs, null for an orphan, which no session of the store names.
  */
 export interface HeldView {

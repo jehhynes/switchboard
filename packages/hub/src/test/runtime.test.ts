@@ -720,7 +720,7 @@ describe('Runtime', () => {
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
     await activity.settled();
-    // A session Switchboard does not hold, which Claude's roster follows, as an earlier hub's background session (PRD R93).
+    // A session Switchboard does not hold, which Claude's roster follows, as an earlier hub's Claude background session (PRD R93).
     store.updateSession('s1', { codeMode: false, launchId: null, released: true });
     const native = store.session('s1')!.nativeSessionId!;
 

@@ -35,7 +35,7 @@ const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, '../sett
  * answer as their declarations say (selectionRoutes.ts, viewRoutes.ts), with nothing else kept, and so do the shown session's routes
  * (sessionInputRoutes.ts, sessionRoutes.ts), the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts), for a worktree
  * with no changes on a detached HEAD whose files are empty, a ticket's History with nothing recorded (viewRoutes.ts), an empty
- * settings.json with no errors (settingsRoutes.ts), a file attached as text (sessionInputRoutes.ts), no background sessions, which stop, open
+ * settings.json with no errors (settingsRoutes.ts), a file attached as text (sessionInputRoutes.ts), no held sessions, which stop, open
  * and restart (heldRoutes.ts), and no signed-in devices beside a pairing link (deviceRoutes.ts); other commands answer `other`. The test setup fails a test whose answer a declaration
  * refuses (setup.ts).
  */

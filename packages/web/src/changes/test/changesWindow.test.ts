@@ -22,14 +22,14 @@ describe("the Changes tab's reads", () => {
 });
 
 describe("the Changes tab's budget", () => {
-  const held = (path: string, index: number, chars: number, hydrated = false) => ({ path, index, chars, hydrated });
+  const cachedDiff = (path: string, index: number, chars: number, hydrated = false) => ({ path, index, chars, hydrated });
 
   it('Evictions_UnderBudget_GiveUpNothing', () => {
-    expect(evictions([held('a', 0, 10)], new Set(), { first: 0, last: 0 }, 100)).toEqual([]);
+    expect(evictions([cachedDiff('a', 0, 10)], new Set(), { first: 0, last: 0 }, 100)).toEqual([]);
   });
 
   it('Evictions_OverBudget_GiveUpHydratedThenFurthestNeverWanted', () => {
-    const all = [held('near', 4, 40), held('far', 30, 40), held('wanted', 5, 40), held('sides', 6, 40, true), held('gone', -1, 40), held('behind', 0, 40)];
+    const all = [cachedDiff('near', 4, 40), cachedDiff('far', 30, 40), cachedDiff('wanted', 5, 40), cachedDiff('sides', 6, 40, true), cachedDiff('gone', -1, 40), cachedDiff('behind', 0, 40)];
 
     expect(evictions(all, new Set(['wanted']), { first: 5, last: 5 }, 239)).toEqual(['sides']);
     expect(evictions(all, new Set(['wanted']), { first: 5, last: 5 }, 120)).toEqual(['sides', 'gone', 'far']);

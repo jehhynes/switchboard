@@ -31,14 +31,14 @@ describe('listView holder notice (architecture.md § Restarting the holder)', ()
     expect(holderOf(view)).toEqual({
       id: 'holder-older:bbbbbbbbbbbbbbbb',
       class: 'action',
-      text: 'Switchboard runs background sessions on an older build. Restart to update; the 3 sessions stop and resume.',
+      text: 'Switchboard runs held sessions on an older build. Restart to update; the 3 sessions stop and resume.',
       dismiss: 'kept',
       action: {
         kind: 'holder-restart',
         label: 'Restart and resume',
         confirm: {
-          question: 'Restart background sessions on the installed build?',
-          detail: 'Restarting stops the 3 background sessions and resumes them on the installed build. These sessions are not idle, so the restart interrupts their turns: Issue <8> (gh 108), Issue <9> (gh 109). 2 other background sessions end and are not resumed.',
+          question: 'Restart held sessions on the installed build?',
+          detail: 'Restarting stops the 3 held sessions and resumes them on the installed build. These sessions are not idle, so the restart interrupts their turns: Issue <8> (gh 108), Issue <9> (gh 109). 2 other held sessions end and are not resumed.',
           action: 'Restart and resume',
         },
       },
@@ -48,38 +48,38 @@ describe('listView holder notice (architecture.md § Restarting the holder)', ()
 
     const one = listView(snapshot([items[1]!], { holder: older, held: [held('s2', { key: 'gh 108' })] }), NOW, W);
 
-    expect(holderOf(one)?.text).toBe('Switchboard runs background sessions on an older build. Restart to update; the session stops and resumes.');
-    expect(confirmOf(holderOf(one))?.detail).toBe('Restarting stops the background session and resumes it on the installed build. This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).');
+    expect(holderOf(one)?.text).toBe('Switchboard runs held sessions on an older build. Restart to update; the session stops and resumes.');
+    expect(confirmOf(holderOf(one))?.detail).toBe('Restarting stops the held session and resumes it on the installed build. This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).');
 
     const none = listView(snapshot([], { holder: older }), NOW, W);
 
-    expect(holderOf(none)?.text).toBe('Switchboard runs background sessions on an older build. Restart to update.');
-    expect(confirmOf(holderOf(none))?.detail).toBe('No background session is running.');
-    expect(confirmOf(holderOf(listView(snapshot([], { holder: older, held: [held('o1', { orphan: true, workItemId: null })] }), NOW, W)))?.detail).toBe('1 background session ends and is not resumed.');
+    expect(holderOf(none)?.text).toBe('Switchboard runs held sessions on an older build. Restart to update.');
+    expect(confirmOf(holderOf(none))?.detail).toBe('No held session is running.');
+    expect(confirmOf(holderOf(listView(snapshot([], { holder: older, held: [held('o1', { orphan: true, workItemId: null })] }), NOW, W)))?.detail).toBe('1 held session ends and is not resumed.');
     expect(holderOf(listView(snapshot([], { holder: { ...older, installed: 'cccccccccccccccc' } }), NOW, W))?.id).toBe('holder-older:cccccccccccccccc');
   });
 
   it('offers no restart while one runs, sends a restart that went well once as a toast, and keeps a failed one until dismissed', () => {
     const running = listView(snapshot([], { holder: { ...older, restart: { state: 'running', at: NOW } } }), NOW, W);
 
-    expect(running.notices).toEqual([{ id: 'holder-restarting', class: 'transient', text: 'Restarting background sessions on the installed build…', dismiss: null }]);
+    expect(running.notices).toEqual([{ id: 'holder-restarting', class: 'transient', text: 'Restarting held sessions on the installed build…', dismiss: null }]);
 
     const done = { state: 'done' as const, at: NOW, resumed: 2, failed: [], error: null };
     const well = listView(snapshot([], { holder: { ...older, older: false, restart: done } }), NOW, W);
 
-    expect(well.info).toEqual([{ id: `holder-restarted:${NOW}`, text: 'Background sessions restarted and 2 sessions resumed.', at: NOW }]);
+    expect(well.info).toEqual([{ id: `holder-restarted:${NOW}`, text: 'Held sessions restarted and 2 sessions resumed.', at: NOW }]);
     expect(holderOf(well)).toBeUndefined();
-    expect(listView(snapshot([], { holder: { ...older, older: false, restart: { ...done, resumed: 0 } } }), NOW, W).info[0]?.text).toBe('Background sessions restarted.');
+    expect(listView(snapshot([], { holder: { ...older, older: false, restart: { ...done, resumed: 0 } } }), NOW, W).info[0]?.text).toBe('Held sessions restarted.');
 
     const partly = listView(snapshot([], { holder: { ...older, older: false, restart: { ...done, resumed: 1, failed: [{ session: 's2', key: 'gh 108', error: 'Claude Code did not start.' }] } } }), NOW, W);
 
     expect(partly.info).toEqual([]);
-    expect(holderOf(partly)).toEqual({ id: `holder-result:${NOW}`, class: 'action', text: 'Background sessions restarted and 1 session resumed. 1 session did not resume: gh 108: Claude Code did not start.', dismiss: 'memory' });
+    expect(holderOf(partly)).toEqual({ id: `holder-result:${NOW}`, class: 'action', text: 'Held sessions restarted and 1 session resumed. 1 session did not resume: gh 108: Claude Code did not start.', dismiss: 'memory' });
 
     // A failed restart leaves the old holder, so the notice offers it again beside the result.
     const failed = listView(snapshot([], { holder: { ...older, restart: { ...done, resumed: 1, error: 'The terminal holder (pid 4) did not exit and could not be ended: Access is denied.' } } }), NOW, W);
 
-    expect(failed.notices.find((one) => one.id.startsWith('holder-result:'))?.text).toBe('Background sessions did not restart: The terminal holder (pid 4) did not exit and could not be ended: Access is denied. 1 session resumed.');
+    expect(failed.notices.find((one) => one.id.startsWith('holder-result:'))?.text).toBe('Held sessions did not restart: The terminal holder (pid 4) did not exit and could not be ended: Access is denied. 1 session resumed.');
     expect(confirmOf(failed.notices.find((one) => one.id.startsWith('holder-older:')))).toBeDefined();
   });
 });

@@ -95,7 +95,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       runtime.stop();
     });
 
-    it('refuses an unknown session with 404 and a background session with 409', async () => {
+    it('refuses an unknown session with 404 and a Claude background session with 409', async () => {
       const { runtime, store } = await attaching(resumer());
 
       expect(await runtime.attach('nope')).toEqual({ refused: 'No session nope.', status: 404 });

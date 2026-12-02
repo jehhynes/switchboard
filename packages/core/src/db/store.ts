@@ -670,7 +670,7 @@ export const MIGRATIONS = [
     WHERE e.type = 'handled' AND e.refused IS NULL AND c.entity = 'ticket' AND json_extract(c.fields, '$.handledAssignmentKey[1]') IS NOT NULL
       AND c.ticketId IN (SELECT id FROM tickets)
     ORDER BY e.id;`,
-  // An approval is a record of its own (PRD R23, R31, R86), moved out of its work item's columns. Every held approval has a prompt: a work item
+  // An approval is a record of its own (PRD R23, R31, R86), moved out of its work item's columns. Every pending approval has a prompt: a work item
   // awaits approval only with one.
   `CREATE TABLE approvals (
     workItemId INTEGER PRIMARY KEY REFERENCES workItems(id) ON DELETE CASCADE,
@@ -685,7 +685,7 @@ export const MIGRATIONS = [
   ALTER TABLE workItems DROP COLUMN approvalSummary;
   ALTER TABLE workItems DROP COLUMN approvalReport;
   ALTER TABLE workItems DROP COLUMN approvalHeld;`,
-  // An approval's state replaces its held flag, which meant a held run or a kept done work item by the status beside it, and which the
+  // An approval's state replaces its held flag, which meant a resumed run or a kept done work item by the status beside it, and which the
   // status beside it also told apart from waiting and approved (PRD R23, R31, R34, R86).
   `ALTER TABLE approvals ADD COLUMN state TEXT NOT NULL DEFAULT 'idle' CHECK (state IN ('waiting', 'approved', 'held', 'kept', 'idle'));
   UPDATE approvals SET state = (
@@ -704,7 +704,7 @@ export const MIGRATIONS = [
   `ALTER TABLE tickets ADD COLUMN number TEXT NOT NULL DEFAULT '';
   UPDATE tickets SET number = substr(ref, instr(ref, '#') + 1)
     WHERE instr(ref, '#') > 0 AND (repo <> '' OR source IN (SELECT source FROM sourceHomes));`,
-  // An approval's state keeps only what its work item's status does not say: held by a run or kept by a done work item (PRD R34, R86).
+  // An approval's state keeps only what its work item's status does not say: pending during a run or kept by a done work item (PRD R34, R86).
   // Waiting and approved were the statuses `awaiting-approval` and `queued` stored again.
   `ALTER TABLE approvals RENAME COLUMN state TO stateBefore;
   ALTER TABLE approvals ADD COLUMN state TEXT NOT NULL DEFAULT 'none' CHECK (state IN ('held', 'kept', 'none'));

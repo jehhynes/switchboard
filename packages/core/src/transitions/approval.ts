@@ -55,7 +55,7 @@ export function approve({ item, approval }: ApproveRecords, event: ApproveEvent,
 }
 
 /**
- * Whether the end of a run of the work item, or its stop, returns it to its approval (PRD R34, R40): the run held the approval, or the work
+ * Whether the end of a run of the work item, or its stop, returns it to its approval (PRD R34, R40): the approval stayed pending during the run, or the work
  * item still waits on it. A stop is not a decision on the approval, so Approve stays offered.
  */
 export function returnsToApproval(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'state'> | null): boolean {
@@ -63,7 +63,7 @@ export function returnsToApproval(item: Pick<WorkItem, 'status'>, approval: Pick
 }
 
 /**
- * Whether a work item becoming done keeps its approval for Reopen (PRD R86): it waited, a run held it, or it was approved and not yet started.
+ * Whether a work item becoming done keeps its approval for Reopen (PRD R86): it waited, it stayed pending during a run, or it was approved and not yet started.
  * A done report, settled or awaiting its recheck (`reported`), covers the publication.
  */
 export function keptWhenDone(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'state'> | null, reported: boolean): boolean {

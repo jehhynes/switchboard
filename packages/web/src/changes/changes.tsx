@@ -114,7 +114,7 @@ function fromRef(list: ChangesList): string {
   return list.from === 'base' ? (list.base ?? `HEAD ${list.head}`) : list.from === 'HEAD' ? `HEAD ${list.head}` : list.from;
 }
 
-/** What a file's diff is read against, for the key a held diff is kept by: the range's start, and its end when that is a commit. */
+/** What a file's diff is read against, for the key a cached diff is kept by: the range's start, and its end when that is a commit. */
 export function listRef(list: ChangesList | null): string | null {
   return list === null ? null : list.to === 'worktree' ? fromRef(list) : `${fromRef(list)}..${list.to === 'HEAD' ? list.head : list.to}`;
 }
@@ -679,7 +679,7 @@ export function diffNote(entry: DiffEntry | undefined, local = true): string | n
 }
 
 /** A file's diff the Changes tab holds: what it was read for, its ETag, how many characters it holds and whether its sides were read too. */
-interface Held {
+interface CachedDiff {
   key: string;
   etag: string | null;
   content: RowContent;
@@ -789,8 +789,8 @@ export class ChangesController {
   #module: Promise<DiffModule | null> | null = null;
   /** The Changes tab's viewer and the host it draws into, null before the module loads or once its host left the page. */
   #mount: { host: HTMLElement; mount: ChangesMount; layout: string; paths: string[] } | null = null;
-  /** Each held file's diff, by path. */
-  readonly #held = new Map<string, Held>();
+  /** Each cached file's diff, by path. */
+  readonly #cachedDiffs = new Map<string, CachedDiff>();
   /** The reads on their way, by path, with the key each was asked for. */
   readonly #inFlight = new Map<string, string>();
   /** The keys a read failed for, retried once the list is read again. */
@@ -1014,12 +1014,12 @@ export class ChangesController {
     return { label: chosen?.label ?? short(point), points: all.filter((one) => one.point !== point) };
   }
 
-  /** The diffs' ignore-whitespace query, part of every diff read and of the key a held diff is kept by. */
+  /** The diffs' ignore-whitespace query, part of every diff read and of the key a cached diff is kept by. */
   #ws(): { ws?: string } {
     return this.view.ignoreSpace ? { ws: 'ignore' } : {};
   }
 
-  /** What a held diff was read against: the list's range, and whether whitespace was ignored. */
+  /** What a cached diff was read against: the list's range, and whether whitespace was ignored. */
   #ref(): string | null {
     const ref = listRef(this.view.list);
 
@@ -1410,8 +1410,8 @@ export class ChangesController {
 
       this.deps.quote?.(quoteText(file?.path ?? selection.path, start, end, null, revision, contents.split('\n').slice(start - 1, end)));
     } else {
-      const held = this.#held.get(selection.path);
-      const data = held !== undefined && held.content !== null && 'data' in held.content ? held.content.data : null;
+      const cached = this.#cachedDiffs.get(selection.path);
+      const data = cached !== undefined && cached.content !== null && 'data' in cached.content ? cached.content.data : null;
       const old = selection.range.side === 'deletions';
       const row = this.view.list?.rows.find((one) => one.path === selection.path);
       const path = old ? (row?.from ?? selection.path) : selection.path;
@@ -1465,7 +1465,7 @@ export class ChangesController {
     this.#selection = null;
     this.#reading++;
     this.#generation++;
-    this.#held.clear();
+    this.#cachedDiffs.clear();
     this.#inFlight.clear();
     this.#failed.clear();
     this.#hunk = null;
@@ -1488,7 +1488,7 @@ export class ChangesController {
       this.#focusPath = null;
       this.#reading++;
       this.#generation++;
-      this.#held.clear();
+      this.#cachedDiffs.clear();
       this.#inFlight.clear();
       this.#failed.clear();
       this.#collapsed.clear();
@@ -1590,7 +1590,7 @@ export class ChangesController {
     return this.view.hideViewed ? rows.filter((row) => row.viewed !== true) : rows;
   }
 
-  /** Gives the viewer the rows shown now, drops held diffs of rows that went, and reads what the view wants. */
+  /** Gives the viewer the rows shown now, drops cached diffs of rows that went, and reads what the view wants. */
   #syncRows(): void {
     // A file collapsed for its tick expands once the tick is gone, as when the file changed since it was ticked.
     for (const path of [...this.#viewedCollapsed]) {
@@ -1606,8 +1606,8 @@ export class ChangesController {
     const rows = this.#rows();
     const paths = new Set(this.view.list?.rows.map((row) => row.path) ?? []);
 
-    for (const path of [...this.#held.keys()].filter((one) => !paths.has(one))) {
-      this.#held.delete(path);
+    for (const path of [...this.#cachedDiffs.keys()].filter((one) => !paths.has(one))) {
+      this.#cachedDiffs.delete(path);
     }
 
     const mounted = this.#mount;
@@ -1621,11 +1621,11 @@ export class ChangesController {
         mounted.mount.setRows(rows);
 
         for (const [index, row] of rows.entries()) {
-          const held = this.#held.get(row.path);
+          const cached = this.#cachedDiffs.get(row.path);
 
-          // A row shown again draws what is held for it, and its collapse; a row whose header data changed gets a placeholder drawn from it.
+          // A row shown again draws what is cached for it, and its collapse; a row whose header data changed gets a placeholder drawn from it.
           if (before.get(row.path) !== next[index]) {
-            mounted.mount.setRow(row.path, held?.content ?? null);
+            mounted.mount.setRow(row.path, cached?.content ?? null);
             mounted.mount.setCollapsed(row.path, this.#collapsed.has(row.path));
           }
         }
@@ -1691,7 +1691,7 @@ export class ChangesController {
     if (action === 'changes-whitespace') {
       this.view.ignoreSpace = !this.view.ignoreSpace;
       this.view.more = false;
-      // Every held diff was read with the other mode; the view reads them again for this one.
+      // Every cached diff was read with the other mode; the view reads them again for this one.
       this.#syncRows();
       this.deps.draw();
       return true;
@@ -1960,7 +1960,7 @@ export class ChangesController {
     }
   }
 
-  /** Reads one file's diff, the patch alone, sending the ETag of what is held for it so an unchanged one answers 304. */
+  /** Reads one file's diff, the patch alone, sending the ETag of what is cached for it so an unchanged one answers 304. */
   async #read(row: ChangeRow, key: string): Promise<void> {
     const pageKey = this.deps.key();
     const generation = this.#generation;
@@ -1969,18 +1969,18 @@ export class ChangesController {
       return;
     }
 
-    const held = this.#held.get(row.path);
+    const cached = this.#cachedDiffs.get(row.path);
 
     this.#inFlight.set(row.path, key);
 
-    let next: Held | null = null;
+    let next: CachedDiff | null = null;
     let failed = false;
 
-    const answered = await readRoute(this.deps.requests, DIFF, pageKey, { path: row.path, sides: '0', ...this.#only(), ...this.#ws() }, held?.etag ?? null);
+    const answered = await readRoute(this.deps.requests, DIFF, pageKey, { path: row.path, sides: '0', ...this.#only(), ...this.#ws() }, cached?.etag ?? null);
 
     if ('unchanged' in answered) {
-      // Only a held diff's ETag is sent, so an unchanged answer keeps it.
-      next = { ...held!, key };
+      // Only a cached diff's ETag is sent, so an unchanged answer keeps it.
+      next = { ...cached!, key };
     } else if ('value' in answered) {
       const data = answered.value;
       const note = diffNote({ state: 'ok', data, version: '' }, this.deps.local?.() ?? true);
@@ -2014,9 +2014,9 @@ export class ChangesController {
       this.#failed.add(key);
       this.#mount?.mount.setRow(row.path, next.content);
     } else {
-      const current = this.#held.get(row.path);
+      const current = this.#cachedDiffs.get(row.path);
 
-      this.#held.set(row.path, next);
+      this.#cachedDiffs.set(row.path, next);
 
       if (current === undefined || next.content !== current.content) {
         this.#mount?.mount.setRow(row.path, next.content);
@@ -2026,7 +2026,7 @@ export class ChangesController {
     this.#pump();
   }
 
-  /** Starts the reads the view wants, at most {@link MAX_IN_FLIGHT} at a time, then gives up held diffs past the budget, the furthest first. */
+  /** Starts the reads the view wants, at most {@link MAX_IN_FLIGHT} at a time, then gives up cached diffs past the budget, the furthest first. */
   #pump(): void {
     const mounted = this.#mount;
     const base = this.#ref();
@@ -2049,14 +2049,14 @@ export class ChangesController {
 
       const key = rowKey(base, row);
 
-      if (this.#held.get(row.path)?.key !== key && !this.#inFlight.has(row.path) && !this.#failed.has(key)) {
+      if (this.#cachedDiffs.get(row.path)?.key !== key && !this.#inFlight.has(row.path) && !this.#failed.has(key)) {
         void this.#read(row, key);
       }
     }
 
     const index = new Map(rows.map((row, at) => [row.path, at]));
     const out = evictions(
-      [...this.#held].map(([path, held]) => ({ path, index: index.get(path) ?? -1, chars: held.chars, hydrated: held.hydrated })),
+      [...this.#cachedDiffs].map(([path, cached]) => ({ path, index: index.get(path) ?? -1, chars: cached.chars, hydrated: cached.hydrated })),
       // A row being read is never given up, so its answer always lands on what it holds.
       new Set([...wanted.map((row) => row.path), ...this.#inFlight.keys()]),
       visible,
@@ -2066,7 +2066,7 @@ export class ChangesController {
     for (const path of out) {
       const height = mounted.mount.heightOf(path);
 
-      this.#held.delete(path);
+      this.#cachedDiffs.delete(path);
 
       // A placeholder as tall as the diff was, so the view does not move.
       if (height !== undefined) {
@@ -2095,19 +2095,19 @@ export class ChangesController {
     }
 
     const data = answered.value;
-    const held = this.#held.get(path);
-    const shown = held !== undefined && 'data' in (held.content ?? {}) ? (held.content as { data: DiffData }).data.patch : null;
+    const cached = this.#cachedDiffs.get(path);
+    const shown = cached !== undefined && 'data' in (cached.content ?? {}) ? (cached.content as { data: DiffData }).data.patch : null;
 
     // The file changed since its patch was read: its sides would not match, so its diff is read again instead.
-    if (generation === this.#generation && held !== undefined && data.patch !== shown) {
-      held.key = '';
+    if (generation === this.#generation && cached !== undefined && data.patch !== shown) {
+      cached.key = '';
       this.#pump();
       return null;
     }
 
-    if (generation === this.#generation && held !== undefined) {
-      held.chars += (data.old?.length ?? 0) + (data.new?.length ?? 0);
-      held.hydrated = true;
+    if (generation === this.#generation && cached !== undefined) {
+      cached.chars += (data.old?.length ?? 0) + (data.new?.length ?? 0);
+      cached.hydrated = true;
     }
 
     return data;
@@ -2679,10 +2679,10 @@ export class ChangesController {
       this.#hunk = null;
 
       for (const row of rows) {
-        const held = this.#held.get(row.path);
+        const cached = this.#cachedDiffs.get(row.path);
 
-        if (held !== undefined) {
-          mount.setRow(row.path, held.content);
+        if (cached !== undefined) {
+          mount.setRow(row.path, cached.content);
         }
 
         if (this.#collapsed.has(row.path)) {

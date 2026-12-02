@@ -237,7 +237,7 @@ describe('createHubApp', () => {
     expect(await postToHub(record, '/holder/stop', { id: 'nope' }, 5000)).toMatchObject({ status: 404, error: 'No held session nope.' });
     expect(await postToHub(record, '/holder/open', {}, 5000)).toMatchObject({ status: 400, error: 'Expected {id}.' });
     expect(await postToHub(record, '/holder/open', { id: 'missing' }, 5000)).toMatchObject({ status: 404, error: 'No held session missing.' });
-    expect(await postToHub(record, '/holder/open', { id: 'orphan-1' }, 5000)).toMatchObject({ status: 409, error: 'This background session has no terminal to open.' });
+    expect(await postToHub(record, '/holder/open', { id: 'orphan-1' }, 5000)).toMatchObject({ status: 409, error: 'This held session has no terminal to open.' });
     expect(kills).toEqual([]);
     expect(await postToHub(record, '/holder/stop', { id: '9273f594' }, 5000)).toEqual({ status: 200, error: null, body: { stopped: 'orphan-1' } });
     expect(kills).toEqual(['orphan-1']);
@@ -245,7 +245,7 @@ describe('createHubApp', () => {
     // The holder's build b is not the installed one, so a restart starts; it ends the holder, whose installed build is incomplete here.
     expect(await postToHub({ ...record, token: 'wrong' }, '/holder/restart', {}, 5000)).toMatchObject({ status: 401 });
     // A confirmation the view no longer asks is refused, so no session is interrupted unnamed.
-    expect(await postToHub(record, '/holder/restart', { detail: 'Restarting stops the held session.' }, 5000)).toMatchObject({ status: 409, error: 'The background sessions changed since you were asked. Press Restart and resume again to see them.' });
+    expect(await postToHub(record, '/holder/restart', { detail: 'Restarting stops the held session.' }, 5000)).toMatchObject({ status: 409, error: 'The held sessions changed since you were asked. Press Restart and resume again to see them.' });
     expect(lock).toBe(true);
     expect(await postToHub(record, '/holder/restart', {}, 5000)).toEqual({ status: 200, error: null, body: { started: true } });
     expect(await postToHub(record, '/holder/restart', {}, 5000)).toMatchObject({ status: 409 });
@@ -253,7 +253,7 @@ describe('createHubApp', () => {
     expect(lock).toBe(false);
   });
 
-  it("answers Background sessions' page routes as the holder routes do, listing only the rows, and refuses a stale or malformed restart confirmation (PRD R94)", async () => {
+  it("answers Held sessions' page routes as the holder routes do, listing only the rows, and refuses a stale or malformed restart confirmation (PRD R94)", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const kills: string[] = [];
     const entry = { session: 'orphan-1', label: 'switchboard · ad-hoc · adhoc 9 9273f594-1111', pid: 9, cwd: 'D:/scratch', startedAt: 0, lastInputAt: null, lastOutputAt: null, exitedAt: null, exitCode: null, clients: 0, memoryBytes: null };
@@ -288,13 +288,13 @@ describe('createHubApp', () => {
     expect(await routeOf(app, HELD_STOP.path)({ ...page, id: 'nope' })).toEqual({ status: 404, body: { error: 'No held session nope.' } });
     expect(await routeOf(app, HELD_OPEN.path)(page)).toEqual({ status: 400, body: { error: 'Expected {window, id}.', code: 'invalid-input' } });
     expect(await routeOf(app, HELD_OPEN.path)({ ...page, id: 'missing' })).toEqual({ status: 404, body: { error: 'No held session missing.' } });
-    expect(await routeOf(app, HELD_OPEN.path)({ ...page, id: 'orphan-1' })).toEqual({ status: 409, body: { error: 'This background session has no terminal to open.' } });
+    expect(await routeOf(app, HELD_OPEN.path)({ ...page, id: 'orphan-1' })).toEqual({ status: 409, body: { error: 'This held session has no terminal to open.' } });
     expect(kills).toEqual([]);
     expect(await routeOf(app, HELD_STOP.path)({ ...page, id: '9273f594' })).toEqual({ status: 200, body: { stopped: 'orphan-1' } });
     expect(kills).toEqual(['orphan-1']);
     expect(await routeOf(app, HELD_LIST.path)(page)).toEqual({ status: 200, body: { held: [] } });
     // A confirmation the view no longer asks is refused, and so is one that is not text, which would otherwise skip the check.
-    expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'Restarting stops the held session.' })).toEqual({ status: 409, body: { error: 'The background sessions changed since you were asked. Press Restart and resume again to see them.' } });
+    expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'Restarting stops the held session.' })).toEqual({ status: 409, body: { error: 'The held sessions changed since you were asked. Press Restart and resume again to see them.' } });
     expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 5 })).toEqual({ status: 400, body: { error: 'Expected {window, detail?}.', code: 'invalid-input' } });
     expect(await routeOf(app, HOLDER_RESTART.path)(page)).toEqual({ status: 200, body: { started: true } });
     expect(await routeOf(app, HOLDER_RESTART.path)(page)).toEqual({ status: 409, body: { error: 'The terminal holder is already restarting.' } });

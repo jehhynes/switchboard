@@ -4,7 +4,7 @@ import { claudeEnvironment, failureOf } from '../exec.js';
 import { markerState } from '../hooks/hooks.js';
 import type { Marker } from '../hooks/hooks.js';
 
-/** One `claude agents --json` entry. A background session has a short `id` and a `state`. */
+/** One `claude agents --json` entry. A Claude background session has a short `id` and a `state`. */
 export interface RosterEntry {
   id?: string;
   sessionId: string;
@@ -12,7 +12,7 @@ export interface RosterEntry {
   kind: string;
   state?: string;
   status?: string;
-  /** What a `blocked` background session waits on: `permission prompt` for a tool call, `input needed` for a question (mechanics M57). */
+  /** What a `blocked` Claude background session waits on: `permission prompt` for a tool call, `input needed` for a question (mechanics M57). */
   waitingFor?: string;
   cwd: string;
   name?: string;
@@ -41,7 +41,7 @@ export async function readRoster(claudePath: string, exec: Exec, all = false): P
 
 const STOP_TIMEOUT_MS = 15_000;
 
-/** `claude stop`, never `claude rm`, which can delete the session's worktree (GC M33); only an earlier hub's background session is stopped so. */
+/** `claude stop`, never `claude rm`, which can delete the session's worktree (GC M33); only an earlier hub's Claude background session is stopped so. */
 export async function stopSession(claudePath: string, shortId: string, exec: Exec): Promise<{ error: string } | null> {
   const result = await exec(claudePath, ['stop', shortId], { timeoutMs: STOP_TIMEOUT_MS, env: claudeEnvironment(claudePath) });
 

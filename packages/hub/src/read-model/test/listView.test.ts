@@ -619,8 +619,8 @@ describe('listView held sessions (PRD R94)', () => {
     const notice = (held: HeldSession[]) => listView(snapshot([], { held }), NOW, W).notices.find((one) => one.id.startsWith('orphans:'));
 
     expect(view.held?.[0]).toMatchObject({ session: 'o1', item: 'No work item', nativeSessionId: '-', idle: '-', memory: '-', orphan: true, exited: true, terminal: null });
-    expect(notice([orphan, entry()])).toMatchObject({ class: 'action', text: '1 background session without a work item.', dismiss: 'kept', action: { kind: 'held', label: 'Review' } });
-    expect(notice([orphan, { ...orphan, session: 'o2' }])?.text).toBe('2 background sessions without a work item.');
+    expect(notice([orphan, entry()])).toMatchObject({ class: 'action', text: '1 held session without a work item.', dismiss: 'kept', action: { kind: 'held', label: 'Review' } });
+    expect(notice([orphan, { ...orphan, session: 'o2' }])?.text).toBe('2 held sessions without a work item.');
     // The same orphans in another order keep the ID, so a dismissal holds; a new orphan gives a new one, so it shows again.
     expect(notice([{ ...orphan, session: 'o2' }, orphan])?.id).toBe(notice([orphan, { ...orphan, session: 'o2' }])?.id);
     expect(notice([orphan, { ...orphan, session: 'o3' }])?.id).not.toBe(notice([orphan, { ...orphan, session: 'o2' }])?.id);

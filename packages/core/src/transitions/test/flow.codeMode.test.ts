@@ -108,7 +108,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
     expect(h.store.session(id)).toMatchObject({ codeMode: true, launchId: 'launch-1', nativeSessionId: `${id}-native-uuid`, state: 'running' });
   });
 
-  it('keeps a held task session running after its turn, unlike a background session', () => {
+  it('keeps a held task session running after its turn, unlike a Claude background session', () => {
     const h = new Harness();
     const id = heldTask(h);
 
@@ -252,7 +252,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
       expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', error: null });
     });
 
-    it('fails a starting session, and ignores a background session', () => {
+    it('fails a starting session, and ignores a Claude background session', () => {
       const h = new Harness();
       const [triage] = h.poll(issue('7'));
 
@@ -420,7 +420,7 @@ describe('Code Mode attach and the resume guard (PRD R95)', () => {
     expect(changes.some((change) => 'lastTree' in change.fields)).toBe(false);
   });
 
-  it('does not store a tree for a background session', () => {
+  it('does not store a tree for a Claude background session', () => {
     const h = new Harness();
     const [triage] = h.poll(issue('7'));
 
@@ -457,7 +457,7 @@ describe('Code Mode attach and the resume guard (PRD R95)', () => {
     expect(live.store.session(running)).toMatchObject({ state: 'running', launchId: 'launch-1' });
   });
 
-  it('ignores a resume of a live session or a background session', () => {
+  it('ignores a resume of a live session or a Claude background session', () => {
     const h = new Harness();
     const id = heldTask(h);
 
@@ -533,7 +533,7 @@ describe('sessions an earlier hub ran in the background (PRD R93)', () => {
     return h.legacy(h.started(h.act({ type: 'start', workItemId: 1 })[0]));
   };
 
-  it('ends a background session in a turn at startup and blocks its work item with why, so opening it resumes it in the holder', () => {
+  it('ends a Claude background session in a turn at startup and blocks its work item with why, so opening it resumes it in the holder', () => {
     const h = new Harness();
     const id = task(h);
 
@@ -577,7 +577,7 @@ describe('sessions an earlier hub ran in the background (PRD R93)', () => {
     expect(h.item(3)).toMatchObject({ status: 'awaiting-approval', error: null });
   });
 
-  it('settles setup for a background setup session whose turn had ended before its release finished', () => {
+  it('settles setup for a Claude background setup session whose turn had ended before its release finished', () => {
     const h = new Harness();
     const [triage] = h.poll(issue('15619'));
     const setup = h.legacy(h.started(h.triaged(triage, 'dev:develop')[0]));

@@ -261,7 +261,7 @@ describe('the web page routes', () => {
           return { status: 200, body: { path: 'C:\\Temp\\a.txt', image: false } };
         }),
         ...[DIFF, FILE, STACK, TREE, SEARCH].map((route: Route<unknown, unknown>) => handleRoute(route, async () => ({ status: 409, body: { error: 'This conversation has no folder yet.' } }))),
-        // Background sessions, answered as the hub answers them.
+        // Held sessions, answered as the hub answers them.
         handleRoute(HELD_LIST, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { held: [] } }; }),
         handleRoute(HELD_STOP, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { stopped: input.id } }; }),
         handleRoute(HELD_OPEN, async (input, context) => { posted.push(input); contexts.push(context); return { status: 200, body: { opening: true } }; }),
@@ -781,7 +781,7 @@ describe('the web page routes', () => {
     }
     // And a changed file's viewed tick.
     expect(PAGE_COMMANDS.has('viewed')).toBe(false);
-    // And pairing, the devices and Background sessions'.
+    // And pairing, the devices and Held sessions'.
     for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-list', 'held-stop', 'held-open', 'page-holder-restart']) {
       expect(PAGE_COMMANDS.has(command)).toBe(false);
     }

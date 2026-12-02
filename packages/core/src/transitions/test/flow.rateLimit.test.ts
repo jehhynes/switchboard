@@ -233,7 +233,7 @@ describe('the end of a wait nothing will continue', () => {
   });
 });
 
-describe('a background session at a limit (display only)', () => {
+describe('a session outside the terminal holder at a limit (display only)', () => {
   it("blocks a registered session's work item with the cause, keeping the limit for the row, and stops nothing", () => {
     const h = new Harness();
 

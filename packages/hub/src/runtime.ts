@@ -512,7 +512,7 @@ export class Runtime {
 
   /**
    * Applies one event in one transaction and starts its actions. `done` runs in that transaction once the flow applied the event, so what a
-   * command records of it, such as its operation, commits with it; it does not run for a refused event or a held turn end.
+   * command records of it, such as its operation, commits with it; it does not run for a refused event or a deferred turn end.
    */
   send(event: FlowEvent, done?: () => void): FlowResult {
     return this.deferTurnEnd(event) ? { actions: [], refused: null } : this.apply(event, done);
@@ -520,7 +520,7 @@ export class Runtime {
 
   /**
    * Holds an `idle` marker of a session whose conversation can only be read asynchronously, as a Codex thread's live reply waits for its history,
-   * until it is read, so the flow sees a question card (PRD R103). A later state of the session, such as its next turn, drops the held marker.
+   * until it is read, so the flow sees a question card (PRD R103). A later state of the session, such as its next turn, drops the deferred marker.
    */
   private deferTurnEnd(event: FlowEvent): boolean {
     const [id] = event.type === 'marker' ? turnEnds(this.deps.store, event) : [];

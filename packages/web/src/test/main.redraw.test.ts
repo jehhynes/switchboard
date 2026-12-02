@@ -192,7 +192,7 @@ describe('the page', () => {
     expect(posts.find((post) => post.url.endsWith('/resume'))?.body).toMatchObject({ window: 'pk', scopeGen: 3, sessionId: 's' });
     expect(root.querySelector<HTMLButtonElement>('#note [data-action="resume"]')!.disabled).toBe(false);
 
-    // A background session the page cannot talk to has only its reason.
+    // A held session the page cannot talk to has only its reason.
     source.emit('session', { session: session({ state: 'ended', conversation: 'none', reason: 'Open it in Claude to talk to it.' }) });
     expect(root.querySelector('#note .session-note-text')?.textContent).toBe('Open it in Claude to talk to it.');
     expect(root.querySelector('#note [data-action="resume"]')).toBeNull();

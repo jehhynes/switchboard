@@ -94,7 +94,7 @@ describe('a turn that ends with an unanswered question card (PRD R103)', () => {
     h.store.close();
   });
 
-  it('settles as before for a background session, a standalone conversation, a report, an unassigned ticket, or a hub that reads no cards', () => {
+  it('settles as before for a Claude background session, a standalone conversation, a report, an unassigned ticket, or a hub that reads no cards', () => {
     // A session Switchboard does not hold, such as one an earlier hub ran in the background, has no conversation the view reads.
     const background = harness({ codeMode: false });
     const [triage] = background.poll(issue('7'));

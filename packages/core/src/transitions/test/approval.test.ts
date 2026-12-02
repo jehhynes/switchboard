@@ -42,19 +42,19 @@ describe('the approval transitions, from their records alone', () => {
     expect(approve({ item, approval: null }, { type: 'approve', workItemId: 3 }, 1000)).toEqual({ refused: 'The work item is not awaiting approval.' });
   });
 
-  it('return a run or a stop to the approval it held or that waits, and keep it at Done unless a done report covers it (PRD R34, R40, R86)', () => {
+  it('return a run or a stop to the pending approval, and keep it at Done unless a done report covers it (PRD R34, R40, R86)', () => {
     const at = (status: WorkItemStatus) => ({ status });
     const none = { state: 'none' } as const;
-    const held = { state: 'held' } as const;
+    const pendingApproval = { state: 'held' } as const;
 
-    expect(returnsToApproval(at('running'), held)).toBe(true);
+    expect(returnsToApproval(at('running'), pendingApproval)).toBe(true);
     expect(returnsToApproval(at('awaiting-approval'), none)).toBe(true);
     expect(returnsToApproval(at('queued'), none)).toBe(false);
     expect(returnsToApproval(at('running'), none)).toBe(false);
     expect(returnsToApproval(at('awaiting-approval'), null)).toBe(false);
 
     expect(keptWhenDone(at('awaiting-approval'), none, false)).toBe(true);
-    expect(keptWhenDone(at('running'), held, false)).toBe(true);
+    expect(keptWhenDone(at('running'), pendingApproval, false)).toBe(true);
     // Approved and not yet started.
     expect(keptWhenDone(at('queued'), none, false)).toBe(true);
     expect(keptWhenDone(at('queued'), null, false)).toBe(false);
@@ -96,7 +96,7 @@ describe('approval reports (PRD R23, R31)', () => {
 
 describe('a resumed session after an approval report (PRD R34)', () => {
   const APPROVAL = { prompt: '/publish', summary: 'Ready.', draft: 'D:\\wt\\review.md' };
-  // dev:question offers approval and done, so a held run can finish either way.
+  // dev:question offers approval and done, so a resumed run can finish either way.
   const harness = () => new Harness({ playbooks: playbooks(undefined, { 'dev:question': { description: 'Answer a question', reports: ['approval', 'done'], template: 'Answer {{ticket.title}}.' } }) });
 
   function awaitingApproval(h: Harness): { item: number; session: string } {
@@ -113,7 +113,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'running', detail: null, interactive: true }] });
   }
 
-  it('runs in Ready for review with the approval held and Approve refused, then waits for approval again when the turn ends', () => {
+  it('runs in Ready for review with the approval pending and Approve refused, then waits for approval again when the turn ends', () => {
     const h = harness();
     const { item, session } = awaitingApproval(h);
 
@@ -126,7 +126,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval', error: null });
     expect(h.approval(item)).toMatchObject({ state: 'none', ...APPROVAL });
 
-    // The resumed session stays open idle in VS Code; Approve runs the held prompt without waiting for it to close (PRD R17).
+    // The resumed session stays open idle in VS Code; Approve runs the pending approval prompt without waiting for it to close (PRD R17).
     expect(only(h.act({ type: 'approve', workItemId: item }), 'start-session').prompt).toBe('/publish');
   });
 
@@ -165,7 +165,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ state: 'held' });
 
-    // A permission prompt during the held run keeps the approval held.
+    // A permission prompt during the resumed run keeps the approval pending.
     h.act({ type: 'marker', sessionId: session, state: 'waiting', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ state: 'held' });
@@ -199,7 +199,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     expect(h.approval(item)).toMatchObject({ state: 'none', ...APPROVAL });
   });
 
-  it('waits for approval again with the cause when the held turn fails or the operator stops it', () => {
+  it('waits for approval again with the cause when the resumed turn fails or the operator stops it', () => {
     const h = harness();
     const { item, session } = awaitingApproval(h);
 
@@ -217,7 +217,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     expect(h.approval(item)).toMatchObject({ ...APPROVAL });
   });
 
-  it('keeps the approval when a background session is stopped after its turn ends', () => {
+  it('keeps the approval when a Claude background session is stopped after its turn ends', () => {
     const h = harness();
     const { item, session } = running(h);
 
@@ -244,7 +244,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     expect(h.approval(item)).toMatchObject({ ...APPROVAL });
   });
 
-  it('takes a new approval or done report from the held run', () => {
+  it('takes a new approval or done report from the resumed run', () => {
     const h = harness();
     const { item, session } = awaitingApproval(h);
 
@@ -259,7 +259,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'session' });
   });
 
-  it('keeps a held approval that a done report leaves blocked, and never starts it without Approve or Retry', () => {
+  it('keeps a pending approval that a done report leaves blocked, and never starts it without Approve or Retry', () => {
     const h = harness();
     const { item, session } = awaitingApproval(h);
 
@@ -278,7 +278,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     expect(h.approval(item)).toMatchObject({ ...APPROVAL });
   });
 
-  it('clears an earlier done outcome, so a held run that ends returns to approval', () => {
+  it('clears an earlier done outcome, so a resumed run that ends returns to approval', () => {
     const h = harness();
     const { item, session } = running(h);
 
@@ -294,7 +294,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     expect(h.approval(item)).toMatchObject({ ...APPROVAL });
   });
 
-  it('finishes as unassigned when the ticket leaves during the held run', () => {
+  it('finishes as unassigned when the ticket leaves during the resumed run', () => {
     const h = harness();
     const { item, session } = awaitingApproval(h);
 
@@ -585,14 +585,14 @@ describe('approvals on a database migrated from before approvals were records (P
     const migration = MIGRATIONS.findIndex((one) => one.includes('CREATE TABLE approvals'));
 
     try {
-      // Before: one approval waits, one is held by its resumed session's turn, and one waited when the operator marked its work item done.
+      // Before: one approval waits, one stays pending during its resumed session's turn, and one waited when the operator marked its work item done.
       const before = new Harness({ playbooks: questions(), store: open() });
       const waiting = awaiting(before, '1', ['1']);
-      const held = awaiting(before, '2', ['1', '2']);
-      before.act({ type: 'roster', sessions: [{ sessionId: held.session, state: 'running', detail: null, interactive: true }] });
+      const pendingApproval = awaiting(before, '2', ['1', '2']);
+      before.act({ type: 'roster', sessions: [{ sessionId: pendingApproval.session, state: 'running', detail: null, interactive: true }] });
       const kept = awaiting(before, '3', ['1', '2', '3']);
       before.act({ type: 'mark-done', workItemId: kept.item });
-      const items = [waiting.item, held.item, kept.item];
+      const items = [waiting.item, pendingApproval.item, kept.item];
       const history = items.map((id) => before.store.ticketHistory(before.item(id).ticketId));
       before.store.close();
 
@@ -608,7 +608,7 @@ describe('approvals on a database migrated from before approvals were records (P
       schema.close();
       expect(raw.prepare('SELECT id, status, approvalPrompt, approvalSummary, approvalReport, approvalHeld FROM workItems ORDER BY id').all().map((row) => ({ ...row }))).toEqual([
         { id: waiting.item, status: 'awaiting-approval', approvalPrompt: '/publish', approvalSummary: 'Ready.', approvalReport: 'D:\\wt\\review.md', approvalHeld: 0 },
-        { id: held.item, status: 'running', approvalPrompt: '/publish', approvalSummary: 'Ready.', approvalReport: 'D:\\wt\\review.md', approvalHeld: 1 },
+        { id: pendingApproval.item, status: 'running', approvalPrompt: '/publish', approvalSummary: 'Ready.', approvalReport: 'D:\\wt\\review.md', approvalHeld: 1 },
         { id: kept.item, status: 'done', approvalPrompt: '/publish', approvalSummary: 'Ready.', approvalReport: 'D:\\wt\\review.md', approvalHeld: 1 },
       ]);
       raw.close();
@@ -619,27 +619,27 @@ describe('approvals on a database migrated from before approvals were records (P
       expect(items.map((id) => after.store.ticketHistory(after.item(id).ticketId))).toEqual(history);
       expect(items.map((id) => after.approval(id))).toEqual([
         { workItemId: waiting.item, ...DRAFT, state: 'none' },
-        { workItemId: held.item, ...DRAFT, state: 'held' },
+        { workItemId: pendingApproval.item, ...DRAFT, state: 'held' },
         { workItemId: kept.item, ...DRAFT, state: 'kept' },
       ]);
 
-      // The held run's turn ends: its approval waits again.
-      expect(after.send({ type: 'approve', workItemId: held.item }).refused).toBe('The work item is not awaiting approval.');
-      after.act({ type: 'marker', sessionId: held.session, state: 'idle', detail: null });
-      expect(after.item(held.item)).toMatchObject({ status: 'awaiting-approval', error: null });
-      expect(after.approval(held.item)).toEqual({ workItemId: held.item, ...DRAFT, state: 'none' });
+      // The resumed run's turn ends: its approval waits again.
+      expect(after.send({ type: 'approve', workItemId: pendingApproval.item }).refused).toBe('The work item is not awaiting approval.');
+      after.act({ type: 'marker', sessionId: pendingApproval.session, state: 'idle', detail: null });
+      expect(after.item(pendingApproval.item)).toMatchObject({ status: 'awaiting-approval', error: null });
+      expect(after.approval(pendingApproval.item)).toEqual({ workItemId: pendingApproval.item, ...DRAFT, state: 'none' });
       after.store.close();
 
       // Restarted again on the migrated database: a stop of the run that holds it keeps the approval.
       const restarted = new Harness({ playbooks: questions(), store: open(), sessions: 3 });
 
       restarted.now = after.now;
-      restarted.act({ type: 'marker', sessionId: held.session, state: 'running', detail: null });
-      expect(restarted.approval(held.item)?.state).toBe('held');
-      restarted.act({ type: 'stop', workItemId: held.item });
-      restarted.act({ type: 'stop-succeeded', sessionId: held.session, reason: 'operator' });
-      expect(restarted.item(held.item)).toMatchObject({ status: 'awaiting-approval', error: 'Stopped by you.' });
-      expect(restarted.approval(held.item)?.state).toBe('none');
+      restarted.act({ type: 'marker', sessionId: pendingApproval.session, state: 'running', detail: null });
+      expect(restarted.approval(pendingApproval.item)?.state).toBe('held');
+      restarted.act({ type: 'stop', workItemId: pendingApproval.item });
+      restarted.act({ type: 'stop-succeeded', sessionId: pendingApproval.session, reason: 'operator' });
+      expect(restarted.item(pendingApproval.item)).toMatchObject({ status: 'awaiting-approval', error: 'Stopped by you.' });
+      expect(restarted.approval(pendingApproval.item)?.state).toBe('none');
 
       // Reopen restores the approval a done work item kept.
       restarted.act({ type: 'reopen', workItemId: kept.item });
@@ -717,18 +717,18 @@ describe('approvals on a database migrated from an earlier approval state (PRD R
       const two = settings({ sessions: { concurrency: 2 } });
 
       try {
-        // Before: approvals that wait, run approved, are held by a resumed turn, are approved with no free slot, and were kept through Done.
+        // Before: approvals that wait, run approved, stay pending during a resumed turn, are approved with no free slot, and were kept through Done.
         const before = new Harness({ playbooks: questions(), settings: two, store: open() });
         const waiting = awaiting(before, '1');
         const started = awaiting(before, '2');
-        const held = awaiting(before, '3');
+        const pendingApproval = awaiting(before, '3');
         const approved = awaiting(before, '4');
         const kept = awaiting(before, '5');
         const run = before.started(only(before.act({ type: 'approve', workItemId: started.item }), 'start-session'));
-        before.act({ type: 'roster', sessions: [{ sessionId: run, state: 'running', detail: null }, { sessionId: held.session, state: 'running', detail: null, interactive: true }] });
+        before.act({ type: 'roster', sessions: [{ sessionId: run, state: 'running', detail: null }, { sessionId: pendingApproval.session, state: 'running', detail: null, interactive: true }] });
         expect(before.act({ type: 'approve', workItemId: approved.item })).toEqual([]);
         before.act({ type: 'mark-done', workItemId: kept.item });
-        const items = [waiting.item, started.item, held.item, approved.item, kept.item];
+        const items = [waiting.item, started.item, pendingApproval.item, approved.item, kept.item];
         before.store.close();
 
         // The schema before the migration.
@@ -744,7 +744,7 @@ describe('approvals on a database migrated from an earlier approval state (PRD R
         expect(raw.prepare(read).all().map((row) => ({ ...row }))).toEqual([
           { id: waiting.item, status: 'awaiting-approval', stored: stored[0] },
           { id: started.item, status: 'running', stored: stored[1] },
-          { id: held.item, status: 'running', stored: stored[2] },
+          { id: pendingApproval.item, status: 'running', stored: stored[2] },
           { id: approved.item, status: 'queued', stored: stored[3] },
           { id: kept.item, status: 'done', stored: stored[4] },
         ]);
@@ -766,10 +766,10 @@ describe('approvals on a database migrated from an earlier approval state (PRD R
         after.act({ type: 'mark-done', workItemId: started.item });
         expect([approved.item, started.item].map((id) => after.approval(id)?.state)).toEqual(['kept', 'none']);
 
-        // The held run's turn ends: its approval waits again, and Approve is refused until then.
-        expect(after.send({ type: 'approve', workItemId: held.item }).refused).toBe('The work item is not awaiting approval.');
-        after.act({ type: 'marker', sessionId: held.session, state: 'idle', detail: null });
-        expect([after.item(held.item).status, after.approval(held.item)?.state]).toEqual(['awaiting-approval', 'none']);
+        // The resumed run's turn ends: its approval waits again, and Approve is refused until then.
+        expect(after.send({ type: 'approve', workItemId: pendingApproval.item }).refused).toBe('The work item is not awaiting approval.');
+        after.act({ type: 'marker', sessionId: pendingApproval.session, state: 'idle', detail: null });
+        expect([after.item(pendingApproval.item).status, after.approval(pendingApproval.item)?.state]).toEqual(['awaiting-approval', 'none']);
 
         after.act({ type: 'reopen', workItemId: approved.item });
         after.act({ type: 'reopen', workItemId: started.item });

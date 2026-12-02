@@ -42,7 +42,7 @@ export interface StartRecords extends QueueRecords {
  * (PRD R38). A standalone session stays open between turns, so it holds a slot only while its session is in a turn
  * (architecture.md § Standalone sessions).
  */
-export function heldSlots(live: readonly LiveSession[]): number {
+export function usedSlots(live: readonly LiveSession[]): number {
   return live.filter(
     ({ id, state, item, ticket }) =>
       item.latest.id === id && !ticket.snoozed && holdsSlot({ status: item.status, sessions: [item.latest] }) && (item.interactive !== true || TURN_IN_PROGRESS.includes(state)),
@@ -55,7 +55,7 @@ export function heldSlots(live: readonly LiveSession[]): number {
  */
 export function queueWaits({ concurrency, live }: QueueRecords, item: QueuedItem, now: number): QueueWait[] {
   const waits: QueueWait[] = [];
-  const used = heldSlots(live);
+  const used = usedSlots(live);
 
   if (used >= concurrency) {
     waits.push({ kind: 'slot', used, limit: concurrency });

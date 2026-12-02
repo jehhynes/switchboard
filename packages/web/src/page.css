@@ -1016,7 +1016,7 @@ button.actions:hover { background: var(--vscode-toolbar-hoverBackground); }
 .dialog-button.primary:hover { background: var(--vscode-button-hoverBackground); }
 .dialog-button.secondary { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
 .dialog-button.secondary:hover { background: var(--vscode-button-secondaryHoverBackground, var(--vscode-toolbar-hoverBackground)); }
-/* A destructive confirm's action: Delete, Stop session, Stop a background session. */
+/* A destructive confirm's action: Delete, Stop session, Stop a held session. */
 .dialog-button.primary.danger { background: var(--sb-danger); border-color: var(--sb-danger); color: var(--sb-danger-foreground); }
 .dialog-button.primary.danger:hover { background: var(--sb-danger-hover); border-color: var(--sb-danger-hover); }
 .dialog-button:disabled { opacity: 0.5; cursor: default; }
@@ -1055,7 +1055,7 @@ button.actions:hover { background: var(--vscode-toolbar-hoverBackground); }
 @media (hover: none), (pointer: coarse) { .hub-log-tools .dialog-input, .hub-log-tools label, .hub-log .dialog-button, .hub-log-chip { min-height: 44px; } }
 @media (max-width: 600px) { .hub-log-tools.hub-log-levels { flex-wrap: nowrap; overflow-x: auto; } .hub-log-chip { flex: none; } .hub-log-tools .hub-log-area { flex: 0 0 140px; } .hub-log-errors { flex: none; } }
 .held-dialog { width: min(var(--sb-dialog-wide), 100%); }
-/* Each background session, and the question before one stops, is one of Settings' cards. */
+/* Each held session, and the question before one stops, is one of Settings' cards. */
 .held-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 12px; }
 .held-row, .held-confirm { min-width: 0; padding: 12px 14px; border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: 6px; background: var(--vscode-editorWidget-background, transparent); }
 .held-confirm .dialog-title { margin: 0 0 8px; padding: 0; }

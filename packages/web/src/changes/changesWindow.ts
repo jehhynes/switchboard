@@ -1,5 +1,5 @@
 // Which files' diffs the Changes tab reads and holds (architecture.md § Web page, Changes tab): the files on screen and the next three, three
-// reads at a time, nothing before the view has a size, and at most DIFF_BUDGET characters of patch and side text held, the furthest from the
+// reads at a time, nothing before the view has a size, and at most DIFF_BUDGET characters of patch and side text cached, the furthest from the
 // view given up first.
 
 /** The most diff reads on their way at once. */
@@ -11,7 +11,7 @@ export const READ_BEHIND = 0;
 export const DIFF_BUDGET = 24 * 1024 * 1024;
 
 /**
- * What a held diff was read for: the base, the row's paths, its status and its content's hash, since the hash alone is the file on disk and is
+ * What a cached diff was read for: the base, the row's paths, its status and its content's hash, since the hash alone is the file on disk and is
  * `deleted` for every deleted file, so a moved merge base would otherwise go unnoticed.
  */
 export function rowKey(base: string | null, row: { path: string; from?: string; status: string; hash: string }): string {
@@ -42,7 +42,7 @@ export function wantedIndexes(visible: { first: number; last: number } | null, c
   return wanted;
 }
 
-export interface HeldDiff {
+export interface CachedDiff {
   path: string;
   /** Its index among the rows shown, -1 when it is no longer shown. */
   index: number;
@@ -52,19 +52,19 @@ export interface HeldDiff {
 }
 
 /**
- * The held diffs to give up so what is held fits `budget`: never one in `wanted`; those whose sides were read first, then the furthest from
+ * The cached diffs to give up so what is cached fits `budget`: never one in `wanted`; those whose sides were read first, then the furthest from
  * the view (`visible`), a row no longer shown first of all.
  */
-export function evictions(held: HeldDiff[], wanted: ReadonlySet<string>, visible: { first: number; last: number } | null, budget = DIFF_BUDGET): string[] {
-  let total = held.reduce((sum, one) => sum + one.chars, 0);
+export function evictions(cachedDiffs: CachedDiff[], wanted: ReadonlySet<string>, visible: { first: number; last: number } | null, budget = DIFF_BUDGET): string[] {
+  let total = cachedDiffs.reduce((sum, one) => sum + one.chars, 0);
 
   if (total <= budget) {
     return [];
   }
 
-  const distance = (one: HeldDiff): number =>
+  const distance = (one: CachedDiff): number =>
     one.index === -1 ? Infinity : visible === null ? one.index : one.index < visible.first ? visible.first - one.index : Math.max(0, one.index - visible.last);
-  const order = held.filter((one) => !wanted.has(one.path)).sort((a, b) => Number(b.hydrated) - Number(a.hydrated) || distance(b) - distance(a));
+  const order = cachedDiffs.filter((one) => !wanted.has(one.path)).sort((a, b) => Number(b.hydrated) - Number(a.hydrated) || distance(b) - distance(a));
   const out: string[] = [];
 
   for (const one of order) {

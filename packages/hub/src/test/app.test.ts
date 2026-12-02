@@ -405,7 +405,7 @@ describe('createHubApp', () => {
     expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { sessions: { installHooks: false } } })).toEqual({ status: 200, body: { errors: [], warnings: [], issues: [] } });
   });
 
-  it('has no route for VS Code windows or the dock, which no longer connect: no claim, open, window command, background session, Open in Switchboard, window History, Expand replies, action, source toggle or poll', async () => {
+  it('has no route for VS Code windows or the dock, which no longer connect: no claim, open, window command, Claude background session, Open in Switchboard, window History, Expand replies, action, source toggle or poll', async () => {
     writeSettings({ sessions: { installHooks: false } });
     const app = await start();
 

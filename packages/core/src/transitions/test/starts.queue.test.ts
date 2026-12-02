@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { heldSlots, queueWaits } from '../starts.js';
+import { usedSlots, queueWaits } from '../starts.js';
 import { liveSessions, queueRecords, queuedItem } from '../startsStore.js';
 import { itemProvider } from '../flow.js';
 import { Harness, issue, settings } from './flowHarness.js';
@@ -20,12 +20,12 @@ describe('queueWaits', () => {
     const first = h.started(only(h.triaged(triages[0], 'support:defect'), 'start-session'));
     h.triaged(triages[1], 'support:defect');
 
-    expect(heldSlots(liveSessions(h.store))).toBe(1);
+    expect(usedSlots(liveSessions(h.store))).toBe(1);
     expect(waitsOf(h, 2)).toEqual([{ kind: 'slot', used: 1, limit: 1 }]);
 
     h.report(first, { kind: 'done' });
     expect(h.status(2)).toBe('running');
-    expect(heldSlots(liveSessions(h.store))).toBe(1);
+    expect(usedSlots(liveSessions(h.store))).toBe(1);
   });
 
   /** Reports approval from a started dev:question session that the operator then keeps open in a VS Code tab in `state`. */
@@ -49,7 +49,7 @@ describe('queueWaits', () => {
 
     expect(h.store.session(first)?.state).toBe('idle');
     expect(h.status(1)).toBe('running');
-    expect(heldSlots(liveSessions(h.store))).toBe(1);
+    expect(usedSlots(liveSessions(h.store))).toBe(1);
   });
 
   it('settles the approved work item by its latest session while the earlier one stays open idle', () => {

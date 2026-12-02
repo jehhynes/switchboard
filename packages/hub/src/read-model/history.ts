@@ -131,7 +131,7 @@ const OPERATOR: Record<string, { text: string; icon: string }> = {
   delete: { text: 'You deleted a work item', icon: 'trash' },
   answer: { text: 'You answered the question', icon: 'comment' },
   'open-question': { text: 'You opened the question in its session', icon: 'comment-discussion' },
-  background: { text: 'You asked to continue the session in the background', icon: 'debug-step-out' },
+  background: { text: 'You asked to continue as a Claude background session', icon: 'debug-step-out' },
   pick: { text: 'You picked it from the pool', icon: 'pin' },
   'retriage-pool': { text: 'You asked to triage the pool ticket again', icon: 'filter' },
   restore: { text: 'You unsnoozed it', icon: 'bell' },
@@ -666,13 +666,13 @@ class Builder {
         return { category: 'session', icon: 'error', text: detail['reason'] === 'release' ? 'Ending the session after its turn failed' : 'Stopping the session failed', detail: str(detail['message']), tone: 'error' };
       case 'session-resumed':
         skip.add('state').add('shortId').add('released').add('releasing').add('endedAt');
-        return { category: 'session', icon: 'terminal', text: `${capital(session)} continues in the background` };
+        return { category: 'session', icon: 'terminal', text: `${capital(session)} continues as a Claude background session` };
       case 'held-resumed':
         skip.add('state').add('released').add('endedAt');
-        return { category: 'session', icon: 'terminal', text: `${capital(session)} resumed as a background session` };
+        return { category: 'session', icon: 'terminal', text: `${capital(session)} resumed as a held session` };
       case 'resume-failed':
         skip.add('state').add('outcome').add('outcomeDetail').add('released').add('error');
-        return { category: 'session', icon: 'error', text: 'Continuing in the background failed', detail: str(detail['message']), tone: 'error' };
+        return { category: 'session', icon: 'error', text: 'Continuing as a Claude background session failed', detail: str(detail['message']), tone: 'error' };
       case 'move-cancelled':
         return { category: 'session', icon: 'circle-slash', text: `${capital(session)} stayed in its tab, whose process did not exit` };
       case 'limit-found':

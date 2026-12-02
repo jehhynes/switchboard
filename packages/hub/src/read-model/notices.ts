@@ -260,7 +260,7 @@ export function holderNotices(snapshot: Pick<Snapshot, 'holder' | 'held' | 'work
   const restart = holder.restart;
 
   if (restart?.state === 'running') {
-    notices.push({ id: 'holder-restarting', class: 'transient', text: 'Restarting background sessions on the installed build…', dismiss: null });
+    notices.push({ id: 'holder-restarting', class: 'transient', text: 'Restarting held sessions on the installed build…', dismiss: null });
   } else if (holder.older) {
     const live = (snapshot.held ?? []).filter((one) => one.exitedAt === null);
     const sessionOf = (id: string) => snapshot.workItems.flatMap((item) => item.sessions.map((session) => ({ item, session }))).find((entry) => entry.session.id === id);
@@ -273,18 +273,18 @@ export function holderNotices(snapshot: Pick<Snapshot, 'holder' | 'held' | 'work
       return one.key === null ? title : `${title} (${one.key})`;
     };
     const parts = [
-      live.length === 0 ? 'No background session is running.' : '',
-      resumed.length === 0 ? '' : `Restarting stops ${resumed.length === 1 ? 'the background session' : `the ${resumed.length} background sessions`} and resumes ${resumed.length === 1 ? 'it' : 'them'} on the installed build.`,
+      live.length === 0 ? 'No held session is running.' : '',
+      resumed.length === 0 ? '' : `Restarting stops ${resumed.length === 1 ? 'the held session' : `the ${resumed.length} held sessions`} and resumes ${resumed.length === 1 ? 'it' : 'them'} on the installed build.`,
       busy.length === 0 ? '' : `${busy.length === 1 ? 'This session is' : 'These sessions are'} not idle, so the restart interrupts ${busy.length === 1 ? 'its turn' : 'their turns'}: ${busy.map(name).join(', ')}.`,
-      others === 0 ? '' : `${plural(others, resumed.length === 0 ? 'background session' : 'other background session', resumed.length === 0 ? 'background sessions' : 'other background sessions')} ${others === 1 ? 'ends and is' : 'end and are'} not resumed.`,
+      others === 0 ? '' : `${plural(others, resumed.length === 0 ? 'held session' : 'other held session', resumed.length === 0 ? 'held sessions' : 'other held sessions')} ${others === 1 ? 'ends and is' : 'end and are'} not resumed.`,
     ];
 
     notices.push({
       id: `holder-older:${holder.installed ?? ''}`,
       class: 'action',
-      text: `Switchboard runs background sessions on an older build. Restart to update${resumed.length === 0 ? '' : resumed.length === 1 ? '; the session stops and resumes' : `; the ${resumed.length} sessions stop and resume`}.`,
+      text: `Switchboard runs held sessions on an older build. Restart to update${resumed.length === 0 ? '' : resumed.length === 1 ? '; the session stops and resumes' : `; the ${resumed.length} sessions stop and resume`}.`,
       dismiss: 'kept',
-      action: { kind: 'holder-restart', label: 'Restart and resume', confirm: { question: 'Restart background sessions on the installed build?', detail: parts.filter((part) => part !== '').join(' '), action: 'Restart and resume' } },
+      action: { kind: 'holder-restart', label: 'Restart and resume', confirm: { question: 'Restart held sessions on the installed build?', detail: parts.filter((part) => part !== '').join(' '), action: 'Restart and resume' } },
     });
   }
 
@@ -293,8 +293,8 @@ export function holderNotices(snapshot: Pick<Snapshot, 'holder' | 'held' | 'work
     const failed = restart.failed.length === 0 ? '' : ` ${plural(restart.failed.length, 'session', 'sessions')} did not resume: ${restart.failed.map((one) => `${one.key ?? one.session}: ${one.error}`).join(' ')}`;
     const text =
       restart.error === null
-        ? `Background sessions restarted${restart.resumed === 0 ? '' : ` and ${resumed} resumed`}.`
-        : `Background sessions did not restart: ${restart.error}${restart.resumed === 0 ? '' : ` ${resumed} resumed.`}`;
+        ? `Held sessions restarted${restart.resumed === 0 ? '' : ` and ${resumed} resumed`}.`
+        : `Held sessions did not restart: ${restart.error}${restart.resumed === 0 ? '' : ` ${resumed} resumed.`}`;
 
     if (restart.error === null && restart.failed.length === 0) {
       info.push({ id: `holder-restarted:${restart.at}`, text, at: restart.at });
@@ -306,11 +306,11 @@ export function holderNotices(snapshot: Pick<Snapshot, 'holder' | 'held' | 'work
   return { notices, info };
 }
 
-/** Background sessions without a work item, with Review; a dismissal lasts until the set of them changes, since the ID names it. */
+/** Held sessions without a work item, with Review; a dismissal lasts until the set of them changes, since the ID names it. */
 function orphanNotices(held: HeldSession[]): Notice[] {
   const orphans = held.filter((one) => one.orphan).map((one) => one.session).sort();
 
   return orphans.length === 0
     ? []
-    : [{ id: `orphans:${noticeHash(orphans.join(' '))}`, class: 'action', text: `${plural(orphans.length, 'background session', 'background sessions')} without a work item.`, dismiss: 'kept', action: { kind: 'held', label: 'Review' } }];
+    : [{ id: `orphans:${noticeHash(orphans.join(' '))}`, class: 'action', text: `${plural(orphans.length, 'held session', 'held sessions')} without a work item.`, dismiss: 'kept', action: { kind: 'held', label: 'Review' } }];
 }

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { groupOf } from '../../list/group.js';
-import { heldSlots } from '../starts.js';
+import { usedSlots } from '../starts.js';
 import { liveSessions } from '../startsStore.js';
 import { HOUR, Harness, MINUTE, T0, issue, playbooks, settings } from './flowHarness.js';
 
-// dev:question offers approval and done, so a held run can finish either way.
+// dev:question offers approval and done, so a resumed run can finish either way.
 const QUESTION = { 'dev:question': { description: 'Answer a question', reports: ['approval', 'done'], template: 'Answer {{ticket.title}}.' } };
 
 /** Polls, triages and starts issue `key` as work item `id` with dev:question, returning its session. */
@@ -79,7 +79,7 @@ describe('readyAt (PRD R27)', () => {
     expect(h.act({ type: 'approve', workItemId: 1 })).toEqual([]);
     expect(h.item(1).status).toBe('queued');
     expect(groupOfItem(h, 1)).toBe('review');
-    expect(heldSlots(liveSessions(h.store))).toBe(1);
+    expect(usedSlots(liveSessions(h.store))).toBe(1);
 
     h.act({ type: 'roster', sessions: [] });
     expect(h.item(2).status).toBe('blocked');

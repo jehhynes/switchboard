@@ -124,7 +124,7 @@ function handoffRun(): Run {
   return run;
 }
 
-/** An approval held through a resumed turn and a stop, then approved, and one kept through Mark done and Reopen (PRD R23, R34, R86). */
+/** An approval pending through a resumed turn and a stop, then approved, and one kept through Mark done and Reopen (PRD R23, R34, R86). */
 function approvalRun(): Run {
   const run = new Run();
   const approval = { kind: 'approval' as const, prompt: '/publish', summary: 'Post the answer', report: 'D:/drafts/reply.md' };

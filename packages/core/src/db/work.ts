@@ -258,7 +258,7 @@ export class WorkQueries {
   readonly #poolTriages: StatementSync;
   readonly #runningTriages: StatementSync;
   readonly #deleteTriage: StatementSync;
-  readonly #ticketHeld: StatementSync;
+  readonly #ticketReferences: StatementSync;
   readonly #deleteTicket: StatementSync;
   readonly #deleteWorkItemRows: StatementSync[];
   readonly #addComment: StatementSync;
@@ -329,7 +329,7 @@ export class WorkQueries {
     this.#poolTriages = db.prepare('SELECT * FROM triages WHERE ticketId = ? AND workItemId IS NULL ORDER BY id');
     this.#runningTriages = db.prepare('SELECT * FROM triages WHERE endedAt IS NULL ORDER BY id');
     this.#deleteTriage = db.prepare('DELETE FROM triages WHERE id = ?');
-    this.#ticketHeld = db.prepare(
+    this.#ticketReferences = db.prepare(
       'SELECT (SELECT COUNT(*) FROM workItems WHERE ticketId = :id) + (SELECT COUNT(*) FROM triages WHERE ticketId = :id) + (SELECT COUNT(*) FROM worktrees WHERE ticketId = :id) + (SELECT COUNT(*) FROM links WHERE ticketId = :id) AS n',
     );
     this.#deleteTicket = db.prepare('DELETE FROM tickets WHERE id = ?');
@@ -669,7 +669,7 @@ export class WorkQueries {
       throw new Error(`Ticket ${id} has a handled assignment.`);
     }
 
-    if (number.read(this.#ticketHeld.get({ id })?.['n'], 'tickets', 'n') > 0) {
+    if (number.read(this.#ticketReferences.get({ id })?.['n'], 'tickets', 'n') > 0) {
       throw new Error(`Ticket ${id} has work items, triages, a worktree or links.`);
     }
 

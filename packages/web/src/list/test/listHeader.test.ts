@@ -35,7 +35,7 @@ const github: SourceGroup = { kind: 'github', enabled: true, title: 'gh: on\nCli
 const zoho: SourceGroup = { kind: 'zoho', label: 'Zoho Desk', enabled: true, title: 'desk: on\nhelp: off\nClick to choose', sources: [{ name: 'desk', enabled: true }, { name: 'help', enabled: false }] };
 const header = (patch: Partial<PageHeader> = {}): PageHeader => ({ notices: [], sources: [github, zoho], repoRoots: ['D:/w1'], schedules: [], providers: PROVIDERS, ...patch });
 const notice = (id: string, patch: Partial<PageNotice> = {}): PageNotice => ({ id, class: 'action', text: `Notice ${id}`, at: 10_000 - 8 * 60_000, dismissible: false, ...patch });
-const orphans = notice('orphans:1', { text: '1 background session without a work item.', dismissible: true, action: { kind: 'held', label: 'Review' } });
+const orphans = notice('orphans:1', { text: '1 held session without a work item.', dismissible: true, action: { kind: 'held', label: 'Review' } });
 const closed = (): SearchView => ({ open: false, query: '', filter: '', range: 0, older: [], more: false, pending: false, error: null });
 
 describe('the list header (architecture.md § Web page)', () => {
@@ -137,7 +137,7 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(root.querySelector('.notice-bell')?.getAttribute('aria-expanded')).toBe('true');
     expect([...root.querySelectorAll('.notice-panel .notice')].map((one) => [one.getAttribute('data-id'), one.querySelector('.notice-text')?.textContent, one.querySelector('time')?.textContent, one.querySelector('[data-action="list-notice-action"]')?.textContent ?? null, one.querySelector('[data-action="list-notice-dismiss"]') !== null])).toEqual([
       ['settings', 'Settings: bad JSON', '8 min ago', 'Open Settings', false],
-      ['orphans:1', '1 background session without a work item.', '8 min ago', 'Review', true],
+      ['orphans:1', '1 held session without a work item.', '8 min ago', 'Review', true],
       ['holder-restarting', 'Restarting…', '2 h ago', null, false],
     ]);
     expect(root.querySelector('.notice-panel [data-action="list-notice-dismiss-all"]')?.textContent).toBe('Dismiss all');
@@ -429,7 +429,7 @@ describe('the list header (architecture.md § Web page)', () => {
     hello(source);
     click('.more-actions');
     expect(root.querySelector('.more-actions')?.getAttribute('aria-expanded')).toBe('true');
-    expect(menuRows()).toEqual(['gh', 'Zoho Desk: desk', 'Zoho Desk: help', '-', 'Background sessions', '-', 'Check sources now', 'Reload page', 'Show Switchboard log', 'Get the browser extension…', 'Download app shortcut…', '-', 'Pair a device…', 'Settings…']);
+    expect(menuRows()).toEqual(['gh', 'Zoho Desk: desk', 'Zoho Desk: help', '-', 'Held sessions', '-', 'Check sources now', 'Reload page', 'Show Switchboard log', 'Get the browser extension…', 'Download app shortcut…', '-', 'Pair a device…', 'Settings…']);
     // The source rows are the phone's: page.css hides them outside the phone's layout, where the icons are in the header.
     expect([...root.querySelectorAll('.more-menu .more-source')]).toHaveLength(4);
     expect(root.querySelector('.more-menu [data-source="help"]')?.getAttribute('aria-checked')).toBe('false');
@@ -439,7 +439,7 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(root.querySelector('.more-menu')).not.toBeNull();
 
     source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ sources: [] }) });
-    expect(menuRows()[0]).toBe('Background sessions');
+    expect(menuRows()[0]).toBe('Held sessions');
 
     // Refresh sources polls; the hub's refusal shows in the toast.
     answers['/page-poll'] = { status: 409, body: { error: 'Every source is off.' } };
@@ -569,13 +569,13 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(location.hash).toBe('#w=1');
   });
 
-  it("runs a notice's action as More actions runs it: Review opens Background sessions, Check again polls, on a paired device too", async () => {
+  it("runs a notice's action as More actions runs it: Review opens Held sessions, Check again polls, on a paired device too", async () => {
     const { page, source } = start(false);
 
     hello(source, { header: header({ notices: [orphans, notice('source:gh', { action: { kind: 'poll', label: 'Check again' } })] }) });
     review();
     expect(root.querySelector('.notice-panel')).toBeNull();
-    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Background sessions');
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Held sessions');
     click('#list-dialog .dialog-close');
     click('.notice-bell');
     click('[data-action="list-notice-action"][data-id="source:gh"]');
@@ -607,14 +607,14 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(root.querySelector('[data-action="list-held-open"][data-id="owned"]')).toBe(open);
     expect(posts.find((post) => post.url.endsWith('/held-open'))?.body).toMatchObject({ window: 'pk', id: 'owned' });
     click('[data-action="list-held-stop"][data-id="orphan"]');
-    expect(root.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop background session orphan?');
+    expect(root.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop held session orphan?');
     expect(root.querySelector('.held-confirm .dialog-detail')?.textContent).toBe("Session orphan in D:/scratch/<folder>. Its process ends and anything it is doing stops.");
     expect(document.activeElement?.textContent).toBe('Cancel');
     click('[data-action="list-held-cancel"]');
     await flush();
     expect(posts.some((post) => post.url.endsWith('/held-stop'))).toBe(false);
     click('[data-action="list-held-stop"][data-id="owned"]');
-    expect(root.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop the background session of gh 8?');
+    expect(root.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop the held session of gh 8?');
     answers['/held-stop'] = { status: 404, body: { error: 'No held session owned.' } };
     click('[data-action="list-held-confirm"]');
     await flush(); await flush();
@@ -625,8 +625,8 @@ describe('the list header (architecture.md § Web page)', () => {
     click('[data-action="list-held-confirm"]');
     await flush(); await flush();
     expect(posts.filter((post) => post.url.endsWith('/held-stop')).map((post) => post.body['id'])).toEqual(['owned', 'orphan']);
-    expect(root.querySelector('.held-dialog')?.textContent).toContain('Stopped background session orphan.');
-    expect(root.querySelector('.held-dialog')?.textContent).toContain('No background sessions. They appear here while they run.');
+    expect(root.querySelector('.held-dialog')?.textContent).toContain('Stopped held session orphan.');
+    expect(root.querySelector('.held-dialog')?.textContent).toContain('No held sessions. They appear here while they run.');
     click('#list-dialog .dialog-close');
     review();
     await flush();
@@ -685,13 +685,13 @@ describe('the list header (architecture.md § Web page)', () => {
     answers['/held-stop'] = { status: 200, body: { stopped: 's' } };
     click('[data-action="list-held-confirm"]');
     await vi.advanceTimersByTimeAsync(0);
-    expect(root.querySelector('.held-dialog')?.textContent).toContain('Stopped background session s.');
+    expect(root.querySelector('.held-dialog')?.textContent).toContain('Stopped held session s.');
     expect(root.querySelector<HTMLButtonElement>('[data-action="list-held-stop"]')!.disabled).toBe(false);
     answers['/held-list'] = { status: 200, body: { held: [] } };
     release();
     await vi.advanceTimersByTimeAsync(0);
     expect(root.querySelector('.held-row')).toBeNull();
-    expect(root.querySelector('.held-dialog')?.textContent).toContain('No background sessions.');
+    expect(root.querySelector('.held-dialog')?.textContent).toContain('No held sessions.');
     page.close();
   });
 
@@ -720,7 +720,7 @@ describe('the list header (architecture.md § Web page)', () => {
     page.close();
   });
 
-  it("shows an answer of Background sessions' and Pair a device's routes the page cannot read as a failure, never as rows, a code or devices", async () => {
+  it("shows an answer of Held sessions' and Pair a device's routes the page cannot read as a failure, never as rows, a code or devices", async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { page, source } = start();
 
@@ -863,8 +863,8 @@ describe('the list header (architecture.md § Web page)', () => {
 
   it("asks before the holder notice's Restart and resume, posts the detail it showed, and keeps a refusal in the sheet (architecture.md § Restarting the holder)", async () => {
     const { page, source } = start();
-    const confirm = { question: 'Restart background sessions on the installed build?', detail: 'This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).', action: 'Restart and resume' };
-    const older = notice('holder-older:b1', { text: 'The terminal holder that runs background sessions is out of date.', dismissible: true, action: { kind: 'holder-restart', label: 'Restart and resume', confirm } });
+    const confirm = { question: 'Restart held sessions on the installed build?', detail: 'This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).', action: 'Restart and resume' };
+    const older = notice('holder-older:b1', { text: 'The terminal holder that runs held sessions is out of date.', dismissible: true, action: { kind: 'holder-restart', label: 'Restart and resume', confirm } });
     const restart = () => {
       click('.notice-bell');
       click('[data-action="list-notice-action"][data-kind="holder-restart"]');
@@ -872,7 +872,7 @@ describe('the list header (architecture.md § Web page)', () => {
 
     hello(source, { header: header({ notices: [older] }) });
     restart();
-    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Restart background sessions on the installed build?');
+    expect(root.querySelector('#list-dialog .dialog-title')?.textContent).toBe('Restart held sessions on the installed build?');
     expect(root.querySelector('#list-dialog .dialog-detail')?.textContent).toBe(confirm.detail);
     expect(document.activeElement?.textContent).toBe('Cancel');
     click('#list-dialog [data-action="list-dialog-cancel"].dialog-button');
@@ -894,7 +894,7 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
 
     // While it runs there is nothing to press: a restart begun meanwhile leaves the dialog nothing to confirm.
-    source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('settings'), notice('holder-restarting', { class: 'transient', text: 'Restarting background sessions on the installed build…' })] }) });
+    source.emit('list', { groups: [listGroup('progress', [listRow(1)])], header: header({ notices: [notice('settings'), notice('holder-restarting', { class: 'transient', text: 'Restarting held sessions on the installed build…' })] }) });
     click('.notice-bell');
     expect(root.querySelector('[data-action="list-notice-action"]')).toBeNull();
     page.close();
@@ -902,7 +902,7 @@ describe('the list header (architecture.md § Web page)', () => {
 
   it('lists the holder notice on a paired device without Restart and resume (architecture.md § Remote access)', () => {
     const { page, source } = start(false);
-    const older = notice('holder-older:b1', { text: 'The terminal holder that runs background sessions is out of date.', dismissible: true, action: { kind: 'holder-restart', label: 'Restart and resume', confirm: { question: 'Restart background sessions on the installed build?', detail: 'No session is interrupted.', action: 'Restart and resume' } } });
+    const older = notice('holder-older:b1', { text: 'The terminal holder that runs held sessions is out of date.', dismissible: true, action: { kind: 'holder-restart', label: 'Restart and resume', confirm: { question: 'Restart held sessions on the installed build?', detail: 'No session is interrupted.', action: 'Restart and resume' } } });
 
     hello(source, { header: header({ notices: [older] }) });
     click('.notice-bell');
@@ -916,8 +916,8 @@ describe('the list header (architecture.md § Web page)', () => {
     const { page, source } = start();
 
     hello(source);
-    source.emit('notice', { notice: { id: 'holder-restarted:5', text: 'Background sessions restarted and 2 sessions resumed.', at: 5 } });
-    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Background sessions restarted and 2 sessions resumed.');
+    source.emit('notice', { notice: { id: 'holder-restarted:5', text: 'Held sessions restarted and 2 sessions resumed.', at: 5 } });
+    expect(root.querySelector('.toast.info .toast-text')?.textContent).toBe('Held sessions restarted and 2 sessions resumed.');
     expect(root.querySelector('.notice-bell')).toBeNull();
     page.close();
   });

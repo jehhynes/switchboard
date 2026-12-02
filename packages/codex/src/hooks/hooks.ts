@@ -101,14 +101,14 @@ try {
     if (event === 'SessionEnd') {
       rmSync(marker, { force: true });
     } else {
-      let held = null;
+      let previousMarker = null;
 
       try {
-        held = JSON.parse(readFileSync(marker, 'utf8'));
+        previousMarker = JSON.parse(readFileSync(marker, 'utf8'));
       } catch {}
 
       // A turn's first events find the process; later ones keep it, because the walk takes about a second.
-      const owner = event === 'SessionStart' || event === 'UserPromptSubmit' || held?.provider !== 'codex' || held?.pid == null ? codexProcess() : { pid: held.pid, created: held.created };
+      const owner = event === 'SessionStart' || event === 'UserPromptSubmit' || previousMarker?.provider !== 'codex' || previousMarker?.pid == null ? codexProcess() : { pid: previousMarker.pid, created: previousMarker.created };
       const text = (value) => (typeof value === 'string' ? value : null);
       const tmp = marker + '.' + process.pid + '.tmp';
 

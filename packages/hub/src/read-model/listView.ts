@@ -17,7 +17,7 @@ import {
   CAPS,
   clip,
   controlsOf,
-  isBackground,
+  isStoppableSession,
   CONTROL_GLYPHS,
   doneBand,
   GROUP_EMPTY,
@@ -195,7 +195,7 @@ export interface ListGroup {
 export interface ListView {
   /**
    * The bell's notices (architecture.md § Web page, List header): settings, playbook, hook and source
-   * errors, what an unconfigured home lacks, background sessions without a work item, and the terminal holder's.
+   * errors, what an unconfigured home lacks, held sessions without a work item, and the terminal holder's.
    */
   notices: Notice[];
   /** One-time notices, which go to the pages as a toast: a holder restart that went well. */

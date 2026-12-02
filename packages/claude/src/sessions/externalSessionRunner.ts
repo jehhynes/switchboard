@@ -104,7 +104,7 @@ export class ExternalSessionRunner implements SessionRunner {
     return Promise.resolve(false);
   }
 
-  /** Stops an earlier hub's background session when the hub ends it at startup (PRD R93); a registered session is never stopped here (PRD R81). */
+  /** Stops an earlier hub's Claude background session when the hub ends it at startup (PRD R93); a registered session is never stopped here (PRD R81). */
   stop(target: SessionTarget, _reason: StopReason): Promise<{ error: string } | null> {
     return target.shortId === null ? Promise.resolve({ error: 'The session has no short ID to stop.' }) : stopSession(this.deps.claudePath(), target.shortId, this.deps.exec);
   }

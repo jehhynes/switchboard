@@ -2055,7 +2055,7 @@ class Flow {
 
   /**
    * Whether a turn of this Code Mode or Codex app-server task session that ends now would leave a question card unanswered and would otherwise
-   * settle its running work item as finished or blocked (PRD R103). A standalone conversation, an unassigned ticket, a held approval and a report
+   * settle its running work item as finished or blocked (PRD R103). A standalone conversation, an unassigned ticket, a pending approval and a report
    * decide as before.
    */
   private asksInCard(session: Session): boolean {

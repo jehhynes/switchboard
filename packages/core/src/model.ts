@@ -173,8 +173,8 @@ export interface Approval {
 /**
  * What an approval holds beyond the work item's status, which says whether it waits (`awaiting-approval`) or is approved and not yet started
  * (`queued`) (PRD R23, R31, R34, R86):
- * - `held`: a resumed session runs on it; the run ending without a report returns the work item to `awaiting-approval` (PRD R34).
- * - `kept`: the work item became done, other than by a done report, while the approval waited, was held or was approved, so Reopen restores
+ * - `held`: pending approval while a resumed session runs; the run ending without a report returns the work item to `awaiting-approval` (PRD R34).
+ * - `kept`: the work item became done, other than by a done report, while the approval waited, stayed pending during a resumed run or was approved, so Reopen restores
  *   it (PRD R86).
  * - `none`: neither. Each status change sets it, so neither outlives the status it was set with.
  */

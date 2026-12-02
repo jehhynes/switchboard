@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionLimit } from '../../model.js';
 import type { SessionLaunch } from '../../providers/provider.js';
-import { heldSlots, nextStart, queueWaits } from '../starts.js';
+import { usedSlots, nextStart, queueWaits } from '../starts.js';
 import type { LiveSession, QueuedItem, StartRecords } from '../starts.js';
 import { Harness, settings } from './flowHarness.js';
 
@@ -43,7 +43,7 @@ describe('slots (PRD R38)', () => {
   it('counts each running or set-up work item’s active session, and starts nothing while every slot is held', () => {
     const full = records([live('s1', 1, 1), live('s2', 2, 2, { status: 'setup' })], [queued(3, 3)]);
 
-    expect(heldSlots(full.live)).toBe(2);
+    expect(usedSlots(full.live)).toBe(2);
     expect(queueWaits(full, full.queued[0]!, NOW)).toEqual([{ kind: 'slot', used: 2, limit: 2 }]);
     expect(nextStart(full, NOW)).toBeNull();
     expect(nextStart({ ...full, concurrency: 3 }, NOW)).toBe(3);
@@ -59,13 +59,13 @@ describe('slots (PRD R38)', () => {
       live('s6', 6, 6, { latest: 's7' }),
     ];
 
-    expect(heldSlots(free)).toBe(0);
+    expect(usedSlots(free)).toBe(0);
     expect(nextStart(records(free, [queued(9, 9)], 1), NOW)).toBe(9);
   });
 
   it('holds a slot for a standalone session only while it is in a turn', () => {
-    expect(heldSlots([live('s1', 1, 1, { interactive: true, state: 'idle' }), live('s2', 2, 2, { interactive: true, state: 'idle' })])).toBe(0);
-    expect(heldSlots([live('s1', 1, 1, { interactive: true, state: 'starting' }), live('s2', 2, 2, { interactive: true, state: 'running' })])).toBe(2);
+    expect(usedSlots([live('s1', 1, 1, { interactive: true, state: 'idle' }), live('s2', 2, 2, { interactive: true, state: 'idle' })])).toBe(0);
+    expect(usedSlots([live('s1', 1, 1, { interactive: true, state: 'starting' }), live('s2', 2, 2, { interactive: true, state: 'running' })])).toBe(2);
   });
 });
 

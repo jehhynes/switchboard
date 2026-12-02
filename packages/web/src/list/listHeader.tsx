@@ -26,7 +26,7 @@ import { device } from '../shell/deviceStorage.js';
 type Answer = { status: number; body: Record<string, unknown> };
 
 /** A session in the hub's list view (PRD R94). */
-/** A row of Background sessions, as the hub lists it. */
+/** A row of Held sessions, as the hub lists it. */
 export type HeldRow = HeldView;
 
 export interface ListHeaderDeps {
@@ -512,7 +512,7 @@ function MoreRow({ action, icon, label }: { action: string; icon: string; label:
 const Separator = ({ classes = 'menu-separator' }: { classes?: string }) => <li class={classes} role="separator"></li>;
 
 /**
- * More actions (PRD R71), in groups: Background sessions; Check sources now,
+ * More actions (PRD R71), in groups: Held sessions; Check sources now,
  * Reload page, Show Switchboard log and Get the browser extension…; then Pair a device and Settings…, on this computer's page only.
  * On a phone, where the header has no room for them, the source icons come first as a check row per source.
  */
@@ -532,7 +532,7 @@ export function renderMoreMenu(header: PageHeader | null, local = false): VNode 
   return (
     <ul class="glass menu more-menu" role="menu" aria-label="More actions">
       {sources.length === 0 ? null : [...sources, <Separator classes="menu-separator more-source" />]}
-      <MoreRow action="list-later-held" icon="terminal" label="Background sessions" />
+      <MoreRow action="list-later-held" icon="terminal" label="Held sessions" />
       <Separator />
       <MoreRow action="list-poll" icon="refresh" label="Check sources now" />
       <MoreRow action="list-reload" icon="debug-restart" label="Reload page" />
@@ -698,17 +698,17 @@ function Select({ label, field, items, chosen, after }: { label: string; field: 
 
 function HeldDialog({ dialog }: { dialog: Extract<HeaderDialog, { kind: 'held' }> }) {
   const stopping = dialog.stopping;
-  return <Frame title="Background sessions" wide="held-dialog" close buttons={<button type="button" class="dialog-button secondary" data-action="list-held-refresh" disabled={dialog.busy}>Refresh</button>}>
+  return <Frame title="Held sessions" wide="held-dialog" close buttons={<button type="button" class="dialog-button secondary" data-action="list-held-refresh" disabled={dialog.busy}>Refresh</button>}>
     <p class="dialog-detail">Sessions Switchboard keeps running in the background, with or without a work item. Stop ends a session's process.</p>
     {dialog.error === null ? null : <p class="dialog-error" role="alert">{dialog.error}</p>}
     {dialog.listError === null ? null : <p class="dialog-error" role="alert">{dialog.listError}</p>}
     {dialog.result === null ? null : <p role="status">{dialog.result}</p>}
     {stopping === null ? null : <div class="held-confirm" role="group" aria-label="Confirm Stop">
-      <h3 class="dialog-title">{stopping.orphan ? `Stop background session ${stopping.session}?` : `Stop the background session of ${stopping.item}?`}</h3>
+      <h3 class="dialog-title">{stopping.orphan ? `Stop held session ${stopping.session}?` : `Stop the held session of ${stopping.item}?`}</h3>
       <p class="dialog-detail">{`Session ${stopping.session} in ${stopping.cwd}. Its process ends and anything it is doing stops.`}</p>
       <div class="dialog-buttons"><button type="button" class="dialog-button secondary" data-action="list-held-cancel" disabled={dialog.busy}>Cancel</button><button type="button" class="dialog-button primary danger" data-action="list-held-confirm" disabled={dialog.busy}>Stop</button></div>
     </div>}
-    {dialog.rows === null ? (dialog.listError === null ? <p class="dialog-detail" role="status">Loading…</p> : null) : dialog.rows.length === 0 ? <p class="dialog-detail">No background sessions. They appear here while they run.</p> : <div class="held-rows">
+    {dialog.rows === null ? (dialog.listError === null ? <p class="dialog-detail" role="status">Loading…</p> : null) : dialog.rows.length === 0 ? <p class="dialog-detail">No held sessions. They appear here while they run.</p> : <div class="held-rows">
       {dialog.rows.map((row) => <section class="held-row" key={row.session} aria-label={`${row.item}: ${row.session}`}>
         <dl>{[['Work item', row.item], ['Switchboard ID', row.session], ['Claude ID', row.nativeSessionId], ['Folder', row.cwd], ['State', row.state], ['Idle', row.idle], ['Memory', row.memory], ['Terminals', String(row.clients)]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd title={value}>{value}</dd></div>)}</dl>
         <div class="dialog-buttons"><button type="button" class="dialog-button secondary" data-action="list-held-open" data-id={row.session} disabled={dialog.busy || row.terminal === null}>Open in terminal</button><button type="button" class="dialog-button secondary" data-action="list-held-stop" data-id={row.session} disabled={dialog.busy || row.exited}>Stop</button></div>
@@ -755,7 +755,7 @@ function ExtensionDialog({ remote }: { remote: boolean }) {
 
 /**
  * A dialog of the header (architecture.md § Web page), drawn as the page's other dialogs: the New session form and its folder browser, Pair a
- * device, Get the browser extension, Restart background sessions, the hub log, the held sessions or the app shortcut. `local`: whether the page
+ * device, Get the browser extension, Restart held sessions, the hub log, the held sessions or the app shortcut. `local`: whether the page
  * is this computer's.
  */
 export function renderHeaderDialog(dialog: HeaderDialog | null, header: PageHeader | null, now = Date.now(), read = globalThis.fetch, local = true): VNode | null {
@@ -791,8 +791,8 @@ export function renderHeaderDialog(dialog: HeaderDialog | null, header: PageHead
     const confirm = holderRestart(header)?.confirm ?? null;
 
     return confirm === null ? (
-      <Frame title="Restart background sessions" close>
-        <p class="dialog-detail">{header?.notices.find((one) => one.id === 'holder-restarting')?.text ?? 'Background sessions run the installed build.'}</p>
+      <Frame title="Restart held sessions" close>
+        <p class="dialog-detail">{header?.notices.find((one) => one.id === 'holder-restarting')?.text ?? 'Held sessions run the installed build.'}</p>
         {error}
       </Frame>
     ) : (
@@ -1466,7 +1466,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     if ('value' in answer) {
       dialog.rows = answer.value.held;
       dialog.listError = null;
-    } else dialog.listError = String(answer.failed.body['error'] ?? 'Background sessions could not be listed.');
+    } else dialog.listError = String(answer.failed.body['error'] ?? 'Held sessions could not be listed.');
     redraw();
     heldTimer = setTimeout(() => { if (dialog.stopping === null) void refreshHeld(dialog); }, 5000);
   };
@@ -1482,7 +1482,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     if (view.dialog !== dialog) return;
     dialog.busy = false;
     if ('failed' in answer) dialog.error = String(answer.failed.body['error'] ?? 'Switchboard did not answer.');
-    else dialog.result = command === 'held-stop' ? `Stopped background session ${id}.` : 'Opening terminal…';
+    else dialog.result = command === 'held-stop' ? `Stopped held session ${id}.` : 'Opening terminal…';
     dialog.stopping = null;
     redraw();
     await refreshHeld(dialog);
@@ -1719,7 +1719,7 @@ export function listHeader(host: HTMLElement, list: HTMLElement, dialogHost: HTM
     redraw();
     dialogHost.querySelector<HTMLElement>('.dialog-button.primary')?.focus();
   };
-  /** Background sessions' dialog, from More actions or a notice's Review. */
+  /** Held sessions' dialog, from More actions or a notice's Review. */
   const openHeld = (): void => {
     view.menu = null;
     const dialog: Extract<HeaderDialog, { kind: 'held' }> = { kind: 'held', rows: null, busy: false, refreshing: false, listError: null, error: null, result: null, stopping: null };

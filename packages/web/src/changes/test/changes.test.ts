@@ -623,7 +623,7 @@ describe('the Changes list text', () => {
     expect(emptyNote({ ...LIST, from: BASE, to: HEAD })).toBe('No changes between these points. Choose another range in the tree.');
     expect(emptyNote({ ...LIST, base: null })).toBe('No uncommitted changes, and no merge base was found. Changes appear here when the session edits a file.');
     expect(emptyNote(LIST)).toBe('No changes since the merge base. They appear here when the session edits a file.');
-    // A held diff against HEAD is read again after a commit.
+    // A cached diff against HEAD is read again after a commit.
     expect(listRef(LIST)).toBe(LIST.base);
     expect(listRef({ ...LIST, base: null })).toBe(`HEAD ${LIST.head}`);
     expect(listRef(null)).toBeNull();

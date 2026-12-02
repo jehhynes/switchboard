@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowAction } from '../flow.js';
-import { heldSlots } from '../starts.js';
+import { usedSlots } from '../starts.js';
 import { liveSessions } from '../startsStore.js';
 import { Harness, settings } from './flowHarness.js';
 
@@ -49,9 +49,9 @@ describe('Codex app-server sessions', () => {
     expect(action).toMatchObject({provider:'codex',execution:'app-server',prompt:''});
     expect(action.contract).not.toContain(' report done ');
     h.act({type:'session-started',sessionId:'s1',nativeSessionId:'thread-1',shortId:'thread-1'});
-    expect(heldSlots(liveSessions(h.store))).toBe(0);
-    h.act({type:'marker',sessionId:'s1',state:'running',detail:null});expect(heldSlots(liveSessions(h.store))).toBe(1);
-    h.act({type:'marker',sessionId:'s1',state:'idle',detail:null});expect(heldSlots(liveSessions(h.store))).toBe(0);
+    expect(usedSlots(liveSessions(h.store))).toBe(0);
+    h.act({type:'marker',sessionId:'s1',state:'running',detail:null});expect(usedSlots(liveSessions(h.store))).toBe(1);
+    h.act({type:'marker',sessionId:'s1',state:'idle',detail:null});expect(usedSlots(liveSessions(h.store))).toBe(0);
     expect(h.item(1).status).toBe('running');h.store.close();
   });
   it('holds a stopped thread again under a new launch when it resumes, keeping its outcome and work item status until a turn', () => {

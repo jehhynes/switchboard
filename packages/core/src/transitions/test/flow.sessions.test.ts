@@ -3,7 +3,7 @@ import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
 import { UNCONFIRMED_DONE } from '../../list/group.js';
 import { failedAtTriage } from '../../list/group.js';
-import { heldSlots } from '../starts.js';
+import { usedSlots } from '../starts.js';
 import { liveSessions } from '../startsStore.js';
 import { Harness, T0, issue, playbooks, settings } from './flowHarness.js';
 import { CONTRACT, QUESTION_REPORTS, FINISH, BOTH, only } from './flowFixtures.js';
@@ -494,7 +494,7 @@ describe('sessions', () => {
 
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
     expect(h.item(item).status).toBe('blocked');
-    expect(heldSlots(liveSessions(h.store))).toBe(0);
+    expect(usedSlots(liveSessions(h.store))).toBe(0);
   });
 
   it('refuses to reopen a work item whose ticket another session handles', () => {

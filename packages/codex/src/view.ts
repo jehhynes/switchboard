@@ -20,6 +20,6 @@ export function codexView(session: Session): ProviderSessionView {
     needsHooks: false,
     mode: null,
     noMessages: appServer ? null : 'This session ran as a codex exec run, which Switchboard no longer runs; Open in terminal resumes it with codex resume.',
-    noConsole: thread ? null : appServer ? 'This Codex session has no thread yet, so it has no console.' : 'This session is not a background session, so it has no console here.',
+    noConsole: thread ? null : appServer ? 'This Codex session has no thread yet, so it has no console.' : 'This session is not a held session, so it has no console here.',
   };
 }

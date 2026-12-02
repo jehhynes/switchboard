@@ -705,7 +705,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     const asked = views().list.notices.flatMap((one) => (one.action?.kind === 'holder-restart' ? [one.action.confirm.detail] : []))[0];
 
     if (typeof detail === 'string' && detail !== asked) {
-      return 'The background sessions changed since you were asked. Press Restart and resume again to see them.';
+      return 'The held sessions changed since you were asked. Press Restart and resume again to see them.';
     }
 
     return runtime.restartHolder();
@@ -715,7 +715,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     await runtime.listHeld();
     const held = builder.buildNow().list.held?.find((one) => one.session === id);
     if (held === undefined) return { status: 404, body: { error: `No held session ${id}.` } };
-    if (held.terminal === null) return { status: 409, body: { error: 'This background session has no terminal to open.' } };
+    if (held.terminal === null) return { status: 409, body: { error: 'This held session has no terminal to open.' } };
     if (launch.openTerminal === undefined) return { status: 409, body: { error: 'This hub cannot open the terminal app.' } };
     try {
       await launch.openTerminal({ ...held.terminal, ...terminalRun(held.terminal) });
@@ -883,7 +883,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     handleRoute(ROW_COMMAND, async (input, { key }) => conversation.rowCommand(key, input)),
     handleRoute(ROW_OPEN, async (input, { key }) => conversation.rowOpen(key, input)),
     handleRoute(ROW_PASTE, async (input, { key }) => conversation.rowPaste(key, input)),
-    // Background sessions (PRD R94): listed, one stopped as any Stop does or opened in the terminal app, and Restart and resume of an older holder.
+    // Held sessions (PRD R94): listed, one stopped as any Stop does or opened in the terminal app, and Restart and resume of an older holder.
     handleRoute(HELD_LIST, async () => {
       await runtime.listHeld();
       return { status: 200, body: { held: builder.buildNow().list.held ?? [] } };

@@ -118,7 +118,7 @@ export function mainControl(item: WorkItemView): Control | null {
   const controls = controlsOf(item);
 
   // A prompt before the session starts, a permission prompt, or any wait of a Code Mode session is answered by attaching to it (PRD R41, R70, R95).
-  if (isBackground(activeSession(item)) && waitsInTerminal(activeSession(item))) {
+  if (isStoppableSession(activeSession(item)) && waitsInTerminal(activeSession(item))) {
     return controls.find((control) => control.label === 'Open in terminal') ?? null;
   }
 
@@ -164,7 +164,7 @@ export function controlsOf(item: WorkItemView): Control[] {
   }
 
   // Processes an ended Code Mode session left can keep it from resuming, so Stop session ends them (PRD R95).
-  if (isBackground(session) || session?.view.stopsWhileActive === true || (session === null && (item.leftovers?.length ?? 0) > 0)) {
+  if (isStoppableSession(session) || session?.view.stopsWhileActive === true || (session === null && (item.leftovers?.length ?? 0) > 0)) {
     controls.push({ label: 'Stop session', icon: 'debug-stop', message: action('stop') });
   }
 
@@ -200,7 +200,7 @@ export function controlsOf(item: WorkItemView): Control[] {
   const heldStart = session?.state === 'starting' && session.view.terminal !== null;
 
   if (session?.state !== 'starting' || heldStart) {
-    controls.push({ label: 'Delete', icon: 'trash', message: action('delete'), confirm: deleteConfirm(item, heldStart || isBackground(session)) });
+    controls.push({ label: 'Delete', icon: 'trash', message: action('delete'), confirm: deleteConfirm(item, heldStart || isStoppableSession(session)) });
   }
 
   return [...controls, historyControl(item.ticket)];
@@ -234,7 +234,7 @@ export function terminalCommand(item: WorkItemView): Record<string, unknown> | n
     return { type: 'terminal', provider: latest.provider, sessionId: latest.nativeSessionId, cwd: latest.cwd, name, shortId: null, active: false, ...latest.view.terminalFields };
   }
 
-  if (isBackground(session)) {
+  if (isStoppableSession(session)) {
     return null;
   }
 
@@ -310,7 +310,7 @@ type ShownSession = WorkItemView['sessions'][number];
  * A session Switchboard runs, held in the terminal holder or on Codex's app-server, including one whose end has not finished or failed, so Stop session
  * stays offered; a released session that is active is a registered one in the operator's own window (PRD R81).
  */
-export function isBackground(session: ShownSession | null): session is ShownSession & { shortId: string } {
+export function isStoppableSession(session: ShownSession | null): session is ShownSession & { shortId: string } {
   return session !== null && session.state !== 'starting' && session.shortId !== null && (!session.released || session.releasing);
 }
 
@@ -583,7 +583,7 @@ export function shownNumber(ticket: { source: string; sourceKey: string; repoRoo
   return qualified[1] === (keys.homes[ticket.source] ?? '') ? qualified[2]! : null;
 }
 
-/** The prompt a session waits on before it starts (PRD R41), or a background session's permission prompt (PRD R70), for line 3. */
+/** The prompt a session waits on before it starts (PRD R41), or a held session's permission prompt (PRD R70), for line 3. */
 export function startPromptText(item: WorkItemView): { text: string; title: string }[] {
   const session = activeSession(item);
   // Tooltips name the session's mode, such as Code Mode, which the row does not show (PRD R22).
@@ -595,7 +595,7 @@ export function startPromptText(item: WorkItemView): { text: string; title: stri
     return [{ text: 'Waits for you in its terminal before starting', title: `${before} Open in terminal to answer it.` }];
   }
 
-  return isBackground(session) && waitsOnPermission(session)
+  return isStoppableSession(session) && waitsOnPermission(session)
     ? [{ text: 'Waits for your permission in its terminal', title: `Claude asks to approve a tool call${mode !== null ? ` in the ${mode} session` : ''}. Open in terminal to answer it; stopping the session would drop the prompt.` }]
     : [];
 }
@@ -633,7 +633,7 @@ export function limitTime(at: number, now: number | null, full = false): string 
 
 /**
  * Line 3's limit text for a work item whose latest session stopped at a usage or rate limit (architecture.md § Rate limits): when it resumes, the
- * reset Claude Code waits for itself, else the hub's next attempt; for a background session, which the operator continues, when the limit resets.
+ * reset Claude Code waits for itself, else the hub's next attempt; for a session the operator continues, when the limit resets.
  */
 export function limitTexts(item: WorkItemView, now: number): { text: string; title: string }[] {
   const session = item.sessions.at(-1);
@@ -646,7 +646,7 @@ export function limitTexts(item: WorkItemView, now: number): { text: string; tit
   const held = session.view.held;
   const lines = [limit.message ?? (limit.kind === 'throttle' ? 'The provider is limiting requests.' : 'The session stopped at a usage limit.')];
 
-  // A background session is released after its turn, so its blocked work item shows the reset until it passes.
+  // A session outside the holder or app-server is released after its turn, so its blocked work item shows the reset until it passes.
   if (!held) {
     const next = session.kind === 'setup' ? 'Retry setup after the reset.' : 'Open the session after the reset to continue it.';
 

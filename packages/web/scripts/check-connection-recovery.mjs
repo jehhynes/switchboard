@@ -140,7 +140,7 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    // The list header's, the New session form's, the list rows', Background sessions' and the devices' commands answer as the hub's do, and so do a
+    // The list header's, the New session form's, the list rows', Held sessions' and the devices' commands answer as the hub's do, and so do a
     // read of earlier items and the page's seen, focus and tabs.
     const answer = name === 'held-list' ? { held: [] } : name === 'held-stop' ? { stopped: body.id } : name === 'held-open' ? { opening: true } : name === 'page-holder-restart' ? { started: true } : name === 'page-pair' ? { url: `https://pc.tail.ts.net/page?t=${'a'.repeat(64)}`, code: 'ABCD-EFGH', host: 'pc.tail.ts.net', expiresAt: Date.now() + 5 * 60_000 } : name === 'page-devices' ? { devices: [] } : name === 'page-device-revoke' ? { revoked: 1 } : name === 'seen' ? { unread: 0 } : name === 'page-focus' ? { focused: body.focused } : name === 'page-tabs' ? { tabs: { tab: typeof body.tab === 'string' ? body.tab : null, closed: body.close === undefined ? [] : [body.close] } } : name === 'history' ? { items: [], more: false } : name === 'page-settings-read' ? settingsRead : ['page-source', 'page-poll', 'page-notice-dismiss', 'row-action', 'pool-action', 'row-move', 'row-command', 'card-draft', 'card-dismiss'].includes(name) ? { done: true } : name === 'row-open' ? { opened: true } : name === 'page-search' ? { rows: [], more: false } : name === 'providers' ? providersAnswer : name === 'page-folders' ? { recent: [], repoRoots: [], worktrees: [], computer: [] } : {};
 

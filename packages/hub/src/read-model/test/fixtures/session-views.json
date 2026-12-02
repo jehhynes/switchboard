@@ -7672,7 +7672,7 @@
       ],
       "open": null
     },
-    "console": "This session is not a background session, so it has no console here.",
+    "console": "This session is not a held session, so it has no console here.",
     "conversation": {
       "hooks": {
         "provider": "codex",
@@ -7955,7 +7955,7 @@
         "provider": "codex"
       }
     },
-    "console": "This session is not a background session, so it has no console here.",
+    "console": "This session is not a held session, so it has no console here.",
     "conversation": {
       "hooks": {
         "provider": "codex",

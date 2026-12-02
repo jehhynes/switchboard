@@ -246,7 +246,7 @@ describe('Code Mode sessions (PRD R95)', () => {
     }
   });
 
-  it('offers Delete while it starts, saying that Delete stops it, unlike a starting background session (PRD R120)', () => {
+  it('offers Delete while it starts, saying that Delete stops it, unlike a starting Claude background session (PRD R120)', () => {
     const starting = item(7, { sessions: [held({ state: 'starting', shortId: null })] });
     const remove = controlsOf(starting).find((control) => control.label === 'Delete');
 
@@ -553,9 +553,9 @@ describe('limitTexts (architecture.md § Rate limits)', () => {
     expect(shown('usage', 'blocked', {})).toBe(`Usage limit · resets ${time(RESET)}`);
   });
 
-  it('shows when a background session can be continued, and nothing once a turn runs or without a limit', () => {
+  it('shows when a session outside the holder or app-server can be continued, and nothing once a turn runs or without a limit', () => {
     expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ state: 'failed', stateDetail: 'rate_limit', rateLimit: limit })] }), NOW)[0]?.text).toBe(`Usage limit · resets ${time(RESET)}`);
-    // An ended Claude session resumes in the holder, so the background session that ended is a Codex exec run.
+    // An ended Claude session resumes in the holder, so this ended session is a Codex exec run.
     expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ provider: 'codex', state: 'ended', released: true, rateLimit: limit })] }), NOW)[0]?.text).toBe(`Usage limit · resets ${time(RESET)}`);
     expect(limitTexts(item(1, { status: 'blocked', sessions: [session({ provider: 'codex', state: 'ended', released: true, rateLimit: limit })] }), RESET)).toEqual([]);
     expect(limitTexts(item(1, { status: 'running', sessions: [session({ state: 'running', rateLimit: limit })] }), NOW)).toEqual([]);
