@@ -1,12 +1,15 @@
 // Files attached to a message from the composer (architecture.md § Web page): each work item's files, kept over a reload, each one's upload to
 // the hub, and their chips above the box.
+import { UPLOAD } from '@switchboard/core/sessionInputRoutes';
+import { upload as post } from '../connection/call.js';
+import type { RequestDeps } from '../connection/request.js';
 import { mount } from '../shell/island.js';
 import { device } from '../shell/deviceStorage.js';
 
 /** Where the page keeps each work item's attached files, over a reload. */
 const ATTACHMENTS = 'switchboard.attachments';
 /** The largest file the composer attaches, the hub's limit. */
-export const MAX_ATTACH_BYTES = 10 * 1024 * 1024;
+export const MAX_ATTACH_BYTES = UPLOAD.maxBytes;
 /** The most files one message carries. */
 export const MAX_ATTACHMENTS = 10;
 
@@ -21,8 +24,7 @@ export interface Attached {
 
 type Kept = Record<string, Array<{ name: string; path: string; image: boolean }>>;
 
-export interface AttachmentDeps {
-  fetch: typeof fetch;
+export interface AttachmentDeps extends RequestDeps {
   /** The work item the composer shows, or null. */
   shown(): number | null;
   /** The hub did not take a work item's file, with why. */
@@ -88,36 +90,28 @@ export function attachments(deps: AttachmentDeps): Attachments {
     let error: string | null = null;
 
     try {
-      const send = (retry: boolean) => deps.fetch(`/v1/conversation/upload?window=${encodeURIComponent(key)}&scopeGen=${scopeGen}&name=${encodeURIComponent(entry.name)}${retry ? '&retry=1' : ''}`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': file.type === '' ? 'application/octet-stream' : file.type },
-        body: file,
-        signal: entry.abort!.signal,
-      });
-      let response: Response;
+      const send = (retry: boolean) => post(deps, UPLOAD, key, { scopeGen: String(scopeGen), name: entry.name, ...(retry ? { retry: '1' as const } : {}) }, file, entry.abort!.signal);
+      let answer: Awaited<ReturnType<typeof send>>;
 
       try {
-        response = await send(false);
+        answer = await send(false);
       } catch (failure) {
         if (!(failure instanceof TypeError) || entry.abort?.signal.aborted === true) {
           throw failure;
         }
 
-        response = await send(true);
+        answer = await send(true);
       }
 
-      const body = (await response.json().catch(() => ({}))) as { path?: unknown; image?: unknown; error?: unknown };
-
-      if (response.status === 401) {
-        deps.expired();
-      }
-
-      if (response.ok && typeof body.path === 'string') {
-        entry.path = body.path;
-        entry.image = body.image === true;
+      if ('value' in answer) {
+        entry.path = answer.value.path;
+        entry.image = answer.value.image;
       } else {
-        error = String(body.error ?? `${entry.name} was not attached (status ${response.status}).`);
+        if (answer.failed.status === 401) {
+          deps.expired();
+        }
+
+        error = String(answer.failed.body['error'] ?? `${entry.name} was not attached (status ${answer.failed.status}).`);
       }
     } catch (failure) {
       // A chip removed while its file was sent ends its request.

@@ -19,7 +19,7 @@ import { checkErrors, filePluginPaths, loadConfig, noKind, pluginPaths, readSett
 import { PluginRegistry } from './sources/plugins.js';
 import type { Config } from './settings/config.js';
 import type { HubApp } from './lifecycle/serve.js';
-import { doneOr, handleFileRoute, handleRoute } from './routes/server.js';
+import { doneOr, handleFileRoute, handleRoute, handleUpload } from './routes/server.js';
 import type { ReplyTo, RouteHandler, RouteReply } from './routes/server.js';
 import { BUILT_IN_PROVIDERS, Runtime } from './runtime.js';
 import type { ReportBody, RuntimeDeps } from './runtime.js';
@@ -62,7 +62,7 @@ import { newSessionRoutes } from './new-session/newSession.js';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
-import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
+import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
 
@@ -882,7 +882,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     handleRoute(ROW_OPEN, async (input, { key }) => conversation.rowOpen(key, input)),
     handleRoute(ROW_PASTE, async (input, { key }) => conversation.rowPaste(key, input)),
     // A message or a card's answers sent, a card's draft kept and a question dismissed, a native request answered, a resume, the prompt its
-    // terminal shows and a key on it, the console's keys, the context meter's details and the slash commands.
+    // terminal shows and a key on it, the console's keys, a file the composer attaches, the context meter's details and the slash commands.
     handleRoute(SEND, async (input, { key }) => conversation.send(key, input)),
     handleRoute(CARD_DRAFT, async (input, { key }) => conversation.cardDraft(key, input)),
     handleRoute(CARD_DISMISS, async (input, { key }) => conversation.cardDismiss(key, input)),
@@ -891,6 +891,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     handleRoute(PROMPT, async (input, { key }) => conversation.prompt(key, input)),
     handleRoute(PROMPT_KEY, async (input, { key }) => conversation.promptKey(key, input)),
     handleRoute(CONSOLE_INPUT, async (input, { key }) => pageConsole.input(key, input)),
+    handleUpload(UPLOAD, async ({ scopeGen, name }, bytes, { key }) => conversation.pageUpload(key, Number(scopeGen), name, bytes)),
     handleRoute(CONTEXT_DETAILS, async (input, { key }) => conversation.contextDetails(key, input)),
     handleRoute(COMMANDS, async (input, { key }) => conversation.commands(key, input)),
     // The shown conversation's worktree, read for the Changes and Files tabs, and a changed file ticked viewed, or its tick cleared, for every
@@ -1095,7 +1096,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         // A file that is one of the work item's artifacts opens as that artifact's tab on the page.
         return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts), files: report === null ? [] : [report], never: [home] }, target, (real) => conversation.pageArtifactAt(key, real));
       },
-      upload: (key, scopeGen, name, bytes) => conversation.pageUpload(key, scopeGen, name, bytes),
       console: (key, sessionId, send, end) => pageConsole.open(key, sessionId, send, end),
       browser,
     },

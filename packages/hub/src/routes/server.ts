@@ -7,13 +7,12 @@ import { pipeline } from 'node:stream';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core';
 import type { BoardTicket, HubIdentity, Route } from '@switchboard/core';
-import type { FileRoute } from '@switchboard/core/route';
+import type { FileRoute, UploadRoute } from '@switchboard/core/route';
 import { Paused } from '../activity.js';
 import { handleSnooze, handleUnsnooze } from './browserSnooze.js';
 import type { SnoozeByUrl, UnsnoozeByUrl } from './browserSnooze.js';
 import { ARTIFACT_CSP, CONSOLE_QUEUE_BYTES, cookieValue, deviceId, deviceLabel, PAGE_COOKIE, PAGE_CSP, pageCookie, pageOrigin, PAIR_CSP, pairHtml, PUBLIC_PAGE_FILES, SIGNED_OUT_HTML } from '../access/page.js';
 import type { PageAccess, PageOrigin, RemoteAccess } from '../access/page.js';
-import { MAX_UPLOAD_BYTES } from '../conversation/uploads.js';
 import { LOCAL_FILES_PAIRED_ONLY, rawMime } from '../files/localFiles.js';
 import type { LocalOpened } from '../files/localFiles.js';
 import { OTHER_SIGN_IN, PAGE_GONE } from '../access/pageScopes.js';
@@ -62,16 +61,16 @@ export function doneOr(why: string | null): RouteReply<{ done: true }> {
 export type FileReply = { status: 200; body: null; file: { mime: string; bytes: Buffer } } | Refusal;
 
 /** A route handler's answer to `R`. */
-export type ReplyTo<R> = R extends Route<infer _, infer O> ? RouteReply<O> : never;
+export type ReplyTo<R> = R extends Route<infer _, infer O> ? RouteReply<O> : R extends UploadRoute<infer _, infer O> ? RouteReply<O> : never;
 
 /** A declared route with the hub's handler for its parsed input (architecture.md § Web page). */
 export interface RouteHandler {
-  route: Route<unknown, unknown> | FileRoute<unknown>;
+  route: Route<unknown, unknown> | FileRoute<unknown> | UploadRoute<unknown, unknown>;
   /**
-   * Parses a body, or a `GET`'s query, the router let through as the route's input, refusing a malformed one with 400 and the schema's reason,
-   * and answers it.
+   * Parses a body, or a `GET`'s or an upload's query, the router let through as the route's input, refusing a malformed one with 400 and the
+   * schema's reason, and answers it. An upload's `bytes` are its body, which the router read up to the route's limit.
    */
-  answer(body: unknown, context: RouteContext): Promise<Reply>;
+  answer(body: unknown, context: RouteContext, bytes?: Buffer): Promise<Reply>;
 }
 
 /** Joins a declaration to the hub's handler, which runs only on input the declaration parsed. */
@@ -82,6 +81,18 @@ export function handleRoute<I, O>(route: Route<I, O>, handle: (input: I, context
       const input = route.input.parse(body);
 
       return 'error' in input ? { status: 400, body: { error: input.error } } : handle(input.value, context);
+    },
+  };
+}
+
+/** Joins an upload route's declaration to the hub's handler, which runs only on a query the declaration parsed, with the file's bytes. */
+export function handleUpload<I, O>(route: UploadRoute<I, O>, handle: (input: I, bytes: Buffer, context: RouteContext) => Promise<RouteReply<O>>): RouteHandler {
+  return {
+    route,
+    answer: async (query, context, bytes = Buffer.alloc(0)) => {
+      const input = route.input.parse(query);
+
+      return 'error' in input ? { status: 400, body: { error: input.error } } : handle(input.value, bytes, context);
     },
   };
 }
@@ -140,8 +151,6 @@ export interface PageRoutes {
   files(key: string, query: string): Promise<unknown>;
   /** An artifact's file for a page key, or null outside its scope. */
   artifact(key: string, name: string): { path: string; mime: string; sandboxed: boolean; fd?: number; size?: number } | null;
-  /** Writes a file the page's composer attaches, for a page key at the `scopeGen` it showed: `{path, image}`, or why not. */
-  upload(key: string, scopeGen: number, name: string, bytes: Uint8Array): Reply;
   /**
    * Opens a page's console on a session (architecture.md § Web page), writing its SSE events with `send` and ending the stream with `end`; a refusal
    * with no stream for a key that is not a page's or a session it does not show.
@@ -176,6 +185,9 @@ export const EXTENSION_DOWNLOAD = '/page/switchboard-extension.zip';
 
 /** The page's local file routes, under `/v1/conversation/`: a file's view and a picture's or PDF's bytes (architecture.md § Web page). */
 export const LOCAL_FILE_ROUTES = new Set(['local-file', 'local-file-raw']);
+
+/** A byte count in whole megabytes, as a refusal of a file's size says it. */
+const megabytes = (bytes: number): number => Math.floor(bytes / (1024 * 1024));
 
 /** The least JSON body sent gzipped to a client that takes it. */
 const GZIP_MIN_BYTES = 1024;
@@ -466,11 +478,14 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
   /** The web page's routes (architecture.md § Web page); false for any other request. */
   const servePage = (request: IncomingMessage, response: ServerResponse, url: URL): boolean => {
     const path = url.pathname;
-    const isUpload = request.method === 'POST' && path === '/v1/conversation/upload';
+    const declared = routes.get(path);
+    // A declared upload, whose body is a file's bytes; its log names neither the file nor the sign-in.
+    const upload = request.method === 'POST' && declared !== undefined && 'request' in declared.route ? declared.route : null;
+    const isUpload = upload !== null;
     const logUpload = (outcome: string, location: string, bytes: number): void => {
       const from = location === 'remote' ? 'a paired device' : location === 'local' ? 'this computer' : 'an unknown page';
       const retry = url.searchParams.get('retry') === '1' ? ', a retry' : '';
-      const size = bytes > MAX_UPLOAD_BYTES ? 'over 10 MB' : `${Math.ceil(bytes / 1024)} KB`;
+      const size = bytes > upload!.maxBytes ? `over ${megabytes(upload!.maxBytes)} MB` : `${Math.ceil(bytes / 1024)} KB`;
       const declared = request.headers['content-length'];
       const mismatch = outcome === '200' && declared !== undefined && Number(declared) !== bytes;
 
@@ -873,69 +888,80 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
       return true;
     }
 
-    // A file the composer attaches: its bytes as the body, from the page's own origin, for a page key, at most 10 MB.
-    if (request.method === 'POST' && path === '/v1/conversation/upload') {
-      const declared = request.headers['content-length'];
-      const length = declared === undefined ? null : Number(declared);
-      const logResult = (outcome: string, bytes: number): void => logUpload(outcome, remote ? 'remote' : 'local', bytes);
-      const refuse = (status: number, error: string): void => {
-        // The body is not read, so the connection closes rather than wait for it.
-        logResult(String(status), 0);
-        response.setHeader('Connection', 'close');
+    /** Why a page key is refused, checked again once an upload's body is read; null for this sign-in's own open page. */
+    const keyRefusal = (key: string): string | null => (!page.isPage(key) ? PAGE_GONE : !owns(key) ? OTHER_SIGN_IN : null);
+    /**
+     * A declared upload: a file's bytes as the body, from the page's own origin, for a page key of this sign-in's own stream, at most the
+     * route's limit, with or without its length.
+     */
+    const receiveUpload = (route: UploadRoute<unknown, unknown>, handler: RouteHandler): void => {
+      const length = request.headers['content-length'] === undefined ? null : Number(request.headers['content-length']);
+      const location = remote ? 'remote' : 'local';
+      const tooLarge = `${url.searchParams.get('name') || 'The file'} is larger than ${megabytes(route.maxBytes)} MB.`;
+      const refuse = (status: number, error: string, bytes = 0): void => {
+        logUpload(String(status), location, bytes);
         json(response, status, { error });
       };
+      // The body is not read, so the connection closes rather than wait for it.
+      const refuseUnread = (status: number, error: string): void => {
+        response.setHeader('Connection', 'close');
+        refuse(status, error);
+      };
+      const refused = keyRefusal(window);
 
       if (request.headers.origin !== origin.origin) {
-        refuse(403, 'The page posts only from its own origin.');
-      } else if (!page.isPage(window)) {
-        refuse(403, PAGE_GONE);
+        refuseUnread(403, 'The page posts only from its own origin.');
+      } else if (remote && route.access.localOnly) {
+        refuseUnread(403, 'Do this from the page on the computer that runs Switchboard.');
+      } else if (refused !== null) {
+        refuseUnread(403, refused);
       } else if (length !== null && (!Number.isSafeInteger(length) || length < 0)) {
-        refuse(400, 'The file length is invalid.');
-      } else if (length !== null && length > MAX_UPLOAD_BYTES) {
-        refuse(413, `${url.searchParams.get('name') || 'The file'} is larger than 10 MB.`);
+        refuseUnread(400, 'The file length is invalid.');
+      } else if (length !== null && length > route.maxBytes) {
+        refuseUnread(413, tooLarge);
       } else {
         const chunks: Buffer[] = [];
         let size = 0;
 
         request.on('data', (chunk: Buffer) => {
-          size = Math.min(MAX_UPLOAD_BYTES + 1, size + chunk.length);
+          size = Math.min(route.maxBytes + 1, size + chunk.length);
 
-          if (size <= MAX_UPLOAD_BYTES) {
+          if (size <= route.maxBytes) {
             chunks.push(chunk);
           } else {
             chunks.length = 0;
           }
         });
         request.on('end', () => {
+          const now = keyRefusal(window);
+
           if (!stillAllowed()) {
-            logResult('403', size);
-            json(response, 403, { error: 'Remote access no longer allows this device.' });
-            return;
+            refuse(403, 'Remote access no longer allows this device.', size);
+          } else if (now !== null) {
+            refuse(403, now, size);
+          } else if (size > route.maxBytes) {
+            refuse(413, tooLarge, size);
+          } else {
+            handler.answer(Object.fromEntries(url.searchParams), { key: window, remote }, Buffer.concat(chunks)).then(
+              (reply) => {
+                logUpload(String(reply.status), location, size);
+                json(response, reply.status, reply.body);
+              },
+              (error: unknown) => {
+                logUpload('500', location, size);
+                failed(response, error);
+              },
+            );
           }
-
-          if (size > MAX_UPLOAD_BYTES) {
-            logResult('413', size);
-            json(response, 413, { error: `${url.searchParams.get('name') || 'The file'} is larger than 10 MB.` });
-            return;
-          }
-
-          const reply = page.upload(window, Number(url.searchParams.get('scopeGen') ?? NaN), url.searchParams.get('name') ?? '', Buffer.concat(chunks));
-
-          logResult(String(reply.status), size);
-          json(response, reply.status, reply.body);
         });
         request.on('error', () => {
-          logResult('request error', size);
+          logUpload('request error', location, size);
           response.destroy();
         });
       }
-
-      return true;
-    }
+    };
 
     // A declared page command: checked against its access and the page key's owner before its body is parsed and its handler runs.
-    const declared = routes.get(path);
-
     if (declared !== undefined) {
       if (request.method !== declared.route.method) {
         json(response, 404, { error: 'not found' });
@@ -961,6 +987,8 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
             (error: unknown) => json(response, 500, { error: String(error) }),
           );
         }
+      } else if (upload !== null) {
+        receiveUpload(upload, declared);
       } else if (request.headers.origin !== origin.origin) {
         json(response, 403, { error: 'The page posts only from its own origin.' });
       } else if (remote && declared.route.access.localOnly) {

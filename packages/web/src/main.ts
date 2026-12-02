@@ -53,7 +53,7 @@ import { settings } from './settings/settings.js';
 import { attachments, drawChips } from './conversation/attachments.js';
 import type { Attached } from './conversation/attachments.js';
 import { Connection } from './connection/connection.js';
-import { COMMAND_MS, CONVERSATION_CHANGED, FAILURE_TEXT, NAVIGATION_MS, READ_MS, request, timedFetch, transient, UPLOAD_MS } from './connection/request.js';
+import { COMMAND_MS, CONVERSATION_CHANGED, FAILURE_TEXT, NAVIGATION_MS, READ_MS, request, timedFetch, transient } from './connection/request.js';
 import type { Answer } from './connection/request.js';
 import { dotView, renderBanner, renderScreen, renderUpdate } from './connection/connectionView.js';
 import type { ConnectionView } from './connection/connectionView.js';
@@ -216,10 +216,9 @@ export interface ConsoleModule {
  * the composer on the right. Everything it shows comes from its own conversation stream, bound to the work item it selected.
  */
 export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageState; close(): void } {
-  // Every request ends within its time (request.ts): the page's controllers read through `readFetch`, uploads through `uploadFetch`.
+  // Every request ends within its time (request.ts): the page's controllers read through `readFetch`, and a declared route within its own.
   const timers = { fetch: deps.fetch, setTimeout: (run: () => void, ms: number) => setTimeout(run, ms), clearTimeout: (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>) };
   const readFetch = timedFetch(timers, READ_MS);
-  const uploadFetch = timedFetch(timers, UPLOAD_MS);
   // The page's frame (shell.tsx): the hosts its regions and islands are drawn into.
   const shell = drawShell(root, { min: SIDE_MIN, max: SIDE_MAX }, { min: CHAT_MIN, max: CHAT_MAX });
   const { list, head, panel, composer: composerHost, note, dialog: dialogHost, reportDialog: reportHost, detailHead, detailBody } = shell;
@@ -1313,7 +1312,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   // ---- Attached files (architecture.md § Web page) ----
   const attachedFiles = attachments({
-    fetch: (...args) => uploadFetch(...args),
+    ...timers,
     shown: () => draftOf,
     refused: (workItemId, error) => (workItemId === draftOf ? showError(error) : void errors.set(workItemId, error)),
     changed: () => {

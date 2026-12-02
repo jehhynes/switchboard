@@ -21,7 +21,7 @@ import type { CardDismissal, CardDraftChange, Send as SendInput, SessionRead } f
 import type { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import type { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import type { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
-import type { ANSWER, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
+import type { ANSWER, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { operationKey, record, repeated } from '../routes/operations.js';
 import { doneOr } from '../routes/server.js';
@@ -1695,7 +1695,7 @@ export class ConversationService {
    * A file the page's composer attaches (architecture.md § Web page), written for a mention in its next message: only for a page key whose
    * selected conversation's current session can take a message, at the `scopeGen` the page showed. `{path, image}`, or why not.
    */
-  pageUpload(key: string, scopeGen: number, name: string, bytes: Uint8Array): { status: number; body: unknown } {
+  pageUpload(key: string, scopeGen: number, name: string, bytes: Uint8Array): ReplyTo<typeof UPLOAD> {
     const scope = this.deps.pageScopes.isPage(key) ? this.deps.pageScopes.scope(key) : null;
     const refused = refusal({ known: this.deps.pageScopes.isPage(key), scope }, scopeGen, null);
 

@@ -1,7 +1,7 @@
-// The page's typed client: it calls a declared route (packages/core/src/routes/route.ts), a command or a read, and parses the answer by the
-// declaration.
+// The page's typed client: it calls a declared route (packages/core/src/routes/route.ts), a command, a read or an upload, and parses the answer
+// by the declaration.
 import { PAGE_COMMAND_PATH } from '@switchboard/core/route';
-import type { FileRoute, Route } from '@switchboard/core/route';
+import type { FileRoute, Route, UploadRoute } from '@switchboard/core/route';
 import { FAILURE_TEXT, timedFetch } from './request.js';
 import type { RequestDeps } from './request.js';
 
@@ -39,8 +39,8 @@ export async function call<I extends Record<string, unknown>, O, P extends Poste
 /** A read's answer: its parsed value and `ETag`, unchanged since the `ETag` the page sent (304), or why it failed, its body saying why. */
 export type ReadAnswer<O> = { value: O; etag: string | null } | { unchanged: true } | { failed: { status: number; body: Record<string, unknown> } };
 
-/** A `GET` route's address for a page key and its input, each field given a query parameter in the input's order. */
-export function routeUrl<I extends Record<string, string | undefined>>(route: Route<I, unknown, 'GET'> | FileRoute<I>, key: string, input: I): string {
+/** A `GET` or upload route's address for a page key and its input, each field given a query parameter in the input's order. */
+export function routeUrl<I extends Record<string, string | undefined>>(route: Route<I, unknown, 'GET'> | FileRoute<I> | UploadRoute<I, unknown>, key: string, input: I): string {
   const query = Object.entries({ window: key, ...input }).filter((entry): entry is [string, string] => entry[1] !== undefined);
 
   return `${route.path}?${query.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')}`;
@@ -78,4 +78,35 @@ export async function read<I extends Record<string, string | undefined>, O>(deps
   }
 
   return { value: parsed.value, etag: response.headers?.get?.('ETag') ?? null };
+}
+
+/** An upload's answer: its parsed value, or the hub's refusal or an answer the declaration does not read, its body saying why. */
+export type Uploaded<O> = { value: O } | { failed: { status: number; body: Record<string, unknown> } };
+
+/**
+ * Posts a file's bytes to an upload route for a page key, giving up after the declaration's deadline, and parses the answer by the declaration.
+ * It rejects, as `fetch` does, when no answer comes or `signal` aborts it.
+ */
+export async function upload<I extends Record<string, string | undefined>, O>(deps: RequestDeps, route: UploadRoute<I, O>, key: string, input: I, file: Blob, signal: AbortSignal): Promise<Uploaded<O>> {
+  const response = await timedFetch(deps, route.timeoutMs)(routeUrl(route, key, input), {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': file.type === '' ? 'application/octet-stream' : file.type },
+    body: file,
+    signal,
+  });
+  const body = ((await response.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
+
+  if (!response.ok) {
+    return { failed: { status: response.status, body } };
+  }
+
+  const parsed = route.response.parse(body);
+
+  if ('error' in parsed) {
+    console.warn(`Switchboard: ${route.path} answered in another form: ${parsed.error}`);
+    return { failed: { status: response.status, body: { error: FAILURE_TEXT.bad } } };
+  }
+
+  return { value: parsed.value };
 }

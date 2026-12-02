@@ -3,6 +3,7 @@ import { attachments, drawChips } from '../attachments.js';
 import type { Attached } from '../attachments.js';
 
 const file = (id: number, name: string, path: string | null, image = false): Attached => ({ id, name, path, image, abort: null });
+const timers = { setTimeout: (run: () => void, ms: number) => setTimeout(run, ms), clearTimeout: (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>) };
 
 describe('attachment chips', () => {
   it('shows a file name with markup as text, in the chip, its tooltip and its remove label', () => {
@@ -51,7 +52,7 @@ describe('attachment uploads', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ path: 'C:/Temp/shot.png', image: true }), { status: 200 }));
     const refused = vi.fn();
     const changed = vi.fn();
-    const files = attachments({ fetch, shown: () => 1, refused, changed, expired: vi.fn() });
+    const files = attachments({ ...timers, fetch, shown: () => 1, refused, changed, expired: vi.fn() });
 
     expect(files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })])).toEqual([]);
     await vi.waitFor(() => expect(files.of(1)[0]?.path).toBe('C:/Temp/shot.png'));
@@ -66,7 +67,7 @@ describe('attachment uploads', () => {
     localStorage.clear();
     const fetch = vi.fn().mockRejectedValue(new TypeError('Load failed'));
     const refused = vi.fn();
-    const files = attachments({ fetch, shown: () => 1, refused, changed: vi.fn(), expired: vi.fn() });
+    const files = attachments({ ...timers, fetch, shown: () => 1, refused, changed: vi.fn(), expired: vi.fn() });
 
     files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
@@ -80,7 +81,7 @@ describe('attachment uploads', () => {
     const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 }));
     const refused = vi.fn();
     const expired = vi.fn();
-    const files = attachments({ fetch, shown: () => 1, refused, changed: vi.fn(), expired });
+    const files = attachments({ ...timers, fetch, shown: () => 1, refused, changed: vi.fn(), expired });
 
     files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
@@ -99,7 +100,7 @@ describe('attachment uploads', () => {
       const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ path: 'C:/Temp/shot.png', image: true }), { status: 200 }));
       const refused = vi.fn();
       const changed = vi.fn();
-      const files = attachments({ fetch, shown: () => 1, refused, changed, expired: vi.fn() });
+      const files = attachments({ ...timers, fetch, shown: () => 1, refused, changed, expired: vi.fn() });
 
       files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
       await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce());
@@ -113,12 +114,46 @@ describe('attachment uploads', () => {
     }
   });
 
+  it('drops the chip when the hub answers in a form the declaration does not read', async () => {
+    localStorage.clear();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ path: 7 }), { status: 200 }));
+    const refused = vi.fn();
+    const files = attachments({ ...timers, fetch, shown: () => 1, refused, changed: vi.fn(), expired: vi.fn() });
+
+    try {
+      files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+      await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
+      expect(refused).toHaveBeenCalledWith(1, 'That did not work. Try again.');
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('/v1/conversation/upload answered in another form'));
+      expect(files.of(1)).toEqual([]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('gives up on an upload the hub does not answer within its deadline', async () => {
+    localStorage.clear();
+    const deadlines: Array<() => void> = [];
+    const fetch = vi.fn(() => new Promise<Response>(() => {}));
+    const refused = vi.fn();
+    const files = attachments({ fetch, setTimeout: (run) => deadlines.push(run), clearTimeout: () => {}, shown: () => 1, refused, changed: vi.fn(), expired: vi.fn() });
+
+    files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
+    await vi.waitFor(() => expect(deadlines).toHaveLength(1));
+    deadlines[0]!();
+    await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
+    expect(refused).toHaveBeenCalledWith(1, 'shot.png was not attached: Switchboard did not answer (TimeoutError: That took too long.).');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(files.of(1)).toEqual([]);
+  });
+
   it('does not retry a request after its chip was removed', async () => {
     localStorage.clear();
     let fail!: (error: TypeError) => void;
     const fetch = vi.fn(() => new Promise<Response>((_resolve, reject) => { fail = reject; }));
     const refused = vi.fn();
-    const files = attachments({ fetch, shown: () => 1, refused, changed: vi.fn(), expired: vi.fn() });
+    const files = attachments({ ...timers, fetch, shown: () => 1, refused, changed: vi.fn(), expired: vi.fn() });
 
     files.add(1, 'page-1', 3, [new File(['picture'], 'shot.png', { type: 'image/png' })]);
     const id = files.of(1)[0]!.id;

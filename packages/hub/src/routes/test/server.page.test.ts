@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, openSync, renameSync, rmSync, symlinkSync, writ
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { handleFileRoute, handleRoute, LOCAL_PAGE_COMMANDS, PAGE_COMMANDS, listenHub } from '../server.js';
+import { handleFileRoute, handleRoute, handleUpload, LOCAL_PAGE_COMMANDS, PAGE_COMMANDS, listenHub } from '../server.js';
 import { zip } from '../../install/browserExtension.js';
 import { unzip } from '../../install/test/unzip.js';
 import type { HubServer, PageRoutes } from '../server.js';
@@ -17,7 +17,7 @@ import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
-import { ANSWER, CONSOLE_INPUT, CONSOLE_INPUT_CHARS, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
+import { ANSWER, CONSOLE_INPUT, CONSOLE_INPUT_CHARS, PROMPT_KEY, RESUME, UPLOAD } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
 import type { ChangesList } from '@switchboard/protocol';
@@ -190,10 +190,6 @@ describe('the web page routes', () => {
         return key === 'page-1' ? artifactFile(folder, name) : null;
       },
       localFile: async (key, target, paired) => (pages.has(key) ? openLocalFile(localRoots({ folder, cwd: folder }, [], null, paired), target) : null),
-      upload: (key, scopeGen, name, bytes) => {
-        uploaded.push({ key, scopeGen, name, bytes: Buffer.from(bytes).toString('utf8') });
-        return { status: 200, body: { path: 'C:\\Temp\\a.txt', image: false } };
-      },
       console: (key, sessionId, write) => {
         if (key !== 'page-1' || sessionId !== 's1') {
           return { status: 403, error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' };
@@ -244,6 +240,11 @@ describe('the web page routes', () => {
         handleFileRoute(FILE_RAW, async (input) =>
           input.path === 'shot.png' ? { status: 200, body: null, file: { mime: 'image/svg+xml', bytes: Buffer.from('<svg/>') } } : { status: 404, body: { error: 'Only a picture or a PDF of this worktree is sent as a file.' } },
         ),
+        // A file the composer attaches, answered with the path the hub wrote it to.
+        handleUpload(UPLOAD, async (input, bytes, { key, remote }) => {
+          uploaded.push({ key, remote, ...input, bytes: bytes.toString('utf8') });
+          return { status: 200, body: { path: 'C:\\Temp\\a.txt', image: false } };
+        }),
         ...[DIFF, FILE, STACK, TREE, SEARCH].map((route: Route<unknown, unknown>) => handleRoute(route, async () => ({ status: 409, body: { error: 'This conversation has no folder yet.' } }))),
       ],
     });
@@ -1085,28 +1086,57 @@ describe('the web page routes', () => {
     await until(() => (closed.includes('page-1') ? true : null));
   });
 
-  it('takes a file the composer attaches only with the cookie, from its own origin, for a page key, with or without its length and at most 10 MB', async () => {
-    const { url, uploaded, uploadLogs, open } = await serve();
-    const exchange = await send(server.port, 'GET', `${url.pathname}${url.search}`, {});
-    const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
+  it("takes a file the composer attaches only with the cookie, from its own origin, for a page key of the sign-in's own page, with or without its length and at most 10 MB", async () => {
+    const { url, uploaded, uploadLogs } = await serve();
+    const cookie = String((await send(server.port, 'GET', `${url.pathname}${url.search}`, {})).headers['set-cookie']).split(';')[0]!;
+    const signIn = async (headers: Record<string, string> = {}, path = '/page/link') => {
+      const link = new URL(JSON.parse((await send(server.port, 'POST', path, { Authorization: `Bearer ${server.token}` })).body).url);
+
+      return String((await send(server.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
+    };
+    const openPage = (headers: Record<string, string>) => {
+      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, ...headers } }, (response) => response.resume());
+
+      stream.on('error', () => {});
+      stream.end();
+      return stream;
+    };
+    const page = openPage({ Cookie: cookie });
+
+    await until(() => (server.clients() === 1 ? true : null));
+
     const origin = `http://127.0.0.1:${server.port}`;
     const path = '/v1/conversation/upload?window=page-1&scopeGen=3&name=notes%20one.txt';
     const bytes = Buffer.from('hello');
-
-    expect(open()).toBe('page-1');
-
+    const sent = { key: 'page-1', remote: false, scopeGen: '3', name: 'notes one.txt', bytes: 'hello' };
     const taken = await sendBytes(server.port, path, { Cookie: cookie, Origin: origin, 'Content-Type': 'text/plain' }, bytes);
 
     expect(taken.status).toBe(200);
     expect(JSON.parse(taken.body)).toEqual({ path: 'C:\\Temp\\a.txt', image: false });
-    expect(uploaded).toEqual([{ key: 'page-1', scopeGen: 3, name: 'notes one.txt', bytes: 'hello' }]);
+    expect(uploaded).toEqual([sent]);
 
-    expect((await sendBytes(server.port, path, { Origin: origin }, bytes)).status).toBe(401);
-    expect((await sendBytes(server.port, path, { Cookie: 'sb_page=forged', Origin: origin }, bytes)).status).toBe(401);
-    expect((await sendBytes(server.port, path, { Cookie: cookie }, bytes)).status).toBe(403);
-    expect((await sendBytes(server.port, path, { Cookie: cookie, Origin: 'http://127.0.0.1:8766' }, bytes)).status).toBe(403);
-    expect((await sendBytes(server.port, path, { Cookie: cookie, Origin: `http://evil.example:${server.port}`, Host: `evil.example:${server.port}` }, bytes)).status).toBe(403);
-    expect((await sendBytes(server.port, path.replace('page-1', 'page-2'), { Cookie: cookie, Origin: origin }, bytes)).status).toBe(403);
+    const ben = await signIn();
+    const refusals: Array<[string, Record<string, string>, number, string]> = [
+      [path, { Origin: origin }, 401, 'unauthorized'],
+      [path, { Cookie: 'sb_page=forged', Origin: origin }, 401, 'unauthorized'],
+      [path, { Cookie: cookie }, 403, 'The page posts only from its own origin.'],
+      [path, { Cookie: cookie, Origin: 'http://127.0.0.1:8766' }, 403, 'The page posts only from its own origin.'],
+      [path, { Cookie: cookie, Origin: `http://evil.example:${server.port}`, Host: `evil.example:${server.port}` }, 403, 'The page is served only as 127.0.0.1 or localhost.'],
+      [path.replace('page-1', 'page-9'), { Cookie: cookie, Origin: origin }, 403, "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page."],
+      // Ben is signed in, but page-1 is the first sign-in's page.
+      [path, { Cookie: ben, Origin: origin }, 403, "This page's connection belongs to another sign-in or address. Reload the page."],
+      [path.replace('scopeGen=3', 'scopeGen=x'), { Cookie: cookie, Origin: origin }, 400, 'Expected window, scopeGen and name, and retry as 1.'],
+      [path.replace('&name=notes%20one.txt', ''), { Cookie: cookie, Origin: origin }, 400, 'Expected window, scopeGen and name, and retry as 1.'],
+    ];
+
+    for (const [target, headers, status, error] of refusals) {
+      const refused = await sendBytes(server.port, target, headers, bytes);
+
+      expect([refused.status, JSON.parse(refused.body)]).toEqual([status, { error }]);
+    }
+
+    expect(uploaded).toEqual([sent]);
+
     const chunked = await sendBytes(server.port, path, { Cookie: cookie, Origin: origin }, bytes, null);
 
     expect(chunked.status).toBe(200);
@@ -1121,17 +1151,76 @@ describe('the web page routes', () => {
 
     expect(largeChunked.status).toBe(413);
     expect(JSON.parse(largeChunked.body)).toEqual({ error: 'notes one.txt is larger than 10 MB.' });
+
+    // A paired device's own page attaches a file too.
+    remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['ada@example.com'] };
+    const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'Tailscale-User-Login': 'ada@example.com' };
+    const phone = await signIn(ts, '/page/pair');
+    const phonePage = openPage({ ...ts, Cookie: phone });
+
+    await until(() => (server.clients() === 2 ? true : null));
+
+    const fromPhone = await sendBytes(server.port, path.replace('page-1', 'page-2'), { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, bytes);
+
+    expect(fromPhone.status).toBe(200);
+    expect(uploaded.at(-1)).toEqual({ ...sent, key: 'page-2', remote: true });
+
+    // The access and the page key are checked again once the body is read: a device remote access no longer allows, or a page closed, while its
+    // file was sent is refused, and the handler never runs.
+    const pending = (target: string, headers: Record<string, string>) => {
+      const outbound = request({ host: '127.0.0.1', port: server.port, method: 'POST', path: target, headers: { Host: `127.0.0.1:${server.port}`, ...headers } });
+      const answered = new Promise<{ status: number; body: string }>((resolve, reject) => {
+        outbound.on('response', (response) => {
+          let text = '';
+
+          response.setEncoding('utf8');
+          response.on('data', (chunk: string) => (text += chunk));
+          response.on('end', () => resolve({ status: response.statusCode ?? 0, body: text }));
+        });
+        outbound.on('error', reject);
+      });
+
+      outbound.write(bytes);
+      return { end: () => (outbound.end(), answered) };
+    };
+    const phoneSending = pending(path.replace('page-1', 'page-2'), { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' });
+
+    await until(() => (server.inFlight() === 1 ? true : null));
+    remoteAccess = { hosts: [], logins: [] };
+    const phoneRefused = await phoneSending.end();
+
+    expect([phoneRefused.status, JSON.parse(phoneRefused.body)]).toEqual([403, { error: 'Remote access no longer allows this device.' }]);
+
+    const sending = pending(path, { Cookie: cookie, Origin: origin });
+
+    await until(() => (server.inFlight() === 1 ? true : null));
+    page.destroy();
+    await until(() => (server.clients() === 1 ? true : null));
+    const closed = await sending.end();
+
+    expect([closed.status, JSON.parse(closed.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }]);
+    expect(uploaded).toHaveLength(4);
+    expect(uploadLogs).toContain('page: refused an upload from a paired device (403) after 1 KB');
+    expect(uploadLogs).toContain('page: refused an upload from this computer (403) after 1 KB');
+
     expect(uploadLogs).toContain('page: received an upload of 1 KB from this computer');
     expect(uploadLogs).toContain('page: received an upload of 1 KB from this computer, a retry');
+    expect(uploadLogs).toContain('page: received an upload of 1 KB from a paired device');
+    expect(uploadLogs).toContain('page: refused an upload from this computer (400) after 1 KB');
     expect(uploadLogs).toContain('page: refused an upload from this computer (413) after over 10 MB');
     expect(uploadLogs.filter((line) => line === 'page: refused an upload from this computer (401)')).toHaveLength(2);
+    expect(uploadLogs.filter((line) => line === 'page: refused an upload from this computer (403)')).toHaveLength(4);
     expect(uploadLogs.filter((line) => line === 'page: refused an upload from an unknown page (403)')).toHaveLength(1);
     expect(uploadLogs.join('\n')).not.toContain('notes one.txt');
     expect(uploadLogs.join('\n')).not.toContain(cookie);
     // A window's GET, or the hub token, reaches no upload: the route is the page's alone.
     expect((await send(server.port, 'GET', path, { Cookie: cookie })).status).toBe(401);
     expect((await sendBytes(server.port, path, { Authorization: `Bearer ${server.token}` }, bytes)).status).toBe(404);
-    expect(uploaded).toEqual(Array(3).fill({ key: 'page-1', scopeGen: 3, name: 'notes one.txt', bytes: 'hello' }));
+    expect(uploaded).toHaveLength(4);
+
+    page.destroy();
+    phonePage.destroy();
+    await until(() => (server.clients() === 0 ? true : null));
   });
 
   it("serves a page's artifact by the page key alone, only from where its page signed in, sandboxed with no network, and nothing outside its folder", async () => {

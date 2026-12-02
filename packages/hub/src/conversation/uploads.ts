@@ -2,14 +2,13 @@ import { randomBytes } from 'node:crypto';
 import { chmodSync, lstatSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { MAX_UPLOAD_BYTES } from '@switchboard/core/sessionInputRoutes';
 
 /**
  * Where the files a web page attaches are written, so a message can mention them (architecture.md § Web page). Outside Windows the temporary
  * folder is shared by every user, so the folder name carries the user ID.
  */
 export const UPLOAD_DIR = join(tmpdir(), process.platform === 'win32' || process.getuid === undefined ? 'switchboard-pasted' : `switchboard-pasted-${process.getuid()}`);
-/** The largest file a page attaches, the Conversation view's limit for a pasted image. */
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const UPLOAD_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 /** The longest name an attached file keeps after its time and random part. */
 const NAME_CHARS = 80;

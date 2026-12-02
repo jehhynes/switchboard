@@ -35,7 +35,7 @@ const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, '../sett
  * answer as their declarations say (selectionRoutes.ts, viewRoutes.ts), with nothing else kept, and so do the shown session's routes
  * (sessionInputRoutes.ts, sessionRoutes.ts), the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts), for a worktree
  * with no changes on a detached HEAD whose files are empty, a ticket's History with nothing recorded (viewRoutes.ts) and an empty
- * settings.json with no errors (settingsRoutes.ts); other commands answer `other`. The test setup fails a test whose answer a declaration
+ * settings.json with no errors (settingsRoutes.ts), and a file attached as text (sessionInputRoutes.ts); other commands answer `other`. The test setup fails a test whose answer a declaration
  * refuses (setup.ts).
  */
 export const hubAnswer = (url: string, init?: unknown, other: Record<string, unknown> = {}): Record<string, unknown> => {
@@ -66,6 +66,8 @@ export const hubAnswer = (url: string, init?: unknown, other: Record<string, unk
       return { done: true };
     case 'commands':
       return { commands: [] };
+    case 'upload':
+      return { path: 'C:/Temp/switchboard-pasted/attached-1-notes.txt', image: false };
     case 'changes': {
       const query = new URLSearchParams(url.split('?')[1] ?? '');
 

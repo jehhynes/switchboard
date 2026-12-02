@@ -1,10 +1,10 @@
 // The page's input to the session it shows (architecture.md § Web page): an answer to a native request, a resume, a key on the prompt its
-// terminal shows and the console's keys. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen` and with the hub's reason.
+// terminal shows, the console's keys and a file the composer attaches. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen` and with the hub's reason.
 // The routes whose answers use the conversation's types (send, the prompt, the context details, the commands) are declared in
 // packages/protocol's sessionRoutes.ts.
-import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
-import type { Route } from './route.js';
-import { expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema } from './schema.js';
+import { COMMAND_MS, PAGE_COMMAND_PATH, UPLOAD_MS } from './route.js';
+import type { Route, UploadRoute } from './route.js';
+import { absentOr, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema } from './schema.js';
 import type { Schema } from './schema.js';
 
 /** The most text one `console-input` types: a pasted block, not a message, which the composer sends. */
@@ -94,4 +94,33 @@ export const CONSOLE_INPUT: Route<ConsoleInput, { done: true }> = {
   response: objectOf<{ done: true }>({ done: trueSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
+};
+
+/** The largest file the composer attaches. */
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+export type UploadQuery = {
+  /** The `scopeGen` the page showed, as digits. */
+  scopeGen: string;
+  /** The file's name, which the hub keeps in the name it writes. */
+  name: string;
+  /** `1` for the page's second try after no answer, which the hub logs. */
+  retry?: '1';
+};
+
+const digits: Schema<string> = { parse: (value) => (typeof value === 'string' && /^\d{1,15}$/.test(value) ? { value } : { error: 'Expected digits.' }) };
+
+/**
+ * A file the composer attaches, written for a mention in the next message: its path, and whether the session takes it as a picture. 413 for a
+ * file over `MAX_UPLOAD_BYTES`; 400 for an empty file or one named a picture that is not one; 409 when the session cannot take a message.
+ */
+export const UPLOAD: UploadRoute<UploadQuery, { path: string; image: boolean }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}upload`,
+  input: expecting('Expected window, scopeGen and name, and retry as 1.', objectOf<UploadQuery>({ scopeGen: digits, name: stringSchema, retry: absentOr(oneOf('1')) })),
+  request: 'bytes',
+  maxBytes: MAX_UPLOAD_BYTES,
+  response: objectOf<{ path: string; image: boolean }>({ path: stringSchema, image: booleanSchema }),
+  access: { localOnly: false },
+  timeoutMs: UPLOAD_MS,
 };

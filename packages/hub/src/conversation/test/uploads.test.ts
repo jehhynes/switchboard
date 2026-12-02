@@ -2,7 +2,8 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, s
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { imageType, MAX_UPLOAD_BYTES, safeName, UPLOAD_DIR, writeUpload } from '../uploads.js';
+import { MAX_UPLOAD_BYTES } from '@switchboard/core/sessionInputRoutes';
+import { imageType, safeName, UPLOAD_DIR, writeUpload } from '../uploads.js';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 const NOW = new Date(2026, 10, 19, 21, 5, 9).getTime();

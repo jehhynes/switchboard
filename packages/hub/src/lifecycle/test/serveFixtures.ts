@@ -49,7 +49,7 @@ export function pageApp(overrides: Partial<HubApp> = {}): HubApp {
     snoozeUrl: () => null,
     unsnoozeUrl: () => null,
     busy: () => false,
-    page: { access: new PageAccess(Store.open(':memory:')), asset: () => null, opened: () => 'key-1', isPage: (key) => key === 'key-1', list: () => [], files: async () => null, artifact: () => null, upload: () => ({ status: 403, body: {} }) },
+    page: { access: new PageAccess(Store.open(':memory:')), asset: () => null, opened: () => 'key-1', isPage: (key) => key === 'key-1', list: () => [], files: async () => null, artifact: () => null },
     conversation: (_key, write) => {
       write('event: hello\ndata: {}\n\n');
       return { close: () => {} };

@@ -26,6 +26,8 @@ import { openPageFile } from '../../files/localFiles.js';
 import { dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conversationFixtures.js';
 import { PROVIDERS } from '../../test/helpers.js';
 import { declaredAnswers, promptKeyVia, promptVia, resumeVia, sendVia } from './sessionRouteCalls.js';
+import { UPLOAD } from '@switchboard/core/sessionInputRoutes';
+import { declared } from '../../routes/test/declared.js';
 
 describe('ConversationService artifacts', () => {
   /** World 2 and 3 as in `world`, with their sessions in this test's folder, so their artifact folders are real. */
@@ -625,7 +627,8 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.pageUpload(window, 1, 'a.png', png).status).toBe(403);
     expect(service.pageUpload(page.key, 0, 'a.png', png)).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
 
-    const written = service.pageUpload(page.key, 1, 'a.png', png);
+    // The hub's answer is the one its declaration reads.
+    const written = declared(UPLOAD, service.pageUpload(page.key, 1, 'a.png', png));
     const path = (written.body as { path: string }).path;
 
     expect(written).toEqual({ status: 200, body: { path: expect.stringMatching(/[\\/]uploads[\\/]pasted-\d{8}-\d{6}-[0-9a-f]{6}\.png$/), image: true } });

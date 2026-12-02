@@ -17,6 +17,8 @@ export const NAVIGATION_MS = 10_000;
 export const SEND_TRY_MS = 10_000;
 /** The context meter's details: Claude's plan usage comes from a Claude Code process the hub gives 30 s. */
 export const CONTEXT_DETAILS_MS = 40_000;
+/** An upload, which a slow phone connection needs for a large file. */
+export const UPLOAD_MS = 120_000;
 
 /** The longest message the page may send, and the longest first message of a new session, search text, card comment or Snooze comment. */
 export const MAX_MESSAGE_CHARS = 10_000;
@@ -47,4 +49,19 @@ export interface FileRoute<I> {
   input: Schema<I>;
   response: 'file';
   access: Access;
+}
+
+/**
+ * A `POST` page route whose body is a file's bytes, at most `maxBytes`, not JSON. Its input is its query, each parameter's text by its name, and
+ * `name` names the file in a refusal of its size.
+ */
+export interface UploadRoute<I, O> {
+  method: 'POST';
+  path: string;
+  input: Schema<I>;
+  request: 'bytes';
+  maxBytes: number;
+  response: Schema<O>;
+  access: Access;
+  timeoutMs: number;
 }

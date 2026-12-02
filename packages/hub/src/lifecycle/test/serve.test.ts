@@ -344,7 +344,7 @@ describe('serveHub', () => {
 
     it("serves the web page on the app's web.port unless the options name another port, and stops serving it when stopped", async () => {
       const store = Store.open(':memory:');
-      const page = { access: new PageAccess(store), asset: () => null, opened: () => 'p', isPage: () => false, list: () => [], files: async () => null, artifact: () => null, upload: () => ({ status: 403, body: {} }) };
+      const page = { access: new PageAccess(store), asset: () => null, opened: () => 'p', isPage: () => false, list: () => [], files: async () => null, artifact: () => null };
       const pageServed = (port: number) => `page: served on http://127.0.0.1:${port}/page/`;
       const { port: pagePort, hub } = await onFreePort(async (port, log) => served(await serve({ browserPort: null, log, app: async () => ({ ...app([]), page, pagePort: () => port }) })), pageServed);
 
