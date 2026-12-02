@@ -1,7 +1,7 @@
-import { IframeHostController } from '../src/iframeHostView.js';
+import { IframeHostController } from '../iframeHostView.js';
 import { describe, expect, it, vi } from 'vitest';
-import { HostStartup, type HostAccess, type HostRefusal } from '../src/hostStartup.js';
-import { iframeAccess, iframeEnabled, iframeProbe, REASON_MS } from '../src/iframe.js';
+import { HostStartup, type HostAccess, type HostRefusal } from '../hostStartup.js';
+import { iframeAccess, iframeEnabled, iframeProbe, REASON_MS } from '../iframe.js';
 
 describe('host offline shell', () => {
   function rig() {

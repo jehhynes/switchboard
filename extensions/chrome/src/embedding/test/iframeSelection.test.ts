@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { consumeSelection } from '../src/iframeSelection.js';
+import { consumeSelection } from '../iframeSelection.js';
 const base = 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije/iframeHost.html?origin=http%3A%2F%2Flocalhost%3A4000';
 describe('host selection handoff', () => {
   it('consumes each launch once and does not replay it on an app reload', () => {

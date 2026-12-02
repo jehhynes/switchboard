@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const host = readFileSync(join(__dirname, '../src/iframeHost.html'), 'utf8');
-const theme = readFileSync(join(__dirname, '../../../packages/web/src/theme.css'), 'utf8');
+const host = readFileSync(join(__dirname, '../iframeHost.html'), 'utf8');
+const theme = readFileSync(join(__dirname, '../../../../../packages/web/src/theme.css'), 'utf8');
 /** The web page's editor background in its dark (default) and light themes, which follow prefers-color-scheme as the host page does. */
 const [dark, light] = [...theme.matchAll(/--vscode-editor-background: (#[0-9A-Fa-f]{6});/g)].map((match) => match[1]!.toLowerCase());
 const short = (colour: string): string => colour.replace(/^#([0-9a-f])\1([0-9a-f])\2([0-9a-f])\3$/, '#$1$2$3');

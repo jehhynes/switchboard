@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { pageOpenUrl, watchPillClicks } from '../src/open.js';
-import { applyPills, cardsByIssue } from '../src/pills.js';
+import { pageOpenUrl, watchPillClicks } from '../open.js';
+import { applyPills, cardsByIssue } from '../pills.js';
 
 const COLUMN = readFileSync(join(import.meta.dirname, 'fixtures', 'column.html'), 'utf8');
 

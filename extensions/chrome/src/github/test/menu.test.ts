@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Card } from '@switchboard/core/group';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { issueKey } from '../src/board.js';
-import { menuCard, watchCardMenus } from '../src/menu.js';
-import type { SnoozeMenus } from '../src/snooze.js';
+import { issueKey } from '../board.js';
+import { menuCard, watchCardMenus } from '../menu.js';
+import type { SnoozeMenus } from '../snooze.js';
 
 const FIXTURE = readFileSync(join(import.meta.dirname, 'fixtures', 'card-menu.html'), 'utf8');
 const ISSUE = 'https://github.com/github/roadmap/issues/1090';

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { IframeFrames, holesClip } from '../src/iframeFrames.js';
+import { IframeFrames, holesClip } from '../iframeFrames.js';
 describe('iframe document lifecycle', () => {
   it('assigns the website URL before attaching a sandboxed frame', () => {
     const host = document.createElement('div');

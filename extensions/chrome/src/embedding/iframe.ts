@@ -1,5 +1,5 @@
 import { frameUrl } from './iframeUrl.js';
-import { BROWSER_PORT } from './hub.js';
+import { BROWSER_PORT } from '../hub.js';
 import type { HostAccess, HostRefusal } from './hostStartup.js';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/hubRecord';
 export const IFRAME_HOST_PATH = '/iframeHost.html';

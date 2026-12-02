@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HostFocus } from '../src/hostFocus.js';
+import { HostFocus } from '../hostFocus.js';
 afterEach(() => vi.useRealTimers());
 describe('host focus with child frames', () => {
   it('detects focus lost or regained without outer events and sends only changes', () => {

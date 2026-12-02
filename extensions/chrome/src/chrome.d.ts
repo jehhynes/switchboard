@@ -7,7 +7,7 @@ declare namespace chrome.runtime {
   function getURL(path: string): string;
 
   const onMessageExternal: {
-    addListener(listener: (message: unknown, sender: import('./iframe.js').IframeSender, sendResponse: (response: unknown) => void) => boolean): void;
+    addListener(listener: (message: unknown, sender: import('./embedding/iframe.js').IframeSender, sendResponse: (response: unknown) => void) => boolean): void;
   };
 
   const onMessage: {
@@ -41,7 +41,7 @@ declare namespace chrome.storage {
     remove(key: string): Promise<void>;
   }
 
-  const session: import('./tabs.js').SessionStorage & StorageArea;
+  const session: import('./tab-group/tabs.js').SessionStorage & StorageArea;
   const local: StorageArea;
 }
 
@@ -72,7 +72,7 @@ declare namespace chrome.tabGroups {
 }
 declare namespace chrome.declarativeNetRequest {
   function getSessionRules(): Promise<Array<{ id: number }>>;
-  function updateSessionRules(options: { removeRuleIds: number[]; addRules: import('./iframe.js').IframeRule[] }): Promise<void>;
+  function updateSessionRules(options: { removeRuleIds: number[]; addRules: import('./embedding/iframe.js').IframeRule[] }): Promise<void>;
 }
 declare namespace chrome.alarms {
   function create(name: string, info: { periodInMinutes: number }): Promise<void>;

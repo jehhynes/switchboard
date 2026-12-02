@@ -1,8 +1,8 @@
 import { MARK_GLYPHS, MARK_TITLES } from '@switchboard/core/group';
 import type { Card, Group } from '@switchboard/core/group';
 import { PROJECT, REFRESH_MS, issueKey, itemHref, tableRows } from './board.js';
-import { LOCAL_ROUTES } from './hub.js';
-import type { HubRoutes } from './hub.js';
+import { LOCAL_ROUTES } from '../hub.js';
+import type { HubRoutes } from '../hub.js';
 
 export const PILL = 'switchboard-pill';
 const GROUPS: Record<Group, string> = { blocked: 'Blocked on you', review: 'Ready for review', progress: 'In progress', unstarted: 'Unstarted', done: 'Done' };

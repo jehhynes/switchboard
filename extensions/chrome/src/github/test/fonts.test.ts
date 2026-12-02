@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { MARK_GLYPHS } from '@switchboard/core/group';
 import { EXTRA_RANGE, EXTRA_UNICODE_RANGE, ICON_FONT } from '@switchboard/core/icons';
 
-const css = readFileSync(join(import.meta.dirname, '../src/content.css'), 'utf8');
-const manifest = JSON.parse(readFileSync(join(import.meta.dirname, '../src/manifest.json'), 'utf8')) as { web_accessible_resources: { resources: string[] }[] };
+const css = readFileSync(join(import.meta.dirname, '../content.css'), 'utf8');
+const manifest = JSON.parse(readFileSync(join(import.meta.dirname, '../../manifest.json'), 'utf8')) as { web_accessible_resources: { resources: string[] }[] };
 
 describe("the extension's icon fonts", () => {
   it("load the extra icons as a second face of the pills' family, for the extra range only, after the codicon face", () => {

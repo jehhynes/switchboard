@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildNumber, firefoxCss, firefoxManifest, releaseTag, releasedVersions, signingRefusal } from '../firefox.mjs';
 
 const chromeManifest = JSON.parse(readFileSync(new URL('../../../chrome/src/manifest.json', import.meta.url), 'utf8')) as Record<string, unknown>;
-const chromeCss = readFileSync(new URL('../../../chrome/src/content.css', import.meta.url), 'utf8');
+const chromeCss = readFileSync(new URL('../../../chrome/src/github/content.css', import.meta.url), 'utf8');
 
 describe('firefoxManifest', () => {
   it('runs the background as a script, adds the add-on ID, drops the host permission port and Chrome-only permissions, and keeps every other key of the Chrome manifest', () => {

@@ -1,14 +1,14 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { build } from 'esbuild';
 import { ICON_FONT, ICON_LICENSE, ICONS_DIR } from '@switchboard/core/icons';
 
 // dist/ is the unpacked extension that Chrome loads.
 mkdirSync('dist', { recursive: true });
 
-for (const file of ['manifest.json', 'content.css', 'iframeHost.html']) {
-  copyFileSync(`src/${file}`, `dist/${file}`);
+for (const file of ['manifest.json', 'github/content.css', 'embedding/iframeHost.html']) {
+  copyFileSync(`src/${file}`, `dist/${basename(file)}`);
 }
 
 copyFileSync(createRequire(import.meta.url).resolve('@vscode/codicons/dist/codicon.ttf'), 'dist/codicon.ttf');
@@ -23,7 +23,7 @@ for (const size of [16, 32, 48, 128, 256]) {
 }
 
 await build({
-  entryPoints: { content: 'src/main.ts', layoutStart: 'src/layoutStart.ts', background: 'src/background.ts', iframeHost: 'src/iframeHost.ts' },
+  entryPoints: { content: 'src/github/main.ts', layoutStart: 'src/github/layoutStart.ts', background: 'src/background.ts', iframeHost: 'src/embedding/iframeHost.ts' },
   bundle: true,
   format: 'iife',
   platform: 'browser',

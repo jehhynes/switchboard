@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { downloadedIcon, shortcutIconFile, shortcutRequest } from '../src/shortcut.js';
+import { downloadedIcon, shortcutIconFile, shortcutRequest } from '../shortcut.js';
 
 function downloads(state: 'complete' | 'in_progress' | 'interrupted' | 'missing' = 'complete') {
   let listener: ((change: { id: number }) => void) | null = null;

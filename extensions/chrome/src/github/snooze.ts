@@ -1,6 +1,6 @@
 import { snoozeChoices } from '@switchboard/core/snooze';
-import { LOCAL_ROUTES } from './hub.js';
-import type { HubRoutes } from './hub.js';
+import { LOCAL_ROUTES } from '../hub.js';
+import type { HubRoutes } from '../hub.js';
 
 /** The hub's answer to a snooze or unsnooze: done, or the reason it was not. */
 export type SnoozeAnswer = { done: true } | { error: string };

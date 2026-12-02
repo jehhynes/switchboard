@@ -1,14 +1,14 @@
 import { linkKinds } from '@switchboard/core/linkKinds';
 import { githubIssue, githubPullRequest } from '@switchboard/github/links';
-import { downloadedIcon, shortcutIconFile, shortcutRequest } from './shortcut.js';
+import { downloadedIcon, shortcutIconFile, shortcutRequest } from './embedding/shortcut.js';
 import { REMOTE_FILE, readLocalPage, readRoutes, readSnoozed } from './hub.js';
-import { readCards } from './pills.js';
-import { postSnooze, postUnsnooze, snoozeMessage, unsnoozeMessage } from './snooze.js';
-import { GROUP_TITLE, answerLink, linkOpener, linkRequest, placedKinds } from './tabs.js';
-import type { Tabs } from './tabs.js';
-import { IframeLauncher } from './iframeLaunch.js';
-import { IframeRules, iframeEnabled } from './iframe.js';
-import type { IframeLease } from './iframe.js';
+import { readCards } from './github/pills.js';
+import { postSnooze, postUnsnooze, snoozeMessage, unsnoozeMessage } from './github/snooze.js';
+import { GROUP_TITLE, answerLink, linkOpener, linkRequest, placedKinds } from './tab-group/tabs.js';
+import type { Tabs } from './tab-group/tabs.js';
+import { IframeLauncher } from './embedding/iframeLaunch.js';
+import { IframeRules, iframeEnabled } from './embedding/iframe.js';
+import type { IframeLease } from './embedding/iframe.js';
 
 // The link kinds the tab group tells pages apart by, in the order a URL is tried.
 linkKinds.add('github-pull-request', githubPullRequest);

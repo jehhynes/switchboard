@@ -2,7 +2,7 @@ export const HUB_NAME = 'switchboard';
 export const PROTOCOL = 1;
 /** The fixed loopback port of the hub's browser endpoint, which the Chrome extension reads (PRD R56). */
 export const BROWSER_PORT = 47615;
-/** The browser extension's key-derived ID, checked by extensions/chrome/test/manifest.test.ts. */
+/** The browser extension's key-derived ID, checked by extensions/chrome/src/test/manifest.test.ts. */
 export const BROWSER_EXTENSION_ID = 'hlbibnhgkgnjkbfledhgjblacloneije';
 
 /** Contents of `hub.json`: how a client reaches the running hub. */

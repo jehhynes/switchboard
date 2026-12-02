@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Card } from '@switchboard/core/group';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { REFRESH_MS } from '../src/board.js';
-import { applyPills, cardsByIssue, readCards, watchPills } from '../src/pills.js';
-import { remoteRoutes } from '../src/hub.js';
+import { REFRESH_MS } from '../board.js';
+import { applyPills, cardsByIssue, readCards, watchPills } from '../pills.js';
+import { remoteRoutes } from '../../hub.js';
 
 const COLUMN = readFileSync(join(import.meta.dirname, 'fixtures', 'column.html'), 'utf8');
 const reply = (status: number, body: string) => async () => new Response(body, { status });
@@ -115,7 +115,7 @@ describe('applyPills', () => {
   });
 
   it("keeps pill text, namespaces and marks neutral gray on pale light-theme fills", () => {
-    document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'src', 'content.css'), 'utf8')}</style>`;
+    document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8')}</style>`;
     const ready: Card = { url: 'https://github.com/github/roadmap/issues/1153', playbook: 'dev:review-pr', group: 'review', mark: 'send', snoozed: false, stripe: 'turn' };
     applyPills(document, cardsByIssue([{ ...needs, stripe: 'warning' }, working, ready]));
 
@@ -148,7 +148,7 @@ describe('applyPills', () => {
     document.documentElement.dataset['colorMode'] = mode;
     document.documentElement.dataset['lightTheme'] = day;
     document.documentElement.dataset['darkTheme'] = night;
-    document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'src', 'content.css'), 'utf8')}</style>`;
+    document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8')}</style>`;
     applyPills(document, cardsByIssue([{ ...needs, stripe: 'warning', mark: 'failed' }, working]));
 
     const parts = document.querySelectorAll('.switchboard-pill, .switchboard-namespace, .switchboard-mark');
@@ -161,7 +161,7 @@ describe('applyPills', () => {
   });
 
   it('uses native label sizing and muted fills and borders with readable light-theme text', () => {
-    document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'src', 'content.css'), 'utf8')}</style>`;
+    document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8')}</style>`;
     const rules = [...document.styleSheets[0]!.cssRules] as CSSStyleRule[];
     const luminance = (hex: string) => hex.match(/\w{2}/g)!.map((pair) => {
       const channel = parseInt(pair, 16) / 255;
@@ -255,7 +255,7 @@ describe('applyPills', () => {
   });
 
   it('colours a Failed mark with content.css and spins Running and Triaging', () => {
-    document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'src', 'content.css'), 'utf8')}</style>`;
+    document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8')}</style>`;
     applyPills(document, cardsByIssue([{ ...needs, mark: 'failed' }, { ...working, mark: 'running' }, { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', mark: 'triaging', snoozed: false }]));
 
     const style = (id: string) => getComputedStyle(card(id).querySelector('.switchboard-mark')!);

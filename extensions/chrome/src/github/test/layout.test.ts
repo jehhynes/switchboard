@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LAYOUT_ATTRIBUTES, LAYOUT_BUTTONS, LAYOUT_KEYS, applyLayout, isConversationPage, pageStorage, placeButtons, readLayout, startLayout, watchLayout } from '../src/layout.js';
+import { LAYOUT_ATTRIBUTES, LAYOUT_BUTTONS, LAYOUT_KEYS, applyLayout, isConversationPage, pageStorage, placeButtons, readLayout, startLayout, watchLayout } from '../layout.js';
 
 const fixture = (name: string) => readFileSync(join(import.meta.dirname, 'fixtures', `layout-${name}.html`), 'utf8');
 const ISSUE = fixture('issue');
 const PULL = fixture('pull');
 const COMMITS = fixture('pull-commits');
-const CSS = readFileSync(join(import.meta.dirname, '..', 'src', 'content.css'), 'utf8');
+const CSS = readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8');
 
 const ISSUE_PATH = '/acme/app/issues/101';
 const PULL_PATH = '/acme/app/pull/102';

@@ -3,7 +3,7 @@ import { BROWSER_EXTENSION_ID, BROWSER_PORT } from '@switchboard/core/hubRecord'
 import { knownLinkView, type LinkContext, type LinkView } from '@switchboard/core/linkKinds';
 import type { Store } from '../shell/store.js';
 
-/** Must match the key-derived ID verified by extensions/chrome/test/manifest.test.ts. */
+/** Must match the key-derived ID verified by extensions/chrome/src/test/manifest.test.ts. */
 export const IFRAME_EXTENSION_ID = BROWSER_EXTENSION_ID;
 export const IFRAME_RENEW_MS = 30_000;
 
@@ -111,7 +111,7 @@ export function frameItem(row: PageRow | null): number | null {
   return row === null ? null : (row.workItemId ?? (row.ticketId === null ? null : -row.ticketId));
 }
 
-/** A page layer over the website frame, in viewport pixels, that the extension host cuts out of the frame (extensions/chrome/src/iframeFrames.ts). */
+/** A page layer over the website frame, in viewport pixels, that the extension host cuts out of the frame (extensions/chrome/src/embedding/iframeFrames.ts). */
 export interface FrameHole {
   left: number;
   top: number;

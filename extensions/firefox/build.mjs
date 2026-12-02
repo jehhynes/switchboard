@@ -9,7 +9,7 @@ import { buildNumber, firefoxCss, firefoxManifest } from './src/firefox.mjs';
 const chrome = '../chrome';
 
 /** The folders and names of the Chrome files that are copied rather than bundled. */
-export const copiedSources = { [`${chrome}/src`]: ['manifest.json', 'content.css'], [`${chrome}/assets`]: [16, 32, 48, 128].map((size) => `icon-${size}.png`) };
+export const copiedSources = { [`${chrome}/src`]: ['manifest.json'], [`${chrome}/src/github`]: ['content.css'], [`${chrome}/assets`]: [16, 32, 48, 128].map((size) => `icon-${size}.png`) };
 
 /** web-ext's command line script, which runs with Node itself, so no shell splits its arguments. */
 export const webExt = join(dirname(fileURLToPath(import.meta.resolve('web-ext'))), 'bin/web-ext.js');
@@ -18,7 +18,7 @@ export const webExt = join(dirname(fileURLToPath(import.meta.resolve('web-ext'))
 export function writeCopied() {
   mkdirSync('dist', { recursive: true });
   writeFileSync('dist/manifest.json', `${JSON.stringify(firefoxManifest(JSON.parse(readFileSync(`${chrome}/src/manifest.json`, 'utf8')), buildNumber(Date.now())), null, 2)}\n`);
-  writeFileSync('dist/content.css', firefoxCss(readFileSync(`${chrome}/src/content.css`, 'utf8')));
+  writeFileSync('dist/content.css', firefoxCss(readFileSync(`${chrome}/src/github/content.css`, 'utf8')));
   copyFileSync(createRequire(import.meta.url).resolve('@vscode/codicons/dist/codicon.ttf'), 'dist/codicon.ttf');
   copyFileSync(join(ICONS_DIR, ICON_FONT), `dist/${ICON_FONT}`);
   copyFileSync(join(ICONS_DIR, ICON_LICENSE), 'dist/switchboard-icons-LICENSE.txt');
@@ -30,7 +30,7 @@ export function writeCopied() {
 
 /** @type {import('esbuild').BuildOptions} */
 export const bundle = {
-  entryPoints: { content: `${chrome}/src/main.ts`, layoutStart: `${chrome}/src/layoutStart.ts`, background: `${chrome}/src/background.ts` },
+  entryPoints: { content: `${chrome}/src/github/main.ts`, layoutStart: `${chrome}/src/github/layoutStart.ts`, background: `${chrome}/src/background.ts` },
   bundle: true,
   format: 'iife',
   platform: 'browser',

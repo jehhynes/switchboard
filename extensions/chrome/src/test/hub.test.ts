@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BROWSER_PORT as HUB_BROWSER_PORT } from '@switchboard/core';
 import { describe, expect, it, vi } from 'vitest';
-import { BROWSER_PORT, LOCAL_ROUTES, readLocalPage, readRoutes, readSnoozed, remoteRoutes } from '../src/hub.js';
+import { BROWSER_PORT, LOCAL_ROUTES, readLocalPage, readRoutes, readSnoozed, remoteRoutes } from '../hub.js';
 
 const reply = (status: number, body: string) => async () => new Response(body, { status });
 
@@ -51,7 +51,7 @@ describe('readSnoozed', () => {
   });
 
   it('uses the hub\'s port, which the manifest permits', () => {
-    const manifest = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'src', 'manifest.json'), 'utf8'));
+    const manifest = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'manifest.json'), 'utf8'));
 
     expect(BROWSER_PORT).toBe(HUB_BROWSER_PORT);
     expect(manifest.host_permissions).toEqual(['http://*/*', 'https://*/*']);

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HUB_CHECK_MS, IframeRules, iframePage, iframeRule, iframePageRule, iframeTab, iframeEnabled, iframeWorkerRule, IFRAME_LEASE_MS } from '../src/iframe.js';
-import type { IframeLease, IframeRule, IframeSender } from '../src/iframe.js';
+import { HUB_CHECK_MS, IframeRules, iframePage, iframeRule, iframePageRule, iframeTab, iframeEnabled, iframeWorkerRule, IFRAME_LEASE_MS } from '../iframe.js';
+import type { IframeLease, IframeRule, IframeSender } from '../iframe.js';
 
 const sender: IframeSender = { origin: 'https://pc.tail.ts.net', url: 'https://pc.tail.ts.net/page/', frameId: 1, tab: { id: 7 } };
 function rig(remote: string | null = 'https://pc.tail.ts.net', check?: (origin: string) => Promise<boolean>) {

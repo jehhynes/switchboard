@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { postSnooze, postUnsnooze, snoozeMenus, snoozeMessage, unsnoozeMessage } from '../src/snooze.js';
-import { remoteRoutes } from '../src/hub.js';
-import type { SnoozeAnswer, SnoozeMenus } from '../src/snooze.js';
+import { postSnooze, postUnsnooze, snoozeMenus, snoozeMessage, unsnoozeMessage } from '../snooze.js';
+import { remoteRoutes } from '../../hub.js';
+import type { SnoozeAnswer, SnoozeMenus } from '../snooze.js';
 
 const ISSUE = 'https://github.com/github/roadmap/issues/1090';
 // Monday 5 October 2026, 9:54 local time.

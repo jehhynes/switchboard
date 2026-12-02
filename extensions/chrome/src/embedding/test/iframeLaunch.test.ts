@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { IframeLauncher } from '../src/iframeLaunch.js';
-import type { HostTab } from '../src/iframeLaunch.js';
+import { IframeLauncher } from '../iframeLaunch.js';
+import type { HostTab } from '../iframeLaunch.js';
 const host = 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije/iframeHost.html';
 describe('iframe host launch', () => {
   it('serializes creation, reuses the same origin, and avoids reloading its current work item', async () => {

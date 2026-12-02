@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { REFRESH_MS, applySnoozed, applySnoozedRows, issueKey, itemHref, viewKey, watchBoard } from '../src/board.js';
-import type { BoardWatch } from '../src/board.js';
+import { REFRESH_MS, applySnoozed, applySnoozedRows, issueKey, itemHref, viewKey, watchBoard } from '../board.js';
+import type { BoardWatch } from '../board.js';
 
 const COLUMN = readFileSync(join(import.meta.dirname, 'fixtures', 'column.html'), 'utf8');
 const TABLE = readFileSync(join(import.meta.dirname, 'fixtures', 'table.html'), 'utf8');
@@ -102,7 +102,7 @@ describe('applySnoozed', () => {
   });
 
   it('hides marked cards with content.css until their column is shown', () => {
-    document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'src', 'content.css'), 'utf8')}</style>`;
+    document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8')}</style>`;
     applySnoozed(document, new Set(['github/roadmap#1035']), new Set(['Later']), () => {});
 
     const display = (name: string, id: string) => getComputedStyle(column(name).querySelector(`[data-board-card-id="${id}"]`)!).display;
@@ -272,7 +272,7 @@ describe('applySnoozedRows', () => {
   });
 
   it('hides marked rows with content.css until their group is shown', () => {
-    document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'src', 'content.css'), 'utf8')}</style>`;
+    document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8')}</style>`;
     document.body.innerHTML = TABLE;
 
     const display = (number: number) => getComputedStyle(rowFor(number)).display;
@@ -388,7 +388,7 @@ describe('watchBoard', () => {
 
   it('moves only the add-item bar GitHub positions after the rows, not the one fixed to the bottom of the view', () => {
     const bars = new DOMParser().parseFromString(readFileSync(join(import.meta.dirname, 'fixtures', 'omnibar.html'), 'utf8'), 'text/html');
-    const rule = /\n([^\n]*OmnibarContainer[^\n]*) \{\n  translate: ([^;]+);/.exec(readFileSync(join(import.meta.dirname, '..', 'src', 'content.css'), 'utf8'))!;
+    const rule = /\n([^\n]*OmnibarContainer[^\n]*) \{\n  translate: ([^;]+);/.exec(readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8'))!;
 
     document.body.innerHTML = TABLE;
 

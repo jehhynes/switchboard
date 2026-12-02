@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core';
 import { describe, expect, it } from 'vitest';
 
-const manifest = JSON.parse(readFileSync(new URL('../src/manifest.json', import.meta.url), 'utf8')) as {
+const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8')) as {
   key: string;
   externally_connectable: { matches: string[] };
   content_scripts: Array<{ matches: string[]; js: string[]; css?: string[]; run_at: string; all_frames?: boolean }>;
