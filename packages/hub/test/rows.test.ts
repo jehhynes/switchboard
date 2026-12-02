@@ -42,7 +42,7 @@ describe('shownNumber', () => {
     expect(shownNumber({ source: 'github', sourceKey: '18941' }, keys)).toBe('18941');
     expect(shownNumber({ source: 'github', sourceKey: 'o/r#5' }, keys)).toBe('5');
     expect(shownNumber({ source: 'zoho', sourceKey: '7' }, keys)).toBe('7');
-    expect(shownNumber({ source: 'dpaf', sourceKey: '311' }, undefined)).toBe('311');
+    expect(shownNumber({ source: 'wiki', sourceKey: '311' }, undefined)).toBe('311');
     expect(shownNumber({ source: 'github', sourceKey: 'acme/dash#63' }, keys)).toBeNull();
     expect(shownNumber({ source: 'github', sourceKey: 'acme/other#63' }, keys)).toBeNull();
     expect(shownNumber({ source: 'adhoc', sourceKey: '12', repoRoot: 'D:/git/switchboard/' }, undefined)).toBeNull();

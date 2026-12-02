@@ -50,7 +50,7 @@ const SETTINGS_PAGES = {
   'settings-triage': ['triage'],
   'settings-source': ['sources', 'source:github'],
   'settings-source-zoho': ['sources', 'source:zoho'],
-  'settings-source-plugin': ['sources', 'source:dpaf'],
+  'settings-source-plugin': ['sources', 'source:wiki'],
   'settings-playbook': ['playbooks', 'namespace:dev', 'playbook:dev:build'],
   'settings-schedule': ['schedules', 'schedule:weekly'],
   'settings-new-playbook': ['playbooks', 'new-playbook'],
@@ -192,8 +192,8 @@ if (view === 'links') window.chrome = { runtime: { sendMessage: (id, message, an
 const pr = (n) => ({ label: 'PR #' + n, url: 'https://github.com/o/r/pull/' + n, kind: 'pr', badge: String(n), glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' }, mentioned: false });
 const crowded = { ticket: 'gh 21509', ticketNumber: '21509', url: 'https://github.com/o/r/issues/21509', playbook: 'dev:address-pr-review', comment: { glyph: '\u{ea6b}', title: 'A comment' }, links: [pr(21512), pr(21513), pr(21514), pr(21515), { label: 'Design notes', url: 'https://example.com/notes', kind: 'url', badge: 'Design notes', glyph: '\u{eb15}', color: null, mentioned: false }], returned: 2 };
 // The fourth row's short playbook leaves room for its pills as icons and some of their texts at 300 px.
-// Its key is a DPAF topic's, whose plugin gives its own logo (the header's sources, below).
-const short = { ticket: 'dpaf 7', ticketNumber: '7', sourceKind: 'dpaf', url: 'https://example.com/forum/7', playbook: 'dev:plan', links: [pr(21516), { label: 'gh 21517', url: 'https://github.com/o/r/issues/21517', kind: 'issue', badge: '21517', glyph: '\u{ea84}', color: { dark: '#f0f6fc', light: '#1f2328' }, mentioned: true }, { label: 'Spec', url: 'https://example.com/spec', kind: 'url', badge: 'Spec', glyph: '\u{eb15}', color: null, mentioned: false }], returned: 3 };
+// Its key is a Wiki topic's, whose plugin gives its own logo (the header's sources, below).
+const short = { ticket: 'wiki 7', ticketNumber: '7', sourceKind: 'wiki', url: 'https://example.com/forum/7', playbook: 'dev:plan', links: [pr(21516), { label: 'gh 21517', url: 'https://github.com/o/r/issues/21517', kind: 'issue', badge: '21517', glyph: '\u{ea84}', color: { dark: '#f0f6fc', light: '#1f2328' }, mentioned: true }, { label: 'Spec', url: 'https://example.com/spec', kind: 'url', badge: 'Spec', glyph: '\u{eb15}', color: null, mentioned: false }], returned: 3 };
 // The fifth row's seven pills, outside the narrow views: six short texts, then a long one that does not fit beside them at the phone's width,
 // so it drops out whole.
 const link = (badge) => ({ label: badge, url: 'https://example.com/' + badge, kind: 'url', badge, glyph: '\u{eb15}', color: null, mentioned: false });
@@ -201,7 +201,7 @@ const many = { ticket: 'gh 9', ticketNumber: '9', playbook: 'dev:x', links: ['1'
 // The sixth row's long ad hoc key, of a source with no logo, and a link with a long label; the seventh's key, longer than the line, beside a
 // comment icon and a long playbook. The narrow views leave out the first, fifth and seventh rows, so the list fits a phone's height on its side.
 const adhoc = { ticket: 'switchboard-worktrees 1234', ticketNumber: undefined, sourceKind: 'adhoc', links: [link('A very long design document title')] };
-// The header's sources: GitHub's and Zoho's logos are the page's own; the DPAF plugin gives its own, a made-up mark here.
+// The header's sources: GitHub's and Zoho's logos are the page's own; the Wiki plugin gives its own, a made-up mark here.
 const source = (kind, label, icon) => ({ kind, label, ...(icon ? { icon } : {}), enabled: true, title: label, sources: [{ name: kind, enabled: true }] });
 // The bell's notices (architecture.md § Web page, List header): none on the list, one, or three with the dropdown open.
 const minutesAgo = (minutes) => now - minutes * 60000;
@@ -214,7 +214,7 @@ const providers = ${JSON.stringify(PROVIDERS)};
 const providersAnswer = { defaultProvider: 'claude', providers: [], installed: [], models: {}, modelChoices: {}, error: 'Neither Claude nor Codex is installed.' };
 // The New session form's starting places, none of them on this machine.
 const folderPlaces = { recent: [], repoRoots: [], worktrees: [], computer: [] };
-const header = { notices, sources: [source('github', 'GitHub'), source('zoho', 'Zoho Desk'), source('dpaf', 'DPAF', { viewBox: '0 0 16 16', path: 'M1 3h14v10H1z', color: '#2f6fb0' })], repoRoots: [], schedules: [], providers };
+const header = { notices, sources: [source('github', 'GitHub'), source('zoho', 'Zoho Desk'), source('wiki', 'Wiki', { viewBox: '0 0 16 16', path: 'M1 3h14v10H1z', color: '#2f6fb0' })], repoRoots: [], schedules: [], providers };
 // The other groups, in the list and conversation views only, so each group's count shows (architecture.md § Web page, Groups): Ready for
 // review and Blocked on you with a row each, Unstarted empty, and Snoozed and Done, which start closed, with one each.
 const everyGroup = view === 'list' || view === 'conversation';
@@ -334,7 +334,7 @@ const historyView = { key: 'gh 1', title: longTitle, url: 'https://github.com/o/
 // GitHub's and Zoho's settings as their plugins declare them; the hub's tests check that it sends the same.
 const SOURCE_FIELDS = ${JSON.stringify(SOURCE_FIELDS)};
 const PROVIDER_SETTINGS = ${JSON.stringify(PROVIDER_SETTINGS)};
-const settingsRead = { settings: { path: 'C:/Users/someone/.switchboard/settings.json', version: 'v1', value: { sessions: { codeMode: true }, web: { tailscale: true }, sources: { github: { repo: 'o/r', logins: ['me'], repoRoot: 'D:/git/r' }, zoho: { orgId: '700000001', agentId: '400000002', tokenCommand: 'zoho-token', scopeField: 'Team', scopeValue: 'Dev', poolTeams: ['Support'], repoRoot: 'D:/git/r' }, dpaf: { forum: 'https://example.com/forum', categories: ['Bugs', 'Questions'], repoRoot: 'D:/git/r' } }, schedules: { weekly: { playbook: 'dev:build', repoRoot: 'D:/git/r', every: 'week', day: 'mon', at: '09:00' } }, playbooks: { 'dev:build': { description: 'Build it', template: 'Build.', reports: ['done', 'approval'] }, 'dev:plan': { description: 'Plan it', template: 'Plan.', autoStart: true } } }, error: null }, providers: ['claude', 'codex'], providerSettings: PROVIDER_SETTINGS, providerLabels: { claude: 'Claude', codex: 'Codex' }, templateVariables: [], sourceKinds: ['github', 'zoho', 'dpaf'], sourceLabels: { github: 'GitHub', zoho: 'Zoho Desk', dpaf: 'DPAF' }, sourceFields: { ...SOURCE_FIELDS, dpaf: [{ key: 'forum', label: 'Forum address', type: 'text', help: 'The forum its topics come from.', placeholder: 'https://example.com/forum' }, { key: 'categories', label: 'Categories', type: 'list', help: 'One per line. Only topics in these categories are read.' }, { key: 'includeClosed', label: 'Include closed topics', type: 'boolean', help: 'A closed topic stays yours.', placeholder: 'false' }, { key: 'pageSize', label: 'Page size', type: 'integer', help: 'Topics read per request.', placeholder: '50', advanced: true }] }, inUse: {}, enabled: { github: true, zoho: true, dpaf: true }, configDir: 'C:/Users/someone/.switchboard' };
+const settingsRead = { settings: { path: 'C:/Users/someone/.switchboard/settings.json', version: 'v1', value: { sessions: { codeMode: true }, web: { tailscale: true }, sources: { github: { repo: 'o/r', logins: ['me'], repoRoot: 'D:/git/r' }, zoho: { orgId: '700000001', agentId: '400000002', tokenCommand: 'zoho-token', scopeField: 'Team', scopeValue: 'Dev', poolTeams: ['Support'], repoRoot: 'D:/git/r' }, wiki: { forum: 'https://example.com/forum', categories: ['Bugs', 'Questions'], repoRoot: 'D:/git/r' } }, schedules: { weekly: { playbook: 'dev:build', repoRoot: 'D:/git/r', every: 'week', day: 'mon', at: '09:00' } }, playbooks: { 'dev:build': { description: 'Build it', template: 'Build.', reports: ['done', 'approval'] }, 'dev:plan': { description: 'Plan it', template: 'Plan.', autoStart: true } } }, error: null }, providers: ['claude', 'codex'], providerSettings: PROVIDER_SETTINGS, providerLabels: { claude: 'Claude', codex: 'Codex' }, templateVariables: [], sourceKinds: ['github', 'zoho', 'wiki'], sourceLabels: { github: 'GitHub', zoho: 'Zoho Desk', wiki: 'Wiki' }, sourceFields: { ...SOURCE_FIELDS, wiki: [{ key: 'forum', label: 'Forum address', type: 'text', help: 'The forum its topics come from.', placeholder: 'https://example.com/forum' }, { key: 'categories', label: 'Categories', type: 'list', help: 'One per line. Only topics in these categories are read.' }, { key: 'includeClosed', label: 'Include closed topics', type: 'boolean', help: 'A closed topic stays yours.', placeholder: 'false' }, { key: 'pageSize', label: 'Page size', type: 'integer', help: 'Topics read per request.', placeholder: '50', advanced: true }] }, inUse: {}, enabled: { github: true, zoho: true, wiki: true }, configDir: 'C:/Users/someone/.switchboard' };
 // Pair a device and Devices list more devices than the sheet shows at once, so its list scrolls, and a pairing address longer than a phone's line.
 const pairDevices = [{ id: 'a1', label: 'Windows · Edge', host: null, login: null, createdAt: now, usedAt: now, current: true }, { id: 'b2', label: 'iPhone · Safari', host: 'pc.tailnet.ts.net', login: 'someone@example.com', createdAt: now, usedAt: now, current: false }, ...['Android · Chrome', 'iPad · Safari', 'Mac · Safari', 'Windows · Chrome', 'Linux · Firefox', 'Android · Firefox'].map((label, i) => ({ id: 'c' + i, label, host: 'some-long-computer-name.tail1234ab.ts.net', login: 'someone@example.com', createdAt: now, usedAt: now - i * 86400000, current: false }))];
 const pairing = { url: 'https://some-long-computer-name.tail1234ab.ts.net/page?t=' + 'a'.repeat(64), code: 'ABCD-EFGH', host: 'some-long-computer-name.tail1234ab.ts.net', expiresAt: now + 5 * 60000 };
@@ -1484,7 +1484,7 @@ function failures(view, size, m) {
   }
   if (m.line2 !== null) {
     if (!m.keys.some((key) => key.issue && key.text === 'gh 21517' && key.label === false)) out.push('no issue link on line 2 shows its number after GitHub\'s mark, its label read with it');
-    for (const logo of ['source-logo github', 'source-logo zoho', 'source-logo dpaf custom']) {
+    for (const logo of ['source-logo github', 'source-logo zoho', 'source-logo wiki custom']) {
       if (!m.keys.some((key) => key.logo === logo && key.label === false)) out.push('no key on line 2 shows its number after the logo ' + logo);
     }
   }

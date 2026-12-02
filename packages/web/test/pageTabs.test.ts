@@ -886,9 +886,9 @@ describe('the page in use', () => {
     const root = document.createElement('div');
     const links = Array.from({ length: 18 }, (_, i) => ({ label: `L${i}`, url: `https://x/${i}`, kind: 'url' as const, badge: `L${i}`, glyph: '\u{eb15}', color: null, mentioned: false }));
 
-    const dpaf = { viewBox: '0 0 20 16', path: 'M0 0h20v16H0z', color: '#d33', width: 20 };
+    const wiki = { viewBox: '0 0 20 16', path: 'M0 0h20v16H0z', color: '#d33', width: 20 };
 
-    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { links, ticketNumber: '1' }), listRow(2, { sourceKind: 'forum', ticket: 'forum 4', ticketNumber: '4' }), listRow(3, { sourceKind: 'zoho', ticket: 'zoho 7', ticketNumber: '7' }), listRow(4, { sourceKind: 'dpaf', ticket: 'dpaf 311', ticketNumber: '311' }), listRow(5, { ticket: 'dash 63' })])], null, new Set(), false, null, new Map(), false, null, { dpaf }));
+    root.innerHTML = html(renderList([listGroup('progress', [listRow(1, { links, ticketNumber: '1' }), listRow(2, { sourceKind: 'forum', ticket: 'forum 4', ticketNumber: '4' }), listRow(3, { sourceKind: 'zoho', ticket: 'zoho 7', ticketNumber: '7' }), listRow(4, { sourceKind: 'wiki', ticket: 'wiki 311', ticketNumber: '311' }), listRow(5, { ticket: 'dash 63' })])], null, new Set(), false, null, new Map(), false, null, { wiki }));
 
     expect([...root.querySelectorAll('[data-work-item="1"] .row-links > .pill .codicon')].map((icon) => icon.textContent)).toEqual(Array(18).fill('\u{eb15}'));
     // A key with its source's logo shows its number after it, its label hidden from view but read with it; the pill's tooltip has the whole key.
@@ -897,8 +897,8 @@ describe('the page in use', () => {
 
     expect(shown(1)).toEqual(['source-logo github', 'gh ', 'gh 1', 'gh 1']);
     expect(shown(3)).toEqual(['source-logo zoho', 'zoho ', 'zoho 7', 'zoho 7']);
-    // A plugin's own logo, in its colour, for a source such as DPAF.
-    expect(shown(4)).toEqual(['source-logo dpaf custom', 'dpaf ', 'dpaf 311', 'dpaf 311']);
+    // A plugin's own logo, in its colour, for a source such as Wiki.
+    expect(shown(4)).toEqual(['source-logo wiki custom', 'wiki ', 'wiki 311', 'wiki 311']);
     expect(key(4).querySelector('svg path')!.getAttribute('d')).toBe('M0 0h20v16H0z');
     // A source with no logo shows the plug and its whole key, and a key another repository's prefix starts, which the hub sends no number for, shows whole.
     expect(shown(2)).toEqual(['codicon codicon-plug source-logo', null, 'forum 4', 'forum 4']);
@@ -911,9 +911,9 @@ describe('the page in use', () => {
     const icon = { viewBox: '0 0 16 16', path: 'M0 0h16v16H0z' };
 
     expect(sourceIcons(null)).toEqual({});
-    expect(sourceIcons({ notices: [], sources: [{ kind: 'github', enabled: true, title: '', sources: [] }, { kind: 'dpaf', icon, enabled: false, title: '', sources: [] }], repoRoots: [], schedules: [] })).toEqual({ dpaf: icon });
+    expect(sourceIcons({ notices: [], sources: [{ kind: 'github', enabled: true, title: '', sources: [] }, { kind: 'wiki', icon, enabled: false, title: '', sources: [] }], repoRoots: [], schedules: [] })).toEqual({ wiki: icon });
     // The same header gives the same object, so the list's rows, which take it, are not drawn again; another header is read anew.
-    const header = { notices: [], sources: [{ kind: 'dpaf', icon, enabled: true, title: '', sources: [] }], repoRoots: [], schedules: [] };
+    const header = { notices: [], sources: [{ kind: 'wiki', icon, enabled: true, title: '', sources: [] }], repoRoots: [], schedules: [] };
     expect(sourceIcons(header)).toBe(sourceIcons(header));
     expect(sourceIcons({ ...header, sources: [] })).toEqual({});
   });
