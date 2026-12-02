@@ -201,7 +201,7 @@
     "shell/dark-desktop-landscape-files-changed.png": "6e898fc83db99555c84ad3d3d408ceb3",
     "shell/dark-desktop-landscape-files-diff.png": "5772d1938caef63dccef407c643ee935",
     "shell/dark-desktop-landscape-folders.png": "b1fc7bb906d0c482f07612f660b31a88",
-    "shell/dark-desktop-landscape-held.png": "4ef22c137a6182772977de9592ef1c5a",
+    "shell/dark-desktop-landscape-held.png": "c23797ef75cf73a6dde3be66272a469a",
     "shell/dark-desktop-landscape-history-closed-top.png": "86512de43ad67499fbd2a4188b92f3ef",
     "shell/dark-desktop-landscape-history-closed.png": "86512de43ad67499fbd2a4188b92f3ef",
     "shell/dark-desktop-landscape-history-filters-top.png": "74d40e7bdc51b7f6e5ea519118f9b2b3",
@@ -214,7 +214,7 @@
     "shell/dark-desktop-landscape-history-state.png": "f7217ce55509d060060ddf40778086ad",
     "shell/dark-desktop-landscape-history-top.png": "eaa8318319f333a731a7f93a6db56e96",
     "shell/dark-desktop-landscape-history.png": "eaa8318319f333a731a7f93a6db56e96",
-    "shell/dark-desktop-landscape-holder.png": "edf35fd54167d58777496cc09bcda05a",
+    "shell/dark-desktop-landscape-holder.png": "28dd4950ce91e7720ca34c8f43ad5bb9",
     "shell/dark-desktop-landscape-limited.png": "43f00e261c1aa0298a1590ccd580b663",
     "shell/dark-desktop-landscape-links.png": "4e53525d0ad12f626e655063539a685c",
     "shell/dark-desktop-landscape-log.png": "414be8c45e1da1714afec9a1153266e6",
@@ -222,10 +222,10 @@
     "shell/dark-desktop-landscape-mic-max-changes.png": "31e299bea99f48f40bf93e4799796d88",
     "shell/dark-desktop-landscape-mic-max-history.png": "0b6f34c0b95bf9653713cc65ca0a3044",
     "shell/dark-desktop-landscape-new-session.png": "23254cd24c86960943a47832ef5188f1",
-    "shell/dark-desktop-landscape-notice-toast.png": "b5d82f7a09b813422211135264cfa9bc",
+    "shell/dark-desktop-landscape-notice-toast.png": "7d009741a83e3f2f5b0bcb5a42329df0",
     "shell/dark-desktop-landscape-notices-1.png": "11443a7c1fcdc5fc22b0f6791814093b",
     "shell/dark-desktop-landscape-notices-3.png": "d59cd38ba238a410b9f16b0e30a03a1f",
-    "shell/dark-desktop-landscape-notices-open.png": "8c04f91cddb509289ac6a355479afc16",
+    "shell/dark-desktop-landscape-notices-open.png": "b907d4060cc893ba3dc8ea0dfdab6437",
     "shell/dark-desktop-landscape-opening.png": "4b9da5f9b80d95e4251cf7b4d54d53f8",
     "shell/dark-desktop-landscape-pair.png": "2de0f361984f8cd4b8526ce2d2ce92f2",
     "shell/dark-desktop-landscape-questions-ended-top.png": "98c23564b3db78ae4e6a018fc46cd840",
@@ -285,7 +285,7 @@
     "shell/dark-ipad-landscape-files-changed.png": "f7ed5f886fb8d7d0ea0cc4ac0cdee26a",
     "shell/dark-ipad-landscape-files-diff.png": "d2c8b7368947d6bc54c471474cc01e7b",
     "shell/dark-ipad-landscape-folders.png": "75ed9fdb9fd60216a8cd20013821864c",
-    "shell/dark-ipad-landscape-held.png": "7c0b411929fb0048cac7255d6db3d877",
+    "shell/dark-ipad-landscape-held.png": "1b3536ab79870aa0ba3243bb9b7876a2",
     "shell/dark-ipad-landscape-history-closed-top.png": "c742abcb173265490d741f62a5ef467c",
     "shell/dark-ipad-landscape-history-closed.png": "c742abcb173265490d741f62a5ef467c",
     "shell/dark-ipad-landscape-history-filters-top.png": "f00c7cfc9497e5f6f22c782338f6d0e4",
@@ -298,7 +298,7 @@
     "shell/dark-ipad-landscape-history-state.png": "60895379ec4ae659ffcea71a899af56e",
     "shell/dark-ipad-landscape-history-top.png": "760d40b1450f3bd1401d7f2a29525531",
     "shell/dark-ipad-landscape-history.png": "760d40b1450f3bd1401d7f2a29525531",
-    "shell/dark-ipad-landscape-holder.png": "585cf0a977dfb3905e417e2e91224dee",
+    "shell/dark-ipad-landscape-holder.png": "a4db46d7340ce517c250fe7fb1f3bea0",
     "shell/dark-ipad-landscape-limited.png": "4e0338364877022801df84752204b8ee",
     "shell/dark-ipad-landscape-list-top.png": "8595ad0df8ae0bbf135e2f715ab46214",
     "shell/dark-ipad-landscape-list.png": "8595ad0df8ae0bbf135e2f715ab46214",
@@ -307,18 +307,18 @@
     "shell/dark-ipad-landscape-mic-changes.png": "d204a0ea342ff985abef649bfb5b3eff",
     "shell/dark-ipad-landscape-mic-console.png": "adb84ba05e0f492be44662d63ee8915e",
     "shell/dark-ipad-landscape-mic-history.png": "c56b8346f74601ca29fce81ead8687a1",
-    "shell/dark-ipad-landscape-more-menu-open.png": "4a7f89df47da67cc79099fc278c80594",
-    "shell/dark-ipad-landscape-more-menu.png": "4a7f89df47da67cc79099fc278c80594",
+    "shell/dark-ipad-landscape-more-menu-open.png": "bfa453a02138b83c532f5bce6aaf3b9d",
+    "shell/dark-ipad-landscape-more-menu.png": "bfa453a02138b83c532f5bce6aaf3b9d",
     "shell/dark-ipad-landscape-narrow-260.png": "2bbbfe2baabf41849b2dfedaeca921fc",
     "shell/dark-ipad-landscape-narrow-300.png": "c209ece325c834aca9402af5653768aa",
     "shell/dark-ipad-landscape-narrow-330.png": "ca9e422b539cdd6a2f90508431085045",
     "shell/dark-ipad-landscape-narrow-420.png": "f02121ac279e6fc5727dcca6b9ad720e",
     "shell/dark-ipad-landscape-narrow.png": "18e650d387853fd733443bf557398fda",
     "shell/dark-ipad-landscape-new-session.png": "4d7bae2fed28f9666ca689f10497aec5",
-    "shell/dark-ipad-landscape-notice-toast.png": "e7af6e3471877531b8a3cde1b8a4c31c",
+    "shell/dark-ipad-landscape-notice-toast.png": "4483a4ea5b479af8c05df833463ed74b",
     "shell/dark-ipad-landscape-notices-1.png": "6055d8065c01c5d0ba6594324ba39ab0",
     "shell/dark-ipad-landscape-notices-3.png": "084352aee7b3e93278434f988fd063de",
-    "shell/dark-ipad-landscape-notices-open.png": "fcb9f49159cc71a01afcb082e00f861b",
+    "shell/dark-ipad-landscape-notices-open.png": "26276c4078cfa8110dcf911b73125370",
     "shell/dark-ipad-landscape-opening.png": "1f06daa960e1d4b90cb92e6eae28c0c0",
     "shell/dark-ipad-landscape-pair.png": "aed647aec9474567d642c4715c35295b",
     "shell/dark-ipad-landscape-questions-ended-top.png": "cc0d39d1e4f4f922ef02119ac591b3a9",
@@ -381,7 +381,7 @@
     "shell/dark-iphone-landscape-files-changed.png": "3ca6a52c68aeec46c82869b7affb6474",
     "shell/dark-iphone-landscape-files-diff.png": "c5366270ce6f61d700662d3139bf52d8",
     "shell/dark-iphone-landscape-folders.png": "4890bca63c08382385e82fbc243b26a1",
-    "shell/dark-iphone-landscape-held.png": "bdcdf6a82ce6d2faf10231b94a427816",
+    "shell/dark-iphone-landscape-held.png": "49547c25d9cbfc7214823dd37a2cf92c",
     "shell/dark-iphone-landscape-history-closed-top.png": "8007c00ea6052b874045f33dca39f01c",
     "shell/dark-iphone-landscape-history-closed.png": "8007c00ea6052b874045f33dca39f01c",
     "shell/dark-iphone-landscape-history-filters-top.png": "4ba0a85762e2ca9f05eb46dd319a6921",
@@ -394,7 +394,7 @@
     "shell/dark-iphone-landscape-history-state.png": "84810b145a1ca71325fe3a0e4c6bc1f2",
     "shell/dark-iphone-landscape-history-top.png": "dbb3838891548d80a698526de704aa33",
     "shell/dark-iphone-landscape-history.png": "dbb3838891548d80a698526de704aa33",
-    "shell/dark-iphone-landscape-holder.png": "e1199c46974771184096a6672f7f45ec",
+    "shell/dark-iphone-landscape-holder.png": "f50684d1eebbf5ab3b59073cefaf8aef",
     "shell/dark-iphone-landscape-limited.png": "47b520715a6dab1848857eda1c888198",
     "shell/dark-iphone-landscape-list-top.png": "db87b55fa018aed38523544912b2eeed",
     "shell/dark-iphone-landscape-list.png": "db87b55fa018aed38523544912b2eeed",
@@ -403,7 +403,7 @@
     "shell/dark-iphone-landscape-mic-changes.png": "3103ed08f7611c053ab9fb21f06b70de",
     "shell/dark-iphone-landscape-mic-console.png": "987869efc4275fd678a22141ec0bef2b",
     "shell/dark-iphone-landscape-mic-history.png": "0c9d01d193f4db5943e038bfecbe9ede",
-    "shell/dark-iphone-landscape-more-menu-open.png": "52473c40f3b0f480f52d4568331219a4",
+    "shell/dark-iphone-landscape-more-menu-open.png": "479d865d81a18e354e8341487e7908e2",
     "shell/dark-iphone-landscape-more-menu.png": "f069049cad0baacf003cdcff68adf7cc",
     "shell/dark-iphone-landscape-narrow-260.png": "e29916f21a84eece3d5e0ba9b2dd6acc",
     "shell/dark-iphone-landscape-narrow-300.png": "d56defc9a6e6fe5386f8e9e9ea64bc04",
@@ -411,10 +411,10 @@
     "shell/dark-iphone-landscape-narrow-420.png": "d955d1fcf64c531a82f039076a016ebf",
     "shell/dark-iphone-landscape-narrow.png": "99a4eeb1f828d2b2b6baf67b4c112a3a",
     "shell/dark-iphone-landscape-new-session.png": "694effb5c3d6b971625eeb408434442e",
-    "shell/dark-iphone-landscape-notice-toast.png": "0f64fd4b76cfd102906cad9b0e28982b",
+    "shell/dark-iphone-landscape-notice-toast.png": "fd25aa2c4451e46fd3005dd1fc0af3d8",
     "shell/dark-iphone-landscape-notices-1.png": "2738dc6f0ef22e40636a9cc5b95d2cbc",
     "shell/dark-iphone-landscape-notices-3.png": "9eef8d29bb74d4f023c8e7633308a1ee",
-    "shell/dark-iphone-landscape-notices-open.png": "fd939964f4d1f4971c18fe9c98afb7f7",
+    "shell/dark-iphone-landscape-notices-open.png": "bfd91cc3c2cd92645b43f7b0a2f1be8f",
     "shell/dark-iphone-landscape-opening.png": "ad6e935b6efa00cc5b92795e5880ea62",
     "shell/dark-iphone-landscape-pair.png": "a125f342d2b78c408ffbc026cddf9a2e",
     "shell/dark-iphone-landscape-questions-ended-top.png": "2895c522a16829186ce72751284a8fab",
@@ -479,7 +479,7 @@
     "shell/dark-iphone-portrait-files-changed.png": "b7295ef748413ae59fbe869ed1fe4f1d",
     "shell/dark-iphone-portrait-files-diff.png": "e99242e22be8e96daf00c2df4ecab67b",
     "shell/dark-iphone-portrait-folders.png": "69858a14ed577b1ad74173e69f1d6e38",
-    "shell/dark-iphone-portrait-held.png": "1e68f793caa2a0188236aba280d9b6b5",
+    "shell/dark-iphone-portrait-held.png": "b293fbbbde689834d0b25aef2baded63",
     "shell/dark-iphone-portrait-history-closed-top.png": "36b17686b0cf66d329f494acbb0439c9",
     "shell/dark-iphone-portrait-history-closed.png": "36b17686b0cf66d329f494acbb0439c9",
     "shell/dark-iphone-portrait-history-filters-top.png": "1cf8409959685fc81f0b3f59744f2f35",
@@ -492,7 +492,7 @@
     "shell/dark-iphone-portrait-history-state.png": "427dd35f23f30ad0377acc85122e4543",
     "shell/dark-iphone-portrait-history-top.png": "4a0f8a3fced53d4e7733aa1aceaa5321",
     "shell/dark-iphone-portrait-history.png": "4a0f8a3fced53d4e7733aa1aceaa5321",
-    "shell/dark-iphone-portrait-holder.png": "2811508e926ca3d92e451f00456bebf3",
+    "shell/dark-iphone-portrait-holder.png": "a8550f2c1e4aa5b7f3d06faf356d6b6c",
     "shell/dark-iphone-portrait-limited.png": "c30c6492613bc4ee89f5cfb843f721c8",
     "shell/dark-iphone-portrait-list-top.png": "a35cbb8b8e9912a10ea9e9a02e99e045",
     "shell/dark-iphone-portrait-list.png": "a35cbb8b8e9912a10ea9e9a02e99e045",
@@ -501,17 +501,17 @@
     "shell/dark-iphone-portrait-mic-changes.png": "8b2d05fff7c75da24c55ac9f60ef9fd6",
     "shell/dark-iphone-portrait-mic-console.png": "58a52b9b58449739e78584c5f2367a1e",
     "shell/dark-iphone-portrait-mic-history.png": "0e690a9434f0380c1a22ba756d552d99",
-    "shell/dark-iphone-portrait-more-menu-open.png": "bd72d50ff0454fa827954cc3f1e6389b",
-    "shell/dark-iphone-portrait-more-menu.png": "bd72d50ff0454fa827954cc3f1e6389b",
+    "shell/dark-iphone-portrait-more-menu-open.png": "9e70298ff04aaf329bbe6374db51812b",
+    "shell/dark-iphone-portrait-more-menu.png": "9e70298ff04aaf329bbe6374db51812b",
     "shell/dark-iphone-portrait-narrow-260.png": "77e4a11138f6e9f7fb95bdada31da7ec",
     "shell/dark-iphone-portrait-narrow-300.png": "f1150781089eec8f1be899a72c623394",
     "shell/dark-iphone-portrait-narrow-330.png": "3f97dbcab73c8c65f899db416fc5239b",
     "shell/dark-iphone-portrait-narrow.png": "48e587b88bcab112fe235200ca77a1a5",
     "shell/dark-iphone-portrait-new-session.png": "696e597c800eded0a13be3053d1acb6b",
-    "shell/dark-iphone-portrait-notice-toast.png": "b271a5194090aa3ffe752624e3ff9ce3",
+    "shell/dark-iphone-portrait-notice-toast.png": "abbe963eff3f29aa3b470caff2dbd627",
     "shell/dark-iphone-portrait-notices-1.png": "eda7aefed124bf7e2ec04032828a4629",
     "shell/dark-iphone-portrait-notices-3.png": "cdf252870c96246b72c9144aad8a1713",
-    "shell/dark-iphone-portrait-notices-open.png": "afe7182abc343c3dbf004e1837ee3a66",
+    "shell/dark-iphone-portrait-notices-open.png": "68f93faadf305d05a4df9747e10d493d",
     "shell/dark-iphone-portrait-opening.png": "d92a58589b530171ff8fe6ce3521720d",
     "shell/dark-iphone-portrait-pair.png": "123acaf2dc93accef7d0b43158419fdb",
     "shell/dark-iphone-portrait-questions-ended-top.png": "0e1e974eb2fa5c50ddc4885317499daa",
@@ -574,7 +574,7 @@
     "shell/light-desktop-landscape-files-changed.png": "cb77f3589cf44c566226c3068345d81f",
     "shell/light-desktop-landscape-files-diff.png": "b5b8457d5c087893fd8f634c137f1e4c",
     "shell/light-desktop-landscape-folders.png": "9c28adc069321f8d4c72bb3ce2e4a10b",
-    "shell/light-desktop-landscape-held.png": "53f2a1cb29913c361a8e1174ade8665b",
+    "shell/light-desktop-landscape-held.png": "f7a342fb3eb5bc5219df7ef571035f66",
     "shell/light-desktop-landscape-history-closed-top.png": "620a7fd4b29d33d2799806733b886515",
     "shell/light-desktop-landscape-history-closed.png": "620a7fd4b29d33d2799806733b886515",
     "shell/light-desktop-landscape-history-filters-top.png": "b29501f8416d7f5fa66a07ede139597b",
@@ -587,7 +587,7 @@
     "shell/light-desktop-landscape-history-state.png": "789ac5999191e15952b49cb00bf5d117",
     "shell/light-desktop-landscape-history-top.png": "184d7c5d9a0c49be35f0fbbae51ceda1",
     "shell/light-desktop-landscape-history.png": "184d7c5d9a0c49be35f0fbbae51ceda1",
-    "shell/light-desktop-landscape-holder.png": "cfe48e712926594b2a059a5c94f7f397",
+    "shell/light-desktop-landscape-holder.png": "10feb827c36b6b83d04f1488d4277595",
     "shell/light-desktop-landscape-limited.png": "421992c65181b74e6704eee0a7736582",
     "shell/light-desktop-landscape-links.png": "b7602402810b0682ec08de640b1bfdf7",
     "shell/light-desktop-landscape-log.png": "bea99898a5f2a0ee7542f87ccae734d1",
@@ -595,10 +595,10 @@
     "shell/light-desktop-landscape-mic-max-changes.png": "a08d3f2a9346c94fc529604d87c13a16",
     "shell/light-desktop-landscape-mic-max-history.png": "0aee3454cc74ddeebaf046bdd8f12856",
     "shell/light-desktop-landscape-new-session.png": "372693794b166f5dd3c0b5d807b65195",
-    "shell/light-desktop-landscape-notice-toast.png": "de1a0064526e258e388096d0a20c5105",
+    "shell/light-desktop-landscape-notice-toast.png": "2dffeaeb06c05d6666882de6d67489af",
     "shell/light-desktop-landscape-notices-1.png": "9a9d7055c9c595b187334c7e9a99f245",
     "shell/light-desktop-landscape-notices-3.png": "907caefd4052512a4de934d1f3295dd2",
-    "shell/light-desktop-landscape-notices-open.png": "ff8f303417d864080a8dc7e1ab3d67f4",
+    "shell/light-desktop-landscape-notices-open.png": "907a50ca2ccf411364e11f71b0482d23",
     "shell/light-desktop-landscape-opening.png": "e32bb42fe1520ba22794c231f8c17bff",
     "shell/light-desktop-landscape-pair.png": "3949a3059052f4aa6ceb66cca6f11914",
     "shell/light-desktop-landscape-questions-ended-top.png": "4d417d38cb0de3e3ac791cc7b1a91344",
@@ -658,7 +658,7 @@
     "shell/light-ipad-landscape-files-changed.png": "49040e30c296934627af8b6e758c157c",
     "shell/light-ipad-landscape-files-diff.png": "533872b978fac3276d66af8761caf2aa",
     "shell/light-ipad-landscape-folders.png": "d87876388c3230de4fead923eda87f54",
-    "shell/light-ipad-landscape-held.png": "67f8a5c6c687325f8c07ac664392de21",
+    "shell/light-ipad-landscape-held.png": "2e4b0e67a409c6f6f12c09f8fd9b9cd3",
     "shell/light-ipad-landscape-history-closed-top.png": "17be9bb721d18b1907f2846c29e898f2",
     "shell/light-ipad-landscape-history-closed.png": "17be9bb721d18b1907f2846c29e898f2",
     "shell/light-ipad-landscape-history-filters-top.png": "07be972d551f80fc66af885ae00318df",
@@ -671,7 +671,7 @@
     "shell/light-ipad-landscape-history-state.png": "df262120411e6fc0ebcec4d6f7d0164c",
     "shell/light-ipad-landscape-history-top.png": "ad9e10915ad7998d5c00c642094dcd59",
     "shell/light-ipad-landscape-history.png": "ad9e10915ad7998d5c00c642094dcd59",
-    "shell/light-ipad-landscape-holder.png": "feca94744854c3c6ef336942fc5b368b",
+    "shell/light-ipad-landscape-holder.png": "8f3a9e4501e103e06f08addae46297ab",
     "shell/light-ipad-landscape-limited.png": "e6538f9090c720d85665f969b2f0bbce",
     "shell/light-ipad-landscape-list-top.png": "cf7f085adff1199c76ee51f1ae955820",
     "shell/light-ipad-landscape-list.png": "cf7f085adff1199c76ee51f1ae955820",
@@ -680,18 +680,18 @@
     "shell/light-ipad-landscape-mic-changes.png": "5a329a7685dcb884a5f40f951df887eb",
     "shell/light-ipad-landscape-mic-console.png": "9aa4f47f8dd3dd52e9c909e1422b8c1c",
     "shell/light-ipad-landscape-mic-history.png": "b7111b1a4bb010af200f53e0bdb5e034",
-    "shell/light-ipad-landscape-more-menu-open.png": "ed5dd1809c80de8b4aa22e1a31697f01",
-    "shell/light-ipad-landscape-more-menu.png": "ed5dd1809c80de8b4aa22e1a31697f01",
+    "shell/light-ipad-landscape-more-menu-open.png": "c3757e21eec37193765ae89735cf73d0",
+    "shell/light-ipad-landscape-more-menu.png": "c3757e21eec37193765ae89735cf73d0",
     "shell/light-ipad-landscape-narrow-260.png": "2de553c10e8ee60c75d06bc18ddb3cd5",
     "shell/light-ipad-landscape-narrow-300.png": "b5e67e709bc65e9c19df4993057d490a",
     "shell/light-ipad-landscape-narrow-330.png": "44be3de4fe5f9021d4fc400a2a365d29",
     "shell/light-ipad-landscape-narrow-420.png": "a60e5579992f28faa2cbb8738e5e17cf",
     "shell/light-ipad-landscape-narrow.png": "ebcb2e812a826c07f06d089a17a53c5d",
     "shell/light-ipad-landscape-new-session.png": "3b9095db07aa6b49a084240843da7973",
-    "shell/light-ipad-landscape-notice-toast.png": "1ccf6640a6d1ccdf6f9a4b15fd91e6f3",
+    "shell/light-ipad-landscape-notice-toast.png": "47d98f8f5bc43b06e7f45c407dcece04",
     "shell/light-ipad-landscape-notices-1.png": "cdb1de621bb65a5f5a20762c1674c89e",
     "shell/light-ipad-landscape-notices-3.png": "07a48335a0d345dbaaa90fa4d7afcf2d",
-    "shell/light-ipad-landscape-notices-open.png": "4170c15405b207ed74499e12537c4463",
+    "shell/light-ipad-landscape-notices-open.png": "a1bcb624080dda8955c435c0b2a14ccd",
     "shell/light-ipad-landscape-opening.png": "cabba6bd9bf87838b14d9675a62d77d6",
     "shell/light-ipad-landscape-pair.png": "254f6cc0c2aac8356f3675f1ea64eb16",
     "shell/light-ipad-landscape-questions-ended-top.png": "fc4dd237ae74651b23f15464a168e483",
@@ -754,7 +754,7 @@
     "shell/light-iphone-landscape-files-changed.png": "f895022b2f8a92ddb1c845e0920ddd53",
     "shell/light-iphone-landscape-files-diff.png": "89119929785a74ac4375dd9528b34c2c",
     "shell/light-iphone-landscape-folders.png": "d430c180f44ceacd1a91bf839b9ee680",
-    "shell/light-iphone-landscape-held.png": "d1905a4de469ba64624b1b97c705a1b4",
+    "shell/light-iphone-landscape-held.png": "b2aa179a5cf118aa9308715dff9b236a",
     "shell/light-iphone-landscape-history-closed-top.png": "99d90573ce9dd9118236f08d64297ada",
     "shell/light-iphone-landscape-history-closed.png": "99d90573ce9dd9118236f08d64297ada",
     "shell/light-iphone-landscape-history-filters-top.png": "43cb3e279251efd056445b419b21f190",
@@ -767,7 +767,7 @@
     "shell/light-iphone-landscape-history-state.png": "e0393073d8a172e6fa0728d810674f8d",
     "shell/light-iphone-landscape-history-top.png": "772691a6af66a4ef4801e809a2e3215d",
     "shell/light-iphone-landscape-history.png": "772691a6af66a4ef4801e809a2e3215d",
-    "shell/light-iphone-landscape-holder.png": "9e9a8d5944e6bd2c12aeb95a6f230b0d",
+    "shell/light-iphone-landscape-holder.png": "ae1648563ae4e21ea167bba0cd25ee5a",
     "shell/light-iphone-landscape-limited.png": "e9d68f547163f7d4ca0cc2d394018c59",
     "shell/light-iphone-landscape-list-top.png": "69e0c6b269d28908144a58f02ef9f961",
     "shell/light-iphone-landscape-list.png": "69e0c6b269d28908144a58f02ef9f961",
@@ -776,7 +776,7 @@
     "shell/light-iphone-landscape-mic-changes.png": "c59e2c6e55877e875d8d46e3c49371d6",
     "shell/light-iphone-landscape-mic-console.png": "2eddfa4463403b3ebb7c1ead7f21281d",
     "shell/light-iphone-landscape-mic-history.png": "048494beffccc93a328c3a40603e26fd",
-    "shell/light-iphone-landscape-more-menu-open.png": "b64c0ed709c9f900edab6903c01011ac",
+    "shell/light-iphone-landscape-more-menu-open.png": "9b239b9ec0bad9c217f4706bb14ae322",
     "shell/light-iphone-landscape-more-menu.png": "faef3188e133ded85c7d7c5a7969e685",
     "shell/light-iphone-landscape-narrow-260.png": "2e51f0eec6d4208135e0aff095da5420",
     "shell/light-iphone-landscape-narrow-300.png": "39823e21dcf108b2852f04a1f094ffcb",
@@ -784,10 +784,10 @@
     "shell/light-iphone-landscape-narrow-420.png": "3f6f0ac1715b333eb9a71932be93f9e3",
     "shell/light-iphone-landscape-narrow.png": "9f0bf642cbd29093e7186c6ea113fe98",
     "shell/light-iphone-landscape-new-session.png": "8d763381d412c176f953b807f397fad1",
-    "shell/light-iphone-landscape-notice-toast.png": "a5e0ca5d094ecf745a260ef4b326b965",
+    "shell/light-iphone-landscape-notice-toast.png": "43690e1f8634c6c0c4dfdd82a314ab70",
     "shell/light-iphone-landscape-notices-1.png": "0b819b3cd4ed3ee7660f4b2b256e075b",
     "shell/light-iphone-landscape-notices-3.png": "6d3beebc1af81f02362d42027720b85d",
-    "shell/light-iphone-landscape-notices-open.png": "678003e5ca838324535781fb4e7aaaab",
+    "shell/light-iphone-landscape-notices-open.png": "65dc7ac4717e12e1adacc3c6673e0a8e",
     "shell/light-iphone-landscape-opening.png": "e55739635bd447fdd41d5d8acd4e6654",
     "shell/light-iphone-landscape-pair.png": "b9ac45ee6a30a5ecb8dde83b5cab33bf",
     "shell/light-iphone-landscape-questions-ended-top.png": "f6292362b19d5a513950acc22b3d7dc9",
@@ -852,7 +852,7 @@
     "shell/light-iphone-portrait-files-changed.png": "c73fca515633834d38988cd2162c8463",
     "shell/light-iphone-portrait-files-diff.png": "b0ed464befcda8414d0edc064e468a6c",
     "shell/light-iphone-portrait-folders.png": "7af401620378a3de0dd19b50330b17de",
-    "shell/light-iphone-portrait-held.png": "b0d5d26c6b4c418129e8c91e83cc0038",
+    "shell/light-iphone-portrait-held.png": "9f693c4257eccfba81fb1ab29ff79b7b",
     "shell/light-iphone-portrait-history-closed-top.png": "ccd74059aed4fd74478e1f2f12d2fd59",
     "shell/light-iphone-portrait-history-closed.png": "ccd74059aed4fd74478e1f2f12d2fd59",
     "shell/light-iphone-portrait-history-filters-top.png": "46569f71a61e73e031aa2887ae906de6",
@@ -865,7 +865,7 @@
     "shell/light-iphone-portrait-history-state.png": "5eacfc9bf6c00d3fbe85111fb66f9cee",
     "shell/light-iphone-portrait-history-top.png": "cebca526ef2d7bfdd26710a2296f91b6",
     "shell/light-iphone-portrait-history.png": "cebca526ef2d7bfdd26710a2296f91b6",
-    "shell/light-iphone-portrait-holder.png": "2b1f6707113f00e536bf085c1b183f11",
+    "shell/light-iphone-portrait-holder.png": "2506e74635649c693fa17a578fdef987",
     "shell/light-iphone-portrait-limited.png": "217b8fe843885644c05974f01a0c9e72",
     "shell/light-iphone-portrait-list-top.png": "b97f6880d95cd2f0d91791499195cdd3",
     "shell/light-iphone-portrait-list.png": "b97f6880d95cd2f0d91791499195cdd3",
@@ -874,17 +874,17 @@
     "shell/light-iphone-portrait-mic-changes.png": "129750b824a055efb895c63350178d0f",
     "shell/light-iphone-portrait-mic-console.png": "5804a5e143de5f201f2bf9cefbf32413",
     "shell/light-iphone-portrait-mic-history.png": "9658a17a63ae0a4c9a694eb40bad679a",
-    "shell/light-iphone-portrait-more-menu-open.png": "257abdb3b6dc441ab9a8a4c19a353fc5",
-    "shell/light-iphone-portrait-more-menu.png": "257abdb3b6dc441ab9a8a4c19a353fc5",
+    "shell/light-iphone-portrait-more-menu-open.png": "1af96f8012bec35605594e5a7eda81f2",
+    "shell/light-iphone-portrait-more-menu.png": "1af96f8012bec35605594e5a7eda81f2",
     "shell/light-iphone-portrait-narrow-260.png": "b1c7d79ac61bd3e99df8190ae591de7b",
     "shell/light-iphone-portrait-narrow-300.png": "9c4e9dd4a416139d8805431a9ac51026",
     "shell/light-iphone-portrait-narrow-330.png": "d0caa3d4f83a5377e7fbcad6d1107860",
     "shell/light-iphone-portrait-narrow.png": "764036f05f93d001afc5462fc35bf289",
     "shell/light-iphone-portrait-new-session.png": "e3cc95af286338fc8f50fd883fe92260",
-    "shell/light-iphone-portrait-notice-toast.png": "9368b1cfd845fd04e3a7f9ea0892a032",
+    "shell/light-iphone-portrait-notice-toast.png": "9eeee8bf030290ae3a227a64fd76707d",
     "shell/light-iphone-portrait-notices-1.png": "f6d54c518cdb5ce8113962b2264b9e9c",
     "shell/light-iphone-portrait-notices-3.png": "775e2c8a962bc06aa248dec7f0a82bbf",
-    "shell/light-iphone-portrait-notices-open.png": "781cd8b26c169e2e097ae56769af1219",
+    "shell/light-iphone-portrait-notices-open.png": "62589dd62263c598308a2adc26f7521c",
     "shell/light-iphone-portrait-opening.png": "d5d05589cc5eba8c22914faa317c6d34",
     "shell/light-iphone-portrait-pair.png": "27e875d72a803b78405818ce58b9d1c4",
     "shell/light-iphone-portrait-questions-ended-top.png": "be260b75306f688ed1ab757171e5bb34",
@@ -4308,6 +4308,258 @@
       "shot": "shell/light-iphone-portrait-history-state.png",
       "reason": "O6c: the History tab's 'Earlier reports · N' button reads 'Earlier states · N' (40 History shots, each differing only in that button's box) and the States dialog's title and labels read States (48 history-state shots). Mechanical check: the 88 are exactly the History and States shots that show the button or dialog; the 50 phone History shots, where the button is off screen, are byte-identical. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More tab's dot) is the S13 flake and not accepted.",
       "commit": "664f646a",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-held.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-holder.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-notice-toast.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-desktop-landscape-notices-open.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-held.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-holder.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-more-menu-open.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-more-menu.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-notice-toast.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-ipad-landscape-notices-open.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-held.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-holder.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-more-menu-open.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-notice-toast.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-landscape-notices-open.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-held.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-holder.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-more-menu-open.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-more-menu.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-notice-toast.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/dark-iphone-portrait-notices-open.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-held.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-holder.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-notice-toast.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-desktop-landscape-notices-open.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-held.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-holder.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-more-menu-open.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-more-menu.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-notice-toast.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-notices-open.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-held.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-holder.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-more-menu-open.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-notice-toast.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-landscape-notices-open.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-held.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-holder.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-more-menu-open.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-more-menu.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-notice-toast.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-iphone-portrait-notices-open.png",
+      "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
+      "commit": "8b62580c",
       "date": "2026-12-02"
     }
   ]
