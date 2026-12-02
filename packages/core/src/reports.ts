@@ -2,9 +2,11 @@
 // the playbook editor's report options and History's line derive (target-architecture.md § 5.4). Browser-safe: the web page reads the options.
 import { firstLine } from './adhoc.js';
 import type { ConversationState } from './conversation.js';
-import type { Outcome } from './domain.js';
+import { statusWrite } from './domain.js';
+import type { NewWorkItem, Outcome } from './domain.js';
+import { awaitsRecheck } from './group.js';
 import type { HistoryLine } from './historyLine.js';
-import type { Link, Paste, Session, SessionQuestionReport, WorkItem, Worktree } from './model.js';
+import type { Approval, Link, Paste, Session, SessionQuestionReport, WorkItem, Worktree } from './model.js';
 import type { Playbook } from './playbook.js';
 import { registry } from './registry.js';
 import { samePath } from './repo.js';
@@ -86,7 +88,7 @@ export interface ReportReads {
   /** The ticket of the session's work item. */
   ticketId: number;
   /** The session's work item while the session is its latest and it is not done, else null (PRD R45). */
-  latest: Pick<WorkItem, 'id' | 'playbook'> | null;
+  latest: Pick<WorkItem, 'id' | 'playbook' | 'status' | 'readyAt'> | null;
   /** The repo roots a follow-up can run in (PRD R68): the root of the session's ticket, or '' when it has none, and every configured one. */
   repoRoots: { own: string; all: readonly string[] };
   /** The prompts of the open follow-ups the session's work item reported (PRD R68). */
@@ -98,7 +100,9 @@ export interface ReportReads {
 }
 
 /** What a report transition reads: its session and the records it declares. */
-export type ReportRecords<R extends keyof ReportReads = keyof ReportReads> = { session: Pick<Session, 'id' | 'workItemId' | 'kind' | 'state' | 'released' | 'releasing'> } & Pick<ReportReads, R>;
+export type ReportRecords<R extends keyof ReportReads = keyof ReportReads> = {
+  session: Pick<Session, 'id' | 'workItemId' | 'kind' | 'state' | 'released' | 'releasing' | 'outcome' | 'outcomeDetail'>;
+} & Pick<ReportReads, R>;
 
 /** What a report transition writes. */
 export interface ReportChanges {
@@ -112,6 +116,12 @@ export interface ReportChanges {
   playbook?: { workItemId: number; playbook: string };
   /** An unstarted ad-hoc work item that follows up `parentId` (PRD R68). */
   followUp?: { parentId: number; prompt: string; title: string; repoRoot: string };
+  /** The session whose done report, awaiting its recheck, the report replaces, so the recheck settles nothing (PRD R10). */
+  doneCheckDropped?: string;
+  /** The work item's approval, which replaces an earlier one (PRD R23). */
+  approval?: Approval;
+  /** The work item's writes, such as a new status with the times that change with it. */
+  workItem?: { id: number; patch: Partial<NewWorkItem> };
 }
 
 /** The hub's reads a report's check uses before its transition. */
@@ -144,7 +154,7 @@ export interface ReportTool<I = Record<string, unknown>, R extends keyof ReportR
   check?(input: I, sessionId: string, read: ReportReaders): Promise<{ refused: string } | { input: I }>;
   /** The records its transition reads, which the hub loads and no others. */
   reads?: readonly R[];
-  /** The transition; a report without one is applied by the flow. */
+  /** The transition; the done report has none yet, and is applied by the flow. */
   apply?(records: ReportRecords<R>, input: I, now: number): Outcome<ReportChanges>;
   /** After the report is applied, the hub starts the second reads of done reports that wait for one (PRD R10). */
   rechecks?: true;
@@ -312,7 +322,7 @@ const done = tool<{ assigned?: boolean }>({
       : { icon: 'pass-filled', text: 'Reported done', tone: 'success', says: ['outcome'] },
 });
 
-const approval = tool({
+const approval = tool<{ prompt: string; summary: string | null; report: string | null }, 'latest'>({
   args: [
     { key: 'prompt', flag: 'prompt', meta: 'prompt', type: 'prompt' },
     { key: 'summary', flag: 'summary', meta: 'text', type: 'string', optional: true, bare: true },
@@ -325,11 +335,28 @@ const approval = tool({
   - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.
   - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.`,
   option: { order: 2, label: 'Approval', help: 'The session can leave a prompt for you to approve, such as one that posts its draft.' },
+  reads: ['latest'],
+  // The work is ready; Approve starts a new task session with the prompt that publishes it (PRD R23, R31). An approval after a done report the
+  // hub has not confirmed replaces it; a superseded or setup session changes nothing.
+  apply: ({ session, latest }, input, now) => {
+    if (latest === null || session.kind !== 'task') {
+      return { changes: {} };
+    }
+
+    return {
+      changes: {
+        ...(awaitsRecheck(latest, session) ? { doneCheckDropped: session.id } : {}),
+        approval: { workItemId: latest.id, prompt: input.prompt, summary: input.summary, draft: input.report, held: false },
+        workItem: { id: latest.id, patch: statusWrite(latest, { status: 'awaiting-approval', error: null }, now) },
+      },
+    };
+  },
   history: (detail) => ({
     icon: 'verified',
     text: `Asked for approval${detail['summary'] ? `: ${oneLine(str(detail['summary']))}` : ''}`,
     links: detail['report'] ? [{ label: 'Draft', target: str(detail['report']) }] : [],
     tone: 'accent',
+    // The work item fields an approval report logged before approvals were records.
     says: ['approvalSummary', 'approvalPrompt', 'approvalReport'],
   }),
 });

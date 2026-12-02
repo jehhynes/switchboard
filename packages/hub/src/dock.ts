@@ -452,7 +452,7 @@ function itemRow(item: WorkItemView, now: number, namespaces: Record<string, str
   const kind = markOf(item);
   const controls = order === null ? controlsOf(item) : [...controlsOf(item), ...moveControls(item, order)];
   const turn = item.ticket.snoozed ? null : turnOf(item);
-  const report = item.status === 'awaiting-approval' ? item.approvalReport : null;
+  const report = item.status === 'awaiting-approval' ? (item.approval?.draft ?? null) : null;
   const main = mainControl(item);
 
   return {
@@ -596,7 +596,7 @@ function oneLine(text: string): string {
  * session ended is dimmed, and its tooltip names it the last state (architecture.md § States).
  */
 function progress(item: WorkItemView, now: number): DockText[] {
-  const summary = item.status === 'awaiting-approval' ? item.approvalSummary : null;
+  const summary = item.status === 'awaiting-approval' ? (item.approval?.summary ?? null) : null;
   const state = item.state;
 
   if (summary !== null) {

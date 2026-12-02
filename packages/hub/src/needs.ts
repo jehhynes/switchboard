@@ -18,7 +18,7 @@ export function newlyNeeding(previous: Snapshot | null, next: Snapshot): WorkIte
   return next.workItems.filter((item) => {
     const was = before.get(item.id);
 
-    return needsYou(item) && (was === undefined || (!needsYou(was) && (was.ticket.snoozed || !was.approvalHeld)));
+    return needsYou(item) && (was === undefined || (!needsYou(was) && (was.ticket.snoozed || was.approval?.held !== true)));
   });
 }
 

@@ -105,16 +105,6 @@ export interface WorkItem {
   unassignedAt: number | null;
   /** When a waiting start was queued, for first-in first-out order. */
   queuedAt: number | null;
-  /** The prompt an approval report named; Approve starts a task session with it (PRD R23, R31). */
-  approvalPrompt: string | null;
-  approvalSummary: string | null;
-  /** The draft Approve publishes, which the Report button opens (PRD R27). */
-  approvalReport: string | null;
-  /**
-   * A resumed session runs on an approval report; the run ending without a report returns the work item to `awaiting-approval` (PRD R23).
-   * On a done work item: an approval still waited when it became done other than by a done report, so Reopen restores it (PRD R86).
-   */
-  approvalHeld: boolean;
   createdAt: number;
   /** When the status last changed; Blocked on you counts from it (PRD R27). */
   statusAt: number;
@@ -167,6 +157,24 @@ export interface Link {
   reportedAt: number;
   /** Found in the ticket's own text, such as an issue a support note names, rather than reported by a session (PRD R61). */
   mentioned: boolean;
+}
+
+/**
+ * The approval a work item's session reported (PRD R23, R31): the work item waits on it while `awaiting-approval`, and once approved every
+ * later start runs its prompt. A newer approval report replaces it.
+ */
+export interface Approval {
+  workItemId: number;
+  /** The prompt Approve starts a task session with. */
+  prompt: string;
+  summary: string | null;
+  /** The draft Approve publishes, which the Report button opens (PRD R27). */
+  draft: string | null;
+  /**
+   * A resumed session runs on it; the run ending without a report returns the work item to `awaiting-approval` (PRD R34).
+   * On a done work item: it still waited when the work item became done other than by a done report, so Reopen restores it (PRD R86).
+   */
+  held: boolean;
 }
 
 /** A drafted text the operator pastes into the source by hand, such as a customer reply; Copy puts the file's text on the clipboard (PRD R60). */

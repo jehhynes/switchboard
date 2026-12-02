@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { StoredRow } from '../src/columns.js';
 import { MIGRATIONS } from '../src/store.js';
-import { decodeComment, decodeDoneSearchEntry, decodeLink, decodePaste, decodeTicket, decodeTriage, decodeWorkItem, decodeWorktree, WorkQueries } from '../src/work.js';
+import { decodeApproval, decodeComment, decodeDoneSearchEntry, decodeLink, decodePaste, decodeTicket, decodeTriage, decodeWorkItem, decodeWorktree, WorkQueries } from '../src/work.js';
 import type { NewTicket, NewWorkItem } from '../src/domain.js';
 import type { ChangeLog, LoggedColumns } from '../src/work.js';
 
@@ -61,14 +61,10 @@ const WORK_ITEM_ROW = {
   createdAt: 10,
   doneAt: 20,
   doneReason: 'session',
-  approvalPrompt: null,
-  approvalSummary: null,
   statusAt: 20,
   runStartedAt: 11,
   scopeAt: 4,
-  approvalReport: null,
   parentId: null,
-  approvalHeld: 1,
   readyAt: 15,
   orderAt: null,
   guidance: null,
@@ -91,10 +87,6 @@ const NEW_WORK_ITEM: NewWorkItem = {
   error: null,
   unassignedAt: null,
   queuedAt: null,
-  approvalPrompt: null,
-  approvalSummary: null,
-  approvalReport: null,
-  approvalHeld: false,
   createdAt: 10,
   statusAt: 10,
   runStartedAt: null,
@@ -150,7 +142,7 @@ describe('work row decoders', () => {
   });
 
   it('read a work item with its flags', () => {
-    expect(decodeWorkItem(WORK_ITEM_ROW)).toEqual({ ...WORK_ITEM_ROW, approvalHeld: true, interactive: false });
+    expect(decodeWorkItem(WORK_ITEM_ROW)).toEqual({ ...WORK_ITEM_ROW, interactive: false });
   });
 
   it('read a triage', () => {
@@ -193,6 +185,14 @@ describe('work row decoders', () => {
     expect(decodeComment(row)).toEqual(row);
     expect(() => decodeComment({ ...row, text: null })).toThrow("A comments row's text is not text.");
     expect(() => decodeComment({ ...row, at: '9' })).toThrow("A comments row's at is not a number.");
+  });
+
+  it('read an approval with its held flag, and refuse one whose column has the wrong type, naming the column', () => {
+    const row = { workItemId: 3, prompt: '/publish', summary: null, draft: 'D:/acme/reply.md', held: 1 };
+
+    expect(decodeApproval(row)).toEqual({ ...row, held: true });
+    expect(() => decodeApproval({ ...row, prompt: null })).toThrow("An approvals row's prompt is not text.");
+    expect(() => decodeApproval({ ...row, held: 2 })).toThrow("An approvals row's held is not 0 or 1.");
   });
 
   it('read a done search entry with its ticket and link targets', () => {
@@ -288,10 +288,10 @@ describe('WorkQueries', () => {
     const parent = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
     const child = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id, parentId: parent.id, status: 'finished', readyAt: 12 });
 
-    work.updateWorkItem(parent.id, { status: 'done', doneAt: 20, doneReason: 'session', approvalHeld: true, taskPrompt: 'Fix it.' });
+    work.updateWorkItem(parent.id, { status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.' });
     db.prepare('INSERT INTO worktrees (ticketId, path, branch, linkedBy) VALUES (?, ?, ?, ?)').run(ticket.id, 'D:/acme/app-7', 'fix-7', 'report');
 
-    expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', approvalHeld: true, taskPrompt: 'Fix it.', provider: null, interactive: false, titleOrigin: null, lastProviderName: null, model: null });
+    expect(work.workItem(parent.id)).toEqual({ ...parent, status: 'done', doneAt: 20, doneReason: 'session', taskPrompt: 'Fix it.', provider: null, interactive: false, titleOrigin: null, lastProviderName: null, model: null });
     expect(work.workItem(99)).toBeNull();
     expect(work.workItemsForTicket(ticket.id).map((one) => one.id)).toEqual([parent.id, child.id]);
     expect(work.workItemsWithParent(parent.id).map((one) => one.id)).toEqual([child.id]);
@@ -414,7 +414,29 @@ describe('WorkQueries', () => {
     expect(log.writes).toEqual([]);
   });
 
-  it('deletes a work item with its triages, pastes and comments, leaving its children no parent, and nothing else of the ticket', () => {
+  it('keeps an approval per work item in a database given only its connection, a newer one replacing it, outside the log', () => {
+    const log = recordingLog();
+    const work = new WorkQueries(db, log);
+    const ticket = work.insertTicket(NEW_TICKET);
+    const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
+    const other = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
+    const approval = { workItemId: item.id, prompt: '/publish', summary: 'Post the reply', draft: 'D:/acme/reply.md', held: false };
+
+    log.writes.length = 0;
+    work.setApproval(approval);
+    work.holdApproval(item.id, true);
+    expect(work.approval(item.id)).toEqual({ ...approval, held: true });
+
+    work.setApproval({ ...approval, prompt: '/publish v2', summary: null, draft: null });
+    expect(work.approval(item.id)).toEqual({ workItemId: item.id, prompt: '/publish v2', summary: null, draft: null, held: false });
+    // Holding the approval of a work item without one changes nothing.
+    work.holdApproval(other.id, true);
+    expect(work.approval(other.id)).toBeNull();
+    expect(() => work.setApproval({ ...approval, workItemId: 99 })).toThrow(/FOREIGN KEY/);
+    expect(log.writes).toEqual([]);
+  });
+
+  it('deletes a work item with its triages, pastes, comments and approval, leaving its children no parent, and nothing else of the ticket', () => {
     const log = recordingLog();
     const work = new WorkQueries(db, log);
     const ticket = work.insertTicket(NEW_TICKET);
@@ -426,6 +448,7 @@ describe('WorkQueries', () => {
     const pool = work.insertTriage({ ...base, workItemId: null });
     work.setPaste({ workItemId: item.id, label: 'Customer reply', file: 'D:/acme/reply.md', reportedAt: 1 });
     work.addComment({ workItemId: item.id, at: 2, text: 'Ask Ada first.' });
+    work.setApproval({ workItemId: item.id, prompt: '/publish', summary: null, draft: null, held: true });
     work.addLink({ ticketId: ticket.id, label: 'PR', target: 'https://example.com/acme/app/pull/8', reportedAt: 3, mentioned: false });
     log.writes.length = 0;
 
@@ -436,6 +459,7 @@ describe('WorkQueries', () => {
     expect(work.triagesFor(item.id)).toEqual([]);
     expect(work.pastesFor(item.id)).toEqual([]);
     expect(work.commentsFor(item.id)).toEqual([]);
+    expect(work.approval(item.id)).toBeNull();
     expect(work.poolTriages(ticket.id).map((one) => one.id)).toEqual([pool.id]);
     expect(work.linksFor(ticket.id)).toHaveLength(1);
     expect(log.writes).toEqual([]);
@@ -488,9 +512,9 @@ describe('WorkQueries', () => {
     const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
 
     expect(() => work.updateWorkItem(99, { status: 'done' })).toThrow('No workItems row with id 99.');
-    db.exec('UPDATE workItems SET approvalHeld = 5');
-    expect(() => work.workItem(item.id)).toThrow("A workItems row's approvalHeld is not 0 or 1.");
-    expect(() => work.workItemsForTicket(ticket.id)).toThrow("A workItems row's approvalHeld is not 0 or 1.");
+    db.exec('UPDATE workItems SET interactive = 5');
+    expect(() => work.workItem(item.id)).toThrow("A workItems row's interactive is not 0 or 1.");
+    expect(() => work.workItemsForTicket(ticket.id)).toThrow("A workItems row's interactive is not 0 or 1.");
   });
 
   it('fails reading a stored ticket that does not hold one, rather than returning it', () => {

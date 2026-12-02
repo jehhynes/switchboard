@@ -133,8 +133,8 @@ export function mainControl(item: WorkItemView): Control | null {
  * terminal control names a Code Mode session, which the row does not show (PRD R22).
  */
 export function mainTitle(item: WorkItemView, control: Control): string {
-  if (control.label === 'Approve' && item.approvalPrompt !== null) {
-    return `Approve: runs ${item.approvalPrompt}`;
+  if (control.label === 'Approve' && item.approval !== null) {
+    return `Approve: runs ${item.approval.prompt}`;
   }
 
   const latest = item.sessions.at(-1);

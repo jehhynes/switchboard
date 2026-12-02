@@ -5,6 +5,7 @@ import type { ReportRecords, ReportTool } from '../src/reports.js';
 import { applyReport } from '../src/reportsStore.js';
 import type { ReportStore } from '../src/reportsStore.js';
 import type { Session } from '../src/model.js';
+import { UNCONFIRMED_DONE } from '../src/group.js';
 import { sessionContract } from '../src/template.js';
 import { Harness, issue, playbooks } from './flowHarness.js';
 
@@ -18,9 +19,9 @@ function transition(kind: string): NonNullable<ReportTool['apply']> {
 }
 
 const RECORDS: ReportRecords = {
-  session: { id: 's1', workItemId: 3, kind: 'task', state: 'running', released: false, releasing: false },
+  session: { id: 's1', workItemId: 3, kind: 'task', state: 'running', released: false, releasing: false, outcome: null, outcomeDetail: null },
   ticketId: 7,
-  latest: { id: 3, playbook: 'dev:fix' },
+  latest: { id: 3, playbook: 'dev:fix', status: 'running', readyAt: null },
   repoRoots: { own: 'D:/acme/app', all: ['D:/acme/app', 'D:/acme/tools'] },
   followUps: [],
   playbooks: new Map([['dev:fix', { kind: 'task' }], ['dev:review-pr', { kind: 'task' }], ['dev:triage', { kind: 'triage' }], ['ops:deploy', { kind: 'task' }]]),
@@ -92,6 +93,21 @@ describe('the report tools (target-architecture.md § 5.4)', () => {
     expect(task(RECORDS, { prompt: ' \n ', repo: null, title: null }, 1000)).toEqual({ refused: 'The prompt is empty.' });
     expect(task(RECORDS, { prompt: 'Fix it', repo: 'D:/other', title: null }, 1000)).toEqual({ refused: 'D:/other is not a configured repo root. Repo roots: D:/acme/app, D:/acme/tools.' });
     expect(task({ ...RECORDS, repoRoots: { own: '', all: [] } }, { prompt: 'Fix it', repo: null, title: null }, 1000)).toEqual({ refused: 'Name a repo with --repo. Repo roots: none.' });
+  });
+
+  it("leave the session's approval for the operator, replacing an unconfirmed done report, and change nothing for a superseded or setup session (PRD R23, R31)", () => {
+    const approval = transition('approval');
+    const input = { prompt: '/publish', summary: 'Post the reply', report: 'D:/case/reply.md' };
+    const asked = { approval: { workItemId: 3, prompt: '/publish', summary: 'Post the reply', draft: 'D:/case/reply.md', held: false } };
+
+    expect(approval(RECORDS, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'awaiting-approval', error: null, statusAt: 1000, readyAt: 1000 } } } });
+    // Ready for review keeps its first time; an approval while already awaiting one changes no status time.
+    expect(approval({ ...RECORDS, latest: { ...RECORDS.latest!, readyAt: 500 } }, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'awaiting-approval', error: null, statusAt: 1000 } } } });
+    expect(approval({ ...RECORDS, latest: { ...RECORDS.latest!, status: 'awaiting-approval', readyAt: 500 } }, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'awaiting-approval', error: null } } } });
+    const unconfirmed = { ...RECORDS, session: { ...RECORDS.session, outcome: 'done' as const, outcomeDetail: `${UNCONFIRMED_DONE}; it was still assigned.` } };
+    expect(approval(unconfirmed, input, 1000)).toMatchObject({ changes: { ...asked, doneCheckDropped: 's1' } });
+    expect(approval(SUPERSEDED, input, 1000)).toEqual({ changes: {} });
+    expect(approval({ ...RECORDS, session: { ...RECORDS.session, kind: 'setup' } }, input, 1000)).toEqual({ changes: {} });
   });
 
   it('set the question a running or releasing session waits on, with the fresh ID, and none for a session ended or resumed elsewhere (PRD R70)', () => {

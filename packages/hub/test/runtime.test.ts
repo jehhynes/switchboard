@@ -903,7 +903,8 @@ describe('Runtime', () => {
     expect(JSON.stringify(store.ticketHistory(1)!.events.at(-1))).not.toContain('secret plan');
     expect(await runtime.report({ sessionId: 's9', kind: 'done' })).toEqual({ refused: 'Unknown session s9.' });
     expect(await runtime.report({ sessionId: 's1', kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:/wt/review.md' })).toEqual({ refused: null });
-    expect(store.workItem(1)).toMatchObject({ status: 'awaiting-approval', approvalPrompt: '/publish', approvalSummary: 'Ready.', approvalReport: 'D:/wt/review.md' });
+    expect(store.workItem(1)?.status).toBe('awaiting-approval');
+    expect(store.work.approval(1)).toEqual({ workItemId: 1, prompt: '/publish', summary: 'Ready.', draft: 'D:/wt/review.md', held: false });
     source.result = { tickets: [] };
     expect(await runtime.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
     expect(store.workItem(1)?.status).toBe('done');

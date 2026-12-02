@@ -10,7 +10,11 @@ import { latestDue, SCHEDULE_SOURCE, scheduleText } from './schedule.js';
 import { isRootPattern, repoOf, repoRoots, samePath, ticketRoot } from './repo.js';
 import type { PermissionMode, Provider, ScheduleSettings, Settings } from './settings.js';
 import type { LimitReading, Session, SessionKind, SessionState, Ticket, WorkItem, WorkItemStatus } from './model.js';
-import { UNSNOOZED } from './domain.js';
+import { statusWrite, UNSNOOZED } from './domain.js';
+import type { StatusPatch } from './domain.js';
+import { keptWhenDone, returnsToApproval } from './approval.js';
+import type { ApproveEvent } from './approval.js';
+import { applyApprove } from './approvalStore.js';
 import type { NoteEvent } from './notes.js';
 import { applyNote } from './notesStore.js';
 import type { ProviderInstructions, ProviderSettings, SessionLaunch } from './provider.js';
@@ -20,7 +24,6 @@ import type { ReportTool } from './reports.js';
 import { applyReport } from './reportsStore.js';
 import { ADHOC_SOURCE, firstLine, insertAdhoc } from './adhoc.js';
 import type { Actor, EventRecord, Store } from './store.js';
-import type { NewWorkItem } from './domain.js';
 import { renderTaskPrompt, sessionContract, sessionPrompt } from './template.js';
 import type { TemplateVariable } from './template.js';
 import { NO_TASK_PLAYBOOKS, NOTHING_NEW } from './triage.js';
@@ -36,12 +39,6 @@ export { ADHOC_SOURCE } from './adhoc.js';
 export const NEW_CONVERSATION_TITLE = 'New session';
 /** Why a Claude start is refused while hooks are off: a held session's state comes only from its hook markers (PRD R93). */
 export const NEEDS_HOOKS = 'Claude sessions need Install hooks turned on in Settings › Advanced.';
-
-/** The statuses of a run; entering one from another status starts the Working clock (PRD R27). */
-const RUN_STATUSES: ReadonlySet<WorkItemStatus> = new Set(['setup', 'running']);
-
-/** The statuses that put a work item in Ready for review for good (PRD R27). */
-const READY_STATUSES: ReadonlySet<WorkItemStatus> = new Set(['awaiting-approval', 'finished']);
 
 export const MESSAGES = {
   stopped: 'Stopped by you.',
@@ -84,8 +81,7 @@ export type ReportInput = { kind: string } & Record<string, unknown>;
 /** A report the flow applies itself; the other report tools' transitions are their descriptors' (reports.ts). */
 export type Report =
   /** `assigned`: a fresh read still lists the task's ticket as assigned, so the work item waits for `done-checked` (PRD R10). */
-  | { kind: 'done'; assigned?: boolean }
-  | { kind: 'approval'; prompt: string; summary: string | null; report: string | null };
+  { kind: 'done'; assigned?: boolean };
 
 export type StopReason = 'operator' | 'release';
 
@@ -180,7 +176,8 @@ export type FlowEvent =
   /** Run now: a queued work item for the named schedule (PRD R82). */
   | { type: 'run-schedule'; name: string }
   /** `retry` retries a failed work item from the step that failed (PRD R34). */
-  | { type: 'approve' | 'mark-done' | 'reopen' | 'retry' | 'delete'; workItemId: number }
+  | { type: 'mark-done' | 'reopen' | 'retry' | 'delete'; workItemId: number }
+  | ApproveEvent
   /** `sessionId` names a held session of the work item to stop, which may be an older one whose end waits for its terminal (PRD R94). */
   | { type: 'stop'; workItemId: number; sessionId?: string }
   /** `guidance` is added to the task session's prompt (PRD R77); `playbook` replaces triage's choice (PRD R35); `prompt` replaces an ad-hoc one (PRD R77). */
@@ -656,8 +653,11 @@ class Flow {
         return this.runSchedule(event.name);
       case 'start':
         return this.start(this.openItem(event.workItemId), textOf(event.guidance), event.playbook ?? null, editedPrompt(this.store, event.workItemId, event.prompt));
-      case 'approve':
-        return this.approve(this.openItem(event.workItemId));
+      case 'approve': {
+        const refused = applyApprove(this.store.work, this.store, event, this.now);
+        if (refused !== null) throw new Refusal(refused);
+        return;
+      }
       case 'mark-done':
         return this.done(this.openItem(event.workItemId), 'operator', null);
       case 'reopen':
@@ -1024,10 +1024,6 @@ class Flow {
       error,
       unassignedAt: null,
       queuedAt: status === 'queued' ? this.now : null,
-      approvalPrompt: null,
-      approvalSummary: null,
-      approvalReport: null,
-      approvalHeld: false,
       createdAt: this.now,
       statusAt: this.now,
       readyAt: null,
@@ -1299,7 +1295,7 @@ class Flow {
     if (TURN_ENDED.includes(state) && current.outcome === null && item.status === 'running' && atLimit) {
       // A held session continues after the reset; a registered one in the operator's window is theirs to continue (architecture.md § Rate limits).
       if (!persistent(current)) {
-        if (item.approvalHeld) {
+        if (this.returnsToApproval(item)) {
           this.restoreApproval(item, MESSAGES.turnAtLimit);
         } else {
           this.block(item, MESSAGES.turnAtLimit);
@@ -1316,7 +1312,7 @@ class Flow {
 
       if (item.unassignedAt !== null) {
         this.done(item, 'unassigned', null);
-      } else if (item.approvalHeld) {
+      } else if (this.returnsToApproval(item)) {
         this.restoreApproval(item, cause);
       } else if (cause === null) {
         this.endRun(item, current, true);
@@ -1330,7 +1326,7 @@ class Flow {
       // The operator gave the session more work after its approval report; the report waits until the run ends (PRD R34).
       // A turn that ends with background tasks stays `running` with a detail, so the next prompt or tool call still counts.
       this.store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
-      this.setStatus(item.id, { status: 'running', approvalHeld: true, error: null });
+      this.setStatus(item.id, { status: 'running', error: null }, true);
     }
   }
 
@@ -1384,7 +1380,7 @@ class Flow {
     } else if (session.outcome === 'done' || this.interactive(item)) {
       return;
     } else if (item.status === 'running') {
-      if (item.approvalHeld) {
+      if (this.returnsToApproval(item)) {
         this.restoreApproval(item, null);
       } else {
         this.endRun(item, session, false);
@@ -1515,7 +1511,7 @@ class Flow {
 
     if (item.unassignedAt !== null) {
       this.done(item, 'unassigned', null);
-    } else if (item.approvalHeld || item.status === 'awaiting-approval') {
+    } else if (this.returnsToApproval(item)) {
       this.restoreApproval(item, MESSAGES.holderStopped);
     } else {
       this.block(item, MESSAGES.holderStopped);
@@ -1666,36 +1662,19 @@ class Flow {
       return;
     }
 
-    // Stays until done and approval move to their descriptors' transitions.
+    // Stays until done moves to its descriptor's transition.
     const item = this.latest(session);
     const report = reported as Report;
 
-    switch (report.kind) {
-      case 'done':
-        this.store.sessions.updateSession(sessionId, { outcome: 'done', outcomeDetail: null });
+    this.store.sessions.updateSession(sessionId, { outcome: 'done', outcomeDetail: null });
 
-        if (item !== null && session.kind === 'task') {
-          // A read that still lists the ticket waits for the hub's recheck (`done-checked`), because issue search lags an unassignment.
-          if (report.assigned === true) {
-            this.store.sessions.updateSession(sessionId, { outcomeDetail: `${UNCONFIRMED_DONE}; it was still assigned at ${new Date(this.now).toISOString()}.` });
-          } else {
-            this.done(item, 'session', null);
-          }
-        }
-
-        return;
-      case 'approval':
-        // The work is ready; Approve starts a new task session with the prompt that publishes it (PRD R23, R31).
-        if (item !== null && session.kind === 'task') {
-          // An approval after a done report the hub has not confirmed replaces it.
-          if (awaitsRecheck(item, session)) {
-            this.store.sessions.updateSession(sessionId, { outcomeDetail: null });
-          }
-
-          this.setStatus(item.id, { status: 'awaiting-approval', approvalPrompt: report.prompt, approvalSummary: report.summary, approvalReport: report.report, error: null });
-        }
-
-        return;
+    if (item !== null && session.kind === 'task') {
+      // A read that still lists the ticket waits for the hub's recheck (`done-checked`), because issue search lags an unassignment.
+      if (report.assigned === true) {
+        this.store.sessions.updateSession(sessionId, { outcomeDetail: `${UNCONFIRMED_DONE}; it was still assigned at ${new Date(this.now).toISOString()}.` });
+      } else {
+        this.done(item, 'session', null);
+      }
     }
   }
 
@@ -1811,7 +1790,7 @@ class Flow {
 
     if (item.unassignedAt !== null) {
       this.done(item, 'unassigned', null);
-    } else if (item.approvalHeld || item.status === 'awaiting-approval') {
+    } else if (this.returnsToApproval(item)) {
       // A stop is not a decision on the approval, so Approve stays offered (PRD R40).
       this.restoreApproval(item, MESSAGES.stopped);
     } else {
@@ -1892,7 +1871,7 @@ class Flow {
 
       if (item.unassignedAt !== null) {
         this.done(item, 'unassigned', null);
-      } else if (item.approvalHeld || item.status === 'awaiting-approval') {
+      } else if (this.returnsToApproval(item)) {
         this.restoreApproval(item, cause);
       } else if (item.status === 'running' || item.status === 'setup') {
         this.block(item, cause);
@@ -1920,14 +1899,6 @@ class Flow {
     }
 
     return item;
-  }
-
-  private approve(item: WorkItem): void {
-    if (item.status !== 'awaiting-approval') {
-      throw new Refusal('The work item is not awaiting approval.');
-    }
-
-    this.queue(item);
   }
 
   private start(item: WorkItem, guidance: string | null, playbook: string | null, prompt: string | null): void {
@@ -1998,12 +1969,12 @@ class Flow {
     }
 
     const turnEnded = latest !== undefined && (TURN_ENDED.includes(latest.state) || latest.state === 'ended');
-    const approval = latest?.kind === 'task' && item.approvalHeld;
+    const approval = latest?.kind === 'task' && this.store.work.approval(item.id)?.held === true;
     const status: WorkItemStatus = this.interactive(item) ? 'running' : latest?.kind !== 'task'
       ? item.playbook !== null || item.taskPrompt !== null ? 'unstarted' : 'triaging'
       : turnEnded ? (approval ? 'awaiting-approval' : 'finished') : 'running';
 
-    this.setStatus(item.id, { status, approvalHeld: approval && !turnEnded, doneAt: null, doneReason: null, scopeAt: null, warning: null, error: null, unassignedAt: null, queuedAt: null });
+    this.setStatus(item.id, { status, doneAt: null, doneReason: null, scopeAt: null, warning: null, error: null, unassignedAt: null, queuedAt: null }, approval && !turnEnded);
   }
 
   private requireNoSession(item: WorkItem): void {
@@ -2014,13 +1985,23 @@ class Flow {
 
   // Status changes
 
-  /** Every status change comes here, so statusAt, runStartedAt and readyAt stay true (PRD R27). */
-  private setStatus(id: number, patch: Partial<NewWorkItem> & { status: WorkItemStatus }): void {
-    const { status: before, readyAt } = this.store.work.workItem(id)!;
-    const run = RUN_STATUSES.has(patch.status) && !RUN_STATUSES.has(before) ? { runStartedAt: this.now } : {};
-    const ready = readyAt === null && READY_STATUSES.has(patch.status) ? { readyAt: this.now } : {};
+  /**
+   * Every status change comes here, so statusAt, runStartedAt and readyAt stay true (PRD R27). A change of status sets whether the work item's
+   * approval is held (`held`), so a run or a done work item holds it only when it says so.
+   */
+  private setStatus(id: number, patch: StatusPatch, held = false): void {
+    const before = this.store.work.workItem(id)!;
 
-    this.store.work.updateWorkItem(id, before === patch.status ? patch : { approvalHeld: false, ...patch, statusAt: this.now, ...run, ...ready });
+    this.store.work.updateWorkItem(id, statusWrite(before, patch, this.now));
+
+    if (before.status !== patch.status) {
+      this.store.work.holdApproval(id, held);
+    }
+  }
+
+  /** Whether a run of the work item that ends now, or its stop, returns it to its approval (PRD R34, R40). */
+  private returnsToApproval(item: WorkItem): boolean {
+    return returnsToApproval(item, this.store.work.approval(item.id));
   }
 
   /** A run or stop ended without a report: the earlier approval waits again, with the cause when the run did not finish. */
@@ -2039,9 +2020,9 @@ class Flow {
     // A done report, settled now or awaiting its recheck, covers the publication; any other ending keeps a waiting or approved-but-unstarted
     // approval for Reopen (PRD R86).
     const reported = reason === 'session' || (latest !== undefined && awaitsRecheck(current, latest));
-    const approvalHeld = !reported && (current.status === 'awaiting-approval' || current.approvalHeld || (current.status === 'queued' && current.approvalPrompt !== null));
+    const held = keptWhenDone(current, this.store.work.approval(item.id), reported);
 
-    this.setStatus(item.id, { status: 'done', doneAt: this.now, doneReason: reason, warning, queuedAt: null, scopeAt, approvalHeld });
+    this.setStatus(item.id, { status: 'done', doneAt: this.now, doneReason: reason, warning, queuedAt: null, scopeAt }, held);
     this.endHeldSessions(item.id);
   }
 
@@ -2085,7 +2066,7 @@ class Flow {
       item !== null &&
       item.status === 'running' &&
       item.unassignedAt === null &&
-      !item.approvalHeld &&
+      this.store.work.approval(item.id)?.held !== true &&
       !this.interactive(item) &&
       this.context.questionCard?.(session.id) === true
     );
@@ -2183,7 +2164,9 @@ class Flow {
     const worktree = this.store.work.worktreeFor(ticket.id);
     const resolved = ticketRoot(this.context.settings, ticket, this.store.work.reposBySource());
     const repoRoot = 'root' in resolved ? resolved.root : '';
-    const approved = item.approvalPrompt !== null;
+    // A start after Approve runs the approved prompt, as does every later one (PRD R31).
+    const approval = this.store.work.approval(item.id);
+    const approved = approval !== null;
     const kind: SessionKind = fresh === null && !approved && playbook?.requiresWorktree === true && worktree === null ? 'setup' : 'task';
     const cwd = playbook?.workdir === 'repoRoot' ? repoRoot : (worktree?.path ?? repoRoot);
 
@@ -2215,8 +2198,8 @@ class Flow {
       }
 
       prompt = rendered.text;
-    } else if (approved) {
-      prompt = item.approvalPrompt!;
+    } else if (approval !== null) {
+      prompt = approval.prompt;
     } else if (playbook === null) {
       // A conversation's first message starts only its first session that takes it: a retry after a failed start sends it again, one after a
       // session ran opens an empty conversation.

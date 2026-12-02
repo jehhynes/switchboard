@@ -75,7 +75,9 @@ describe('activity log', () => {
     ]);
     // The approval prompt is left out of the report's detail.
     expect(events[8]!.detail).toEqual({ kind: 'approval', summary: 'Post the answer', report: 'D:/draft.md' });
-    expect(events[8]!.changes[0]!.fields).toMatchObject({ status: ['running', 'awaiting-approval'], approvalPrompt: [null, true], approvalSummary: [null, 'Post the answer'] });
+    // The approval is a record outside the log; the report's fact keeps its summary and draft, and the log the status it set.
+    expect(events[8]!.fact).toEqual({ type: 'report', report: { kind: 'approval', summary: 'Post the answer', report: 'D:/draft.md' } });
+    expect(events[8]!.changes.map((change) => change.fields)).toEqual([{ status: ['running', 'awaiting-approval'] }]);
   });
 
   it('logs nothing for a poll or roster read that changes no logged field', () => {

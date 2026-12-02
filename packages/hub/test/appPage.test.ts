@@ -184,7 +184,8 @@ describe('createHubApp', () => {
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     writer.linkWorktree({ ticketId, path: worktree, branch: '101', linkedBy: 'report' });
-    writer.updateWorkItem(1, { status: 'awaiting-approval', approvalReport: report });
+    writer.updateWorkItem(1, { status: 'awaiting-approval' });
+    writer.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: report, held: false });
     writer.close();
     // Another work item builds a snapshot with the worktree and the report.
     app.runtime.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
@@ -226,7 +227,7 @@ describe('createHubApp', () => {
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     writeFileSync(keys, 'fake token');
-    store.updateWorkItem(1, { approvalReport: keys });
+    store.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: keys, held: false });
     store.close();
     app.runtime.send({ type: 'adhoc', prompt: 'A third', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();

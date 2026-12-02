@@ -1,5 +1,5 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
-import type { Comment, DoneReason, Immediacy, Link, Paste, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from './model.js';
+import type { Approval, Comment, DoneReason, Immediacy, Link, Paste, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from './model.js';
 import type { Provider } from './settings.js';
 import type { NewTicket, NewTriage, NewWorkItem } from './domain.js';
 import { pathKey } from './repo.js';
@@ -77,14 +77,10 @@ const WORK_ITEM: Columns<WorkItem> = {
   createdAt: number,
   doneAt: optionalNumber,
   doneReason: optional(textAs<DoneReason>()),
-  approvalPrompt: optionalText,
-  approvalSummary: optionalText,
   statusAt: number,
   runStartedAt: optionalNumber,
   scopeAt: optionalNumber,
-  approvalReport: optionalText,
   parentId: optionalNumber,
-  approvalHeld: flag,
   readyAt: optionalNumber,
   orderAt: optionalNumber,
   guidance: optionalText,
@@ -161,6 +157,19 @@ export function decodePaste(row: StoredRow): Paste {
   return readRow('pastes', PASTE, row);
 }
 
+const APPROVAL: Columns<Approval> = {
+  workItemId: number,
+  prompt: text,
+  summary: optionalText,
+  draft: optionalText,
+  held: flag,
+};
+
+/** Reads an `approvals` row; throws naming the column when the row does not hold an approval. */
+export function decodeApproval(row: StoredRow): Approval {
+  return readRow('approvals', APPROVAL, row);
+}
+
 const COMMENT: Columns<Comment> = {
   id: number,
   workItemId: number,
@@ -215,8 +224,8 @@ function decodeRepo(row: StoredRow): string {
 
 /**
  * Tickets, work items and what belongs to them (architecture.md § Store), in the `tickets`, `sourceHomes`, `workItems`, `triages`, `worktrees`,
- * `links`, `pastes` and `comments` tables, each row read through its decode function. Writes of logged rows go to the activity log; comments are
- * not logged, because the comment event logs their text (PRD R87).
+ * `links`, `pastes`, `comments` and `approvals` tables, each row read through its decode function. Writes of logged rows go to the activity log;
+ * comments are not logged, because the comment event logs their text (PRD R87), nor are approvals, whose report and Approve log them.
  */
 export class WorkQueries {
   readonly #log: ChangeLog;
@@ -254,6 +263,9 @@ export class WorkQueries {
   readonly #deleteTicket: StatementSync;
   readonly #deleteWorkItemRows: StatementSync[];
   readonly #addComment: StatementSync;
+  readonly #approval: StatementSync;
+  readonly #setApproval: StatementSync;
+  readonly #holdApproval: StatementSync;
   readonly #commentsFor: StatementSync;
   readonly #setPaste: StatementSync;
   readonly #findPaste: StatementSync;
@@ -322,9 +334,15 @@ export class WorkQueries {
       db.prepare('DELETE FROM triages WHERE workItemId = ?'),
       db.prepare('DELETE FROM pastes WHERE workItemId = ?'),
       db.prepare('DELETE FROM comments WHERE workItemId = ?'),
+      db.prepare('DELETE FROM approvals WHERE workItemId = ?'),
       db.prepare('UPDATE workItems SET parentId = NULL WHERE parentId = ?'),
       db.prepare('DELETE FROM workItems WHERE id = ?'),
     ];
+    this.#approval = db.prepare('SELECT * FROM approvals WHERE workItemId = ?');
+    this.#setApproval = db.prepare(
+      'INSERT OR REPLACE INTO approvals (workItemId, prompt, summary, draft, held) VALUES (:workItemId, :prompt, :summary, :draft, :held)',
+    );
+    this.#holdApproval = db.prepare('UPDATE approvals SET held = ? WHERE workItemId = ?');
     this.#addComment = db.prepare('INSERT INTO comments (workItemId, at, text) VALUES (?, ?, ?)');
     this.#commentsFor = db.prepare('SELECT * FROM comments WHERE workItemId = ? ORDER BY id');
     this.#setPaste = db.prepare(
@@ -613,6 +631,23 @@ export class WorkQueries {
   }
 
   /** Adds the operator's comment; the comment event logs its text, so the row itself is not logged (PRD R87). */
+  /** The work item's approval, or null when no session reported one. */
+  approval(workItemId: number): Approval | null {
+    const row = this.#approval.get(workItemId);
+
+    return row === undefined ? null : decodeApproval(row);
+  }
+
+  /** Records the work item's approval, replacing an earlier one. */
+  setApproval(approval: Approval): void {
+    this.#setApproval.run(writeRow('approvals', APPROVAL, approval));
+  }
+
+  /** Sets whether a run holds the work item's approval, or a done work item keeps it; does nothing without one. */
+  holdApproval(workItemId: number, held: boolean): void {
+    this.#holdApproval.run(held ? 1 : 0, workItemId);
+  }
+
   addComment(comment: Omit<Comment, 'id'>): void {
     this.#addComment.run(comment.workItemId, comment.at, comment.text);
   }

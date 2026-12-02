@@ -1,3 +1,5 @@
+import { approvalLine } from './approval.js';
+import type { ApprovalFact } from './approval.js';
 import { assignmentLine } from './assignmentHistory.js';
 import type { AssignmentFact } from './assignmentHistory.js';
 import type { HistoryLine } from './historyLine.js';
@@ -13,7 +15,7 @@ import type { TriageFact } from './triage.js';
  * A typed fact a transition records with its event, which its area's formatter words for History (target-architecture.md § 4.3). Events
  * logged before facts, and those of transitions that record none yet, are worded from their type, detail and changes.
  */
-export type HistoryFact = NoteFact | AssignmentFact | TriageFact | ReportFact;
+export type HistoryFact = NoteFact | AssignmentFact | TriageFact | ReportFact | ApprovalFact;
 
 /** What a formatter reads besides its fact: the ticket whose History shows it, the time other times are worded against, and the report tools. */
 export interface FactContext {
@@ -39,6 +41,8 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'triage-failed':
     case 'triage-cancelled':
       return triageLine(fact);
+    case 'approved':
+      return approvalLine(fact);
     case 'report':
       return reportLine(context.reports.get(fact.report.kind), fact.report, context.ticketId);
   }

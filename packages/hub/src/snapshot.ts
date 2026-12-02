@@ -3,7 +3,7 @@ import type { ProviderDeclarations, ProviderDescriptor, SessionView, SourceIcon 
  * The snapshot every window and the list view are built from (architecture.md § Hub lifecycle): a pure projection of the store and the runtime's
  * inputs, so the hub can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
-import type { Comment, ConversationState, Link, Paste, Playbook, Provider, PullRequestStatus, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
+import type { Approval, Comment, ConversationState, Link, Paste, Playbook, Provider, PullRequestStatus, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
 import { effectiveFocus, homeRepo, itemProvider, playbookChoices, queuedItem, queueRecords, queueWaits, reopenRefusal, repoRoots, SCHEDULE_SOURCE, ADHOC_SOURCE, sessionViewOf } from '@switchboard/core';
 import type { HeldSession, HolderState } from './held.js';
 import { doneSince } from './rows.js';
@@ -42,6 +42,8 @@ export type ShownSession = Session & { view: SessionView };
 
 export interface WorkItemView extends WorkItem {
   ticket: Ticket;
+  /** The approval its session reported, or null (PRD R23). */
+  approval: Approval | null;
   /** The work item's newest state (architecture.md § States), which line 3 of its row shows; null with none. */
   state: ConversationState | null;
   /** The latest triage, which may still be running. */
@@ -176,6 +178,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
       return {
         ...item,
         ticket,
+        approval: store.work.approval(item.id),
         triage: triages.at(-1) ?? null,
         state: store.conversations.workItemState(item.id),
         focus: effectiveFocus(triages, ticket.url),

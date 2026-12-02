@@ -1,5 +1,5 @@
 import { sessionViewOf } from '@switchboard/core';
-import type { Session as StoredSession } from '@switchboard/core';
+import type { Approval, Session as StoredSession } from '@switchboard/core';
 import { BUILT_IN_PROVIDERS } from '../src/runtime.js';
 import type { PoolView, Snapshot, WorkItemView } from '../src/runtime.js';
 import type { HistoryProviders } from '../src/history.js';
@@ -47,6 +47,11 @@ export function session(patch: Partial<Session> = {}): Session {
   return Object.defineProperty(stored, 'view', { value: patch.view ?? sessionViewOf(BUILT_IN_PROVIDERS, stored), enumerable: false }) as Session;
 }
 
+/** A work item's approval of `/publish`, with no summary or draft unless the patch gives them. */
+export function approvalOf(workItemId: number, patch: Partial<Approval> = {}): Approval {
+  return { workItemId, prompt: '/publish', summary: null, draft: null, held: false, ...patch };
+}
+
 export function item(id: number, patch: Partial<WorkItemView> = {}): WorkItemView {
   return {
     id,
@@ -60,10 +65,6 @@ export function item(id: number, patch: Partial<WorkItemView> = {}): WorkItemVie
     error: null,
     unassignedAt: null,
     queuedAt: null,
-    approvalPrompt: null,
-    approvalSummary: null,
-    approvalReport: null,
-    approvalHeld: false,
     createdAt: NOW,
     statusAt: NOW,
     runStartedAt: NOW,
@@ -73,6 +74,7 @@ export function item(id: number, patch: Partial<WorkItemView> = {}): WorkItemVie
     doneAt: null,
     doneReason: null,
     parentId: null,
+    approval: null,
     ticket: { id, source: 'github', sourceKey: String(100 + id), ref: `#${100 + id}`, repo: '', sourceId: null, title: `Issue <${id}>`, url: `https://github.com/o/r/issues/${100 + id}`, assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: NOW, repoRoot: '', adhocKey: null, blockers: [] },
     triage: null,
     state: null,

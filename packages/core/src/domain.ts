@@ -1,4 +1,4 @@
-import type { Ticket, Triage, WorkItem } from './model.js';
+import type { Ticket, Triage, WorkItem, WorkItemStatus } from './model.js';
 
 // Types and values the transitions share, kept apart from the store so a transition module imports no persistence code
 // (target-architecture.md § 3.1, § 4.2).
@@ -15,3 +15,24 @@ export type Outcome<Changes, Fact = never> = { refused: string } | ([Fact] exten
 
 /** Ends a snooze, so the ticket leaves the Snoozed group (PRD R49). */
 export const UNSNOOZED = { snoozed: false, snoozedUntil: null, snoozeComment: null } as const;
+
+/** The statuses of a run; entering one from another status starts the Working clock (PRD R27). */
+const RUN_STATUSES: ReadonlySet<WorkItemStatus> = new Set(['setup', 'running']);
+
+/** The statuses that put a work item in Ready for review for good (PRD R27). */
+const READY_STATUSES: ReadonlySet<WorkItemStatus> = new Set(['awaiting-approval', 'finished']);
+
+/** A work item's new status with the fields that change with it. */
+export type StatusPatch = Partial<NewWorkItem> & { status: WorkItemStatus };
+
+/** What a status change writes: the patch, and when the status changes, the times that keep statusAt, runStartedAt and readyAt true (PRD R27). */
+export function statusWrite(before: Pick<WorkItem, 'status' | 'readyAt'>, patch: StatusPatch, now: number): Partial<NewWorkItem> {
+  if (before.status === patch.status) {
+    return patch;
+  }
+
+  const run = RUN_STATUSES.has(patch.status) && !RUN_STATUSES.has(before.status) ? { runStartedAt: now } : {};
+  const ready = before.readyAt === null && READY_STATUSES.has(patch.status) ? { readyAt: now } : {};
+
+  return { ...patch, statusAt: now, ...run, ...ready };
+}

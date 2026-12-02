@@ -10,7 +10,7 @@ import { CONTROL_GLYPHS } from '../src/rows.js';
 import type { HeldSession } from '../src/held.js';
 import type { Notice } from '../src/notices.js';
 import type { Snapshot, WorkItemView } from '../src/runtime.js';
-import { item, NOW, pool, session, snapshot, triage, workState } from './views.js';
+import { approvalOf, item, NOW, pool, session, snapshot, triage, workState } from './views.js';
 
 /** Where the tests' item windows keep their workspace files. */
 const W = 'C:\\Users\\op\\.switchboard\\windows';
@@ -197,7 +197,7 @@ describe('dockView', () => {
   });
 
   it('shows the approval summary with its age, or the stage, coloured when stale', () => {
-    expect(row(item(1, { status: 'awaiting-approval', statusAt: NOW - 2 * 3_600_000, approvalSummary: 'post the reply', state: workState('drafting', NOW) })).details).toEqual([
+    expect(row(item(1, { status: 'awaiting-approval', statusAt: NOW - 2 * 3_600_000, approval: approvalOf(1, { summary: 'post the reply' }), state: workState('drafting', NOW) })).details).toEqual([
       { text: 'Post the reply · 2h', title: 'Post the reply\nLast state: drafting', tone: null },
     ]);
     expect(row(item(1, { state: workState('fixing tests', NOW - 5 * 60_000), sessions: [session()] })).details).toEqual([{ text: 'fixing tests · 5m', title: null, tone: null }]);
@@ -345,12 +345,12 @@ describe('dockView', () => {
     ]);
     expect(waiting.search).toBe('Issue <7> · gh 107 · PR #19002 · dev:develop · Blocked on you · 107-fix');
 
-    const approval = row(item(7, { status: 'awaiting-approval', approvalReport: 'D:/drafts/reply.md', pastes: [{ id: 1, workItemId: 7, label: 'Reply', file: 'D:/r.md', reportedAt: NOW }] }));
+    const approval = row(item(7, { status: 'awaiting-approval', approval: approvalOf(7, { draft: 'D:/drafts/reply.md' }), pastes: [{ id: 1, workItemId: 7, label: 'Reply', file: 'D:/r.md', reportedAt: NOW }] }));
 
     expect(approval.main).toBe('Approve');
-    expect(approval.mainTitle).toBe('Approve');
+    expect(approval.mainTitle).toBe('Approve: runs /publish');
     expect(approval.mainGlyph).toBe('\u{eab2}');
-    expect(row(item(7, { status: 'awaiting-approval', approvalPrompt: '/review-pr pr:123 publish' })).mainTitle).toBe('Approve: runs /review-pr pr:123 publish');
+    expect(row(item(7, { status: 'awaiting-approval', approval: approvalOf(7, { prompt: '/review-pr pr:123 publish' }) })).mainTitle).toBe('Approve: runs /review-pr pr:123 publish');
     expect(approval.pastes).toEqual([{ label: 'Reply', file: 'D:/r.md' }]);
     expect(approval.commands).toEqual([
       { label: 'History', glyph: '\u{ea82}', command: { type: 'history', ticketId: 7, key: 'gh 107' } },
@@ -503,9 +503,7 @@ describe('dockView', () => {
           item(9, { status: 'unstarted', triage: triage({ immediacy: 'BLOCKING', severity: 'MED' }), playbookChoices: ['dev:develop', 'dev:other'] }),
           item(10, {
             status: 'awaiting-approval',
-            approvalPrompt: '/release-case #4521',
-            approvalSummary: 'post the reply',
-            approvalReport: 'D:/drafts/reply.md',
+            approval: approvalOf(10, { prompt: '/release-case #4521', summary: 'post the reply', draft: 'D:/drafts/reply.md' }),
             pastes: [{ id: 1, workItemId: 10, label: 'Customer reply', file: 'D:/drafts/reply.md', reportedAt: NOW }],
             sessions: [cliResumed({ state: 'ended', cwd: 'D:/git/support' })],
           }),

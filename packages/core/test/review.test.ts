@@ -48,11 +48,13 @@ describe('readyAt (PRD R27)', () => {
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
     h.now = T0 + 2 * HOUR;
     h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
-    expect(h.item(1)).toMatchObject({ status: 'running', approvalHeld: true, readyAt: T0 + HOUR });
+    expect(h.item(1)).toMatchObject({ status: 'running', readyAt: T0 + HOUR });
+    expect(h.approval(1)).toMatchObject({ held: true });
     expect(groupOfItem(h, 1)).toBe('review');
     h.act({ type: 'marker', sessionId: session, state: 'waiting', detail: null });
     expect(groupOfItem(h, 1)).toBe('review');
-    expect(h.item(1)).toMatchObject({ status: 'running', approvalHeld: true, readyAt: T0 + HOUR });
+    expect(h.item(1)).toMatchObject({ status: 'running', readyAt: T0 + HOUR });
+    expect(h.approval(1)).toMatchObject({ held: true });
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
     expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', readyAt: T0 + HOUR });
 

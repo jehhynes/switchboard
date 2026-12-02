@@ -668,6 +668,21 @@ export const MIGRATIONS = [
     WHERE e.type = 'handled' AND e.refused IS NULL AND c.entity = 'ticket' AND json_extract(c.fields, '$.handledAssignmentKey[1]') IS NOT NULL
       AND c.ticketId IN (SELECT id FROM tickets)
     ORDER BY e.id;`,
+  // An approval is a record of its own (PRD R23, R31, R86), moved out of its work item's columns. Every held approval has a prompt: a work item
+  // awaits approval only with one.
+  `CREATE TABLE approvals (
+    workItemId INTEGER PRIMARY KEY REFERENCES workItems(id) ON DELETE CASCADE,
+    prompt TEXT NOT NULL,
+    summary TEXT,
+    draft TEXT,
+    held INTEGER NOT NULL DEFAULT 0
+  );
+  INSERT INTO approvals (workItemId, prompt, summary, draft, held)
+    SELECT id, approvalPrompt, approvalSummary, approvalReport, approvalHeld FROM workItems WHERE approvalPrompt IS NOT NULL;
+  ALTER TABLE workItems DROP COLUMN approvalPrompt;
+  ALTER TABLE workItems DROP COLUMN approvalSummary;
+  ALTER TABLE workItems DROP COLUMN approvalReport;
+  ALTER TABLE workItems DROP COLUMN approvalHeld;`,
 ];
 
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */
@@ -758,12 +773,12 @@ export interface HistoryEvent extends EventRecord {
 /** Everything recorded about a ticket, for History (PRD R59). */
 export interface TicketHistory {
   ticket: Ticket;
-  /** Newest first, each with its sessions, triages, pastes and kept states oldest first; no task or approval prompt. */
+  /** Newest first, each with its sessions, triages, pastes and kept states oldest first; no task prompt. */
   /**
    * `prompted`: the work item has a task prompt, which a registered session's lacks (PRD R81); `prompt`: the prompt of an ad-hoc or task work
    * item, which has no ticket elsewhere to show it (PRD R59).
    */
-  workItems: (Omit<WorkItem, 'taskPrompt' | 'approvalPrompt' | 'reportedPrompt'> & { prompted: boolean; prompt: string | null; sessions: Session[]; triages: HistoryTriage[]; pastes: Paste[]; states: ConversationState[] })[];
+  workItems: (Omit<WorkItem, 'taskPrompt' | 'reportedPrompt'> & { prompted: boolean; prompt: string | null; sessions: Session[]; triages: HistoryTriage[]; pastes: Paste[]; states: ConversationState[] })[];
   /** Pool triages no pick attached to a work item, oldest first. */
   poolTriages: HistoryTriage[];
   worktree: Worktree | null;
@@ -794,7 +809,7 @@ const UNLOGGED: Record<string, ReadonlySet<string>> = {
 };
 
 /** Prompts and contexts: the log records that they changed, as `true`, not their text. */
-const OMITTED = new Set(['taskPrompt', 'approvalPrompt', 'context']);
+const OMITTED = new Set(['taskPrompt', 'context']);
 
 const ENTITIES: Record<string, ChangeEntity> = {
   tickets: 'ticket',
@@ -1531,7 +1546,7 @@ export class Store {
     }
 
     const triages = this.work.triagesForTicket(ticketId).map(({ context: _context, ...triage }) => triage);
-    const workItems = this.work.workItemsForTicket(ticketId).reverse().map(({ taskPrompt, approvalPrompt: _approval, reportedPrompt: _reported, ...item }) => ({
+    const workItems = this.work.workItemsForTicket(ticketId).reverse().map(({ taskPrompt, reportedPrompt: _reported, ...item }) => ({
       ...item,
       prompted: taskPrompt !== null,
       prompt: ownPrompt({ playbook: item.playbook, taskPrompt }),

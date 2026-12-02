@@ -13,7 +13,7 @@ import type { WorkQueries } from './work.js';
 
 /** The queries a report transition reads and writes, and History's facts. */
 export interface ReportStore extends FactLog<ReportFact> {
-  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'reposBySource' | 'workItemsWithParent' | 'linkWorktree' | 'addLink' | 'setPaste' | 'updateWorkItem' | 'adhocKeys' | 'insertTicket' | 'insertWorkItem'>;
+  work: Pick<WorkQueries, 'workItem' | 'ticket' | 'reposBySource' | 'workItemsWithParent' | 'linkWorktree' | 'addLink' | 'setPaste' | 'updateWorkItem' | 'adhocKeys' | 'insertTicket' | 'insertWorkItem' | 'setApproval'>;
   sessions: Pick<SessionQueries, 'sessionsFor' | 'updateSession'>;
   conversations: Pick<ConversationQueries, 'setState'>;
   noteEvent: Store['noteEvent'];
@@ -97,6 +97,18 @@ function write(store: ReportStore, changes: ReportChanges, now: number): Record<
 
   if (changes.paste !== undefined) {
     store.work.setPaste(changes.paste);
+  }
+
+  if (changes.doneCheckDropped !== undefined) {
+    store.sessions.updateSession(changes.doneCheckDropped, { outcomeDetail: null });
+  }
+
+  if (changes.approval !== undefined) {
+    store.work.setApproval(changes.approval);
+  }
+
+  if (changes.workItem !== undefined) {
+    store.work.updateWorkItem(changes.workItem.id, changes.workItem.patch);
   }
 
   if (changes.question !== undefined) {

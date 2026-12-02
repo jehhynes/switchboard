@@ -124,6 +124,38 @@ function handoffRun(): Run {
   return run;
 }
 
+/** An approval held through a resumed turn and a stop, then approved, and one kept through Mark done and Reopen (PRD R23, R34, R86). */
+function approvalRun(): Run {
+  const run = new Run();
+  const approval = { kind: 'approval' as const, prompt: '/publish', summary: 'Post the answer', report: 'D:/drafts/reply.md' };
+
+  run.send({ type: 'poll', source: 'github', tickets: [ticket('1'), ticket('2')] });
+  run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:question', immediacy: null, severity: null, model: null });
+  run.send({ type: 'triage-succeeded', triageId: 2, context: 'ctx', playbook: 'dev:question', immediacy: null, severity: null, model: null });
+  run.send({ type: 'start', workItemId: 1 });
+  run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
+  run.send({ type: 'report', sessionId: 's1', report: approval });
+  run.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
+  run.send({ type: 'approve', workItemId: 99 });
+  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'approve', workItemId: 1 });
+  run.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
+  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'stop', workItemId: 1 });
+  run.send({ type: 'stop-succeeded', sessionId: 's1', reason: 'operator' });
+  run.send({ type: 'approve', workItemId: 1 });
+  run.send({ type: 'session-started', sessionId: 's2', nativeSessionId: 'native-2', shortId: 'def67890' });
+  run.send({ type: 'report', sessionId: 's2', report: { kind: 'done' } });
+  run.send({ type: 'start', workItemId: 2 });
+  run.send({ type: 'session-started', sessionId: 's3', nativeSessionId: 'native-3', shortId: 'aaa11111' });
+  run.send({ type: 'report', sessionId: 's3', report: { ...approval, summary: null, report: null } });
+  run.send({ type: 'marker', sessionId: 's3', state: 'idle', detail: null });
+  run.send({ type: 'mark-done', workItemId: 2 });
+  run.send({ type: 'reopen', workItemId: 2 });
+
+  return run;
+}
+
 /** Triage results, failures and cancellations for work items. */
 function triageRun(): Run {
   const run = new Run();
@@ -187,8 +219,8 @@ describe('History of recorded runs', () => {
     vi.useRealTimers();
   });
 
-  it('reads the same for notes, triage, the pool, reports and handled assignments', async () => {
-    const views = { work: workRun().views(), handoff: handoffRun().views(), triage: triageRun().views(), pool: poolRun().views(), handled: handledRun().views() };
+  it('reads the same for notes, triage, the pool, reports, approvals and handled assignments', async () => {
+    const views = { work: workRun().views(), approval: approvalRun().views(), handoff: handoffRun().views(), triage: triageRun().views(), pool: poolRun().views(), handled: handledRun().views() };
 
     await expect(`${JSON.stringify(views, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-runs.json');
   });
@@ -213,8 +245,7 @@ describe('History of recorded runs', () => {
       'report: report',
       'report: report',
       'report: report',
-      // The approval report records no fact yet.
-      'report: -',
+      'report: report',
       'move: moved',
       'move: -',
       'reset-position: position-reset',
@@ -222,6 +253,25 @@ describe('History of recorded runs', () => {
       'report: report',
       'report: report',
     ]);
+    // Approve records its fact; a refused one, and the session observations and the stop that hold and restore the approval, are worded from their events.
+    expect(facts(approvalRun(), 1)).toEqual([
+      'poll: -',
+      'triage-succeeded: triaged',
+      'start: -',
+      'session-started: -',
+      'report: report',
+      'marker: -',
+      'marker: -',
+      'approve: -',
+      'marker: -',
+      'marker: -',
+      'stop: -',
+      'stop-succeeded: -',
+      'approve: approved',
+      'session-started: -',
+      'report: -',
+    ]);
+    expect(facts(approvalRun(), 2).slice(-5)).toEqual(['session-started: -', 'report: report', 'marker: -', 'mark-done: -', 'reopen: -']);
     // A refused handoff and a refused follow-up are worded from their events.
     expect(facts(handoffRun(), 1).slice(-7)).toEqual(['report: -', 'report: report', 'report: report', 'report: report', 'report: -', 'report: report', 'report: report']);
     expect(facts(handoffRun(), 2)).toEqual(['report: report']);

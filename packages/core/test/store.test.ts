@@ -336,7 +336,8 @@ describe('Store', () => {
     expect(store.ticket(7)).toMatchObject({ pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null });
     expect(store.ticket(7)).not.toHaveProperty('iceboxed');
     // A work item waiting to be started is unstarted from migration 4 on (PRD R34).
-    expect(store.workItem(3)).toMatchObject({ status: 'unstarted', approvalPrompt: null, approvalSummary: null });
+    expect(store.workItem(3)).toMatchObject({ status: 'unstarted' });
+    expect(store.work.approval(3)).toBeNull();
     expect(store.workItem(3)).not.toHaveProperty('needsPick');
     expect(store.triagesFor(3)).toEqual([{ id: 5, ticketId: 7, workItemId: 3, context: null, playbook: null, immediacy: null, severity: null, focus: null, model: null, startedAt: 1, endedAt: 2, error: null }]);
     store.close();
@@ -421,6 +422,7 @@ describe('Store', () => {
     const store = Store.open(path);
 
     expect([1, 2, 3].map((id) => store.workItem(id)?.status)).toEqual(['unstarted', 'awaiting-approval', 'running']);
+    expect([1, 2, 3].map((id) => store.work.approval(id)?.prompt ?? null)).toEqual([null, '/publish', null]);
     store.close();
   });
 
@@ -480,7 +482,7 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect([store.workItem(1)?.approvalReport, store.workItem(2)?.approvalReport]).toEqual(['D:\\wt\\round-2.md', null]);
+    expect([store.work.approval(1)?.draft, store.work.approval(2)]).toEqual(['D:\\wt\\round-2.md', null]);
     expect([...store.linksFor(1), ...store.linksFor(2)].map((link) => link.target)).toEqual(['https://github.com/o/r/pull/3']);
     store.close();
   });
@@ -649,9 +651,10 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect(store.workItem(1)).toMatchObject({ status: 'awaiting-approval', approvalHeld: false });
-    store.updateWorkItem(1, { status: 'running', approvalHeld: true });
-    expect(store.workItem(1)?.approvalHeld).toBe(true);
+    expect(store.workItem(1)?.status).toBe('awaiting-approval');
+    expect(store.work.approval(1)?.held).toBe(false);
+    store.work.holdApproval(1, true);
+    expect(store.work.approval(1)?.held).toBe(true);
     store.close();
   });
 
@@ -850,7 +853,7 @@ describe('Store', () => {
   it("finds the newest work item at a linked worktree's path", () => {
     const store = Store.open(':memory:');
     const ticket = store.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
-    const item = (id: number) => ({ ticketId: ticket.id, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, approvalPrompt: null, approvalSummary: null, approvalReport: null, approvalHeld: false, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
+    const item = (id: number) => ({ ticketId: ticket.id, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
 
     store.insertWorkItem(item(1));
 
@@ -872,7 +875,7 @@ describe('Store', () => {
   it.skipIf(process.platform === 'win32')('tells apart worktree paths that differ only in case off Windows', () => {
     const store = Store.open(':memory:');
     const ticket = (key: string, title: string) => store.insertTicket({ source: 'github', sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
-    const item = (ticketId: number, id: number) => ({ ticketId, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, approvalPrompt: null, approvalSummary: null, approvalReport: null, approvalHeld: false, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
+    const item = (ticketId: number, id: number) => ({ ticketId, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
     const upper = ticket('1', 'Upper');
     const lower = ticket('2', 'Lower');
     const upperItem = store.insertWorkItem(item(upper.id, 1));
@@ -887,7 +890,7 @@ describe('Store', () => {
   it('keeps one paste per label per work item, replacing its file in place (R60)', () => {
     const store = Store.open(':memory:');
     const ticket = store.insertTicket({ source: 'zoho', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
-    const item = (id: number) => ({ ticketId: ticket.id, playbook: 'support:defect', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, approvalPrompt: null, approvalSummary: null, approvalReport: null, approvalHeld: false, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
+    const item = (id: number) => ({ ticketId: ticket.id, playbook: 'support:defect', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
     const first = store.insertWorkItem(item(1));
     const second = store.insertWorkItem(item(2));
 

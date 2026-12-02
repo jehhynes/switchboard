@@ -78,9 +78,13 @@ export class Harness {
   /** Sessions whose conversation holds an unanswered question card, as the hub reads it (PRD R103). */
   readonly questionCards = new Set<string>();
 
-  /** `store`: one opened from a file, such as a migrated database; an in-memory one by default. */
-  constructor(options: { settings?: Settings; playbooks?: Map<string, Playbook>; store?: Store } = {}) {
+  /**
+   * `store`: one opened from a file, such as a migrated database; an in-memory one by default. `sessions`: how many sessions an earlier harness
+   * started in that store, so new session IDs follow theirs.
+   */
+  constructor(options: { settings?: Settings; playbooks?: Map<string, Playbook>; store?: Store; sessions?: number } = {}) {
     this.store = options.store ?? Store.open(':memory:');
+    this.#sessions = options.sessions ?? 0;
     this.settings = options.settings ?? settings();
     this.playbooks = options.playbooks ?? playbooks();
   }
@@ -159,6 +163,11 @@ export class Harness {
 
   item(id: number) {
     return this.store.workItem(id)!;
+  }
+
+  /** The work item's approval, or null. */
+  approval(id: number) {
+    return this.store.work.approval(id);
   }
 
   status(id: number): string {

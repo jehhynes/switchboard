@@ -569,7 +569,8 @@ describe('sessions an earlier hub ran in the background (PRD R93)', () => {
     h.act({ type: 'marker', sessionId: idle, state: 'idle', detail: null });
 
     h.act({ type: 'end-legacy' });
-    expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', error: MESSAGES.legacyEnded, approvalPrompt: '/publish 7' });
+    expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', error: MESSAGES.legacyEnded });
+    expect(h.approval(1)).toMatchObject({ prompt: '/publish 7' });
     expect(h.store.session(starting)).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: MESSAGES.legacyEnded });
     expect(h.item(2)).toMatchObject({ status: 'failed', error: MESSAGES.legacyEnded });
     expect(h.store.session(idle)).toMatchObject({ state: 'ended', outcome: null });

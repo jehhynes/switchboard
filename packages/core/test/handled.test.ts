@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MIGRATIONS, Store } from '../src/store.js';
 import { Harness, issue, MINUTE } from './flowHarness.js';
-import { legacyDb } from './legacyDb.js';
+import { legacyDb, withoutApprovalRecords } from './legacyDb.js';
 
 function setup() {
   const h = new Harness();
@@ -198,7 +198,8 @@ describe('handled assignments', () => {
 
       // The schema before the table, holding what History logged; the last registration as logged before its work item was.
       const raw = legacyDb(path);
-      raw.exec(`DROP TABLE handledAssignments; PRAGMA user_version = ${MIGRATIONS.length - 1}`);
+      withoutApprovalRecords(raw);
+      raw.exec(`DROP TABLE handledAssignments; PRAGMA user_version = ${MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE handledAssignments'))}`);
       raw.exec(`UPDATE events SET detail = json_remove(detail, '$.reportedByWorkItemId', '$.reportedByPlaybook') WHERE type = 'handled' AND json_extract(detail, '$.key') = '${unassigned.key}'`);
       raw.close();
 

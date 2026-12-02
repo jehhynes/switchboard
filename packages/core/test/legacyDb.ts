@@ -11,3 +11,18 @@ export function legacyDb(path: string): DatabaseSync {
   db.exec('PRAGMA synchronous = OFF; PRAGMA journal_mode = MEMORY');
   return db;
 }
+
+/**
+ * Returns a database the current schema wrote to the schema before approvals were records: the work item's approval columns, filled from its
+ * approval, and no approvals table. Columns added this way come last, which reads the same by name.
+ */
+export function withoutApprovalRecords(db: DatabaseSync): void {
+  db.exec(`ALTER TABLE workItems ADD COLUMN approvalPrompt TEXT;
+    ALTER TABLE workItems ADD COLUMN approvalSummary TEXT;
+    ALTER TABLE workItems ADD COLUMN approvalReport TEXT;
+    ALTER TABLE workItems ADD COLUMN approvalHeld INTEGER NOT NULL DEFAULT 0;
+    UPDATE workItems SET (approvalPrompt, approvalSummary, approvalReport, approvalHeld) =
+      (SELECT prompt, summary, draft, held FROM approvals WHERE approvals.workItemId = workItems.id)
+      WHERE id IN (SELECT workItemId FROM approvals);
+    DROP TABLE approvals;`);
+}

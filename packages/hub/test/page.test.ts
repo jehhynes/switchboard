@@ -26,7 +26,7 @@ import type { DockView } from '../src/dock.js';
 import { PAGE_ASSETS } from '@switchboard/web';
 import { pageAsset } from '../src/pageAssets.js';
 import { LOCAL_FILES_PAIRED_ONLY, localRoots, openLocalFile } from '../src/localFiles.js';
-import { item, NOW, session, snapshot, triage } from './views.js';
+import { approvalOf, item, NOW, session, snapshot, triage } from './views.js';
 import { until } from './helpers.js';
 
 let dir: string;
@@ -582,7 +582,7 @@ describe('pageActions', () => {
 
   it("offers Open in VS Code for a row with a window, then the row's Open report with its draft, never History, Open changes or Open in terminal", () => {
     const worktree = { id: 1, ticketId: 1, path: 'D:/git/wt/101', branch: '101', linkedBy: 'report' as const };
-    const review = rowOf(item(1, { status: 'awaiting-approval', worktree, approvalReport: 'D:/git/wt/101/report.md' }));
+    const review = rowOf(item(1, { status: 'awaiting-approval', worktree, approval: approvalOf(1, { draft: 'D:/git/wt/101/report.md' }) }));
 
     expect(pageOpens(review)).toEqual([{ label: 'Open in VS Code', icon: 'vscode' }, { label: 'Open report', icon: 'symbol-file', file: 'D:/git/wt/101/report.md' }]);
     expect(pageReportOf(review)).toBe('D:/git/wt/101/report.md');
@@ -601,7 +601,7 @@ describe('pageActions', () => {
     expect(pageOpens(windowless)).toEqual([{ label: 'Open report', icon: 'symbol-file', file: 'D:/git/wt/101/report.md' }]);
     expect(pageCommandOf(windowless, 'Open in VS Code')).toEqual({ refused: 'This work item can no longer do that.' });
     // A row that is not awaiting approval has no report.
-    expect(pageReportOf(rowOf(item(1, { worktree, approvalReport: 'D:/git/wt/101/report.md' })))).toBeNull();
+    expect(pageReportOf(rowOf(item(1, { worktree, approval: approvalOf(1, { draft: 'D:/git/wt/101/report.md' }) })))).toBeNull();
     // A folder-hosted conversation opens its folder.
     expect(pageCommandOf({ window: { name: 'f', title: 't', folders: ['D:/w'], file: null, hosted: true, folder: 'D:/w' }, commands: [] }, 'Open in VS Code')).toEqual({ destination: 'D:/w' });
   });

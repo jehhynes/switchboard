@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { needsMessage, needsReason, newlyNeeding } from '../src/needs.js';
 import type { Snapshot, WorkItemView } from '../src/snapshot.js';
 import { PROVIDER_LABELS, PROVIDERS } from './helpers.js';
-import { session as shown } from './views.js';
+import { approvalOf, session as shown } from './views.js';
 
 const NOW = Date.UTC(2026, 9, 7, 12);
 
@@ -43,10 +43,7 @@ function item(id: number, status: WorkItemView['status'], patch: Partial<WorkIte
     error: null,
     unassignedAt: null,
     queuedAt: null,
-    approvalPrompt: null,
-    approvalSummary: null,
-    approvalReport: null,
-    approvalHeld: false,
+    approval: null,
     createdAt: NOW,
     statusAt: NOW,
     runStartedAt: NOW,
@@ -125,18 +122,18 @@ describe('newlyNeeding', () => {
   });
 
   it('skips an item that held an approval while its resumed session ran, unless its ticket wakes from a snooze', () => {
-    const held = { approvalHeld: true, approvalPrompt: '/publish' };
+    const held = { approval: approvalOf(1, { held: true }) };
     const running = snapshot([item(1, 'running', held), item(2, 'running', held), item(3, 'running', held, true), item(4, 'running', held)]);
     const back = snapshot([
-      item(1, 'awaiting-approval', { approvalPrompt: '/publish' }),
-      item(4, 'blocked', { approvalPrompt: '/publish' }),
+      item(1, 'awaiting-approval', { approval: approvalOf(1) }),
+      item(4, 'blocked', { approval: approvalOf(4) }),
       item(2, 'running', { ...held, sessions: [session({ state: 'waiting' })] }),
       item(3, 'running', { ...held, sessions: [session({ state: 'waiting' })] }),
     ]);
 
     expect(ids(newlyNeeding(running, back))).toEqual([3]);
     // Without a held approval, the same return notifies.
-    expect(ids(newlyNeeding(snapshot([item(1, 'running')]), snapshot([item(1, 'awaiting-approval', { approvalPrompt: '/publish' })])))).toEqual([1]);
+    expect(ids(newlyNeeding(snapshot([item(1, 'running')]), snapshot([item(1, 'awaiting-approval', { approval: approvalOf(1) })])))).toEqual([1]);
   });
 
   it('skips a snoozed item until it wakes', () => {
