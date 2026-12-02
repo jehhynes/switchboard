@@ -11,6 +11,7 @@ import { loadConfig } from '../settings/config.js';
 import { postToHub } from '../lifecycle/client.js';
 import { call } from '../lifecycle/http.js';
 import { listenHub } from '../routes/server.js';
+import { declared } from '../routes/test/declared.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../sessions/report.js';
 import { openStream, tempHome, until } from './helpers.js';
@@ -291,7 +292,7 @@ describe('createHubApp', () => {
     const post = async (path: string, body: Record<string, unknown>) => {
       const answer = await fetch(`http://127.0.0.1:${server.port}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${server.port}`, Cookie: cookie }, body: JSON.stringify({ window: key, opId: 'o1', ...body }) });
 
-      return { status: answer.status, body: (await answer.json()) as Record<string, unknown> };
+      return declared(app.routes!.find((one) => one.route.path === path)!.route, { status: answer.status, body: (await answer.json()) as Record<string, unknown> });
     };
     const read = await post(SETTINGS_READ.path, {});
     const config = SETTINGS_READ.response.parse(read.body);

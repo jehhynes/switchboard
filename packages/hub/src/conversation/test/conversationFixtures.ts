@@ -22,6 +22,7 @@ import type { PageHeader } from '../../access/page.js';
 import { NOW, item, session, snapshot } from '../../test/views.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { PROVIDERS } from '../../test/helpers.js';
+import { declaredAnswers } from './sessionRoutes.js';
 
 export let dir: string;
 
@@ -147,7 +148,7 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ConversationServ
   let hooks = true;
   const activity = new Activity();
   const make = () =>
-    new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity,
       store,
       windows: scopes,
@@ -164,7 +165,7 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ConversationServ
       newId: () => String(++id),
       log: (line) => logs.push(line),
       ...extra,
-    });
+    }));
   const service = make();
 
   stored(store, view);

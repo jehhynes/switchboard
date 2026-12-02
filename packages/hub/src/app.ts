@@ -20,7 +20,7 @@ import { PluginRegistry } from './sources/plugins.js';
 import type { Config } from './settings/config.js';
 import type { HubApp } from './lifecycle/serve.js';
 import { handleRoute } from './routes/server.js';
-import type { Reply, RouteHandler } from './routes/server.js';
+import type { ReplyTo, RouteHandler, RouteReply } from './routes/server.js';
 import { BUILT_IN_PROVIDERS, Runtime } from './runtime.js';
 import type { ReportBody, RuntimeDeps } from './runtime.js';
 import { ConversationService, claudePaths } from './conversation/conversation.js';
@@ -722,7 +722,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   conversation.start();
 
   /** A list header command's answer: done, or 409 with the hub's refusal. */
-  const done = (why: string | null): Reply => (why === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: why } });
+  const done = (why: string | null): RouteReply<{ done: true }> => (why === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: why } });
   // The routes the web page posts as page commands: the Settings editor's (PRD R54, architecture.md § Settings), the list header's, the New
   // session form's, the shown work item's, the list rows' and the shown session's.
   const routes = [
@@ -753,7 +753,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
       return { status: 200, body: { errors: errors.map((error) => error.message), issues: settingsIssues(errors), warnings: settingsWarnings(settings) } };
     }),
-    handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read }) => {
+    handleRoute(SETTINGS_SAVE, async ({ value, version, configDir: read }): Promise<ReplyTo<typeof SETTINGS_SAVE>> => {
       const moved = movedFrom(read);
 
       if (moved !== null) {
@@ -763,7 +763,11 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       const draft = await plugins.resolve(pluginPaths(value, providers) ?? []);
       const result = saveSettings(configDir, value, version, providers, runtime.enabledSources(), store.work.homeRepos(), draft);
 
-      return result.errors.length === 0 ? { status: 200, body: { saved: true, version: result.version } } : { status: 409, body: { errors: result.errors } };
+      if (result.version === null) {
+        return { status: 409, body: { errors: result.errors } };
+      }
+
+      return { status: 200, body: { saved: true, version: result.version } };
     }),
     // The list header's commands (architecture.md § Web page, List header).
     handleRoute(SOURCE_SET, async ({ name, enabled }) => {

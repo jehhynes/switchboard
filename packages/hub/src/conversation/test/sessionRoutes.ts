@@ -1,17 +1,62 @@
-// The shown session's routes as the router answers a page that owns its page key: the body parsed by the route's declaration, a malformed one
-// refused with 400 and the declaration's reason, then the handler with the body's page key (`handleRoute` in ../src/server.ts).
+// The conversation service's routes as the router answers a page that owns its page key, through `handleRoute` (../../routes/server.ts),
+// and each 200 answer of the real service held to its route's declared response (`declared`).
 import type { Route } from '@switchboard/core/route';
+import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
+import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
+import { HISTORY, PAGE_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
+import { handleRoute } from '../../routes/server.js';
+import { declared } from '../../routes/test/declared.js';
+import type { Reply, RouteReply } from '../../routes/server.js';
 import type { ConversationService } from '../conversation.js';
 import type { PageConsole } from '../../sessions/console.js';
 
-type Refused = { status: number; body: { error: string } };
+/** The service's route methods, each by the route it answers. */
+const ROUTES = {
+  select: SELECT,
+  seen: SEEN,
+  pageFocus: PAGE_FOCUS,
+  history: HISTORY,
+  pageHistory: PAGE_HISTORY,
+  pageTabs: PAGE_TABS,
+  rowAction: ROW_ACTION,
+  poolAction: POOL_ACTION,
+  rowMove: ROW_MOVE,
+  rowCommand: ROW_COMMAND,
+  rowOpen: ROW_OPEN,
+  rowPaste: ROW_PASTE,
+  send: SEND,
+  answer: ANSWER,
+  resume: RESUME,
+  prompt: PROMPT,
+  promptKey: PROMPT_KEY,
+  contextDetails: CONTEXT_DETAILS,
+  commands: COMMANDS,
+} satisfies { [K in keyof ConversationService]?: Route<unknown, unknown> };
 
-function routed<I, R>(route: Route<I, unknown>, handle: (key: string, input: I) => R, body: Record<string, unknown>): R | Refused {
-  const input = route.input.parse(body);
+/** `service`, with each route method's 200 answers checked by {@link declared}, so a test that calls one directly checks it too. */
+export function declaredAnswers(service: ConversationService): ConversationService {
+  for (const [name, route] of Object.entries(ROUTES) as [keyof typeof ROUTES, Route<unknown, unknown>][]) {
+    const method = service[name].bind(service) as (key: string, input: unknown) => Reply | Promise<Reply>;
 
-  return 'error' in input ? { status: 400, body: { error: input.error } } : handle(String(body['window']), input.value);
+    Object.defineProperty(service, name, {
+      value: (key: string, input: unknown) => {
+        const reply = method(key, input);
+
+        return reply instanceof Promise ? reply.then((one) => declared(route, one)) : declared(route, reply);
+      },
+    });
+  }
+
+  return service;
+}
+
+/** The route's answer to `body`, whose `window` names the page key. */
+async function routed<I, O>(route: Route<I, O>, handle: (key: string, input: I) => RouteReply<O> | Promise<RouteReply<O>>, body: Record<string, unknown>): Promise<Reply> {
+  const reply = await handleRoute(route, async (input, { key }) => handle(key, input)).answer(body, { key: String(body['window']), remote: false });
+
+  return declared(route as Route<unknown, unknown>, reply);
 }
 
 type Service = Pick<ConversationService, 'send' | 'answer' | 'resume' | 'prompt' | 'promptKey' | 'contextDetails' | 'commands'>;

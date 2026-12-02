@@ -1,5 +1,6 @@
 import type { LogLevel } from '@switchboard/core';
-import type { ConsoleInput } from '@switchboard/core/sessionInputRoutes';
+import type { CONSOLE_INPUT, ConsoleInput } from '@switchboard/core/sessionInputRoutes';
+import type { Refusal, ReplyTo } from '../routes/server.js';
 import type { Session, SessionView } from '@switchboard/core';
 import { refusal } from '../conversation/conversation.js';
 import { SESSION_RELAUNCHED } from '../runtime.js';
@@ -36,7 +37,7 @@ export type ConsoleSend = (event: string, data: unknown) => boolean;
  */
 export class PageConsole {
   readonly #open = new Set<{ key: string; sessionId: string; scopeGen: number; launch: string | null; close(): void }>();
-  readonly #answers = new Map<string, Promise<{ status: number; body: unknown }>>();
+  readonly #answers = new Map<string, Promise<ReplyTo<typeof CONSOLE_INPUT>>>();
   readonly #queues = new Map<string, Promise<unknown>>();
   readonly #timer: NodeJS.Timeout;
 
@@ -160,7 +161,7 @@ export class PageConsole {
    * with `cols` and `rows` first resizes the session to the console that types; `data` may be empty to resize alone. Refused as `history` is,
    * and with 409 for another launch or an ended session. A repeated `opId` answers the first result; one page's keys are typed in order.
    */
-  input(window: string, { scopeGen, opId, sessionId, launch, data, cols, rows }: ConsoleInput): Promise<{ status: number; body: unknown }> {
+  input(window: string, { scopeGen, opId, sessionId, launch, data, cols, rows }: ConsoleInput): Promise<ReplyTo<typeof CONSOLE_INPUT>> {
     const done = this.#answers.get(`${window} ${opId}`);
 
     if (done !== undefined) {
@@ -190,7 +191,7 @@ export class PageConsole {
   }
 
   /** Why the keys cannot go to the session now: the page's scope, the session and the launch the page showed; null when they can. */
-  #refused(window: string, scopeGen: number, sessionId: string, launch: string | null): { status: number; body: unknown } | null {
+  #refused(window: string, scopeGen: number, sessionId: string, launch: string | null): Refusal | null {
     const refused = refusal({ known: this.deps.isPage(window), scope: this.deps.isPage(window) ? this.deps.scope(window) : null }, scopeGen, sessionId);
 
     if (refused !== null) {
@@ -207,7 +208,7 @@ export class PageConsole {
     return (session!.launchId ?? null) !== launch ? { status: 409, body: { error: SESSION_RELAUNCHED } } : null;
   }
 
-  async #type(window: string, scopeGen: number, sessionId: string, launch: string | null, data: string, size: { cols: number; rows: number } | null): Promise<{ status: number; body: unknown }> {
+  async #type(window: string, scopeGen: number, sessionId: string, launch: string | null, data: string, size: { cols: number; rows: number } | null): Promise<ReplyTo<typeof CONSOLE_INPUT>> {
     const before = this.#refused(window, scopeGen, sessionId, launch);
 
     if (before !== null) {

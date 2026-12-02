@@ -24,7 +24,7 @@ import { NOW, item, session, snapshot } from '../../test/views.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conversationFixtures.js';
 import { PROVIDERS } from '../../test/helpers.js';
-import { commandsVia, contextDetailsVia, sendVia } from './sessionRoutes.js';
+import { commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRoutes.js';
 
 describe('hosted conversations on the page (architecture.md § Window scope)', () => {
   function setup() {
@@ -36,7 +36,7 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
     const held = new FakeHeld();
     let id = 0;
     const titles: Array<{ workItemId: number; title: string; origin: string }> = [];
-    const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       windows: scopes,
@@ -49,7 +49,7 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
       newId: () => String(++id),
       providerTitle: (workItemId, title, origin) => titles.push({ workItemId, title, origin }),
       log: (line) => logs.push(line),
-    });
+    }));
     const logs: string[] = [];
     const hosted: WorkItemView[] = [];
 
@@ -133,7 +133,7 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
     expect(context.logs.filter((line) => line.includes('conversation read failed'))).toEqual(['session big conversation read failed: RangeError: Cannot create a string longer than 0x1fffffe8 characters']);
   });
 
-  it("lists a hosted conversation with its host's work item, and refuses another page's sessions and a stale scope generation", () => {
+  it("lists a hosted conversation with its host's work item, and refuses another page's sessions and a stale scope generation", async () => {
     const { view, scopes, service, host, open } = setup();
     // Both work items run in D:/w12, as Support work items share one folder; only the host link decides.
     const mineHosted = host(view.file, 'h1');
@@ -155,12 +155,12 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
     expect(service.history(mine.key, { scopeGen: 2, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
     expect(service.history(mine.key, { scopeGen: 1, sessionId: 'h1', before: null })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
     expect(service.seen(theirs.key, { scopeGen: 1, sessionId: 'h1', ids: [] })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
-    expect(sendVia(service, { window: theirs.key, scopeGen: 1, opId: 'o6', sessionId: 'h1', launch: null, text: 'hi' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
+    expect(await sendVia(service, { window: theirs.key, scopeGen: 1, opId: 'o6', sessionId: 'h1', launch: null, text: 'hi' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
     expect(service.select('forged', { workItemId: 2 })).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
     expect(service.select(mine.key, { workItemId: 999 })).toEqual({ status: 403, body: { error: 'Switchboard has no such work item, or that session is not one of its sessions.' } });
   });
 
-  it("gives a folder-hosted conversation's page only that folder's conversations, never the item work in the folder, and refuses each the other's sessions", () => {
+  it("gives a folder-hosted conversation's page only that folder's conversations, never the item work in the folder, and refuses each the other's sessions", async () => {
     const { scopes, service, view, host, open } = setup();
     const inFolder = host('D:/git/support', 'f1');
     const inItem = host(view.file, 'a1');
@@ -171,7 +171,7 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
     expect(scopes.scope(itemPage.key)?.conversations).toEqual([{ workItemId: 2, primary: true }, { workItemId: inItem, primary: false }]);
     expect(service.history(folder.key, { scopeGen: 1, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
     expect(service.history(itemPage.key, { scopeGen: 1, sessionId: 'f1', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
-    expect(sendVia(service, { window: itemPage.key, scopeGen: 1, opId: 'h3', sessionId: 'f1', launch: null, text: 'hi' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
+    expect(await sendVia(service, { window: itemPage.key, scopeGen: 1, opId: 'h3', sessionId: 'f1', launch: null, text: 'hi' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
   });
 
   it('counts each conversation unread on its own and sends the dropdown when it changes, without moving the selection', async () => {
@@ -235,7 +235,7 @@ describe('ConversationService', () => {
     const projects = join(dir, 'projects');
     const logs: string[] = [];
     let id = 0;
-    const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       windows: scopes,
@@ -252,7 +252,7 @@ describe('ConversationService', () => {
       newId: () => String(++id),
       log: (line) => logs.push(line),
       ...extra,
-    });
+    }));
 
     held.transcript = (session) => (session === 's2' ? join(projects, projectSlug('D:/w12'), 'n2.jsonl') : null);
 
@@ -521,7 +521,7 @@ describe('ConversationService', () => {
       transcript('D:/w12', 'n2', [...replies(reply, 20), listing]);
       const { key } = open(2);
 
-      expect(commandsVia(service, { window: key, scopeGen: 1, opId: 'o1', sessionId: 's2' })).toMatchObject({ status: 200, body: { commands: [{ name: 'clear' }, { name: 'compact' }, { name: 'late', description: 'Listed late' }] } });
+      expect(await commandsVia(service, { window: key, scopeGen: 1, opId: 'o1', sessionId: 's2' })).toMatchObject({ status: 200, body: { commands: [{ name: 'clear' }, { name: 'compact' }, { name: 'late', description: 'Listed late' }] } });
     });
   });
 
@@ -537,7 +537,7 @@ describe('ConversationService', () => {
     const { key } = open(2);
     const other = open(3).key;
 
-    expect(commandsVia(service, { window: key, scopeGen: 1, opId: 'o1', sessionId: 's2' })).toEqual({
+    expect(await commandsVia(service, { window: key, scopeGen: 1, opId: 'o1', sessionId: 's2' })).toEqual({
       status: 200,
       body: {
         commands: [
@@ -549,11 +549,11 @@ describe('ConversationService', () => {
         ],
       },
     });
-    expect(commandsVia(service, { window: key, scopeGen: 1, opId: 'o2', sessionId: 's3' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
-    expect(commandsVia(service, { window: other, scopeGen: 1, opId: 'o3', sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
-    expect(commandsVia(service, { window: 'forged', scopeGen: 1, opId: 'o4', sessionId: 's2' })).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
-    expect(commandsVia(service, { window: key, scopeGen: 0, opId: 'o5', sessionId: 's2' })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
-    expect(commandsVia(service, { window: key, scopeGen: 1, sessionId: 7 })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } });
+    expect(await commandsVia(service, { window: key, scopeGen: 1, opId: 'o2', sessionId: 's3' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
+    expect(await commandsVia(service, { window: other, scopeGen: 1, opId: 'o3', sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
+    expect(await commandsVia(service, { window: 'forged', scopeGen: 1, opId: 'o4', sessionId: 's2' })).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
+    expect(await commandsVia(service, { window: key, scopeGen: 0, opId: 'o5', sessionId: 's2' })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
+    expect(await commandsVia(service, { window: key, scopeGen: 1, sessionId: 7 })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } });
   });
 
 it("sends a window its session's context size from the transcript, again only when a main-chain request changes it (architecture.md § Context meter)", async () => {
@@ -586,7 +586,7 @@ it("sends a window its session's context size from the transcript, again only wh
     // A request that builds the session's view without sending it does not count as the window having the new size.
     lines.push(usage('a4', 160_000));
     transcript('D:/w12', 'n2', lines);
-    expect(sendVia(service, { window: key, scopeGen: 1, opId: 'op-x', sessionId: 's2', launch: 'other', text: 'x' }).status).toBe(409);
+    expect((await sendVia(service, { window: key, scopeGen: 1, opId: 'op-x', sessionId: 's2', launch: 'other', text: 'x' })).status).toBe(409);
     await service.poll();
     expect(frames.filter((frame) => frame.type === 'session').at(-1)).toMatchObject({ session: { context: { used: 161_100 } } });
 
@@ -668,7 +668,7 @@ describe('the Claude conversation poll (mechanics M165)', () => {
       });
     };
     const scopes = new WindowScopes({ store, windows: WINDOWS, newKey: () => 'k1' });
-    const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session), activity: new Activity(), store, windows: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), hooks: () => true, now: () => NOW, newId: () => '1', log: () => {} });
+    const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session), activity: new Activity(), store, windows: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), hooks: () => true, now: () => NOW, newId: () => '1', log: () => {} }));
     const ticket = store.insertTicket({ source: 'adhoc', sourceKey: 'busy', ref: '#busy', sourceId: null, title: 'Busy', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' } as never);
     const workItem = store.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: NOW } as never);
 

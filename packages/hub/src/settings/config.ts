@@ -11,7 +11,7 @@ import {
   templateError,
   TRIAGE_VARIABLES,
 } from '@switchboard/core';
-import type { Playbook, PlaybookError, Provider, ProviderDeclarations, Result, SettingsIssue, Settings, SourceIdentity, SourceSettings } from '@switchboard/core';
+import type { Json, JsonObject, Playbook, PlaybookError, Provider, ProviderDeclarations, Result, SettingsIssue, Settings, SourceIdentity, SourceSettings } from '@switchboard/core';
 import { pluginSet } from '../sources/plugins.js';
 import type { PluginSet } from '../sources/plugins.js';
 
@@ -173,6 +173,8 @@ export function noKind(kind: string, plugins: PluginSet = pluginSet()): string {
 }
 
 /** A hash of a file's text, so a save can refuse to overwrite a change made since it was read. Null for a missing file. */
+export function fileVersion(text: string): string;
+export function fileVersion(text: string | null): string | null;
 export function fileVersion(text: string | null): string | null {
   return text === null ? null : createHash('sha256').update(text).digest('hex');
 }
@@ -282,7 +284,7 @@ export interface SettingsFile {
   path: string;
   version: string | null;
   /** The parsed JSON, `{}` for a missing file, or null when the file is not JSON. */
-  value: unknown;
+  value: Json;
   /** Why the file cannot be edited as JSON. */
   error: string | null;
 }
@@ -292,17 +294,17 @@ export interface SettingsFile {
  * the editors show Brief replies as the hub reads it and their next save writes only the new key; a value that is not true or false, old or new,
  * is left for the editors to show as an error.
  */
-export function withBriefReplies(value: unknown): unknown {
-  const isRecord = (one: unknown): one is Record<string, unknown> => typeof one === 'object' && one !== null && !Array.isArray(one);
+export function withBriefReplies(value: Json): Json {
+  const isRecord = (one: Json | undefined): one is JsonObject => typeof one === 'object' && one !== null && !Array.isArray(one);
   const voice = isRecord(value) ? value['voice'] : undefined;
 
-  if (!isRecord(voice) || typeof voice['expandReplies'] !== 'boolean') {
+  if (!isRecord(value) || !isRecord(voice) || typeof voice['expandReplies'] !== 'boolean') {
     return value;
   }
 
   const { expandReplies, ...rest } = voice;
 
-  return { ...(value as Record<string, unknown>), voice: 'briefReplies' in rest ? rest : { ...rest, briefReplies: !expandReplies } };
+  return { ...value, voice: 'briefReplies' in rest ? rest : { ...rest, briefReplies: !expandReplies } };
 }
 
 /** Reads settings.json for the settings editor, valid or not. */
@@ -345,7 +347,7 @@ export function filePluginPaths(configDir: string, providers: ProviderDeclaratio
 }
 
 /** A save's refusal, or the version of the text it wrote, so the editor can keep editing over it. */
-export type SaveResult = { errors: string[]; version: string | null };
+export type SaveResult = { errors: string[]; version: null } | { errors: []; version: string };
 
 /** Writes settings.json as formatted JSON. Refuses when the file changed since `version` was read, or with the errors of {@link checkSettings}. */
 export function saveSettings(

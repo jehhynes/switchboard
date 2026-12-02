@@ -10,7 +10,7 @@ import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { WindowScopes } from '../../access/windows.js';
 import { item, session, snapshot } from '../../test/views.js';
 import { PROVIDERS } from '../../test/helpers.js';
-import { answerVia, commandsVia, contextDetailsVia, sendVia } from './sessionRoutes.js';
+import { answerVia, commandsVia, contextDetailsVia, declaredAnswers, sendVia } from './sessionRoutes.js';
 
 const recorded = JSON.parse(readFileSync(new URL('../../../../codex/src/test/fixtures/app-server.json', import.meta.url), 'utf8')) as { user: Json; reply: Json; question: Json };
 const closes: Array<() => void> = [];
@@ -36,7 +36,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>) {
   let windows:Json[]=[];
   const runner={usageWindows:()=>windows,startSettings:()=>start,subscription:()=>0,configure:vi.fn(async()=>{}),restoreInstructions:vi.fn(async()=>{}),follow:vi.fn(async()=>({status:{type:'idle'}})),history:vi.fn(async(threadId:string)=>threadId==='thread-1'?turns:[]),send:vi.fn(async()=>{})};
   const frames:Json[]=[];const others:Json[]=[];const titles:string[]=[];let adapter:CodexConversationAdapter;
-  const service=new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,windows:scopes,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve:async()=>{throw new Error('Codex must not reserve terminal input');},write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},hooks:()=>false,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:changed=>[adapter=new CodexConversationAdapter({store,server:server as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,newId:()=>String(++id),log:()=>{},requestsChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)},changed)]});
+  const service=declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),activity:new Activity(),store,windows:scopes,projectsDir:'/unused',claudeConfig:'/unused',screen:async()=>{throw new Error('Codex must not read a screen');},input:{reserve:async()=>{throw new Error('Codex must not reserve terminal input');},write:async()=>{throw new Error('Codex must not type');},cannotType:()=> 'holder unavailable'},hooks:()=>false,now:()=>now,newId:()=>String(++id),log:()=>{},...(resume===undefined?{}:{resume}),adapters:changed=>[adapter=new CodexConversationAdapter({store,server:server as unknown as AppServer,runner:runner as unknown as AppServerRunner,now:()=>now,newId:()=>String(++id),log:()=>{},requestsChanged:()=>service.sessionsChanged(),providerTitle:(_id,title)=>titles.push(title)},changed)]}));
   service.open(key,frame=>frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   service.open(other,frame=>others.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   closes.push(()=>{service.stop();store.close();});
@@ -56,14 +56,14 @@ describe('Codex conversation adapter and shared service',()=>{
     const p=setup(resume);await p.service.poll();
     p.store.updateSession('s1',{state:'ended',endedAt:1_000,released:true});
     expect(sessionView(p.store.session('s1')!, sessionViewOf(BUILT_IN_PROVIDERS, p.store.session('s1')!),true,false)).toMatchObject({conversation:'full',reason:null,state:'ended'});
-    const result=sendVia(p.service, p.body);expect(result.status).toBe(200);
+    const result=await sendVia(p.service, p.body);expect(result.status).toBe(200);
     const id=(result.body as {message:{id:string}}).message.id;
     await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',id,'hello',[],undefined,expect.any(Function)));
     expect(resume).toHaveBeenCalledWith('s1');
     expect(p.store.message(id)?.delivery).toBe('sent');
 
     p.store.updateSession('s1',{state:'ended',endedAt:2_000,released:true});refuse='A newer session of this work item started; this one cannot resume.';
-    const refused=sendVia(p.service, {...p.body,launch:'launch-2',opId:'op-2'});
+    const refused=await sendVia(p.service, {...p.body,launch:'launch-2',opId:'op-2'});
     const gone=(refused.body as {message:{id:string}}).message.id;
     await vi.waitFor(()=>expect(p.store.message(gone)).toBeNull());
     expect(p.frames.some(f=>f['type']==='message'&&(f['message'] as Json)['id']===gone&&(f['message'] as Json)['delivery']==='not-sent'&&(f['message'] as Json)['error']===refuse)).toBe(true);
@@ -78,7 +78,7 @@ describe('Codex conversation adapter and shared service',()=>{
     await p.service.poll();
     expect(p.adapter().cannotSend(p.store.session('s1')!)).toContain('daemon gone');
     p.store.updateSession('s1',{state:'ended',endedAt:1_000,released:true});
-    expect(sendVia(p.service, p.body).status).toBe(200);
+    expect((await sendVia(p.service, p.body)).status).toBe(200);
     await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledTimes(1));
     expect(resume).toHaveBeenCalledWith('s1');
   });
@@ -102,7 +102,7 @@ describe('Codex conversation adapter and shared service',()=>{
   it('refuses a message to an ended thread when the hub cannot resume it',async()=>{
     const p=setup();await p.service.poll();
     p.store.updateSession('s1',{state:'ended',endedAt:1_000,released:true});
-    const id=(sendVia(p.service, p.body).body as {message:{id:string}}).message.id;
+    const id=((await sendVia(p.service, p.body)).body as {message:{id:string}}).message.id;
     await vi.waitFor(()=>expect(p.store.message(id)).toBeNull());
     expect(p.runner.send).not.toHaveBeenCalled();
   });
@@ -145,21 +145,21 @@ describe('Codex conversation adapter and shared service',()=>{
 
   it('confirms sends by client ID, returns a repeated opId without a second send, and refuses stale scope or another window',async()=>{
     const p=setup(); await p.service.poll();
-    const result=sendVia(p.service, p.body);expect(result.status).toBe(200);
+    const result=await sendVia(p.service, p.body);expect(result.status).toBe(200);
     const message=(result.body as {message:{id:string}}).message;
     await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',message.id,'hello',[],undefined,expect.any(Function)));
     const event=structuredClone(recorded.user);const raw=(event['params'] as Json)['item'] as Json;raw['clientId']=message.id;raw['content']=[{type:'text',text:'hello'}];
     p.emit(event);p.emit(event);
     expect(p.store.message(message.id)).toMatchObject({delivery:'sent',provisional:false,transcriptUuid:'native-message'});
-    expect(sendVia(p.service, p.body).status).toBe(200);expect(p.runner.send).toHaveBeenCalledTimes(1);
-    expect(sendVia(p.service, {...p.body,window:p.other,opId:'op-other'}).status).toBe(403);
-    expect(sendVia(p.service, {...p.body,scopeGen:99,opId:'op-stale'}).status).toBe(409);
-    expect(sendVia(p.service, {...p.body,launch:'old',opId:'op-old'}).status).toBe(409);
+    expect((await sendVia(p.service, p.body)).status).toBe(200);expect(p.runner.send).toHaveBeenCalledTimes(1);
+    expect((await sendVia(p.service, {...p.body,window:p.other,opId:'op-other'})).status).toBe(403);
+    expect((await sendVia(p.service, {...p.body,scopeGen:99,opId:'op-stale'})).status).toBe(409);
+    expect((await sendVia(p.service, {...p.body,launch:'old',opId:'op-old'})).status).toBe(409);
   });
 
   it('retains uncertain delivery after a lost response and reconciles it from history without resending',async()=>{
     const p=setup();await p.service.poll();p.runner.send.mockRejectedValueOnce(new Error('lost connection'));
-    const result=sendVia(p.service, p.body);const id=(result.body as {message:{id:string}}).message.id;
+    const result=await sendVia(p.service, p.body);const id=(result.body as {message:{id:string}}).message.id;
     await vi.waitFor(()=>expect(p.store.message(id)?.delivery).toBe('uncertain'));
     expect(p.store.message(id)?.error).toContain('before resending');
     const user=structuredClone((recorded.user['params'] as Json)['item']) as Json;user['clientId']=id;
@@ -170,11 +170,11 @@ describe('Codex conversation adapter and shared service',()=>{
 
   it.each([new AppServerError('refused',true),new AppServerError('socket closing',false,true)])('gives a refused or unsent message back and runs compact through the API: %s',async(error)=>{
     const p=setup();await p.service.poll();p.runner.send.mockRejectedValueOnce(error);
-    const result=sendVia(p.service, p.body);const id=(result.body as {message:{id:string}}).message.id;
+    const result=await sendVia(p.service, p.body);const id=(result.body as {message:{id:string}}).message.id;
     await vi.waitFor(()=>expect(p.store.message(id)).toBeNull());
-    expect(sendVia(p.service, p.body).status).toBe(409);
-    expect(commandsVia(p.service, p.body)).toEqual({status:200,body:{commands:[{name:'compact',description:'Compact the conversation'}]}});
-    expect(sendVia(p.service, {...p.body,opId:'compact',text:'/compact',command:true}).status).toBe(200);
+    expect((await sendVia(p.service, p.body)).status).toBe(409);
+    expect(await commandsVia(p.service, p.body)).toEqual({status:200,body:{commands:[{name:'compact',description:'Compact the conversation'}]}});
+    expect((await sendVia(p.service, {...p.body,opId:'compact',text:'/compact',command:true})).status).toBe(200);
     await vi.waitFor(()=>expect(p.server.request).toHaveBeenCalledWith('thread/compact/start',{threadId:'thread-1'},expect.any(Function)));
   });
 
@@ -186,7 +186,7 @@ describe('Codex conversation adapter and shared service',()=>{
     p.runner.send.mockImplementation(async(...args:unknown[])=>{await dispatch('turn/start',args[5] as (()=>string|null)|undefined);});
     p.runner.configure.mockImplementation(async(...args:unknown[])=>{await dispatch('thread/resume',args[1] as (()=>string|null)|undefined);});
     p.server.request.mockImplementation((async(method:string,_params:Json,check?:()=>string|null)=>dispatch(method,check)) as never);
-    const result=sendVia(p.service, {...p.body,text,command:text.startsWith('/')});expect(result.status).toBe(200);
+    const result=await sendVia(p.service, {...p.body,text,command:text.startsWith('/')});expect(result.status).toBe(200);
     const id=(result.body as {message:{id:string}}).message.id;
     p.store.updateSession('s1',{state:'ended',endedAt:1_000});connected();
     await vi.waitFor(()=>expect(p.store.message(id)).toBeNull());
@@ -223,12 +223,12 @@ describe('Codex conversation adapter and shared service',()=>{
 
   it('bounds automatic checks for unknown delivery and refuses sends during release',async()=>{
     const p=setup();await p.service.poll();p.runner.send.mockRejectedValueOnce(new Error('lost'));
-    sendVia(p.service, p.body);await vi.waitFor(()=>expect(p.store.openMessages()[0]?.delivery).toBe('uncertain'));
+    await sendVia(p.service, p.body);await vi.waitFor(()=>expect(p.store.openMessages()[0]?.delivery).toBe('uncertain'));
     for(let n=0;n<5;n++){p.advance();await p.service.poll();}
     const calls=p.runner.history.mock.calls.length;
     p.advance();await p.service.poll();expect(p.runner.history).toHaveBeenCalledTimes(calls);
     p.store.updateSession('s1',{releasing:true});
-    const result=sendVia(p.service, {...p.body,opId:'while-releasing'});const id=(result.body as {message:{id:string}}).message.id;
+    const result=await sendVia(p.service, {...p.body,opId:'while-releasing'});const id=(result.body as {message:{id:string}}).message.id;
     await vi.waitFor(()=>expect(p.store.message(id)).toBeNull());
     expect(p.runner.send).toHaveBeenCalledTimes(1);
   });

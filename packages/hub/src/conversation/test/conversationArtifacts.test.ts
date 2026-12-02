@@ -25,7 +25,7 @@ import { NOW, item, session, snapshot } from '../../test/views.js';
 import { openPageFile } from '../../files/localFiles.js';
 import { dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conversationFixtures.js';
 import { PROVIDERS } from '../../test/helpers.js';
-import { promptKeyVia, promptVia, resumeVia, sendVia } from './sessionRoutes.js';
+import { declaredAnswers, promptKeyVia, promptVia, resumeVia, sendVia } from './sessionRoutes.js';
 
 describe('ConversationService artifacts', () => {
   /** World 2 and 3 as in `world`, with their sessions in this test's folder, so their artifact folders are real. */
@@ -43,7 +43,7 @@ describe('ConversationService artifacts', () => {
     const logged: string[] = [];
     const tagged: Array<[string, string]> = [];
     let changed: ConversationChanged | null = null;
-    const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       adapters: (one) => {
         changed = one;
@@ -61,7 +61,7 @@ describe('ConversationService artifacts', () => {
       switchboardHome: join(dir, 'home'),
       artifactTagged: (cwd, real) => tagged.push([cwd, real]),
       log: (line) => logged.push(line),
-    });
+    }));
 
     stored(store, view);
     scopes.update(view.view);
@@ -300,7 +300,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const held = new FakeHeld();
     const focus: Array<[string, boolean]> = [];
     let id = 0;
-    const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       windows: scopes,
@@ -353,7 +353,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
         return resumeRefusal;
       },
       log: () => {},
-    });
+    }));
     const actions: Array<[number, string, { until: number | null; comment: string | null; text?: string | null; choice?: string | null }]> = [];
     let pollRefusal: string | null = null;
     const refusePoll = (why: string | null) => void (pollRefusal = why);
@@ -497,7 +497,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(frames.some((frame) => frame.type === 'needs')).toBe(false);
   });
 
-  it('starts a page unbound with its key and list, binds it to any work item it selects, and holds it to that work item', () => {
+  it('starts a page unbound with its key and list, binds it to any work item it selects, and holds it to that work item', async () => {
     const { scopes, service, openPage, view } = setup();
     const page = openPage();
 
@@ -510,7 +510,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     // A done work item is listed in Done.
     expect((page.frames[0]!['groups'] as Array<{ key: string; rows: Array<{ workItemId: number }> }>).find((group) => group.key === 'done')?.rows.map((row) => row.workItemId)).toEqual([1]);
     expect(listed.find((row) => row.workItemId === 3)?.title).toBe('Issue <3>');
-    expect(sendVia(service, { window: page.key, scopeGen: 0, opId: 'o', sessionId: 's2', launch: null, text: 'hi' }).status).toBe(403);
+    expect((await sendVia(service, { window: page.key, scopeGen: 0, opId: 'o', sessionId: 's2', launch: null, text: 'hi' })).status).toBe(403);
 
     // Any work item, where a window may select only its own conversations.
     expect(service.select(page.key, { workItemId: 3 })).toEqual({ status: 200, body: { scopeGen: 1 } });
@@ -788,7 +788,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const gen = scopes.scope(page.key)!.scopeGen;
 
     expect((service.hello(page.key) as { sessions: Array<{ conversation: string }> }).sessions[0]!.conversation).toBe('read-only');
-    expect(sendVia(service, { window: page.key, scopeGen: gen, opId: 'm', sessionId: 's4', launch: null, text: 'hi' })).toEqual({ status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } });
+    expect(await sendVia(service, { window: page.key, scopeGen: gen, opId: 'm', sessionId: 's4', launch: null, text: 'hi' })).toEqual({ status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } });
     expect((await resumeVia(service, { window: page.key, scopeGen: gen, opId: 'r', sessionId: 's4' })).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
     expect(service.pageUpload(page.key, gen, 'a.txt', Buffer.from('a')).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
     // Reading it is allowed.
@@ -972,7 +972,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const store = Store.open(':memory:');
     const view = world();
     const scopes = new WindowScopes({ store, windows: WINDOWS, newKey: () => 'pk' });
-    const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+    const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
       windows: scopes,
@@ -989,7 +989,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
         return { sessionId: `new-${made.length}` };
       },
       log: () => {},
-    });
+    }));
 
     stored(store, view);
     scopes.update(view.view);

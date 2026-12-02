@@ -36,6 +36,21 @@ export interface RouteContext {
   remote: boolean;
 }
 
+/** The statuses a route handler refuses with: any but 200, so only a body of the route's declared response answers 200. */
+export type RefusalStatus = 400 | 403 | 404 | 409 | 500;
+
+/** A refusal's body: why, or each error of a settings draft. */
+export type RefusalBody = { error: string } | { errors: string[] };
+
+/** A route handler's refusal. */
+export type Refusal = { status: RefusalStatus; body: RefusalBody };
+
+/** A route handler's answer: the route's declared response with 200, or a refusal. */
+export type RouteReply<O> = { status: 200; body: O } | Refusal;
+
+/** A route handler's answer to `R`. */
+export type ReplyTo<R> = R extends Route<infer _, infer O> ? RouteReply<O> : never;
+
 /** A declared route with the hub's handler for its parsed input (architecture.md § Web page). */
 export interface RouteHandler {
   route: Route<unknown, unknown>;
@@ -44,7 +59,7 @@ export interface RouteHandler {
 }
 
 /** Joins a declaration to the hub's handler, which runs only on input the declaration parsed. */
-export function handleRoute<I, O>(route: Route<I, O>, handle: (input: I, context: RouteContext) => Promise<Reply>): RouteHandler {
+export function handleRoute<I, O>(route: Route<I, O>, handle: (input: I, context: RouteContext) => Promise<RouteReply<O>>): RouteHandler {
   return {
     route,
     answer: async (body, context) => {

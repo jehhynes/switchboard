@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FOLDERS, NEW_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import { chooseProvider, newSessionRoutes } from '../newSession.js';
 import type { RouteContext } from '../../routes/server.js';
+import { declared } from '../../routes/test/declared.js';
 import { PROVIDERS } from '../../test/helpers.js';
 
 let dir: string;
@@ -47,8 +48,11 @@ function setup() {
   });
   const page = 'k1';
   /** Answers `path` as the router does once the caller passed its checks: the page `key`, from this computer unless `remote`. */
-  const answer = (path: string, body: Record<string, unknown>, context: Partial<RouteContext> = {}) =>
-    routes.find((one) => one.route.path === path)!.answer({ window: page, ...body }, { key: page, remote: false, ...context });
+  const answer = (path: string, body: Record<string, unknown>, context: Partial<RouteContext> = {}) => {
+    const handler = routes.find((one) => one.route.path === path)!;
+
+    return handler.answer({ window: page, ...body }, { key: page, remote: false, ...context }).then((reply) => declared(handler.route, reply));
+  };
 
   return { answer, page, events, created, remembered, shown, roots, changed: () => changed };
 }

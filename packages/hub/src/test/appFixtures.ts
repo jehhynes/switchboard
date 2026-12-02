@@ -11,6 +11,7 @@ import { loadConfig } from '../settings/config.js';
 import { postToHub } from '../lifecycle/client.js';
 import { listenHub } from '../routes/server.js';
 import type { RouteContext, RouteHandler } from '../routes/server.js';
+import { declared } from '../routes/test/declared.js';
 import { SOURCE_SET } from '@switchboard/protocol/listHeaderRoutes';
 import type { Snapshot } from '../read-model/snapshot.js';
 import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../sessions/report.js';
@@ -22,8 +23,11 @@ import type { RuntimeDeps } from '../runtime.js';
 /** By default the caller is this computer's page that holds the body's `window`. */
 export const routeOf =
   (app: { routes?: readonly RouteHandler[] | undefined }, path: string) =>
-  (body: unknown, context: RouteContext = { key: String((body as { window?: unknown } | null)?.window ?? ''), remote: false }) =>
-    app.routes!.find((one) => one.route.path === path)!.answer(body, context);
+  (body: unknown, context: RouteContext = { key: String((body as { window?: unknown } | null)?.window ?? ''), remote: false }) => {
+    const handler = app.routes!.find((one) => one.route.path === path)!;
+
+    return handler.answer(body, context).then((reply) => declared(handler.route, reply));
+  };
 /** A page's source icon, which turns a source on or off as the list header posts it. */
 export const toggleSource = (app: HubApp, body: Record<string, unknown>) => routeOf(app, SOURCE_SET.path)(body);
 

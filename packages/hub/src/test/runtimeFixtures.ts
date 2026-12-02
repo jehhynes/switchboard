@@ -25,6 +25,7 @@ import { controlsOf, doneSince } from '../read-model/rows.js';
 import { dockView } from '../read-model/dock.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { PROVIDERS } from './helpers.js';
+import { declaredAnswers } from '../conversation/test/sessionRoutes.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12);
 
@@ -382,7 +383,7 @@ export async function transcriptSession() {
   const context = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() });
   const { runtime, activity, store } = context;
   const sleeps: number[] = [];
-  const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+  const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
     activity: context.activity,
     store,
     windows: new WindowScopes({ store, windows: join(home, 'windows'), newKey: () => 'k' }),
@@ -395,7 +396,7 @@ export async function transcriptSession() {
     sleep: async (ms) => { sleeps.push(ms); await new Promise((resolve) => setImmediate(resolve)); },
     newId: () => String(sleeps.length),
     log: () => {},
-  });
+  }));
 
   runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
   await activity.settled();

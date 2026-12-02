@@ -131,6 +131,7 @@ No provider-choice test starts a real agent: hub and package tests use fake runn
 - Make a test's waits independent of machine load. Wait for a condition, such as a process's exit, a stored delivery, a replay or backpressure, never for a fixed time; give a wait on work that runs real timers, such as a screen replayed in xterm, the test's own timeout as its limit; give a fake clock's `sleep` a macrotask (`setImmediate`) so a polling loop never starves the test's timers. Count `taskkill` failing on a process that then turns out gone as success, await a worker's or process's end before removing its folder, and remove temp folders with `maxRetries`, since Windows can hold a file just closed for a moment longer.
 - Assert counts where an empty result would pass a contents check.
 - Make fakes fail on unexpected calls.
+- Hold each 200 answer a hub test gets from a route's handler or the conversation service to the route's declared response ([declared.ts](../packages/hub/src/routes/test/declared.ts)), and write a web page fake's answer from that declaration, so the hub and the page cannot pass on different shapes.
 - Never run a skill that claims or writes to a source, such as a support-case skill, in a test or a live check, and never Pick or Approve a support work item. Test picks with fake runners.
 
 ## Handled assignments

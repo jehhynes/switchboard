@@ -5,7 +5,7 @@ import { MAX_MESSAGE_CHARS } from '@switchboard/conversation';
 import { allowedFolder, folderPlaces, listFolder, rootList } from './folders.js';
 import type { FolderRoots } from './folders.js';
 import { handleRoute } from '../routes/server.js';
-import type { Reply, RouteHandler } from '../routes/server.js';
+import type { ReplyTo, RouteHandler } from '../routes/server.js';
 
 /** How many answers each route keeps by page key and `opId`, so a retried command creates once. */
 const KEPT = 100;
@@ -47,8 +47,8 @@ function keep<T>(answers: Map<string, T>, key: string, answer: T): void {
 
 export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
   // Each success by page key and `opId`; a refusal is not kept, so a retry after it runs again.
-  const made = new Map<string, Reply & { body: NewSessionMade }>();
-  const ran = new Map<string, Reply>();
+  const made = new Map<string, { status: 200; body: NewSessionMade }>();
+  const ran = new Map<string, ReplyTo<typeof SCHEDULE_RUN>>();
 
   return [
     // Without `path`, the starting places, the home folder and drives only on this computer's page; with one, its subfolders.
@@ -61,7 +61,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
 
       const listed = await listFolder(path, remote ? rootList(roots) : null);
 
-      return { status: 'error' in listed ? 400 : 200, body: listed };
+      return 'error' in listed ? { status: 400, body: listed } : { status: 200, body: listed };
     }),
     // Without a first message, or with `run` `now`, a standalone conversation that starts at once; with `queue` or `wait`, an ad-hoc task
     // started when a slot is free or waiting for Start. The folder must pass `allowedFolder`; the work item opens on the page.
@@ -101,7 +101,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
         return { status: 409, body: { error: result.refused } };
       }
 
-      const answer = { status: 200, body: { workItemId: result.workItemId, folder: allowed.folder, run } };
+      const answer: { status: 200; body: NewSessionMade } = { status: 200, body: { workItemId: result.workItemId, folder: allowed.folder, run } };
 
       keep(made, `${key} ${opId}`, answer);
       deps.rememberFolder(allowed.folder);
@@ -127,7 +127,7 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
         return { status: 409, body: { error: result.refused } };
       }
 
-      const answer = { status: 200, body: { done: true, workItemId: result.workItemId } };
+      const answer: ReplyTo<typeof SCHEDULE_RUN> = { status: 200, body: { done: true, workItemId: result.workItemId } };
 
       deps.show(key, result.workItemId);
       keep(ran, `${key} ${opId}`, answer);
