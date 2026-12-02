@@ -1,7 +1,7 @@
 /**
  * The wire types of the conversation API and the page's list (architecture.md § Conversation API, § Web page): the fields the web page reads. The
  * page imports them, since it cannot import the hub, which bundles the page; the hub checks that its own views still carry them
- * (`packages/hub/src/protocol.ts`), so a change on either side that breaks the other fails the build.
+ * (`packages/hub/src/routes/protocol.ts`), so a change on either side that breaks the other fails the build.
  */
 
 import type { ProviderDescriptor, SourceIcon } from '@switchboard/core';

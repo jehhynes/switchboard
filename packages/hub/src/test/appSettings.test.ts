@@ -1,0 +1,321 @@
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import type { Exec } from '@switchboard/claude';
+import { CodexRunner } from '@switchboard/codex';
+import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, Store } from '@switchboard/core';
+import type { SessionRunner } from '@switchboard/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createHubApp, parseAction, parseReport } from '../app.js';
+import { windowOf, windowsDir } from '../read-model/dock.js';
+import { loadConfig } from '../settings/config.js';
+import { postToHub } from '../lifecycle/client.js';
+import { call } from '../lifecycle/http.js';
+import { listenHub } from '../routes/server.js';
+import type { Snapshot } from '../read-model/snapshot.js';
+import { gitBashRoot, handledBody, isPastePath, registerTitle, reportBody, ticketBody } from '../sessions/report.js';
+import { openStream, tempHome, until } from './helpers.js';
+import type { HubApp } from '../lifecycle/serve.js';
+import type { RuntimeDeps } from '../runtime.js';
+import { routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
+import { SEND } from '@switchboard/protocol/sessionRoutes';
+
+/** The needs-you alerts the hub shows as system notifications; no test shows a real one. */
+const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
+
+vi.mock('../alerts/systemAlerts.js', () => ({ systemNotifier: () => ({ notify: (alerts: unknown[], sound: boolean) => systemAlerts.push({ alerts: [...alerts], sound }) }) }));
+
+beforeEach(() => {
+  systemAlerts.length = 0;
+});
+
+describe('createHubApp', () => {
+  describe('plugin reloads', () => {
+    /** Import progress of the plugin modules writePlugin writes, which run in this process. */
+    const progress = globalThis as unknown as { pluginGates?: Record<string, Promise<void>>; pluginStages?: Record<string, 'importing' | 'imported'> };
+
+    /** Holds the import of the plugin named `name` at a top-level await until the function it returns is called. */
+    function gate(name: string): () => void {
+      let open = (): void => undefined;
+
+      (progress.pluginGates ??= {})[name] = new Promise<void>((done) => (open = done));
+      return () => open();
+    }
+
+    const stage = (name: string) => progress.pluginStages?.[name] ?? null;
+
+    afterEach(() => {
+      delete progress.pluginGates;
+      delete progress.pluginStages;
+    });
+
+    /** A plugin module of `kind`, whose import waits at a gate() of its name and records its stage. */
+    function writePlugin(name: string, kind: string): string {
+      const dir = join(temp.home, 'plugins');
+      const stages = `(globalThis.pluginStages ??= {})[${JSON.stringify(name)}]`;
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        join(dir, `${name}.mjs`),
+        `${stages} = 'importing';\nawait globalThis.pluginGates?.[${JSON.stringify(name)}];\n${stages} = 'imported';\n` +
+          `export default { kind: '${kind}', label: '${kind}', optionsError: (options, name) => (typeof options.userId === 'string' ? null : 'sources.' + name + '.userId must be set.'), ` +
+          `create: (name) => ({ source: { name, keyOfBranch: () => null, context: async () => ({ context: '' }), poll: async () => ({ tickets: [] }) } }) };`,
+      );
+
+      return `~/plugins/${name}.mjs`;
+    }
+
+    const kinds = async (app: Awaited<ReturnType<typeof createHubApp>>) => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { sourceKinds: string[] }).sourceKinds;
+    const settingsError = (app: Awaited<ReturnType<typeof createHubApp>>) => (app.runtime.snapshot() as { errors: { settings: string | null } }).errors.settings;
+
+    it('accepts settings after a plugin missing at startup has been built', async () => {
+      const value = { plugins: ['~/plugins/later.mjs'], sessions: { installHooks: false }, sources: { later: { userId: '1' } } };
+      writeSettings(value);
+      const app = await start();
+
+      expect(settingsError(app)).toContain('it could not be loaded');
+      expect(await kinds(app)).toEqual(['github', 'zoho']);
+      writePlugin('later', 'later');
+      // Vitest caches missing dynamic imports; Node retries them.
+      vi.resetModules();
+      expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: value })).toMatchObject({ status: 200, body: { errors: [] } });
+      const read = (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string }; configDir: string };
+      expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: read.settings.version, configDir: read.configDir })).toMatchObject({ status: 200, body: { saved: true } });
+      await until(async () => (await kinds(app)).includes('later') ? true : null);
+      expect(settingsError(app)).toBeNull();
+    });
+
+    it('keeps the plugins in force when the reloaded file is rejected (PRD R42)', async () => {
+      const forum = writePlugin('forum', 'forum');
+      writeSettings({ plugins: [forum], sessions: { installHooks: false }, sources: { forum: { userId: '1' } } });
+      const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+      closers.push(() => app.close());
+
+      writeSettings({ plugins: [], sessions: { installHooks: false }, sources: { forum: { userId: '1' }, zoho: { kind: 'github' } } });
+      await until(() => settingsError(app));
+
+      expect(settingsError(app)).toContain('sources.zoho: zoho is a source kind');
+      expect(await kinds(app)).toEqual(['github', 'zoho', 'forum']);
+    });
+
+    it('applies the newest file when a later change arrives while an earlier plugin is still importing', async () => {
+      const slow = writePlugin('slow', 'slow');
+      const fast = writePlugin('fast', 'fast');
+      const release = gate('slow');
+      writeSettings({ sessions: { installHooks: false } });
+      const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+      closers.push(() => app.close());
+
+      writeSettings({ plugins: [slow], sessions: { installHooks: false }, sources: { slow: { userId: '1' } } });
+      await until(() => (stage('slow') === 'importing' ? true : null));
+      writeSettings({ plugins: [fast], sessions: { installHooks: false }, sources: { fast: { userId: '1' } } });
+      await until(async () => ((await kinds(app)).includes('fast') ? true : null));
+      release();
+      await until(() => (stage('slow') === 'imported' ? true : null));
+      // The earlier reload resumes once its import ends; a window of a few turns of the event loop shows it applies nothing.
+      await new Promise((done) => setTimeout(done, 50));
+
+      expect(await kinds(app)).toEqual(['github', 'zoho', 'fast']);
+      expect((app.runtime.snapshot() as { sourceStates: { name: string }[] }).sourceStates.map((source) => source.name)).toEqual(['fast']);
+    });
+
+    it('checks a save against the sources that are on once the draft plugin has imported', async () => {
+      const slow = writePlugin('slow', 'slow');
+      const release = gate('slow');
+      writeSettings({ sessions: { installHooks: false }, sources: { zoho: { orgId: '1' } } });
+      const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
+      closers.push(() => app.close());
+      const version = ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string } }).settings.version;
+
+      const saving = routeOf(app, '/v1/conversation/page-settings-save')({ value: { plugins: [slow], sessions: { installHooks: false }, sources: { zoho: { orgId: '1' } } }, version });
+      await until(() => (stage('slow') === 'importing' ? true : null));
+      expect(await toggleSource(app, { name: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
+      release();
+
+      expect(await saving).toMatchObject({ status: 409, body: { errors: [expect.stringMatching(/^sources\.zoho\./)] } });
+    });
+  });
+
+  it('reads, reloads and writes settings and playbooks in a configDir outside the Switchboard home', async () => {
+    const configDir = join(temp.home, 'repo', 'switchboard');
+    mkdirSync(configDir, { recursive: true });
+    writeFileSync(join(configDir, 'settings.json'), JSON.stringify({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support', orgId: '1' } } }));
+    writeSettings({ sessions: { installHooks: false } });
+    const app = await createHubApp({ home: temp.home, configDir, log: () => {}, deps: { exec: noCli } });
+    closers.push(() => app.close());
+
+    expect((app.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: false }]);
+    expect((app.runtime.snapshot() as { configDir: string }).configDir).toBe(configDir);
+
+    writeFileSync(
+      join(configDir, 'settings.json'),
+      JSON.stringify({ sessions: { installHooks: false }, sources: { zoho: { repoRoot: 'D:/support', orgId: '1' } }, playbooks: { 'dev:develop': { description: 'Build it', template: 'Build.' } } }),
+    );
+    await until(() => ((app.runtime.snapshot() as { playbooks: unknown[] }).playbooks.length === 1 ? true : null));
+
+    expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
+    expect((app.runtime.snapshot() as { sourceStates: unknown }).sourceStates).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: true }]);
+    expect(JSON.parse(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8'))).toEqual({ sessions: { installHooks: false } });
+  });
+
+  it('lists the URLs of tickets snoozed now, leaving out woken, unsnoozed and URL-less tickets (PRD R56)', async () => {
+    writeSettings({ sessions: { installHooks: false } });
+    const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const ticket = (sourceKey: string, url: string, snoozed: boolean, snoozedUntil: number | null) =>
+      store.insertTicket({ source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: 't', url, assigned: true, pool: false, snoozed, snoozedUntil, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+
+    ticket('1', 'https://github.com/o/r/issues/1', true, null);
+    ticket('2', 'https://github.com/o/r/issues/2', true, 2000);
+    ticket('3', 'https://github.com/o/r/issues/3', true, 1000);
+    ticket('4', 'https://github.com/o/r/issues/4', false, null);
+    ticket('5', '', true, null);
+    store.close();
+
+    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, now: () => 1000 } });
+    closers.push(() => app.close());
+
+    expect(app.snoozedUrls()).toEqual(['https://github.com/o/r/issues/1', 'https://github.com/o/r/issues/2']);
+  });
+
+  it('snoozes and unsnoozes an assigned or pool ticket by URL, ignoring case, and finds no ticket out of scope (PRD R66)', async () => {
+    writeSettings({ sessions: { installHooks: false } });
+    const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    const ticket = (sourceKey: string, assigned: boolean, pool: boolean) =>
+      store.insertTicket({ source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: 't', url: `https://github.com/O/r/issues/${sourceKey}`, assigned, pool, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+
+    ticket('1', true, false);
+    ticket('2', false, true);
+    ticket('3', false, false);
+    store.close();
+
+    const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, now: () => 1000 } });
+    closers.push(() => app.close());
+
+    expect(app.snoozeUrl('https://github.com/o/r/issues/1', 5000)).toEqual({ refused: null });
+    expect(app.snoozeUrl('https://github.com/O/r/issues/2', null)).toEqual({ refused: null });
+    expect(app.snoozeUrl('https://github.com/O/r/issues/3', null)).toBeNull();
+    expect(app.snoozeUrl('https://github.com/O/r/issues/1', 1000)).toEqual({ refused: 'The snooze time has passed.' });
+    expect(app.snoozedUrls()).toEqual(['https://github.com/O/r/issues/1', 'https://github.com/O/r/issues/2']);
+
+    expect(app.unsnoozeUrl('https://github.com/o/r/issues/1')).toEqual({ refused: null });
+    expect(app.unsnoozeUrl('https://github.com/O/r/issues/3')).toBeNull();
+    expect(app.snoozedUrls()).toEqual(['https://github.com/O/r/issues/2']);
+  });
+
+  it("tells every page's Settings to read again when settings.json changes", async () => {
+    writeSettings({ sessions: { installHooks: false } });
+    const app = await start();
+    const pageFrames: string[] = [];
+
+    app.conversation!(app.page!.opened(false), (frame) => pageFrames.push(frame));
+    writeSettings({ sessions: { installHooks: false, concurrency: 3 } });
+    await until(() => (pageFrames.some((frame) => frame.includes('\nevent: config\n')) ? true : null));
+    // The page's view reads the settings again too.
+    writeSettings({ sessions: { installHooks: false, concurrency: 3 }, voice: { briefReplies: true } });
+    await until(() => (pageFrames.some((frame) => frame.includes('\nevent: settings\n') && frame.includes('"briefReplies":true')) ? true : null));
+  });
+
+  it('reads, checks and saves settings.json with its playbooks for the Settings window, refusing a stale version', async () => {
+    writeSettings({ sessions: { installHooks: false } });
+    const app = await start();
+    const playbook = { description: 'Build it', reports: ['done'], template: 'Build {{ticket.title}}.' };
+    const read = async () => (await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { settings: { version: string | null; value: unknown }; permissionModes: string[]; sourceKinds: string[]; inUse: Record<string, number> };
+    const file = () => JSON.parse(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8'));
+
+    const first = await read();
+
+    expect(first.settings.value).toEqual({ sessions: { installHooks: false } });
+    expect('playbooks' in first).toBe(false);
+    expect(first.sourceKinds).toEqual(['github', 'zoho']);
+    expect((first as unknown as { sourceLabels: unknown }).sourceLabels).toEqual({ github: 'GitHub', zoho: 'Zoho Desk' });
+    expect(first.permissionModes).toContain('auto');
+    expect(first.inUse).toEqual({});
+    expect((first as unknown as { configDir: string }).configDir).toBe(join(temp.home, '.switchboard'));
+
+    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { sessions: { concurrency: 11 } } })).toMatchObject({ status: 200, body: { errors: [expect.stringContaining('sessions.concurrency')] } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { playbooks: { 'dev:develop': { ...playbook, template: '{{nope}}' } } } })).toEqual({
+      status: 200,
+      body: { errors: ['playbooks.dev:develop: Unknown template variable: nope.'], warnings: [], issues: [] },
+    });
+    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { playbooks: { 'dev:develop': playbook } } })).toEqual({ status: 200, body: { errors: [], warnings: [], issues: [] } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-check')({ settings: { playbooks: { 'dev:develop': { ...playbook, returnOf: ['dev:develop'] } } } })).toEqual({
+      status: 200,
+      body: { errors: ['playbooks.dev:develop: returnOf must list other playbook names, not dev:develop.'], warnings: [], issues: [] },
+    });
+    expect(await routeOf(app, '/v1/conversation/page-settings-check')({})).toEqual({ status: 400, body: { error: 'Expected {settings}.' } });
+
+    const value = { sessions: { installHooks: false, concurrency: 3 }, playbooks: { 'dev:develop': playbook } };
+
+    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: 'stale' })).toEqual({ status: 409, body: { errors: ['settings.json changed on disk after the editor read it. Discard your changes and open Settings again to load it.'] } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value: { ...value, playbooks: { 'dev:develop': { ...playbook, reports: ['nope'] } } }, version: first.settings.version })).toMatchObject({ status: 409 });
+    expect(file()).toEqual({ sessions: { installHooks: false } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value, version: first.settings.version })).toEqual({ status: 200, body: { saved: true, version: (await read()).settings.version ?? 'unread' } });
+    expect(file()).toEqual(value);
+    await until(() => ((app.runtime.snapshot() as { playbooks: { name: string }[] }).playbooks.some((entry) => entry.name === 'dev:develop') ? true : null));
+
+    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ version: null })).toEqual({ status: 400, body: { error: 'Expected {value, version}.' } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value: {}, version: null, configDir: 'D:/old' })).toEqual({
+      status: 409,
+      body: { errors: [`The config folder is now ${join(temp.home, '.switchboard')}, not D:/old. Settings reads it again; make your change there.`] },
+    });
+    expect(app.post['/config/delete']).toBeUndefined();
+    // The Settings routes are page commands only.
+    for (const path of ['/config/read', '/config/check', '/config/save']) {
+      expect(app.post[path]).toBeUndefined();
+    }
+    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ window: 'page-1', opId: 'o', value: {}, version: 'stale' })).toMatchObject({ status: 409 });
+  });
+
+  it("answers the page's Settings routes over HTTP with the hub's own handlers, for the page that owns its key", async () => {
+    writeSettings({ sessions: { installHooks: false } });
+    const app = await start();
+    let key = '';
+    const server = await listenHub({
+      identity: { hub: 'switchboard', protocol: 1, version: 't', pid: 1 },
+      onShutdown: () => {},
+      post: app.post,
+      routes: app.routes,
+      page: { ...app.page!, opened: (...args) => (key = app.page!.opened(...args)) },
+      conversation: (one, write) => app.conversation!(one, write),
+      windowClosed: (one) => app.windowClosed!(one),
+    });
+
+    closers.push(() => server.close());
+
+    const link = new URL(JSON.parse((await call(server.port, 'POST', '/page/link', server.token))!.body as string).url);
+    const signIn = await fetch(`http://127.0.0.1:${server.port}${link.pathname}${link.search}`, { redirect: 'manual' });
+    const cookie = String(signIn.headers.get('set-cookie')).split(';')[0]!;
+    const stream = await openStream(server.port, '/v1/conversation/events?page=1', { Cookie: cookie });
+
+    closers.push(() => stream?.close());
+    await until(() => (key !== '' ? true : null));
+
+    const post = async (path: string, body: Record<string, unknown>) => {
+      const answer = await fetch(`http://127.0.0.1:${server.port}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${server.port}`, Cookie: cookie }, body: JSON.stringify({ window: key, opId: 'o1', ...body }) });
+
+      return { status: answer.status, body: (await answer.json()) as Record<string, unknown> };
+    };
+    const read = await post(SETTINGS_READ.path, {});
+    const config = SETTINGS_READ.response.parse(read.body);
+
+    expect(read.status).toBe(200);
+    expect(config).toMatchObject({ value: { settings: { value: { sessions: { installHooks: false } } }, configDir: join(temp.home, '.switchboard') } });
+
+    const version = 'value' in config ? config.value.settings.version : null;
+
+    expect(await post(SETTINGS_CHECK.path, { settings: { sessions: { concurrency: 11 } } })).toMatchObject({ status: 200, body: { errors: [expect.stringContaining('sessions.concurrency')] } });
+    expect(await post(SETTINGS_SAVE.path, { value: { sessions: { installHooks: false, concurrency: 3 } }, version })).toMatchObject({ status: 200, body: { saved: true } });
+    expect(JSON.parse(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8'))).toEqual({ sessions: { installHooks: false, concurrency: 3 } });
+    expect(await post(SETTINGS_SAVE.path, { value: {}, version: 'stale' })).toMatchObject({ status: 409, body: { errors: [expect.stringContaining('changed on disk')] } });
+  });
+
+  it('Routes_RemovedVoiceAndDisplayCommands_NotServed', async () => {
+    writeSettings({ sessions: { installHooks: false } });
+    const app = await start();
+
+    for (const route of ['/v1/conversation/brief-replies', '/v1/conversation/personas', '/v1/conversation/persona', '/v1/conversation/speak-replies', '/v1/conversation/stop-speaking', '/v1/conversation/replay', '/v1/conversation/mic', '/v1/conversation/mic-timing', '/v1/conversation/composer', '/v1/conversation/page-voice-enroll', '/v1/conversation/page-voice-computer']) {
+      expect(app.post[route]).toBeUndefined();
+    }
+
+    expect(app.routes?.some((one) => one.route.path === SEND.path)).toBe(true);
+  });
+
+});

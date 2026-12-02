@@ -16,7 +16,7 @@ export type Failure = 'network' | 'timeout' | 'unavailable' | 'signedOut' | 'ref
 
 /**
  * The hub's refusal of a command for a scope generation the page has not caught up with (`CONVERSATION_CHANGED` in
- * packages/hub/src/conversation.ts). The hub keeps this text, which a page of an older build compares, so the page says it in its own words.
+ * packages/hub/src/conversation/conversation.ts). The hub keeps this text, which a page of an older build compares, so the page says it in its own words.
  */
 const HUB_CONVERSATION_CHANGED = "The window's conversation changed.";
 /** What the page says for that refusal. */

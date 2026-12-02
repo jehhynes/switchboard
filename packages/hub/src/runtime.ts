@@ -14,29 +14,29 @@ import type { ProviderDeclarations, ProviderKind, Registry, ReportReaders, Repor
 import { activeSession, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, recordRefusal, registry, resumesHeld, sessionName, sessionContract, switchboardHome, triageModel } from '@switchboard/core';
 import { ignorePaused } from './activity.js';
 import type { Activity } from './activity.js';
-import type { Config } from './config.js';
-import { reportedWorktree } from './git.js';
-import type { Git } from './git.js';
+import type { Config } from './settings/config.js';
+import { reportedWorktree } from './changes/git.js';
+import type { Git } from './changes/git.js';
 import { HolderError, Viewer, recordPath } from '@switchboard/holder';
 import { conversationRules, NotWritten, transcriptEnd } from '@switchboard/conversation';
-import { questionIndex, questionsSince } from './questions.js';
+import { questionIndex, questionsSince } from './conversation/questions.js';
 import type { SessionEntry } from '@switchboard/holder';
-import { findHeld, heldFromHolder } from './held.js';
-import type { HeldSession, HolderRestartState, HolderState } from './held.js';
-import { olderHolder } from './holderCli.js';
-import { HolderLink } from './holder.js';
-import { CodexTerminals } from './codexTerminal.js';
-import type { HolderLinkDeps } from './holder.js';
-import { buildSnapshot } from './snapshot.js';
-import type { Snapshot, SnapshotInputs } from './snapshot.js';
+import { findHeld, heldFromHolder } from './sessions/held.js';
+import type { HeldSession, HolderRestartState, HolderState } from './sessions/held.js';
+import { olderHolder } from './sessions/holderCli.js';
+import { HolderLink } from './sessions/holder.js';
+import { CodexTerminals } from './sessions/codexTerminal.js';
+import type { HolderLinkDeps } from './sessions/holder.js';
+import { buildSnapshot } from './read-model/snapshot.js';
+import type { Snapshot, SnapshotInputs } from './read-model/snapshot.js';
 import { REPORT_CHECK_MS, SourcesService } from './sources/service.js';
-import { PullRequestStatuses } from './pullRequests.js';
+import { PullRequestStatuses } from './code-host/pullRequests.js';
 
-export { buildSnapshot, repoKeysOf } from './snapshot.js';
-export type { PoolView, Snapshot, SnapshotInputs, WorkItemView } from './snapshot.js';
+export { buildSnapshot, repoKeysOf } from './read-model/snapshot.js';
+export type { PoolView, Snapshot, SnapshotInputs, WorkItemView } from './read-model/snapshot.js';
 
 export { POLL_FAILURES_SHOWN, REPORT_CHECK_MS } from './sources/service.js';
-export { PULL_REQUESTS_FOCUS_MS } from './pullRequests.js';
+export { PULL_REQUESTS_FOCUS_MS } from './code-host/pullRequests.js';
 
 export const ROSTER_MS = 30_000;
 export const MARKER_MS = 5_000;

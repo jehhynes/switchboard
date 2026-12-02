@@ -64,7 +64,7 @@ function writeManifest(dir) {
   fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ build: hash.digest('hex').slice(0, 16), files }, null, 2));
 }
 
-/** The release manifest's file name; packages/hub/src/release.ts reads it. */
+/** The release manifest's file name; packages/hub/src/install/release.ts reads it. */
 const RELEASE_FILE = 'release.json';
 
 /**
@@ -144,7 +144,7 @@ function carriedConfigs(outdir, version) {
 }
 
 /**
- * Writes the carried builds and their release manifest into `outdir`, in the layout installRelease reads (packages/hub/src/release.ts). With `watch`, keeps rebuilding the
+ * Writes the carried builds and their release manifest into `outdir`, in the layout installRelease reads (packages/hub/src/install/release.ts). With `watch`, keeps rebuilding the
  * hub and holder builds until the process ends.
  */
 async function buildCarried(outdir, { version, watch = false }) {

@@ -14,14 +14,14 @@
       "default": "./dist/index.js"
     },
     "./rows": {
-      "source": "./src/rows.ts",
-      "types": "./dist/rows.d.ts",
-      "default": "./dist/rows.js"
+      "source": "./src/read-model/rows.ts",
+      "types": "./dist/read-model/rows.d.ts",
+      "default": "./dist/read-model/rows.js"
     },
     "./history": {
-      "source": "./src/history.ts",
-      "types": "./dist/history.d.ts",
-      "default": "./dist/history.js"
+      "source": "./src/read-model/history.ts",
+      "types": "./dist/read-model/history.d.ts",
+      "default": "./dist/read-model/history.js"
     }
   },
   "scripts": {

@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { posix, win32 } from 'node:path';
-import type { DockTerminal } from './dock.js';
+import type { DockTerminal } from './read-model/dock.js';
 
 /** What the hub starts on this computer for the web page (architecture.md § Web page); each throws when it cannot start. */
 export interface Launcher {

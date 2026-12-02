@@ -4,25 +4,25 @@
       "@switchboard/claude",
       "@switchboard/github"
     ],
-    "packages/hub/src/claudeConversation.ts": [
+    "packages/hub/src/conversation/claudeConversation.ts": [
       "@switchboard/claude"
     ],
-    "packages/hub/src/codexConversation.ts": [
+    "packages/hub/src/conversation/codexConversation.ts": [
       "@switchboard/codex"
     ],
-    "packages/hub/src/codexTerminal.ts": [
+    "packages/hub/src/conversation/sessionTitles.ts": [
       "@switchboard/claude"
-    ],
-    "packages/hub/src/plugins.ts": [
-      "@switchboard/github",
-      "@switchboard/zoho"
     ],
     "packages/hub/src/runtime.ts": [
       "@switchboard/claude",
       "@switchboard/codex"
     ],
-    "packages/hub/src/sessionTitles.ts": [
+    "packages/hub/src/sessions/codexTerminal.ts": [
       "@switchboard/claude"
+    ],
+    "packages/hub/src/sources/plugins.ts": [
+      "@switchboard/github",
+      "@switchboard/zoho"
     ]
   },
   "counts": {

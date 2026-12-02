@@ -1,0 +1,133 @@
+import { sessionViewOf } from '@switchboard/core';
+import type { Approval, Session as StoredSession } from '@switchboard/core';
+import { BUILT_IN_PROVIDERS } from '../runtime.js';
+import type { PoolView, Snapshot, WorkItemView } from '../runtime.js';
+import type { HistoryProviders } from '../read-model/history.js';
+import { PROVIDER_LABELS, PROVIDERS } from './helpers.js';
+
+// Fixtures for the row and list views, which build from a panel snapshot.
+
+/** History's providers: the built-in ones' views and labels. */
+export const HISTORY_PROVIDERS: HistoryProviders = {
+  view: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+  label: (id) => BUILT_IN_PROVIDERS.find(([one]) => one === id)?.[1].label ?? id,
+};
+
+export const NOW = Date.UTC(2026, 9, 3, 12);
+
+export type Session = WorkItemView['sessions'][number];
+export type Triage = NonNullable<WorkItemView['triage']>;
+type ConversationState = NonNullable<WorkItemView['state']>;
+
+/**
+ * A session as rows show it, with its provider's view of it from `patch` too. The view is not enumerable, so a test can store the session as it is
+ * and compare it with a stored one.
+ */
+export function session(patch: Partial<Session> = {}): Session {
+  const stored: StoredSession = {
+    id: 's1',
+    workItemId: 1,
+    kind: 'task',
+    provider: 'claude',
+    nativeSessionId: 'aaaa1111-native',
+    shortId: 'aaaa1111',
+    cwd: 'D:/git/widgets',
+    state: 'running',
+    stateAt: NOW,
+    stateDetail: null,
+    outcome: null,
+    outcomeDetail: null,
+    startedAt: NOW - 5 * 60_000,
+    endedAt: null,
+    released: false, releasing: false, question: null, retiredIds: [], external: false,
+    reports: ['stage', 'done', 'link'],
+    ...patch,
+  };
+
+  return Object.defineProperty(stored, 'view', { value: patch.view ?? sessionViewOf(BUILT_IN_PROVIDERS, stored), enumerable: false }) as Session;
+}
+
+/** A work item's approval of `/publish`, with no summary or draft unless the patch gives them. */
+export function approvalOf(workItemId: number, patch: Partial<Approval> = {}): Approval {
+  return { workItemId, prompt: '/publish', summary: null, draft: null, held: false, ...patch };
+}
+
+export function item(id: number, patch: Partial<WorkItemView> = {}): WorkItemView {
+  return {
+    id,
+    ticketId: id,
+    playbook: 'dev:develop',
+    status: 'running',
+    taskPrompt: null,
+    guidance: null,
+    reportedPrompt: null,
+    warning: null,
+    error: null,
+    unassignedAt: null,
+    queuedAt: null,
+    createdAt: NOW,
+    statusAt: NOW,
+    runStartedAt: NOW,
+    readyAt: patch.status === 'awaiting-approval' || patch.status === 'finished' ? NOW : null,
+    orderAt: null,
+    scopeAt: null,
+    doneAt: null,
+    doneReason: null,
+    parentId: null,
+    approval: null,
+    ticket: { id, source: 'github', sourceKey: String(100 + id), ref: `#${100 + id}`, repo: '', sourceId: null, title: `Issue <${id}>`, url: `https://github.com/o/r/issues/${100 + id}`, assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: NOW, repoRoot: '', adhocKey: null, blockers: [] },
+    triage: null,
+    state: null,
+    focus: `https://github.com/o/r/issues/${100 + id}`,
+    sessions: [],
+    worktree: null,
+    links: [],
+    pastes: [],
+    comments: [],
+    returned: 0,
+    parent: null,
+    moved: false,
+    approvalSends: false,
+    reopenable: true,
+    playbookChoices: [],
+    waits: [],
+    providerLabels: PROVIDER_LABELS,
+    latestProvider: patch.sessions?.at(-1)?.provider ?? 'claude',
+    ...patch,
+  };
+}
+
+export function snapshot(items: WorkItemView[], patch: Partial<Snapshot> = {}): Snapshot {
+  return {
+    workItems: items,
+    pool: [],
+    playbooks: [
+      { name: 'dev:develop', description: 'Build it' },
+      { name: 'support:defect', description: 'Research a defect' },
+    ],
+    repoRoots: ['D:/git/widgets', 'D:/git/support'],
+    schedules: [{ name: 'self-review', playbook: 'ops:performance-review' }],
+    sources: ['github'],
+    sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }],
+    namespaces: { github: 'dev', zoho: 'support', adhoc: '' },
+    configDir: 'C:\\Users\\me\\.claude\\switchboard',
+    errors: { settings: null, playbooks: [], hooks: null, sources: {} },
+    providers: PROVIDERS,
+    ...patch,
+  };
+}
+
+/** A state of session `s1`, current unless `patch` says otherwise. */
+export function workState(headline: string, at: number, patch: Partial<ConversationState> = {}): ConversationState {
+  return { id: `st-${at}`, sessionId: 's1', workItemId: 1, replyId: null, at, headline, body: null, turnEnded: false, seenAt: at, ...patch };
+}
+
+export function triage(patch: Partial<Triage> = {}): Triage {
+  return { id: 1, ticketId: 1, workItemId: 1, context: 'Issue text', playbook: 'dev:develop', immediacy: null, severity: null, focus: null, model: null, startedAt: NOW, endedAt: NOW, error: null, ...patch };
+}
+
+export function pool(id: number, patch: Partial<PoolView> = {}): PoolView {
+  const ticket = { ...item(id).ticket, assigned: false, pool: true };
+
+  return { ticket, triage: triage({ ticketId: id, workItemId: null }), focus: ticket.url, links: [], returned: 0, playbookChoices: [], ...patch };
+}

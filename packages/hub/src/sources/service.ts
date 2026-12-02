@@ -2,9 +2,9 @@ import type { FlowEvent, LogLevel, PolledTicket, Settings, Source, SourceSetting
 import { ADHOC_SOURCE, homeRepo, repoOf, ticketRoot } from '@switchboard/core';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
-import { noKind } from '../config.js';
-import { listWorktrees } from '../git.js';
-import type { Git } from '../git.js';
+import { noKind } from '../settings/config.js';
+import { listWorktrees } from '../changes/git.js';
+import type { Git } from '../changes/git.js';
 
 /** How many failed polls in a row show a source's error (architecture.md § Web page, List header). */
 export const POLL_FAILURES_SHOWN = 2;

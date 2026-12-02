@@ -2,7 +2,7 @@
 // file drawn as HTML, its relative links and pictures resolved against its own folder.
 import { escape, markdownBody, renderMarkdown } from './markdown.js';
 
-/** What the hub answers for a local file or folder (`LocalFileView` in packages/hub/src/localFiles.ts). */
+/** What the hub answers for a local file or folder (`LocalFileView` in packages/hub/src/files/localFiles.ts). */
 export interface LocalFileData {
   path: string;
   name: string;
