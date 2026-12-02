@@ -2172,19 +2172,17 @@ try {
           mkdirSync(shots, { recursive: true });
           await settle(evaluate);
         }
-        if (view === 'file-tab-code') {
+        // The artifacts a work item has when this device first shows it count as shown (architecture.md § Web page, Tabs), so only the tabs
+        // view, whose artifacts change after that, may show one unread. Checked before the shot, which would otherwise keep a wrong dot.
+        if (view !== 'tabs') {
           const unread = await evaluate(`(() => {
             const seen = JSON.parse(localStorage.getItem('switchboard.artifactsSeen') ?? '{}')['1'] ?? {};
-            return {
-              artifacts: artifacts.map(({ path, updatedAt }) => ({ path, updatedAt, seenAt: seen[path] ?? null })),
-              tabs: [...document.querySelectorAll('.tabs .artifact-tab, .tabs .file-tab, .tabs .tab-more-button')].map((node) => ({
-                id: node.dataset.id ?? 'more', visible: node.checkVisibility(), unread: node.querySelector('.unread-dot') !== null,
-                label: (node.querySelector('[role=tab]') ?? node).getAttribute('aria-label'),
-              })),
-            };
+            const stale = artifacts.filter(({ path, updatedAt }) => !(seen[path] >= updatedAt)).map(({ path, updatedAt }) => path + ' (version ' + updatedAt + ', seen ' + (seen[path] ?? 'never') + ')');
+            const dots = [...document.querySelectorAll('.tabs .artifact-tab')].filter((tab) => tab.querySelector('.unread-dot') !== null).map((tab) => tab.dataset.id);
+            return [...stale.map((one) => 'artifact ' + one), ...dots.map((one) => 'tab ' + one + ' with the unread dot')];
           })()`);
 
-          console.log('     ' + name + ' unread: ' + JSON.stringify(unread));
+          if (unread.length > 0) found.push('unread, though the work item had it when the page first showed it: ' + unread.join('; '));
         }
         if (shots !== null) {
           writeFileSync(join(shots, name.replaceAll(' ', '-') + '.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));

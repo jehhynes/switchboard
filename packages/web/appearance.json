@@ -651,7 +651,7 @@
     "shell/light-ipad-landscape-file-explore-md.png": "026a327522cb1020bb091bf074481fe5",
     "shell/light-ipad-landscape-file-explore-pdf.png": "1a7e45080e46454db4e13f79e477575e",
     "shell/light-ipad-landscape-file-folder.png": "4b44b01e147e2cb5aaaf5397b4c596d6",
-    "shell/light-ipad-landscape-file-tab-code.png": "7fb19dd2a054da800da4fa47c0485424",
+    "shell/light-ipad-landscape-file-tab-code.png": "273a5e13d36570cf1c84605f0ca94157",
     "shell/light-ipad-landscape-file-tab-image.png": "fdb881168c8cf8d713ee3111aff50d16",
     "shell/light-ipad-landscape-file-tab-md.png": "2d0310911111149f99f46fb09aa55e8e",
     "shell/light-ipad-landscape-file-tab-pdf.png": "2766992fed7880fed4b830c2d64db760",
@@ -4560,6 +4560,12 @@
       "shot": "shell/light-iphone-portrait-notices-open.png",
       "reason": "O6d: 'Background sessions' reads 'Held sessions' in the held-sessions dialog title, the holder restart dialog, the More menu item and the restart notices. Mechanical check: of the 44 held, holder, more-menu(-open), notice-toast and notices-open shots, these 42 changed, each only in the box around that text (4 sampled before/after); the 2 unchanged are iPhone landscape more-menu, whose list does not reach the item. shell/light-ipad-landscape-file-tab-code.png (20x17 px at the More dot) is the S13 flake, not accepted.",
       "commit": "8b62580c",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "shell/light-ipad-landscape-file-tab-code.png",
+      "reason": "S13: the baseline showed an unread dot on the renew.ts artifact tab, but the work item had that artifact when the page first showed it and it never changed, so it counts as shown (architecture.md § Web page, Tabs); the shot without the dot is correct",
+      "commit": "8687bcb2",
       "date": "2026-12-02"
     }
   ]
