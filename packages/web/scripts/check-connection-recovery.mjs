@@ -1,6 +1,6 @@
 // Checks the page's offline and error handling against a fake hub in a real headless Chrome or Edge (testing.md § Required checks): a stopped
 // hub behind `tailscale serve` (502), one that hangs, a dropped stream for 1 s and for 10 s, the latter also on a desktop, where the list dims too, a half-open stream, a failed and a slow open, a
-// send whose answer is lost, a restart onto the same and another build, with Update ready clear of the conversation's last item, a failed page.js, a theme.css that fails once and one that keeps failing, a lost sign-in, the route, scroll and draft after a reload, and
+// send whose answer is lost, a restart onto the same and another build, with Update ready clear of the conversation's last item, a failed page.js, a theme.css that fails once and one that keeps failing, icon fonts that fail during an outage and load once it ends or keep failing, a lost sign-in, the route, scroll and draft after a reload, and
 // opening a work item on a wide page, a narrower one and a phone with no column moving.
 // The offline banner, Signed out and Update ready show at each size check-page-layout.mjs draws, in both schemes (sizes).
 // Each scenario prints ok or FAIL with why; --shots <dir> saves a screenshot of each; --only <a,b> and --skip <a,b> run only those scenarios or
@@ -42,11 +42,15 @@ const items = (id) => Array.from({ length: 30 }, (_, i) => [
 // The hub's providers answer with neither CLI found.
 const providersAnswer = { defaultProvider: 'claude', providers: [], installed: [], models: {}, modelChoices: {}, error: 'Neither Claude nor Codex is installed.' };
 const settingsRead = { settings: { path: 'C:/Users/someone/.switchboard/settings.json', version: 'v1', value: null, error: 'settings.json is not valid JSON: Unexpected end of JSON input' }, permissionModes: ['default', 'auto'], codexPermissionModes: ['default'], providers: ['claude', 'codex'], templateVariables: [], sourceKinds: ['github'], sourceLabels: { github: 'GitHub' }, inUse: {}, enabled: {}, configDir: 'C:/Users/someone/.switchboard' };
-const fresh = () => ({ down: null, delay: 0, selectFail: false, dropSendOnce: false, failJs: false, failCss: 0, silent: false, build: 'b1', signedOut: false });
+const fresh = () => ({ down: null, delay: 0, selectFail: false, dropSendOnce: false, failJs: false, failCss: 0, failFonts: false, holdFonts: false, silent: false, build: 'b1', signedOut: false });
 let mode = fresh();
 const streams = new Set();
 // Requests a hanging hub never answered, closed once the scenario ends, since each holds one of the browser's few connections to the host.
 const hung = [];
+/** The font files the page asked for as fonts, in order; the service worker's copies of the shell are not counted. */
+const fontRequests = [];
+/** Font requests held unanswered, answered 502 when the scenario lets them go. */
+const heldFonts = [];
 const sends = [];
 let keys = 0;
 let streamsOpened = 0;
@@ -79,6 +83,12 @@ const server = createServer(async (req, res) => {
 
     if (asset === undefined) return void res.writeHead(404).end();
     if (mode.failJs && /^page-[0-9a-f]+\.js$|^page\.js$/.test(name)) return void res.writeHead(502).end();
+    if (name.endsWith('.ttf')) {
+      if (req.headers['sec-fetch-dest'] === 'font') fontRequests.push(name);
+      // The icon fonts fail as in an outage, the rest of the hub answering.
+      if (mode.failFonts) return void res.writeHead(502).end();
+      if (mode.holdFonts) return void heldFonts.push(res);
+    }
     // theme.css fails for the next failCss requests.
     if (mode.failCss > 0 && /^theme-[0-9a-f]+\.css$/.test(name)) {
       mode.failCss--;
@@ -267,10 +277,19 @@ try {
   const drop = () => fetch(base.replace('/page/', '/__drop'));
   const scheme = (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
   const forget = () => send('Storage.clearDataForOrigin', { origin: base.replace('/page/', ''), storageTypes: 'service_workers,cache_storage,local_storage,session_storage' });
-  /** Opens the page fresh on work item `w`, or the list, and waits for its conversation; marks the window so a reload shows. */
+  /** Each icon font face's family, range and status. */
+  const fontStates = 'JSON.stringify([...document.fonts].map((face) => [face.family, face.unicodeRange, face.status]))';
+  const fontFailed = '[...document.fonts].some((face) => face.status === "error")';
+  /** The icon fonts the page draws with have loaded or failed, so a shot or a measure does not catch them on the way; a face no glyph needs stays unloaded. */
+  const fontsSettled = 'document.fonts.status === "loaded" && [...document.fonts].some((face) => face.status === "loaded" || face.status === "error")';
+  const tabWidths = '[...document.querySelectorAll("#head .tab")].map((tab) => tab.getBoundingClientRect().width)';
+  /**
+   * Opens the page fresh on work item `w`, or the list, and waits for its conversation and the icon fonts its tabs draw with, so an outage that
+   * follows does not catch the fonts' first request; marks the window so a reload shows.
+   */
   const open = async (w) => {
     await send('Page.navigate', { url: base + (w === null ? '' : '#w=' + w) });
-    const shown = await until(w === null ? 'document.querySelector("#list .row")' : 'document.querySelectorAll("#panel .timeline > li").length > 10', 8_000);
+    const shown = await until(w === null ? 'document.querySelector("#list .row")' : 'document.querySelectorAll("#panel .timeline > li").length > 10 && ' + fontsSettled, 8_000);
 
     await evaluate('window.__marker = 1');
     return shown;
@@ -471,6 +490,80 @@ try {
       if (!(await until('document.querySelector(".conn-banner") === null && document.querySelectorAll("#panel .timeline > li").length > 10', 20_000))) found.push('the banner stayed after the hub came back');
       if (!(await marked())) found.push('the page reloaded');
       await shot('stream-back');
+      return found;
+    },
+    // The icon fonts fail during an outage, as a 502 from tailscale serve: once the hub is back the page loads them again, with no reload, and
+    // the tab strip has the widths it has with them.
+    'font-back': async () => {
+      const found = [];
+
+      if (!(await open(1)) || (await evaluate(fontFailed))) found.push('work item 1 did not open with its fonts: ' + (await evaluate(fontStates)));
+      const normal = await evaluate(tabWidths);
+
+      await send('Page.navigate', { url: 'about:blank' });
+      await forget();
+      setMode({ failFonts: true });
+      if (!(await open(1))) found.push('work item 1 did not open with the fonts failing');
+      if (!(await until(fontFailed, 8_000))) found.push('no font failed: ' + (await evaluate(fontStates)));
+      const failed = await evaluate('[...document.fonts].filter((face) => face.status === "error").map((face) => face.family + " " + face.unicodeRange)');
+
+      setMode({ down: 502 });
+      await drop();
+      if (!(await until('document.querySelector(".conn-banner")', 8_000))) found.push('no offline banner');
+      setMode({ down: null, failFonts: false });
+      if (!(await until('document.querySelector(".conn-banner") === null', 20_000))) found.push('the banner stayed after the hub came back');
+      // Each face that failed has a loaded face of its family and range now.
+      if (!(await until(JSON.stringify(failed) + '.every((one) => [...document.fonts].some((face) => face.status === "loaded" && face.family + " " + face.unicodeRange === one))', 8_000))) found.push('the fonts did not load after reconnecting: ' + (await evaluate(fontStates)));
+      if (!(await until('JSON.stringify(' + tabWidths + ') === ' + JSON.stringify(JSON.stringify(normal)), 3_000))) found.push('the tabs are ' + JSON.stringify(await evaluate(tabWidths)) + ' wide, not ' + JSON.stringify(normal));
+      if (!(await marked())) found.push('the page reloaded');
+      return found;
+    },
+    // The icon fonts' requests made during an outage fail only after the connection is back: the page loads them again then, with no outage after.
+    'font-late': async () => {
+      const found = [];
+
+      setMode({ holdFonts: true });
+      await send('Page.navigate', { url: base + '#w=1' });
+      if (!(await until('document.querySelectorAll("#panel .timeline > li").length > 10 && [...document.fonts].some((face) => face.status === "loading")', 8_000))) found.push('work item 1 did not open with a font loading: ' + (await evaluate(fontStates)));
+      await evaluate('window.__marker = 1');
+      setMode({ down: 502 });
+      await drop();
+      if (!(await until('document.querySelector(".conn-banner")', 8_000))) found.push('no offline banner');
+      setMode({ down: null, holdFonts: false });
+      if (!(await until('document.querySelector(".conn-banner") === null', 20_000))) found.push('the banner stayed after the hub came back');
+      await wait(500);
+      heldFonts.splice(0).forEach((res) => res.writeHead(502).end());
+      if (!(await until(fontFailed, 3_000))) found.push('no font failed: ' + (await evaluate(fontStates)));
+      if (!(await until('[...document.fonts].filter((face) => face.status === "error").every((failed) => [...document.fonts].some((face) => face.status === "loaded" && face.family === failed.family && face.unicodeRange === failed.unicodeRange))', 8_000))) found.push('the fonts did not load after failing: ' + (await evaluate(fontStates)));
+      if (!(await marked())) found.push('the page reloaded');
+      return found;
+    },
+    // The icon fonts keep failing: the page asks for each once each time the connection comes back, never in a loop.
+    'font-failed': async () => {
+      const found = [];
+      const start = fontRequests.length;
+
+      setMode({ failFonts: true });
+      if (!(await open(1))) found.push('work item 1 did not open with the fonts failing');
+      if (!(await until(fontFailed, 8_000))) found.push('no font failed: ' + (await evaluate(fontStates)));
+      await wait(1_000);
+      const files = [...new Set(fontRequests.slice(start))].sort();
+
+      for (const outage of [1, 2]) {
+        const before = fontRequests.length;
+
+        setMode({ down: 502 });
+        await drop();
+        if (!(await until('document.querySelector(".conn-banner")', 8_000))) found.push('outage ' + outage + ': no offline banner');
+        setMode({ down: null });
+        if (!(await until('document.querySelector(".conn-banner") === null', 20_000))) found.push('outage ' + outage + ': the banner stayed after the hub came back');
+        await wait(3_000);
+        const asked = fontRequests.slice(before).sort();
+
+        if (JSON.stringify(asked) !== JSON.stringify(files)) found.push('outage ' + outage + ': asked for ' + JSON.stringify(asked) + ', not each of ' + JSON.stringify(files) + ' once');
+      }
+
+      if (!(await marked())) found.push('the page reloaded');
       return found;
     },
     // A 10 s drop on a desktop, where the list is a column beside the conversation: offline dims the list as well as the conversation, so
@@ -744,6 +837,7 @@ try {
     if ((only !== null && !only.split(',').includes(name)) || (skip !== null && skip.split(',').includes(name))) continue;
     mode = fresh();
     hung.splice(0).forEach((one) => one.destroy());
+    heldFonts.splice(0).forEach((one) => one.destroy());
     await send('Page.navigate', { url: 'about:blank' });
     // A page left for about:blank can leave its stream open here; six of them take every connection the browser allows to the host.
     for (const stream of streams) stream.destroy();

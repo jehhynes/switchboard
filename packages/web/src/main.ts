@@ -46,6 +46,7 @@ import { MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
 import { REFUSAL, SEND_TRY_MS } from '@switchboard/core/route';
 import { traceTouches } from './shell/touchTrace.js';
 import { modalLayers } from './shell/layers.js';
+import { fontReloader } from './pwa/fonts.js';
 import { Dictation, speechRecognition } from './conversation/dictation.js';
 import { browserBackPreview, swipeBack } from './shell/swipeBack.js';
 import { holdViewport } from './shell/viewportHold.js';
@@ -1035,6 +1036,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       history.replaceState(history.state, '', routeHash(currentRoute(firstRoute)));
     }
   }
+  // An icon font that failed while the hub was out of reach loads again each time the page is live again (fonts.ts).
+  const reloadFailedFonts = fontReloader(document);
+  let wasLive = false;
   // The page's connection (architecture.md § Web page, Connection): it owns the stream and says whether the page is live, offline or signed out.
   const connection = new Connection({
     open: () => new deps.EventSource(installedApp ? '/v1/conversation/events?page=1&installed=1' : '/v1/conversation/events?page=1'),
@@ -1051,6 +1055,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         state = { ...state, connected: connection.usable };
       }
 
+      if (connection.state === 'live' && !wasLive) {
+        reloadFailedFonts();
+      }
+
+      wasLive = connection.state === 'live';
       drawSoon();
     },
   });
