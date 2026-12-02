@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BROWSER_PORT as HUB_BROWSER_PORT } from '@switchboard/core';
+import { IFRAME, SNOOZED } from '@switchboard/core/extensionRoutes';
 import { describe, expect, it, vi } from 'vitest';
 import { BROWSER_PORT, LOCAL_ROUTES, readLocalPage, readRoutes, readSnoozed, remoteRoutes } from '../hub.js';
+import { atDeadline, hungHub, stalledHub } from './deadline.js';
 
 const reply = (status: number, body: string) => async () => new Response(body, { status });
 
@@ -11,7 +13,7 @@ describe('readSnoozed', () => {
     const fetchUrl = vi.fn(reply(200, '{"urls":["https://github.com/o/r/issues/1"]}'));
 
     expect(await readSnoozed(fetchUrl)).toEqual(['https://github.com/o/r/issues/1']);
-    expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('http://127.0.0.1:47615/snoozed');
+    expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('http://127.0.0.1:47615/snoozed', expect.any(AbortSignal));
   });
 
   it('returns null for a failed request, an error status or another body, warning of a body its declaration refuses', async () => {
@@ -31,12 +33,25 @@ describe('readSnoozed', () => {
     warn.mockRestore();
   });
 
+  it('returns null at its route\'s deadline when the hub does not answer or stops mid-answer, aborting the fetch', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const signals: AbortSignal[] = [];
+
+      expect(await atDeadline(readSnoozed(hungHub(signals)), SNOOZED.timeoutMs)).toEqual({ before: 'pending', at: null });
+      expect(await atDeadline(readSnoozed(stalledHub(signals)), SNOOZED.timeoutMs)).toEqual({ before: 'pending', at: null });
+      expect(signals.map((signal) => signal.aborted)).toEqual([true, true]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('reads the hub through the page\'s origin for a copy another computer\'s hub gave (PRD R121)', async () => {
     const fetchUrl = vi.fn(reply(200, '{"urls":[]}'));
 
     expect(await readSnoozed(fetchUrl, remoteRoutes('https://pc.tail.ts.net'))).toEqual([]);
-    expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('https://pc.tail.ts.net/v1/browser/snoozed');
+    expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('https://pc.tail.ts.net/v1/browser/snoozed', expect.any(AbortSignal));
     expect(remoteRoutes('https://pc.tail.ts.net')).toEqual({ origin: 'https://pc.tail.ts.net', snoozed: 'https://pc.tail.ts.net/v1/browser/snoozed', cards: 'https://pc.tail.ts.net/v1/browser/cards', snooze: 'https://pc.tail.ts.net/v1/browser/snooze', unsnooze: 'https://pc.tail.ts.net/v1/browser/unsnooze' });
   });
 
@@ -71,7 +86,7 @@ describe('readLocalPage (PRD R69)', () => {
     const fetchUrl = vi.fn(reply(200, '{"enabled":false,"origins":["http://127.0.0.1:47616","http://localhost:47616"]}'));
 
     expect(await readLocalPage(fetchUrl)).toBe('http://127.0.0.1:47616');
-    expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('http://127.0.0.1:47615/iframe');
+    expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('http://127.0.0.1:47615/iframe', expect.any(AbortSignal));
   });
 
   it('returns null without a hub, for an error status, and for an origin that is not loopback http', async () => {
@@ -82,5 +97,19 @@ describe('readLocalPage (PRD R69)', () => {
     // A page listener's answer names no origins.
     expect(await readLocalPage(reply(200, '{"enabled":true}'))).toBeNull();
     expect(await readLocalPage(reply(200, 'not json'))).toBeNull();
+  });
+
+  it("returns null at its route's deadline when the hub does not answer or stops mid-answer, aborting the fetch", async () => {
+    vi.useFakeTimers();
+
+    try {
+      const signals: AbortSignal[] = [];
+
+      expect(await atDeadline(readLocalPage(hungHub(signals)), IFRAME.timeoutMs)).toEqual({ before: 'pending', at: null });
+      expect(await atDeadline(readLocalPage(stalledHub(signals)), IFRAME.timeoutMs)).toEqual({ before: 'pending', at: null });
+      expect(signals.map((signal) => signal.aborted)).toEqual([true, true]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

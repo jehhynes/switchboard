@@ -24,6 +24,32 @@ export function parsedAnswer<O>(route: ExtensionRoute<unknown, O>, body: unknown
   return parsed.value;
 }
 
+/**
+ * Runs a call to an extension route within the route's declared deadline, giving `work` the signal that aborts its fetches. At the deadline it
+ * aborts them and rejects, as a failed fetch does, even when a fetch or its body ignores the signal.
+ */
+export async function withinDeadline<T>(route: ExtensionRoute<unknown, unknown>, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const deadline = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  try {
+    return await Promise.race([
+      work(deadline.signal),
+      new Promise<never>((_, fail) => {
+        timer = setTimeout(() => {
+          fail(new Error('The hub did not answer.'));
+          deadline.abort();
+        }, route.timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Fetches a URL with the signal that ends the call at its deadline. */
+export type FetchUrl = (url: string, signal: AbortSignal) => Promise<Response>;
+
 /** Where the extension reads and posts to the hub. */
 export interface HubRoutes {
   /** The web page's HTTPS origin on another device (PRD R121), or null for the hub on this computer. */
@@ -48,10 +74,13 @@ export const LOCAL_ROUTES: HubRoutes = {
  * The web page's origin on this computer, such as `http://127.0.0.1:47616`, the first origin the hub's `GET /iframe` vouches for; null when the
  * hub does not answer or names none. The extension cannot read `hub.json`, and the page's port is a setting.
  */
-export async function readLocalPage(fetchUrl: (url: string) => Promise<Response>): Promise<string | null> {
+export async function readLocalPage(fetchUrl: FetchUrl): Promise<string | null> {
   try {
-    const response = await fetchUrl(loopbackUrl(IFRAME));
-    const first = response.ok ? parsedAnswer(IFRAME, await response.json())?.origins?.[0] : undefined;
+    const first = await withinDeadline(IFRAME, async (signal) => {
+      const response = await fetchUrl(loopbackUrl(IFRAME), signal);
+
+      return response.ok ? parsedAnswer(IFRAME, await response.json())?.origins?.[0] : undefined;
+    });
 
     return typeof first === 'string' && /^http:\/\/127\.0\.0\.1:\d+$/.test(first) ? first : null;
   } catch {
@@ -83,16 +112,14 @@ export async function readRoutes(fetchUrl: (url: string) => Promise<Response>, u
   }
 }
 
-/** The URLs of snoozed tickets, or null when the hub does not answer or answers with something else (PRD R56). */
-export async function readSnoozed(fetchUrl: (url: string) => Promise<Response>, routes: HubRoutes = LOCAL_ROUTES): Promise<string[] | null> {
+/** The URLs of snoozed tickets, or null when the hub does not answer by the route's deadline or answers with something else (PRD R56). */
+export async function readSnoozed(fetchUrl: FetchUrl, routes: HubRoutes = LOCAL_ROUTES): Promise<string[] | null> {
   try {
-    const response = await fetchUrl(routes.snoozed);
+    return await withinDeadline(SNOOZED, async (signal) => {
+      const response = await fetchUrl(routes.snoozed, signal);
 
-    if (!response.ok) {
-      return null;
-    }
-
-    return parsedAnswer(SNOOZED, await response.json())?.urls ?? null;
+      return response.ok ? (parsedAnswer(SNOOZED, await response.json())?.urls ?? null) : null;
+    });
   } catch {
     return null;
   }

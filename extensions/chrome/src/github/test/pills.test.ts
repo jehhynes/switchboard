@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BoardTicket } from '@switchboard/core/group';
+import { BOARD_TICKETS } from '@switchboard/core/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REFRESH_MS } from '../board.js';
 import { applyPills, boardTicketsByIssue, readBoardTickets, watchPills } from '../pills.js';
 import { remoteRoutes } from '../../hub.js';
+import { atDeadline, hungHub, stalledHub } from '../../test/deadline.js';
 
 const COLUMN = readFileSync(join(import.meta.dirname, 'fixtures', 'column.html'), 'utf8');
 const reply = (status: number, body: string) => async () => new Response(body, { status });
@@ -30,7 +32,7 @@ describe('readBoardTickets', () => {
     const fetchUrl = vi.fn(reply(200, body));
 
     expect(await readBoardTickets(fetchUrl)).toEqual([needs, { url: 'https://desk.example.test/1', playbook: null, group: 'unstarted', snoozed: true }]);
-    expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('http://127.0.0.1:47615/cards');
+    expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('http://127.0.0.1:47615/cards', expect.any(AbortSignal));
   });
 
   it('returns null for a failed request, an older hub\'s 404 or another body, warning of a body its declaration refuses', async () => {
@@ -58,12 +60,26 @@ describe('readBoardTickets', () => {
     warn.mockRestore();
   });
 
+  it("returns null at its route's deadline when the hub does not answer or stops mid-answer, aborting the fetch", async () => {
+    vi.useFakeTimers();
+
+    try {
+      const signals: AbortSignal[] = [];
+
+      expect(await atDeadline(readBoardTickets(hungHub(signals)), BOARD_TICKETS.timeoutMs)).toEqual({ before: 'pending', at: null });
+      expect(await atDeadline(readBoardTickets(stalledHub(signals)), BOARD_TICKETS.timeoutMs)).toEqual({ before: 'pending', at: null });
+      expect(signals.map((signal) => signal.aborted)).toEqual([true, true]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reads a work item's ID, null for a pool ticket (PRD R121), through the page's origin on another device", async () => {
     const cards = [{ ...needs, workItemId: 7 }, { ...working, workItemId: null }];
     const fetchUrl = vi.fn(reply(200, JSON.stringify({ cards })));
 
     expect(await readBoardTickets(fetchUrl, remoteRoutes('https://pc.tail.ts.net'))).toEqual(cards);
-    expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('https://pc.tail.ts.net/v1/browser/cards');
+    expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('https://pc.tail.ts.net/v1/browser/cards', expect.any(AbortSignal));
   });
 
   it('accepts a mark and a stripe, null ones and a card without them', async () => {

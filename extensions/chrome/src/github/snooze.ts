@@ -1,13 +1,15 @@
 import { snoozeChoices } from '@switchboard/core/snooze';
 import { SNOOZE, UNSNOOZE } from '@switchboard/core/extensionRoutes';
 import type { ExtensionRoute } from '@switchboard/core/extensionRoutes';
-import { LOCAL_ROUTES, parsedAnswer } from '../hub.js';
+import { LOCAL_ROUTES, parsedAnswer, withinDeadline } from '../hub.js';
 import type { HubRoutes } from '../hub.js';
 
 /** The hub's answer to a snooze or unsnooze: done, or the reason it was not. */
 export type SnoozeAnswer = { done: true } | { error: string };
 
 type FetchUrl = (url: string, init: RequestInit) => Promise<Response>;
+
+const NOT_RUNNING = { error: 'Switchboard is not running.' };
 
 /** Posts a snooze to the hub (PRD R66). */
 export function postSnooze(fetchUrl: FetchUrl, url: string, until: number | null, routes: HubRoutes = LOCAL_ROUTES): Promise<SnoozeAnswer> {
@@ -21,27 +23,34 @@ export function postUnsnooze(fetchUrl: FetchUrl, url: string, routes: HubRoutes 
 
 /**
  * The JSON content type is what the hub requires, because a web page cannot send it without a CORS preflight; the service
- * worker's host permission skips the preflight and its Origin is the extension's.
+ * worker's host permission skips the preflight and its Origin is the extension's. A hub that does not answer by the route's
+ * deadline reads as a failed request.
  */
 async function postHub(fetchUrl: FetchUrl, route: ExtensionRoute<unknown, { done: true }>, endpoint: string, body: unknown): Promise<SnoozeAnswer> {
-  let response: Response;
-
   try {
-    response = await fetchUrl(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
+    return await withinDeadline(route, async (signal) => {
+      let response: Response;
+
+      try {
+        response = await fetchUrl(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store', signal });
+      } catch {
+        return NOT_RUNNING;
+      }
+
+      if (response.ok) {
+        const done = parsedAnswer(route, await response.json().catch(() => null));
+
+        return done === null ? { error: `Switchboard answered ${response.status} in another form.` } : done;
+      }
+
+      const reply: unknown = await response.json().catch(() => null);
+      const error = typeof reply === 'object' && reply !== null ? (reply as { error?: unknown }).error : undefined;
+
+      return { error: typeof error === 'string' && error !== '' ? error : `Switchboard answered ${response.status}.` };
+    });
   } catch {
-    return { error: 'Switchboard is not running.' };
+    return NOT_RUNNING;
   }
-
-  if (response.ok) {
-    const done = parsedAnswer(route, await response.json().catch(() => null));
-
-    return done === null ? { error: `Switchboard answered ${response.status} in another form.` } : done;
-  }
-
-  const reply: unknown = await response.json().catch(() => null);
-  const error = typeof reply === 'object' && reply !== null ? (reply as { error?: unknown }).error : undefined;
-
-  return { error: typeof error === 'string' && error !== '' ? error : `Switchboard answered ${response.status}.` };
 }
 
 /** A snooze message from the content script, or null for any other message. */

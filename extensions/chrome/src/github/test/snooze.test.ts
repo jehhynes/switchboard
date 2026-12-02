@@ -1,6 +1,8 @@
+import { SNOOZE, UNSNOOZE } from '@switchboard/core/extensionRoutes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { postSnooze, postUnsnooze, snoozeMenus, snoozeMessage, unsnoozeMessage } from '../snooze.js';
 import { remoteRoutes } from '../../hub.js';
+import { atDeadline, hungHub, stalledHub } from '../../test/deadline.js';
 import type { SnoozeAnswer, SnoozeMenus } from '../snooze.js';
 
 const ISSUE = 'https://github.com/github/roadmap/issues/1090';
@@ -18,6 +20,7 @@ describe('postSnooze (PRD R66)', () => {
       headers: { 'Content-Type': 'application/json' },
       body: '{"url":"https://github.com/github/roadmap/issues/1090","until":1800000000000}',
       cache: 'no-store',
+      signal: expect.any(AbortSignal),
     });
   });
 
@@ -29,6 +32,26 @@ describe('postSnooze (PRD R66)', () => {
     expect(await postSnooze(reply(403, 'forbidden'), ISSUE, null)).toEqual({ error: 'Switchboard answered 403.' });
     expect(await postSnooze(reply(500, '{"error":""}'), ISSUE, null)).toEqual({ error: 'Switchboard answered 500.' });
     expect(await postSnooze(async () => Promise.reject(new TypeError('Failed to fetch')), ISSUE, null)).toEqual({ error: 'Switchboard is not running.' });
+  });
+});
+
+describe('postSnooze and postUnsnooze at their route\'s deadline', () => {
+  it('show that Switchboard is not running when the hub does not answer or stops mid-answer, aborting the fetch', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const signals: AbortSignal[] = [];
+      const posted = (hub: (url: string, signal: AbortSignal) => Promise<Response>) => (url: string, init: RequestInit) => hub(url, init.signal!);
+      const notRunning = { before: 'pending', at: { error: 'Switchboard is not running.' } };
+
+      expect(await atDeadline(postSnooze(posted(hungHub(signals)), ISSUE, null), SNOOZE.timeoutMs)).toEqual(notRunning);
+      expect(await atDeadline(postSnooze(posted(stalledHub(signals)), ISSUE, null), SNOOZE.timeoutMs)).toEqual(notRunning);
+      expect(await atDeadline(postUnsnooze(posted(hungHub(signals)), ISSUE), UNSNOOZE.timeoutMs)).toEqual(notRunning);
+      expect(await atDeadline(postUnsnooze(posted(stalledHub(signals)), ISSUE), UNSNOOZE.timeoutMs)).toEqual(notRunning);
+      expect(signals.map((signal) => signal.aborted)).toEqual([true, true, true, true]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -66,6 +89,7 @@ describe('postUnsnooze (PRD R66)', () => {
       headers: { 'Content-Type': 'application/json' },
       body: '{"url":"https://github.com/github/roadmap/issues/1090"}',
       cache: 'no-store',
+      signal: expect.any(AbortSignal),
     });
     expect(await postUnsnooze(async () => new Response('{"error":"Switchboard has no ticket for x."}', { status: 404 }), ISSUE)).toEqual({ error: 'Switchboard has no ticket for x.' });
     expect(await postUnsnooze(async () => Promise.reject(new TypeError('Failed to fetch')), ISSUE)).toEqual({ error: 'Switchboard is not running.' });

@@ -136,6 +136,33 @@ describe('serveHub', () => {
     stream?.close();
   });
 
+  it("serves the app's extension routes on the page's origin with the page's sign-in (architecture.md § Browser extension)", async () => {
+    const snoozed: unknown[] = [];
+    const app = pageApp({
+      extensionRoutes: [
+        handleExtensionRoute(SNOOZED, async () => ({ status: 200, body: { urls: ['https://github.com/o/r/issues/1'] } })),
+        handleExtensionRoute(SNOOZE, async (input) => (snoozed.push(input), { status: 200, body: { done: true } })),
+      ],
+    });
+    const hub = served(await serve({ app: async () => app, browserPort: null }));
+    const { port, token } = hub.record;
+    const link = new URL(JSON.parse((await call(port, 'POST', '/page/link', token))!.body as string).url);
+    const signIn = await fetch(`http://127.0.0.1:${port}${link.pathname}${link.search}`, { redirect: 'manual' });
+    const cookie = String(signIn.headers.get('set-cookie')).split(';')[0]!;
+    const page = `http://127.0.0.1:${port}`;
+    const snooze = { url: 'https://github.com/o/r/issues/1', until: null };
+    const post = (headers: Record<string, string>) => fetch(`${page}${SNOOZE.path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(snooze) });
+
+    expect((await fetch(`${page}${SNOOZED.path}`)).status).toBe(401);
+
+    const read = await fetch(`${page}${SNOOZED.path}`, { headers: { Cookie: cookie } });
+
+    expect([read.status, await read.json()]).toEqual([200, { urls: ['https://github.com/o/r/issues/1'] }]);
+    expect((await post({ Cookie: cookie, Origin: page })).status).toBe(403);
+    expect((await post({ Cookie: cookie, Origin: 'chrome-extension://abc' })).status).toBe(200);
+    expect(snoozed).toEqual([snooze]);
+  });
+
   it('refuses new requests once stopping and closes the app only after the requests it is answering', async () => {
     const events: string[] = [];
     let release: (() => void) | null = null;

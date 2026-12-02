@@ -1,5 +1,5 @@
 import { frameUrl } from './iframeUrl.js';
-import { loopbackUrl, parsedAnswer } from '../hub.js';
+import { loopbackUrl, parsedAnswer, withinDeadline } from '../hub.js';
 import type { HostAccess, HostRefusal } from './iframeHostAccess.js';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/hubRecord';
 import { IFRAME } from '@switchboard/core/extensionRoutes';
@@ -83,16 +83,7 @@ export async function iframeAccess(fetchUrl: (url: string) => Promise<Response>,
  * the fetch in flight.
  */
 export async function iframeEnabled(fetchUrl: (url: string, signal: AbortSignal) => Promise<Response>, origin: string, remote: string | null): Promise<boolean> {
-  const deadline = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      iframeAccess((url) => fetchUrl(url, deadline.signal), origin, remote),
-      new Promise<never>((_, fail) => { timer = setTimeout(() => { fail(new Error('The hub did not answer.')); deadline.abort(); }, HUB_CHECK_MS); }),
-    ]) === 'enabled';
-  } finally {
-    clearTimeout(timer);
-  }
+  return (await withinDeadline(IFRAME, (signal) => iframeAccess((url) => fetchUrl(url, signal), origin, remote))) === 'enabled';
 }
 
 /** Header changes stay inside a verified extension host, except the service-worker rule for IFRAME_WORKER_HOSTS; its Switchboard child keeps its CSP. */

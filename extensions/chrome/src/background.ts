@@ -24,7 +24,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
 
   // This computer's page, read each time, since its port is a setting the hub can change.
-  void routes.then(async (hub) => sendResponse({ origin: hub.origin, page: hub.origin ?? (await readLocalPage((url) => fetch(url, { cache: 'no-store' }))) }));
+  void routes.then(async (hub) => sendResponse({ origin: hub.origin, page: hub.origin ?? (await readLocalPage((url, signal) => fetch(url, { cache: 'no-store', signal }))) }));
 
   return true;
 });
@@ -34,7 +34,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return false;
   }
 
-  void routes.then((hub) => readSnoozed((url) => fetch(url, { cache: 'no-store' }), hub)).then(sendResponse);
+  void routes.then((hub) => readSnoozed((url, signal) => fetch(url, { cache: 'no-store', signal }), hub)).then(sendResponse);
 
   return true;
 });
@@ -44,7 +44,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return false;
   }
 
-  void routes.then((hub) => readBoardTickets((url) => fetch(url, { cache: 'no-store' }), hub)).then(sendResponse);
+  void routes.then((hub) => readBoardTickets((url, signal) => fetch(url, { cache: 'no-store', signal }), hub)).then(sendResponse);
 
   return true;
 });
