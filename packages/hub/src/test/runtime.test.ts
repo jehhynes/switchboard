@@ -200,7 +200,7 @@ describe('Runtime', () => {
   it('reads the pull requests of open work items in each poll and again when a window comes to the front, and shows them on their links (PRD R92)', async () => {
     let now = T0;
     let read: CodeHost['pullRequests'] = async () => ({ statuses: {} });
-    const host: CodeHost = { repositoryOf: (url) => (url.startsWith('https://github.com/') ? 'acme/app' : null), pullRequests: (urls) => read(urls), stack: async () => ({ state: 'absent' }) };
+    const host: CodeHost = { label: 'Acme', repositoryOf: (url) => (url.startsWith('https://github.com/') ? 'acme/app' : null), pullRequests: (urls) => read(urls), stack: async () => ({ state: 'absent' }) };
     const { store, source, runtime, activity } = setup(config(), () => now, undefined, undefined, {}, { codeHosts: [host] });
     const asked: string[][] = [];
     const statuses: Record<string, PullRequestStatus> = { 'https://github.com/acme/widgets/pull/12': { state: 'open', review: 'changes-requested', checks: 'failing' } };

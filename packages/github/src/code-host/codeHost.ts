@@ -128,6 +128,7 @@ export async function readPullRequests(gh: Gh, urls: readonly string[]): Promise
  * `gh` and its sign-in, whether or not that source is on (PRD R92, R128).
  */
 export class GithubCodeHost implements CodeHost {
+  readonly label = 'GitHub';
   constructor(
     /** The `ghPath` that reads a repository (`owner/name`). */
     private readonly ghPathOf: (repo: string) => string,

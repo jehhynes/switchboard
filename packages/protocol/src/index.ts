@@ -453,10 +453,9 @@ export type PullState = 'open' | 'merged' | 'closed' | 'queued';
 export interface StackLink {
   name: string;
   relation: 'below' | 'above';
-  source: 'github-stack' | 'pr-base' | 'reflog' | 'unknown';
+  labels: string[];
   pr?: { number: number; state: PullState; url: string };
   tip: string | null;
-  tipSource: 'local' | 'github' | null;
   forkPoint: string | null;
   behind: number | null;
   lacks?: number | null;
@@ -483,7 +482,9 @@ export interface StackData {
   infos?: (CommitInfo & { files?: string[] })[];
   more: boolean;
   incomplete: boolean;
-  github: { state: 'fresh' | 'stale' | 'unavailable' | 'pending' | 'none'; observedAt: number | null; reason?: string };
+  pending: boolean;
+  /** With at, text precedes the observation age, which the page formats at each draw. */
+  notice: { text: string; title?: string; at: number | null } | null;
   pr?: { number: number; state: PullState; url: string };
   links: StackLink[];
   main: { ref: string | null; behind: number | null; fetchedAt: number | null };

@@ -170,7 +170,7 @@ const server = createServer(async (req, res) => {
   }
 
   if (url.pathname === '/v1/conversation/stack') {
-    return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ scopeGen, repo: 'w', root: 'D:/w', branch: null, head: 'b0', commitIds: [], infos: [], more: false, incomplete: false, github: { state: 'none', observedAt: null }, links: [], main: { ref: null, behind: null, fetchedAt: null } }));
+    return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ scopeGen, repo: 'w', root: 'D:/w', branch: null, head: 'b0', commitIds: [], infos: [], more: false, incomplete: false, pending: false, notice: null, links: [], main: { ref: null, behind: null, fetchedAt: null } }));
   }
 
   res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}');

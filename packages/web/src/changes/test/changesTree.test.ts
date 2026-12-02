@@ -56,7 +56,7 @@ const LIST: ChangesList = {
   total: 1,
 };
 const UNCOMMITTED: ChangesList = { ...LIST, from: 'HEAD', rows: [{ path: 'src/match/pool.ts', status: 'M', stages: ['working'], additions: 1, deletions: 0, binary: false, hash: 'h-pool', viewed: false }, { path: 'README.md', status: 'U', stages: ['untracked'], additions: 2, deletions: 0, binary: false, hash: 'h-readme', viewed: false }] };
-const link = (patch: Partial<StackLink>): StackLink => ({ name: 'base', relation: 'below', source: 'reflog', tip: C1, tipSource: 'local', forkPoint: C1, behind: 3, upstreamMissing: false, branchDeleted: false, notInClone: false, localDiffers: false, commitIds: [C1], more: false, actions: { expand: true, diffSince: true }, ...patch });
+const link = (patch: Partial<StackLink>): StackLink => ({ name: 'base', relation: 'below', labels: ['from local history'], tip: C1, forkPoint: C1, behind: 3, upstreamMissing: false, branchDeleted: false, notInClone: false, localDiffers: false, commitIds: [C1], more: false, actions: { expand: true, diffSince: true }, ...patch });
 const STACK: StackData = {
   scopeGen: 3,
   repo: 'jessy',
@@ -71,8 +71,8 @@ const STACK: StackData = {
   ],
   more: false,
   incomplete: false,
-  github: { state: 'fresh', observedAt: 1 },
-  links: [link({ name: '200-match-table', source: 'github-stack', pr: { number: 200, state: 'open', url: 'https://github.com/o/r/pull/200' } }), link({ name: '202-ui', relation: 'above', tip: sha('9'), forkPoint: null, behind: null, lacks: 1, commitIds: [], actions: { expand: false, diffSince: false }, source: 'github-stack', pr: { number: 202, state: 'open', url: 'https://github.com/o/r/pull/202' } })],
+  pending: false, notice: null,
+  links: [link({ name: '200-match-table', labels: [], pr: { number: 200, state: 'open', url: 'https://github.com/o/r/pull/200' } }), link({ name: '202-ui', relation: 'above', tip: sha('9'), forkPoint: null, behind: null, lacks: 1, commitIds: [], actions: { expand: false, diffSince: false }, labels: [], pr: { number: 202, state: 'open', url: 'https://github.com/o/r/pull/202' } })],
   main: { ref: 'origin/main', behind: 15, fetchedAt: NOW * 1000 - 2 * 3600_000 },
 };
 const session = { id: 's', title: 'Task', state: 'idle', waitingFor: null, launch: 'L', current: true, conversation: 'full', reason: null };
@@ -102,7 +102,7 @@ describe('tree helpers', () => {
 
   it("says a base's commits, behind count, pull request and why it is not measured", () => {
     expect(linkInfo(link({ pr: { number: 200, state: 'merged', url: '' }, upstreamMissing: true }))).toBe('1 commit · behind 3 · #200 merged · upstream missing · from local history');
-    expect(linkInfo(link({ relation: 'above', lacks: 2, source: 'github-stack', notInClone: true }))).toBe("lacks 2 of this branch's commits · not in this clone");
+    expect(linkInfo(link({ relation: 'above', lacks: 2, labels: [], notInClone: true }))).toBe("lacks 2 of this branch's commits · not in this clone");
   });
 
   it('pins the tree from 1,100 px, never under 720 px, and as the device chose between', () => {
@@ -600,8 +600,32 @@ describe('the Changes tree', () => {
     expect(picker()).toBeNull();
   });
 
-  it('shows nothing for no base, and says when the stack is incomplete and when GitHub could not be read', async () => {
-    stackAnswers.push({ ...STACK, links: [], incomplete: false, github: { state: 'none', observedAt: null } });
+  it('updates a stale notice age on redraw without reading the stack again', async () => {
+    let now = 1_000_000 + 6 * 60_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    stackAnswers.push({ ...STACK, notice: { text: 'Acme could not be read, so its stack is from', title: 'Acme is unavailable.', at: 1_000_000 } });
+    start();
+    await openTab();
+
+    const notice = () => tree().querySelector('[title="Acme is unavailable."]')!.textContent;
+    expect(notice()).toBe('Acme could not be read, so its stack is from 6 min ago.');
+    now += 10 * 60_000;
+    root.querySelector<HTMLElement>('[data-action="tree-pin"]')!.click();
+    expect(notice()).toBe('Acme could not be read, so its stack is from 16 min ago.');
+    expect(gets.filter((url) => url.startsWith('/v1/conversation/stack'))).toHaveLength(1);
+  });
+
+  it('draws provenance labels from the wire in order as text', async () => {
+    stackAnswers.push({ ...STACK, links: [link({ labels: ['from Acme review', '<b>imported evidence</b>'] })] });
+    start();
+    await openTab();
+
+    expect(row('base').querySelector('.tree-sub')!.textContent).toBe('1 commit · behind 3 · from Acme review · <b>imported evidence</b>');
+    expect(row('base').querySelector('b')).toBeNull();
+  });
+
+  it('shows nothing for no base, and says when the stack is incomplete and draws the wire notice', async () => {
+    stackAnswers.push({ ...STACK, links: [], incomplete: false, pending: false, notice: null });
     start();
     await openTab();
     // With no base, the tree says nothing of it: no branch name, no default branch, the commits straight under COMMITS.
@@ -610,18 +634,19 @@ describe('the Changes tree', () => {
     expect(rows().slice(3).map(([label]) => label)).toEqual(['COMMITS', 'query the match pool by exact distance', 'drop HNSW rebuild job']);
     expect(Number(row('drop HNSW rebuild job').style.getPropertyValue('--depth'))).toBe(1);
 
-    stackAnswers.push({ ...STACK, incomplete: true, github: { state: 'unavailable', observedAt: null, reason: 'The GitHub CLI is not signed in. Run gh auth login.' } });
+    stackAnswers.push({ ...STACK, incomplete: true, notice: { text: 'Acme evidence is unavailable.', title: 'Sign in to Acme.', at: null } });
     root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
     await flush();
     await flush();
     expect(gets).toContain('/v1/conversation/stack?window=pk&refresh=1');
     expect(tree().textContent).toContain('The stack is incomplete');
-    expect(tree().textContent).toContain('GitHub could not be read: The GitHub CLI is not signed in. Run gh auth login..');
+    expect(tree().textContent).toContain('Acme evidence is unavailable.');
+    expect(tree().querySelector('[title="Sign in to Acme."]')?.textContent).toBe('Acme evidence is unavailable.');
   });
 
-  it('asks for the stack once more after GitHub was pending', async () => {
+  it('asks for the stack once more while the stack was pending', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout'] });
-    stackAnswers.push({ ...STACK, github: { state: 'pending', observedAt: null } });
+    stackAnswers.push({ ...STACK, pending: true, notice: null });
     start();
     root.querySelector<HTMLElement>('.changes-tab')!.click();
     await vi.advanceTimersByTimeAsync(0);

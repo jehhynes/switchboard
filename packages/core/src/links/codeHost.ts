@@ -51,6 +51,8 @@ export type StackQuery = { pullRequest: string } | { repository: string; headRep
 
 /** A service that hosts repositories and their pull requests (PRD R92, R128). It reads and never writes. */
 export interface CodeHost {
+  /** Display name for stack read notices. */
+  readonly label: string;
   /** The repository (`owner/name`) a remote URL, or a URL of one of its issues or pull requests, names on this host; null for another host's. */
   repositoryOf(url: string): string | null;
   /** Reads the pull requests at `urls`; one that is not this host's pull request, or that it cannot find, is left out. */

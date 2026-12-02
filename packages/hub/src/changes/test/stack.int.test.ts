@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import type { CodeHost, StackQuery, StackResult } from '@switchboard/core';
@@ -72,7 +72,7 @@ async function view(stack: PageStack, refresh = false): Promise<StackView> {
   return reply.body as StackView;
 }
 
-const names = (view: StackView) => view.links.map((link) => [link.name, link.relation, link.source]);
+const names = (view: StackView) => view.links.map((link) => [link.name, link.relation, link.labels]);
 
 /** A GitHub answer for the current branch's pull request, shaped as the recorded ones (packages/github/src/code-host/test/fixtures/stack). */
 function githubAnswer(pr: Record<string, unknown> | null, stack: Record<string, unknown>[] | null): GhResult {
@@ -143,8 +143,8 @@ describe('PageStack from the reflog', gitTimeout, () => {
     expect(result.repo).toBe(basename(repo.root));
     expect(result.root).toBe(realpathSync(repo.root));
     expect(names(result)).toEqual([
-      ['mid', 'below', 'reflog'],
-      ['work', 'below', 'reflog'],
+      ['mid', 'below', ['from local history']],
+      ['work', 'below', ['from local history']],
     ]);
     expect(result.commitIds).toEqual([repo.sha('top'), repo.sha('top~1')]);
     expect(result.infos.map((one) => one.files)).toEqual([['t2.txt'], ['t1.txt'], ['m1.txt'], ['w1.txt']]);
@@ -157,7 +157,8 @@ describe('PageStack from the reflog', gitTimeout, () => {
     expect(result.links[0]).toMatchObject({ forkPoint: repo.sha('mid'), behind: 0, commitIds: [repo.sha('mid')], actions: { expand: true, diffSince: true } });
     expect(result.links[1]).toMatchObject({ forkPoint: repo.sha('work'), commitIds: [repo.sha('work')] });
     expect(result.main).toMatchObject({ ref: 'origin/main', behind: 0 });
-    expect(result.github.state).toBe('none');
+    expect(result.pending).toBe(false);
+    expect(result.notice).toBeNull();
     expect(result.incomplete).toBe(false);
   });
 
@@ -183,7 +184,7 @@ describe('PageStack from the reflog', gitTimeout, () => {
     repo.git('checkout', '-q', '-b', 'mine', 'work');
     repo.commit('m1');
 
-    expect(names(await view(page(repo.root).stack))).toEqual([['work', 'below', 'reflog']]);
+    expect(names(await view(page(repo.root).stack))).toEqual([['work', 'below', ['from local history']]]);
   });
 
   it('marks a link unknown after the child was rebased onto something else', async () => {
@@ -214,7 +215,7 @@ describe('PageStack from the reflog', gitTimeout, () => {
     repo.commit('c1');
     repo.git('branch', '-m', 'old', 'renamed');
 
-    expect(names(await view(page(repo.root).stack))[0]).toEqual(['renamed', 'below', 'reflog']);
+    expect(names(await view(page(repo.root).stack))[0]).toEqual(['renamed', 'below', ['from local history']]);
 
     const second = stackRepo();
 
@@ -316,7 +317,7 @@ describe('PageStack from the reflog', gitTimeout, () => {
 
     const result = await view(page(repo.root).stack);
 
-    expect(names(result)).toEqual([['a', 'below', 'reflog']]);
+    expect(names(result)).toEqual([['a', 'below', ['from local history']]]);
     expect(result.incomplete).toBe(true);
   });
 
@@ -379,6 +380,32 @@ describe('PageStack from GitHub', gitTimeout, () => {
     return repo;
   }
 
+  it.each([
+    ['open-stack', 's2', [['s1', 'below', []], ['s3', 'above', []]]],
+    ['no-stack', 'solo', [['s2', 'below', []], ['s1', 'below', ['from local history']], ['work', 'below', ['from local history']]]],
+    ['closed-only', 's3', [['s2', 'below', ['from local history']], ['s1', 'below', ['from local history']], ['work', 'below', ['from local history']]]],
+  ] as const)('labels recorded %s evidence without exposing evidence names', async (fixture, branch, expected) => {
+    const repo = github();
+
+    repo.git('remote', 'set-url', 'origin', 'https://github.com/owner/repo.git');
+    if (branch === 'solo') {
+      repo.git('checkout', '-q', '-b', 'solo');
+      repo.commit('solo');
+    } else {
+      repo.git('checkout', '-q', branch);
+    }
+
+    const json: unknown = JSON.parse(readFileSync(new URL(`../../../../github/src/code-host/test/fixtures/stack/${fixture}.json`, import.meta.url), 'utf8'));
+    const result = await view(page(repo.root, { gh: () => async () => ({ json }) }).stack);
+
+    expect(names(result)).toEqual(expected);
+    expect(result).not.toHaveProperty('github');
+    for (const link of result.links) {
+      expect(link).not.toHaveProperty('source');
+      expect(link).not.toHaveProperty('tipSource');
+    }
+  });
+
   const member = (repo: ReturnType<typeof stackRepo>, number: number, head: string, base: string, patch: Record<string, unknown> = {}) => ({ number, headRefName: head, headRefOid: repo.sha(head), baseRefName: base, ...patch });
 
   it("takes the whole order from GitHub's stack, over the reflog, with members above as summary rows", async () => {
@@ -394,13 +421,13 @@ describe('PageStack from GitHub', gitTimeout, () => {
     expect(gh).toHaveBeenCalledTimes(1);
     expect(gh.mock.calls[0]![1]).toEqual({ owner: 'o', name: 'r', head: 's2' });
     expect(names(result)).toEqual([
-      ['s1', 'below', 'github-stack'],
-      ['s3', 'above', 'github-stack'],
+      ['s1', 'below', []],
+      ['s3', 'above', []],
     ]);
-    expect(result.links[0]).toMatchObject({ pr: { number: 1, state: 'open' }, tip: repo.sha('s1'), tipSource: 'github', forkPoint: repo.sha('s1'), actions: { diffSince: true } });
+    expect(result.links[0]).toMatchObject({ pr: { number: 1, state: 'open' }, tip: repo.sha('s1'), forkPoint: repo.sha('s1'), actions: { diffSince: true } });
     // s3 holds s2's commits plus its own, so it lacks none of s2's; it has no comparison actions.
     expect(result.links[1]).toMatchObject({ lacks: 0, actions: { expand: false, diffSince: false }, commitIds: [] });
-    expect(result.github).toMatchObject({ state: 'fresh' });
+    expect(result.notice).toBeNull();
   });
 
   it("finds a fork's pull request in upstream with origin's owner as head", async () => {
@@ -429,7 +456,7 @@ describe('PageStack from GitHub', gitTimeout, () => {
     // The reflog says s2 came from s1; its pull request targets work.
     const result = await view(page(repo.root, { gh: () => async () => githubAnswer(member(repo, 2, 's2', 'work'), null) }).stack);
 
-    expect(names(result)[0]).toEqual(['work', 'below', 'pr-base']);
+    expect(names(result)[0]).toEqual(['work', 'below', []]);
   });
 
   it('measures a pull request base this clone has only as a remote branch, and never calls a missing one deleted', async () => {
@@ -440,7 +467,7 @@ describe('PageStack from GitHub', gitTimeout, () => {
 
     const result = await view(page(repo.root, { gh: () => async () => githubAnswer(member(repo, 2, 's2', 'parent'), null) }).stack);
 
-    expect(result.links[0]).toMatchObject({ name: 'parent', source: 'pr-base', tip: repo.sha('origin/parent'), forkPoint: repo.sha('origin/parent'), branchDeleted: false, notInClone: false });
+    expect(result.links[0]).toMatchObject({ name: 'parent', labels: [], tip: repo.sha('origin/parent'), forkPoint: repo.sha('origin/parent'), branchDeleted: false, notInClone: false });
 
     const gone = await view(page(repo.root, { gh: () => async () => githubAnswer(member(repo, 2, 's2', 'elsewhere'), null) }).stack);
 
@@ -457,7 +484,7 @@ describe('PageStack from GitHub', gitTimeout, () => {
 
     const result = await view(page(repo.root, { gh: () => async () => githubAnswer(member(repo, 2, 's2', 'parent', { headRepository: { nameWithOwner: 'me/r' } }), null) }).stack);
 
-    expect(result.links[0]).toMatchObject({ name: 'parent', source: 'pr-base', tip: repo.sha('s1') });
+    expect(result.links[0]).toMatchObject({ name: 'parent', labels: [], tip: repo.sha('s1') });
   });
 
   it('reads GitHub again for the new repository when a remote changes', async () => {
@@ -490,7 +517,7 @@ describe('PageStack from GitHub', gitTimeout, () => {
     const result = await view(page(repo.root, { gh: () => async () => closed }).stack);
 
     expect(result.pr).toEqual({ number: 2, state: 'merged', url: 'u' });
-    expect(names(result)[0]).toEqual(['s1', 'below', 'reflog']);
+    expect(names(result)[0]).toEqual(['s1', 'below', ['from local history']]);
   });
 
   it('answers pending when GitHub is slow, then uses its answer on the next read', async () => {
@@ -500,16 +527,17 @@ describe('PageStack from GitHub', gitTimeout, () => {
     const { stack } = page(repo.root, { gh: () => gh });
     const first = await view(stack);
 
-    expect(first.github.state).toBe('pending');
-    expect(names(first)[0]).toEqual(['s1', 'below', 'reflog']);
+    expect(first.pending).toBe(true);
+    expect(names(first)[0]).toEqual(['s1', 'below', ['from local history']]);
 
     answer(githubAnswer(member(repo, 2, 's2', 'work'), null));
     await new Promise((resolve) => setTimeout(resolve, 10));
 
     const second = await view(stack);
 
-    expect(second.github.state).toBe('fresh');
-    expect(names(second)[0]).toEqual(['work', 'below', 'pr-base']);
+    expect(second.pending).toBe(false);
+    expect(second.notice).toBeNull();
+    expect(names(second)[0]).toEqual(['work', 'below', []]);
     expect(gh).toHaveBeenCalledTimes(1);
   });
 
@@ -525,8 +553,8 @@ describe('PageStack from GitHub', gitTimeout, () => {
 
     const stale = await view(stack);
 
-    expect(stale.github).toEqual({ state: 'stale', observedAt: 1_000_000, reason: 'The GitHub CLI is not signed in. Run gh auth login.' });
-    expect(names(stale)[0]).toEqual(['work', 'below', 'pr-base']);
+    expect(stale.notice).toEqual({ text: 'GitHub could not be read, so its stack is from', title: 'The GitHub CLI is not signed in. Run gh auth login.', at: 1_000_000 });
+    expect(names(stale)[0]).toEqual(['work', 'below', []]);
 
     now += 1_000;
     await view(stack);
@@ -537,8 +565,8 @@ describe('PageStack from GitHub', gitTimeout, () => {
     const repo = github();
     const result = await view(page(repo.root, { gh: () => async () => ({ error: 'GitHub did not answer.' }) }).stack);
 
-    expect(result.github).toEqual({ state: 'unavailable', observedAt: null, reason: 'GitHub did not answer.' });
-    expect(names(result)[0]).toEqual(['s1', 'below', 'reflog']);
+    expect(result.notice).toEqual({ text: 'GitHub could not be read: GitHub did not answer..', title: 'GitHub did not answer.', at: null });
+    expect(names(result)[0]).toEqual(['s1', 'below', ['from local history']]);
   });
 
   it('skips GitHub for a repository with no GitHub remote', async () => {
@@ -546,7 +574,7 @@ describe('PageStack from GitHub', gitTimeout, () => {
     const gh = vi.fn<Gh>();
 
     repo.git('remote', 'add', 'origin', 'https://gitlab.com/o/r.git');
-    expect((await view(page(repo.root, { gh: () => gh }).stack)).github.state).toBe('none');
+    expect((await view(page(repo.root, { gh: () => gh }).stack)).notice).toBeNull();
     expect(gh).not.toHaveBeenCalled();
   });
 });
@@ -556,6 +584,7 @@ describe('PageStack from a code host GitHub does not know', gitTimeout, () => {
   function acmeHost(answer: StackResult) {
     const queries: StackQuery[] = [];
     const host: CodeHost = {
+      label: 'Acme',
       repositoryOf: (url) => /^https:\/\/code\.example\.com\/([a-z]+\/[a-z]+?)(?:\.git|\/merge\/\d+)?$/.exec(url)?.[1] ?? null,
       pullRequests: async () => ({ statuses: {} }),
       stack: async (query) => (queries.push(query), answer),
@@ -579,8 +608,8 @@ describe('PageStack from a code host GitHub does not know', gitTimeout, () => {
     const result = await view(page(repo.root, { codeHosts: [other, host] }).stack);
 
     expect(queries).toEqual([{ repository: 'acme/app', headRepository: 'acme/app', branch: 's2' }]);
-    expect(names(result)[0]).toEqual(['s1', 'below', 'pr-base']);
-    expect(result.github).toMatchObject({ state: 'fresh' });
+    expect(names(result)[0]).toEqual(['s1', 'below', []]);
+    expect(result.notice).toBeNull();
 
     await view(page(repo.root, { codeHosts: [other, host], pullLink: () => 'https://code.example.com/acme/app/merge/9' }).stack);
     expect(queries.at(-1)).toEqual({ pullRequest: 'https://code.example.com/acme/app/merge/9' });

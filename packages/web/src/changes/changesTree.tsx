@@ -284,9 +284,7 @@ export function linkInfo(link: StackLink): string {
     parts.push('upstream missing');
   }
 
-  if (link.source === 'reflog') {
-    parts.push('from local history');
-  }
+  parts.push(...link.labels);
 
   return parts.join(' · ');
 }
@@ -465,9 +463,9 @@ function Sections({ state, list, shown, now, commits, useCommitterDate }: { stat
             <LinkRows link={link} state={state} now={now} shown={shown} commits={commits} useCommitterDate={useCommitterDate} />
           ))}
           {stack?.incomplete === true ? <p style="--depth: 1" class="tree-note">The stack is incomplete: a base could not be found or measured, so it ends at the default branch.</p> : null}
-          {stack?.github.state === 'stale' || stack?.github.state === 'unavailable' ? (
-            <p style="--depth: 1" class="tree-note" title={stack.github.reason}>
-              {stack.github.state === 'stale' ? `GitHub could not be read, so its stack is from ${ago(stack.github.observedAt ?? 0, now)}.` : `GitHub could not be read: ${stack.github.reason ?? 'no reason given'}.`}
+          {stack?.notice != null ? (
+            <p style="--depth: 1" class="tree-note" title={stack.notice.title}>
+              {stack.notice.at === null ? stack.notice.text : `${stack.notice.text} ${ago(stack.notice.at, now)}.`}
             </p>
           ) : null}
           {!stacked || stack?.main.ref == null ? null : (

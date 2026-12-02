@@ -1056,7 +1056,7 @@ export class ChangesController {
       this.tree.stack = stack.value;
       this.tree.stackError = null;
 
-      if (stack.value.github.state === 'pending' && !retry) {
+      if (stack.value.pending && !retry) {
         this.#stackRetry = setTimeout(() => {
           this.#stackRetry = null;
           void this.#readTree(false, true);

@@ -102,7 +102,7 @@ export const hubAnswer = (url: string, init?: unknown, other: Record<string, unk
     case 'page-device-revoke':
       return { revoked: 1 };
     case 'stack':
-      return { scopeGen: scope.scopeGen, repo: 'w', root: 'D:/w', branch: null, head: 'c'.repeat(40), commitIds: [], infos: [], more: false, incomplete: false, github: { state: 'none', observedAt: null }, links: [], main: { ref: null, behind: null, fetchedAt: null } };
+      return { scopeGen: scope.scopeGen, repo: 'w', root: 'D:/w', branch: null, head: 'c'.repeat(40), commitIds: [], infos: [], more: false, incomplete: false, pending: false, notice: null, links: [], main: { ref: null, behind: null, fetchedAt: null } };
     default:
       return other;
   }

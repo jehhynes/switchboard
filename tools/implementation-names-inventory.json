@@ -31,8 +31,8 @@
     "packages/conversation": 1,
     "packages/core": 45,
     "packages/holder": 0,
-    "packages/hub": 77,
-    "packages/protocol": 1,
+    "packages/hub": 76,
+    "packages/protocol": 0,
     "packages/web": 6
   }
 }

@@ -15,17 +15,14 @@ import type { PageScope } from '../access/pageScopes.js';
  * Ancestry only measures each recorded link; nothing is fetched.
  */
 
-export type LinkSource = 'github-stack' | 'pr-base' | 'reflog' | 'unknown';
-
 export interface StackLink {
   name: string;
   /** Below the current branch (a base), or above it in a GitHub stack. */
   relation: 'below' | 'above';
-  source: LinkSource;
+  labels: string[];
   pr?: { number: number; state: StackPull['state']; url: string };
   /** The commit the link is measured at, and where it came from; null when this clone does not have it. */
   tip: string | null;
-  tipSource: 'local' | 'github' | null;
   /** Where the current branch left this link, when that is a commit the range routes accept; else null and the link is incomplete. */
   forkPoint: string | null;
   /** Commits this link has that the current branch lacks (below), or that the current branch has and it lacks (above, `lacks`). */
@@ -44,8 +41,6 @@ export interface StackLink {
   actions: { expand: boolean; diffSince: boolean };
 }
 
-export type GithubState = 'fresh' | 'stale' | 'unavailable' | 'pending' | 'none';
-
 export interface StackView {
   /** The repository's name, its main checkout's folder name, and the worktree's top folder. */
   repo: string;
@@ -60,7 +55,9 @@ export interface StackView {
   more: boolean;
   /** A link was unknown, could not be measured, or the chain hit its bound. */
   incomplete: boolean;
-  github: { state: GithubState; observedAt: number | null; reason?: string };
+  pending: boolean;
+  /** With at, text precedes the observation age, which the page formats at each draw. */
+  notice: { text: string; title?: string; at: number | null } | null;
   /** The current branch's pull request when it is merged or closed, so the tree can say so. */
   pr?: { number: number; state: StackPull['state']; url: string };
   links: StackLink[];
@@ -374,12 +371,12 @@ interface Target {
 interface Planned {
   name: string;
   relation: 'below' | 'above';
-  source: LinkSource;
+  labels: string[];
   pull?: StackPull;
 }
 
 interface Built {
-  view: Omit<StackView, 'github'>;
+  view: Omit<StackView, 'pending' | 'notice'>;
   chain: string[];
   /** Each link's worktree, whose work item is looked up at each answer. */
   worktreeOf: Map<string, string>;
@@ -469,7 +466,7 @@ export class PageStack {
         clearTimeout(timer);
         this.#githubReads.delete(target.key);
 
-        const seen = { read: controller.signal.aborted && answer.state === 'unavailable' ? { ...answer, reason: `GitHub did not answer within ${GITHUB_DEADLINE_MS / 1000} seconds.` } : answer, at: this.#now() };
+        const seen = { read: controller.signal.aborted && answer.state === 'unavailable' ? { ...answer, reason: `${target.host.label} did not answer within ${GITHUB_DEADLINE_MS / 1000} seconds.` } : answer, at: this.#now() };
 
         // A failed read never replaces a successful observation, which is then used as stale.
         if (answer.state === 'unavailable') {
@@ -488,7 +485,7 @@ export class PageStack {
 
   /**
    * `GET /v1/conversation/stack?window=<page key>[&refresh=1]`: the selected conversation's worktree's `StackView`. Answers from git within its own
-   * time; when GitHub has not answered within {@link GITHUB_WAIT_MS}, `github.state` is `pending` and the page asks again.
+   * time; when GitHub has not answered within {@link GITHUB_WAIT_MS}, `pending` is true and the page asks again.
    */
   async stack(key: string, refresh: unknown = null): Promise<RouteReply<StackView & { scopeGen: number }>> {
     const known = this.deps.isPage(key);
@@ -564,7 +561,7 @@ export class PageStack {
       const state = this.#githubState(target, settled, pending, used);
 
       if (hit && !pending && kept!.githubAt === (used?.at ?? null)) {
-        return { view: { ...kept!.built.view, github: state }, worktreeOf: kept!.built.worktreeOf };
+        return { view: { ...kept!.built.view, ...state }, worktreeOf: kept!.built.worktreeOf };
       }
 
       const read = repo ?? (await readRepo(root, this.#git));
@@ -586,27 +583,28 @@ export class PageStack {
         this.#kept.set(root, { key: after, built, githubAt: used?.at ?? null, repo: { remotes: read.remotes, branch: read.branch } });
       }
 
-      return { view: { ...built.view, github: state }, worktreeOf: built.worktreeOf };
+      return { view: { ...built.view, ...state }, worktreeOf: built.worktreeOf };
     }
   }
 
-  /** What the tree says about GitHub: none without a GitHub remote, pending, unavailable without an observation, stale with an older one. */
-  #githubState(target: Target | null, settled: GithubSeen | null, pending: boolean, used: GithubSeen | null): StackView['github'] {
-    if (target === null) {
-      return { state: 'none', observedAt: null };
-    }
-
-    if (pending) {
-      return { state: 'pending', observedAt: used?.at ?? null };
+  /** The evidence owner supplies display text and the observation time; the page formats its age. */
+  #githubState(target: Target | null, settled: GithubSeen | null, pending: boolean, used: GithubSeen | null): Pick<StackView, 'pending' | 'notice'> {
+    if (target === null || pending) {
+      return { pending, notice: null };
     }
 
     const failed = settled?.read.state === 'unavailable' ? settled.read : null;
 
-    if (used === null) {
-      return { state: 'unavailable', observedAt: null, reason: failed?.reason ?? 'GitHub could not be read.' };
+    if (used !== null && failed === null) {
+      return { pending: false, notice: null };
     }
 
-    return failed === null ? { state: 'fresh', observedAt: used.at } : { state: 'stale', observedAt: used.at, reason: failed.reason };
+    const reason = failed?.reason ?? `${target.host.label} could not be read.`;
+    const text = used === null
+      ? `${target.host.label} could not be read: ${reason}.`
+      : `${target.host.label} could not be read, so its stack is from`;
+
+    return { pending: false, notice: { text, title: reason, at: used?.at ?? null } };
   }
 
   /** The links, from GitHub's stack or pull request base when GitHub found one, else from the reflog, measured against HEAD. */
@@ -624,23 +622,23 @@ export class PageStack {
       const at = stack.members.findIndex((member) => member.number === github.pr.number);
 
       for (let index = at - 1; index >= 0; index--) {
-        planned.push({ name: stack.members[index]!.head, relation: 'below', source: 'github-stack', pull: stack.members[index]! });
+        planned.push({ name: stack.members[index]!.head, relation: 'below', labels: [], pull: stack.members[index]! });
         seen.add(stack.members[index]!.head);
       }
 
       if (!isBase(stack.trunk) && !seen.has(stack.trunk)) {
-        planned.push({ name: stack.trunk, relation: 'below', source: 'github-stack' });
+        planned.push({ name: stack.trunk, relation: 'below', labels: [] });
       }
 
       for (const member of stack.members.slice(at + 1)) {
-        planned.push({ name: member.head, relation: 'above', source: 'github-stack', pull: member });
+        planned.push({ name: member.head, relation: 'above', labels: [], pull: member });
       }
 
       incomplete ||= !stack.complete;
       stop = true;
     } else if (github?.state === 'found') {
       if (!isBase(github.pr.base)) {
-        planned.push({ name: github.pr.base, relation: 'below', source: 'pr-base' });
+        planned.push({ name: github.pr.base, relation: 'below', labels: [] });
         seen.add(github.pr.base);
       } else {
         stop = true;
@@ -678,7 +676,7 @@ export class PageStack {
         break;
       }
 
-      planned.push({ name: found.name, relation: 'below', source: 'reflog' });
+      planned.push({ name: found.name, relation: 'below', labels: ['from local history'] });
       seen.add(found.name);
       from = found.name;
     }
@@ -763,23 +761,19 @@ export class PageStack {
     const git = this.#git;
     const local = repo.branches.get(one.name);
     let tip: string | null = null;
-    let tipSource: StackLink['tipSource'] = null;
     let localDiffers = false;
 
     if (one.pull !== undefined) {
       // GitHub's commit when this clone has it; else a same-named local branch only at that commit.
       if ((await git(['cat-file', '-e', `${one.pull.headSha}^{commit}`], repo.root)).code === 0) {
         tip = one.pull.headSha;
-        tipSource = 'github';
       } else if (local?.sha === one.pull.headSha) {
         tip = local.sha;
-        tipSource = 'local';
       }
 
       localDiffers = local !== undefined && local.sha !== one.pull.headSha;
     } else if (local !== undefined) {
       tip = local.sha;
-      tipSource = 'local';
     } else {
       // A pull request's base this clone has only as a remote branch, as in a clone that never checked it out.
       for (const remote of remotes) {
@@ -787,7 +781,6 @@ export class PageStack {
 
         if (sha !== undefined) {
           tip = sha;
-          tipSource = 'local';
           break;
         }
       }
@@ -796,10 +789,9 @@ export class PageStack {
     const base: StackLink = {
       name: one.name,
       relation: one.relation,
-      source: one.source,
+      labels: one.labels,
       ...(one.pull === undefined ? {} : { pr: { number: one.pull.number, state: one.pull.state, url: one.pull.url } }),
       tip,
-      tipSource,
       forkPoint: null,
       behind: null,
       upstreamMissing: local?.gone === true,

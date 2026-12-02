@@ -33,6 +33,7 @@ const MERGED: PullRequestStatus = { state: 'merged', review: 'approved', checks:
 function acmeHost(answer: (urls: readonly string[]) => Promise<Awaited<ReturnType<CodeHost['pullRequests']>>>) {
   const asked: string[][] = [];
   const host: CodeHost = {
+      label: 'Acme',
     repositoryOf: (url) => MERGE_REQUEST.exec(url)?.[1] ?? null,
     pullRequests: (urls) => (asked.push([...urls]), answer(urls)),
     stack: async () => ({ state: 'absent' }),
