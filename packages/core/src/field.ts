@@ -13,7 +13,10 @@ export interface Field {
   default?: string | number | boolean | readonly string[];
   /** Shown in an empty field in place of the default, such as `e.g. owner/name`. */
   hint?: string;
-  /** The older form of `default` and `hint` together: shown as written in an empty field, and `true` checks a checkbox. */
+  /**
+   * The older form of `default` and `hint` together: shown as written in an empty field, and `true` checks a checkbox. No built-in declares it;
+   * it stays for plugin modules outside the repository (R5) written before `default` and `hint`.
+   */
   placeholder?: string;
   /** A select's choices. */
   options?: readonly string[];

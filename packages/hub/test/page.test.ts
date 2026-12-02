@@ -2400,6 +2400,7 @@ describe('the web page routes', () => {
     const pool = 'Expected {window, opId, ticketId, label, until?, comment?, text?, choice?}.';
     const move = 'Expected {window, opId, workItemId, after}.';
     const command = 'Expected {window, scopeGen, opId, workItemId, label}.';
+    const paste = 'Expected {window, scopeGen, workItemId, label}.';
     const open = 'Expected {window, opId, workItemId or ticketId, url}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
       [ROW_ACTION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Approve' }, 403, { error: 'The page posts only from its own origin.' }],
@@ -2424,8 +2425,8 @@ describe('the web page routes', () => {
       [ROW_OPEN.path, { Cookie: ada }, { window: 'page-1', opId: '', workItemId: 4, url: 'https://example.com/' }, 400, { error: open }],
       [ROW_OPEN.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 4, ticketId: 9, url: 'https://example.com/' }, 400, { error: open }],
       [ROW_OPEN.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', url: 'https://example.com/' }, 400, { error: open }],
-      [ROW_PASTE.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, workItemId: 4 }, 400, { error: command }],
-      [ROW_PASTE.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, label: 'Reply' }, 400, { error: command }],
+      [ROW_PASTE.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, workItemId: 4 }, 400, { error: paste }],
+      [ROW_PASTE.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, label: 'Reply' }, 400, { error: paste }],
     ];
 
     for (const [path, headers, body, status, error] of refusals) {

@@ -131,7 +131,7 @@ export type RowPaste = { scopeGen: number; workItemId: number; label: string };
 export const ROW_PASTE: Route<RowPaste, { text: string }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}row-paste`,
-  input: expecting('Expected {window, scopeGen, opId, workItemId, label}.', objectOf<RowPaste>({ scopeGen: numberSchema, workItemId: integerSchema, label: stringSchema })),
+  input: expecting('Expected {window, scopeGen, workItemId, label}.', objectOf<RowPaste>({ scopeGen: numberSchema, workItemId: integerSchema, label: stringSchema })),
   response: objectOf<{ text: string }>({ text: stringSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
