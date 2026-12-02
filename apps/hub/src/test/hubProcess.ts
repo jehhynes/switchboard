@@ -12,7 +12,7 @@ import { afterEach, beforeEach } from 'vitest';
 
 export const main = join(import.meta.dirname, '..', '..', 'dist', 'main.js');
 
-/** The files of a stand-in build folder, by release part. */
+/** The files of a stub build folder, by release part. */
 const RELEASE_PARTS: Record<string, string[]> = {
   hub: ['hub.js'],
   holder: ['holder/holder.js', 'holder/manifest.json'],
@@ -23,7 +23,7 @@ const RELEASE_PARTS: Record<string, string[]> = {
 };
 
 /**
- * Writes a build folder as apps/hub/carried.cjs does, with the given hub bundle, a holder build and stand-ins for the other parts, and its
+ * Writes a build folder as apps/hub/carried.cjs does, with the given hub bundle, a holder build and stubs for the other parts, and its
  * release manifest. Call it again after changing a file, to list the new content.
  */
 export function writeBuildFolder(dist: string, hub: string, holderBuild = '0123456789abcdef'): void {

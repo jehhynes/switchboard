@@ -14,7 +14,7 @@ afterEach(async () => {
   server = undefined;
 });
 
-/** A loopback stand-in for Desk that answers each request in turn and records method, path and headers. */
+/** A loopback fake for Desk that answers each request in turn and records method, path and headers. */
 async function fakeDesk(...answers: { status: number; body?: unknown }[]) {
   const seen: { method: string; path: string; auth: string; org: string }[] = [];
 

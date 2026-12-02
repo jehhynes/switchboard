@@ -63,7 +63,7 @@ export const noCli: Exec = async (file, args) => {
 };
 
 /**
- * Stand-ins for the Codex runners: an app-server start gives the session a thread at once, and the hooks' trust exchange answers trusted, so no
+ * Fakes for the Codex runners: an app-server start gives the session a thread at once, and the hooks' trust exchange answers trusted, so no
  * test starts a real `codex` (testing.md § Codex app-server).
  */
 export function fakeCodex(): NonNullable<RuntimeDeps['runners']> {

@@ -186,7 +186,7 @@ const crowdedMenu = view?.endsWith('-menu') ? { actions: [approve, control('Snoo
 const snooze = { label: 'Snooze…', action: 'snooze', icon: 'clockface', group: 'state', confirm: null, input: null };
 // The links view's work item has a GitHub issue, a pull request and a web page, each an embedded link tab.
 const linked = view === 'links' ? { url: 'https://github.com/acme/app/issues/1', links: [{ label: 'PR #2', url: 'https://github.com/acme/app/pull/2', kind: 'pr', badge: '2', glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' }, mentioned: false }, { label: 'Design notes', url: 'https://example.com/notes', kind: 'url', badge: 'Design notes', glyph: '\u{eb15}', color: null, mentioned: false }] } : {};
-// The links view turns embedded link tabs on, with a stand-in for the browser extension's messaging that answers it embeds them; the page is
+// The links view turns embedded link tabs on, with a stub for the browser extension's messaging that answers it embeds them; the page is
 // not in the extension's window, so a tab shows its toolbar where the extension would draw the website.
 if (view === 'links') window.chrome = { runtime: { sendMessage: (id, message, answer) => setTimeout(() => answer({ ok: true }), 0) } };
 // The second row's line 2 holds more pills than fit beside its long playbook, so some drop out.
@@ -264,7 +264,7 @@ history.replaceState(null, '', location.search + (open ? (view?.endsWith('-chang
 // The tabs view's work item has more artifacts, with long titles but the newest's, than any strip here fits.
 // The mic views' work item has one long Markdown artifact.
 const mic = view?.startsWith('mic-') === true;
-// The mic views dictate with a stand-in for the browser's speech recognition, which listens once started.
+// The mic views dictate with a fake for the browser's speech recognition, which listens once started.
 if (mic) window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { setTimeout(() => this.onstart?.(), 0); } stop() { this.onend?.(); } abort() {} };
 // The file views' work item has one file of docs/ as an external artifact, which a tag named (FILE_VIEWS).
 const fileKind = view?.startsWith('file-') ? (view.split('-')[2] ?? 'md') : null;

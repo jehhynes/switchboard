@@ -16,7 +16,7 @@ describe('trustHooks', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  /** A stand-in app-server that answers each request from a script and records what it received. */
+  /** A fake app-server that answers each request from a script and records what it received. */
   function server(answers: Record<string, unknown>): string {
     const path = join(dir, 'server.mjs');
 

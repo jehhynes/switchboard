@@ -33,7 +33,7 @@ describe('the signed-out and pairing pages', () => {
 });
 
 describe('PAIR_SCRIPT', () => {
-  // Runs the pairing page's script against a stand-in for its input: each call sets the value and caret as the browser would before `input`.
+  // Runs the pairing page's script against a fake for its input: each call sets the value and caret as the browser would before `input`.
   function codeBox() {
     const input = {
       value: '',

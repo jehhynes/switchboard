@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { SessionRunner } from '@switchboard/core';
 import type { Activity } from '../activity.js';
 
-/** The built-in providers as the hub registers them, with a stand-in mark. */
+/** The built-in providers as the hub registers them, with a stub mark. */
 export const PROVIDERS = [
   { id: 'claude', label: 'Claude', icon: 'M0 0h24v24H0z' },
   { id: 'codex', label: 'Codex', icon: 'M0 0h24v24H0z' },
@@ -100,7 +100,7 @@ export function busyWith(activity: Activity): readonly string[] {
   return paused.busy;
 }
 
-/** A stand-in for the Codex app-server runner, whose starts give the session a thread at once, so no test starts a Codex daemon (PRD R107). */
+/** A fake for the Codex app-server runner, whose starts give the session a thread at once, so no test starts a Codex daemon (PRD R107). */
 export function appServerRunner(): SessionRunner {
   return {
     start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),

@@ -79,7 +79,7 @@ export interface TabKind extends StripKind {
   /** Opens its pane by its fixed tab, as the operator's choice, in place of choosing the tab; only a kind that has more to do has one. */
   select?(): void;
   /** Opens its pane as the column's fallback, as no choice of the operator's; only a fallback with nothing to show until opened has one. */
-  standIn?(): void;
+  openAsFallback?(): void;
   /** Shows one of its tabs, as no choice of the operator's: a closed tab's neighbour; only a kind whose tabs have close marks has one. */
   show?(tab: TabView): void;
   /** Closes one of its tabs, by its close mark; only a kind whose tabs have close marks has one. */

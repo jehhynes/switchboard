@@ -71,7 +71,7 @@ describe('hub entry point', () => {
   }, 60_000);
 
   it('waits on hub.js install --wait through a restart the hub begins by itself, when no hub answers its restart request', async () => {
-    // A stand-in for the old hub answers the command's lookup, then, as a hub that restarts onto the new bundle the moment it is copied, answers
+    // A fake for the old hub answers the command's lookup, then, as a hub that restarts onto the new bundle the moment it is copied, answers
     // nothing more: it drops a restart request unanswered and is gone once the bundle changes. The successor starts only once the command waits.
     const board = switchboardHome(home);
     const bundle = hubBundlePath(home);
@@ -84,7 +84,7 @@ describe('hub entry point', () => {
     let posts = 0;
     let gone!: () => void;
     const stoodDown = new Promise<void>((done) => (gone = done));
-    const standIn = createServer((req, res) => {
+    const fakeHub = createServer((req, res) => {
       if (req.method === 'POST') {
         posts += 1;
         req.socket.destroy();
@@ -94,8 +94,8 @@ describe('hub entry point', () => {
       res.end(JSON.stringify({ hub: 'switchboard', protocol: 1, version: '0.0.0', pid: process.pid }));
     });
 
-    await new Promise<void>((done) => standIn.listen(0, '127.0.0.1', done));
-    writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'old', configDir: board, execPath: process.execPath, port: (standIn.address() as AddressInfo).port, token: 't', pid: process.pid, startedAt: 'now' }));
+    await new Promise<void>((done) => fakeHub.listen(0, '127.0.0.1', done));
+    writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'old', configDir: board, execPath: process.execPath, port: (fakeHub.address() as AddressInfo).port, token: 't', pid: process.pid, startedAt: 'now' }));
 
     // Watched by size, as a hub watches its bundle: reading it every few milliseconds would hold it open when the install renames the new
     // bundle over it, which Windows refuses.
@@ -103,8 +103,8 @@ describe('hub entry point', () => {
       if (statSync(bundle, { throwIfNoEntry: false })?.size !== 'old build'.length) {
         clearInterval(copied);
         rmSync(hubRecordPath(home));
-        standIn.closeAllConnections();
-        standIn.close(() => gone());
+        fakeHub.closeAllConnections();
+        fakeHub.close(() => gone());
       }
     }, 5);
 

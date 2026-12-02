@@ -166,7 +166,7 @@ function mounted(type: ConsoleOptions['type'] = async () => null, readOnly = fal
   return { host, term: terms[0]!, typed, copied, console, source: () => FakeSource.last };
 }
 
-/** A stand-in for the system's scheme: `set` changes it and tells the page, as the browser does. */
+/** A fake for the system's scheme: `set` changes it and tells the page, as the browser does. */
 function systemScheme(light: boolean) {
   const listeners: Array<() => void> = [];
   const query = {

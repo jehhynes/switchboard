@@ -21,7 +21,7 @@ describe('rowFor (PRD R49, R65)', () => {
     { pool: [pooled(10), pooled(9, { ticket: zoho(9, { pool: true, assigned: false, snoozed: true }), triage: null })] },
   );
 
-  it('finds the row that shows a work item or pool ticket, the snoozed row standing for a hidden work item, and null for none', () => {
+  it('finds the row that shows a work item or pool ticket, the snoozed row representing a hidden work item, and null for none', () => {
     expect(rowFor(data, { workItemId: 4 })).toBe('item:4');
     expect(rowFor(data, { ticketId: 10 })).toBe('ticket:10');
     expect(rowFor(data, { workItemId: 5 })).toBe('item:6');

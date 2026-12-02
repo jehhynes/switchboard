@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { PROVIDER_SETTINGS } from '../settings/test/providerSettings.js';
 import type { ArtifactView, MessageView, PageGroup, PageRow, ReplyView, SessionView } from '@switchboard/protocol';
 
-/** The hub's provider descriptors, with stand-in marks. */
+/** The hub's provider descriptors, with stub marks. */
 export const PROVIDERS = [
   { id: 'claude', label: 'Claude', icon: 'M1 1h22v22H1z' },
   { id: 'codex', label: 'Codex', icon: 'M2 2h20v20H2z' },

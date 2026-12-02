@@ -107,7 +107,7 @@ function xmlValue(text: string): string {
 }
 
 function systemExe(env: NodeJS.ProcessEnv, name: string): string {
-  // An absolute path, so a program of the same name earlier on PATH cannot stand in for it.
+  // An absolute path, so a program of the same name earlier on PATH cannot substitute for it.
   return win32.join(env['SystemRoot'] || 'C:\\Windows', 'System32', name);
 }
 

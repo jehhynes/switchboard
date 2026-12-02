@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import * as built from '../dist/index.js';
 import * as source from '@switchboard/web';
 
-// Unit tests read the page's files from source.mjs, whose scripts stand in for their bundles (docs/testing.md); this checks the build's.
+// Unit tests read the page's files from source.mjs, whose scripts substitute for their bundles (docs/testing.md); this checks the build's.
 const SCRIPTS = ['page.js', 'console.js', 'sw.js'];
 
 describe('the built page', () => {

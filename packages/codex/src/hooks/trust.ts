@@ -81,7 +81,7 @@ const failed = (reason: string) => `Codex did not trust Switchboard's hooks: ${r
 
 /**
  * Runs the trust exchange with `codex app-server` over stdio; resolves with the error to show, or null. A missing executable is reported as such,
- * not as a refusal. Tests pass a stand-in server's arguments.
+ * not as a refusal. Tests pass a fake server's arguments.
  */
 export function trustHooks(codexPath: string, commands: ReadonlySet<string>, env: Record<string, string> = {}, timeoutMs = TRUST_TIMEOUT_MS, args = ['app-server']): Promise<string | null> {
   return new Promise((resolve) => {

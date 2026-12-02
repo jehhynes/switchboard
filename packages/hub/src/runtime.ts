@@ -127,18 +127,18 @@ export interface RuntimeDeps {
   claudeSettings: string;
   /** Codex's home (`CODEX_HOME` or `~/.codex`) and the variables Codex runs need; defaults for tests that run no Codex session. */
   codex?: { home: string; env: Record<string, string> };
-  /** Stand-in runners for tests; each runner is built from the fields above otherwise. */
+  /** Fake runners for tests; each runner is built from the fields above otherwise. */
   runners?: Partial<Record<RunnerKey, SessionRunner>>;
-  /** Whether a process runs; a stand-in for tests. */
+  /** Whether a process runs; a stub for tests. */
   alive?(pid: number): boolean;
   log(line: string, level?: LogLevel): void;
   /** The Code Mode idle limit, shorter than the default for tests and live acceptance (`--code-mode-idle-ms`). */
   codeModeIdleMs?: number;
   /** How often the marker prune runs after start; `MARKER_PRUNE_MS` by default, shorter in tests. */
   markerPruneMs?: number;
-  /** Stand-ins for the holder link's connection, lock check and start, for tests. */
+  /** Stubs for the holder link's connection, lock check and start, for tests. */
   holder?: Partial<Pick<HolderLinkDeps, 'connect' | 'lockHeld' | 'launch' | 'killTree'>>;
-  /** Makes a work item's artifact folder before its held session starts; a stand-in for tests, whose session folders do not exist. */
+  /** Makes a work item's artifact folder before its held session starts; a stub for tests, whose session folders do not exist. */
   makeArtifactsDir?(dir: string): void;
   /** The hub's running operations, which the restart onto a new build waits for; each operation the runtime starts runs under it. */
   activity: Activity;

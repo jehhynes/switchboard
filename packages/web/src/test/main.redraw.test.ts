@@ -32,7 +32,7 @@ describe('the page', () => {
     return { page, source: FakeSource.last! };
   };
   const flush = () => new Promise((resolve) => setImmediate(resolve));
-  /** Gives the page the browser's speech recognition, a stand-in a test drives. */
+  /** Gives the page the browser's speech recognition, a fake a test drives. */
   const speech = (): void => {
     FakeRecognition.made.length = 0;
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);

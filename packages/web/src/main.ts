@@ -2862,13 +2862,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     // The column's fallback with nothing to show yet, as Changes while History is closed (`sideFallback`), whose list is read the first time it
-    // shows, opens as a fallback (`TabKind.standIn`); opening it draws the page, and is no choice of the operator's.
-    const standIn = sideTab().shows() ? undefined : sideTab().standIn;
+    // shows, opens as a fallback (`TabKind.openAsFallback`); opening it draws the page, and is no choice of the operator's.
+    const openAsFallback = sideTab().shows() ? undefined : sideTab().openAsFallback;
 
-    if (side && standIn !== undefined) {
+    if (side && openAsFallback !== undefined) {
       const chosen = tabChosen;
 
-      standIn();
+      openAsFallback();
       tabChosen = chosen;
       changesFallback = true;
       return;

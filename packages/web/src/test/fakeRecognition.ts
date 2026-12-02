@@ -1,4 +1,4 @@
-// A stand-in for the browser's speech recognition (dictation.ts), which a test drives: it listens, hears words, fails and ends on command.
+// A fake for the browser's speech recognition (dictation.ts), which a test drives: it listens, hears words, fails and ends on command.
 import type { Recognition, RecognitionResults } from '../conversation/dictation.js';
 
 export class FakeRecognition implements Recognition {

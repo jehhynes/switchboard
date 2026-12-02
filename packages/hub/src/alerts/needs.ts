@@ -51,8 +51,8 @@ export function rowFor(snapshot: Snapshot, target: RowTarget): string | null {
   }
 
   const item = 'workItemId' in target ? snapshot.workItems.find((candidate) => candidate.id === target.workItemId) : undefined;
-  const standIn = item?.ticket.snoozed === true ? shown.find((entry) => entry.ticket.id === item.ticketId) : undefined;
+  const snoozedRow = item?.ticket.snoozed === true ? shown.find((entry) => entry.ticket.id === item.ticketId) : undefined;
 
-  return standIn === undefined ? null : rowKeyOf(standIn);
+  return snoozedRow === undefined ? null : rowKeyOf(snoozedRow);
 }
 

@@ -18,7 +18,7 @@ describe('the page against late answers', () => {
     history.replaceState(null, '', '#');
   });
 
-  /** Gives the page the browser's speech recognition, a stand-in a test drives. */
+  /** Gives the page the browser's speech recognition, a fake a test drives. */
   const speech = (): void => {
     FakeRecognition.made.length = 0;
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);

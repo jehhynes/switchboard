@@ -349,7 +349,7 @@ describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
     expect(h.item(1)).toMatchObject({ status: 'failed', error: 'sources.github.repoRoot has no {name}, so acme/widgets-dashboard has no repo root.' });
   });
 
-  it("fails a start whose root is refused even when a worktree is linked, so the worktree cannot stand in for an unknown clone", () => {
+  it("fails a start whose root is refused even when a worktree is linked, so the worktree cannot substitute for an unknown clone", () => {
     const h = patterned();
     h.settings.sources['github']!.repoRoot = 'D:/git/widgets';
     const [triage] = h.poll({ ...issue('acme/widgets-dashboard#63'), repo: 'acme/widgets-dashboard' });

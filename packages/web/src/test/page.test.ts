@@ -709,7 +709,7 @@ describe('drawing', () => {
     expect(line2!.querySelector('.comment')!.getAttribute('title')).toBe('Nov 20\nWaits on Sam');
     expect(line2!.querySelector('.ticket')!.getAttribute('title')).toBe('gh 1\nhttps://github.com/o/r/issues/1');
     expect(line2!.querySelector('.pr')!.textContent).toBe('\u{ea64}19002');
-    // An issue's source label before its number is hidden from view, GitHub's mark standing for it, but read with the number.
+    // An issue's source label before its number is hidden from view, GitHub's mark representing it, but read with the number.
     expect([...line2!.querySelectorAll('.row-links .link')].map((pill) => [pill.querySelector('.key-label')?.textContent ?? null, pill.querySelector('.pill-text')!.textContent])).toEqual([
       [null, '19002'],
       ['gh ', 'gh 18800'],

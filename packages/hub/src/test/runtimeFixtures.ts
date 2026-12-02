@@ -402,7 +402,7 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
 }
 
 
-/** A stand-in runner whose observation and stops a test sets. */
+/** A fake runner whose observation and stops a test sets. */
 export function fakeRunner(overrides: Partial<SessionRunner> = {}): SessionRunner & { stops: string[]; starts: string[] } {
   const stops: string[] = [];
   const starts: string[] = [];
