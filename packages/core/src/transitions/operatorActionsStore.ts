@@ -1,18 +1,18 @@
 import type { FactLog } from './historyLine.js';
-import { comment, move, resetPosition, restore, snooze } from './notes.js';
+import { comment, move, resetPosition, restore, snooze } from './operatorActions.js';
 import type { Outcome } from './domain.js';
-import type { NoteEvent, NoteFact, OrderChanges, ReviewCandidate, TicketChanges } from './notes.js';
+import type { OperatorActionEvent, OperatorActionFact, OrderChanges, ReviewCandidate, TicketChanges } from './operatorActions.js';
 import type { WorkQueries } from '../db/work.js';
 
-/** The work queries a note reads and writes. */
-type NoteStore = Pick<WorkQueries, 'ticket' | 'updateTicket' | 'workItem' | 'updateWorkItem' | 'readyWorkItems' | 'triagesFor' | 'addComment'>;
+/** The work queries an operator action reads and writes. */
+type OperatorActionStore = Pick<WorkQueries, 'ticket' | 'updateTicket' | 'workItem' | 'updateWorkItem' | 'readyWorkItems' | 'triagesFor' | 'addComment'>;
 
 /**
- * Loads the records a note transition declares, runs it, and writes the changes and the History fact it returns; returns the refusal, or
+ * Loads the records an operator action declares, runs it, and writes the changes and the History fact it returns; returns the refusal, or
  * null.
  */
-export function applyNote(store: NoteStore, log: FactLog<NoteFact>, event: NoteEvent, now: number): string | null {
-  const write = <Changes>(outcome: Outcome<Changes, NoteFact>, apply: (changes: Changes) => void): string | null => {
+export function applyOperatorAction(store: OperatorActionStore, log: FactLog<OperatorActionFact>, event: OperatorActionEvent, now: number): string | null {
+  const write = <Changes>(outcome: Outcome<Changes, OperatorActionFact>, apply: (changes: Changes) => void): string | null => {
     if ('refused' in outcome) {
       return outcome.refused;
     }
@@ -38,17 +38,17 @@ export function applyNote(store: NoteStore, log: FactLog<NoteFact>, event: NoteE
   }
 }
 
-function writeTicket(store: NoteStore, { ticket }: TicketChanges): void {
+function writeTicket(store: OperatorActionStore, { ticket }: TicketChanges): void {
   store.updateTicket(ticket.id, ticket.patch);
 }
 
-function writeOrder(store: NoteStore, { orderAt }: OrderChanges): void {
+function writeOrder(store: OperatorActionStore, { orderAt }: OrderChanges): void {
   for (const entry of orderAt) {
     store.updateWorkItem(entry.id, { orderAt: entry.orderAt });
   }
 }
 
-function candidate(store: NoteStore, workItemId: number): ReviewCandidate | null {
+function candidate(store: OperatorActionStore, workItemId: number): ReviewCandidate | null {
   const item = store.workItem(workItemId);
 
   return item === null ? null : { id: item.id, status: item.status, readyAt: item.readyAt, snoozed: store.ticket(item.ticketId)!.snoozed, triage: store.triagesFor(item.id).at(-1) ?? null };

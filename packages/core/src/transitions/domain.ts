@@ -26,7 +26,7 @@ const READY_STATUSES: ReadonlySet<WorkItemStatus> = new Set(['awaiting-approval'
 export type StatusPatch = Partial<NewWorkItem> & { status: WorkItemStatus };
 
 /** What a status change writes: the patch, and when the status changes, the times that keep statusAt, runStartedAt and readyAt true (PRD R27). */
-export function statusWrite(before: Pick<WorkItem, 'status' | 'readyAt'>, patch: StatusPatch, now: number): Partial<NewWorkItem> {
+export function statusChangePatch(before: Pick<WorkItem, 'status' | 'readyAt'>, patch: StatusPatch, now: number): Partial<NewWorkItem> {
   if (before.status === patch.status) {
     return patch;
   }

@@ -3,8 +3,8 @@ import type { ApprovalFact } from './approval.js';
 import { assignmentLine } from './assignmentHistory.js';
 import type { AssignmentFact } from './assignmentHistory.js';
 import type { HistoryLine } from './historyLine.js';
-import { noteLine } from './notes.js';
-import type { NoteFact } from './notes.js';
+import { operatorActionLine } from './operatorActions.js';
+import type { OperatorActionFact } from './operatorActions.js';
 import type { Registry } from '../registry.js';
 import { reportLine } from '../reports/reports.js';
 import type { ReportFact, ReportTool } from '../reports/reports.js';
@@ -15,7 +15,7 @@ import type { TriageFact } from './triage.js';
  * A typed fact a transition records with its event, which its area's formatter words for History (target-architecture.md § 4.3). Events
  * logged before facts, and those of transitions that record none yet, are worded from their type, detail and changes.
  */
-export type HistoryFact = NoteFact | AssignmentFact | TriageFact | ReportFact | ApprovalFact;
+export type HistoryFact = OperatorActionFact | AssignmentFact | TriageFact | ReportFact | ApprovalFact;
 
 /** What a formatter reads besides its fact: the ticket whose History shows it, the time other times are worded against, and the report tools. */
 export interface FactContext {
@@ -32,7 +32,7 @@ export function factLine(fact: HistoryFact, context: FactContext): HistoryLine |
     case 'commented':
     case 'moved':
     case 'position-reset':
-      return noteLine(fact, context.now);
+      return operatorActionLine(fact, context.now);
     case 'picked':
     case 'pool-retriaged':
     case 'handled-released':

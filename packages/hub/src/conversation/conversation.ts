@@ -1,7 +1,7 @@
 import type { LogLevel } from '@switchboard/core';
 import { plainError, RepeatedLog, seconds } from '@switchboard/core';
 import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switchboard/core';
-import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, SessionView as ProviderView, Store } from '@switchboard/core';
+import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, ProviderSessionView, Store } from '@switchboard/core';
 import { artifactsDir, backgroundCounts, PERMISSION_PROMPT, START_PROMPT, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts, ViewSettings } from '@switchboard/core';
 import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, MAX_MESSAGE_CHARS, NotWritten, answerMessage, cardSteps, currentStep, messageTags, pasteText, questionKey, resolveAnswers, SLUG } from '@switchboard/conversation';
@@ -138,7 +138,7 @@ export function openOnPref(kept: string | null): string | null {
 }
 
 /** `state` as the page shows it, with `shown`, its session's provider view, giving the session's short ID. */
-export function stateView(state: ConversationState, session: Session | null, shown: ProviderView | null, own = true): StateView {
+export function stateView(state: ConversationState, session: Session | null, shown: ProviderSessionView | null, own = true): StateView {
   return {
     id: state.id,
     sessionId: state.sessionId,
@@ -153,7 +153,7 @@ export function stateView(state: ConversationState, session: Session | null, sho
 }
 
 /** `session` as the page's composer and dropdown show it, from `shown`, its provider's view of it. */
-export function sessionView(session: Session, shown: ProviderView, current: boolean, hooks: boolean): SessionView {
+export function sessionView(session: Session, shown: ProviderSessionView, current: boolean, hooks: boolean): SessionView {
   const state = session.state === 'failed' ? 'idle' : session.state;
   const waitingFor = session.state !== 'waiting' ? null : session.stateDetail === PERMISSION_PROMPT ? 'permission' : session.stateDetail === START_PROMPT ? 'start-prompt' : 'question';
   // A message to an ended session may resume it first (PRD R107); an ended session the hub attaches to resumes through its attach terminal.
@@ -193,7 +193,7 @@ function artifactChange(change: { artifact: Artifact } | { path: string; removed
 }
 
 /** When a held session waiting on its limit resumes: Claude Code's own reset when it waits itself, else the hub's next attempt. */
-function limitOf(session: Session, shown: ProviderView): { until: number; retry: boolean; throttle?: boolean } | null {
+function limitOf(session: Session, shown: ProviderSessionView): { until: number; retry: boolean; throttle?: boolean } | null {
   const limit = session.rateLimit;
 
   if (limit == null || !waitsOnLimit(session) || !shown.held) {
@@ -323,7 +323,7 @@ export interface ConversationServiceDeps {
   /** The registered providers, in display order, which a new session may name (PRD R22). */
   providers(): ReadonlyArray<{ id: string; label: string }>;
   /** A session as its provider shows it: its short ID, whether it takes messages, and why not. */
-  providerView(session: Session): ProviderView;
+  providerView(session: Session): ProviderSessionView;
   /** A page's focus changed, which picks the page that raises needs-you alerts; `notify`, when sent, whether it may show notifications. */
   pageFocused?(key: string, focused: boolean, notify?: boolean): void;
   /**
@@ -2699,7 +2699,7 @@ function keepLast<T>(answers: Map<string, T>, key: string, answer: T): void {
 }
 
 /** An earlier session as a page's dropdown lists it, under the name `#sessionName` gives it. */
-function sessionEntry(session: Session, title: string, shown: ProviderView): SessionEntry {
+function sessionEntry(session: Session, title: string, shown: ProviderSessionView): SessionEntry {
   const view = sessionView(session, shown, false, true);
 
   return { sessionId: session.id, title, state: view.state, startedAt: session.startedAt, provider: session.provider };

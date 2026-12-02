@@ -1,4 +1,4 @@
-import type { ProviderDeclarations, SessionView } from '../provider.js';
+import type { ProviderDeclarations, ProviderSessionView } from '../provider.js';
 import type { Session } from '../../model.js';
 // The built-in providers' declarations are data with no import but core's types, so core's tests check settings.json against the real ones.
 import { CLAUDE_SETTINGS, claudeOwnsModel } from '../../../../claude/src/settings.js';
@@ -16,7 +16,7 @@ export const PROVIDERS: ProviderDeclarations = [
 export const providerSettings = (id: string) => PROVIDERS.find(([one]) => one === id)?.[1].settings;
 
 /** A session of a stub provider: one the hub holds and opens in its own terminal, which takes messages. */
-const stubView = (session: Session): SessionView => ({
+const stubView = (session: Session): ProviderSessionView => ({
   displayId: session.shortId,
   held: true,
   terminal: 'native',

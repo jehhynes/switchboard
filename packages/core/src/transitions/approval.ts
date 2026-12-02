@@ -1,4 +1,4 @@
-import { statusWrite } from './domain.js';
+import { statusChangePatch } from './domain.js';
 import type { NewWorkItem, Outcome } from './domain.js';
 import type { HistoryLine } from './historyLine.js';
 import type { Approval, WorkItem } from '../model.js';
@@ -47,7 +47,7 @@ export function approve({ item, approval }: ApproveRecords, event: ApproveEvent,
     return { refused: 'The work item is not awaiting approval.' };
   }
 
-  return { changes: { workItem: { id: item.id, patch: statusWrite(item, { status: 'queued', queuedAt: now, error: null }, now) } }, fact: { type: 'approved' } };
+  return { changes: { workItem: { id: item.id, patch: statusChangePatch(item, { status: 'queued', queuedAt: now, error: null }, now) } }, fact: { type: 'approved' } };
 }
 
 /**

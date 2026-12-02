@@ -2,7 +2,7 @@
 // the playbook editor's report options and History's line derive (target-architecture.md § 5.4). Browser-safe: the web page reads the options.
 import { firstLine } from '../transitions/adhoc.js';
 import type { ConversationState } from '../conversation/conversation.js';
-import { statusWrite } from '../transitions/domain.js';
+import { statusChangePatch } from '../transitions/domain.js';
 import type { NewWorkItem, Outcome } from '../transitions/domain.js';
 import { awaitsRecheck } from '../list/group.js';
 import type { HistoryLine } from '../transitions/historyLine.js';
@@ -359,7 +359,7 @@ const approval = reportTool({
       changes: {
         ...(awaitsRecheck(latest, session) ? { doneCheckDropped: session.id } : {}),
         approval: { workItemId: latest.id, prompt: input.prompt, summary: input.summary, draft: input.report, state: 'waiting' },
-        workItem: { id: latest.id, patch: statusWrite(latest, { status: 'awaiting-approval', error: null }, now) },
+        workItem: { id: latest.id, patch: statusChangePatch(latest, { status: 'awaiting-approval', error: null }, now) },
       },
     };
   },

@@ -1,7 +1,7 @@
 // The History view's model (PRD R59), which the web page's History tab draws. Imports only types and browser-safe modules, so a browser
 // bundle can import it through `@switchboard/hub/history`. Events with a typed fact are worded by the fact's formatter (target-architecture.md
 // § 4.3); the switches below word the others, from their type, detail and changes.
-import type { ConversationState, HistoryCategory, HistoryChange, HistoryEvent, HistoryFact, HistoryLine, Session, SessionView, TicketHistory, WorkItemStatus } from '@switchboard/core';
+import type { ConversationState, HistoryCategory, HistoryChange, HistoryEvent, HistoryFact, HistoryLine, Session, ProviderSessionView, TicketHistory, WorkItemStatus } from '@switchboard/core';
 import { factLine } from '@switchboard/core/facts';
 import { adhocLabel, DONE_WORDS, MARK_ICONS, PERMISSION_PROMPT, START_PROMPT } from '@switchboard/core/group';
 import { reportLine, reportTools } from '@switchboard/core/reports';
@@ -176,7 +176,7 @@ const str = (value: unknown): string => (value === null || value === undefined ?
 
 /** How History shows a session: as its provider views it, and its provider's name. */
 export interface HistoryProviders {
-  view(session: Session): SessionView;
+  view(session: Session): ProviderSessionView;
   label(provider: string): string;
 }
 
@@ -185,7 +185,7 @@ export interface HistoryProviders {
  * registered from (PRD R81), or has no native ID yet; then null. A session the hub attaches to opens in its attach terminal in every state, by
  * its Switchboard session ID (PRD R81, R93, R95).
  */
-export function sessionOpen(session: Session, shown: SessionView): EntryLink['open'] | null {
+export function sessionOpen(session: Session, shown: ProviderSessionView): EntryLink['open'] | null {
   if (shown.terminal === 'attach') {
     return { type: 'open', sessionId: session.id, cwd: session.cwd, provider: session.provider, ...shown.terminalFields, session: session.id, workItemId: session.workItemId };
   }

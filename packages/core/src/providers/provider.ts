@@ -53,7 +53,7 @@ export interface ProviderSettings {
  * What the hub shows and offers for a session that only its provider knows, from the stored session alone: rows, the list view, the console,
  * the conversation view and History read it instead of the provider's own fields.
  */
-export interface SessionView {
+export interface ProviderSessionView {
   /** Its short ID as the page shows it (PRD R78). */
   displayId: string | null;
   /**
@@ -93,14 +93,14 @@ export interface ProviderDeclaration {
   /** Whether a model name is one of its models, so triage in another provider uses that provider's default model instead (PRD R18). */
   ownsModel(model: string): boolean;
   /** A session of it as the hub shows it; it reads the stored session only. */
-  view(session: Session): SessionView;
+  view(session: Session): ProviderSessionView;
 }
 
 /** The registered providers' declarations, by ID, in registration order; the first is the default `sessions.provider`. */
 export type ProviderDeclarations = readonly (readonly [string, ProviderDeclaration])[];
 
 /** `session` as its provider shows it; a session of a provider that is not registered is shown with nothing the hub can do with it. */
-export function sessionViewOf(providers: ProviderDeclarations, session: Session): SessionView {
+export function sessionViewOf(providers: ProviderDeclarations, session: Session): ProviderSessionView {
   const provider = providers.find(([id]) => id === session.provider)?.[1];
 
   if (provider !== undefined) {

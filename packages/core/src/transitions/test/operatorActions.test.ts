@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { UNSNOOZED } from '../domain.js';
-import { comment, move, noteLine, resetPosition, restore, snooze } from '../notes.js';
-import type { ReadyEntry, ReviewCandidate } from '../notes.js';
+import { comment, move, operatorActionLine, resetPosition, restore, snooze } from '../operatorActions.js';
+import type { ReadyEntry, ReviewCandidate } from '../operatorActions.js';
 import { timeAt } from '../../time.js';
 
 // The transitions run on records built here: no store, no settings, no harness.
@@ -119,7 +119,7 @@ describe('Ready for review order (PRD R73)', () => {
 
 describe('History (PRD R59)', () => {
   it("words a snooze with its end against now and its comment, saying the snooze it set", () => {
-    expect(noteLine({ type: 'snoozed', until: NOW + HOUR, comment: 'Waiting for the release.' }, NOW)).toEqual({
+    expect(operatorActionLine({ type: 'snoozed', until: NOW + HOUR, comment: 'Waiting for the release.' }, NOW)).toEqual({
       category: 'you',
       icon: 'bell-slash',
       text: `You snoozed it until ${timeAt(NOW + HOUR, NOW)}`,
@@ -127,13 +127,13 @@ describe('History (PRD R59)', () => {
       tone: 'accent',
       says: ['snoozed'],
     });
-    expect(noteLine({ type: 'snoozed', until: null, comment: null }, NOW)).toMatchObject({ text: 'You snoozed it indefinitely', detail: null });
-    expect(noteLine({ type: 'unsnoozed' }, NOW)).toEqual({ category: 'you', icon: 'bell', text: 'You unsnoozed it', tone: 'accent', says: ['snoozed'] });
+    expect(operatorActionLine({ type: 'snoozed', until: null, comment: null }, NOW)).toMatchObject({ text: 'You snoozed it indefinitely', detail: null });
+    expect(operatorActionLine({ type: 'unsnoozed' }, NOW)).toEqual({ category: 'you', icon: 'bell', text: 'You unsnoozed it', tone: 'accent', says: ['snoozed'] });
   });
 
   it("words a comment with its text, and Ready for review's order", () => {
-    expect(noteLine({ type: 'commented', text: 'Waiting on Ada.' }, NOW)).toEqual({ category: 'you', icon: 'comment', text: 'You commented', detail: 'Waiting on Ada.', tone: 'accent' });
-    expect(noteLine(MOVED, NOW)).toEqual({ category: 'you', icon: 'list-ordered', text: 'You moved it in Ready for review', tone: 'accent' });
-    expect(noteLine({ type: 'position-reset' }, NOW)).toEqual({ category: 'you', icon: 'list-ordered', text: 'You reset its place in Ready for review', tone: 'accent' });
+    expect(operatorActionLine({ type: 'commented', text: 'Waiting on Ada.' }, NOW)).toEqual({ category: 'you', icon: 'comment', text: 'You commented', detail: 'Waiting on Ada.', tone: 'accent' });
+    expect(operatorActionLine(MOVED, NOW)).toEqual({ category: 'you', icon: 'list-ordered', text: 'You moved it in Ready for review', tone: 'accent' });
+    expect(operatorActionLine({ type: 'position-reset' }, NOW)).toEqual({ category: 'you', icon: 'list-ordered', text: 'You reset its place in Ready for review', tone: 'accent' });
   });
 });

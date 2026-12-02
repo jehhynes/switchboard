@@ -1,10 +1,10 @@
-import type { Session, SessionView } from '@switchboard/core';
+import type { Session, ProviderSessionView } from '@switchboard/core';
 
 /**
  * A Codex session as the hub shows it: a thread of the hub's app-server (PRD R107), whose terminal is Codex's terminal app on the thread once it
  * has one, or a `codex exec` run an earlier hub started, which only `codex resume` reopens.
  */
-export function codexView(session: Session): SessionView {
+export function codexView(session: Session): ProviderSessionView {
   const appServer = session.execution === 'app-server';
   const thread = appServer && session.nativeSessionId !== null;
 

@@ -1,12 +1,12 @@
 import { resumesHeld } from '@switchboard/core';
-import type { Session, SessionView } from '@switchboard/core';
+import type { Session, ProviderSessionView } from '@switchboard/core';
 
 /**
  * A Claude session as the hub shows it. A held session lives in the terminal holder, and so does an ended one that was never held once it
  * resumes: a registered session, or one an earlier hub ran in Claude's background service (PRD R81, R93, R95). Any other session runs in the
  * operator's own Claude window.
  */
-export function claudeView(session: Session): SessionView {
+export function claudeView(session: Session): ProviderSessionView {
   const held = session.codeMode === true || resumesHeld(session);
 
   return {

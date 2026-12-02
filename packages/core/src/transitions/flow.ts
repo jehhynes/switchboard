@@ -10,13 +10,13 @@ import { latestDue, SCHEDULE_SOURCE, scheduleText } from './schedule.js';
 import { isRootPattern, repoOf, repoRoots, samePath, ticketRoot } from '../git/repo.js';
 import type { PermissionMode, Provider, ScheduleSettings, Settings } from '../settings/settings.js';
 import type { LimitReading, Session, SessionKind, SessionState, Ticket, WorkItem, WorkItemStatus } from '../model.js';
-import { statusWrite, UNSNOOZED } from './domain.js';
+import { statusChangePatch, UNSNOOZED } from './domain.js';
 import type { StatusPatch } from './domain.js';
 import { keptWhenDone, returnsToApproval } from './approval.js';
 import type { ApproveEvent } from './approval.js';
 import { applyApprove } from './approvalStore.js';
-import type { NoteEvent } from './notes.js';
-import { applyNote } from './notesStore.js';
+import type { OperatorActionEvent } from './operatorActions.js';
+import { applyOperatorAction } from './operatorActionsStore.js';
 import type { ProviderInstructions, ProviderSettings, SessionLaunch } from '../providers/provider.js';
 import type { Registry } from '../registry.js';
 import { keptReport } from '../reports/reports.js';
@@ -187,7 +187,7 @@ export type FlowEvent =
    * observes them now (PRD R93, R107).
    */
   | { type: 'end-legacy' }
-  | NoteEvent
+  | OperatorActionEvent
   | { type: 'tick' };
 
 export type FlowAction =
@@ -681,7 +681,7 @@ class Flow {
       case 'restore':
       case 'move':
       case 'reset-position': {
-        const refused = applyNote(this.store.work, this.store, event, this.now);
+        const refused = applyOperatorAction(this.store.work, this.store, event, this.now);
         if (refused !== null) throw new Refusal(refused);
         return;
       }
@@ -1992,7 +1992,7 @@ class Flow {
   private setStatus(id: number, patch: StatusPatch, approval?: 'held' | 'kept'): void {
     const before = this.store.work.workItem(id)!;
 
-    this.store.work.updateWorkItem(id, statusWrite(before, patch, this.now));
+    this.store.work.updateWorkItem(id, statusChangePatch(before, patch, this.now));
 
     if (approval !== undefined && before.status !== patch.status) {
       this.store.work.setApprovalState(id, approval);

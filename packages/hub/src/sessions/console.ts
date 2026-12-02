@@ -1,7 +1,7 @@
 import type { LogLevel } from '@switchboard/core';
 import type { CONSOLE_INPUT, ConsoleInput } from '@switchboard/core/sessionInputRoutes';
 import type { Refusal, ReplyTo } from '../routes/server.js';
-import type { Session, SessionView } from '@switchboard/core';
+import type { Session, ProviderSessionView } from '@switchboard/core';
 import { refusal } from '../conversation/conversation.js';
 import { SESSION_RELAUNCHED } from '../runtime.js';
 import type { HeldViewHandlers } from '../runtime.js';
@@ -18,7 +18,7 @@ export interface PageConsoleDeps {
   scope(key: string): WindowScope | null;
   session(id: string): Session | null;
   /** The session as its provider shows it, which says why it has no console. */
-  providerView(session: Session): SessionView;
+  providerView(session: Session): ProviderSessionView;
   view(session: string, handlers: HeldViewHandlers): Promise<{ close(): void }>;
   reserve(sessionId: string, launch: string | null): Promise<{ release(): void } | { refused: string }>;
   /** Types the operator's keys into the held session as keys typed in a terminal. */

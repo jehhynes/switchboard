@@ -1,4 +1,4 @@
-import type { ProviderDeclarations, ProviderDescriptor, SessionView, SourceIcon } from '@switchboard/core';
+import type { ProviderDeclarations, ProviderDescriptor, ProviderSessionView, SourceIcon } from '@switchboard/core';
 /**
  * The snapshot every window and the list view are built from (architecture.md § Hub lifecycle): a pure projection of the store and the runtime's
  * inputs, so the hub can build it in a worker thread with its own read-only connection and keep its main thread free.
@@ -38,7 +38,7 @@ export interface SnapshotInputs {
 }
 
 /** A session as rows and the list view show it, with its provider's view of it. */
-export type ShownSession = Session & { view: SessionView };
+export type ShownSession = Session & { view: ProviderSessionView };
 
 export interface WorkItemView extends WorkItem {
   ticket: Ticket;
