@@ -168,6 +168,7 @@
     "offline/stream-back.png": "ebde22ba3b9646676b118f657a2e77da",
     "offline/stream-lost-wide.png": "76d24d4f66d246280043447203a7d048",
     "offline/stream-lost.png": "bfd649d0858c647a244b0f582ab9eab6",
+    "offline/stylesheet-failed.png": "bf34370c8f18643429d8af3cd4c37dca",
     "offline/throttled.png": "ebde22ba3b9646676b118f657a2e77da",
     "offline/update-ready-settings.png": "6158911d549984a9bfac7a8ab52a90ae",
     "offline/update-ready.png": "a2f886900c77b3ec039c8a824c9ea908",
@@ -1145,6 +1146,12 @@
       "shot": "offline/update-ready-settings.png",
       "reason": "The page now selects its open work item again after a reconnect past the grace period, so the false 'Switchboard is not reachable. Try again.' toast these shots captured just after a reconnect is gone.",
       "commit": "9ce16685",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "offline/stylesheet-failed.png",
+      "reason": "D30: new shot of a page whose theme.css failed twice: unstyled, with the did-not-load notice and Reload page",
+      "commit": "2de22ec4",
       "date": "2026-12-02"
     }
   ]
