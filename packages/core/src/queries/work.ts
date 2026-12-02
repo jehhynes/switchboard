@@ -1,5 +1,6 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
-import type { Approval, Comment, DoneReason, Immediacy, Link, Paste, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '../model.js';
+import { approvalStateAfter } from '../model.js';
+import type { Approval, ApprovalState, Comment, DoneReason, Immediacy, Link, Paste, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '../model.js';
 import type { Provider } from '../settings/settings.js';
 import type { NewTicket, NewTriage, NewWorkItem } from '../transitions/domain.js';
 import { pathKey } from '../git/repo.js';
@@ -162,7 +163,7 @@ const APPROVAL: Columns<Approval> = {
   prompt: text,
   summary: optionalText,
   draft: optionalText,
-  held: flag,
+  state: textAs<ApprovalState>(),
 };
 
 /** Reads an `approvals` row; throws naming the column when the row does not hold an approval. */
@@ -265,7 +266,8 @@ export class WorkQueries {
   readonly #addComment: StatementSync;
   readonly #approval: StatementSync;
   readonly #setApproval: StatementSync;
-  readonly #holdApproval: StatementSync;
+  readonly #setApprovalState: StatementSync;
+  readonly #resetApproval: StatementSync;
   readonly #commentsFor: StatementSync;
   readonly #setPaste: StatementSync;
   readonly #findPaste: StatementSync;
@@ -340,9 +342,12 @@ export class WorkQueries {
     ];
     this.#approval = db.prepare('SELECT * FROM approvals WHERE workItemId = ?');
     this.#setApproval = db.prepare(
-      'INSERT OR REPLACE INTO approvals (workItemId, prompt, summary, draft, held) VALUES (:workItemId, :prompt, :summary, :draft, :held)',
+      'INSERT OR REPLACE INTO approvals (workItemId, prompt, summary, draft, state) VALUES (:workItemId, :prompt, :summary, :draft, :state)',
     );
-    this.#holdApproval = db.prepare('UPDATE approvals SET held = ? WHERE workItemId = ?');
+    this.#setApprovalState = db.prepare('UPDATE approvals SET state = ? WHERE workItemId = ?');
+    this.#resetApproval = db.prepare(
+      'UPDATE approvals SET state = :state WHERE workItemId = :id AND (SELECT status FROM workItems WHERE id = :id) IS NOT :status',
+    );
     this.#addComment = db.prepare('INSERT INTO comments (workItemId, at, text) VALUES (?, ?, ?)');
     this.#commentsFor = db.prepare('SELECT * FROM comments WHERE workItemId = ? ORDER BY id');
     this.#setPaste = db.prepare(
@@ -506,7 +511,12 @@ export class WorkQueries {
     return { id: this.#insert('workItems', WORK_ITEM, item), ...item };
   }
 
+  /** A change of status also resets the work item's approval to the state the new status leaves it in, whoever writes the status. */
   updateWorkItem(id: number, patch: Partial<NewWorkItem>): void {
+    if (patch.status !== undefined) {
+      this.#resetApproval.run({ id, status: patch.status, state: approvalStateAfter(patch.status) });
+    }
+
     this.#update('workItems', WORK_ITEM, id, patch);
   }
 
@@ -643,9 +653,9 @@ export class WorkQueries {
     this.#setApproval.run(writeRow('approvals', APPROVAL, approval));
   }
 
-  /** Sets whether a run holds the work item's approval, or a done work item keeps it; does nothing without one. */
-  holdApproval(workItemId: number, held: boolean): void {
-    this.#holdApproval.run(held ? 1 : 0, workItemId);
+  /** Sets where the work item's approval stands, as when a run holds it or a done work item keeps it; does nothing without one. */
+  setApprovalState(workItemId: number, state: ApprovalState): void {
+    this.#setApprovalState.run(state, workItemId);
   }
 
   addComment(comment: Omit<Comment, 'id'>): void {

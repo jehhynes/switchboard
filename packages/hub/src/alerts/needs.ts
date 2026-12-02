@@ -6,7 +6,8 @@ import type { PoolView, Snapshot, WorkItemView } from '../read-model/snapshot.js
 /**
  * The work items on the operator's turn in `next` that were not in `previous` (PRD R65). None for the first build (`previous` null), so a hub
  * restart does not announce what already needed the operator. A snoozed item counts only once it wakes. An item that held an approval while
- * its session ran again does not count, because the operator was working in that session.
+ * its session ran again does not count, because the operator was working in that session, nor does one that kept it through Done until the
+ * operator reopened it.
  */
 export function newlyNeeding(previous: Snapshot | null, next: Snapshot): WorkItemView[] {
   if (previous === null) {
@@ -18,7 +19,7 @@ export function newlyNeeding(previous: Snapshot | null, next: Snapshot): WorkIte
   return next.workItems.filter((item) => {
     const was = before.get(item.id);
 
-    return needsYou(item) && (was === undefined || (!needsYou(was) && (was.ticket.snoozed || was.approval?.held !== true)));
+    return needsYou(item) && (was === undefined || (!needsYou(was) && (was.ticket.snoozed || (was.approval?.state !== 'held' && was.approval?.state !== 'kept'))));
   });
 }
 

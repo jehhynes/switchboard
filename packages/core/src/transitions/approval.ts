@@ -43,7 +43,7 @@ export function approve({ item, approval }: ApproveRecords, event: ApproveEvent,
     return { refused: 'The work item is done.' };
   }
 
-  if (item.status !== 'awaiting-approval' || approval === null) {
+  if (approval?.state !== 'waiting') {
     return { refused: 'The work item is not awaiting approval.' };
   }
 
@@ -54,14 +54,14 @@ export function approve({ item, approval }: ApproveRecords, event: ApproveEvent,
  * Whether the end of a run of the work item, or its stop, returns it to its approval (PRD R34, R40): the run held the approval, or the work
  * item still waits on it. A stop is not a decision on the approval, so Approve stays offered.
  */
-export function returnsToApproval(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'held'> | null): boolean {
-  return item.status === 'awaiting-approval' || approval?.held === true;
+export function returnsToApproval(approval: Pick<Approval, 'state'> | null): boolean {
+  return approval?.state === 'waiting' || approval?.state === 'held';
 }
 
 /**
  * Whether a work item becoming done keeps its approval for Reopen (PRD R86): it waited, a run held it, or it was approved and not yet started.
  * A done report, settled or awaiting its recheck (`reported`), covers the publication.
  */
-export function keptWhenDone(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'held'> | null, reported: boolean): boolean {
-  return !reported && approval !== null && (returnsToApproval(item, approval) || item.status === 'queued');
+export function keptWhenDone(approval: Pick<Approval, 'state'> | null, reported: boolean): boolean {
+  return !reported && (returnsToApproval(approval) || approval?.state === 'approved');
 }

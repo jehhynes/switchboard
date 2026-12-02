@@ -683,6 +683,20 @@ export const MIGRATIONS = [
   ALTER TABLE workItems DROP COLUMN approvalSummary;
   ALTER TABLE workItems DROP COLUMN approvalReport;
   ALTER TABLE workItems DROP COLUMN approvalHeld;`,
+  // An approval's state replaces its held flag, which meant a held run or a kept done work item by the status beside it, and which the
+  // status beside it also told apart from waiting and approved (PRD R23, R31, R34, R86).
+  `ALTER TABLE approvals ADD COLUMN state TEXT NOT NULL DEFAULT 'idle' CHECK (state IN ('waiting', 'approved', 'held', 'kept', 'idle'));
+  UPDATE approvals SET state = (
+    SELECT CASE
+      WHEN approvals.held = 1 AND w.status = 'done' THEN 'kept'
+      WHEN approvals.held = 1 THEN 'held'
+      WHEN w.status = 'awaiting-approval' THEN 'waiting'
+      WHEN w.status = 'queued' THEN 'approved'
+      ELSE 'idle'
+    END
+    FROM workItems w WHERE w.id = approvals.workItemId
+  );
+  ALTER TABLE approvals DROP COLUMN held;`,
 ];
 
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */

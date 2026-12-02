@@ -98,7 +98,7 @@ describe('the report tools (target-architecture.md § 5.4)', () => {
   it("leave the session's approval for the operator, replacing an unconfirmed done report, and change nothing for a superseded or setup session (PRD R23, R31)", () => {
     const approval = transition('approval');
     const input = { prompt: '/publish', summary: 'Post the reply', report: 'D:/case/reply.md' };
-    const asked = { approval: { workItemId: 3, prompt: '/publish', summary: 'Post the reply', draft: 'D:/case/reply.md', held: false } };
+    const asked = { approval: { workItemId: 3, prompt: '/publish', summary: 'Post the reply', draft: 'D:/case/reply.md', state: 'waiting' } };
 
     expect(approval(RECORDS, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'awaiting-approval', error: null, statusAt: 1000, readyAt: 1000 } } } });
     // Ready for review keeps its first time; an approval while already awaiting one changes no status time.

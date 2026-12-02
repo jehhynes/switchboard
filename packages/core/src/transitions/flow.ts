@@ -1322,11 +1322,11 @@ class Flow {
     } else if (resumed && (item.status === 'blocked' || item.status === 'finished')) {
       this.store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
       this.setStatus(item.id, { status: 'running', error: null });
-    } else if (state === 'running' && detail === null && item.status === 'awaiting-approval') {
+    } else if (state === 'running' && detail === null && this.store.work.approval(item.id)?.state === 'waiting') {
       // The operator gave the session more work after its approval report; the report waits until the run ends (PRD R34).
       // A turn that ends with background tasks stays `running` with a detail, so the next prompt or tool call still counts.
       this.store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
-      this.setStatus(item.id, { status: 'running', error: null }, true);
+      this.setStatus(item.id, { status: 'running', error: null }, 'held');
     }
   }
 
@@ -1969,12 +1969,12 @@ class Flow {
     }
 
     const turnEnded = latest !== undefined && (TURN_ENDED.includes(latest.state) || latest.state === 'ended');
-    const approval = latest?.kind === 'task' && this.store.work.approval(item.id)?.held === true;
+    const approval = latest?.kind === 'task' && this.store.work.approval(item.id)?.state === 'kept';
     const status: WorkItemStatus = this.interactive(item) ? 'running' : latest?.kind !== 'task'
       ? item.playbook !== null || item.taskPrompt !== null ? 'unstarted' : 'triaging'
       : turnEnded ? (approval ? 'awaiting-approval' : 'finished') : 'running';
 
-    this.setStatus(item.id, { status, doneAt: null, doneReason: null, scopeAt: null, warning: null, error: null, unassignedAt: null, queuedAt: null }, approval && !turnEnded);
+    this.setStatus(item.id, { status, doneAt: null, doneReason: null, scopeAt: null, warning: null, error: null, unassignedAt: null, queuedAt: null }, approval && !turnEnded ? 'held' : undefined);
   }
 
   private requireNoSession(item: WorkItem): void {
@@ -1986,22 +1986,22 @@ class Flow {
   // Status changes
 
   /**
-   * Every status change comes here, so statusAt, runStartedAt and readyAt stay true (PRD R27). A change of status sets whether the work item's
-   * approval is held (`held`), so a run or a done work item holds it only when it says so.
+   * The flow's status changes come here, so statusAt, runStartedAt and readyAt stay true (PRD R27). The status write resets the work item's
+   * approval; a change that holds it for a run, or keeps it on a done work item, says so (`approval`).
    */
-  private setStatus(id: number, patch: StatusPatch, held = false): void {
+  private setStatus(id: number, patch: StatusPatch, approval?: 'held' | 'kept'): void {
     const before = this.store.work.workItem(id)!;
 
     this.store.work.updateWorkItem(id, statusWrite(before, patch, this.now));
 
-    if (before.status !== patch.status) {
-      this.store.work.holdApproval(id, held);
+    if (approval !== undefined && before.status !== patch.status) {
+      this.store.work.setApprovalState(id, approval);
     }
   }
 
   /** Whether a run of the work item that ends now, or its stop, returns it to its approval (PRD R34, R40). */
   private returnsToApproval(item: WorkItem): boolean {
-    return returnsToApproval(item, this.store.work.approval(item.id));
+    return returnsToApproval(this.store.work.approval(item.id));
   }
 
   /** A run or stop ended without a report: the earlier approval waits again, with the cause when the run did not finish. */
@@ -2020,9 +2020,9 @@ class Flow {
     // A done report, settled now or awaiting its recheck, covers the publication; any other ending keeps a waiting or approved-but-unstarted
     // approval for Reopen (PRD R86).
     const reported = reason === 'session' || (latest !== undefined && awaitsRecheck(current, latest));
-    const held = keptWhenDone(current, this.store.work.approval(item.id), reported);
+    const kept = keptWhenDone(this.store.work.approval(item.id), reported);
 
-    this.setStatus(item.id, { status: 'done', doneAt: this.now, doneReason: reason, warning, queuedAt: null, scopeAt }, held);
+    this.setStatus(item.id, { status: 'done', doneAt: this.now, doneReason: reason, warning, queuedAt: null, scopeAt }, kept ? 'kept' : undefined);
     this.endHeldSessions(item.id);
   }
 
@@ -2066,7 +2066,7 @@ class Flow {
       item !== null &&
       item.status === 'running' &&
       item.unassignedAt === null &&
-      this.store.work.approval(item.id)?.held !== true &&
+      this.store.work.approval(item.id)?.state !== 'held' &&
       !this.interactive(item) &&
       this.context.questionCard?.(session.id) === true
     );

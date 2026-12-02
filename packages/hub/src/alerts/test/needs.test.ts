@@ -121,8 +121,8 @@ describe('newlyNeeding', () => {
     expect(ids(newlyNeeding(left, back))).toEqual([1]);
   });
 
-  it('skips an item that held an approval while its resumed session ran, unless its ticket wakes from a snooze', () => {
-    const held = { approval: approvalOf(1, { held: true }) };
+  it('skips an item that held an approval while its resumed session ran, or kept it through Done, unless its ticket wakes from a snooze', () => {
+    const held = { approval: approvalOf(1, { state: 'held' }) };
     const running = snapshot([item(1, 'running', held), item(2, 'running', held), item(3, 'running', held, true), item(4, 'running', held)]);
     const back = snapshot([
       item(1, 'awaiting-approval', { approval: approvalOf(1) }),
@@ -134,6 +134,8 @@ describe('newlyNeeding', () => {
     expect(ids(newlyNeeding(running, back))).toEqual([3]);
     // Without a held approval, the same return notifies.
     expect(ids(newlyNeeding(snapshot([item(1, 'running')]), snapshot([item(1, 'awaiting-approval', { approval: approvalOf(1) })])))).toEqual([1]);
+    // Nor does Reopen of a done item that kept its approval.
+    expect(ids(newlyNeeding(snapshot([item(1, 'done', { approval: approvalOf(1, { state: 'kept' }) })]), snapshot([item(1, 'awaiting-approval', { approval: approvalOf(1) })])))).toEqual([]);
   });
 
   it('skips a snoozed item until it wakes', () => {

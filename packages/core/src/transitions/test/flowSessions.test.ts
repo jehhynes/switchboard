@@ -523,11 +523,11 @@ describe('sessions', () => {
 
     h.act({ type: 'reopen', workItemId: item });
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval' });
-    expect(h.approval(item)).toMatchObject({ held: false });
+    expect(h.approval(item)).toMatchObject({ state: 'waiting' });
 
     h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'running' });
-    expect(h.approval(item)).toMatchObject({ held: true });
+    expect(h.approval(item)).toMatchObject({ state: 'held' });
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
     expect(h.item(item).status).toBe('awaiting-approval');
 
@@ -536,7 +536,7 @@ describe('sessions', () => {
     h.act({ type: 'mark-done', workItemId: item });
     h.act({ type: 'reopen', workItemId: item });
     expect(h.item(item)).toMatchObject({ status: 'running' });
-    expect(h.approval(item)).toMatchObject({ held: true });
+    expect(h.approval(item)).toMatchObject({ state: 'held' });
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
     expect(h.item(item).status).toBe('awaiting-approval');
   });
@@ -553,7 +553,7 @@ describe('sessions', () => {
 
     h.act({ type: 'reopen', workItemId: item });
     expect(h.item(item)).toMatchObject({ status: 'finished' });
-    expect(h.approval(item)).toMatchObject({ held: false, prompt: '/publish' });
+    expect(h.approval(item)).toMatchObject({ state: 'idle', prompt: '/publish' });
   });
 
   it('reopens a session that reported approval and then done as finished, because its done report covers the publication', () => {
@@ -563,7 +563,7 @@ describe('sessions', () => {
     expect(h.item(item).status).toBe('awaiting-approval');
     expect(h.report(session, { kind: 'done' }).refused).toBeNull();
     expect(h.item(item)).toMatchObject({ status: 'done' });
-    expect(h.approval(item)).toMatchObject({ held: false });
+    expect(h.approval(item)).toMatchObject({ state: 'idle' });
 
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'reopen', workItemId: item });
@@ -577,13 +577,13 @@ describe('sessions', () => {
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'running' });
-    expect(h.approval(item)).toMatchObject({ held: true });
+    expect(h.approval(item)).toMatchObject({ state: 'held' });
 
     // The resumed session reports done while the read still lists the ticket, and the next poll settles it.
     h.report(session, { kind: 'done', assigned: true });
     h.poll();
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'unassigned' });
-    expect(h.approval(item)).toMatchObject({ held: false });
+    expect(h.approval(item)).toMatchObject({ state: 'idle' });
 
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'reopen', workItemId: item });
@@ -603,10 +603,10 @@ describe('sessions', () => {
 
     h.act({ type: 'mark-done', workItemId: item });
     expect(h.item(item)).toMatchObject({ status: 'done' });
-    expect(h.approval(item)).toMatchObject({ held: true });
+    expect(h.approval(item)).toMatchObject({ state: 'kept' });
     h.act({ type: 'reopen', workItemId: item });
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval' });
-    expect(h.approval(item)).toMatchObject({ held: false });
+    expect(h.approval(item)).toMatchObject({ state: 'waiting' });
   });
 
   it('refuses to reopen an open work item or one its ticket has moved past', () => {

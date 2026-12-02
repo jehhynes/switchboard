@@ -640,7 +640,7 @@ describe('Store', () => {
     store.close();
   });
 
-  it('gives version 17 work items no held approval, and stores a held approval as a boolean', () => {
+  it('gives a version 17 work item awaiting approval a waiting approval, and stores where an approval stands', () => {
     const path = join(dir, 'v17.db');
     const raw = legacyDb(path);
     raw.exec(MIGRATIONS.slice(0, 17).join(';'));
@@ -652,9 +652,9 @@ describe('Store', () => {
     const store = Store.open(path);
 
     expect(store.workItem(1)?.status).toBe('awaiting-approval');
-    expect(store.work.approval(1)?.held).toBe(false);
-    store.work.holdApproval(1, true);
-    expect(store.work.approval(1)?.held).toBe(true);
+    expect(store.work.approval(1)?.state).toBe('waiting');
+    store.work.setApprovalState(1, 'held');
+    expect(store.work.approval(1)?.state).toBe('held');
     store.close();
   });
 

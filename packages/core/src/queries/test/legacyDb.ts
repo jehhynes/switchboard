@@ -13,10 +13,20 @@ export function legacyDb(path: string): DatabaseSync {
 }
 
 /**
+ * Returns a database the current schema wrote to the schema before approvals had a state: a held flag, set for a held or kept approval.
+ */
+export function withoutApprovalStates(db: DatabaseSync): void {
+  db.exec(`ALTER TABLE approvals ADD COLUMN held INTEGER NOT NULL DEFAULT 0;
+    UPDATE approvals SET held = state IN ('held', 'kept');
+    ALTER TABLE approvals DROP COLUMN state;`);
+}
+
+/**
  * Returns a database the current schema wrote to the schema before approvals were records: the work item's approval columns, filled from its
  * approval, and no approvals table. Columns added this way come last, which reads the same by name.
  */
 export function withoutApprovalRecords(db: DatabaseSync): void {
+  withoutApprovalStates(db);
   db.exec(`ALTER TABLE workItems ADD COLUMN approvalPrompt TEXT;
     ALTER TABLE workItems ADD COLUMN approvalSummary TEXT;
     ALTER TABLE workItems ADD COLUMN approvalReport TEXT;
