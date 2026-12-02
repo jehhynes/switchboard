@@ -918,6 +918,29 @@ describe("the page's History tab in use", () => {
     }
   });
 
+  it("opens a web link in the States dialog's state as a conversation link opens, ahead of the dialog's own controls", async () => {
+    vi.useFakeTimers();
+    const url = 'https://forum.example.com/t/5';
+    const older = entry('r0', T0, { category: 'state', icon: 'pulse', text: 'State 0', stateId: 'r0', body: 'Body 0' });
+
+    answers['/page-history'] = { status: 200, body: { view: view({ sections: [{ ...view().sections[0]!, entries: [older] }] }), categories: CATEGORIES } };
+    // The extension embeds links, but does not open them in its tab group.
+    const { page, source } = start({ extensionInstallable: () => true, toExtension: async (_id, message) => (message['type'] === 'links' ? null : { ok: true }) });
+
+    source.emit('hello', { key: 'pk', groups: groups(rows), scope: scopeOf(1), sessions: [], items: [], more: false, status: null, artifacts: [], settings: { iframeBrowser: true } });
+    await flush();
+    openTab();
+    await flush();
+    source.emit('state', { state: pinned({ id: 'st-9', at: T0 + 10 * MINUTE, body: `See [the thread](${url}).` }) });
+    root.querySelector<HTMLElement>('.hist-now [data-action="history-state"]')!.click();
+    root.querySelector<HTMLElement>(`.hist-state-dialog .hist-state-body a[href="${url}"]`)!.click();
+    await flush();
+
+    expect(root.querySelector<HTMLElement>('[data-action="iframe-open"][aria-selected="true"]')?.dataset['url']).toBe(url);
+    expect(opened).toEqual([]);
+    page.close();
+  });
+
   it("puts History in a phone's one tab strip after Conversation and Changes, selected once the menu opens it", async () => {
     vi.stubGlobal('innerWidth', 390);
     vi.useFakeTimers();

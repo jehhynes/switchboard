@@ -152,8 +152,8 @@ export function withScroll(places: Record<string, ScrollPlace>, key: string, pla
 /**
  * A work item's tabs as this device left them: the column's and the conversation pane's tab (`side`, `tab`) and the artifact shown, whether
  * the Changes tab was open and the file it was at, and the file tabs in their order with the one shown, so another work item and back, or a
- * reload, brings them back, and whether History is open. The artifact tabs follow the work item's artifacts and the closed ones the hub keeps
- * (architecture.md § Web page).
+ * reload, brings them back, and each page feature's part under its name (`TabSetPart`), as whether History is open. The artifact tabs follow
+ * the work item's artifacts and the closed ones the hub keeps (architecture.md § Web page).
  */
 export interface TabSet {
   side: string;
@@ -169,8 +169,19 @@ export interface TabSet {
   file: number | null;
   /** The link tabs (`LinkSet` in iframeBrowser.ts); absent in a set kept before they were kept. */
   links?: { open: Array<{ url: string; name: string }>; closed: string[]; selected: string };
-  /** True while the History tab is open, which it is only on request; absent while closed. */
-  history?: boolean;
+  /** The page features' parts (`TabSetPart`), each under its name; absent for a part not kept. */
+  readonly [part: string]: unknown;
+}
+
+/** A page feature's part of a work item's kept tabs, under its own name in the set. */
+export interface TabSetPart {
+  readonly name: string;
+  /** Whether a kept value is one of its parts; a set whose part is not is malformed and left out. */
+  valid(part: unknown): boolean;
+  /** Its part while the page shows the work item; undefined keeps none. */
+  keep(): unknown;
+  /** Puts it back for the work item from its part as kept, undefined for none kept. */
+  restore(part: unknown, workItemId: number | null): void;
 }
 
 /** Where this device keeps each work item's tabs. */
@@ -199,8 +210,8 @@ const linkSet = (value: unknown): boolean => {
 /** A work item's key in the kept tab sets: not a bare number, so the sets keep their order, the latest last. */
 export const tabSetKey = (workItemId: number): string => `w${workItemId}`;
 
-/** The tab sets kept, by {@link tabSetKey}; any malformed one is left out. */
-export function parseTabSets(raw: string | null): Record<string, TabSet> {
+/** The tab sets kept, by {@link tabSetKey}, with the page features' parts; any malformed one is left out. */
+export function parseTabSets(raw: string | null, parts: readonly TabSetPart[]): Record<string, TabSet> {
   try {
     const kept = JSON.parse(raw ?? '{}') as unknown;
 
@@ -223,7 +234,7 @@ export function parseTabSets(raw: string | null): Record<string, TabSet> {
           set.files.every((one) => one !== null && typeof one === 'object' && text(one.target) && lineOrNull(one.line)) &&
           (set.file === null || (typeof set.file === 'number' && Number.isSafeInteger(set.file) && set.file >= 0 && set.file < set.files.length)) &&
           (set.links === undefined || linkSet(set.links)) &&
-          (set.history === undefined || typeof set.history === 'boolean') &&
+          parts.every((part) => set[part.name] === undefined || part.valid(set[part.name])) &&
           (set.filesTab === undefined || typeof set.filesTab === 'boolean') &&
           (set.filesFile === undefined || textOrNull(set.filesFile)),
       ).map(([key, set]) => {

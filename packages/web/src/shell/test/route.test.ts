@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseRoute, parseScrolls, parseTabSets, routeHash, routeWith, SCROLLS_KEPT, startRoute, TAB_SETS_KEPT, whole, withScroll, withTabSet } from '../route.js';
-import type { TabSet } from '../route.js';
+import type { TabSet, TabSetPart } from '../route.js';
 
 describe('the route', () => {
   it('reads and writes the work item, its tab, what the tab shows and History in the hash, and nothing for anything else', () => {
@@ -95,11 +95,13 @@ describe('the route', () => {
     expect(Object.keys(sets)).toHaveLength(TAB_SETS_KEPT);
     expect(Object.keys(sets).at(-1)).toBe('w10');
     expect(Object.keys(sets)[0]).toBe('w6');
-    expect(parseTabSets(JSON.stringify(sets))).toEqual(sets);
-    expect(parseTabSets(JSON.stringify({ w1: set, w2: { ...set, file: 2 }, w3: { ...set, files: [{ target: 1, line: null }] }, w4: { ...set, changes: 'yes' }, '5': set, w6: null }))).toEqual({ w1: set });
-    // A set keeps whether History is open, one that names it otherwise is malformed, and one that named Status names History.
-    expect(parseTabSets(JSON.stringify({ w1: { ...set, history: true }, w2: { ...set, history: 'yes' }, w3: { ...set, side: 'status', tab: 'status' }, w4: { ...set, side: 'history', tab: 'history' } }))).toEqual({
-      w1: { ...set, history: true },
+    expect(parseTabSets(JSON.stringify(sets), [])).toEqual(sets);
+    expect(parseTabSets(JSON.stringify({ w1: set, w2: { ...set, file: 2 }, w3: { ...set, files: [{ target: 1, line: null }] }, w4: { ...set, changes: 'yes' }, '5': set, w6: null }), [])).toEqual({ w1: set });
+    // A set keeps a feature's part, one whose part the feature refuses is malformed, and one that named Status names History.
+    const open: TabSetPart = { name: 'open', valid: (part) => typeof part === 'boolean', keep: () => undefined, restore: () => {} };
+
+    expect(parseTabSets(JSON.stringify({ w1: { ...set, open: true }, w2: { ...set, open: 'yes' }, w3: { ...set, side: 'status', tab: 'status' }, w4: { ...set, side: 'history', tab: 'history' } }), [open])).toEqual({
+      w1: { ...set, open: true },
       w3: { ...set, side: 'history', tab: 'history' },
       w4: { ...set, side: 'history', tab: 'history' },
     });
@@ -107,10 +109,10 @@ describe('the route', () => {
     const links = { open: [{ url: 'https://github.com/o/r/pull/7', name: 'PR #7' }], closed: ['https://github.com/o/r/issues/1'], selected: 'https://github.com/o/r/pull/7' };
 
     expect(
-      parseTabSets(JSON.stringify({ w1: { ...set, links }, w2: { ...set, links: { ...links, open: [{ url: 1, name: 'x' }] } }, w3: { ...set, links: { ...links, closed: 'x' } }, w4: { ...set, links: { ...links, selected: null } }, w5: { ...set, links: null } })),
+      parseTabSets(JSON.stringify({ w1: { ...set, links }, w2: { ...set, links: { ...links, open: [{ url: 1, name: 'x' }] } }, w3: { ...set, links: { ...links, closed: 'x' } }, w4: { ...set, links: { ...links, selected: null } }, w5: { ...set, links: null } }), []),
     ).toEqual({ w1: { ...set, links } });
-    expect(parseTabSets('not json')).toEqual({});
-    expect(parseTabSets('[]')).toEqual({});
-    expect(parseTabSets(null)).toEqual({});
+    expect(parseTabSets('not json', [])).toEqual({});
+    expect(parseTabSets('[]', [])).toEqual({});
+    expect(parseTabSets(null, [])).toEqual({});
   });
 });

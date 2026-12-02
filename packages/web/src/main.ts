@@ -50,6 +50,7 @@ import { fontReloader } from './pwa/fonts.js';
 import { Dictation, speechRecognition } from './conversation/dictation.js';
 import { browserBackPreview, swipeBack } from './shell/swipeBack.js';
 import { holdViewport } from './shell/viewportHold.js';
+import { pageFeatures } from './shell/feature.js';
 import { settings } from './settings/settings.js';
 import { attachments, drawChips } from './conversation/attachments.js';
 import type { Attached } from './conversation/attachments.js';
@@ -808,8 +809,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   });
   const changesKind: TabKind = newChangesKind(changes);
   const filesKind: TabKind = newFilesKind(changes);
+  // The page's features (feature.ts), whose hooks the page runs in the order registered.
+  const features = pageFeatures();
   // The ticket's History (historyFeature.ts), before the page's `opened` listener below, so each work item opens with it closed.
-  const ticketHistory = historyFeature({
+  const historyKind: TabKind = features.add(historyFeature({
     store,
     post: (name, body, options) => post(name, body, false, options),
     root,
@@ -840,7 +843,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     openFile: (path) => openFileTab(path),
     openFolder: () => void runCommand(OPEN_IN_VSCODE),
     openSession: (workItemId, sessionId) => void selectSession(workItemId, sessionId),
-  });
+  })).kind;
   /** Whether the work item's links can show in embedded tabs. */
   const browserUseful = (): boolean => browserTab() && iframe.ready && selectedRow(state) !== null && itemLinks();
   const linksKind: TabKind = newLinksKind({
@@ -855,7 +858,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     openLink: (url) => openLinkTab(url, '', false),
     choose: () => chooseTab(linksKind),
     useful: () => browserUseful(),
-    ahead: () => state.state === null || !ticketHistory.kind.shows(),
+    ahead: () => state.state === null || !historyKind.shows(),
     first: () => browserUseful() && state.session === null,
   });
   const artifactsKind: TabKind = newArtifactsKind({
@@ -933,11 +936,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     draw: (pane) => drawConsole(pane),
     choose: () => chooseTab(consoleKind),
     // History, while open, in place of a Console gone.
-    fallback: () => ticketHistory.kind,
+    fallback: () => historyKind,
   });
-  const tabKinds: readonly TabKind[] = [conversationKind, changesKind, filesKind, ticketHistory.kind, linksKind, artifactsKind, fileKind, consoleKind];
+  const tabKinds: readonly TabKind[] = [conversationKind, changesKind, filesKind, historyKind, linksKind, artifactsKind, fileKind, consoleKind];
   /** The column's tab where no other applies (`sideFallback`): History while it is open, else Changes, the column's first tab. */
-  const columnFallbacks: readonly TabKind[] = [ticketHistory.kind, changesKind];
+  const columnFallbacks: readonly TabKind[] = [historyKind, changesKind];
   /** A pool ticket's strip: its link tabs alone, as it has no conversation, changes, artifacts or session. */
   const poolLinks = linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true });
   /** A route with the tab an older address names (`TabKind.legacy`) named as it is now. */
@@ -952,7 +955,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const kindNamed = (id: string): TabKind | null => tabKinds.find((kind) => kind.id === id) ?? null;
   /** The kind whose pane the conversation's pane shows, as chosen (`mainTab`), and the column's (`sideTab`). */
   let tabKind: TabKind = conversationKind;
-  let sideKind: TabKind = ticketHistory.kind;
+  let sideKind: TabKind = historyKind;
 
   // A work item opened anew: its opening tabs (`openTabs`), then the tabs this device kept for it.
   opened.subscribe((item, left) => {
@@ -1008,7 +1011,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const readTabSets = (): Record<string, TabSet> | null => {
     const kept = device.read(TABS_KEY);
 
-    return kept === null && tabSetsUnkept ? null : parseTabSets(kept);
+    return kept === null && tabSetsUnkept ? null : parseTabSets(kept, features.parts());
   };
   let tabSets: Record<string, TabSet> = readTabSets() ?? {};
   /** While a work item's kept tabs or the route's tab are put back, before its panes are drawn: no scroll place or tab set is kept meanwhile. */
@@ -2827,7 +2830,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     if (pool !== null) {
       iframe.follow(pool);
-      ticketHistory.follow(false);
+      features.follow(null);
       modals.sync();
       mount(head, [barFrame(renderPoolHead(pool, view)), renderPoolTabs({ fit: tabFit.fit, menu: view.tabMenu, kinds: [poolLinks] })]);
       paneClasses(panel, ['browser-pane']);
@@ -2841,7 +2844,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     if (state.scope === null || pending !== null) {
       iframe.follow(null);
-      ticketHistory.follow(false);
+      features.follow(null);
       modals.sync();
       mount(head, pending === null ? null : [barFrame(renderOpeningHead(pending, view.connection)), side ? null : renderOpeningTabs(false)]);
       paneClasses(panel, []);
@@ -2881,8 +2884,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     const strip = { fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds };
 
-    // The History tab reads the hub only while it shows, and shows its States dialog only then.
-    ticketHistory.follow((side ? sideTab() : mainTab()) === ticketHistory.kind && !(isPhone() && root.classList.contains('listing')));
+    // The tab shown, not under the phone's list: the History tab reads the hub only while it shows, and shows its States dialog only then.
+    features.follow(isPhone() && root.classList.contains('listing') ? null : (side ? sideTab() : mainTab()).id);
     modals.sync();
     mount(head, [barFrame(renderHeader(state, view, deps.now())), side ? null : renderTabs(mainTab().id, strip)]);
 
@@ -3280,7 +3283,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const files = localFiles.view.tabs;
     const shownFile = files.findIndex((one) => one.id === localFiles.view.open);
     const links = iframe.kept(w);
-    const set: TabSet = { side: sideKind.id, tab: tabKind.id, artifact: view.artifact, changes: changes.view.tab && !changesFallback, changesFile: changes.view.tab && !changesFallback ? changes.focusPath : null, filesTab: changes.filesOpen, filesFile: changes.filesOpen ? (changes.diskFile?.path ?? null) : null, files: files.map((one) => ({ target: one.target, line: one.line })), file: shownFile === -1 ? null : shownFile, ...(links === null ? {} : { links }), ...(ticketHistory.kind.shows() ? { history: true } : {}) };
+    const set: TabSet = { side: sideKind.id, tab: tabKind.id, artifact: view.artifact, changes: changes.view.tab && !changesFallback, changesFile: changes.view.tab && !changesFallback ? changes.focusPath : null, filesTab: changes.filesOpen, filesFile: changes.filesOpen ? (changes.diskFile?.path ?? null) : null, files: files.map((one) => ({ target: one.target, line: one.line })), file: shownFile === -1 ? null : shownFile, ...(links === null ? {} : { links }), ...features.keep() };
     const key = tabSetKey(w);
 
     if (Object.keys(tabSets).at(-1) === key && JSON.stringify(tabSets[key]) === JSON.stringify(set)) {
@@ -3326,7 +3329,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     localFiles.view.open = (set.file === null ? undefined : localFiles.view.tabs[set.file])?.id ?? localFiles.view.tabs.at(-1)?.id ?? null;
-    ticketHistory.reopen(set.history === true ? w : null);
+    features.restore(set, w);
 
     const side = kindNamed(set.side);
     const tab = kindNamed(set.tab);
@@ -4661,8 +4664,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         break;
       }
       default:
-        // History's controls (historyFeature.ts `click`), after the page's own links, tabs and replies.
-        if (ticketHistory.click(target)) {
+        // The features' controls (`PageFeature.click`), after the page's own links, tabs and replies, as History's States dialog shows web links.
+        if (features.click(target)) {
           break;
         }
 
@@ -4881,8 +4884,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    // The States dialog's keys (historyFeature.ts `key`).
-    if (ticketHistory.key(event)) {
+    // The features' keys (`PageFeature.key`), as the States dialog's.
+    if (features.key(event)) {
       return;
     }
 
@@ -5835,7 +5838,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         }
       }
 
-      ticketHistory.event(type, before.state);
+      features.event(type, before.state);
 
       // Another device ticked a changed file viewed, or cleared its tick (architecture.md § Web page).
       if (data.type === 'viewed') {
@@ -5946,7 +5949,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       }
 
       if (type === 'hello') {
-        ticketHistory.hello(shownItem);
+        features.hello(shownItem);
       }
 
       applyHostSelection();

@@ -62,21 +62,21 @@ describe('the History feature (historyFeature.ts)', () => {
     const { feature, page, posts } = build(() => ({ status: 409, body: { error: 'Unknown ticket 77.' }, failure: 'refused' }));
     const reads = () => posts.map((one) => `${one.name} ${String(one.body['ticketId'])}`);
 
-    feature.follow(false);
+    feature.follow(null);
     await vi.advanceTimersByTimeAsync(2 * REFRESH_MS);
     expect(reads()).toEqual([]);
 
-    feature.follow(true);
+    feature.follow('history');
     await vi.advanceTimersByTimeAsync(REFRESH_MS - 1);
     expect(reads()).toEqual(['page-history 77']);
     await vi.advanceTimersByTimeAsync(1);
     expect(reads()).toEqual(['page-history 77', 'page-history 77']);
 
-    feature.follow(false);
+    feature.follow(null);
     await vi.advanceTimersByTimeAsync(2 * REFRESH_MS);
     expect(reads()).toHaveLength(2);
 
-    feature.follow(true);
+    feature.follow('history');
     expect(reads()).toHaveLength(3);
     page.abort();
     await vi.advanceTimersByTimeAsync(2 * REFRESH_MS);
@@ -86,7 +86,7 @@ describe('the History feature (historyFeature.ts)', () => {
   it("shows the hub's refusal of the read where the History draws", async () => {
     const { feature, pane } = build(() => ({ status: 409, body: { error: 'Unknown ticket 77.' }, failure: 'refused' }));
 
-    feature.follow(true);
+    feature.follow('history');
     await vi.waitFor(() => expect(pane.querySelector('.hist-error')?.textContent).toBe('Unknown ticket 77.'));
   });
 
@@ -99,5 +99,18 @@ describe('the History feature (historyFeature.ts)', () => {
 
     opened.open(2);
     expect(feature.kind.shows()).toBe(false);
+  });
+
+  it("keeps `history: true` in the work item's kept tabs while open, opens or closes from what was kept, and refuses a value not a flag", () => {
+    const { feature } = build(() => ({ status: 409, body: {}, failure: 'refused' }));
+
+    expect(feature.tabs.name).toBe('history');
+    expect(feature.tabs.keep()).toBeUndefined();
+    feature.tabs.restore(true, 1);
+    expect(feature.kind.shows()).toBe(true);
+    expect(feature.tabs.keep()).toBe(true);
+    feature.tabs.restore(undefined, 1);
+    expect(feature.kind.shows()).toBe(false);
+    expect([true, false, 'yes', 1].map((part) => feature.tabs.valid(part))).toEqual([true, true, false, false]);
   });
 });

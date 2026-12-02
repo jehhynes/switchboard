@@ -6,10 +6,11 @@ import { TICKET_HISTORY } from '@switchboard/protocol/viewRoutes';
 import { call } from '../connection/call.js';
 import type { Post } from '../connection/call.js';
 import type { Answer } from '../connection/request.js';
+import type { PageFeature } from '../shell/feature.js';
 import { mount } from '../shell/island.js';
 import { tabUrl } from '../shell/model.js';
 import { withScroll } from '../shell/route.js';
-import type { ScrollPlace } from '../shell/route.js';
+import type { ScrollPlace, TabSetPart } from '../shell/route.js';
 import type { Store } from '../shell/store.js';
 import type { TabKind } from '../tabs/tabs.js';
 import { EMPTY_HISTORY_UI, expandable, historyStates, needsYou, renderHistory, renderStatesDialog, stateStep } from './history.js';
@@ -62,16 +63,17 @@ export interface HistoryInputs {
   openSession(workItemId: number, sessionId: string): void;
 }
 
-export interface History {
+/** The History feature as the page registers it (`PageFeature`), with its tab kind. */
+export interface History extends PageFeature {
   readonly kind: TabKind;
-  /** Opens History for the work item `workItemId`, as its kept tabs say; null closes it. */
-  reopen(workItemId: number | null): void;
+  /** `history: true` in the work item's kept tabs while History is open for it; absent while closed. */
+  readonly tabs: TabSetPart;
   /**
    * Follows whether the History tab shows, on each draw: while it does, the open work item's ticket's History is read at once, every
    * `HISTORY_REFRESH_MS` and soon after a list change, and its States dialog shows; another ticket's starts at Loading…, and the same
    * ticket's keeps what it showed until the read answers. Hidden, it reads nothing, and an answer on its way is dropped.
    */
-  follow(shows: boolean): void;
+  follow(shown: string | null): void;
   /** A stream event the page applied: a list change or a new pinned state reads an open History again soon. */
   event(type: string, before: StateView | null): void;
   /** A `hello` showed the work item `shownItem`: History a row's menu chose for it before its `hello` opens now that its kept tabs are back. */
@@ -300,8 +302,14 @@ export function historyFeature(inputs: HistoryInputs): History {
 
   return {
     kind,
-    reopen: (workItemId) => setFor(workItemId),
-    follow: (shows) => {
+    tabs: {
+      name: 'history',
+      valid: (part) => typeof part === 'boolean',
+      keep: () => (kind.shows() ? true : undefined),
+      restore: (part, workItemId) => setFor(part === true ? workItemId : null),
+    },
+    follow: (shownTab) => {
+      const shows = shownTab === kind.id;
       const ticket = shows ? (inputs.row()?.history ?? null) : null;
 
       if (ticket === null) {
