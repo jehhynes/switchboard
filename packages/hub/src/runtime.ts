@@ -1556,7 +1556,7 @@ export class Runtime {
       return refuse(`The ${found.source} source changed during the lookup. Send the report again.`);
     }
 
-    const { refused } = this.send({ type: 'ticket', sessionId, source: found.source, sourceKey: ticket.sourceKey, ref: ticket.ref, repo: ticket.repo, title: ticket.title, url: ticket.url, playbook });
+    const { refused } = this.send({ type: 'ticket', sessionId, source: found.source, sourceKey: ticket.sourceKey, ref: ticket.ref, ...(ticket.number === undefined ? {} : { number: ticket.number }), repo: ticket.repo, title: ticket.title, url: ticket.url, playbook });
 
     if (refused !== null) {
       return { refused };

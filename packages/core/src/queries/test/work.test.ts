@@ -21,6 +21,7 @@ const TICKET_ROW = {
   sortAt: null,
   snoozed: 0,
   ref: '#7',
+  number: '7',
   scopeAt: 4,
   snoozedUntil: null,
   adhocKey: null,

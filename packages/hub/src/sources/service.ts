@@ -316,7 +316,7 @@ export class SourcesService {
         assignments.push({ ticketId: ticket.id, expectedKey: ticket.handledAssignmentKey!, key: assignment.assignmentKey });
         const at = tickets.findIndex((entry) => entry.sourceKey === ticket.sourceKey);
         if (at !== -1) tickets[at] = { ...tickets[at]!, assigned: assignment.assigned };
-        else tickets.push({ sourceKey: ticket.sourceKey, ref: assignment.ticket.ref, repo: assignment.ticket.repo, title: assignment.ticket.title, url: assignment.ticket.url, sourceId: ticket.sourceId, assigned: assignment.assigned, pool: false, sortAt: ticket.sortAt, enteredAt: null });
+        else tickets.push({ sourceKey: ticket.sourceKey, ref: assignment.ticket.ref, ...(assignment.ticket.number === undefined ? {} : { number: assignment.ticket.number }), repo: assignment.ticket.repo, title: assignment.ticket.title, url: assignment.ticket.url, sourceId: ticket.sourceId, assigned: assignment.assigned, pool: false, sortAt: ticket.sortAt, enteredAt: null });
       }
     }
 

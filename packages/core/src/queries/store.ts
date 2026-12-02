@@ -697,6 +697,11 @@ export const MIGRATIONS = [
     FROM workItems w WHERE w.id = approvals.workItemId
   );
   ALTER TABLE approvals DROP COLUMN held;`,
+  // A ticket's number (`{{ticket.number}}`), which the source gives. Existing tickets of a source with repositories, the only ones that had a
+  // number, take it from their `#<n>` ref, so a closed ticket no poll reaches again keeps it.
+  `ALTER TABLE tickets ADD COLUMN number TEXT NOT NULL DEFAULT '';
+  UPDATE tickets SET number = substr(ref, instr(ref, '#') + 1)
+    WHERE instr(ref, '#') > 0 AND (repo <> '' OR source IN (SELECT source FROM sourceHomes));`,
 ];
 
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */

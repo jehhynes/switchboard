@@ -27,7 +27,7 @@ import { busyWith, until } from './helpers.js';
 
 describe('handled assignment reports', () => {
   const url = 'https://github.com/acme/widgets/issues/7';
-  const lookup = (key: string | null = 'I:A', assigned = true) => ({ ticket: { sourceKey: '7', ref: '#7', repo: '', title: 'Fix', url, open: true }, assignmentKey: key, assigned });
+  const lookup = (key: string | null = 'I:A', assigned = true) => ({ ticket: { sourceKey: '7', ref: '#7', number: '7', repo: '', title: 'Fix', url, open: true }, assignmentKey: key, assigned });
   async function ready() {
     const h = setup();
     h.runtime.send({ type: 'adhoc', prompt: 'Prepare a fix', repoRoot: 'D:/repo', start: true });
@@ -40,8 +40,9 @@ describe('handled assignment reports', () => {
     const { runtime, activity, store, source } = await ready();
     expect(await runtime.handled('s1', url, null)).toEqual({ assignmentKey: 'I:A' });
     const ticket = store.findTicket('github', '7')!;
+    expect(ticket.number).toBe('7');
     await runtime.pollSource('github');
-    expect(store.ticket(ticket.id)).toMatchObject({ assigned: true, handledAssignmentKey: 'I:A' });
+    expect(store.ticket(ticket.id)).toMatchObject({ number: '7', assigned: true, handledAssignmentKey: 'I:A' });
     expect(store.workItemsForTicket(ticket.id)).toHaveLength(0);
     source.assignmentAt = async () => lookup('I:B');
     await runtime.pollSource('github');

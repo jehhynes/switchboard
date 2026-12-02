@@ -405,7 +405,7 @@ describe('registered sessions (PRD R81)', () => {
 describe('ticket reports (PRD R83)', () => {
   const NATIVE = '9273f594-1111-4222-8333-444455556666';
   const URL = 'https://github.com/o/r/issues/115';
-  const found = (open = true) => ({ ticket: { sourceKey: '115', ref: '#115', repo: '', title: 'Snapshot wrapper', url: URL, open } });
+  const found = (open = true) => ({ ticket: { sourceKey: '115', ref: '#115', number: '115', repo: '', title: 'Snapshot wrapper', url: URL, open } });
 
   async function registered() {
     const real = new ClaudeRunner({ claudePath: () => 'claude', exec: async () => ok('[]'), now: () => T0, home, claudeSettings: join(home, '.claude', 'settings.json'), hooks: () => true, nodePath: () => 'node' });
@@ -466,7 +466,7 @@ describe('ticket reports (PRD R83)', () => {
     expect(contract).not.toContain('report paste s1 ');
     expect(runtime.contract(NATIVE)).toBe(contract);
     expect(urls).toEqual([URL]);
-    expect(store.ticket(1)).toMatchObject({ source: 'github', sourceKey: '115', title: 'Snapshot wrapper', url: URL, assigned: false, adhocKey: '1' });
+    expect(store.ticket(1)).toMatchObject({ source: 'github', sourceKey: '115', number: '115', title: 'Snapshot wrapper', url: URL, assigned: false, adhocKey: '1' });
     expect(runtime.snapshot().workItems).toMatchObject([{ playbook: 'dev:develop', status: 'running', moved: true, ticket: { source: 'github', sourceKey: '115' } }]);
     expect(await runtime.ticket('s1', URL, 'dev:develop', NATIVE)).toEqual(result);
 

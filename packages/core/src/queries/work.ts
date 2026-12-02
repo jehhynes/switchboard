@@ -55,6 +55,7 @@ const TICKET: Columns<Ticket> = {
   sortAt: optionalNumber,
   snoozed: flag,
   ref: text,
+  number: text,
   scopeAt: optionalNumber,
   snoozedUntil: optionalNumber,
   adhocKey: optionalText,
@@ -298,7 +299,10 @@ export class WorkQueries {
     this.#homeRepos = db.prepare(
       "SELECT source, repo FROM sourceHomes UNION SELECT source, MIN(repo) FROM tickets WHERE repo != '' AND instr(sourceKey, '#') = 0 AND source NOT IN (SELECT source FROM sourceHomes) GROUP BY source",
     );
-    this.#fillHomeTickets = db.prepare("UPDATE tickets SET repo = ? WHERE source = ? AND repo = '' AND instr(sourceKey, '#') = 0");
+    // A ticket stored before migration 38 had no repository, so the ticket-number migration could not tell its source had numbers.
+    this.#fillHomeTickets = db.prepare(
+      "UPDATE tickets SET repo = ?, number = CASE WHEN number = '' AND instr(ref, '#') > 0 THEN substr(ref, instr(ref, '#') + 1) ELSE number END WHERE source = ? AND repo = '' AND instr(sourceKey, '#') = 0",
+    );
     this.#fillHome = db.prepare('INSERT OR IGNORE INTO sourceHomes (source, repo) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM tickets WHERE source = ?)');
     this.#openRepos = db.prepare('SELECT DISTINCT repo FROM tickets WHERE source = ? AND (assigned = 1 OR pool = 1 OR handledAssignmentKey IS NOT NULL) ORDER BY repo');
     this.#workItem = db.prepare('SELECT * FROM workItems WHERE id = ?');
@@ -413,7 +417,7 @@ export class WorkQueries {
   }
 
   insertTicket(ticket: NewTicket): Ticket {
-    const row = { adhocKey: null, hostWindow: null, repo: '', handledAssignmentKey: null, snoozeComment: null, blockers: [], ...ticket };
+    const row = { adhocKey: null, hostWindow: null, repo: '', number: '', handledAssignmentKey: null, snoozeComment: null, blockers: [], ...ticket };
 
     return { id: this.#insert('tickets', TICKET, row), ...row };
   }
@@ -495,7 +499,7 @@ export class WorkQueries {
 
   /**
    * Records `repo` as the source's home repository once it has tickets, and on its bare-key tickets that record none, as tickets stored before
-   * migration 38 do. A home already recorded is kept.
+   * migration 38 do, giving those their number from their `#<n>` ref. A home already recorded is kept.
    */
   fillHomeRepo(source: string, repo: string): void {
     this.#fillHomeTickets.run(repo, source);

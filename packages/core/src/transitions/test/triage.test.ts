@@ -26,6 +26,7 @@ const TICKET: Ticket = {
   source: 'acme',
   sourceKey: '12',
   ref: '#12',
+  number: '12',
   sourceId: null,
   title: 'Issue 12',
   url: 'https://example.com/acme/app/issues/12',

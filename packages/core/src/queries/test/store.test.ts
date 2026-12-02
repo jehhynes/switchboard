@@ -158,6 +158,45 @@ describe('Store', () => {
     store.close();
   });
 
+  it("gives each ticket of a source with repositories the number in its ref when upgrading, closed ones too, and no other ticket a number", () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('ADD COLUMN number'));
+    const path = join(dir, 'numbers.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO sourceHomes (source, repo) VALUES ('github', 'acme/widgets');
+      INSERT INTO tickets (id, source, sourceKey, ref, repo, title, url, assigned, pool, repoRoot) VALUES
+        (1, 'github', '18941', '#18941', 'acme/widgets', 'Closed', '', 0, 0, ''),
+        (2, 'github', 'acme/widgets-dashboard#63', 'acme/widgets-dashboard#63', 'acme/widgets-dashboard', 'Other repository', '', 1, 0, ''),
+        (3, 'github', '17', '#17', '', 'Stored before its repository', '', 0, 0, ''),
+        (4, 'personal', '4', '#4', 'work-login/switchboard', 'Home recorded on the ticket', '', 1, 0, ''),
+        (5, 'zoho', '5', '#5', '', 'No repositories', '', 1, 0, ''),
+        (6, 'adhoc', '6', '#6', '', 'Ad hoc', '', 1, 0, 'D:/repo'),
+        (7, 'github', '8', '', 'acme/widgets', 'Not polled since refs', '', 0, 0, '');`);
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect([1, 2, 3, 4, 5, 6, 7].map((id) => store.ticket(id)?.number)).toEqual(['18941', '63', '17', '4', '', '', '']);
+    store.close();
+  });
+
+  it('gives a closed ticket stored before repositories its number when its source records its home repository', () => {
+    const version = 37;
+    const path = join(dir, `numbers-v${version}.db`);
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO tickets (id, source, sourceKey, ref, title, url, assigned, repoRoot) VALUES (1, 'github', '17', '#17', 'Closed', '', 0, ''), (2, 'zoho', '5', '#5', 'No repositories', '', 1, '');`);
+    raw.close();
+    const store = Store.open(path);
+
+    expect([store.ticket(1)?.number, store.ticket(2)?.number]).toEqual(['', '']);
+    store.fillHomeRepo('github', 'acme/widgets');
+    expect([store.ticket(1)?.number, store.ticket(2)?.number]).toEqual(['17', '']);
+    store.close();
+  });
+
   it('marks the sessions the register event inserted as registered when upgrading, and no other (PRD R81)', () => {
     const version = MIGRATIONS.findIndex((migration) => migration.includes('ADD COLUMN registered'));
     const path = join(dir, 'registered.db');
@@ -289,7 +328,7 @@ describe('Store', () => {
     const path = join(dir, 'switchboard.db');
     const store = Store.open(path);
 
-    store.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: 5, repoRoot: '' });
+    store.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: 5, repoRoot: '' });
     store.close();
 
     const raw = new DatabaseSync(path);
@@ -298,7 +337,7 @@ describe('Store', () => {
     raw.close();
 
     const reopened = Store.open(path);
-    expect(reopened.findTicket('github', '1')).toEqual({ id: 1, source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: 5, repoRoot: '', adhocKey: null, hostWindow: null, handledAssignmentKey: null, snoozeComment: null, blockers: [] });
+    expect(reopened.findTicket('github', '1')).toEqual({ id: 1, source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: 5, repoRoot: '', adhocKey: null, hostWindow: null, handledAssignmentKey: null, snoozeComment: null, blockers: [] });
     reopened.close();
   });
 

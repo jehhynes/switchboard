@@ -48,12 +48,12 @@ function pool(change: Partial<PickRecords> = {}): PickRecords {
 
 describe('poll (PRD R7, R47, R88)', () => {
   it('inserts a new ticket with the poll time as its scope time, and names it arrived only when assigned', () => {
-    const { changes } = poll({ tickets: [] }, pollOf([listed('1', 'assigned'), listed('2', 'pool', { enteredAt: NOW - 50 })]), NOW);
+    const { changes } = poll({ tickets: [] }, pollOf([listed('1', 'assigned', { number: '1' }), listed('2', 'pool', { enteredAt: NOW - 50 })]), NOW);
 
     expect(changes.released).toEqual([]);
     expect(changes.tickets).toEqual([
       {
-        insert: { source: 'acme', sourceKey: '1', ref: '#1', repo: 'acme/app', sourceId: null, title: 'Issue 1', url: 'https://example.com/acme/app/issues/1', assigned: true, pool: false, sortAt: null, scopeAt: NOW, lastPolledAt: NOW, repoRoot: '', snoozed: false, snoozedUntil: null },
+        insert: { source: 'acme', sourceKey: '1', ref: '#1', number: '1', repo: 'acme/app', sourceId: null, title: 'Issue 1', url: 'https://example.com/acme/app/issues/1', assigned: true, pool: false, sortAt: null, scopeAt: NOW, lastPolledAt: NOW, repoRoot: '', snoozed: false, snoozedUntil: null },
         pool: null,
         assignment: 'arrived',
       },

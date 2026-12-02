@@ -6,6 +6,8 @@ export interface PolledTicket {
   sourceKey: string;
   /** The reference people use, such as `#123` or `T456`; the source sets it (`{{ticket.ref}}`). */
   ref: string;
+  /** The issue number, such as `123` (`{{ticket.number}}`); a source without one omits it. */
+  number?: string;
   /** The repository, `owner/name` in lowercase, for a source with repositories; empty otherwise. */
   repo: string;
   sourceId: string | null;
@@ -51,7 +53,7 @@ export type ContextResult = { context: string; links?: SourceLink[]; anchors?: A
 export type LinkCheck = { refused: string | null } | { error: string };
 
 /** The ticket at a URL a ticket report names (PRD R83), as the source reads it, or why the read failed. */
-export type TicketLookup = { ticket: { sourceKey: string; ref: string; repo: string; title: string; url: string; open: boolean } } | { error: string };
+export type TicketLookup = { ticket: { sourceKey: string; ref: string; number?: string; repo: string; title: string; url: string; open: boolean } } | { error: string };
 
 export type AssignmentLookup = { ticket: Extract<TicketLookup, { ticket: unknown }>['ticket']; assignmentKey: string | null; assigned: boolean } | { error: string };
 

@@ -112,7 +112,7 @@ describe('operator assignment identity', () => {
 
   it('fails a confirming read whose assignee is malformed, naming it', async () => {
     const gh = vi.fn<Gh>().mockResolvedValueOnce({ json: { data: { repositoryOwner: { projectV2: { field: { __typename: 'ProjectV2SingleSelectField' } } } } } }).mockResolvedValueOnce({ json: { data: { search: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } } }).mockResolvedValueOnce(response({ ...issue(), assignees: { nodes: [{ login: 7 }], pageInfo: { hasNextPage: false } } }));
-    const stored = { id: 1, source: 'github', sourceKey: '7', ref: '#7', repo: 'acme/widgets', sourceId: null, title: 'Issue 7', url: 'https://github.com/acme/widgets/issues/7', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '', adhocKey: null, blockers: [] };
+    const stored = { id: 1, source: 'github', sourceKey: '7', ref: '#7', number: '7', repo: 'acme/widgets', sourceId: null, title: 'Issue 7', url: 'https://github.com/acme/widgets/issues/7', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '', adhocKey: null, blockers: [] };
 
     expect(await new GithubSource(config, gh).poll([stored])).toEqual({ error: 'Could not confirm that #7 left the assigned state: GitHub returned an assignee of #7 without its login.' });
 

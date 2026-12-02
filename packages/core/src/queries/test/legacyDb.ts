@@ -12,10 +12,16 @@ export function legacyDb(path: string): DatabaseSync {
   return db;
 }
 
+/** Returns a database the current schema wrote to the schema before tickets stored their number. */
+export function withoutTicketNumbers(db: DatabaseSync): void {
+  db.exec(`ALTER TABLE tickets DROP COLUMN number;`);
+}
+
 /**
- * Returns a database the current schema wrote to the schema before approvals had a state: a held flag, set for a held or kept approval.
+ * Returns a database the current schema wrote to the schema before approvals had a state: a held flag, set for a held or kept approval, and no ticket numbers, which came later.
  */
 export function withoutApprovalStates(db: DatabaseSync): void {
+  withoutTicketNumbers(db);
   db.exec(`ALTER TABLE approvals ADD COLUMN held INTEGER NOT NULL DEFAULT 0;
     UPDATE approvals SET held = state IN ('held', 'kept');
     ALTER TABLE approvals DROP COLUMN state;`);
@@ -23,7 +29,7 @@ export function withoutApprovalStates(db: DatabaseSync): void {
 
 /**
  * Returns a database the current schema wrote to the schema before approvals were records: the work item's approval columns, filled from its
- * approval, and no approvals table. Columns added this way come last, which reads the same by name.
+ * approval, no approvals table, and no ticket numbers, which came later. Columns added this way come last, which reads the same by name.
  */
 export function withoutApprovalRecords(db: DatabaseSync): void {
   withoutApprovalStates(db);

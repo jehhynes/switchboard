@@ -114,7 +114,7 @@ export async function readAssignment(config: GithubConfig, gh: Gh, id: IssueId, 
       if (snapshot !== null && snapshot !== current) return { error: `Assignment changed while reading ${ref}; retry.` };
       snapshot = current;
       held ??= new Set(names.filter((login) => own.has(login)));
-      const ticket = { sourceKey: keyOf(config.repo, repo, number), ref, repo, title: issue.title, url: issue.url, open: issue.state === 'OPEN' || config.includeClosed };
+      const ticket = { sourceKey: keyOf(config.repo, repo, number), ref, number: String(number), repo, title: issue.title, url: issue.url, open: issue.state === 'OPEN' || config.includeClosed };
       if (held.size === 0) return { ticket, assignmentKey: null, assigned };
 
       const info: Record<string, unknown> = issue.timelineItems.pageInfo;

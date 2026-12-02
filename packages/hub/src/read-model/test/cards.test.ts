@@ -7,7 +7,7 @@ import { session as shown } from '../../test/views.js';
 import { PROVIDER_LABELS, PROVIDERS } from '../../test/helpers.js';
 
 function ticket(id: number, source: string, url: string, snoozed = false): Ticket {
-  return { id, source, sourceKey: String(id), ref: `#${id}`, repo: '', sourceId: null, title: `t${id}`, url, assigned: true, pool: false, snoozed, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '', adhocKey: null, blockers: [] };
+  return { id, source, sourceKey: String(id), ref: `#${id}`, number: String(id), repo: '', sourceId: null, title: `t${id}`, url, assigned: true, pool: false, snoozed, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '', adhocKey: null, blockers: [] };
 }
 
 function session(state: Session['state']): ShownSession {

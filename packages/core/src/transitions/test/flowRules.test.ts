@@ -323,7 +323,7 @@ describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
 
   it("starts a home-repository ticket in the pattern's root and fills {{ticket.repo}} and {{ticket.number}}", () => {
     const h = patterned();
-    const [triage] = h.poll({ ...issue('18941'), repo: 'acme/widgets' });
+    const [triage] = h.poll({ ...issue('18941'), number: '18941', repo: 'acme/widgets' });
     const [start] = h.triaged(triage, 'dev:repo');
 
     expect(h.store.ticket(1)?.repo).toBe('acme/widgets');
@@ -332,7 +332,7 @@ describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
 
   it('takes the home repository for a ticket stored before the repository was recorded', () => {
     const h = patterned();
-    const [triage] = h.poll(issue('18941'));
+    const [triage] = h.poll({ ...issue('18941'), number: '18941' });
     const [start] = h.triaged(triage, 'dev:repo');
 
     expect(h.store.ticket(1)?.repo).toBe('');
@@ -362,13 +362,29 @@ describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
 
   it("holds another repository's auto-start work for Start, saying why, and starts it in its own root on Start (PRD R44)", () => {
     const h = patterned();
-    const [triage] = h.poll({ ...issue('acme/widgets-dashboard#63'), ref: 'acme/widgets-dashboard#63', repo: 'acme/widgets-dashboard', url: 'https://github.com/acme/widgets-dashboard/issues/63' });
+    const [triage] = h.poll({ ...issue('acme/widgets-dashboard#63'), ref: 'acme/widgets-dashboard#63', number: '63', repo: 'acme/widgets-dashboard', url: 'https://github.com/acme/widgets-dashboard/issues/63' });
 
     expect(h.triaged(triage, 'dev:repo')).toEqual([]);
     expect(h.item(1)).toMatchObject({ status: 'unstarted', error: 'acme/widgets-dashboard is outside the home repository acme/widgets, so it waits for Start.' });
     expect(h.act({ type: 'start', workItemId: 1 })).toEqual([
       expect.objectContaining({ type: 'start-session', cwd: 'D:/git/widgets-dashboard', prompt: expect.stringContaining('acme/widgets-dashboard 63 acme/widgets-dashboard#63 acme/widgets-dashboard#63') }),
     ]);
+  });
+
+  it('fills {{ticket.number}} with the number the source gives, not a part of the ref', () => {
+    const h = patterned();
+    const [triage] = h.poll({ ...issue('18941'), ref: 'W-18941', number: '18941', repo: 'acme/widgets' });
+    const [start] = h.triaged(triage, 'dev:repo');
+
+    expect(start).toMatchObject({ prompt: expect.stringContaining('acme/widgets 18941 W-18941 18941') });
+  });
+
+  it('leaves {{ticket.number}} empty for a ticket whose source gives no number, whatever its ref', () => {
+    const h = patterned();
+    const [triage] = h.poll({ ...issue('18941'), repo: 'acme/widgets' });
+    const [start] = h.triaged(triage, 'dev:repo');
+
+    expect(start).toMatchObject({ prompt: expect.stringContaining('acme/widgets  #18941 18941') });
   });
 
   it('leaves {{ticket.repo}} and {{ticket.number}} empty for a ticket without a repository', () => {

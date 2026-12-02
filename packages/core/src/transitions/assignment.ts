@@ -152,6 +152,7 @@ export function poll({ tickets }: PollRecords, event: PollEvent, now: number): {
     const known = current.get(entry.sourceKey) ?? null;
     const fields = {
       ref: entry.ref,
+      number: entry.number ?? '',
       repo: entry.repo,
       sourceId: entry.sourceId,
       title: entry.title,

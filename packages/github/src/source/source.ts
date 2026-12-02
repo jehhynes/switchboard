@@ -337,7 +337,7 @@ export class GithubSource implements Source {
       return null;
     }
 
-    return { ticket: { sourceKey: keyOf(this.config.repo, issue.repo, found.number), ref, repo: issue.repo, title: found.title, url: found.url, open: found.state === 'OPEN' || this.config.includeClosed } };
+    return { ticket: { sourceKey: keyOf(this.config.repo, issue.repo, found.number), ref, number: String(found.number), repo: issue.repo, title: found.title, url: found.url, open: found.state === 'OPEN' || this.config.includeClosed } };
   }
 
   private async checkPullRequest(ticket: Ticket, id: IssueId, { repo, number }: IssueId): Promise<LinkCheck> {
@@ -448,7 +448,8 @@ export class GithubSource implements Source {
         continue;
       }
 
-      const read = await readAssigned(this.config, this.gh, this.idOf(ticket));
+      const id = this.idOf(ticket);
+      const read = await readAssigned(this.config, this.gh, id);
 
       if ('error' in read) {
         return { error: `Could not confirm that ${ticket.ref} left the assigned state: ${read.error}` };
@@ -457,7 +458,7 @@ export class GithubSource implements Source {
       if (read.assigned) {
         // The search's blockers are current; an issue missing from the search keeps the stored ones, or none while the check is off (PRD R90).
         const blockers = this.config.waitForBlockers ? tickets[index]?.blockers : [];
-        const entry: PolledTicket = { sourceKey: ticket.sourceKey, ref: ticket.ref, repo: ticket.repo, sourceId: null, title: ticket.title, url: ticket.url, assigned: true, pool: false, sortAt: ticket.sortAt, enteredAt: null, ...(blockers === undefined ? {} : { blockers }) };
+        const entry: PolledTicket = { sourceKey: ticket.sourceKey, ref: ticket.ref, number: String(id.number), repo: ticket.repo, sourceId: null, title: ticket.title, url: ticket.url, assigned: true, pool: false, sortAt: ticket.sortAt, enteredAt: null, ...(blockers === undefined ? {} : { blockers }) };
         tickets.splice(index === -1 ? tickets.length : index, index === -1 ? 0 : 1, entry);
       }
     }
@@ -528,6 +529,7 @@ export class GithubSource implements Source {
         tickets.push({
           sourceKey: keyOf(home, repo, issue.number),
           ref: refOf(home, repo, issue.number),
+          number: String(issue.number),
           repo,
           sourceId: null,
           title: issue.title,

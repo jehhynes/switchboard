@@ -111,7 +111,7 @@ export interface ObservedFork {
 
 export type FlowEvent =
   | AssignmentEvent
-  | { type: 'handled'; sessionId: string; source: string; sourceKey: string; ref: string; repo: string; title: string; url: string; key: string; release: boolean; assigned: boolean }
+  | { type: 'handled'; sessionId: string; source: string; sourceKey: string; ref: string; number?: string; repo: string; title: string; url: string; key: string; release: boolean; assigned: boolean }
   | { type: 'poll-failed'; source: string; error: string }
   | TriageEvent
   /** `launchId`: the launch of a Code Mode session's process (PRD R93). */
@@ -172,7 +172,7 @@ export type FlowEvent =
    * A ticket report: the session's ad-hoc work item continues as the work item of the source's ticket the hub read, with `playbook` when
    * the report names one (PRD R83).
    */
-  | { type: 'ticket'; sessionId: string; source: string; sourceKey: string; ref: string; repo: string; title: string; url: string; playbook: string | null }
+  | { type: 'ticket'; sessionId: string; source: string; sourceKey: string; ref: string; number?: string; repo: string; title: string; url: string; playbook: string | null }
   /** Run now: a queued work item for the named schedule (PRD R82). */
   | { type: 'run-schedule'; name: string }
   /** `retry` retries a failed work item from the step that failed (PRD R34). */
@@ -904,7 +904,7 @@ class Flow {
       this.store.deleteBareTicket(existing.id);
     }
 
-    this.store.work.updateTicket(ticket.id, { source: event.source, sourceKey: event.sourceKey, ref: event.ref, repo: event.repo, sourceId: null, title: event.title, url: event.url, assigned: false, pool: false, adhocKey: ticket.sourceKey });
+    this.store.work.updateTicket(ticket.id, { source: event.source, sourceKey: event.sourceKey, ref: event.ref, number: event.number ?? '', repo: event.repo, sourceId: null, title: event.title, url: event.url, assigned: false, pool: false, adhocKey: ticket.sourceKey });
     this.store.noteEvent({ adhocKey: ticket.sourceKey });
 
     if (playbook !== null) {
@@ -1104,7 +1104,7 @@ class Flow {
     if (ticket !== null && (ticket.handledAssignmentKey != null || this.store.handled.ended(ticket.id, event.key))) throw new Refusal('This assignment was already released or another assignment is registered.');
     const items = ticket === null ? [] : this.store.work.workItemsForTicket(ticket.id).filter((item) => item.status !== 'done');
     if (items.some((item) => this.store.sessions.sessionsFor(item.id).length > 0)) throw new Refusal('This ticket already has started work; resolve it before registering the assignment.');
-    ticket ??= this.store.work.insertTicket({ source: event.source, sourceKey: event.sourceKey, ref: event.ref, repo: event.repo, title: event.title, url: event.url, sourceId: null, assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+    ticket ??= this.store.work.insertTicket({ source: event.source, sourceKey: event.sourceKey, ref: event.ref, number: event.number ?? '', repo: event.repo, title: event.title, url: event.url, sourceId: null, assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
     for (const item of items) this.store.deleteWorkItem(item.id);
     this.store.work.updateTicket(ticket.id, { handledAssignmentKey: event.key });
     this.store.handled.register({ ticketId: ticket.id, key: event.key, at: this.now, sessionId: session.id, workItemId: origin.id, playbook: origin.playbook });
@@ -2291,7 +2291,7 @@ class Flow {
       'ticket.sourceKey': ticket.sourceKey,
       'ticket.ref': ticket.ref,
       'ticket.repo': repo,
-      'ticket.number': repo === '' ? '' : ticket.ref.slice(ticket.ref.lastIndexOf('#') + 1),
+      'ticket.number': ticket.number,
       'ticket.title': ticket.title,
       'ticket.url': ticket.url,
       'ticket.context': triage?.context ?? '',
