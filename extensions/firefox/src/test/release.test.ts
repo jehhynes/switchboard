@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { release, signAndRelease } from '../src/release.mjs';
-import type { Release, SignSteps, Signed } from '../src/release.mjs';
+import { release, signAndRelease } from '../release.mjs';
+import type { Release, SignSteps, Signed } from '../release.mjs';
 
 const COMMIT = '0123456789abcdef0123456789abcdef01234567';
 const VERSION = '0.0.1.441400';
