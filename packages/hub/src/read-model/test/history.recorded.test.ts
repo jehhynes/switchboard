@@ -1,4 +1,4 @@
-import type { FlowEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
+import type { FlowEvent, HistoryEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The recorded times and their words are in the zone the fixture was recorded in, whatever the machine's. The zone is set before the modules
@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 const zone = process.env['TZ'];
 process.env['TZ'] = 'America/New_York';
 
-const { DEFAULT_SETTINGS, Store, handle, parsePlaybook, reportTools } = await import('@switchboard/core');
+const { DEFAULT_SETTINGS, PERMISSION_PROMPT, START_PROMPT, Store, handle, parsePlaybook, reportTools } = await import('@switchboard/core');
 const { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch } = await import('@switchboard/claude');
 const { BUILT_IN_PROVIDERS } = await import('../../runtime.js');
 const { historyView } = await import('../history.js');
@@ -36,6 +36,7 @@ function playbooks(): Map<string, Playbook> {
     'dev:fix': { description: 'Fix a bug', autoStart: false, template: 'Fix {{ticket.title}}.' },
     'dev:handoff': { description: 'Hand off', reports: ['playbook'], template: 'Hand off {{ticket.title}}.' },
     'dev:close': { description: 'Close an issue', reports: ['done', 'approval'], template: 'Close {{ticket.title}}.' },
+    'ops:cleanup': { description: 'Remove finished worktrees', autoStart: true, workdir: 'repoRoot', reports: ['done'], template: '/cleanup-worktrees' },
   };
 
   return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry, BUILT_IN_PROVIDERS) as { playbook: Playbook }).playbook]));
@@ -51,21 +52,30 @@ class Run {
   #sessions = 0;
 
   /** `questionReport`: the provider asks with the question report (PRD R70). */
-  constructor(private readonly questionReport = false) {}
+  constructor(
+    private readonly questionReport = false,
+    public settings: Settings = SETTINGS,
+  ) {}
 
   send(event: FlowEvent): void {
     this.store.transaction(() =>
-      handle(this.store, event, { now: this.now, settings: SETTINGS, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, newUuid: () => 'uuid', prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), providerSettings: () => CLAUDE_SETTINGS, instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
+      handle(this.store, event, { now: this.now, settings: this.settings, playbooks: playbooks(), report: 'report', reports: reportTools(), newSessionId: () => `s${++this.#sessions}`, newUuid: () => 'uuid', prepare: () => claudeLaunch(SETTINGS, () => 'uuid'), providerSettings: () => CLAUDE_SETTINGS, instructions: () => ({ ...CLAUDE_INSTRUCTIONS, questionReport: this.questionReport }) }),
     );
     this.now += MINUTE;
   }
 
-  views(): unknown[] {
+  /** `withoutFacts`: as a hub before typed facts logged the same events. */
+  views({ withoutFacts = false }: { withoutFacts?: boolean } = {}): unknown[] {
     const views: unknown[] = [];
 
     for (let id = 1; this.store.ticketHistory(id) !== null; id++) {
+      const history = JSON.parse(JSON.stringify(this.store.ticketHistory(id))) as TicketHistory;
+      // Hubs before facts kept a poll's handled-assignment releases in its detail.
+      const old = (event: HistoryEvent): HistoryEvent => ({ ...event, fact: null, detail: event.fact?.type === 'handled-released' ? { ...event.detail, assignmentChanges: event.fact.released } : event.detail });
+      const logged = withoutFacts ? { ...history, events: history.events.map(old) } : history;
+
       // The log began when the store was created, at the real time.
-      views.push({ ...historyView(JSON.parse(JSON.stringify(this.store.ticketHistory(id))) as TicketHistory, this.now, HISTORY_PROVIDERS), recordedSince: null });
+      views.push({ ...historyView(logged, this.now, HISTORY_PROVIDERS), recordedSince: null });
     }
 
     return views;
@@ -247,6 +257,120 @@ function handledRun(): Run {
   return run;
 }
 
+/** Marks the session as a Code Mode session held in the terminal holder, as `sessions.codeMode` does at its start, and starts it (PRD R93). */
+function startHeld(run: Run, sessionId: string, shortId: string): void {
+  run.store.sessions.updateSession(sessionId, { codeMode: true });
+  run.send({ type: 'session-started', sessionId, nativeSessionId: `${sessionId}-native`, shortId, launchId: 'launch-1' });
+}
+
+const USAGE = { kind: 'usage' as const, window: 'five_hour', resetsAt: T0 + 3 * 60 * MINUTE, exact: true, cli: true, message: 'You have hit your limit' };
+
+/**
+ * Operator commands and a held session's observations: Start with a playbook, guidance or an edited prompt, prompts and limits, a release
+ * and a resume, a fork, stops that fail and succeed, Retry and Delete (PRD R34, R41, R77, R78, R93, R95, R111, R120).
+ */
+function sessionRun(): Run {
+  const run = new Run();
+
+  run.send({ type: 'poll', source: 'github', tickets: [ticket('1'), ticket('2'), ticket('3'), ticket('4')] });
+
+  for (const triageId of [1, 2, 3, 4]) {
+    run.send({ type: 'triage-succeeded', triageId, context: 'ctx', playbook: 'dev:fix', immediacy: null, severity: null, model: null });
+  }
+
+  run.send({ type: 'start', workItemId: 1, playbook: 'dev:question', guidance: '  Look at the badge first.  ' });
+  startHeld(run, 's1', 'abc12345');
+  run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: PERMISSION_PROMPT });
+  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'marker', sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: USAGE });
+  run.now = USAGE.resetsAt + 5 * MINUTE;
+  run.send({ type: 'limit-attempt', sessionId: 's1', error: null });
+  run.send({ type: 'limit-attempt', sessionId: 's1', error: 'The terminal is gone.' });
+  run.send({ type: 'limit-skipped', sessionId: 's1', reason: 'input' });
+  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'marker', sessionId: 's1', state: 'failed', detail: 'rate_limit' });
+  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
+  run.send({ type: 'limit-found', sessionId: 's1', limit: USAGE });
+  run.send({ type: 'roster', checked: ['s1'], sessions: [{ sessionId: 's1', state: 'idle', detail: null, interactive: false }], forks: [{ sessionId: 's1', nativeSessionId: 'fork-native', shortId: 'fff00000', state: 'idle', detail: null }] });
+  run.send({ type: 'held-idle', sessionId: 's1' });
+  run.send({ type: 'stop-failed', sessionId: 's1', reason: 'release', message: 'The terminal holder did not answer.', shortId: 'fff00000' });
+  run.send({ type: 'held-idle', sessionId: 's1' });
+  run.send({ type: 'stop-succeeded', sessionId: 's1', reason: 'release', shortId: 'fff00000' });
+  run.send({ type: 'held-resuming', sessionId: 's1', launchId: 'launch-2' });
+  run.send({ type: 'held-resumed', sessionId: 's1', launchId: 'launch-2' });
+
+  run.send({ type: 'start', workItemId: 2 });
+  run.send({ type: 'session-start-failed', sessionId: 's2', message: 'Claude Code did not start.' });
+  run.send({ type: 'retry', workItemId: 2 });
+  run.send({ type: 'retry', workItemId: 2 });
+  run.send({ type: 'session-started', sessionId: 's3', nativeSessionId: 'native-3', shortId: 'ccc33333' });
+  run.send({ type: 'marker', sessionId: 's3', state: 'waiting', detail: START_PROMPT });
+  run.send({ type: 'stop', workItemId: 2 });
+  run.send({ type: 'stop-failed', sessionId: 's3', reason: 'operator', message: 'Access is denied.' });
+  run.send({ type: 'stop', workItemId: 2 });
+  run.send({ type: 'stop-succeeded', sessionId: 's3', reason: 'operator' });
+  run.send({ type: 'reopen', workItemId: 2 });
+
+  run.send({ type: 'start', workItemId: 3 });
+  run.send({ type: 'delete', workItemId: 3 });
+  run.send({ type: 'delete', workItemId: 3 });
+  run.send({ type: 'mark-done', workItemId: 4 });
+  run.send({ type: 'start', workItemId: 4 });
+
+  return run;
+}
+
+/** Ad-hoc work moved to a ticket and a move refused, a registered session, a found worktree, and a poll's ticket changes (PRD R6, R81, R83, R90). */
+function adhocRun(): Run {
+  const run = new Run();
+
+  run.send({ type: 'adhoc', prompt: 'Fix the badge\nIt counts twice.', repoRoot: 'D:/git/app', start: true });
+  run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
+  run.send({ type: 'ticket', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Inbox badge', url: ISSUE.url, playbook: 'dev:fix' });
+  run.send({ type: 'ticket', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Inbox badge', url: ISSUE.url, playbook: 'dev:fix' });
+  run.send({ type: 'ticket', sessionId: 's1', source: 'github', sourceKey: '78', ref: '#78', repo: '', title: 'Other', url: ticket('78').url, playbook: null });
+  run.send({ type: 'worktree-found', source: 'github', sourceKey: '77', path: 'D:/git/app.worktrees/badge', branch: 'badge' });
+  run.send({ type: 'poll', source: 'github', tickets: [{ ...ISSUE, title: 'Inbox badge counts twice', blockers: [{ ref: '#5', url: ticket('5').url, title: 'Counter' }] }] });
+  run.send({ type: 'poll', source: 'github', tickets: [{ ...ISSUE, title: 'Inbox badge counts twice' }] });
+  run.send({ type: 'snooze', ticketId: 1, until: run.now + 2 * MINUTE });
+  run.send({ type: 'poll', source: 'github', tickets: [{ ...ISSUE, title: 'Inbox badge counts twice' }] });
+  run.send({ type: 'poll', source: 'github', tickets: [{ ...ISSUE, title: 'Inbox badge counts twice' }] });
+  run.send({ type: 'poll', source: 'github', tickets: [] });
+  run.send({ type: 'register', nativeSessionId: 'native-r', shortId: 'rrr00000', cwd: 'D:/git/app', title: 'Prepare fix' });
+  run.send({ type: 'handled', sessionId: 's2', source: 'github', sourceKey: '79', ref: '#79', repo: '', title: 'Other', url: ticket('79').url, key: 'I:A', release: false, assigned: false });
+  run.send({ type: 'handled', sessionId: 's2', source: 'github', sourceKey: '79', ref: '#79', repo: '', title: 'Other', url: ticket('79').url, key: 'I:A', release: true, assigned: false });
+  run.send({ type: 'adhoc', prompt: 'Tidy the docs', repoRoot: 'D:/git/app' });
+  run.send({ type: 'start', workItemId: 3, prompt: '  Tidy the docs and the README.  ' });
+
+  return run;
+}
+
+// Local times, because schedules run at their time where the operator is.
+const WEEKLY = { playbook: 'ops:cleanup', repoRoot: 'D:/git/app', every: 'week' as const, day: 'fri' as const, at: 12 * 60 };
+
+/** A schedule's runs: due, skipped while one is open, run now, changed and removed (PRD R82). */
+function scheduleRun(): Run {
+  const run = new Run(false, { ...SETTINGS, schedules: { cleanup: WEEKLY } });
+
+  run.now = new Date(2026, 9, 15, 10).getTime();
+  run.send({ type: 'tick' });
+  run.now = new Date(2026, 9, 16, 12).getTime();
+  run.send({ type: 'tick' });
+  run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
+  run.now = new Date(2026, 9, 23, 12).getTime();
+  run.send({ type: 'tick' });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'done' } });
+  run.send({ type: 'run-schedule', name: 'cleanup' });
+  run.send({ type: 'run-schedule', name: 'missing' });
+  run.settings = { ...SETTINGS, schedules: { cleanup: { ...WEEKLY, at: 13 * 60 } } };
+  run.send({ type: 'tick' });
+  run.settings = SETTINGS;
+  run.send({ type: 'tick' });
+
+  return run;
+}
+
 describe('History of recorded runs', () => {
   beforeEach(() => {
     // History words times against the clock.
@@ -261,6 +385,21 @@ describe('History of recorded runs', () => {
     const views = { work: workRun().views(), approval: approvalRun().views(), handoff: handoffRun().views(), triage: triageRun().views(), pool: poolRun().views(), handled: handledRun().views(), doneCheck: doneCheckRun().views() };
 
     await expect(`${JSON.stringify(views, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-runs.json');
+  });
+
+  it('reads the same for operator commands, session observations, limits, ad-hoc moves, worktrees, polls and schedules', async () => {
+    const views = { session: sessionRun().views(), adhoc: adhocRun().views(), schedule: scheduleRun().views() };
+
+    await expect(`${JSON.stringify(views, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-commands.json');
+  });
+
+  it('reads the same for those runs logged before facts', async () => {
+    const old = { withoutFacts: true };
+    const runs = { work: workRun().views(old), approval: approvalRun().views(old), handoff: handoffRun().views(old), triage: triageRun().views(old), pool: poolRun().views(old), handled: handledRun().views(old), doneCheck: doneCheckRun().views(old) };
+    const commands = { session: sessionRun().views(old), adhoc: adhocRun().views(old), schedule: scheduleRun().views(old) };
+
+    await expect(`${JSON.stringify(runs, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-runs.json');
+    await expect(`${JSON.stringify(commands, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-commands.json');
   });
 
   it('words those runs from the facts their transitions recorded, and a refusal or a late result from its event', () => {
