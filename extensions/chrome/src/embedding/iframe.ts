@@ -79,8 +79,8 @@ export async function iframeAccess(fetchUrl: (url: string) => Promise<Response>,
 }
 
 /**
- * Whether the hub enables this origin, within one HUB_CHECK_MS deadline across every address it asks. At the deadline it rejects and aborts
- * the fetch in flight.
+ * Whether the hub enables this origin, within the IFRAME route's deadline across every address it asks, including response bodies.
+ * At the deadline it rejects and aborts outstanding fetches.
  */
 export async function iframeEnabled(fetchUrl: (url: string, signal: AbortSignal) => Promise<Response>, origin: string, remote: string | null): Promise<boolean> {
   return (await withinDeadline(IFRAME, (signal) => iframeAccess((url) => fetchUrl(url, signal), origin, remote))) === 'enabled';
@@ -115,8 +115,6 @@ export interface IframeRulesDeps {
   update(removeRuleIds: number[], addRules: IframeRule[]): Promise<void>;
 }
 export const IFRAME_LEASE_MS = 90_000;
-/** The deadline for a hub check of the setting and sign-in. */
-export const HUB_CHECK_MS = IFRAME.timeoutMs;
 
 export function iframeRule(tabId: number, host: string, id: number): IframeRule {
   const hostname = new URL(`http://${host}`).hostname;
@@ -204,18 +202,6 @@ export class IframeRules {
     this.#queue = next.catch(() => undefined);
     return next;
   }
-  /** Rejects when the hub does not answer within HUB_CHECK_MS. */
-  async #enabled(origin: string): Promise<boolean> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      return await Promise.race([
-        this.deps.enabled(origin),
-        new Promise<never>((_, fail) => { timer = setTimeout(() => fail(new Error('The hub did not answer.')), HUB_CHECK_MS); }),
-      ]);
-    } finally {
-      clearTimeout(timer);
-    }
-  }
   external(message: unknown, sender: IframeSender): Promise<{ ok?: true; error?: string }> {
     const type = (message as { type?: unknown } | null)?.type;
     const id = sender.tab?.id;
@@ -237,7 +223,7 @@ export class IframeRules {
         await this.#run(async () => { if (!this.#enabling.has(id!)) await this.#remove(id!); });
         return { ok: true as const };
       }
-      const enabled = await this.#enabled(origin).catch(() => undefined);
+      const enabled = await this.deps.enabled(origin).catch(() => undefined);
       return this.#run(async () => {
         if (type === 'iframe-enable' && this.#enabling.get(id!) !== enable) return { error: 'A later request replaced this one.' };
         const stale = replaced();
@@ -325,7 +311,7 @@ export class IframeRules {
       await this.deps.save(leases);
       return Object.entries(leases).map(([key, lease]) => ({ id: Number(key), origin: lease.origin, installed: this.#installed.get(Number(key)) }));
     });
-    const refused = (await Promise.all(checked.map(async (one) => (await this.#enabled(one.origin).catch(() => false)) ? [] : [one]))).flat();
+    const refused = (await Promise.all(checked.map(async (one) => (await this.deps.enabled(one.origin).catch(() => false)) ? [] : [one]))).flat();
     if (refused.length === 0) return;
     await this.#run(async () => {
       for (const { id, installed } of refused) if (this.#installed.get(id) === installed) await this.#remove(id);

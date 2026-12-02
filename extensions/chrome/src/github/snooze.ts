@@ -7,17 +7,17 @@ import type { HubRoutes } from '../hub.js';
 /** The hub's answer to a snooze or unsnooze: done, or the reason it was not. */
 export type SnoozeAnswer = { done: true } | { error: string };
 
-type FetchUrl = (url: string, init: RequestInit) => Promise<Response>;
+type FetchWithInit = (url: string, init: RequestInit) => Promise<Response>;
 
 const NOT_RUNNING = { error: 'Switchboard is not running.' };
 
 /** Posts a snooze to the hub (PRD R66). */
-export function postSnooze(fetchUrl: FetchUrl, url: string, until: number | null, routes: HubRoutes = LOCAL_ROUTES): Promise<SnoozeAnswer> {
+export function postSnooze(fetchUrl: FetchWithInit, url: string, until: number | null, routes: HubRoutes = LOCAL_ROUTES): Promise<SnoozeAnswer> {
   return postHub(fetchUrl, SNOOZE, routes.snooze, { url, until });
 }
 
 /** Posts an unsnooze to the hub, which ends the ticket's snooze (PRD R66). */
-export function postUnsnooze(fetchUrl: FetchUrl, url: string, routes: HubRoutes = LOCAL_ROUTES): Promise<SnoozeAnswer> {
+export function postUnsnooze(fetchUrl: FetchWithInit, url: string, routes: HubRoutes = LOCAL_ROUTES): Promise<SnoozeAnswer> {
   return postHub(fetchUrl, UNSNOOZE, routes.unsnooze, { url });
 }
 
@@ -26,7 +26,7 @@ export function postUnsnooze(fetchUrl: FetchUrl, url: string, routes: HubRoutes 
  * worker's host permission skips the preflight and its Origin is the extension's. A hub that does not answer by the route's
  * deadline reads as a failed request.
  */
-async function postHub(fetchUrl: FetchUrl, route: ExtensionRoute<unknown, { done: true }>, endpoint: string, body: unknown): Promise<SnoozeAnswer> {
+async function postHub(fetchUrl: FetchWithInit, route: ExtensionRoute<unknown, { done: true }>, endpoint: string, body: unknown): Promise<SnoozeAnswer> {
   try {
     return await withinDeadline(route, async (signal) => {
       let response: Response;

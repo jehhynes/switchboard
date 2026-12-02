@@ -48,7 +48,7 @@ export async function withinDeadline<T>(route: ExtensionRoute<unknown, unknown>,
 }
 
 /** Fetches a URL with the signal that ends the call at its deadline. */
-export type FetchUrl = (url: string, signal: AbortSignal) => Promise<Response>;
+export type FetchWithSignal = (url: string, signal: AbortSignal) => Promise<Response>;
 
 /** Where the extension reads and posts to the hub. */
 export interface HubRoutes {
@@ -74,7 +74,7 @@ export const LOCAL_ROUTES: HubRoutes = {
  * The web page's origin on this computer, such as `http://127.0.0.1:47616`, the first origin the hub's `GET /iframe` vouches for; null when the
  * hub does not answer or names none. The extension cannot read `hub.json`, and the page's port is a setting.
  */
-export async function readLocalPage(fetchUrl: FetchUrl): Promise<string | null> {
+export async function readLocalPage(fetchUrl: FetchWithSignal): Promise<string | null> {
   try {
     const first = await withinDeadline(IFRAME, async (signal) => {
       const response = await fetchUrl(loopbackUrl(IFRAME), signal);
@@ -113,7 +113,7 @@ export async function readRoutes(fetchUrl: (url: string) => Promise<Response>, u
 }
 
 /** The URLs of snoozed tickets, or null when the hub does not answer by the route's deadline or answers with something else (PRD R56). */
-export async function readSnoozed(fetchUrl: FetchUrl, routes: HubRoutes = LOCAL_ROUTES): Promise<string[] | null> {
+export async function readSnoozed(fetchUrl: FetchWithSignal, routes: HubRoutes = LOCAL_ROUTES): Promise<string[] | null> {
   try {
     return await withinDeadline(SNOOZED, async (signal) => {
       const response = await fetchUrl(routes.snoozed, signal);
