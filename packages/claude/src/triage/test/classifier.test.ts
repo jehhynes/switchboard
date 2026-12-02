@@ -4,9 +4,9 @@ import { delimiter, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { classifierArgs, classifierPrompt, classify, parseClassifierOutput } from '../classifier.js';
 import type { ClassifyInput } from '../classifier.js';
-import type { Exec, ExecResult } from '../exec.js';
+import type { Exec, ExecResult } from '../../exec.js';
 
-const OUTPUT = readFileSync(join(import.meta.dirname, 'fixtures', 'classifier-output.json'), 'utf8');
+const OUTPUT = readFileSync(join(import.meta.dirname, '..', '..', 'test', 'fixtures', 'classifier-output.json'), 'utf8');
 const CHOICES = [
   { name: 'dev:develop', description: 'Build a change', focus: null },
   { name: 'dev:question', description: 'Answer a question', focus: null },

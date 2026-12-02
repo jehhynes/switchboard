@@ -1,9 +1,9 @@
 import { classifierPrompt, classifierSchema, validateClassification } from '@switchboard/core';
 import type { ClassifyInput as SharedClassifyInput, ClassifyResult } from '@switchboard/core';
 import type { TriageChoice } from '@switchboard/core';
-import type { Exec } from './exec.js';
-import { claudeEnvironment, failureOf } from './exec.js';
-import { claudeRouting } from './hooks/routing.js';
+import type { Exec } from '../exec.js';
+import { claudeEnvironment, failureOf } from '../exec.js';
+import { claudeRouting } from '../routing.js';
 
 export interface ClassifyInput extends SharedClassifyInput {
   claudePath: string;

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { cliEnvironment } from '@switchboard/core';
-import { codexNotFound } from './processes.js';
+import { codexNotFound } from '../sessions/processes.js';
 
 /** One step of the trust exchange: send the next request, finish with an error or null, or ignore the message. */
 export type TrustStep = { send: unknown } | { done: string | null } | null;

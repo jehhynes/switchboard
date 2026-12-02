@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { UsageWindow } from '@switchboard/conversation';
 import type { Exec } from '../exec.js';
 import { claudeEnvironment, failureOf } from '../exec.js';
-import { claudeRouting } from '../hooks/routing.js';
+import { claudeRouting } from '../routing.js';
 
 /** How long a plan usage read may take; one took 1.2 s (mechanics M172). */
 export const USAGE_TIMEOUT_MS = 30_000;

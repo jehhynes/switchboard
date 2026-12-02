@@ -2,9 +2,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { MarkerReading, ObservedSession, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult, StopReason } from '@switchboard/core';
 import { executableDirOnPath, hubRunning, stoppedHomes } from '@switchboard/core';
-import { CODEX_HOOK_SOURCE, codexHookCommands, planCodexHooks } from './hooks.js';
+import { CODEX_HOOK_SOURCE, codexHookCommands, planCodexHooks } from '../hooks/hooks.js';
 import { readText } from './records.js';
-import { trustHooks } from './trust.js';
+import { trustHooks } from '../hooks/trust.js';
 
 /** Why this runner refuses to start or stop a session: every Codex session runs on the app-server daemon (PRD R107). */
 export const EXEC_RETIRED = 'Switchboard runs every Codex session on the Codex app-server; it no longer runs codex exec.';

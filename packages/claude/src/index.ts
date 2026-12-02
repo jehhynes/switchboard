@@ -1,5 +1,5 @@
-export * from './classifier.js';
-export * from './hooks/routing.js';
+export * from './triage/classifier.js';
+export * from './routing.js';
 export * from './exec.js';
 export * from './hooks/hooks.js';
 export * from './sessions/runner.js';
