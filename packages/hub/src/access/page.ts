@@ -407,8 +407,6 @@ export interface PageRow {
   stripe: ListRow['stripe'];
   /** A Ready for review row on the agent's turn, which the list dims. */
   dim: boolean;
-  /** Always null; retained for pages opened before R102 was withdrawn. */
-  host: string | null;
   /** The hub's row controls the page offers for the row, in menu order (architecture.md § Web page). */
   actions: PageAction[];
   /** The label of the row's main control, shown as its button, when the page offers it; else null. */
@@ -675,7 +673,6 @@ export function pageRow(row: ListRow, workItemId: number | null, ticketId: numbe
     details: row.details,
     stripe: row.stripe,
     dim: row.dim,
-    host: null,
     actions,
     main: actions.some((one) => one.label === row.main && one.confirm === null) ? row.main : null,
     pastes: row.pastes.map((paste) => paste.label),

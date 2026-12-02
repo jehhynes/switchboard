@@ -7,7 +7,7 @@ import { hubAnswer } from './pageFixtures.js';
 
 const css = PAGE_ASSETS['page.css']!.body;
 
-const row = (id: number, patch: Partial<PageRow> = {}): PageRow => ({ workItemId: id, ticketId: id, title: `Item ${id}`, priority: null, time: null, ticket: `gh ${id}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, host: null, actions: [], main: null, pastes: [], search: '', opens: [], band: null, history: null, ...patch });
+const row = (id: number, patch: Partial<PageRow> = {}): PageRow => ({ workItemId: id, ticketId: id, title: `Item ${id}`, priority: null, time: null, ticket: `gh ${id}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, pastes: [], search: '', opens: [], band: null, history: null, ...patch });
 const group = (key: string, rows: PageRow[]): PageGroup => ({ key, title: key, glyph: '', empty: null, rows });
 class Source {
   static last: Source;
@@ -549,7 +549,7 @@ it('keeps the latest work item choice selected while a late scope of an earlier 
 });
 
 it('cycles F8 in list order through operator-turn rows, opens a closed group and clears a hiding search', async () => {
-  start([group('review', [row(1, { dim: true }), row(2, { stripe: 'turn' }), row(6, { host: 'idle' })]), group('blocked', [row(3, { stripe: 'warning' })]), group('progress', [row(4, { stripe: 'turn' })]), group('unstarted', [row(5, { workItemId: null })])]);
+  start([group('review', [row(1, { dim: true }), row(2, { stripe: 'turn' }), row(6)]), group('blocked', [row(3, { stripe: 'warning' })]), group('progress', [row(4, { stripe: 'turn' })]), group('unstarted', [row(5, { workItemId: null })])]);
   el('.group-head[data-group="review"]').click();
   el('[data-action="list-search"]').click();
   const search = el('.search-box') as HTMLInputElement;

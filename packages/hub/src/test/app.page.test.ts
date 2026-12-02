@@ -61,7 +61,7 @@ describe('createHubApp', () => {
     // The page's search further back finds the rows the snapshot left out, as the page's rows.
     const page = app.page!.opened(false, false, 'sign-in-a');
 
-    expect(await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing KEY', since: 0 })).toMatchObject({ status: 200, body: { more: false, rows: [{ workItemId: 1, title: 'Rotate the signing key', host: null, search: expect.stringContaining('Rotate the signing key') }] } });
+    expect(await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing KEY', since: 0 })).toMatchObject({ status: 200, body: { more: false, rows: [{ workItemId: 1, title: 'Rotate the signing key', search: expect.stringContaining('Rotate the signing key') }] } });
     expect((await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing' })).status).toBe(400);
     expect((await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing', since: Number.NaN })).status).toBe(400);
     expect(await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'x'.repeat(10_001), since: 0 })).toEqual({ status: 400, body: { error: 'Expected {window, text, since}, the search text and the epoch milliseconds to search from.', code: 'invalid-input' } });

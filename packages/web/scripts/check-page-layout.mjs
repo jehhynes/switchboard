@@ -168,7 +168,7 @@ localStorage.removeItem('switchboard.tabs');
 if (view === 'attachments') localStorage.setItem('switchboard.attachments', JSON.stringify({ 1: [{ name: 'dialer-registration-log.txt', path: 'D:/w/.uploads/a.txt', image: false }, { name: 'screenshot.png', path: 'D:/w/.uploads/b.png', image: true }] })); else localStorage.removeItem('switchboard.attachments');
 sessionStorage.removeItem('switchboard.scroll');
 const now = Date.now();
-const row = (id, title, patch = {}) => ({ workItemId: id, ticketId: id, title, priority: null, time: null, ticket: 'gh ' + id, ticketNumber: String(id), sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, host: null, actions: [], main: null, pastes: [], search: '', opens: [], band: null, history: null, ...patch });
+const row = (id, title, patch = {}) => ({ workItemId: id, ticketId: id, title, priority: null, time: null, ticket: 'gh ' + id, ticketNumber: String(id), sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, actions: [], main: null, pastes: [], search: '', opens: [], band: null, history: null, ...patch });
 // Line 3 with a state's headline (architecture.md § States): one dimmed as of the last turn, one current, so the lists are as tall as a running list.
 const state = (text, tone) => ({ text, title: null, tone });
 const remove = { id: 'delete', label: 'Delete', action: 'delete', icon: 'trash', group: 'state', confirm: { question: 'Delete Fix it?', detail: 'It goes for good.', action: 'delete' }, input: null };

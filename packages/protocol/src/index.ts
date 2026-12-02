@@ -197,8 +197,6 @@ export interface PageRow {
   details: Array<{ text: string; title: string | null; tone: 'warning' | 'error' | 'dim' | null }>;
   stripe: 'error' | 'warning' | 'turn' | null;
   dim: boolean;
-  /** Always null; retained for pages opened before R102 was withdrawn. */
-  host: string | null;
   /** The row's controls the page offers, in the row menu's order. */
   actions: PageAction[];
   /** The control shown as the row's button, when the page offers it. */
