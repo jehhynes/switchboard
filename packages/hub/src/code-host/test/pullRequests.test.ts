@@ -42,7 +42,7 @@ function acmeHost(answer: (urls: readonly string[]) => Promise<Awaited<ReturnTyp
 }
 
 /** The status service built from only its declared inputs: the code hosts and the open work items' links. */
-function service(codeHosts: CodeHost[], links: Record<number, string[]>, statuses: Record<number, WorkItemStatus> = {}) {
+function service(codeHosts: CodeHost[], links: Record<number, string[]>, statuses: Record<number, WorkItemStatus> = {}, deadlineMs?: number) {
   const activity = new Activity();
   const logs: [string, LogLevel | undefined][] = [];
   let changes = 0;
@@ -51,7 +51,7 @@ function service(codeHosts: CodeHost[], links: Record<number, string[]>, statuse
     workItemsWithStatus: (status: WorkItemStatus) => Object.keys(links).map(Number).filter((id) => (statuses[id] ?? 'running') === status).map((id) => ({ ticketId: id }) as WorkItem),
     linksFor: (ticketId: number) => (links[ticketId] ?? []).map((target) => ({ target }) as Link),
   };
-  const statusesService = new PullRequestStatuses({ codeHosts, linkKinds, store: { work }, activity, changed: () => changes++, now: () => now, log: (line, level) => logs.push([line, level]) });
+  const statusesService = new PullRequestStatuses({ codeHosts, linkKinds, store: { work }, activity, changed: () => changes++, now: () => now, log: (line, level) => logs.push([line, level]), ...(deadlineMs === undefined ? {} : { deadlineMs }) });
 
   return { service: statusesService, activity, logs, changes: () => changes, advance: (ms: number) => (now += ms) };
 }
@@ -109,6 +109,33 @@ describe('PullRequestStatuses', () => {
       ['pull requests not read: The host did not answer.', 'warn'],
       ['pull requests not read: socket closed', 'warn'],
     ]);
+  });
+
+  it('gives up on a code host that never answers at the deadline, so the other hosts are read, a restart need not wait and the next read asks again', async () => {
+    let answer: () => Promise<Awaited<ReturnType<CodeHost['pullRequests']>>> = () => new Promise(() => {});
+    const hung = acmeHost(() => answer());
+    const other = acmeHost(async (urls) => ({ statuses: Object.fromEntries(urls.map((url) => [url, OPEN])) }));
+    const { service: statuses, activity, logs } = service(
+      [{ ...hung.host, repositoryOf: (url) => (url === mr(5) ? 'acme/app' : null) }, other.host],
+      { 1: [mr(5), mr(6)] },
+      {},
+      50,
+    );
+
+    statuses.read();
+    await activity.settled();
+
+    expect(busyWith(activity)).toEqual([]);
+    expect(other.asked).toEqual([[mr(6)]]);
+    expect(statuses.view()).toEqual({ [mr(6)]: OPEN });
+    expect(logs).toEqual([['pull requests not read: the code host did not answer within 0.05 seconds', 'warn']]);
+
+    answer = async () => ({ statuses: { [mr(5)]: MERGED } });
+    statuses.read();
+    await activity.settled();
+
+    expect(hung.asked).toEqual([[mr(5)], [mr(5)]]);
+    expect(statuses.view()).toEqual({ [mr(5)]: MERGED, [mr(6)]: OPEN });
   });
 
   it('reads once more after a read in flight when asked during it, and applies nothing once stopped', async () => {

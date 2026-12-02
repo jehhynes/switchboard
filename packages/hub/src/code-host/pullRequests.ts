@@ -1,4 +1,4 @@
-import type { CodeHost, LogLevel, PullRequestStatus, Registry, Store, WorkItemStatus } from '@switchboard/core';
+import type { CodeHost, LogLevel, PullRequestStatus, PullRequestsResult, Registry, Store, WorkItemStatus } from '@switchboard/core';
 import { isPullRequest, linkKey, linkKinds } from '@switchboard/core/linkKinds';
 import type { LinkKind } from '@switchboard/core/linkKinds';
 import { ignorePaused } from '../activity.js';
@@ -6,6 +6,9 @@ import type { Activity } from '../activity.js';
 
 /** How often a window coming to the front reads the pull requests again at most (PRD R92). */
 export const PULL_REQUESTS_FOCUS_MS = 30_000;
+
+/** How long one code host's read may take before it counts as failed, so a host that never answers does not hold later reads or the restart. */
+export const PULL_REQUESTS_DEADLINE_MS = 120_000;
 
 /** The work item statuses that are not done; a record, so a new status fails the build until it is listed here. */
 const OPEN: Record<Exclude<WorkItemStatus, 'done'>, true> = {
@@ -33,6 +36,8 @@ export interface PullRequestStatusDeps {
   changed(): void;
   now(): number;
   log(line: string, level?: LogLevel): void;
+  /** How long one code host's read may take; `PULL_REQUESTS_DEADLINE_MS` when omitted. */
+  deadlineMs?: number;
 }
 
 /**
@@ -133,7 +138,7 @@ export class PullRequestStatuses {
     }
 
     for (const [host, urls] of byHost) {
-      const result = await host.pullRequests(urls).catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }));
+      const result = await this.readHost(host, urls);
 
       if (this.stopped) {
         return;
@@ -149,6 +154,21 @@ export class PullRequestStatuses {
       }
 
       this.deps.changed();
+    }
+  }
+
+  /** One code host's read, failed when it throws or does not answer by the deadline; a late answer is dropped. */
+  private async readHost(host: CodeHost, urls: string[]): Promise<PullRequestsResult> {
+    const deadlineMs = this.deps.deadlineMs ?? PULL_REQUESTS_DEADLINE_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<PullRequestsResult>((resolve) => {
+      timer = setTimeout(() => resolve({ error: `the code host did not answer within ${deadlineMs / 1000} seconds` }), deadlineMs);
+    });
+
+    try {
+      return await Promise.race([host.pullRequests(urls).catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) })), late]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 }
