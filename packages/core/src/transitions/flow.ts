@@ -14,6 +14,8 @@ import { statusChangePatch, UNSNOOZED } from './domain.js';
 import type { StatusPatch } from './domain.js';
 import { keptWhenDone, returnsToApproval } from './approval.js';
 import type { ApproveEvent } from './approval.js';
+import type { CommandFact } from './commandHistory.js';
+import type { SessionFact } from './sessionHistory.js';
 import { applyApprove } from './approvalStore.js';
 import type { OperatorActionEvent } from './operatorActions.js';
 import { applyOperatorAction } from './operatorActionsStore.js';
@@ -467,6 +469,41 @@ function detailOf(store: Store, event: FlowEvent): Record<string, unknown> | nul
   }
 }
 
+/** The History facts that hold nothing beyond their type, by the type of the event that records them. */
+const PLAIN_FACTS: Partial<Record<FlowEvent['type'], CommandFact | SessionFact>> = {
+  retry: { type: 'retried' },
+  'mark-done': { type: 'marked-done' },
+  reopen: { type: 'reopened' },
+  stop: { type: 'stop-asked' },
+  delete: { type: 'deleted' },
+  adhoc: { type: 'adhoc-created' },
+  register: { type: 'registered' },
+  'run-schedule': { type: 'schedule-run' },
+  'session-started': { type: 'session-started' },
+  'held-resumed': { type: 'held-resumed' },
+  'limit-skipped': { type: 'limit-skipped' },
+};
+
+/** The History fact an event of a transition the flow still handles records, from the event as it arrived; null for one that records none. */
+function factOf(store: Store, event: FlowEvent): CommandFact | SessionFact | null {
+  switch (event.type) {
+    case 'start':
+      return { type: 'started', playbook: event.playbook ?? null, guidance: textOf(event.guidance), prompt: editedPrompt(store, event.workItemId, event.prompt) };
+    case 'session-start-failed':
+      return { type: 'session-start-failed', message: event.message };
+    case 'stop-succeeded':
+      return { type: 'stopped', reason: event.reason };
+    case 'stop-failed':
+      return { type: 'stop-failed', reason: event.reason, message: event.message };
+    case 'limit-found':
+      return { type: 'limit-found', limit: { resetsAt: event.limit.resetsAt, cli: event.limit.cli } };
+    case 'limit-attempt':
+      return { type: 'limit-attempted', attempt: (store.sessions.session(event.sessionId)?.rateLimit?.attempts ?? 0) + 1, error: event.error };
+    default:
+      return PLAIN_FACTS[event.type] ?? null;
+  }
+}
+
 /** The ticket, work item and session an event names, when it names one that exists. */
 function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId' | 'workItemId' | 'sessionId'> {
   const none = { ticketId: null, workItemId: null, sessionId: null };
@@ -541,6 +578,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
     }
 
     const record = eventRecord(store, event, context.now);
+    const fact = factOf(store, event);
 
     store.beginEvent(record, { logWithoutChanges: ALWAYS_LOGGED.has(event.type) && record.ticketId !== null });
 
@@ -557,6 +595,11 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
 
     flow.endUnownedHandling();
     flow.schedule();
+
+    // A refused event keeps the words of its type and detail; an event that changed nothing and is not always logged has no entry to word.
+    if (fact !== null && store.eventLogged()) {
+      store.recordFact(fact);
+    }
 
     return { actions: flow.actions, refused: null };
   } finally {

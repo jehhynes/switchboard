@@ -1,10 +1,11 @@
 // The History view's model (PRD R59), which the web page's History tab draws. Imports only types and browser-safe modules, so a browser
 // bundle can import it through `@switchboard/hub/history`. Events with a typed fact are worded by the fact's formatter (target-architecture.md
-// § 4.3); the switches below word the others, from their type, detail and changes.
+// § 4.3), and so are events logged before facts, or refused, whose type records one now (`loggedFact`); the switches below word the rest, and
+// the changes, from their type, detail and changes.
 import type { ConversationState, HistoryCategory, HistoryChange, HistoryEvent, HistoryFact, HistoryLine, Session, ProviderSessionView, TicketHistory, WorkItemStatus } from '@switchboard/core';
-import { factLine } from '@switchboard/core/facts';
+import { factLine, limitText } from '@switchboard/core/facts';
 import { adhocLabel, DONE_WORDS, MARK_ICONS, PERMISSION_PROMPT, START_PROMPT } from '@switchboard/core/group';
-import { reportLine, reportTools } from '@switchboard/core/reports';
+import { reportTools } from '@switchboard/core/reports';
 import type { Registry } from '@switchboard/core/registry';
 import type { ReportTool } from '@switchboard/core/reports';
 import { timeAt } from '@switchboard/core/time';
@@ -117,29 +118,90 @@ const ADHOC_SECTIONS: Record<ReturnType<typeof adhocLabel>, string> = { 'ad-hoc'
 /** Statuses that wait for the operator. */
 const NEEDS_YOU: ReadonlySet<string> = new Set(['unstarted', 'awaiting-approval', 'finished', 'blocked', 'failed']);
 
-const OPERATOR: Record<string, { text: string; icon: string }> = {
-  adhoc: { text: 'You created a new session', icon: 'add' },
-  register: { text: 'You registered the session', icon: 'plug' },
-  'run-schedule': { text: 'You ran the schedule now', icon: 'play' },
-  start: { text: 'You started it', icon: 'play' },
-  approve: { text: 'You approved it', icon: 'check' },
-  retry: { text: 'You retried it', icon: 'refresh' },
-  'mark-done': { text: 'You marked it done', icon: 'pass' },
-  reopen: { text: 'You reopened it', icon: 'issue-reopened' },
+/** Operator commands earlier hubs logged, which no command records now. */
+const OLD_COMMANDS: Record<string, { text: string; icon: string }> = {
   retriage: { text: 'You asked to triage it again', icon: 'filter' },
-  stop: { text: 'You asked to stop the session', icon: 'debug-stop' },
-  delete: { text: 'You deleted a work item', icon: 'trash' },
   answer: { text: 'You answered the question', icon: 'comment' },
   'open-question': { text: 'You opened the question in its session', icon: 'comment-discussion' },
   background: { text: 'You asked to continue as a Claude background session', icon: 'debug-step-out' },
-  pick: { text: 'You picked it from the pool', icon: 'pin' },
-  'retriage-pool': { text: 'You asked to triage the pool ticket again', icon: 'filter' },
-  restore: { text: 'You unsnoozed it', icon: 'bell' },
-  snooze: { text: 'You snoozed it', icon: 'bell-slash' },
-  comment: { text: 'You commented', icon: 'comment' },
-  move: { text: 'You moved it in Ready for review', icon: 'list-ordered' },
-  'reset-position': { text: 'You reset its place in Ready for review', icon: 'list-ordered' },
 };
+
+/** Fact types, by the type of the event that records them, whose fact holds nothing beyond its type. */
+const PLAIN_FACTS: Record<string, HistoryFact['type']> = {
+  adhoc: 'adhoc-created',
+  register: 'registered',
+  'run-schedule': 'schedule-run',
+  approve: 'approved',
+  retry: 'retried',
+  'mark-done': 'marked-done',
+  reopen: 'reopened',
+  stop: 'stop-asked',
+  delete: 'deleted',
+  'retriage-pool': 'pool-retriaged',
+  restore: 'unsnoozed',
+  move: 'moved',
+  'reset-position': 'position-reset',
+  'triage-cancelled': 'triage-cancelled',
+  'session-started': 'session-started',
+  'held-resumed': 'held-resumed',
+  'limit-skipped': 'limit-skipped',
+};
+
+/**
+ * The fact an event logged before facts, or refused, would record now, from its type and detail, so the fact's formatter words it; null for
+ * a type that records none, or a detail no transition records, such as a refused comment's blank text.
+ */
+function loggedFact(event: HistoryEvent, detail: Record<string, unknown>): HistoryFact | null {
+  const text = (key: string) => (typeof detail[key] === 'string' ? detail[key] : null);
+  const plain = PLAIN_FACTS[event.type];
+
+  if (plain !== undefined) {
+    return { type: plain } as HistoryFact;
+  }
+
+  switch (event.type) {
+    case 'start':
+      return { type: 'started', playbook: text('playbook'), guidance: text('guidance'), prompt: text('prompt') };
+    case 'pick':
+      return { type: 'picked', playbook: text('playbook'), guidance: text('guidance') };
+    case 'snooze':
+      return { type: 'snoozed', until: typeof detail['until'] === 'number' ? detail['until'] : null, comment: text('comment') };
+    case 'comment':
+      return text('text') === null ? null : { type: 'commented', text: text('text')! };
+    // Hubs before facts kept a poll's handled-assignment releases in its detail (PRD R85).
+    case 'poll':
+      return Array.isArray(detail['assignmentChanges']) ? { type: 'handled-released', released: detail['assignmentChanges'] as { ticketId: number; reason: 'unassigned' | 'reassigned' }[] } : null;
+    case 'report':
+      return { type: 'report', report: { ...detail, kind: str(detail['kind']) } };
+    case 'triage-succeeded':
+      return {
+        type: 'triaged',
+        playbook: str(detail['playbook']),
+        immediacy: (detail['immediacy'] ?? null) as Extract<HistoryFact, { type: 'triaged' }>['immediacy'],
+        severity: (detail['severity'] ?? null) as Extract<HistoryFact, { type: 'triaged' }>['severity'],
+        model: text('model'),
+        stale: detail['stale'] === true,
+      };
+    case 'triage-failed':
+      return { type: 'triage-failed', error: str(detail['error']) };
+    case 'session-start-failed':
+      return { type: 'session-start-failed', message: str(detail['message']) };
+    // Hubs that stopped a session to open its question logged the reason `open`, which no stop has now.
+    case 'stop-succeeded':
+      return detail['reason'] === 'open' ? null : { type: 'stopped', reason: detail['reason'] === 'release' ? 'release' : 'operator' };
+    case 'stop-failed':
+      return { type: 'stop-failed', reason: detail['reason'] === 'release' ? 'release' : 'operator', message: str(detail['message']) };
+    case 'limit-found': {
+      const limit = detail['limit'] as Record<string, unknown>;
+
+      return { type: 'limit-found', limit: { resetsAt: typeof limit['resetsAt'] === 'number' ? limit['resetsAt'] : null, cli: limit['cli'] === true } };
+    }
+    case 'limit-attempt':
+      return { type: 'limit-attempted', attempt: detail['attempt'] as number, error: detail['error'] == null ? null : str(detail['error']) };
+    default:
+      return null;
+  }
+}
 
 /** When (`timeAt`): `8:44 AM` on `now`'s day, else with the day, `Tue, Nov 24, 8:44 AM`. */
 export function timeText(time: number, now = Date.now()): string {
@@ -465,9 +527,10 @@ class Builder {
     // The event that ended the reporting work item is about another ticket, so this ticket's entry names only the release (PRD R85).
     const ended = workItemId === null && this.handledEnded(detail);
     const foreign = other && detail['childTicketId'] !== this.history.ticket.id && !ended;
+    const fact = foreign || ended ? null : (event.fact ?? loggedFact(event, detail));
     const entry = ended
       ? { ...base, ...this.handledEndedHeadline(skip) }
-      : { ...base, ...(foreign ? { refused: null } : event.fact !== null ? this.fact(event.fact, skip) : this.headline(event, detail, skip, sessionChange, state)) };
+      : { ...base, ...(foreign ? { refused: null } : fact !== null ? this.fact(event, fact, skip) : this.headline(event, detail, skip, sessionChange, state)) };
     // The change lines, then any lines the headline added after them.
     const lines = [...changes.flatMap((change) => this.changeLines(change, skip)), ...entry.lines];
 
@@ -530,62 +593,22 @@ class Builder {
 
   /** The entry's text, category, icon and links from its event; fields its text covers go in `skip`. An empty text takes the first change's line. */
   headline(event: HistoryEvent, detail: Record<string, unknown>, skip: Set<string>, sessionChange: HistoryChange | undefined, state: string | undefined): Partial<Entry> {
-    const operator = OPERATOR[event.type];
+    const command = OLD_COMMANDS[event.type];
 
-    if (operator !== undefined) {
-      let text = operator.text;
-
-      if (event.type === 'snooze') {
-        text = detail['until'] == null ? 'You snoozed it indefinitely' : `You snoozed it until ${timeText(detail['until'] as number)}`;
-        skip.add('snoozed');
-      } else if (event.type === 'restore') {
-        skip.add('snoozed');
-      } else if (event.type === 'stop' && event.sessionId === null) {
-        text = 'You asked to stop the session';
-      } else if (event.type === 'answer') {
-        text = `You answered: ${oneLine(str(detail['answer']))}`;
-      }
-
-      // Start with guidance… names the playbook it chose (PRD R35) and shows the guidance under the entry (PRD R77).
-      if ((event.type === 'start' || event.type === 'pick') && typeof detail['playbook'] === 'string') {
-        text = `${text} as ${detail['playbook']}`;
-      }
-
-      if ((event.type === 'start' || event.type === 'pick') && typeof detail['guidance'] === 'string') {
-        return { category: 'you', icon: operator.icon, text: `${text} with guidance`, detail: detail['guidance'], tone: 'accent' };
-      }
-
-      // Start with prompt… shows the edited prompt under the entry (PRD R77).
-      if (event.type === 'start' && typeof detail['prompt'] === 'string') {
-        return { category: 'you', icon: operator.icon, text: `${text} with an edited prompt`, detail: detail['prompt'], tone: 'accent' };
-      }
-
-      // A snooze's comment (PRD R49) and a comment (PRD R87) show their text under the entry.
-      const comment = event.type === 'snooze' ? detail['comment'] : event.type === 'comment' ? detail['text'] : undefined;
-
-      if (typeof comment === 'string') {
-        return { category: 'you', icon: operator.icon, text, detail: comment, tone: 'accent' };
-      }
-
-      return { category: 'you', icon: operator.icon, text, tone: 'accent' };
+    if (command !== undefined) {
+      return { category: 'you', icon: command.icon, text: event.type === 'answer' ? `You answered: ${oneLine(str(detail['answer']))}` : command.text, tone: 'accent' };
     }
 
     const session = this.sessionName(event.sessionId);
 
     switch (event.type) {
-      case 'poll': {
-        const updates = detail['assignmentChanges'];
-        const update = Array.isArray(updates) ? updates.find((value: { ticketId?: number }) => value.ticketId === this.history.ticket.id) as { reason?: string } | undefined : undefined;
-        if (update === undefined) return {};
-        skip.add('handledAssignmentKey');
-        return { category: 'ticket', icon: 'issues', text: update.reason === 'unassigned' ? 'Handled assignment ended: unassigned' : 'Handled assignment ended: assigned again' };
-      }
+      // A refused comment's blank text.
+      case 'comment':
+        return { category: 'you', icon: 'comment', text: 'You commented', tone: 'accent' };
       case 'handled':
         return { category: 'report', icon: 'issues', text: detail['release'] === true ? 'Released the handled assignment' : 'Registered the assignment as already handled' };
       case 'reconstructed':
         return this.reconstructed(event, detail);
-      case 'report':
-        return this.report(detail, skip);
       // The ticket's own field changes are the move itself (PRD R83). Only the move notes the ad-hoc key; a refusal or a retry is a request.
       case 'ticket': {
         const target = `${ticketKey({ source: str(detail['source']), sourceKey: str(detail['sourceKey']) })}${detail['playbook'] ? ` as ${str(detail['playbook'])}` : ''}`;
@@ -635,76 +658,28 @@ class Builder {
         if (event.type === 'marker' && ((typeof detail['limit'] === 'object' && detail['limit'] !== null) || (after === 'failed' && said === 'rate_limit'))) {
           const limit = typeof detail['limit'] === 'object' && detail['limit'] !== null ? (detail['limit'] as Record<string, unknown>) : {};
 
-          return { category: 'session', icon: MARK_ICONS.limited, text: `${name} stopped at a usage limit`, detail: limitDetail(limit), tone: 'warning' };
+          return { category: 'session', icon: MARK_ICONS.limited, text: `${name} stopped at a usage limit`, detail: limitText(limit, Date.now()), tone: 'warning' };
         }
 
         const known = texts[str(after)] ?? { text: `${name}: ${str(after)}`, icon: 'terminal' };
 
         return { category: 'session', ...known, detail: said ? str(said) : null };
       }
-      case 'session-started':
-        skip.add('state').add('nativeSessionId').add('shortId');
-        return { category: 'session', icon: 'terminal', text: `${capital(session)} started${this.sessionMode(event.sessionId)}` };
-      case 'session-start-failed':
-        skip.add('state').add('outcome').add('outcomeDetail').add('released');
-        return { category: 'session', icon: 'error', text: 'The session failed to start', detail: str(detail['message']), tone: 'error' };
+      // The text says the session stopped to open its question.
       case 'stop-succeeded':
-        skip.add('state').add('released');
-
-        // The text says the session stopped to open its question.
-        if (detail['reason'] === 'open') {
-          skip.add('outcome');
-        }
-
-        return detail['reason'] === 'release'
-          ? { category: 'session', icon: 'debug-disconnect', text: `Switchboard ended ${session} after its turn` }
-          : detail['reason'] === 'open'
-            ? { category: 'session', icon: 'debug-stop', text: `${capital(session)} stopped to open its question` }
-            : { category: 'session', icon: 'debug-stop', text: `${capital(session)} stopped` };
-      case 'stop-failed':
-        skip.add('error');
-        return { category: 'session', icon: 'error', text: detail['reason'] === 'release' ? 'Ending the session after its turn failed' : 'Stopping the session failed', detail: str(detail['message']), tone: 'error' };
+        skip.add('state').add('released').add('outcome');
+        return { category: 'session', icon: 'debug-stop', text: `${capital(session)} stopped to open its question` };
       case 'session-resumed':
         skip.add('state').add('shortId').add('released').add('releasing').add('endedAt');
         return { category: 'session', icon: 'terminal', text: `${capital(session)} continues as a Claude background session` };
-      case 'held-resumed':
-        skip.add('state').add('released').add('endedAt');
-        return { category: 'session', icon: 'terminal', text: `${capital(session)} resumed as a held session` };
       case 'resume-failed':
         skip.add('state').add('outcome').add('outcomeDetail').add('released').add('error');
         return { category: 'session', icon: 'error', text: 'Continuing as a Claude background session failed', detail: str(detail['message']), tone: 'error' };
       case 'move-cancelled':
         return { category: 'session', icon: 'circle-slash', text: `${capital(session)} stayed in its tab, whose process did not exit` };
-      case 'limit-found':
-        return { category: 'session', icon: MARK_ICONS.limited, text: `${capital(session)} stopped at a usage limit`, detail: limitDetail(detail['limit'] as Record<string, unknown>), tone: 'warning' };
-      case 'limit-attempt':
-        return detail['error'] == null
-          ? { category: 'session', icon: 'debug-continue', text: `Switchboard sent continue to ${session} after its usage limit`, detail: `Attempt ${str(detail['attempt'])}` }
-          : { category: 'session', icon: 'warning', text: `Switchboard could not continue ${session} after its usage limit`, detail: str(detail['error']), tone: 'warning' };
-      case 'limit-skipped':
-        skip.add('status').add('error');
-        return { category: 'session', icon: 'circle-slash', text: `Switchboard left ${session} to you after its usage limit, because you typed in it` };
       case 'reply-failed':
         skip.add('error');
         return { category: 'session', icon: 'error', text: 'Sending your answer failed', detail: str(detail['message']), tone: 'error' };
-      case 'triage-succeeded': {
-        skip.add('playbook');
-        const rating = [detail['immediacy'], detail['severity']].filter((part) => part != null).join(' · ');
-        const stale = detail['stale'] === true ? '; it waits for Start, because nothing is newer than the earlier work item' : '';
-
-        if (stale !== '') {
-          // The headline says why; the row's note is the same text.
-          skip.add('error');
-        }
-
-        return { category: 'triage', icon: 'filter', text: `Triage chose ${str(detail['playbook'])}${rating === '' ? '' : ` (${rating})`}${stale}`, detail: detail['model'] ? `Model: ${str(detail['model'])}` : null };
-      }
-      case 'triage-failed':
-        skip.add('error');
-        return { category: 'triage', icon: 'error', text: 'Triage failed', detail: str(detail['error']), tone: 'error' };
-      case 'triage-cancelled':
-        skip.add('error');
-        return { category: 'triage', icon: 'circle-slash', text: 'Triage cancelled because the hub stopped' };
       case 'worktree-found':
         skip.add('*');
         return {
@@ -738,17 +713,13 @@ class Builder {
     }
   }
 
-  /** The headline of an event with a fact, from the fact's formatter; none when the fact does not concern this ticket. */
-  fact(fact: HistoryFact, skip: Set<string>): Partial<Entry> {
+  /** The headline of an event from its fact's formatter; none when the fact does not concern this ticket. */
+  fact(event: HistoryEvent, fact: HistoryFact, skip: Set<string>): Partial<Entry> {
     // Against the clock, as `timeText` words the times of events without a fact.
-    const line = factLine(fact, { ticketId: this.history.ticket.id, now: Date.now(), reports: this.reports });
+    const session = { name: this.sessionName(event.sessionId), mode: this.sessionMode(event.sessionId) };
+    const line = factLine(fact, { ticketId: this.history.ticket.id, now: Date.now(), reports: this.reports, session });
 
     return line === null ? {} : this.line(line, skip);
-  }
-
-  /** A report's entry from its logged detail: its tool's History line, or `Reported <kind>` for a report without one. */
-  report(detail: Record<string, unknown>, skip: Set<string>): Partial<Entry> {
-    return this.line(reportLine(this.reports.get(str(detail['kind'])), detail, this.history.ticket.id), skip);
   }
 
   /** An entry's headline from a History line; the fields the line says go in `skip`. */
@@ -1055,12 +1026,4 @@ function blockerLines(before: unknown, after: unknown): string[] {
   }
 
   return refs(before).length > 0 ? ['No open blockers'] : [];
-}
-
-
-/** A limit event's reset and whether Claude Code waits for it itself (architecture.md § Rate limits). */
-function limitDetail(limit: Record<string, unknown>): string {
-  const reset = typeof limit['resetsAt'] === 'number' ? `Resets ${timeText(limit['resetsAt'])}` : 'No reset time given';
-
-  return limit['cli'] === true ? `${reset}; Claude Code continues on its own` : reset;
 }

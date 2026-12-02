@@ -255,6 +255,25 @@ describe('History facts', () => {
     ]);
   });
 
+  it("stores the fact of a command or a session's start or stop the flow handles, and adds no event for a fact whose event changed nothing", () => {
+    const h = new Harness();
+    const sessionId = running(h);
+
+    h.act({ type: 'stop', workItemId: 1 });
+    // The result for a copy a fork retired changes nothing (PRD R78), so it has no event; the next one ends the session.
+    h.act({ type: 'stop-succeeded', sessionId, reason: 'operator', shortId: 'retired' });
+    h.act({ type: 'stop-succeeded', sessionId, reason: 'operator' });
+    h.send({ type: 'retry', workItemId: 1 });
+
+    expect(history(h).events.slice(-5).map((event) => [event.type, event.fact, event.refused])).toEqual([
+      ['start', { type: 'started', playbook: null, guidance: null, prompt: null }, null],
+      ['session-started', { type: 'session-started' }, null],
+      ['stop', { type: 'stop-asked' }, null],
+      ['stop-succeeded', { type: 'stopped', reason: 'operator' }, null],
+      ['retry', null, 'The work item has not failed.'],
+    ]);
+  });
+
   it('stores an event for its fact alone, advances the revision for a fact added later, and refuses a second fact or one outside an event', () => {
     const h = new Harness();
 

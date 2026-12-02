@@ -1061,6 +1061,11 @@ export class Store {
     }
   }
 
+  /** Whether the current event is stored: it wrote a logged change, or is logged without one. */
+  eventLogged(): boolean {
+    return this.#event?.id != null;
+  }
+
   /** Records why the current event was refused; a refusal naming no ticket is not stored, because no History shows it. */
   refuseEvent(message: string): void {
     if (this.#event?.ticketId == null) {
