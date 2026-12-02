@@ -31,7 +31,6 @@ import { buildSnapshot } from './read-model/snapshot.js';
 import type { Snapshot } from './read-model/snapshot.js';
 import { SnapshotBuilder } from './read-model/snapshotBuilder.js';
 import type { Built } from './read-model/snapshotBuilder.js';
-import { stopLegacyVoice } from './install/legacyVoice.js';
 import { WindowScopes } from './access/windows.js';
 import { tailscaleIdentity } from './access/tailscale.js';
 import { markHubLog, readLog } from './log/hubLog.js';
@@ -894,9 +893,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     handleRoute(MARK_VIEWED, async (input, { key }) => pageChanges.viewedCommand({ ...input, window: key })),
   ];
 
-  // A voice process an earlier build left running could still hold the microphone; the hub no longer runs one.
-  void stopLegacyVoice(home, deps.log).catch((error: unknown) => deps.log(`voice: the earlier build's voice process was not stopped: ${String(error)}`, 'warn'));
-
   // What the browser extension reads and posts, on the browser endpoint and through the web page's origin (architecture.md § Browser extension).
   const browser: PageBrowser = {
     iframeEnabled: () => config.settings.web.iframeBrowser,
@@ -1037,7 +1033,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         return { status: 200, body: {} };
       },
       '/v1/conversation/page-holder-restart': async (body) => (isRecord(body) ? conversation.pageHolderRestart(body) : { status: 400, body: { error: 'Expected {window}.' } }),
-      // Collapse details, from this computer's page's view options menu.
     },
     windowClosed: (key) => {
       pageSignIns.delete(key);

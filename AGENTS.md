@@ -87,13 +87,13 @@ Run commands from the repository root:
 
 ### Reinstalling after a change
 
-For executable changes to the hub or the packages it carries (the holder, the voice process, the web page and the browser extension):
+For executable changes to the hub or the packages it carries (the holder, the web page and the browser extension):
 
 ```bash
 npm run install-local
 ```
 
-It builds every workspace and runs `hub.js install --wait` from apps/hub's standalone build, `apps/hub/dist/install`. That copies the hub bundle, the holder and voice builds with their native modules, Mermaid, the diff viewer and the browser extension into the Switchboard home, and waits while the running hub restarts onto the new hub build once it is quiet, printing the new build. `npm run install-local -- --home=<dir>` installs into another home instead.
+It builds every workspace and runs `hub.js install --wait` from apps/hub's standalone build, `apps/hub/dist/install`. That copies the hub bundle, the holder build with its native modules, Mermaid, the diff viewer and the browser extension into the Switchboard home, and waits while the running hub restarts onto the new hub build once it is quiet, printing the new build. `npm run install-local -- --home=<dir>` installs into another home instead.
 
 For changes to the browser extension (`extensions/chrome` or `extensions/firefox`), run `npm run build` and `npm run lint --workspace @switchboard/firefox`, which must report no errors. Report that the operator can reload `extensions/chrome/dist` in `chrome://extensions` and load `extensions/firefox/dist/manifest.json` in `about:debugging`. `npm run sign --workspace @switchboard/firefox` signs and releases the Firefox build only from a pushed commit, so run it after the change is pushed when `~/.switchboard/amo.env` holds the operator's keys, without reading that file, and otherwise report that the operator can; they then install `extensions/firefox/switchboard-firefox-signed.xpi` from `about:addons`.
 
