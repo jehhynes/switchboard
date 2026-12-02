@@ -140,6 +140,9 @@
     "typecheck": "tsc -b && tsc -p tsconfig.test.json",
     "test": "vitest run --coverage"
   },
+  "switchboard": {
+    "testDependencies": ["@switchboard/claude", "@switchboard/codex"]
+  },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "^3.2.0",

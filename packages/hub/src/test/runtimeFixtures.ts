@@ -344,6 +344,8 @@ export class FakeHolder implements HolderConnection {
 
 /** A null `codex` leaves the runtime to build its own Codex runner. */
 export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['runners'], codex: FakeCodex | null = new FakeCodex(), named: Record<string, FakeSource> = {}, extra: Partial<RuntimeDeps> = {}) {
+  let slept = 0;
+  const clock = () => now() + slept;
   const store = Store.open(':memory:');
   const cli = new FakeCli();
 
@@ -352,7 +354,7 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
   }
 
   const source = new FakeSource();
-  const holder = new FakeHolder(now);
+  const holder = new FakeHolder(clock);
   let ids = 0;
   const logs: string[] = [];
   // The done check's timeout fires only when a test releases it.
@@ -374,8 +376,14 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
       exec: cli.exec,
       git: cli.git,
       makeSource: (name, settings) => (named[name] !== undefined ? { source: named[name] } : settings.kind === 'github' ? { source: Object.assign(source, { home: String(settings.options['repo']).toLowerCase() }) } : null),
-      now,
-      sleep: (ms) => (ms === REPORT_CHECK_MS ? late.promise : ms === RECHECK_MS ? recheck.promise : Promise.resolve()),
+      now: clock,
+      sleep: (ms) => {
+        if (ms === REPORT_CHECK_MS) return late.promise;
+        if (ms === RECHECK_MS) return recheck.promise;
+        // Advance the clock the runner's start deadline reads, and yield a macrotask so a loop that never ends still lets the test time out (testing.md).
+        slept += ms;
+        return new Promise((resolve) => setImmediate(resolve));
+      },
       newSessionId: () => `s${++ids}`,
       reports: reportTools(),
       claudeSettings: join(home, '.claude', 'settings.json'),

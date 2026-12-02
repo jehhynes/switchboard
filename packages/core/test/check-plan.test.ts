@@ -82,6 +82,13 @@ describe('workspaceGraph', () => {
 });
 
 describe('checkPlan in this repository', () => {
+  it.each(['claude', 'codex'])('runs core tests when %s settings change', (provider) => {
+    const workspaces = loadWorkspaces(REPO);
+    const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, [`packages/${provider}/src/settings.ts`]).touched);
+
+    expect(plan.affected.has('@switchboard/core')).toBe(true);
+  });
+
   it('CheckPlan_StagedFileInCore_ChecksEveryWorkspaceThatDependsOnIt', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/core/src/index.ts']).touched);
@@ -93,13 +100,27 @@ describe('checkPlan in this repository', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/holder/src/index.ts']).touched);
 
-    expect([...plan.affected].sort()).toEqual(['@switchboard/claude', '@switchboard/holder', '@switchboard/hub', '@switchboard/hub-app']);
+    expect([...plan.affected].sort()).toEqual(['@switchboard/claude', '@switchboard/core', '@switchboard/holder', '@switchboard/hub', '@switchboard/hub-app']);
   });
 
   it('CheckPlan_UnknownWorkspace_Refuses', () => {
     expect(() => checkPlan(WORKSPACES, ['nope'])).toThrow('workspaces: nope is no workspace in package.json');
     expect(() => checkPlan(WORKSPACES, ['web'], { hub: { webx: ['test/page.test.ts'] } })).toThrow('webx is no workspace');
     expect(() => checkPlan(WORKSPACES, ['web'], { hubx: { web: ['test/page.test.ts'] } })).toThrow('hubx is no workspace');
+    expect(() => checkPlan([{ name: 'core', deps: [], testDeps: ['missing'] }], ['core'])).toThrow('missing is no workspace');
+  });
+
+  it('checks test-only consumers without adding build cycles or checking their dependents', () => {
+    const graph = workspaceGraph([
+      { name: 'core', deps: [], testDeps: ['provider'] },
+      { name: 'provider', deps: ['core'] },
+      { name: 'other', deps: ['core'] },
+    ]);
+    const plan = checkPlan(graph, ['provider']);
+
+    expect([...plan.affected].sort()).toEqual(['core', 'provider']);
+    expect([...plan.checked].sort()).toEqual(['core', 'provider']);
+    expect([...plan.toBuild].sort()).toEqual(['core', 'provider']);
   });
 });
 

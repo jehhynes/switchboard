@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { launchBrowser, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
 import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
+import { checkWait } from './check-wait.mjs';
 
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const shots = arg('--shots');
@@ -200,12 +201,15 @@ try {
     }
   }
 
-  let target;
+  const target = await checkWait('waiting for the browser page', async (signal) => {
+    for (;;) {
+      signal.throwIfAborted();
+      const page = (await fetch('http://127.0.0.1:' + port + '/json', { signal }).then((answer) => answer.json()).catch(() => [])).find((one) => one.type === 'page');
 
-  while (target === undefined) {
-    target = (await fetch('http://127.0.0.1:' + port + '/json').then((answer) => answer.json()).catch(() => [])).find((one) => one.type === 'page');
-    if (target === undefined) await wait(100);
-  }
+      if (page !== undefined) return page;
+      await wait(100);
+    }
+  });
 
   const socket = new WebSocket(target.webSocketDebuggerUrl);
   const replies = new Map();

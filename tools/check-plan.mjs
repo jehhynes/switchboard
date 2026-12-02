@@ -32,7 +32,7 @@ export function workspaceGraph(workspaces) {
   return ordered;
 }
 
-/** The workspaces under `root` as `{ dir, name, deps, scripts }`, in dependency order (`workspaceGraph`). */
+/** The workspaces under `root` as `{ dir, name, deps, testDeps, scripts }`, in build dependency order (`workspaceGraph`). */
 export function loadWorkspaces(root) {
   const read = (dir) => JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8'));
 
@@ -40,7 +40,7 @@ export function loadWorkspaces(root) {
     const pkg = read(dir);
     const deps = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies, ...pkg.peerDependencies, ...pkg.optionalDependencies });
 
-    return { dir, name: pkg.name, deps, scripts: pkg.scripts ?? {} };
+    return { dir, name: pkg.name, deps, testDeps: pkg.switchboard?.testDependencies ?? [], scripts: pkg.scripts ?? {} };
   }));
 }
 
@@ -70,11 +70,12 @@ export function touchedWorkspaces(workspaces, files) {
  * names for each changed dependency it has; `partial`, each such dependent with the test files to run, whose own
  * dependents run no tests for it unless `narrow` lists them too; `checked`, both, to typecheck; and `toBuild`,
  * those and their dependencies. Throws on a name in `touched` or `narrow` that is no workspace.
+ * A workspace's `testDeps` also run its full tests when those dependencies are affected, without propagating to its dependents or adding build edges.
  */
 export function checkPlan(workspaces, touched, narrow = {}) {
   const byName = new Map(workspaces.map((w) => [w.name, w]));
   const dependsOn = (name, dep, seen = new Set()) => byName.get(name).deps.some((d) => d === dep || (!seen.has(d) && seen.add(d) && dependsOn(d, dep, seen)));
-  const unknown = [...touched, ...Object.entries(narrow).flatMap(([name, deps]) => [name, ...Object.keys(deps)])].filter((name) => !byName.has(name));
+  const unknown = [...touched, ...workspaces.flatMap((w) => w.testDeps ?? []), ...Object.entries(narrow).flatMap(([name, deps]) => [name, ...Object.keys(deps)])].filter((name) => !byName.has(name));
 
   if (unknown.length > 0) throw new Error(`workspaces: ${[...new Set(unknown)].join(', ')} is no workspace in package.json`);
 
@@ -91,6 +92,15 @@ export function checkPlan(workspaces, touched, narrow = {}) {
     if (affected.has(w.name)) continue;
     const files = Object.entries(narrow[w.name] ?? {}).filter(([dep]) => affected.has(dep) && dependsOn(w.name, dep)).flatMap(([, list]) => list);
     if (files.length > 0) partial.set(w.name, [...new Set(files)]);
+  }
+
+  // Test-only imports do not change a workspace's build or its dependents' behavior.
+  const changed = new Set(affected);
+  for (const w of workspaces) {
+    if (w.testDeps?.some((d) => changed.has(d))) {
+      affected.add(w.name);
+      partial.delete(w.name);
+    }
   }
 
   const checked = new Set([...affected, ...partial.keys()]);

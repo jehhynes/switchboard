@@ -25,6 +25,24 @@ import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { T0, home, config, fail, issue, deferred, setup, fakeRunner, twoSessions, transcriptSession } from './runtimeFixtures.js';
 
 describe('Code Mode sessions (PRD R93-R95)', () => {
+  it('finishes the start check when the launch marker never arrives', async () => {
+    const { runtime, activity, store, holder } = setup(config({ codeMode: true }));
+    const spawn = holder.spawn.bind(holder);
+
+    vi.spyOn(holder, 'spawn').mockImplementation(async (request) => {
+      const result = await spawn(request);
+      rmSync(join(home, '.switchboard', 'activity'), { recursive: true, force: true });
+      return result;
+    });
+    try {
+      runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
+      await activity.settled();
+      expect(store.session('s1')).toMatchObject({ state: 'waiting', stateDetail: 'start-prompt' });
+    } finally {
+      runtime.stop();
+      store.close();
+    }
+  });
 
   it('fails the start of a session stored with a provider that is not registered, by name, without running another provider', async () => {
     const claude = fakeRunner();

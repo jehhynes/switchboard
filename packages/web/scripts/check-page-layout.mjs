@@ -38,6 +38,7 @@ import { fileURLToPath } from 'node:url';
 import { PAGE_ASSETS } from '../dist/index.js';
 import { launchBrowser, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
 import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
+import { checkWait } from './check-wait.mjs';
 
 const DIFF_DIR = fileURLToPath(new URL('../dist/diff/', import.meta.url));
 
@@ -1675,14 +1676,18 @@ try {
   };
 
   /** Sends one DevTools command and answers its result, throwing its error. */
-  const send = async (method, params = {}) => {
+  const send = async (method, params = {}, step = method) => {
     if (undeclared !== null) throw new Error(method + ': ' + undeclared);
-    const reply = await new Promise((done) => { replies.set(++id, done); socket.send(JSON.stringify({ id, method, params })); });
+    const commandId = ++id;
+    const reply = await checkWait(step, () => new Promise((done) => {
+      replies.set(commandId, done);
+      socket.send(JSON.stringify({ id: commandId, method, params }));
+    })).finally(() => replies.delete(commandId));
 
     if (reply.error) throw new Error(method + ': ' + reply.error.message);
     return reply.result;
   };
-  const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
+  const evaluate = async (expression, step) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, step)).result.value;
 
   await pinPage(send);
   await send('Runtime.enable');
@@ -1714,7 +1719,7 @@ try {
         const missing = [];
 
         await send('Page.navigate', { url: base + '?view=' + view + (historyCase === null ? '' : '&hcase=' + historyCase) });
-        await evaluate('new Promise((done) => { const wait = () => (document.querySelector("#root .header, #root .list-header") ? setTimeout(done, 200) : setTimeout(wait, 50)); wait(); })');
+        await evaluate('new Promise((done) => { const wait = () => (document.querySelector("#root .header, #root .list-header") ? setTimeout(done, 200) : setTimeout(wait, 50)); wait(); })', `waiting for the header (${scheme} ${size.key} ${view})`);
         // The page's script, which draws the header, runs once each stylesheet index.html links has loaded or failed. The page loads a failed
         // one again in its place, which may still be loading now, so the check waits up to 5 s for every stylesheet's rules and reports one
         // still missing as a view it could not open.
