@@ -339,7 +339,7 @@ describe('local file tabs', () => {
 
       const path = new URLSearchParams(url.slice(url.indexOf('?'))).get('path') ?? '';
       // The Changes tab's routes answer an empty list and a tree of one picture, for a folder link that opens the explorer.
-      const changes = url.startsWith('/v1/conversation/changes?') ? { scopeGen: 3, base: 'b0', head: 'c1', from: 'base', to: 'worktree', commits: [], commitsMore: false, rows: [], total: 0, shown: 0 } : url.startsWith('/v1/conversation/tree?') ? { scopeGen: 3, paths: ['.wip/shots/a.png', 'src/a.ts'], more: false } : hubAnswer(url, init);
+      const changes = url.startsWith('/v1/conversation/changes?') ? { scopeGen: 3, base: 'b0', head: 'c1', from: 'base', to: 'worktree', commits: [], commitsMore: false, rows: [], stages: { committed: 0, staged: 0, working: 0, untracked: 0 }, total: 0, shown: 0 } : url.startsWith('/v1/conversation/tree?') ? { scopeGen: 3, paths: ['.wip/shots/a.png', 'src/a.ts'], ignored: [], more: false } : hubAnswer(url, init);
       const answer = url.startsWith('/v1/conversation/local-file?') ? (answers[path] ?? { status: 404, body: { error: 'none' } }) : { status: 200, body: changes };
       if (url.startsWith('/v1/conversation/local-file?')) {
         validators.push((init?.headers as Record<string, string> | undefined)?.['If-None-Match'] ?? null);

@@ -327,12 +327,12 @@ describe('the file view', gitTimeout, () => {
     const head = repo.git('rev-parse', 'HEAD').trim();
     const disk = await changes.fileRaw('p1', 'shot.png', 'disk');
 
-    expect(disk).toMatchObject({ status: 200, raw: { mime: 'image/png' } });
-    expect('raw' in disk && disk.raw.bytes.length).toBe(PNG.length + 1);
+    expect(disk).toMatchObject({ status: 200, file: { mime: 'image/png' } });
+    expect(disk.file?.bytes.length).toBe(PNG.length + 1);
 
     const base = await changes.fileRaw('p1', 'shot.png', 'base', head, 'worktree');
 
-    expect('raw' in base && base.raw.bytes.length).toBe(PNG.length);
+    expect(base.file?.bytes.length).toBe(PNG.length);
 
     for (const path of ['hidden.png', 'fake.png', 'linked.png', 'src/kept.ts', 'missing.png']) {
       expect((await changes.fileRaw('p1', path, 'disk')).status).toBe(404);

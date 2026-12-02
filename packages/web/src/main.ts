@@ -42,6 +42,7 @@ import type { RowControl } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import type { PromptKeyName } from '@switchboard/core/sessionInputRoutes';
 import { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
+import { MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
 import { SEND_TRY_MS } from '@switchboard/core/route';
 import { traceTouches } from './shell/touchTrace.js';
 import { modalLayers } from './shell/layers.js';
@@ -665,7 +666,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const view: View = newView();
   // The Changes list, its menu and the session state it was last drawn at, so a turn's end reads it again (architecture.md § Web page).
   const changes = new ChangesController({
-    fetch: (...args) => readFetch(...args),
+    requests: timers,
     key: () => state.key,
     draw: () => draw(),
     showDiff: () => {
@@ -681,7 +682,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     },
     loadDiff: () => deps.loadDiff?.() ?? Promise.resolve(null),
     takePane: (pane) => takePane(pane),
-    command: (name, body) => command(name, body),
+    markViewed: (tick) => callRoute(MARK_VIEWED, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), ...tick }),
     workItemId: () => state.scope?.workItemId ?? null,
     diffSettings: () => ({ layout: state.diffLayout, wrap: state.diffWrap }),
     local: () => localPage(),

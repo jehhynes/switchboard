@@ -496,8 +496,7 @@ export interface StackData {
 export interface TreeData {
   scopeGen: number;
   paths: string[];
-  /** Absent from a hub older than the page. */
-  ignored?: string[];
+  ignored: string[];
   dir?: string;
   more: boolean;
 }

@@ -49,6 +49,8 @@ const hung = [];
 const sends = [];
 let keys = 0;
 let streamsOpened = 0;
+/** The scope the last select opened, which a read answers for. */
+let scopeGen = 0;
 const write = (res, type, data) => res.write('event: ' + type + '\ndata: ' + JSON.stringify({ type, ...data }) + '\n\n');
 const hello = (res, id) => write(res, 'hello', { key: res.key, groups, scope: id === null ? null : scopeOf(id), sessions: id === null ? [] : [session(id)], items: id === null ? [] : items(id), more: false, state: null, artifacts: [], unread: 0 });
 const assetOf = (name) => PAGE_ASSETS[name] ?? Object.values(PAGE_ASSETS).find((one) => one.hashed === name);
@@ -101,6 +103,7 @@ const server = createServer(async (req, res) => {
 
     if (name === 'select') {
       if (mode.selectFail) return void res.writeHead(409, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'The work item could not be opened: its worktree is missing.' }));
+      scopeGen = body.workItemId;
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ scopeGen: body.workItemId }));
 
       const stream = [...streams].find((one) => one.key === body.window);
@@ -137,6 +140,11 @@ const server = createServer(async (req, res) => {
 
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(answer));
     return;
+  }
+
+  // The open work item's worktree has no changes, as the hub answers (packages/protocol/src/changeRoutes.ts CHANGES).
+  if (url.pathname === '/v1/conversation/changes') {
+    return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ scopeGen, base: 'b0', head: 'b0', from: 'base', to: 'worktree', commits: [], commitsMore: false, rows: [], stages: { committed: 0, staged: 0, working: 0, untracked: 0 }, shown: 0, total: 0 }));
   }
 
   res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}');
@@ -415,7 +423,7 @@ try {
         await open(1);
         // The Changes column reads its list once the work item opens; the hub goes down only after it answered, so the shot does not catch
         // the read refused or answered by chance.
-        if (!(await until('document.body.innerText.includes("Switchboard sent no changes.")', 8_000))) found.push('the Changes column did not read its list');
+        if (!(await until('document.body.innerText.includes("No changes since the merge base.")', 8_000))) found.push('the Changes column did not read its list');
         setMode({ down: 502 });
         await drop();
         if (!(await until('document.querySelector(".conn-banner")', 8_000))) found.push('no offline banner after 4 s');
@@ -498,7 +506,7 @@ try {
               streams.clear();
               if (!(await open(1))) found.push(value + ' ' + size + ': work item 1 did not open');
               // Where the Changes column shows, the hub changes only after it answered, as in lost-wide.
-              if (!(await until('(() => { const column = document.querySelector("#detail"); return column === null || column.getClientRects().length === 0 || document.body.innerText.includes("Switchboard sent no changes."); })()', 8_000))) found.push(value + ' ' + size + ': the Changes column did not read its list');
+              if (!(await until('(() => { const column = document.querySelector("#detail"); return column === null || column.getClientRects().length === 0 || document.body.innerText.includes("No changes since the merge base."); })()', 8_000))) found.push(value + ' ' + size + ': the Changes column did not read its list');
               setMode(patch);
               await drop();
               if (!(await until(shown, 12_000))) found.push(value + ' ' + size + ': no ' + state);

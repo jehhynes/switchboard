@@ -219,8 +219,10 @@ describe('the Changes tree', () => {
       }
 
       if (url === '/v1/conversation/viewed') {
-        posts.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
-        return json({});
+        const sent = JSON.parse(String(init?.body)) as Record<string, unknown>;
+
+        posts.push(sent);
+        return json({ path: sent['path'], hash: sent['hash'], viewed: sent['viewed'] });
       }
 
       if (url.startsWith('/v1/conversation/diff')) {
@@ -235,7 +237,7 @@ describe('the Changes tree', () => {
 
       if (url.startsWith('/v1/conversation/file?')) {
         await fileGate;
-        return json({ path: new URLSearchParams(url.slice(url.indexOf('?'))).get('path'), side: 'disk', contents: 'x', binary: false, tooLarge: false });
+        return json({ path: new URLSearchParams(url.slice(url.indexOf('?'))).get('path'), side: 'disk', contents: 'x', binary: false, tooLarge: false, bytes: 1, media: null, digest: 'd1' });
       }
 
       return json(hubAnswer(url, init));

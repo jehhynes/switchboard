@@ -19,7 +19,7 @@ import { checkErrors, filePluginPaths, loadConfig, noKind, pluginPaths, readConf
 import { PluginRegistry } from './sources/plugins.js';
 import type { Config } from './settings/config.js';
 import type { HubApp } from './lifecycle/serve.js';
-import { handleRoute } from './routes/server.js';
+import { handleFileRoute, handleRoute } from './routes/server.js';
 import type { ReplyTo, RouteHandler, RouteReply } from './routes/server.js';
 import { BUILT_IN_PROVIDERS, Runtime } from './runtime.js';
 import type { ReportBody, RuntimeDeps } from './runtime.js';
@@ -41,7 +41,7 @@ import { dockRowOf, PageAccess, pageActionEvent, pageCommandOf, pageHeader, page
 import { launcher } from './launch.js';
 import type { Launcher } from './launch.js';
 import { pageAsset } from './install/pageAssets.js';
-import { PageChanges, VIEWED_REFUSED } from './changes/changes.js';
+import { PageChanges } from './changes/changes.js';
 import { nodeGit } from './changes/git.js';
 import { PageStack, pullLinkOf } from './changes/stack.js';
 import { PageTree } from './changes/tree.js';
@@ -66,6 +66,7 @@ import { HISTORY, PAGE_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRout
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
+import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
 
 const RELOAD_DEBOUNCE_MS = 300;
 
@@ -881,6 +882,16 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     handleRoute(CONSOLE_INPUT, async (input, { key }) => pageConsole.input(key, input)),
     handleRoute(CONTEXT_DETAILS, async (input, { key }) => conversation.contextDetails(key, input)),
     handleRoute(COMMANDS, async (input, { key }) => conversation.commands(key, input)),
+    // The shown conversation's worktree, read for the Changes and Files tabs, and a changed file ticked viewed, or its tick cleared, for every
+    // device (architecture.md § Web page).
+    handleRoute(CHANGES, async ({ from, to }, { key }) => pageChanges.changes(key, from ?? null, to ?? null)),
+    handleRoute(DIFF, async ({ path, sides, from, to, ws }, { key }) => pageChanges.diff(key, path, sides ?? null, from ?? null, to ?? null, ws ?? null)),
+    handleRoute(FILE, async ({ path, side, from, to }, { key }) => pageChanges.file(key, path, side, from ?? null, to ?? null)),
+    handleFileRoute(FILE_RAW, async ({ path, side, from, to }, { key }) => pageChanges.fileRaw(key, path, side, from ?? null, to ?? null)),
+    handleRoute(STACK, async ({ refresh }, { key }) => pageStack.stack(key, refresh ?? null)),
+    handleRoute(TREE, async ({ dir }, { key }) => pageTree.tree(key, dir ?? null)),
+    handleRoute(SEARCH, async (input, { key }) => pageTree.search(key, new URLSearchParams(Object.entries(input).filter((entry): entry is [string, string] => entry[1] !== undefined)))),
+    handleRoute(MARK_VIEWED, async (input, { key }) => pageChanges.viewedCommand({ ...input, window: key })),
   ];
 
   // A voice process an earlier build left running could still hold the microphone; the hub no longer runs one.
@@ -1026,8 +1037,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         return { status: 200, body: {} };
       },
       '/v1/conversation/page-holder-restart': async (body) => (isRecord(body) ? conversation.pageHolderRestart(body) : { status: 400, body: { error: 'Expected {window}.' } }),
-      // A changed file ticked viewed, or its tick cleared, for every device (architecture.md § Web page).
-      '/v1/conversation/viewed': async (body) => (isRecord(body) ? pageChanges.viewedCommand(body) : { status: 400, body: { error: VIEWED_REFUSED } }),
       // Collapse details, from this computer's page's view options menu.
     },
     windowClosed: (key) => {
@@ -1083,21 +1092,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       },
       upload: (key, scopeGen, name, bytes) => conversation.pageUpload(key, scopeGen, name, bytes),
       console: (key, sessionId, send, end) => pageConsole.open(key, sessionId, send, end),
-      changesRaw: (key, query) => pageChanges.fileRaw(key, query.get('path'), query.get('side'), query.get('from'), query.get('to')),
-      changes: (route, key, query) =>
-        route === 'changes'
-          ? pageChanges.changes(key, query.get('from'), query.get('to'))
-          : route === 'diff'
-            ? pageChanges.diff(key, query.get('path'), query.get('sides'), query.get('from'), query.get('to'), query.get('ws'))
-            : route === 'file'
-              ? pageChanges.file(key, query.get('path'), query.get('side'), query.get('from'), query.get('to'))
-              : route === 'stack'
-                ? pageStack.stack(key, query.get('refresh'))
-                : route === 'tree'
-                  ? pageTree.tree(key, query.get('dir'))
-                  : route === 'search'
-                    ? pageTree.search(key, query)
-                    : Promise.resolve({ status: 404, body: { error: 'not found' } }),
       browser,
     },
     pagePort: () => config.settings.web.port,

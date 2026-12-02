@@ -17,13 +17,14 @@ export const artifact = (path: string, type: ArtifactView['type'], ext: string):
 /**
  * An answer the hub gives to a page command that succeeds, for a fake that answers every command: `select`, `seen`, `page-focus` and `page-tabs`
  * answer as their declarations say (selectionRoutes.ts, viewRoutes.ts), with nothing else kept, and so do the shown session's routes
- * (sessionInputRoutes.ts, sessionRoutes.ts); other commands answer `other`.
+ * (sessionInputRoutes.ts, sessionRoutes.ts) and the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts), for a worktree
+ * with no changes on a detached HEAD whose files are empty; other commands answer `other`.
  */
 export const hubAnswer = (url: string, init?: unknown, other: Record<string, unknown> = {}): Record<string, unknown> => {
   const body = (init as { body?: unknown } | undefined)?.body;
   const sent = (typeof body === 'string' ? JSON.parse(body) : {}) as Record<string, unknown>;
 
-  switch (url.split('/').at(-1)) {
+  switch (url.split('?')[0]!.split('/').at(-1)) {
     case 'select':
       return { scopeGen: 4 };
     case 'seen':
@@ -45,6 +46,20 @@ export const hubAnswer = (url: string, init?: unknown, other: Record<string, unk
       return { done: true };
     case 'commands':
       return { commands: [] };
+    case 'changes': {
+      const query = new URLSearchParams(url.split('?')[1] ?? '');
+
+      return { scopeGen: scope.scopeGen, base: null, head: 'c'.repeat(40), from: query.get('from') ?? 'base', to: query.get('to') ?? 'worktree', commits: [], commitsMore: false, rows: [], stages: { committed: 0, staged: 0, working: 0, untracked: 0 }, shown: 0, total: 0 };
+    }
+    case 'file': {
+      const query = new URLSearchParams(url.split('?')[1] ?? '');
+
+      return { path: query.get('path'), side: query.get('side'), contents: '', binary: false, tooLarge: false, bytes: 0, media: null, digest: 'd0' };
+    }
+    case 'tree':
+      return { scopeGen: scope.scopeGen, paths: [], ignored: [], more: false };
+    case 'stack':
+      return { scopeGen: scope.scopeGen, repo: 'w', root: 'D:/w', branch: null, head: 'c'.repeat(40), commitIds: [], infos: [], more: false, incomplete: false, github: { state: 'none', observedAt: null }, links: [], main: { ref: null, behind: null, fetchedAt: null } };
     default:
       return other;
   }

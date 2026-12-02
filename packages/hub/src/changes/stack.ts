@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path';
 import type { CodeHost, Link, PullStack, StackPull, StackQuery, StackResult } from '@switchboard/core';
 import { isPullRequest, linkKey } from '@switchboard/core/linkKinds';
 import { BASE_REFS, etagOf } from './changes.js';
-import type { ChangesReply } from './changes.js';
+import type { RouteReply } from '../routes/server.js';
 import { nodeGit } from './git.js';
 import type { Git } from './git.js';
 import { outOfScope } from '../access/windows.js';
@@ -490,7 +490,7 @@ export class PageStack {
    * `GET /v1/conversation/stack?window=<page key>[&refresh=1]`: the selected conversation's worktree's `StackView`. Answers from git within its own
    * time; when GitHub has not answered within {@link GITHUB_WAIT_MS}, `github.state` is `pending` and the page asks again.
    */
-  async stack(key: string, refresh: unknown = null): Promise<ChangesReply> {
+  async stack(key: string, refresh: unknown = null): Promise<RouteReply<StackView & { scopeGen: number }>> {
     const known = this.deps.isPage(key);
     const scope = known ? this.deps.scope(key) : null;
 

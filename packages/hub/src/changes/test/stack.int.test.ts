@@ -12,6 +12,8 @@ import { MAX_LINKS, PageStack } from '../stack.js';
 import type { PageStackDeps, StackView } from '../stack.js';
 import type { WindowScope } from '../../access/windows.js';
 import { isolateGit, makeRepo } from './gitFixture.js';
+import { STACK } from '@switchboard/protocol/changeRoutes';
+import { declared } from '../../routes/test/declared.js';
 
 beforeAll(() => isolateGit());
 
@@ -63,7 +65,7 @@ function page(cwd: string, { gh, ...patch }: Partial<PageStackDeps> & { gh?: (re
 }
 
 async function view(stack: PageStack, refresh = false): Promise<StackView> {
-  const reply = await stack.stack('p', refresh ? '1' : null);
+  const reply = declared(STACK, await stack.stack('p', refresh ? '1' : null));
 
   expect(reply.status).toBe(200);
   return reply.body as StackView;

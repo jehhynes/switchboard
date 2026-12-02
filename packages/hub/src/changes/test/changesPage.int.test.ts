@@ -7,6 +7,8 @@ import { nodeGit } from '../git.js';
 import type { Git } from '../git.js';
 import type { WindowScope } from '../../access/windows.js';
 import { busyRepo, isolateGit, lines, removeRepos, twoCommits } from './gitFixture.js';
+import { CHANGES, DIFF, FILE, MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
+import { declared } from '../../routes/test/declared.js';
 
 beforeAll(() => isolateGit());
 afterAll(() => removeRepos());
@@ -31,6 +33,25 @@ describe('PageChanges', gitTimeout, () => {
     expect(again.etag).toBe(reply.etag);
     repo.write('edited.md', 'other\n');
     expect((await new PageChanges({ isPage: () => true, scope: () => scope(repo.root) }).changes('p1')).etag).not.toBe(reply.etag);
+  });
+
+  it('answers the changes, a diff, a file and a tick in the form their declarations read', async () => {
+    const repo = busyRepo();
+    const ticks = new Map<string, string>();
+    const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root), viewed: { list: () => ticks, set: (_id, _scope, path, hash) => (hash === null ? ticks.delete(path) : ticks.set(path, hash)) } });
+    const list = declared(CHANGES, await changes.changes('p1'));
+    const edited = (list.body as ChangesView).rows.find((row) => row.path === 'edited.md')!;
+    const answers = [
+      list,
+      declared(CHANGES, await changes.changes('p1', 'HEAD', 'worktree')),
+      declared(DIFF, await changes.diff('p1', 'edited.md', '0')),
+      declared(DIFF, await changes.diff('p1', 'src/new-name.ts', '1', null, null, 'ignore')),
+      declared(FILE, await changes.file('p1', 'edited.md', 'disk')),
+      declared(FILE, await changes.file('p1', 'committed.ts', 'base')),
+    ];
+
+    expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200, 200, 200, 200]);
+    expect(declared(MARK_VIEWED, await changes.viewedCommand({ window: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash: edited.hash, viewed: true }))).toEqual({ status: 200, body: { path: 'edited.md', hash: edited.hash, viewed: true } });
   });
 
   it('refuses a key that is not a page, a page with no selection, and one with no folder', async () => {

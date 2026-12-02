@@ -113,12 +113,12 @@
     "history-waiting/light-iphone-portrait-history.png": "877aca30475b99c62a49385ed7acaf4a",
     "offline/blip-1s.png": "ebde22ba3b9646676b118f657a2e77da",
     "offline/boot-failed-light.png": "02ae05cb765864500e27a6a05aed71a2",
-    "offline/dark-desktop-1920-offline.png": "97f479acd3104f7c1caa6d8b3adbb84f",
+    "offline/dark-desktop-1920-offline.png": "0fd69098139b2acb2f122032bccb5838",
     "offline/dark-desktop-1920-signed-out.png": "0b892ddda0b2c4c7729b1f328c243832",
-    "offline/dark-desktop-1920-update-ready.png": "98ee5ee0b883785ab43bf3b534595614",
-    "offline/dark-desktop-offline.png": "a1587317a45a3f63be96143347c15d23",
+    "offline/dark-desktop-1920-update-ready.png": "a012aa7a5d3e978c79dc2e7510761cac",
+    "offline/dark-desktop-offline.png": "461d653ba524349469f57ebf72d9b50e",
     "offline/dark-desktop-signed-out.png": "c9bd11313806406e31c6bc12980caf63",
-    "offline/dark-desktop-update-ready.png": "c098b5c1d17b6e5968422e96fcc53cac",
+    "offline/dark-desktop-update-ready.png": "179db9e643c68cc7f3ef75ef78104fa3",
     "offline/dark-ipad-offline.png": "4104a93e408b48ca90ae587c3af90a3b",
     "offline/dark-ipad-signed-out.png": "3162f4b60627f93f99d87d778afd61c5",
     "offline/dark-ipad-update-ready.png": "e50ef0a71f213f822a49289dbc161a0a",
@@ -128,12 +128,12 @@
     "offline/dark-iphone-portrait-offline.png": "afaa72a409e59ecb6f3a302c6885bb3e",
     "offline/dark-iphone-portrait-signed-out.png": "92b6891dce3778b2edd0424e635052f4",
     "offline/dark-iphone-portrait-update-ready.png": "e756027df44f265318e2950d60dfa18d",
-    "offline/light-desktop-1920-offline.png": "8c778a992af04db29ea414d32228ec07",
+    "offline/light-desktop-1920-offline.png": "81697ca6a9ff729528c48862050372cb",
     "offline/light-desktop-1920-signed-out.png": "a2499ced66938727fb6c4b34112263ad",
-    "offline/light-desktop-1920-update-ready.png": "e35daa56ab5372e87a40fb5713cb5ba8",
-    "offline/light-desktop-offline.png": "a579227a564a183af809b7ae8866ec8f",
+    "offline/light-desktop-1920-update-ready.png": "07da4cad1cee10b1f8efe7c70fa57803",
+    "offline/light-desktop-offline.png": "c36457ef7117b3c4d259102b80d4d38a",
     "offline/light-desktop-signed-out.png": "1a2c441b2851de36d2f5968a19fc12c9",
-    "offline/light-desktop-update-ready.png": "d99901ef70db9bf98942177a5240399d",
+    "offline/light-desktop-update-ready.png": "ea234b54e99eca0b8fc16c5122ebb7d2",
     "offline/light-ipad-offline.png": "6553a124de2bb035ea8348959ed8cfcb",
     "offline/light-ipad-signed-out.png": "701666abb9a0930839a283f37c465227",
     "offline/light-ipad-update-ready.png": "6ac1a94350220728c495ad7622d0241d",
@@ -153,10 +153,10 @@
     "offline/open-layout-phone-1-selected.png": "ebde22ba3b9646676b118f657a2e77da",
     "offline/open-layout-phone-2-opening.png": "dee7de330b6ab1b2be69393385e26fdd",
     "offline/open-layout-phone-3-loaded.png": "1bbfe25d3bd20e7ef19adb6af44c2165",
-    "offline/open-layout-wide-1-selected.png": "836535be6d1a3c66557036c9550b43d7",
+    "offline/open-layout-wide-1-selected.png": "94f005fa7b68b19c3bd51d9631873b95",
     "offline/open-layout-wide-2-opening.png": "0e09e9cbff8c3c996fa982def909ceb6",
     "offline/open-layout-wide-3-loaded.png": "1083caae205c3aa29a8dd05f48d22ab5",
-    "offline/open-layout-wide-fails-1-selected.png": "836535be6d1a3c66557036c9550b43d7",
+    "offline/open-layout-wide-fails-1-selected.png": "94f005fa7b68b19c3bd51d9631873b95",
     "offline/open-layout-wide-fails-2-opening.png": "0e09e9cbff8c3c996fa982def909ceb6",
     "offline/open-layout-wide-fails-3-failed.png": "a85406019780c6fbdfbb60e40b1f06f9",
     "offline/open-slow.png": "dee7de330b6ab1b2be69393385e26fdd",
@@ -166,7 +166,7 @@
     "offline/start-502.png": "c13b861419332d88378c3aad4cfbf52b",
     "offline/start-hang.png": "a91618cc0130078913c7b34211a98d04",
     "offline/stream-back.png": "db26631d58ec76334963b962028a3d13",
-    "offline/stream-lost-wide.png": "a6fbadcb700e403a69d8b246486051d0",
+    "offline/stream-lost-wide.png": "76d24d4f66d246280043447203a7d048",
     "offline/stream-lost.png": "bfd649d0858c647a244b0f582ab9eab6",
     "offline/throttled.png": "ebde22ba3b9646676b118f657a2e77da",
     "offline/update-ready-settings.png": "64a5e3dc463be1e37d7a97ac1a72a98d",
@@ -1061,6 +1061,72 @@
       "shot": "shell/light-iphone-portrait-settings-sources.png",
       "reason": "The example plugin source is named wiki instead of a real forum's name",
       "commit": "10ff0207",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "offline/dark-desktop-1920-offline.png",
+      "reason": "The offline check's fake hub answered the Changes read with {}, which the page drew as 'Switchboard sent no changes.'; since C10 the page refuses an answer its declaration does not match, so the fake now answers an empty change list as the hub does, and the column shows the empty-worktree text.",
+      "commit": "2cd6f738",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "offline/dark-desktop-1920-update-ready.png",
+      "reason": "The offline check's fake hub answered the Changes read with {}, which the page drew as 'Switchboard sent no changes.'; since C10 the page refuses an answer its declaration does not match, so the fake now answers an empty change list as the hub does, and the column shows the empty-worktree text.",
+      "commit": "2cd6f738",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "offline/dark-desktop-offline.png",
+      "reason": "The offline check's fake hub answered the Changes read with {}, which the page drew as 'Switchboard sent no changes.'; since C10 the page refuses an answer its declaration does not match, so the fake now answers an empty change list as the hub does, and the column shows the empty-worktree text.",
+      "commit": "2cd6f738",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "offline/dark-desktop-update-ready.png",
+      "reason": "The offline check's fake hub answered the Changes read with {}, which the page drew as 'Switchboard sent no changes.'; since C10 the page refuses an answer its declaration does not match, so the fake now answers an empty change list as the hub does, and the column shows the empty-worktree text.",
+      "commit": "2cd6f738",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "offline/light-desktop-1920-offline.png",
+      "reason": "The offline check's fake hub answered the Changes read with {}, which the page drew as 'Switchboard sent no changes.'; since C10 the page refuses an answer its declaration does not match, so the fake now answers an empty change list as the hub does, and the column shows the empty-worktree text.",
+      "commit": "2cd6f738",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "offline/light-desktop-1920-update-ready.png",
+      "reason": "The offline check's fake hub answered the Changes read with {}, which the page drew as 'Switchboard sent no changes.'; since C10 the page refuses an answer its declaration does not match, so the fake now answers an empty change list as the hub does, and the column shows the empty-worktree text.",
+      "commit": "2cd6f738",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "offline/light-desktop-offline.png",
+      "reason": "The offline check's fake hub answered the Changes read with {}, which the page drew as 'Switchboard sent no changes.'; since C10 the page refuses an answer its declaration does not match, so the fake now answers an empty change list as the hub does, and the column shows the empty-worktree text.",
+      "commit": "2cd6f738",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "offline/light-desktop-update-ready.png",
+      "reason": "The offline check's fake hub answered the Changes read with {}, which the page drew as 'Switchboard sent no changes.'; since C10 the page refuses an answer its declaration does not match, so the fake now answers an empty change list as the hub does, and the column shows the empty-worktree text.",
+      "commit": "2cd6f738",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "offline/open-layout-wide-1-selected.png",
+      "reason": "The offline check's fake hub answered the Changes read with {}, which the page drew as 'Switchboard sent no changes.'; since C10 the page refuses an answer its declaration does not match, so the fake now answers an empty change list as the hub does, and the column shows the empty-worktree text.",
+      "commit": "2cd6f738",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "offline/open-layout-wide-fails-1-selected.png",
+      "reason": "The offline check's fake hub answered the Changes read with {}, which the page drew as 'Switchboard sent no changes.'; since C10 the page refuses an answer its declaration does not match, so the fake now answers an empty change list as the hub does, and the column shows the empty-worktree text.",
+      "commit": "2cd6f738",
+      "date": "2026-12-02"
+    },
+    {
+      "shot": "offline/stream-lost-wide.png",
+      "reason": "The offline check's fake hub answered the Changes read with {}, which the page drew as 'Switchboard sent no changes.'; since C10 the page refuses an answer its declaration does not match, so the fake now answers an empty change list as the hub does, and the column shows the empty-worktree text.",
+      "commit": "2cd6f738",
       "date": "2026-12-02"
     }
   ]

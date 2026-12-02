@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core';
 import type { Card, HubIdentity, Route } from '@switchboard/core';
+import type { FileRoute } from '@switchboard/core/route';
 import { Paused } from '../activity.js';
 import { handleSnooze, handleUnsnooze } from './browserSnooze.js';
 import type { SnoozeByUrl, UnsnoozeByUrl } from './browserSnooze.js';
@@ -28,6 +29,10 @@ import { TICK } from '@switchboard/protocol/events';
 export interface Reply {
   status: number;
   body: unknown;
+  /** A `GET` answer's `ETag`, so the page's next read of an unchanged answer gets 304. */
+  etag?: string;
+  /** A file route's answer: the file's bytes under its media type, sent in place of `body`. */
+  file?: { mime: string; bytes: Buffer };
 }
 
 /** What the router learned of a declared route's caller, never from its body: the page key it owns and whether it came through a remote host. */
@@ -39,22 +44,28 @@ export interface RouteContext {
 /** The statuses a route handler refuses with: any but 200, so only a body of the route's declared response answers 200. */
 export type RefusalStatus = 400 | 403 | 404 | 409 | 500;
 
-/** A refusal's body: why, or each error of a settings draft. */
-export type RefusalBody = { error: string } | { errors: string[] };
+/** A refusal's body: why, with any detail the page reads beside it, such as a change route's `stale`, or each error of a settings draft. */
+export type RefusalBody = { error: string; [detail: string]: unknown } | { errors: string[] };
 
-/** A route handler's refusal. */
-export type Refusal = { status: RefusalStatus; body: RefusalBody };
+/** A route handler's refusal, which carries no `ETag` and no file. */
+export type Refusal = { status: RefusalStatus; body: RefusalBody; etag?: never; file?: never };
 
-/** A route handler's answer: the route's declared response with 200, or a refusal. */
-export type RouteReply<O> = { status: 200; body: O } | Refusal;
+/** A route handler's answer: the route's declared response with 200, and for a `GET` its `ETag`, or a refusal. */
+export type RouteReply<O> = { status: 200; body: O; etag?: string } | Refusal;
+
+/** A file route handler's answer: the file's bytes under its media type, or a refusal. */
+export type FileReply = { status: 200; body: null; file: { mime: string; bytes: Buffer } } | Refusal;
 
 /** A route handler's answer to `R`. */
 export type ReplyTo<R> = R extends Route<infer _, infer O> ? RouteReply<O> : never;
 
 /** A declared route with the hub's handler for its parsed input (architecture.md § Web page). */
 export interface RouteHandler {
-  route: Route<unknown, unknown>;
-  /** Parses a body the router let through as the route's input, refusing a malformed one with 400 and the schema's reason, and answers it. */
+  route: Route<unknown, unknown> | FileRoute<unknown>;
+  /**
+   * Parses a body, or a `GET`'s query, the router let through as the route's input, refusing a malformed one with 400 and the schema's reason,
+   * and answers it.
+   */
   answer(body: unknown, context: RouteContext): Promise<Reply>;
 }
 
@@ -64,6 +75,18 @@ export function handleRoute<I, O>(route: Route<I, O>, handle: (input: I, context
     route,
     answer: async (body, context) => {
       const input = route.input.parse(body);
+
+      return 'error' in input ? { status: 400, body: { error: input.error } } : handle(input.value, context);
+    },
+  };
+}
+
+/** Joins a file route's declaration to the hub's handler, which answers a file or a refusal. */
+export function handleFileRoute<I>(route: FileRoute<I>, handle: (input: I, context: RouteContext) => Promise<FileReply>): RouteHandler {
+  return {
+    route,
+    answer: async (query, context) => {
+      const input = route.input.parse(query);
 
       return 'error' in input ? { status: 400, body: { error: input.error } } : handle(input.value, context);
     },
@@ -120,13 +143,6 @@ export interface PageRoutes {
    */
   console?(key: string, sessionId: string, send: (event: string, data: unknown) => boolean, end: () => void): { close(): void } | { status: number; error: string };
   /**
-   * A change route's answer for a page key (`CHANGE_ROUTES`, architecture.md § Web page), given the request's query and `If-None-Match`, with an
-   * `ETag` when it has one; without it the hub serves none.
-   */
-  changes?(route: string, key: string, query: URLSearchParams, ifNoneMatch: string | undefined): Promise<Reply & { etag?: string }>;
-  /** `file-raw`'s answer: a picture's or a PDF's bytes of the selected conversation's worktree under the Changes routes' checks, or a refusal. */
-  changesRaw?(key: string, query: URLSearchParams): Promise<Reply | { status: 200; raw: { mime: string; bytes: Buffer } }>;
-  /**
    * A local file or folder a link in the page's selected conversation names (architecture.md § Web page), by its real path, read only inside
    * that conversation's folders and scratchpads, or for a paired device (`paired`) only a file inside its current session's working folder;
    * null for any other.
@@ -153,9 +169,6 @@ export interface PageBrowser {
 /** The browser extension's download under `/page/` (PRD R121). */
 export const EXTENSION_DOWNLOAD = '/page/switchboard-extension.zip';
 
-/** The page's read-only change routes, under `/v1/conversation/` (architecture.md § Web page). */
-export const CHANGE_ROUTES = new Set(['changes', 'diff', 'file', 'stack', 'tree', 'search', 'file-raw']);
-
 /** The page's local file routes, under `/v1/conversation/`: a file's view and a picture's or PDF's bytes (architecture.md § Web page). */
 export const LOCAL_FILE_ROUTES = new Set(['local-file', 'local-file-raw']);
 
@@ -168,7 +181,7 @@ const GZIP_MIN_BYTES = 1024;
  * `held-list`, `held-stop` and `held-open` share the holder routes after the page's origin and key checks.
  * The hub itself answers `page-pair`, `page-devices` and `page-device-revoke` (architecture.md § Remote access).
  */
-export const PAGE_COMMANDS = new Set(['held-list', 'held-stop', 'held-open', 'viewed', 'card-draft', 'card-dismiss', 'page-conversation', 'page-holder-restart', 'page-pair', 'page-devices', 'page-device-revoke', 'page-trace']);
+export const PAGE_COMMANDS = new Set(['held-list', 'held-stop', 'held-open', 'card-draft', 'card-dismiss', 'page-conversation', 'page-holder-restart', 'page-pair', 'page-devices', 'page-device-revoke', 'page-trace']);
 
 /**
  * The page commands a device that reaches the page through a remote host may not post (architecture.md § Remote access): pairing and the device
@@ -460,7 +473,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
         ? `page: received an upload of ${size} from ${from}${retry}${mismatch ? `, though it declared ${declared} bytes` : ''}`
         : `page: refused an upload from ${from}${retry} (${outcome})${bytes > 0 ? ` after ${size}` : ''}`, outcome === '200' && !mismatch ? 'debug' : 'warn');
     };
-    const isPageRoute = path === '/' || path === '/page' || path.startsWith('/page/') || path === '/v1/page/list' || path === '/v1/page/hub-log' || path.startsWith('/v1/browser/') || path.startsWith('/v1/conversation/artifact/') || (path === '/v1/conversation/events' && url.searchParams.has('page')) || path === '/v1/conversation/files' || path === '/v1/conversation/console' || (path.startsWith('/v1/conversation/') && (CHANGE_ROUTES.has(path.slice('/v1/conversation/'.length)) || LOCAL_FILE_ROUTES.has(path.slice('/v1/conversation/'.length))));
+    const isPageRoute = path === '/' || path === '/page' || path.startsWith('/page/') || path === '/v1/page/list' || path === '/v1/page/hub-log' || path.startsWith('/v1/browser/') || path.startsWith('/v1/conversation/artifact/') || (path === '/v1/conversation/events' && url.searchParams.has('page')) || path === '/v1/conversation/files' || path === '/v1/conversation/console' || (request.method === 'GET' && routes.get(path)?.route.method === 'GET') || (path.startsWith('/v1/conversation/') && LOCAL_FILE_ROUTES.has(path.slice('/v1/conversation/'.length)));
     const bearer = request.headers.authorization !== undefined;
     const cookiePost = request.method === 'POST' && !bearer && path.startsWith('/v1/conversation/') && (request.headers.cookie !== undefined || isUpload);
 
@@ -814,61 +827,16 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
       return true;
     }
 
-    // A picture or PDF of the selected conversation's worktree, under the Changes routes' checks, never the local file routes' (architecture.md § Web page).
-    // A change route's key must be held by an open page stream of the same sign-in and from the same place, as a local file route's must, so
-    // one device never reads the worktree another device's page has open.
+    // A page key must be held by an open page stream of the same sign-in and from the same place, so one device never reads what another
+    // device's page has open.
     const owns = (key: string): boolean => pageKeyOrigins.get(key) === originOf(origin) && pageKeySessions.get(key) === page.access.sessionOf(request.headers.cookie);
-    const ownKey = (): boolean => owns(window);
-
-    if (request.method === 'GET' && path === '/v1/conversation/file-raw') {
-      if (page.changesRaw === undefined || !page.isPage(window) || !ownKey()) {
-        json(response, page.changesRaw === undefined ? 404 : 403, { error: page.changesRaw === undefined ? 'not found' : page.isPage(window) ? OTHER_SIGN_IN : PAGE_GONE });
-        return true;
-      }
-
-      void page.changesRaw(window, url.searchParams).then(
-        (reply) => {
-          if (!('raw' in reply)) {
-            json(response, reply.status, reply.body);
-            return;
-          }
-
-          // Every picture and PDF gets the artifacts' sandbox, so an SVG's scripts run with an opaque origin.
-          response.writeHead(200, { 'Content-Type': reply.raw.mime, 'Content-Length': reply.raw.bytes.length, 'Cache-Control': 'no-store', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': ARTIFACT_CSP });
-          response.end(reply.raw.bytes);
-        },
-        (error: unknown) => json(response, 500, { error: String(error) }),
-      );
-      return true;
-    }
-
-    // The selected conversation's worktree changes (architecture.md § Web page), read for a page key.
-    if (request.method === 'GET' && CHANGE_ROUTES.has(path.slice('/v1/conversation/'.length))) {
-      if (page.changes === undefined) {
-        json(response, 404, { error: 'not found' });
-        return true;
-      }
-
-      if (!page.isPage(window) || !ownKey()) {
-        json(response, 403, { error: page.isPage(window) ? OTHER_SIGN_IN : PAGE_GONE });
-        return true;
-      }
-
-      const ifNoneMatch = request.headers['if-none-match'];
-
-      void page.changes(path.slice('/v1/conversation/'.length), window, url.searchParams, typeof ifNoneMatch === 'string' ? ifNoneMatch : undefined).then(
-        (reply) => jsonCompressed(request, response, reply),
-        (error: unknown) => json(response, 500, { error: String(error) }),
-      );
-      return true;
-    }
 
     // A local file a link names (architecture.md § Web page), for a page key of this sign-in's own stream; on a paired device only a file in the
     // session's working folder (architecture.md § Remote access).
     if (request.method === 'GET' && LOCAL_FILE_ROUTES.has(path.slice('/v1/conversation/'.length))) {
       const raw = path.endsWith('-raw');
 
-      if (page.localFile === undefined || !page.isPage(window) || pageKeyOrigins.get(window) !== originOf(origin) || pageKeySessions.get(window) !== page.access.sessionOf(request.headers.cookie)) {
+      if (page.localFile === undefined || !page.isPage(window) || !owns(window)) {
         json(response, 403, { error: page.localFile !== undefined && page.isPage(window) ? OTHER_SIGN_IN : PAGE_GONE });
         return true;
       }
@@ -966,6 +934,28 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
     if (declared !== undefined) {
       if (request.method !== declared.route.method) {
         json(response, 404, { error: 'not found' });
+      } else if (request.method === 'GET') {
+        // A read names its page key in its query, and needs no Origin, which a browser leaves off a same-origin GET.
+        if (remote && declared.route.access.localOnly) {
+          json(response, 403, { error: 'Do this from the page on the computer that runs Switchboard.' });
+        } else if (!page.isPage(window)) {
+          json(response, 403, { error: PAGE_GONE });
+        } else if (!owns(window)) {
+          json(response, 403, { error: OTHER_SIGN_IN });
+        } else {
+          declared.answer(Object.fromEntries(url.searchParams), { key: window, remote }).then(
+            (reply) => {
+              if (reply.status === 200 && reply.file !== undefined) {
+                // Every file gets the artifacts' sandbox, so an SVG's scripts run with an opaque origin.
+                response.writeHead(200, { 'Content-Type': reply.file.mime, 'Content-Length': reply.file.bytes.length, 'Cache-Control': 'no-store', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': ARTIFACT_CSP });
+                response.end(reply.file.bytes);
+              } else {
+                jsonCompressed(request, response, reply);
+              }
+            },
+            (error: unknown) => json(response, 500, { error: String(error) }),
+          );
+        }
       } else if (request.headers.origin !== origin.origin) {
         json(response, 403, { error: 'The page posts only from its own origin.' });
       } else if (remote && declared.route.access.localOnly) {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE } from '@switchboard/core/settingsRoutes';
-import { call } from '../call.js';
+import { CHANGES, DIFF, FILE_RAW, TREE } from '@switchboard/protocol/changeRoutes';
+import { call, read, routeUrl } from '../call.js';
 import type { Post, Posted } from '../call.js';
 import { FAILURE_TEXT } from '../request.js';
 
@@ -65,5 +66,73 @@ describe('the typed client', () => {
       acme: { fields: [model, path], permissionModes: ['auto', ''], launch: { permissionMode: '', model: 'model' } },
       other: { fields: [], permissionModes: [], launch: { permissionMode: '', model: '' } },
     });
+  });
+});
+
+describe("the typed client's reads", () => {
+  const tree = { scopeGen: 3, paths: ['a b.ts', 'src/x.ts'], ignored: ['dist/'], more: false };
+  /** Request deps whose fetch records each request and answers `answer`, and whose timers run only when the test runs them. */
+  const requesting = (answer: (url: string) => Promise<Response> | Response) => {
+    const sent: Array<{ url: string; headers: unknown; credentials: unknown }> = [];
+    const timers: Array<{ run: () => void; ms: number }> = [];
+    const deps = {
+      fetch: (async (url: string, init: RequestInit) => {
+        sent.push({ url, headers: init.headers, credentials: init.credentials });
+        return answer(url);
+      }) as unknown as typeof fetch,
+      setTimeout: (run: () => void, ms: number) => timers.push({ run, ms }),
+      clearTimeout: () => {},
+    };
+
+    return { deps, sent, timers };
+  };
+  const responding = (status: number, body: unknown, etag: string | null = null) => ({ status, ok: status >= 200 && status < 300, headers: new Headers(etag === null ? {} : { ETag: etag }), json: async () => body }) as unknown as Response;
+
+  it("addresses a read by its declaration's path, the page key and the given input in order, encoded", () => {
+    expect(routeUrl(DIFF, 'pk 1', { path: 'docs/a b&c.md', sides: '0', ws: 'ignore' })).toBe('/v1/conversation/diff?window=pk%201&path=docs%2Fa%20b%26c.md&sides=0&ws=ignore');
+    expect(routeUrl(FILE_RAW, 'pk', { path: 'shot.png', side: 'base', from: 'HEAD', to: 'worktree' })).toBe('/v1/conversation/file-raw?window=pk&path=shot.png&side=base&from=HEAD&to=worktree');
+  });
+
+  it("reads within the declaration's deadline with the sign-in's cookie and answers the parsed value and its ETag", async () => {
+    const { deps, sent, timers } = requesting(() => responding(200, tree, '"t1"'));
+
+    expect(await read(deps, TREE, 'pk', {})).toEqual({ value: tree, etag: '"t1"' });
+    expect(sent).toEqual([{ url: '/v1/conversation/tree?window=pk', headers: undefined, credentials: 'same-origin' }]);
+    expect(timers.map((one) => one.ms)).toEqual([TREE.timeoutMs]);
+  });
+
+  it('sends the ETag it holds and answers unchanged for a 304', async () => {
+    const { deps, sent } = requesting(() => responding(304, null));
+
+    expect(await read(deps, TREE, 'pk', {}, '"t1"')).toEqual({ unchanged: true });
+    expect(sent[0]!.headers).toEqual({ 'If-None-Match': '"t1"' });
+  });
+
+  it("passes a refusal through with the hub's reason and its other fields, and says why when the hub gave none", async () => {
+    const stale = { error: 'The chosen commit is no longer on this branch.', stale: true };
+
+    expect(await read(requesting(() => responding(409, stale)).deps, CHANGES, 'pk', { from: 'a'.repeat(40), to: 'b'.repeat(40) })).toEqual({ failed: { status: 409, body: stale } });
+    expect(await read(requesting(() => responding(500, null)).deps, TREE, 'pk', {})).toEqual({ failed: { status: 500, body: { error: 'Switchboard could not load this (status 500). Try again.' } } });
+  });
+
+  it('turns a 200 answer the declaration does not read into a failure, never a value', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    for (const body of [{ ...tree, ignored: undefined }, { ...tree, scopeGen: '3' }, [], null]) {
+      expect(await read(requesting(() => responding(200, body)).deps, TREE, 'pk', {})).toEqual({ failed: { status: 200, body: { error: FAILURE_TEXT.bad } } });
+    }
+
+    expect(warn).toHaveBeenCalledWith('Switchboard: /v1/conversation/tree answered in another form: ignored: Expected a list.');
+    warn.mockRestore();
+  });
+
+  it('answers no answer, and one past its deadline, as a failure that says the hub did not answer', async () => {
+    expect(await read(requesting(() => Promise.reject(new TypeError('Failed to fetch'))).deps, TREE, 'pk', {})).toEqual({ failed: { status: 0, body: { error: 'Switchboard did not answer: TypeError: Failed to fetch' } } });
+
+    const { deps, timers } = requesting(() => new Promise<Response>(() => {}));
+    const reading = read(deps, TREE, 'pk', {});
+
+    timers[0]!.run();
+    expect(await reading).toEqual({ failed: { status: 0, body: { error: 'Switchboard did not answer: TimeoutError: That took too long.' } } });
   });
 });

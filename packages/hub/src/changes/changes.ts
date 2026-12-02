@@ -11,6 +11,8 @@ import { nodeGit } from './git.js';
 import type { Git, GitResult } from './git.js';
 import { outOfScope } from '../access/windows.js';
 import type { WindowScope } from '../access/windows.js';
+import type { FileReply, Refusal, RouteReply } from '../routes/server.js';
+import { DIFF_EXPECTED, FILE_EXPECTED, RANGE_EXPECTED, VIEWED_EXPECTED } from '@switchboard/protocol/changeRoutes';
 
 /**
  * The web page's Changes list (PRD R118, architecture.md § Web page): a worktree's changes from its merge base to disk, read with the git CLI
@@ -740,7 +742,8 @@ export async function readDiff(changes: WorktreeChanges, path: string, git: Git 
   return { ...base, patch: patch.stdout.toString('utf8'), old: old?.toString('utf8') ?? null, new: now?.toString('utf8') ?? null };
 }
 
-export type ChangesReply = { status: number; body: unknown; etag?: string };
+/** A `viewed` tick's answer. */
+export type Ticked = RouteReply<{ path: string; hash: string; viewed: boolean }>;
 
 export interface PageChangesDeps {
   isPage(key: string): boolean;
@@ -913,10 +916,10 @@ async function readRaw(root: string, at: { path: string; ref: string | null }, g
   return mime === null ? null : { mime, bytes: read!.bytes as Buffer };
 }
 
-const RANGE_REFUSED = { status: 400, body: { error: 'Expected from base, HEAD or a commit, and to worktree or a commit.' } };
+const RANGE_REFUSED: Refusal = { status: 400, body: { error: RANGE_EXPECTED } };
 
 /** Why a page key gets no changes: not a page's, or no selected conversation with a folder yet. */
-export function unscoped(deps: PageChangesDeps, key: string): ChangesReply | WindowScope {
+export function unscoped(deps: PageChangesDeps, key: string): Refusal | WindowScope {
   const known = deps.isPage(key);
   const scope = known ? deps.scope(key) : null;
 
@@ -949,7 +952,6 @@ export function same(deps: PageChangesDeps, key: string, scope: WindowScope): bo
 }
 
 export const CONVERSATION_MOVED = "The window's conversation changed.";
-export const VIEWED_REFUSED = 'Expected {window, scopeGen, opId, path, hash, viewed[, from, to]}.';
 
 /** How many pages' reads of their changes are kept (`PageChanges`). */
 const KEPT_READS = 16;
@@ -1083,7 +1085,7 @@ export class PageChanges {
    * `GET /v1/conversation/changes?window=<page key>[&from=<point>][&to=<point>]`: the selected conversation's worktree's `ChangesView` for the range
    * (`parseRange`), every change since the base by default; 400 for another `from` or `to`, 409 with `stale` for a commit no longer on the branch.
    */
-  async changes(key: string, from: unknown = null, to: unknown = null): Promise<ChangesReply> {
+  async changes(key: string, from: unknown = null, to: unknown = null): Promise<RouteReply<ChangesView & { scopeGen: number }>> {
     const range = parseRange(from, to);
 
     if (range === null) {
@@ -1121,9 +1123,9 @@ export class PageChanges {
    * that is one of the selected conversation's change rows in the range now, with both sides, or with `sides` `0` the patch alone. 400 for a
    * path that is not a plain relative one or another `sides`, `from` or `to`, 404 for one that is no row.
    */
-  async diff(key: string, path: unknown, sides: unknown = null, from: unknown = null, to: unknown = null, ws: unknown = null): Promise<ChangesReply> {
+  async diff(key: string, path: unknown, sides: unknown = null, from: unknown = null, to: unknown = null, ws: unknown = null): Promise<RouteReply<DiffView>> {
     if (!relativePath(path) || (sides !== null && sides !== '0' && sides !== '1') || (ws !== null && ws !== 'ignore')) {
-      return { status: 400, body: { error: 'Expected a path relative to the worktree, sides 0 or 1, and ws ignore or none.' } };
+      return { status: 400, body: { error: DIFF_EXPECTED } };
     }
 
     const range = parseRange(from, to);
@@ -1175,9 +1177,9 @@ export class PageChanges {
    * worktree read whole (`readFileView`), `base` at the range's start and `disk` at its end; 400 for a path that is not plain and relative or
    * another side, `from` or `to`, 404 for one it does not answer.
    */
-  async file(key: string, path: unknown, side: unknown, from: unknown = null, to: unknown = null): Promise<ChangesReply> {
+  async file(key: string, path: unknown, side: unknown, from: unknown = null, to: unknown = null): Promise<RouteReply<FileView>> {
     if (!relativePath(path) || (side !== 'disk' && side !== 'base')) {
-      return { status: 400, body: { error: 'Expected a path relative to the worktree and a side, disk or base.' } };
+      return { status: 400, body: { error: FILE_EXPECTED } };
     }
 
     const range = parseRange(from, to);
@@ -1236,9 +1238,9 @@ export class PageChanges {
    * `GET /v1/conversation/file-raw?window=<page key>&path=<path>&side=disk|base[&from=<point>][&to=<point>]`: a picture's or a PDF's bytes,
    * for a file `file` would read (`readFileView`'s checks), whose extension and leading bytes agree (`mediaOf`), up to {@link RAW_MAX_BYTES}.
    */
-  async fileRaw(key: string, path: unknown, side: unknown, from: unknown = null, to: unknown = null): Promise<ChangesReply | { status: 200; raw: { mime: string; bytes: Buffer } }> {
+  async fileRaw(key: string, path: unknown, side: unknown, from: unknown = null, to: unknown = null): Promise<FileReply> {
     if (!relativePath(path) || (side !== 'disk' && side !== 'base')) {
-      return { status: 400, body: { error: 'Expected a path relative to the worktree and a side, disk or base.' } };
+      return { status: 400, body: { error: FILE_EXPECTED } };
     }
 
     const range = parseRange(from, to);
@@ -1274,7 +1276,7 @@ export class PageChanges {
       return { status: 409, body: { error: CONVERSATION_MOVED } };
     }
 
-    return raw === null ? { status: 404, body: { error: 'Only a picture or a PDF of this worktree is sent as a file.' } } : { status: 200, raw };
+    return raw === null ? { status: 404, body: { error: 'Only a picture or a PDF of this worktree is sent as a file.' } } : { status: 200, body: null, file: raw };
   }
 
   /**
@@ -1283,12 +1285,12 @@ export class PageChanges {
    * the row in (`parseRange`), and a range to a commit keeps its ticks apart from those of a range to disk. 409 when the file's content changed
    * since, so a tick is never kept for content the operator did not see, or for a stale `scopeGen`; 404 for a path that is no row.
    */
-  async viewedCommand(body: Record<string, unknown>): Promise<ChangesReply> {
+  async viewedCommand(body: Record<string, unknown>): Promise<Ticked> {
     const { window, scopeGen, opId, path, hash, viewed } = body;
     const range = parseRange(body['from'], body['to']);
 
     if (typeof window !== 'string' || !Number.isInteger(scopeGen) || typeof opId !== 'string' || opId === '' || opId.length > 100 || !relativePath(path) || typeof hash !== 'string' || hash.length > 100 || typeof viewed !== 'boolean' || range === null) {
-      return { status: 400, body: { error: VIEWED_REFUSED } };
+      return { status: 400, body: { error: VIEWED_EXPECTED } };
     }
 
     // A retried `opId` answers as the first did, so a lost answer never sets a tick again after a later one.
@@ -1310,9 +1312,9 @@ export class PageChanges {
   }
 
   /** Each `viewed`'s answer by page key and `opId`, the last {@link TICKED_KEPT}. */
-  readonly #ticked = new Map<string, ChangesReply>();
+  readonly #ticked = new Map<string, Ticked>();
 
-  async #tick(window: string, scopeGen: number, path: string, hash: string, viewed: boolean, range: ChangeRange): Promise<ChangesReply> {
+  async #tick(window: string, scopeGen: number, path: string, hash: string, viewed: boolean, range: ChangeRange): Promise<Ticked> {
     const scope = unscoped(this.deps, window);
 
     if ('status' in scope) {

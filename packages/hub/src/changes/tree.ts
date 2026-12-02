@@ -1,9 +1,11 @@
 import { readdir } from 'node:fs/promises';
 import { entryInside, etagOf, fields, ignoredByGit, relativePath, same, unscoped } from './changes.js';
-import type { ChangesReply, PageChangesDeps } from './changes.js';
+import type { PageChangesDeps } from './changes.js';
+import type { RouteReply } from '../routes/server.js';
 import { nodeGit, startGit } from './git.js';
 import type { Git, SpawnGit } from './git.js';
 import type { WindowScope } from '../access/windows.js';
+import { SEARCH_EXPECTED, TREE_EXPECTED } from '@switchboard/protocol/changeRoutes';
 import { DEFAULT_EXPLORER_FOLDERS, HIDDEN_NAMES, hiddenPath, shownIgnored } from './explorer.js';
 
 /**
@@ -90,7 +92,6 @@ export function globPattern(glob: string): RegExp | null {
   return new RegExp(text.includes('/') ? `^${source}$` : `(^|/)${source}$`, 'i');
 }
 
-const SEARCH_REFUSED = 'Expected q, and case, word and regex as 0 or 1, and gen as a number.';
 
 export interface PageTreeDeps extends Pick<PageChangesDeps, 'isPage' | 'scope'> {
   git?: Git;
@@ -112,9 +113,9 @@ export class PageTree {
    * own entries, read from disk: 400 for a path that is not plain and relative or names `.git` or node_modules, 404 for one that is not a
    * shown ignored folder inside the worktree by real path, as a learned folder deleted since is. Links and junctions are left out, as the file routes refuse them; so are {@link HIDDEN_NAMES}.
    */
-  async tree(key: string, dir: string | null = null): Promise<ChangesReply> {
+  async tree(key: string, dir: string | null = null): Promise<RouteReply<TreeView & { scopeGen: number }>> {
     if (dir !== null && (!relativePath(dir) || hiddenPath(dir))) {
-      return { status: 400, body: { error: 'Expected dir as a plain relative path of a folder.' } };
+      return { status: 400, body: { error: TREE_EXPECTED } };
     }
 
     const scope = unscoped(this.deps, key);
@@ -130,7 +131,7 @@ export class PageTree {
     return this.deps.folders?.(scope) ?? Promise.resolve([...DEFAULT_EXPLORER_FOLDERS]);
   }
 
-  async #top(key: string, scope: WindowScope): Promise<ChangesReply> {
+  async #top(key: string, scope: WindowScope): Promise<RouteReply<TreeView & { scopeGen: number }>> {
     const git = this.deps.git ?? nodeGit;
     const [listed, status, folders] = await Promise.all([
       git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], scope.cwd!),
@@ -155,7 +156,7 @@ export class PageTree {
     return { status: 200, body, etag: etagOf(body) };
   }
 
-  async #folder(key: string, scope: WindowScope, dir: string): Promise<ChangesReply> {
+  async #folder(key: string, scope: WindowScope, dir: string): Promise<RouteReply<TreeView & { scopeGen: number }>> {
     const git = this.deps.git ?? nodeGit;
     const folders = await this.#folders(scope);
     const real = shownIgnored(folders, `${dir}/`) ? await entryInside(scope.cwd!, dir, 'folder') : null;
@@ -196,14 +197,14 @@ export class PageTree {
    * git lists, literal unless `regex`, ignoring case unless `case`. A search with an older `gen` than the page's newest is refused (409) and
    * cancels nothing; a newer one stops the one running.
    */
-  async search(key: string, query: URLSearchParams): Promise<ChangesReply> {
+  async search(key: string, query: URLSearchParams): Promise<RouteReply<SearchView & { scopeGen: number }>> {
     const q = query.get('q') ?? '';
     const flag = (name: string) => query.get(name) ?? '0';
     const gen = /^\d{1,15}$/.test(query.get('gen') ?? '') ? Number(query.get('gen')) : NaN;
     const glob = query.get('glob') ?? '';
 
     if (q === '' || q.length > 1000 || !Number.isSafeInteger(gen) || gen < 0 || !['case', 'word', 'regex'].every((name) => flag(name) === '0' || flag(name) === '1') || glob.length > 500) {
-      return { status: 400, body: { error: SEARCH_REFUSED } };
+      return { status: 400, body: { error: SEARCH_EXPECTED } };
     }
 
     const scope = unscoped(this.deps, key);

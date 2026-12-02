@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, openSync, renameSync, rmSync, symlinkSync, writ
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { handleRoute, LOCAL_PAGE_COMMANDS, PAGE_COMMANDS, listenHub } from '../../routes/server.js';
+import { handleFileRoute, handleRoute, LOCAL_PAGE_COMMANDS, PAGE_COMMANDS, listenHub } from '../../routes/server.js';
 import { zip } from '../../install/browserExtension.js';
 import { unzip } from '../../install/test/zip.js';
 import type { HubServer, PageRoutes } from '../../routes/server.js';
@@ -20,6 +20,8 @@ import { HISTORY, PAGE_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRout
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, CONSOLE_INPUT_CHARS, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
+import { CHANGES, DIFF, FILE, FILE_RAW, MARK_VIEWED, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
+import type { ChangesList } from '@switchboard/protocol';
 import type { Route } from '@switchboard/core';
 import { PAGE_CSP } from '../page.js';
 import { artifactFile, cookieValue, deviceLabel, knownDevice, pairHtml, SIGNED_OUT_HTML, PAIR_CODE_TRIES, PAIR_MS, PAIR_SCRIPT, pageOrigin, dockRowOf, findFiles, pageHeader, loopbackHost, PageAccess, pageCookie, PUBLIC_PAGE_FILES, PAGE_LINK_MS, PAGE_SESSION_MS, PAGE_SESSIONS_KEPT, pageActionEvent, pageActions, pageCommandOf, pageGroups, pageList, pageOpens, pageReportOf, poolRowOf, rowOpenUrl, tabUrl } from '../page.js';
@@ -788,6 +790,21 @@ function sendBytes(port: number, path: string, headers: Record<string, string>, 
   });
 }
 
+/** A `changes` answer as the hub sends it, long enough to be gzipped. */
+const CHANGED: ChangesList = {
+  scopeGen: 1,
+  base: 'b'.repeat(40),
+  head: 'c'.repeat(40),
+  from: 'base',
+  to: 'worktree',
+  commits: [{ sha: 'c'.repeat(40), parent: 'b'.repeat(40), subject: 'Add the files', authored: 1_700_000_000, committed: 1_700_000_000, time: 1_700_000_000 }],
+  commitsMore: false,
+  rows: Array.from({ length: 12 }, (_, index) => ({ path: `src/file-${index}.ts`, status: 'M' as const, stages: ['working' as const], additions: 2, deletions: 1, binary: false, hash: 'd'.repeat(40), viewed: false })),
+  stages: { committed: 0, staged: 0, working: 12, untracked: 0 },
+  shown: 12,
+  total: 12,
+};
+
 describe('the web page routes', () => {
   let server: HubServer;
   let store: Store;
@@ -853,8 +870,6 @@ describe('the web page routes', () => {
       isPage: (key) => pages.has(key),
       list: () => [{ kind: 'item', title: 'T', conversations: [] }],
       files: async (key) => (key === 'page-1' ? [{ path: 'a.ts', dir: false }] : null),
-      changes: async (route, key, query) => (route === 'changes' && key === 'page-1' ? { status: 200, body: { rows: 'x'.repeat(2000), q: query.get('q') }, etag: 'e1' } : { status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } }),
-      changesRaw: async (key, query) => (key === 'page-1' && query.get('path') === 'shot.png' ? { status: 200 as const, raw: { mime: 'image/svg+xml', bytes: Buffer.from('<svg/>') } } : { status: 404, body: { error: 'Only a picture or a PDF of this worktree is sent as a file.' } }),
       artifact: (key, name) => {
         const external = join(folder, 'report.md');
 
@@ -915,13 +930,25 @@ describe('the web page routes', () => {
         '/holder/list': async (body) => { posted.push(body); return { status: 200, body: { held: [] } }; },
         '/holder/stop': async (body) => { posted.push(body); return { status: 200, body: { stopped: 's' } }; },
       },
-      routes: [SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, HISTORY, PAGE_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE, SEND, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS].map((route: Route<unknown, unknown>) =>
-        handleRoute(route, async (input, context) => {
+      routes: [
+        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, HISTORY, PAGE_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE, SEND, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED].map((route: Route<unknown, unknown>) =>
+          handleRoute(route, async (input, context) => {
+            posted.push(input);
+            contexts.push(context);
+            return { status: 200, body: { command: route.path.slice('/v1/conversation/'.length) } };
+          }),
+        ),
+        // The worktree's reads: the list as the hub sends it, under an ETag, and a picture's bytes.
+        handleRoute(CHANGES, async (input, context) => {
           posted.push(input);
           contexts.push(context);
-          return { status: 200, body: { command: route.path.slice('/v1/conversation/'.length) } };
+          return { status: 200, body: { ...CHANGED, from: input.from ?? 'base' }, etag: 'e1' };
         }),
-      ),
+        handleFileRoute(FILE_RAW, async (input) =>
+          input.path === 'shot.png' ? { status: 200, body: null, file: { mime: 'image/svg+xml', bytes: Buffer.from('<svg/>') } } : { status: 404, body: { error: 'Only a picture or a PDF of this worktree is sent as a file.' } },
+        ),
+        ...[DIFF, FILE, STACK, TREE, SEARCH].map((route: Route<unknown, unknown>) => handleRoute(route, async () => ({ status: 409, body: { error: 'This conversation has no folder yet.' } }))),
+      ],
     });
 
     const link = await send(server.port, 'POST', '/page/link', { Authorization: `Bearer ${server.token}` });
@@ -1401,6 +1428,8 @@ describe('the web page routes', () => {
     for (const command of ['send', 'answer', 'resume', 'prompt', 'prompt-key', 'console-input', 'context-details', 'commands']) {
       expect(PAGE_COMMANDS.has(command)).toBe(false);
     }
+    // And a changed file's viewed tick.
+    expect(PAGE_COMMANDS.has('viewed')).toBe(false);
 
     const devices = JSON.parse((await post('page-devices', { Cookie: localCookie, Origin: here })).body) as { devices: Array<{ id: string; label: string; host: string | null; login: string | null; current: boolean }> };
 
@@ -1631,7 +1660,7 @@ describe('the web page routes', () => {
   });
 
   it('exchanges a one-time link for an HttpOnly, SameSite=Strict cookie and serves the page only with it, under its own CSP', async () => {
-    const { url } = await serve();
+    const { url, posted } = await serve();
 
     expect(url.host).toBe(`127.0.0.1:${server.port}`);
     expect((await send(server.port, 'POST', '/page/link', {})).status).toBe(401);
@@ -1690,12 +1719,15 @@ describe('the web page routes', () => {
     expect(JSON.parse(files.body)).toEqual({ files: [{ path: 'a.ts', dir: false }] });
     expect((await send(server.port, 'GET', '/v1/conversation/files?window=page-2&q=a', { Cookie: cookie })).status).toBe(403);
 
-    // The change routes: for a page key only, with the cookie, gzipped when taken, and 304 for the ETag the page holds.
-    const changes = await send(server.port, 'GET', '/v1/conversation/changes?window=page-1&q=z', { Cookie: cookie });
+    // The change routes: for a page key only, with the cookie, gzipped when taken, and 304 for the ETag the page holds. The handler gets the
+    // query as its input and the page key from the router.
+    posted.length = 0;
+    const changes = await send(server.port, 'GET', '/v1/conversation/changes?window=page-1&from=HEAD&to=worktree', { Cookie: cookie });
 
     expect(changes.status).toBe(200);
     expect(changes.headers['etag']).toBe('"e1"');
-    expect(JSON.parse(changes.body)).toEqual({ rows: 'x'.repeat(2000), q: 'z' });
+    expect(CHANGES.response.parse(JSON.parse(changes.body))).toEqual({ value: { ...CHANGED, from: 'HEAD' } });
+    expect(posted.splice(0)).toEqual([{ from: 'HEAD', to: 'worktree' }]);
     const gzipped = await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'Accept-Encoding': 'gzip' });
 
     expect(gzipped.headers['content-encoding']).toBe('gzip');
@@ -1711,15 +1743,25 @@ describe('the web page routes', () => {
 
       expect(plain.headers['content-encoding']).toBeUndefined();
       expect(plain.headers['etag']).toBe('"e1"');
-      expect(JSON.parse(plain.body)).toEqual({ rows: 'x'.repeat(2000), q: null });
+      expect(JSON.parse(plain.body)).toEqual(CHANGED);
     }
 
     expect((await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'Accept-Encoding': 'br;q=1, gzip;q=0.5' })).headers['content-encoding']).toBe('gzip');
     expect(unchanged.status).toBe(304);
     expect(unchanged.headers['vary']).toBe('Accept-Encoding');
     expect((await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', { Cookie: cookie, 'If-None-Match': '"e1"' })).status).toBe(304);
+    // None of the refusals below reaches the handler.
+    posted.length = 0;
     expect((await send(server.port, 'GET', '/v1/conversation/changes?window=page-2', { Cookie: cookie })).status).toBe(403);
+    expect((await send(server.port, 'GET', '/v1/conversation/changes', { Cookie: cookie })).status).toBe(403);
     expect((await send(server.port, 'GET', '/v1/conversation/changes?window=page-1', {})).status).toBe(401);
+    // A read is a GET; a post to its path is refused before its handler runs.
+    expect((await send(server.port, 'POST', '/v1/conversation/changes', { Cookie: cookie, Origin: `http://127.0.0.1:${server.port}`, 'Content-Type': 'application/json' }, { window: 'page-1' })).status).toBe(404);
+    // A read's query the declaration does not take is refused with its reason.
+    const pathless = await send(server.port, 'GET', '/v1/conversation/file?window=page-1&side=disk', { Cookie: cookie });
+
+    expect([pathless.status, JSON.parse(pathless.body)]).toEqual([400, { error: 'Expected a path relative to the worktree and a side, disk or base.' }]);
+    expect(posted).toEqual([]);
 
     // A worktree picture under the Changes routes' checks, always with the artifacts' sandbox.
     const raw = await send(server.port, 'GET', '/v1/conversation/file-raw?window=page-1&path=shot.png&side=disk', { Cookie: cookie });
@@ -2596,6 +2638,81 @@ describe('the web page routes', () => {
     }
 
     expect(contexts).toEqual([{ key: 'page-2', remote: true }, { key: 'page-2', remote: true }, { key: 'page-2', remote: true }, { key: 'page-2', remote: true }]);
+
+    adaPage.destroy();
+    phonePage.destroy();
+    await until(() => (server.clients() === 0 ? true : null));
+  });
+
+  it("answers the worktree's routes for the page that owns the page key, with the parsed input, and refuses before the handler runs", async () => {
+    const { posted, contexts } = await serve();
+    const here = `http://127.0.0.1:${server.port}`;
+    const signIn = async (headers: Record<string, string> = {}, path = '/page/link') => {
+      const link = new URL(JSON.parse((await send(server.port, 'POST', path, { Authorization: `Bearer ${server.token}` })).body).url);
+
+      return String((await send(server.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
+    };
+    const openPage = (headers: Record<string, string>) => {
+      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, ...headers } }, (response) => response.resume());
+
+      stream.on('error', () => {});
+      stream.end();
+      return stream;
+    };
+    const ada = await signIn();
+    const ben = await signIn();
+    const adaPage = openPage({ Cookie: ada });
+
+    await until(() => (server.clients() === 1 ? true : null));
+
+    const post = (headers: Record<string, string>, body: unknown) => send(server.port, 'POST', MARK_VIEWED.path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
+    const tick = { scopeGen: 3, opId: 'o1', path: 'src/a.ts', hash: 'd'.repeat(40), viewed: true };
+    const ticked = await post({ Cookie: ada }, { window: 'page-1', ...tick, from: 'HEAD', to: 'worktree' });
+
+    expect([ticked.status, JSON.parse(ticked.body)]).toEqual([200, { command: 'viewed' }]);
+    expect(posted.splice(0)).toEqual([{ ...tick, from: 'HEAD', to: 'worktree' }]);
+    expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }]);
+
+    const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const form = 'Expected {window, scopeGen, opId, path, hash, viewed[, from, to]}.';
+    const refusals: Array<[Record<string, string>, unknown, number, unknown]> = [
+      [{ Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', ...tick }, 403, { error: 'The page posts only from its own origin.' }],
+      [{ Cookie: 'sb_page=forged' }, { window: 'page-1', ...tick }, 401, { error: 'unauthorized' }],
+      // Ben is signed in, but page-1 is Ada's page.
+      [{ Cookie: ben }, { window: 'page-1', ...tick }, 403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }],
+      [{ Cookie: ada }, { window: 'page-9', ...tick }, 403, { error: gone }],
+      [{ Cookie: ada }, { window: 'page-1', ...tick, viewed: 'yes' }, 400, { error: form }],
+      [{ Cookie: ada }, { window: 'page-1', ...tick, scopeGen: '3' }, 400, { error: form }],
+      [{ Cookie: ada }, { window: 'page-1', ...tick, hash: undefined }, 400, { error: form }],
+    ];
+
+    for (const [headers, body, status, error] of refusals) {
+      const refused = await post(headers, body);
+
+      expect([refused.status, JSON.parse(refused.body)]).toEqual([status, error]);
+    }
+
+    // A read takes its page key from its query, refused for another sign-in's key or one no page holds.
+    const read = (path: string, headers: Record<string, string>) => send(server.port, 'GET', path, { Host: `127.0.0.1:${server.port}`, ...headers });
+
+    expect((await read('/v1/conversation/changes?window=page-1', { Cookie: ben })).status).toBe(403);
+    expect((await read('/v1/conversation/changes?window=page-9', { Cookie: ada })).status).toBe(403);
+    expect((await read('/v1/conversation/search?window=page-1&q=x', { Cookie: ada })).status).toBe(400);
+    expect(posted).toEqual([]);
+
+    // A paired device reads with its own page key, and its handler is told the read came through a remote host.
+    remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['ada@example.com'] };
+    const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'Tailscale-User-Login': 'ada@example.com' };
+    const phone = await signIn(ts, '/page/pair');
+    const phonePage = openPage({ ...ts, Cookie: phone });
+
+    await until(() => (server.clients() === 2 ? true : null));
+
+    const phoneRead = await read('/v1/conversation/changes?window=page-2&from=base&to=worktree', { ...ts, Cookie: phone });
+
+    expect([phoneRead.status, CHANGES.response.parse(JSON.parse(phoneRead.body))]).toEqual([200, { value: CHANGED }]);
+    expect(posted.splice(0)).toEqual([{ from: 'base', to: 'worktree' }]);
+    expect(contexts.splice(0)).toEqual([{ key: 'page-2', remote: true }]);
 
     adaPage.destroy();
     phonePage.destroy();

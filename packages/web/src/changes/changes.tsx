@@ -16,8 +16,13 @@ import { worktreeMarkdown } from './changesMarkdown.js';
 import { ChangesTreeView, ignoredSet, isIgnored, newTree, PEEKS_KEPT } from './changesTree.js';
 import type { TreeMode, TreeState } from './changesTree.js';
 import type { LineRange } from '../diff/types.js';
-import type { ChangeRow, ChangesList, ChangeStage, ChangeStatus, CommitInfo, DiffData, FileData, SearchData, StackData, TreeData } from '@switchboard/protocol';
+import type { ChangeRow, ChangesList, ChangeStage, ChangeStatus, CommitInfo, DiffData, FileData } from '@switchboard/protocol';
 import type { Viewed } from '@switchboard/protocol/events';
+import { CHANGES, DIFF, FILE, FILE_RAW, SEARCH, STACK, TREE } from '@switchboard/protocol/changeRoutes';
+import type { Range, ViewedTick } from '@switchboard/protocol/changeRoutes';
+import { read as readRoute, routeUrl } from '../connection/call.js';
+import type { Called, ReadAnswer } from '../connection/call.js';
+import type { RequestDeps } from '../connection/request.js';
 import type { ChangesMount, DiffModule, DiffMount, RowContent } from '../diff/types.js';
 
 export type { ChangeRow, ChangesList, ChangeStage, ChangeStatus, CommitInfo } from '@switchboard/protocol';
@@ -511,8 +516,14 @@ export function renderChangesBar(changes: ChangesView, wrapped: boolean, now = D
   ];
 }
 
+/** Why a read gave no value: the hub's sentence, or `read`'s own. */
+function errorOf(answer: ReadAnswer<unknown>): string {
+  return 'failed' in answer ? String(answer.failed.body['error']) : '';
+}
+
 export interface ChangesDeps {
-  fetch: typeof fetch;
+  /** What the change routes' reads are made with, each within its declaration's deadline. */
+  requests: RequestDeps;
   /** The page key, null before the stream's hello. */
   key(): string | null;
   draw(): void;
@@ -526,8 +537,8 @@ export interface ChangesDeps {
   takePane(pane: HTMLElement): void;
   /** The work item the page shows, which a `viewed` event must name. */
   workItemId(): number | null;
-  /** Posts a command for the conversation the page shows, with its `scopeGen`. */
-  command(name: string, body: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }>;
+  /** Ticks a file viewed, or clears its tick, for the conversation the page shows, with its `scopeGen`. */
+  markViewed(tick: Omit<ViewedTick, 'scopeGen' | 'opId'>): Promise<Called<{ path: string; hash: string; viewed: boolean }>>;
   /** The diff viewer's layout and wrapping, from the settings (`web.diffLayout`, `web.diffWrap`). */
   diffSettings(): { layout: DiffLayout; wrap: DiffWrap };
   /** Whether the page is this computer's, which can open VS Code; a paired device's notes do not offer it. */
@@ -1004,8 +1015,8 @@ export class ChangesController {
   }
 
   /** The diffs' ignore-whitespace query, part of every diff read and of the key a held diff is kept by. */
-  #ws(): string {
-    return this.view.ignoreSpace ? '&ws=ignore' : '';
+  #ws(): { ws?: string } {
+    return this.view.ignoreSpace ? { ws: 'ignore' } : {};
   }
 
   /** What a held diff was read against: the list's range, and whether whitespace was ignored. */
@@ -1030,45 +1041,33 @@ export class ChangesController {
       return;
     }
 
-    const read = async <T,>(url: string): Promise<{ body: T } | { error: string }> => {
-      try {
-        const response = await this.deps.fetch(url, { credentials: 'same-origin' });
-        const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-
-        return response.ok ? { body: body as T } : { error: String(body['error'] ?? `Switchboard could not load this (status ${response.status}). Try again.`) };
-      } catch (failure) {
-        return { error: `Switchboard did not answer: ${String(failure)}` };
-      }
-    };
-    const window = encodeURIComponent(key);
     const uncommittedShown = this.view.list !== null && sameRange(rangeOf(this.view.list), UNCOMMITTED);
     const [stack, tree, uncommitted] = await Promise.all([
-      read<StackData>(`/v1/conversation/stack?window=${window}${force ? '&refresh=1' : ''}`),
-      retry ? null : read<TreeData>(`/v1/conversation/tree?window=${window}`),
-      retry || uncommittedShown ? null : read<ChangesList>(`/v1/conversation/changes?window=${window}&from=HEAD&to=worktree`),
+      readRoute(this.deps.requests, STACK, key, force ? { refresh: '1' } : {}),
+      retry ? null : readRoute(this.deps.requests, TREE, key, {}),
+      retry || uncommittedShown ? null : readRoute(this.deps.requests, CHANGES, key, { from: UNCOMMITTED.from, to: UNCOMMITTED.to }),
     ]);
 
     if (gen !== this.#treeGen || order !== this.#treeReads) {
       return;
     }
 
-    // An answer without the fields the tree draws from, as from a hub older than the page, is no answer.
-    if ('body' in stack && Array.isArray(stack.body.links) && Array.isArray(stack.body.commitIds)) {
-      this.tree.stack = stack.body;
+    if ('value' in stack) {
+      this.tree.stack = stack.value;
       this.tree.stackError = null;
 
-      if (stack.body.github.state === 'pending' && !retry) {
+      if (stack.value.github.state === 'pending' && !retry) {
         this.#stackRetry = setTimeout(() => {
           this.#stackRetry = null;
           void this.#readTree(false, true);
         }, 3_500);
       }
-    } else if ('error' in stack) {
-      this.tree.stackError = stack.error;
+    } else {
+      this.tree.stackError = errorOf(stack);
     }
 
-    if (tree !== null && 'body' in tree && Array.isArray(tree.body.paths)) {
-      this.tree.tree = tree.body;
+    if (tree !== null && 'value' in tree) {
+      this.tree.tree = tree.value;
 
       // The ignored folders read so far are read again, as the worktree's files were; a closed one is read when it opens.
       for (const dir of [...this.tree.ignored.keys()]) {
@@ -1080,8 +1079,8 @@ export class ChangesController {
       }
     }
 
-    if (uncommitted !== null && 'body' in uncommitted && Array.isArray(uncommitted.body.rows)) {
-      this.tree.uncommitted = uncommitted.body;
+    if (uncommitted !== null && 'value' in uncommitted) {
+      this.tree.uncommitted = uncommitted.value;
     } else if (uncommittedShown) {
       this.tree.uncommitted = this.view.list;
     }
@@ -1104,16 +1103,8 @@ export class ChangesController {
     this.#ignoredReads.set(dir, read);
     this.tree.ignored.set(dir, 'loading');
 
-    let answer: string[] | { error: string };
-
-    try {
-      const response = await this.deps.fetch(`/v1/conversation/tree?window=${encodeURIComponent(key)}&dir=${encodeURIComponent(dir)}`, { credentials: 'same-origin' });
-      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-
-      answer = response.ok && Array.isArray(body['ignored']) ? (body['ignored'] as string[]) : { error: String(body['error'] ?? `Switchboard could not load this (status ${response.status}). Try again.`) };
-    } catch (failure) {
-      answer = { error: `Switchboard did not answer: ${String(failure)}` };
-    }
+    const answered = await readRoute(this.deps.requests, TREE, key, { dir });
+    const answer: string[] | { error: string } = 'value' in answered ? answered.value.ignored : { error: errorOf(answered) };
 
     if (gen === this.#treeGen && this.#ignoredReads.get(dir) === read && this.tree.ignored.get(dir) === 'loading') {
       this.tree.ignored.set(dir, answer);
@@ -1137,16 +1128,8 @@ export class ChangesController {
       this.tree.peeks.delete(this.tree.peeks.keys().next().value!);
     }
 
-    let answer: ChangesList | { error: string };
-
-    try {
-      const response = await this.deps.fetch(`/v1/conversation/changes?window=${encodeURIComponent(key)}&from=${encodeURIComponent(parent)}&to=${encodeURIComponent(sha)}`, { credentials: 'same-origin' });
-      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-
-      answer = response.ok ? (body as unknown as ChangesList) : { error: String(body['error'] ?? `Switchboard could not load this (status ${response.status}). Try again.`) };
-    } catch (failure) {
-      answer = { error: `Switchboard did not answer: ${String(failure)}` };
-    }
+    const answered = await readRoute(this.deps.requests, CHANGES, key, { from: parent, to: sha });
+    const answer: ChangesList | { error: string } = 'value' in answered ? answered.value : { error: errorOf(answered) };
 
     if (gen === this.#treeGen && this.tree.peeks.has(sha)) {
       this.tree.peeks.set(sha, answer);
@@ -1176,24 +1159,20 @@ export class ChangesController {
 
     const flag = (on: boolean) => (on ? '1' : '0');
 
-    try {
-      const response = await this.deps.fetch(`/v1/conversation/search?window=${encodeURIComponent(key)}&gen=${gen}&q=${encodeURIComponent(query)}&case=${flag(tree.matchCase)}&word=${flag(tree.word)}&regex=${flag(tree.regex)}`, { credentials: 'same-origin' });
-      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    const answered = await readRoute(this.deps.requests, SEARCH, key, { gen: String(gen), q: query, case: flag(tree.matchCase), word: flag(tree.word), regex: flag(tree.regex) });
 
-      if (!latest()) {
-        return;
-      }
+    if (!latest()) {
+      return;
+    }
 
-      if (response.ok) {
-        tree.search = body as unknown as SearchData;
-      } else if (response.status !== 409) {
-        tree.search = null;
-        tree.searchError = String(body['error'] ?? `Switchboard could not load this (status ${response.status}). Try again.`);
-      }
-    } catch (failure) {
-      if (latest()) {
-        tree.searchError = `Switchboard did not answer: ${String(failure)}`;
-      }
+    if ('value' in answered) {
+      tree.search = answered.value;
+    } else if ('failed' in answered && answered.failed.status === 0) {
+      // No answer: what the search shows stays, with why.
+      tree.searchError = errorOf(answered);
+    } else if ('failed' in answered && answered.failed.status !== 409) {
+      tree.search = null;
+      tree.searchError = errorOf(answered);
     }
 
     this.deps.draw();
@@ -1227,11 +1206,11 @@ export class ChangesController {
       for (let sent: boolean | null = null; row.viewed !== sent; ) {
         sent = row.viewed === true;
 
-        const answer = await this.deps.command('viewed', { path, hash: row.hash, viewed: sent, from: 'HEAD', to: 'worktree' });
+        const answer = await this.deps.markViewed({ path, hash: row.hash, viewed: sent, from: 'HEAD', to: 'worktree' });
 
-        if (answer.status !== 200) {
+        if ('failed' in answer) {
           row.viewed = !sent;
-          this.view.error = String(answer.body['error'] ?? `Switchboard could not load this (status ${answer.status}). Try again.`);
+          this.view.error = String(answer.failed.body['error'] ?? `Switchboard could not load this (status ${answer.failed.status}). Try again.`);
           void this.#readTree();
           this.#viewedChanged();
           return;
@@ -1468,8 +1447,8 @@ export class ChangesController {
   }
 
   /** The change routes' query for the scope: nothing for every change since the base. */
-  #only(range: ChangeRange = this.view.range): string {
-    return sameRange(range, ALL_CHANGES) ? '' : `&from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`;
+  #only(range: ChangeRange = this.view.range): Range {
+    return sameRange(range, ALL_CHANGES) ? {} : { from: range.from, to: range.to };
   }
 
   /**
@@ -1561,27 +1540,19 @@ export class ChangesController {
     let error: string | null = null;
     let stale = false;
 
-    try {
-      const answer = this.deps.fetch(`/v1/conversation/changes?window=${encodeURIComponent(key)}${this.#only()}`, { credentials: 'same-origin' });
+    const answer = readRoute(this.deps.requests, CHANGES, key, this.#only());
 
-      if ((this.view.tab || this.#filesOpen) && tree) {
-        void this.#readTree(force);
-      }
+    if ((this.view.tab || this.#filesOpen) && tree) {
+      void this.#readTree(force);
+    }
 
-      const response = await answer;
-      const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    const answered = await answer;
 
-      if (response.ok && Array.isArray(body['rows'])) {
-        // An answer without a range, as from a hub older than the page, is every change since the base.
-        const read = body as Partial<ChangesList>;
-
-        list = { ...(body as unknown as ChangesList), from: read.from ?? 'base', to: read.to ?? 'worktree', commits: Array.isArray(read.commits) ? read.commits : [], commitsMore: read.commitsMore === true };
-      } else {
-        error = String(body['error'] ?? (response.ok ? 'Switchboard sent no changes.' : `Switchboard could not load this (status ${response.status}). Try again.`));
-        stale = body['stale'] === true;
-      }
-    } catch (failure) {
-      error = `Switchboard did not answer: ${String(failure)}`;
+    if ('value' in answered) {
+      list = answered.value;
+    } else {
+      error = errorOf(answered);
+      stale = 'failed' in answered && answered.failed.body['stale'] === true;
     }
 
     if (reading !== this.#reading) {
@@ -2005,33 +1976,22 @@ export class ChangesController {
     let next: Held | null = null;
     let failed = false;
 
-    try {
-      const response = await this.deps.fetch(`/v1/conversation/diff?window=${encodeURIComponent(pageKey)}&path=${encodeURIComponent(row.path)}&sides=0${this.#only()}${this.#ws()}`, {
-        credentials: 'same-origin',
-        ...(held?.etag == null ? {} : { headers: { 'If-None-Match': held.etag } }),
-      });
+    const answered = await readRoute(this.deps.requests, DIFF, pageKey, { path: row.path, sides: '0', ...this.#only(), ...this.#ws() }, held?.etag ?? null);
 
-      if (response.status === 304 && held !== undefined) {
-        next = { ...held, key };
-      } else {
-        const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    if ('unchanged' in answered) {
+      // Only a held diff's ETag is sent, so an unchanged answer keeps it.
+      next = { ...held!, key };
+    } else if ('value' in answered) {
+      const data = answered.value;
+      const note = diffNote({ state: 'ok', data, version: '' }, this.deps.local?.() ?? true);
 
-        if (response.ok) {
-          const data = body as unknown as DiffData;
-          const note = diffNote({ state: 'ok', data, version: '' }, this.deps.local?.() ?? true);
-
-          next = { key, etag: response.headers?.get?.('ETag') ?? null, content: note === null ? { data } : { note }, chars: data.patch?.length ?? 0, hydrated: false };
-        } else {
-          if (this.#staleBack(body, generation)) {
-            return;
-          }
-
-          next = { key, etag: null, content: { note: String(body['error'] ?? `Switchboard could not load this (status ${response.status}). Try again.`) }, chars: 0, hydrated: false };
-          failed = true;
-        }
+      next = { key, etag: answered.etag, content: note === null ? { data } : { note }, chars: data.patch?.length ?? 0, hydrated: false };
+    } else {
+      if (this.#staleBack(answered.failed.body, generation)) {
+        return;
       }
-    } catch (failure) {
-      next = { key, etag: null, content: { note: `Switchboard did not answer: ${String(failure)}` }, chars: 0, hydrated: false };
+
+      next = { key, etag: null, content: { note: errorOf(answered) }, chars: 0, hydrated: false };
       failed = true;
     }
 
@@ -2124,34 +2084,33 @@ export class ChangesController {
       return null;
     }
 
-    try {
-      const response = await this.deps.fetch(`/v1/conversation/diff?window=${encodeURIComponent(key)}&path=${encodeURIComponent(path)}${this.#only()}${this.#ws()}`, { credentials: 'same-origin' });
+    const answered = await readRoute(this.deps.requests, DIFF, key, { path, ...this.#only(), ...this.#ws() });
 
-      if (!response.ok) {
-        this.#staleBack((await response.json().catch(() => ({}))) as Record<string, unknown>, generation);
-        return null;
+    if (!('value' in answered)) {
+      if ('failed' in answered) {
+        this.#staleBack(answered.failed.body, generation);
       }
 
-      const data = (await response.json()) as DiffData;
-      const held = this.#held.get(path);
-      const shown = held !== undefined && 'data' in (held.content ?? {}) ? (held.content as { data: DiffData }).data.patch : null;
-
-      // The file changed since its patch was read: its sides would not match, so its diff is read again instead.
-      if (generation === this.#generation && held !== undefined && data.patch !== shown) {
-        held.key = '';
-        this.#pump();
-        return null;
-      }
-
-      if (generation === this.#generation && held !== undefined) {
-        held.chars += (data.old?.length ?? 0) + (data.new?.length ?? 0);
-        held.hydrated = true;
-      }
-
-      return data;
-    } catch {
       return null;
     }
+
+    const data = answered.value;
+    const held = this.#held.get(path);
+    const shown = held !== undefined && 'data' in (held.content ?? {}) ? (held.content as { data: DiffData }).data.patch : null;
+
+    // The file changed since its patch was read: its sides would not match, so its diff is read again instead.
+    if (generation === this.#generation && held !== undefined && data.patch !== shown) {
+      held.key = '';
+      this.#pump();
+      return null;
+    }
+
+    if (generation === this.#generation && held !== undefined) {
+      held.chars += (data.old?.length ?? 0) + (data.new?.length ?? 0);
+      held.hydrated = true;
+    }
+
+    return data;
   }
 
   /**
@@ -2241,23 +2200,20 @@ export class ChangesController {
     this.#fileReading = open;
 
     try {
-      const response = await this.deps.fetch(`/v1/conversation/file?window=${encodeURIComponent(key)}&path=${encodeURIComponent(open.path)}&side=${open.side}${this.#only(open.range)}`, { credentials: 'same-origin', ...(etag === null ? {} : { headers: { 'If-None-Match': etag } }) });
+      const answered = await readRoute(this.deps.requests, FILE, key, { path: open.path, side: open.side, ...this.#only(open.range) }, etag);
 
-      if (response.status === 304 || (again && !response.ok && response.status !== 404 && response.status !== 403)) {
+      // A file read again keeps what it shows when the hub could not answer, and goes only when it is gone or refused.
+      if ('unchanged' in answered || ('failed' in answered && again && answered.failed.status !== 404 && answered.failed.status !== 403)) {
         entry = null;
+      } else if ('value' in answered) {
+        entry = { state: 'ok', data: answered.value, version: answered.etag ?? readVersion(), etag: answered.etag };
       } else {
-        const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
-
-        if (!response.ok && !disk && this.#staleBack(body, generation)) {
+        if (!disk && this.#staleBack(answered.failed.body, generation)) {
           return;
         }
 
-        const tag = response.headers?.get?.('ETag') ?? null;
-
-        entry = response.ok ? { state: 'ok', data: body as unknown as FileData, version: tag ?? readVersion(), etag: tag } : { state: 'error', error: String(body['error'] ?? `Switchboard could not load this (status ${response.status}). Try again.`), refused: response.status === 403 };
+        entry = { state: 'error', error: errorOf(answered), refused: answered.failed.status === 403 };
       }
-    } catch (failure) {
-      entry = again ? null : { state: 'error', error: `Switchboard did not answer: ${String(failure)}`, refused: false };
     } finally {
       if (this.#fileReading === open) {
         this.#fileReading = null;
@@ -2317,12 +2273,12 @@ export class ChangesController {
       for (let sent: boolean | null = null; row.viewed !== sent; ) {
         sent = row.viewed === true;
 
-        const answer = await this.deps.command('viewed', { path, hash: row.hash, viewed: sent, from: range.from, to: range.to });
+        const answer = await this.deps.markViewed({ path, hash: row.hash, viewed: sent, from: range.from, to: range.to });
 
-        if (answer.status !== 200) {
+        if ('failed' in answer) {
           row.viewed = !sent;
           this.#setCollapsed(path, row.viewed, true);
-          this.view.error = String(answer.body['error'] ?? `Switchboard could not load this (status ${answer.status}). Try again.`);
+          this.view.error = String(answer.failed.body['error'] ?? `Switchboard could not load this (status ${answer.failed.status}). Try again.`);
           this.#viewedChanged();
           void this.refresh();
           return;
@@ -2837,7 +2793,7 @@ export class ChangesController {
 
   /** `file-raw`'s address for a path of the file view's revision. */
   #rawUrl(key: string, file: FileOpen, path: string): string {
-    return `/v1/conversation/file-raw?window=${encodeURIComponent(key)}&path=${encodeURIComponent(path)}&side=${file.side}${this.#only(file.range)}`;
+    return routeUrl(FILE_RAW, key, { path, side: file.side, ...this.#only(file.range) });
   }
 
   /** A Markdown file's preview, its links and pictures read only through the Changes routes (`worktreeMarkdown`). */

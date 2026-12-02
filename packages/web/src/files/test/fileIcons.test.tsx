@@ -172,10 +172,10 @@ describe('the page', () => {
   it("draws each change's and each artifact's file type icon, in the tabs and the More menu, once the mapping loads", async () => {
     const root = document.createElement('div');
     const rows = [
-      { path: 'src/main.ts', status: 'M', stages: ['working'], additions: 1, deletions: 0, binary: false },
-      { path: 'Dockerfile', status: 'A', stages: ['staged'], additions: 2, deletions: 0, binary: false },
+      { path: 'src/main.ts', status: 'M', stages: ['working'], additions: 1, deletions: 0, binary: false, hash: 'a1', viewed: false },
+      { path: 'Dockerfile', status: 'A', stages: ['staged'], additions: 2, deletions: 0, binary: false, hash: 'a2', viewed: false },
     ];
-    const list = { scopeGen: 3, base: null, head: 'h', rows, stages: { committed: 0, staged: 1, working: 1, untracked: 0 }, shown: 2, total: 2 };
+    const list = { scopeGen: 3, base: null, head: 'h', from: 'base', to: 'worktree', commits: [], commitsMore: false, rows, stages: { committed: 0, staged: 1, working: 1, untracked: 0 }, shown: 2, total: 2 };
     // A mapping of its own, so each expected icon is known without the lookup under test.
     const icons: FileIconMap = { source: 'test', file: 0, fileNames: { dockerfile: 6 }, fileExtensions: { md: 1, html: 2, json: 3, svg: 4, ts: 5 }, languageIds: {}, languages: { names: {}, extensions: {}, patterns: [] }, icons: Array.from({ length: 7 }, (_, at) => [String.fromCharCode(0xe000 + at), '#ffffff', '#000000'] as [string, string, string]) };
     const fetch = vi.fn(async (url: string, init?: unknown) => answer(200, url === '/page/file-icons.json' ? icons : url.startsWith('/v1/conversation/changes') ? list : hubAnswer(url, init)));

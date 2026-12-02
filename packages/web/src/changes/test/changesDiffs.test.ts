@@ -206,7 +206,7 @@ describe('the Changes list', () => {
 
         const params = new URLSearchParams(url.slice(url.indexOf('?')));
 
-        return { status: 200, ok: true, json: async () => ({ path: params.get('path'), side: params.get('side'), contents: 'x', binary: false, tooLarge: false }) } as unknown as Response;
+        return { status: 200, ok: true, json: async () => ({ path: params.get('path'), side: params.get('side'), contents: 'x', binary: false, tooLarge: false, bytes: 1, media: null, digest: 'd1' }) } as unknown as Response;
       }
 
       if (url === '/v1/conversation/viewed') {

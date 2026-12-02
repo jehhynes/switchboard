@@ -2,8 +2,8 @@
 import type { Schema } from './schema.js';
 
 /**
- * Who may call a route. Every declared route is a page command: it takes the page's cookie, an `Origin` equal to the page's own and a page key
- * held by an open page stream of the same sign-in and from the same place. `localOnly` refuses a paired device.
+ * Who may call a route. Every declared route is the page's: it takes the page's cookie and a page key held by an open page stream of the same
+ * sign-in and from the same place, and a `POST` an `Origin` equal to the page's own. `localOnly` refuses a paired device.
  */
 export interface Access {
   localOnly: boolean;
@@ -21,12 +21,27 @@ export const CONTEXT_DETAILS_MS = 40_000;
 /** Where the page posts its commands, each under its name. */
 export const PAGE_COMMAND_PATH = '/v1/conversation/';
 
-/** A page command: its path, the input the hub parses from its JSON body, the answer the page parses, who may call it and the page's deadline. */
-export interface Route<I, O> {
-  method: 'POST';
+/**
+ * A page route: its path, the input the hub parses, the answer the page parses, who may call it and the page's deadline. A `POST`'s input is its
+ * JSON body; a `GET`'s is its query, each parameter's text by its name, and its answer may carry an `ETag` the page sends back.
+ */
+export interface Route<I, O, M extends 'GET' | 'POST' = 'GET' | 'POST'> {
+  method: M;
   path: string;
   input: Schema<I>;
   response: Schema<O>;
   access: Access;
   timeoutMs: number;
+}
+
+/**
+ * A `GET` page route that answers with a file's bytes under its media type and the artifacts' sandbox, which the page loads by its address in an
+ * `img`, a frame or a player, so it has no deadline of its own.
+ */
+export interface FileRoute<I> {
+  method: 'GET';
+  path: string;
+  input: Schema<I>;
+  response: 'file';
+  access: Access;
 }

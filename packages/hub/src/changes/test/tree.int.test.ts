@@ -12,6 +12,8 @@ import { nodeGit } from '../git.js';
 import type { Git } from '../git.js';
 import type { WindowScope } from '../../access/windows.js';
 import { isolateGit, makeRepo } from './gitFixture.js';
+import { SEARCH, TREE } from '@switchboard/protocol/changeRoutes';
+import { declared } from '../../routes/test/declared.js';
 
 beforeAll(() => isolateGit());
 
@@ -43,7 +45,7 @@ function running(pid: number): boolean {
 
 const search = (tree: PageTree, q: string, more: Record<string, string> = {}, gen = 1) => tree.search('p', new URLSearchParams({ q, gen: String(gen), ...more }));
 const found = async (reply: ReturnType<typeof search>) => {
-  const answer = await reply;
+  const answer = declared(SEARCH, await reply);
 
   expect(answer.status).toBe(200);
   return (answer.body as SearchView).files.map((file) => [file.path, file.matches.map((match) => match.line)]);
@@ -52,7 +54,7 @@ const found = async (reply: ReturnType<typeof search>) => {
 describe('PageTree.tree', gitTimeout, () => {
   it('lists tracked and untracked files, never ignored ones, with an ETag', async () => {
     const made = repo();
-    const reply = await page(made.root).tree.tree('p');
+    const reply = declared(TREE, await page(made.root).tree.tree('p'));
 
     expect(reply.status).toBe(200);
     expect((reply.body as TreeView).paths).toEqual(['.gitignore', 'README.md', 'new/untracked.ts', 'src/a.ts', 'src/b.md']);
@@ -124,7 +126,7 @@ describe('PageTree.tree, ignored entries', gitTimeout, () => {
     const made = ignoring();
     const { tree } = page(made.root, shown(['.wip', 'out/reports']));
 
-    expect((await tree.tree('p', '.wip')).body).toMatchObject({ dir: '.wip', paths: [], ignored: ['.wip/artifacts/', '.wip/notes.md'], more: false });
+    expect(declared(TREE, await tree.tree('p', '.wip')).body).toMatchObject({ dir: '.wip', paths: [], ignored: ['.wip/artifacts/', '.wip/notes.md'], more: false });
     expect(((await tree.tree('p', '.wip/artifacts/w7')).body as TreeView).ignored).toEqual(['.wip/artifacts/w7/plan.md']);
     expect(((await tree.tree('p', 'out')).body as TreeView).ignored).toEqual(['out/reports/']);
     expect(((await tree.tree('p', 'out/reports')).body as TreeView).ignored).toEqual(['out/reports/r.md']);

@@ -1,7 +1,9 @@
-// The page's typed client: it calls a declared route (packages/core/src/routes/route.ts) and parses the answer by the declaration.
+// The page's typed client: it calls a declared route (packages/core/src/routes/route.ts), a command or a read, and parses the answer by the
+// declaration.
 import { PAGE_COMMAND_PATH } from '@switchboard/core/route';
-import type { Route } from '@switchboard/core/route';
-import { FAILURE_TEXT } from './request.js';
+import type { FileRoute, Route } from '@switchboard/core/route';
+import { FAILURE_TEXT, timedFetch } from './request.js';
+import type { RequestDeps } from './request.js';
 
 export interface Posted {
   status: number;
@@ -32,4 +34,48 @@ export async function call<I extends Record<string, unknown>, O, P extends Poste
   }
 
   return { value: parsed.value };
+}
+
+/** A read's answer: its parsed value and `ETag`, unchanged since the `ETag` the page sent (304), or why it failed, its body saying why. */
+export type ReadAnswer<O> = { value: O; etag: string | null } | { unchanged: true } | { failed: { status: number; body: Record<string, unknown> } };
+
+/** A `GET` route's address for a page key and its input, each field given a query parameter in the input's order. */
+export function routeUrl<I extends Record<string, string | undefined>>(route: Route<I, unknown, 'GET'> | FileRoute<I>, key: string, input: I): string {
+  const query = Object.entries({ window: key, ...input }).filter((entry): entry is [string, string] => entry[1] !== undefined);
+
+  return `${route.path}?${query.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')}`;
+}
+
+/**
+ * Reads a `GET` route for a page key, giving up after the declaration's deadline, and parses the answer by the declaration. `etag`, the one an
+ * earlier answer carried, makes an unchanged answer 304. A failure's body has an `error` sentence, the hub's own when it gave one.
+ */
+export async function read<I extends Record<string, string | undefined>, O>(deps: RequestDeps, route: Route<I, O, 'GET'>, key: string, input: I, etag: string | null = null): Promise<ReadAnswer<O>> {
+  let response: Response;
+  let body: Record<string, unknown>;
+
+  try {
+    response = await timedFetch(deps, route.timeoutMs)(routeUrl(route, key, input), { credentials: 'same-origin', ...(etag === null ? {} : { headers: { 'If-None-Match': etag } }) });
+
+    if (response.status === 304 && etag !== null) {
+      return { unchanged: true };
+    }
+
+    body = ((await response.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
+  } catch (failure) {
+    return { failed: { status: 0, body: { error: `Switchboard did not answer: ${String(failure)}` } } };
+  }
+
+  if (!response.ok) {
+    return { failed: { status: response.status, body: { ...body, error: String(body['error'] ?? `Switchboard could not load this (status ${response.status}). Try again.`) } } };
+  }
+
+  const parsed = route.response.parse(body);
+
+  if ('error' in parsed) {
+    console.warn(`Switchboard: ${route.path} answered in another form: ${parsed.error}`);
+    return { failed: { status: 200, body: { error: FAILURE_TEXT.bad } } };
+  }
+
+  return { value: parsed.value, etag: response.headers?.get?.('ETag') ?? null };
 }
