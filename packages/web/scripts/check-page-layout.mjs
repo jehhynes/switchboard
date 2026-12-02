@@ -1902,6 +1902,9 @@ try {
 
               if (menu) found.push('the More menu stays open after a press on the ' + tab.id + ' tab');
               if (!chosen) found.push('a press on the ' + tab.id + ' tab with More open did not choose it');
+              // The mouse leaves the strip for the list's empty end. Left where it pressed, it lies over whatever the press's redraw put
+              // there, which Chrome shows hovered only once a later timer rechecks a still pointer; a loaded machine may take the shot first.
+              if (size.mouse) await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 100, y: size.height - 10 });
             }
           }
         }

@@ -246,6 +246,7 @@ describe("the page's state", () => {
     unmount(host);
   });
 
+  // Building a TypeScript program parses the standard library's and Preact's declarations: several seconds with coverage on a loaded machine.
   it('refuses a write to a slice from outside its owner, a writable value, a second owner and the store outside the owners', () => {
     expect(sliceRule(sourceFiles('src/shell/test/fixtures/slices')).breaks.sort()).toEqual([
       "src/shell/test/fixtures/slices/leak.ts 12: hands out a slice's set",
@@ -258,7 +259,7 @@ describe("the page's state", () => {
       'src/shell/test/fixtures/slices/twice.ts 5: owns counter, which src/shell/test/fixtures/slices/counter.ts 5 owns',
       'src/shell/test/fixtures/slices/twice.ts 6: names a slice by no literal',
     ]);
-  });
+  }, 60_000);
 
   it("finds no write to a slice from outside its owner in the page's source", () => {
     const { breaks, owners } = sliceRule(sourceFiles('src'));

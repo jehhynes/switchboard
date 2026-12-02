@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
 import { fileInside, parseNameStatus, parseNumstat, parseStatusWorking, readChanges, relativePath } from '../changes.js';
 import type { ChangesView, WorktreeChanges } from '../changes.js';
 import { nodeGit } from '../git.js';
@@ -11,8 +12,8 @@ import { busyRepo, isolateGit, lines, makeRepo, removeRepos } from './gitFixture
 beforeAll(() => isolateGit());
 afterAll(() => removeRepos());
 
-// Git-backed suites create commits and run several reads; Windows process startup can exceed Vitest's five-second default.
-const gitTimeout = { timeout: process.platform === 'win32' ? 15_000 : 5_000 };
+// Git-backed suites create commits and run several reads; Windows process startup can exceed Vitest's five-second default. CI keeps its own limit.
+const gitTimeout = { timeout: ciTimeouts.testTimeout ?? (process.platform === 'win32' ? 15_000 : 5_000) };
 
 describe('readChanges', gitTimeout, () => {
   it('lists every change from the merge base to disk once, with its status, stages and counts', async () => {

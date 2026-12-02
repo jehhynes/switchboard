@@ -6,6 +6,7 @@ import type { CodeHost, StackQuery, StackResult } from '@switchboard/core';
 import { GithubCodeHost } from '@switchboard/github';
 import type { Gh, GhResult } from '@switchboard/github';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { ciTimeouts } from '../../../../../tools/vitest-timeouts.js';
 import { nodeGit } from '../git.js';
 import type { Git } from '../git.js';
 import { MAX_LINKS, PageStack } from '../stack.js';
@@ -17,7 +18,7 @@ import { declared } from '../../routes/test/declared.js';
 
 beforeAll(() => isolateGit());
 
-const gitTimeout = { timeout: process.platform === 'win32' ? 30_000 : 15_000 };
+const gitTimeout = { timeout: ciTimeouts.testTimeout ?? (process.platform === 'win32' ? 30_000 : 15_000) };
 
 /** A repository whose git commands run at a clock the test moves, so reflog times are distinct. */
 function stackRepo() {

@@ -1,3 +1,6 @@
+import { copyFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { HistoryEvent, Session, Store as StoreType, WorkItemStatus } from '@switchboard/core';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -59,8 +62,20 @@ const VARIANTS: Record<string, { status: WorkItemStatus; session: Partial<Sessio
   'codex exec ended': { status: 'blocked', session: { provider: 'codex', nativeSessionId: THREAD, shortId: THREAD, released: true, state: 'ended', endedAt: T0 } },
 };
 
+// A database migrated once, which each case copies: migrating a new database per case was nearly all of this suite's time, enough to pass
+// Vitest's limit on a loaded machine.
+const folder = mkdtempSync(join(tmpdir(), 'session-views-'));
+const migrated = join(folder, 'migrated.db');
+let copies = 0;
+
+Store.open(migrated).close();
+
 function stored(patch: Partial<Session>, status: WorkItemStatus): { store: StoreType; session: Session } {
-  const store = Store.open(':memory:');
+  const file = join(folder, `case-${++copies}.db`);
+
+  copyFileSync(migrated, file);
+
+  const store = Store.open(file);
   const ticket = store.insertTicket({ source: 'github', sourceKey: '7', ref: '#7', repo: '', sourceId: null, title: 'Inbox badge', url: 'https://example.com/acme/app/issues/7', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: 'D:/git/app' } as never);
   const item = store.insertWorkItem({ ticketId: ticket.id, playbook: 'dev:fix', status, createdAt: T0 } as never);
 
@@ -100,6 +115,8 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
   const dock = dockView(snapshot, T0, 'C:/w');
   const main = mainControl(item);
   const history = store.ticketHistory(1)!;
+
+  store.close();
   const started: HistoryEvent = { id: 1, at: T0 - 300_000, type: 'session-started', actor: 'hub', ticketId: 1, workItemId: 1, sessionId: 's1', detail: {}, refused: null, fact: null, changes: [] };
   const state = { id: 'st-1', sessionId: 's1', workItemId: 1, replyId: null, at: T0, headline: 'Working', body: null, turnEnded: false, seenAt: null };
 
