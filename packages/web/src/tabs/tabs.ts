@@ -1,44 +1,19 @@
 // The tabs of a strip as one ordered list (architecture.md § Web page), which the conversation's strip and the side column's switch both draw, so
 // both show the same tabs in the same order at every width.
-import type { ArtifactView } from '@switchboard/protocol';
-import type { FrameLink } from './iframeBrowser.js';
-import type { LocalFilesView, LocalTab } from '../files/localFiles.js';
+import type { TabsChange } from '@switchboard/protocol/viewRoutes';
+import type { LocalTab } from '../files/localFiles.js';
 import type { VNode } from 'preact';
-import type { ChangesView } from '../changes/changes.js';
 import type { Route, ScrollPlace } from '../shell/route.js';
 import type { Readable, Store } from '../shell/store.js';
 
 /** Which strip: the side column's on a wide page, or the conversation's on a narrower one, which adds Chat. */
 export type StripLayout = 'wide' | 'narrow';
 
-/** What a strip can show: which tab shows, and each tab's source. */
-export interface StripState {
+/** What every kind of tab reads to give its tabs: which kind's pane shows under the strip, and which strip. Each kind reads its own inputs besides. */
+export interface PaneContext {
   /** The kind whose pane shows under the strip, by its `TabKind.id`. */
-  shown: string;
-  /** Whether the state History shows is unread. */
-  stateUnread: boolean;
-  /** Whether the History tab is open: opened on request, until its close mark closes it (main.ts `historyFor`). */
-  history?: boolean | undefined;
-  /** Whether the Browser tab shows, which it does only while the strip has no link tabs (`links`). */
-  browser: boolean;
-  /** The embedded link tabs, while the page has them (architecture.md § Embedded link tabs). */
-  links?: ReadonlyArray<FrameLink> | undefined;
-  /** The link the Browser pane shows. */
-  link?: string | null | undefined;
-  artifacts: readonly ArtifactView[];
-  /** The artifact the Artifacts pane shows. */
-  open: string | null;
-  /** The artifacts whose tabs are closed (`closedArtifacts`). */
-  closed: ReadonlySet<string>;
-  files: LocalFilesView;
-  changes: boolean;
-  console: boolean;
-  /** The Changes tab's view, which draws it; none for a strip only listed, not drawn. */
-  changesView?: ChangesView | undefined;
-  /** The artifacts this device has not shown at their version (`unreadArtifacts`). */
-  unread?: ReadonlySet<string> | undefined;
-  /** The time for the artifacts' ages. */
-  now?: number;
+  readonly shown: string;
+  readonly layout: StripLayout;
 }
 
 /** A tab of a strip, as its kind gives it. */
@@ -69,11 +44,23 @@ export interface MoreRow {
   row(): VNode;
 }
 
-/** A kind of tab as a strip draws it: the tabs it has for what the strip can show. */
+/** A kind of tab as a strip draws it: the tabs it has, from the strip's context and its own inputs. */
 export interface StripKind {
-  tabs(state: StripState, layout: StripLayout): readonly TabView[];
+  tabs(context: PaneContext): readonly TabView[];
   /** Rows More lists for this kind beyond its tabs, as the closed artifacts; only a kind with such rows has one. */
-  more?(state: StripState): readonly MoreRow[];
+  more?(context: PaneContext): readonly MoreRow[];
+}
+
+/** A kind's pane, as a pane host shows it. */
+export interface TabPane {
+  /** Draws the pane into a pane host. */
+  draw(host: HTMLElement): void;
+  /** The classes the pane host takes while it shows, read before each draw; only a pane with such classes has one. */
+  classes?(): readonly string[];
+  /** Another kind's pane took the host; only a pane that keeps something about the host it drew into has one. */
+  leave?(host: HTMLElement): void;
+  /** The scroll places with this pane's place in the host, for the work item shown (route.ts); only a pane whose place is kept has one. */
+  keep?(places: Record<string, ScrollPlace>, workItemId: number, host: HTMLElement): Record<string, ScrollPlace>;
 }
 
 /**
@@ -81,18 +68,11 @@ export interface StripKind {
  * pane of the kind shown, and closes a tab and shows its neighbour through the tab's kind.
  */
 export interface TabKind extends StripKind {
-  /** Its pane's name: in a work item's kept tabs (`TabSet`), on its fixed tab (`data-tab`, `data-side`) and in the strip's state (`StripState.shown`). */
+  /** Its pane's name: in a work item's kept tabs (`TabSet`), on its fixed tab (`data-tab`, `data-side`) and in the strip's context (`PaneContext.shown`). */
   readonly id: string;
   /** Whether its pane has something to show; the page shows another in place of one that has not. */
   shows(): boolean;
-  /** Draws its pane into a pane host. */
-  draw(pane: HTMLElement): void;
-  /** The classes its pane host takes while it shows, read before each draw; only a kind with such classes has one. */
-  classes?(): readonly string[];
-  /** Another kind's pane took the host; only a kind that keeps something about the host it drew into has one. */
-  leave?(pane: HTMLElement): void;
-  /** The scroll places with its pane's place in the host, for the work item shown (route.ts); only a kind whose place is kept has one. */
-  keep?(places: Record<string, ScrollPlace>, workItemId: number, pane: HTMLElement): Record<string, ScrollPlace>;
+  readonly pane: TabPane;
   /** Opens its pane by its fixed tab, as the operator's choice, in place of choosing the tab; only a kind that has more to do has one. */
   select?(): void;
   /** Shows one of its tabs, as no choice of the operator's: a closed tab's neighbour; only a kind whose tabs have close marks has one. */
@@ -105,14 +85,26 @@ export interface TabKind extends StripKind {
   open(route: Route): boolean;
   /** Its part of the address while its pane shows: `t` and what the tab shows (`with`). */
   route(): Pick<Route, 't' | 'with'>;
+  /**
+   * Whether it is one choice in both layouts, the column's and the conversation's, so a page that crosses the wide breakpoint keeps it; another
+   * tab chosen in one layout leaves it in the other. Only such a kind has one.
+   */
+  readonly everyLayout?: true;
+  /**
+   * How the hub keeps it as the operator's choice (`page-tabs`): for the open work item, by its address's `t`, or as the tab every work item
+   * opens on; none for a tab that lasts only while the page shows the work item.
+   */
+  readonly saved?: 'work item' | { readonly openOn: NonNullable<TabsChange['openOn']> };
+  /** The kind whose pane the conversation's pane shows in place of this one's while it has nothing to show and that one has; only a kind with one has it. */
+  fallback?(): TabKind;
 }
 
 /** A file tab's path, as its id names it: the file's own once read, else the target its link named. */
 export const filePath = (tab: LocalTab): string => (tab.entry.state === 'ok' ? tab.entry.data.path : tab.target);
 
 /** The strip's tabs, each only while it applies, each with the kind that gave it: in the kinds' order, and a kind's in the order it gives them. */
-export function stripTabs<K extends StripKind>(state: StripState, layout: StripLayout, kinds: readonly K[]): Array<TabView & { readonly kind: K }> {
-  return kinds.flatMap((kind) => kind.tabs(state, layout).map((tab) => ({ ...tab, kind })));
+export function stripTabs<K extends StripKind>(context: PaneContext, kinds: readonly K[]): Array<TabView & { readonly kind: K }> {
+  return kinds.flatMap((kind) => kind.tabs(context).map((tab) => ({ ...tab, kind })));
 }
 
 /**

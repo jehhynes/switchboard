@@ -18,7 +18,8 @@ const drawArtifact = (one: ArtifactView, doc?: { html: string | null | undefined
 };
 import { renderHistory } from '../history/history.js';
 import { backgroundRow, renderTimeline, turnRow } from '../conversation/timeline.js';
-import { renderHeader, renderSideSwitch, renderTabs } from '../conversation/header.js';
+import { renderHeader } from '../conversation/header.js';
+import { drawSideSwitch, drawTabs } from '../tabs/test/strips.js';
 import { renderList } from '../list/list.js';
 import { html } from './html.js';
 import { renderMicButton as viewMicButton } from '@switchboard/conversation/voiceControls';
@@ -150,7 +151,7 @@ describe('question cards in replies', () => {
 
     const opened = { openArtifactPath: null, menu: false, now: 0, history: true };
 
-    for (const [markup, tab] of [[html(renderTabs('conversation', unread, false, opened)), '[data-tab="history"]'], [html(renderSideSwitch('console', unread, false, opened)), '[data-side="history"]']] as const) {
+    for (const [markup, tab] of [[html(drawTabs('conversation', unread, false, opened)), '[data-tab="history"]'], [html(drawSideSwitch('console', unread, false, opened)), '[data-side="history"]']] as const) {
       const shown = dot(markup, `${tab} .unread-dot`);
 
       expect(shown?.getAttribute('role')).toBe('img');
@@ -165,10 +166,10 @@ describe('question cards in replies', () => {
     expect(host.querySelector('.hist-now-head')?.textContent).not.toContain('New');
 
     // A seen state has none, nor a closed History, which has no tab.
-    expect(dot(html(renderTabs('conversation', seen, false, opened)), '.unread-dot')).toBeNull();
-    expect(dot(html(renderSideSwitch('console', seen, false, opened)), '.unread-dot')).toBeNull();
-    expect(dot(html(renderTabs('conversation', unread)), '.unread-dot')).toBeNull();
-    expect(dot(html(renderSideSwitch('console', unread)), '.unread-dot')).toBeNull();
+    expect(dot(html(drawTabs('conversation', seen, false, opened)), '.unread-dot')).toBeNull();
+    expect(dot(html(drawSideSwitch('console', seen, false, opened)), '.unread-dot')).toBeNull();
+    expect(dot(html(drawTabs('conversation', unread)), '.unread-dot')).toBeNull();
+    expect(dot(html(drawSideSwitch('console', unread)), '.unread-dot')).toBeNull();
     expect(dot(html(renderState(seen.state, 2)), '.unread-dot')).toBeNull();
   });
 

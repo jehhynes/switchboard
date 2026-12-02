@@ -6,7 +6,7 @@ import type { ConsoleOptions, ConsoleTerm, MountedConsole, TermOptions } from '.
 import { loadConsole, startPage } from '../../main.js';
 import type { ConsoleModule } from '../../main.js';
 import { consoleNote, newView } from '../../tabs/render.js';
-import { renderSideSwitch, renderTabs } from '../../conversation/header.js';
+import { drawSideSwitch, drawTabs } from '../../tabs/test/strips.js';
 import { newChanges } from '../../changes/changes.js';
 import { html } from '../../test/html.js';
 import { EMPTY } from '../../shell/model.js';
@@ -968,15 +968,15 @@ describe('the Console tab', () => {
     const state = { ...EMPTY, connected: true, scope, session: session() };
     const opened = { openArtifactPath: null, menu: false, now: 0, history: true };
 
-    expect([...html(renderTabs('conversation', state, false, opened)).matchAll(/data-tab="(\w+)"/g)].map((match) => match[1])).toEqual(['conversation', 'history', 'console']);
-    expect([...html(renderSideSwitch('console', state, false, opened)).matchAll(/data-side="(\w+)"/g)].map((match) => match[1])).toEqual(['history', 'console']);
-    expect(html(renderSideSwitch('console', state, false, opened))).toMatch(/aria-selected="true"[^>]*aria-label="Console"[ >]/);
-    expect([...html(renderSideSwitch('browser', state, true, opened)).matchAll(/data-side="(\w+)"/g)].map((match) => match[1])).toEqual(['history', 'browser', 'console']);
+    expect([...html(drawTabs('conversation', state, false, opened)).matchAll(/data-tab="(\w+)"/g)].map((match) => match[1])).toEqual(['conversation', 'history', 'console']);
+    expect([...html(drawSideSwitch('console', state, false, opened)).matchAll(/data-side="(\w+)"/g)].map((match) => match[1])).toEqual(['history', 'console']);
+    expect(html(drawSideSwitch('console', state, false, opened))).toMatch(/aria-selected="true"[^>]*aria-label="Console"[ >]/);
+    expect([...html(drawSideSwitch('browser', state, true, opened)).matchAll(/data-side="(\w+)"/g)].map((match) => match[1])).toEqual(['history', 'browser', 'console']);
     // After Changes, and before the column's end, as the maximize button.
     const strip = { openArtifactPath: null, menu: false, now: 0, changes: newChanges() };
 
-    expect(html(renderSideSwitch('history', state, false, strip, true, h('i', { class: 'end' })))).toMatch(/changes-tab[\s\S]*data-side="console"[\s\S]*class="end"/);
-    expect(html(renderTabs('conversation', state, false, strip))).toMatch(/changes-tab[\s\S]*data-tab="console"/);
+    expect(html(drawSideSwitch('history', state, false, strip, true, h('i', { class: 'end' })))).toMatch(/changes-tab[\s\S]*data-side="console"[\s\S]*class="end"/);
+    expect(html(drawTabs('conversation', state, false, strip))).toMatch(/changes-tab[\s\S]*data-tab="console"/);
   });
 
   it('says why a session has no console without loading it', () => {

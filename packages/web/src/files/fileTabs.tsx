@@ -1,0 +1,94 @@
+// The file tabs' kind (architecture.md § Web page, Tabs): a tab per local file a link opened, in the order they were opened (localFiles.tsx).
+import { FileIcon } from './fileIcons.js';
+import { LocalTabButton, localTabName } from './localFiles.js';
+import type { LocalFilesController, LocalFilesView } from './localFiles.js';
+import { MenuRow } from '../tabs/strip.js';
+import { filePath, FIT_REST } from '../tabs/tabs.js';
+import type { StripKind, TabKind, TabView } from '../tabs/tabs.js';
+import { routeWith, whole } from '../shell/route.js';
+
+/** The file tabs in the order they were opened, each with a close mark. */
+export function fileStrip(files: () => LocalFilesView): StripKind {
+  return {
+    tabs: (context) => {
+      const view = files();
+
+      return view.tabs.map((file): TabView => {
+        const selected = context.shown === 'file' && file.id === view.open;
+        const path = filePath(file);
+
+        return {
+          id: `file:${path}`,
+          fit: FIT_REST,
+          selected,
+          unread: false,
+          closable: true,
+          subject: path,
+          tab: () => LocalTabButton({ tab: file, selected }),
+          row: () => {
+            const name = localTabName(file);
+            const dir = file.entry.state === 'ok' && file.entry.data.kind === 'dir';
+
+            return <MenuRow attrs={{ 'data-action': 'local-tab', 'data-local': String(file.id) }} icon={dir ? <span class="codicon codicon-folder" /> : <FileIcon path={name} />} label={name} type={dir ? 'folder' : 'file'} title={path} />;
+          },
+        };
+      });
+    },
+  };
+}
+
+/** What the file tabs' kind does beyond its tabs: the file tabs, bringing a file back to its place, opening a file's tab, and choosing it. */
+export interface FileTabInput {
+  files: Pick<LocalFilesController, 'view' | 'shown' | 'codeShown' | 'draw' | 'select' | 'remove'>;
+  /** Brings a file tab drawn anew in a pane host back to where it was left. */
+  place(host: HTMLElement): void;
+  leave(host: HTMLElement): void;
+  /** Opens a file's tab at its line as no choice of the operator's (`openFileTab`). */
+  openFile(path: string, line: number | null): void;
+  choose(): void;
+}
+
+/** The file tabs' kind: the file shown and its line in the address (`p`, `l`). */
+export function fileKind(input: FileTabInput): TabKind {
+  const { files } = input;
+
+  return {
+    ...fileStrip(() => files.view),
+    id: 'file',
+    shows: () => files.shown() !== null,
+    pane: {
+      draw: (host) => {
+        files.draw(host);
+        input.place(host);
+      },
+      classes: () => [files.codeShown() ? 'diff-pane' : 'framed'],
+      leave: input.leave,
+    },
+    open: (route) => {
+      if (route.t !== 'file') return false;
+
+      const path = route.with?.['p'];
+
+      if (path !== undefined) {
+        input.openFile(path, whole(route.with?.['l']));
+      }
+
+      return true;
+    },
+    route: () => {
+      const shown = files.shown();
+
+      return shown === null ? { t: null } : { t: 'file', with: routeWith({ p: shown.target, l: shown.line }) };
+    },
+    show: (tab) => {
+      const file = files.view.tabs.find((one) => filePath(one) === tab.subject);
+
+      if (file !== undefined) {
+        files.select(file.id);
+      }
+
+      input.choose();
+    },
+    close: (tab) => files.remove(tab.subject),
+  };
+}

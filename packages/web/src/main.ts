@@ -37,6 +37,7 @@ import type { Route as Declared } from '@switchboard/core/route';
 import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
+import type { TabsChange } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import type { RowControl } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
@@ -58,11 +59,17 @@ import type { Answer } from './connection/request.js';
 import { dotView, renderBanner, renderScreen, renderUpdate } from './connection/connectionView.js';
 import type { ConnectionView } from './connection/connectionView.js';
 import { renderOpening, renderOpeningHead, renderOpeningSide, renderOpeningTabs } from './shell/opening.js';
-import { filePath, fitting, opened as openedSlice, stripTabs } from './tabs/tabs.js';
+import { fitting, opened as openedSlice, stripTabs } from './tabs/tabs.js';
 import type { TabKind, TabView } from './tabs/tabs.js';
-import { artifactsStrip, changesStrip, consoleStrip, conversationStrip, fileStrip, filesStrip, historyStrip, linksStrip } from './tabs/strip.js';
+import { conversationKind as newConversationKind } from './conversation/conversationTab.js';
+import { changesKind as newChangesKind, filesKind as newFilesKind } from './changes/changesTabs.js';
+import { historyKind as newHistoryKind } from './history/historyTab.js';
+import { linksKind as newLinksKind, linksStrip } from './tabs/linkTabs.js';
+import { artifactsKind as newArtifactsKind } from './tabs/artifactTabs.js';
+import { fileKind as newFileKind } from './files/fileTabs.js';
+import { consoleKind as newConsoleKind } from './console/consoleTab.js';
 import type { Opening } from './shell/opening.js';
-import { LIST_HASH, parseRoute, parseScrolls, parseTabSets, ROUTE_KEY, routeHash, routeWith, routing as routingSlice, SCROLL_KEY, startRoute, tabSetKey, TABS_KEY, whole, withScroll, withTabSet } from './shell/route.js';
+import { LIST_HASH, parseRoute, parseScrolls, parseTabSets, ROUTE_KEY, routeHash, routing as routingSlice, SCROLL_KEY, startRoute, tabSetKey, TABS_KEY, withScroll, withTabSet } from './shell/route.js';
 import type { Route, ScrollPlace, TabSet } from './shell/route.js';
 import { renderContextMeter } from '@switchboard/conversation/contextMeter';
 import type { ContextDetails, ContextDetailsState, ContextMenuState } from '@switchboard/conversation/contextMeter';
@@ -448,9 +455,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const sideFallback = (): TabKind => (historyShown() ? historyKind : changesKind);
   /**
    * The kind whose pane the conversation's pane shows: always the conversation while the column has its own place, and the conversation in place
-   * of a kind with nothing to show (`TabKind.shows`), but History, while open, in place of a Console gone.
+   * of a kind with nothing to show (`TabKind.shows`), but the kind's own fallback while that has something to show (`TabKind.fallback`).
    */
-  const mainTab = (): TabKind => (wide() ? conversationKind : tabKind.shows() ? tabKind : tabKind === consoleKind && historyKind.shows() ? historyKind : conversationKind);
+  const mainTab = (): TabKind => {
+    const fallback = tabKind.fallback?.();
+
+    return wide() ? conversationKind : tabKind.shows() ? tabKind : fallback?.shows() === true ? fallback : conversationKind;
+  };
   /** Whether the operator has chosen a tab since the opened work item's tabs were chosen on its opening (`opened`). */
   let tabChosen = false;
   /** The open work item's tabs as the hub keeps them for every device (`page-tabs`), or null before any was chosen. */
@@ -501,7 +512,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    */
   const foldedTab = (): TabKind => (browserFirst() ? linksKind : conversationKind);
   /** The tab every work item opens on, History or Browser, as the operator last chose it on any device; null before any choice. */
-  let openOn: 'history' | 'browser' | null = null;
+  let openOn: NonNullable<TabsChange['openOn']> | null = null;
   /**
    * The tabs a work item opens on: Console or an artifact kept for it while it still applies; otherwise Browser when embedded tabs has links of
    * the work item to show and the operator last chose Browser, or the work item has no state yet, or before any choice when it also has no
@@ -529,19 +540,19 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const workItemId = state.scope?.workItemId ?? null;
     const shown = wide() ? sideTab() : mainTab();
 
-    // The Changes, Files or a file tab lasts as long as the page shows the work item, so it is not kept.
-    if (workItemId === null || shown === conversationKind || shown === changesKind || shown === filesKind || shown === fileKind) {
+    // A tab the hub does not keep, as Changes, lasts as long as the page shows the work item.
+    if (workItemId === null || shown.saved === undefined) {
       return;
     }
 
-    if (shown === historyKind || shown === linksKind) {
-      openOn = shown === historyKind ? 'history' : 'browser';
+    if (shown.saved !== 'work item') {
+      openOn = shown.saved.openOn;
       savedTabs = { workItemId, tab: null, closed: savedTabs?.workItemId === workItemId ? savedTabs.closed : [] };
       void callRoute(PAGE_TABS, { workItemId, tab: null, openOn });
       return;
     }
 
-    const tab = shown === artifactsKind ? `artifact:${openArtifact() ?? ''}` : shown.id;
+    const tab = shown.route().t;
 
     savedTabs = { workItemId, tab, closed: savedTabs?.workItemId === workItemId ? savedTabs.closed : [] };
     void callRoute(PAGE_TABS, { workItemId, tab });
@@ -598,8 +609,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     return view.artifact !== null && state.artifacts.some((one) => one.path === view.artifact) ? view.artifact : null;
   }
   /**
-   * Chooses a tab of the column or of the conversation. Browser is one choice in both layouts, so a page that crosses the wide breakpoint keeps
-   * embedded tabs; another tab chosen in one layout leaves Browser in the other.
+   * Chooses a tab of the column or of the conversation. A kind that is one choice in both layouts (`TabKind.everyLayout`), as Browser, is chosen
+   * in both, so a page that crosses the wide breakpoint keeps it; another tab chosen in one layout leaves it in the other.
    */
   const chooseTab = (tab: TabKind): void => {
     // Where the tab left was is kept, for when it shows again.
@@ -611,16 +622,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     view.tabMenu = false;
     // The pane follows the tab: its state is sent again, whatever was sent before.
 
-    if (tab === linksKind) {
-      sideKind = linksKind;
-      tabKind = linksKind;
+    if (tab.everyLayout === true) {
+      sideKind = tab;
+      tabKind = tab;
     } else if (wide()) {
       sideKind = tab === conversationKind ? sideKind : tab;
-      tabKind = tabKind === linksKind ? conversationKind : tabKind;
+      tabKind = tabKind.everyLayout === true ? conversationKind : tabKind;
     } else {
       tabKind = tab;
-      // A tab of the column chosen here is the column's choice too; Chat leaves the column's choice, but Browser.
-      sideKind = tab !== conversationKind ? tab : sideKind === linksKind ? sideFallback() : sideKind;
+      // A tab of the column chosen here is the column's choice too; Chat leaves the column's choice, but a kind of both layouts gives way to `sideFallback`.
+      sideKind = tab !== conversationKind ? tab : sideKind.everyLayout === true ? sideFallback() : sideKind;
     }
   };
   /**
@@ -798,13 +809,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** The artifact whose tab is chosen, as the work item has it; none while none is chosen or the work item no longer has it. */
   const chosenArtifact = (): ArtifactView | undefined => (view.artifact === null ? undefined : state.artifacts.find((one) => one.path === view.artifact));
   /**
-   * The page's kinds of tab (tabs.ts), in strip order: each draws its tabs (strip.tsx) and its pane, opens the tab an address names and gives its
-   * part of the address, and shows and closes its tabs with close marks.
+   * The page's kinds of tab (tabs.ts), each in its feature's folder, in strip order: each gives its tabs and draws its pane, opens the tab an
+   * address names and gives its part of the address, and shows and closes its tabs with close marks; given what each reads from the page.
    */
-  const conversationKind: TabKind = {
-    ...conversationStrip,
-    id: 'conversation',
-    shows: () => true,
+  const conversationKind: TabKind = newConversationKind({
     draw: (pane) => {
       const at = Date.now();
       const drawn = timelineDrawn.get(pane);
@@ -829,116 +837,44 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       return withScroll(places, conversationPlace(w), { id: first?.dataset['id'] ?? null, offset: first === undefined ? 0 : first.getBoundingClientRect().top - top, pinned, top: pane.scrollTop });
     },
-    open: (route) => {
-      if (route.t !== null || route.h != null) return false;
-      chooseTab(conversationKind);
-      return true;
-    },
-    route: () => ({ t: null }),
-  };
-  const changesKind: TabKind = {
-    ...changesStrip,
-    id: 'diff',
-    shows: () => changes.view.tab,
-    draw: (pane) => changes.drawDiff(pane),
-    classes: () => ['diff-pane'],
-    open: (route) => {
-      if (route.t !== 'changes') return false;
-      changes.openChanges(route.with?.['f'] ?? null);
-      return true;
-    },
-    route: () => ({ t: 'changes', with: routeWith({ f: changes.focusPath }) }),
-  };
-  const filesKind: TabKind = {
-    ...filesStrip,
-    id: 'files',
-    shows: () => changes.filesOpen,
-    draw: (pane) => changes.drawFiles(pane),
-    classes: () => ['diff-pane'],
-    // Opened through its controller, which reads its tree the first time.
-    select: () => changes.openFiles(),
-    open: (route) => {
-      if (route.t !== 'files') return false;
-
-      const path = route.with?.['p'];
-
-      if (path !== undefined) {
-        changes.openDiskFile(path, whole(route.with?.['l']));
-      } else {
-        changes.openFiles();
-      }
-
-      return true;
-    },
-    // The worktree file shown, at its line.
-    route: () => ({ t: 'files', with: changes.diskFile === null ? {} : routeWith({ p: changes.diskFile.path, l: changes.diskFile.line }) }),
-  };
-  const historyKind: TabKind = {
-    ...historyStrip,
-    id: 'history',
-    shows: () => historyShown(),
-    // The ticket's History only for a row that offers it (`followHistory`); the state always.
+    choose: () => chooseTab(conversationKind),
+  });
+  const changesKind: TabKind = newChangesKind(changes);
+  const filesKind: TabKind = newFilesKind(changes);
+  const historyKind: TabKind = newHistoryKind({
+    open: () => historyShown(),
+    unread: () => state.state?.unread === true,
     draw: (pane) => {
       drawPane(pane, renderHistory(offersHistory() ? shownHistory : null, state.state, deps.now(), historyHead(), localPage()));
       drawDiagrams(pane);
       placeHistory(pane);
     },
-    classes: () => ['history-pane'],
     leave: (pane) => void historyPlaced.delete(pane),
     keep: (places, w, pane) => historyPlace(places, w, pane),
-    // An address from before History took the Status tab's place names `status`.
-    legacy: { status: 'history' },
-    // An address from before History was a tab kept it as `h`, which opens the tab.
-    open: (route) => {
-      if (route.t !== 'history' && !(route.t === null && route.h != null)) return false;
-      historyFor = route.w;
-      chooseTab(historyKind);
-      return true;
-    },
-    route: () => ({ t: 'history' }),
-    show: () => chooseTab(historyKind),
-    // Kept closed for the work item on this device (`rememberTabs`), until History is asked for again.
+    openFor: (workItemId) => void (historyFor = workItemId),
     close: () => void (historyFor = null),
-  };
-  const linksKind: TabKind = {
-    ...linksStrip,
-    id: 'browser',
-    shows: () => showBrowser(),
+    choose: () => chooseTab(historyKind),
+  });
+  const linksKind: TabKind = newLinksKind({
+    links: () => (browserTab() ? iframe.tabs : undefined),
+    link: () => iframe.selected,
+    browser: () => showBrowser(),
+    iframe: () => iframe,
     draw: (pane) => {
       takePane(pane);
       iframe.draw(pane, selectedRow(state), state.groups.some((group) => group.key === 'review' && group.rows.includes(selectedRow(state)!)));
     },
-    classes: () => ['browser-pane'],
-    // An address from before link tabs had URLs names `browser`, with no URL, which shows the link tabs as they are.
-    legacy: { browser: 'link' },
-    open: (route) => {
-      if (route.t !== 'link') return false;
-
-      const url = route.with?.['u'];
-
-      if (url !== undefined) {
-        openLinkTab(url, '', false);
-      } else if (showBrowser()) {
-        chooseTab(linksKind);
-      }
-
-      return true;
-    },
-    route: () => ({ t: 'link', with: routeWith({ u: iframe.selected }) }),
-    show: (tab) => {
-      if (!iframe.open(tab.subject)) {
-        iframe.select(tab.subject);
-      }
-
-      chooseTab(linksKind);
-    },
-    close: (tab) => iframe.close(tab.subject),
-  };
-  const artifactsKind: TabKind = {
-    ...artifactsStrip,
-    id: 'artifacts',
-    shows: () => openArtifact() !== null,
-    // An open artifact stays as it is, so a frame or a video is not reloaded.
+    openLink: (url) => openLinkTab(url, '', false),
+    choose: () => chooseTab(linksKind),
+  });
+  const artifactsKind: TabKind = newArtifactsKind({
+    artifacts: () => state.artifacts,
+    open: () => openArtifact(),
+    closed: () => closedNow(),
+    unread: () => unreadArtifacts(state.artifacts, state.scope?.workItemId ?? null, artifactsSeen),
+    now: () => deps.now(),
+    chosen: () => chosenArtifact(),
+    code: (artifact) => artifactCode(artifact),
     draw: (pane) => {
       const artifact = chosenArtifact();
 
@@ -974,96 +910,42 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       drawDiagrams(pane);
     },
-    classes: () => {
-      const artifact = chosenArtifact();
-
-      return artifact === undefined ? [] : [artifactCode(artifact) ? 'diff-pane' : 'framed'];
-    },
     keep: (places, w, pane) => artifactPlace(places, w, pane),
-    // An artifact gone or closed on every device gives way to History or Changes.
-    open: (route) => {
-      if (route.t?.startsWith('artifact:') !== true) return false;
-
-      const path = route.t.slice('artifact:'.length);
-
-      if (state.artifacts.some((one) => one.path === path) && !closedNow().has(path)) {
-        openArtifactTab(path, false);
-      } else {
-        view.artifact = null;
-        chooseTab(sideFallback());
-      }
-
-      return true;
+    openTab: (path) => openArtifactTab(path, false),
+    gone: () => {
+      view.artifact = null;
+      chooseTab(sideFallback());
     },
-    route: () => ({ t: `artifact:${openArtifact() ?? ''}` }),
-    show: (tab) => {
-      view.artifact = tab.subject;
+    choose: (path) => {
+      view.artifact = path;
       chooseTab(artifactsKind);
     },
-    close: (tab) => {
-      setClosed(tab.subject, true);
+    close: (path) => {
+      setClosed(path, true);
 
       // Nor does the column show it later, on a wider page.
-      if (view.artifact === tab.subject) {
+      if (view.artifact === path) {
         view.artifact = null;
       }
     },
-  };
-  const fileKind: TabKind = {
-    ...fileStrip,
-    id: 'file',
-    shows: () => localFiles.shown() !== null,
-    draw: (pane) => {
-      localFiles.draw(pane);
-      placeFile(pane);
-    },
-    classes: () => [localFiles.codeShown() ? 'diff-pane' : 'framed'],
+  });
+  const fileKind: TabKind = newFileKind({
+    files: localFiles,
+    place: (pane) => placeFile(pane),
     leave: (pane) => void filePlaced.delete(pane),
-    open: (route) => {
-      if (route.t !== 'file') return false;
-
-      const path = route.with?.['p'];
-
-      if (path !== undefined) {
-        openFileTab(path, whole(route.with?.['l']), false);
-      }
-
-      return true;
-    },
-    route: () => {
-      const shown = localFiles.shown();
-
-      return shown === null ? { t: null } : { t: 'file', with: routeWith({ p: shown.target, l: shown.line }) };
-    },
-    show: (tab) => {
-      const file = localFiles.view.tabs.find((one) => filePath(one) === tab.subject);
-
-      if (file !== undefined) {
-        localFiles.select(file.id);
-      }
-
-      chooseTab(fileKind);
-    },
-    close: (tab) => localFiles.remove(tab.subject),
-  };
-  const consoleKind: TabKind = {
-    ...consoleStrip,
-    id: 'console',
+    openFile: (path, line) => openFileTab(path, line, false),
+    choose: () => chooseTab(fileKind),
+  });
+  const consoleKind: TabKind = newConsoleKind({
     shows: () => showConsole(),
     draw: (pane) => drawConsole(pane),
-    classes: () => ['console-pane'],
-    open: (route) => {
-      if (route.t !== 'console') return false;
-
-      if (showConsole()) {
-        chooseTab(consoleKind);
-      }
-
-      return true;
-    },
-    route: () => ({ t: 'console' }),
-  };
+    choose: () => chooseTab(consoleKind),
+    // History, while open, in place of a Console gone.
+    fallback: () => historyKind,
+  });
   const tabKinds: readonly TabKind[] = [conversationKind, changesKind, filesKind, historyKind, linksKind, artifactsKind, fileKind, consoleKind];
+  /** A pool ticket's strip: its link tabs alone, as it has no conversation, changes, artifacts or session. */
+  const poolLinks = linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true });
   /** A route with the tab an older address names (`TabKind.legacy`) named as it is now. */
   const currentRoute = (route: Route): Route => {
     const t = route.t;
@@ -2609,7 +2491,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** The classes each pane host was last given for what it shows (`paneClasses`), and the kind whose pane it last drew (`drawKind`). */
   const paneShown = new WeakMap<HTMLElement, { classes: readonly string[]; kind: TabKind | null }>();
-  /** Gives a pane host the classes for what it shows, dropping those it was given before: a kind's (`TabKind.classes`), or none for a placeholder. */
+  /** Gives a pane host the classes for what it shows, dropping those it was given before: a kind's (`TabPane.classes`), or none for a placeholder. */
   const paneClasses = (pane: HTMLElement, classes: readonly string[], kind: TabKind | null = null): void => {
     const before = paneShown.get(pane);
 
@@ -2622,11 +2504,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const before = paneShown.get(pane)?.kind ?? null;
 
     if (before !== kind) {
-      before?.leave?.(pane);
+      before?.pane.leave?.(pane);
     }
 
-    paneClasses(pane, kind.classes?.() ?? [], kind);
-    kind.draw(pane);
+    paneClasses(pane, kind.pane.classes?.() ?? [], kind);
+    kind.pane.draw(pane);
   };
   const takePane = (pane: HTMLElement): void => {
     timelineDrawn.delete(pane);
@@ -2953,7 +2835,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       followHistory(false);
       mount(reportHost, null);
       modals.sync();
-      mount(head, [barFrame(renderPoolHead(pool, view)), renderPoolTabs(state, { links: iframe.tabs, link: iframe.selected, openArtifactPath: null, fit: tabFit.fit, menu: view.tabMenu, now: deps.now(), kinds: tabKinds })]);
+      mount(head, [barFrame(renderPoolHead(pool, view)), renderPoolTabs({ fit: tabFit.fit, menu: view.tabMenu, kinds: [poolLinks] })]);
       paneClasses(panel, ['browser-pane']);
       takePane(panel);
       iframe.draw(panel, pool, false);
@@ -3002,7 +2884,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       artifactsOpened(state.artifacts.filter((one) => one.path === shownArtifact));
     }
 
-    const strip = { ...(browserTab() ? { links: iframe.tabs, link: iframe.selected } : {}), openArtifactPath: shownArtifact, fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds, now: deps.now(), closedArtifactPaths: closedNow(), unreadArtifactPaths: unreadArtifacts(state.artifacts, state.scope.workItemId ?? null, artifactsSeen), files: localFiles.view, changes: changes.view, history: historyShown() };
+    const strip = { fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds };
 
     // The History tab reads the hub only while it shows, and shows its State reports dialog only then.
     const historyShows = (side ? sideTab() : mainTab()) === historyKind && !(isPhone() && root.classList.contains('listing'));
@@ -3010,13 +2892,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     followHistory(historyShows);
     mount(reportHost, historyShows && offersHistory() ? renderReportDialog(shownHistory, state.state, deps.now(), historyHead()) : null);
     modals.sync();
-    mount(head, [barFrame(renderHeader(state, view, deps.now())), side ? null : renderTabs(mainTab().id, state, showBrowser(), strip, showConsole())]);
+    mount(head, [barFrame(renderHeader(state, view, deps.now())), side ? null : renderTabs(mainTab().id, strip)]);
 
     drawKind(panel, mainTab());
 
     if (side) {
       // A side tab shown anew comes back to its kept place.
-      mount(detailHead, renderSideSwitch(sideTab().id, state, showBrowser(), strip, showConsole(), renderMaximize(panelMaximized)));
+      mount(detailHead, renderSideSwitch(sideTab().id, strip, renderMaximize(panelMaximized)));
       drawKind(detailBody, sideTab());
     }
     // The composer first, so the conversation is scrolled against its final height.
@@ -3337,7 +3219,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     return view?.dataset['artifact'] == null || doc == null ? places : withScroll(places, `${w} artifact:${view.dataset['artifact']}`, { id: null, offset: 0, pinned: false, top: doc.scrollTop });
   };
   /**
-   * Keeps where each pane shown is, by work item and tab, for this tab's life and a reload, as its kind keeps it (`TabKind.keep`): the
+   * Keeps where each pane shown is, by work item and tab, for this tab's life and a reload, as its kind keeps it (`TabPane.keep`): the
    * conversation by the first item in view and how far below the pane's top it starts, History and an artifact by their scroll tops; and each
    * file tab's scroll top. A kind whose viewer scrolls itself keeps none; the Changes tab's place is its file in the route.
    */
@@ -3350,10 +3232,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     const kept = scrollPlaces();
-    let places = mainTab().keep?.(kept, w, panel) ?? kept;
+    let places = mainTab().pane.keep?.(kept, w, panel) ?? kept;
 
     if (wide()) {
-      places = sideTab().keep?.(places, w, detailBody) ?? places;
+      places = sideTab().pane.keep?.(places, w, detailBody) ?? places;
     }
 
     for (const [key, top] of fileTops) {
@@ -4422,7 +4304,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** The strip's tabs as drawn (tabs.ts), in its order at the page's width. */
   const docTabs = (): Array<TabView & { readonly kind: TabKind }> =>
-    stripTabs({ shown: (wide() ? sideTab() : mainTab()).id, stateUnread: false, history: historyShown(), browser: showBrowser(), ...(browserTab() ? { links: iframe.tabs, link: iframe.selected } : {}), artifacts: state.artifacts, open: openArtifact(), closed: closedNow(), files: localFiles.view, changes: true, console: showConsole() }, wide() ? 'wide' : 'narrow', tabKinds);
+    stripTabs({ shown: (wide() ? sideTab() : mainTab()).id, layout: wide() ? 'wide' : 'narrow' }, tabKinds);
   /**
    * Opens an artifact's tab, or selects the tab it has (architecture.md § Web page), whatever opened it: a conversation or History link, an
    * artifact card, the More menu, a file the hub reads as an artifact (localFiles.tsx) or a route. Without `chosen`, as for a restore, it is no
