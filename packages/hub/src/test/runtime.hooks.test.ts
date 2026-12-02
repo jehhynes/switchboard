@@ -61,7 +61,7 @@ describe('Runtime', () => {
   it('reconciles at startup and installs hooks when enabled', async () => {
     let now = T0;
     const { store, runtime, activity, holder } = setup(config({ installHooks: true }), () => now);
-    store.work.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'x', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: 'D:/x' });
+    store.work.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'x', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: 'D:/x' });
     runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/scratch', start: true });
     await activity.settled();
     const native = store.sessions.session('s1')!.nativeSessionId!;

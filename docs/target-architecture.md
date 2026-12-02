@@ -489,7 +489,7 @@ State is one store with a slice per owner. The owning feature alone writes its s
 | Connection | State, build, page key, scope generation |
 | Selection | One opening operation with its target and request identity, replacing nine flags; the bound scope; shown tabs |
 | Server data | The list, the selected work item's conversation, questions, artifacts |
-| Features | Each feature's own: composer drafts, the settings draft, search, Changes scope |
+| Features | Each feature's own: composer drafts, the settings draft, search, Changes range |
 
 Components subscribe to the slices they read, so a list event does not redraw the conversation. Device persistence goes through one best-effort adapter that refuses a value over 1,000,000 characters, so one key cannot take the quota; a storage failure never fails a send, an upload or the page's start.
 

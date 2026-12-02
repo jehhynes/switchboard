@@ -12,11 +12,19 @@ export function legacyDb(path: string): DatabaseSync {
   return db;
 }
 
+/** Returns a database the current schema wrote to the schema before arrival times and viewed tick ranges had their names: `scopeAt` and `scope`. */
+export function withScopeColumns(db: DatabaseSync): void {
+  db.exec(`ALTER TABLE tickets RENAME COLUMN arrivedAt TO scopeAt;
+    ALTER TABLE workItems RENAME COLUMN arrivedAt TO scopeAt;
+    ALTER TABLE viewedFiles RENAME COLUMN range TO scope;`);
+}
+
 /**
  * Returns a database the current schema wrote to the schema before a done check was a record: a pending check is the start of its session's
- * outcome detail, as the flow wrote it.
+ * outcome detail, as the flow wrote it; and the scope columns, which came later.
  */
 export function withoutDoneChecks(db: DatabaseSync): void {
+  withScopeColumns(db);
   db.exec(`UPDATE sessions SET outcomeDetail = 'Waiting to read the ticket again; it was still assigned at ' || strftime('%Y-%m-%dT%H:%M:%fZ', startedAt / 1000.0, 'unixepoch') || '.'
       WHERE id IN (SELECT sessionId FROM doneChecks);
     DROP TABLE doneChecks;`);

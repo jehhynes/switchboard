@@ -385,19 +385,19 @@ export interface Clock {
 
 /**
  * The row's time, by group (PRD R27): Blocked on you since the work item entered its status or its session began to wait, Ready for review
- * since it became ready, In progress since the run started, and Unstarted, Snoozed and Done since the ticket entered the source's scope,
+ * since it became ready, In progress since the run started, and Unstarted, Snoozed and Done since the ticket's arrival time,
  * stopping at done. A Done row shows its done time instead, with this in the tooltip.
  */
 export function clockOf(item: WorkItemView): Clock {
   const group = groupOf(item);
 
   if (group === 'done') {
-    // Never the ticket's scopeAt: a ticket that returned after the work item was done has a later one.
-    return { since: item.scopeAt ?? item.createdAt, label: 'Yours from' };
+    // Never the ticket's arrivedAt: a ticket that returned after the work item was done has a later one.
+    return { since: item.arrivedAt ?? item.createdAt, label: 'Yours from' };
   }
 
   if (item.ticket.snoozed || group === 'unstarted') {
-    return { since: item.ticket.scopeAt ?? item.createdAt, label: 'Yours since' };
+    return { since: item.ticket.arrivedAt ?? item.createdAt, label: 'Yours since' };
   }
 
   if (group === 'blocked') {

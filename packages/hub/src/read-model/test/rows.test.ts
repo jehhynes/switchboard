@@ -297,30 +297,30 @@ describe('mainControl', () => {
 
 describe('clockOf', () => {
   it('counts Blocked on you from the status or the wait, Ready for review from readyAt, In progress from the run start, and the rest from scope entry, stopping at done (PRD R27)', () => {
-    const scoped = (patch: Partial<WorkItemView>, scopeAt: number | null = 5, snoozed = false) =>
-      item(1, { createdAt: 1, statusAt: 2, runStartedAt: 3, ...patch, ticket: { ...item(1).ticket, scopeAt, snoozed } });
+    const arrived = (patch: Partial<WorkItemView>, arrivedAt: number | null = 5, snoozed = false) =>
+      item(1, { createdAt: 1, statusAt: 2, runStartedAt: 3, ...patch, ticket: { ...item(1).ticket, arrivedAt, snoozed } });
 
-    expect(clockOf(scoped({ status: 'blocked' }))).toEqual({ since: 2, label: 'Blocked since' });
-    expect(clockOf(scoped({ status: 'running', sessions: [session({ state: 'waiting', stateAt: 4 })] }))).toEqual({ since: 4, label: 'Waiting since' });
-    expect(clockOf(scoped({ status: 'setup', sessions: [session({ kind: 'setup', state: 'waiting', stateAt: 4 })] }))).toEqual({ since: 4, label: 'Waiting since' });
+    expect(clockOf(arrived({ status: 'blocked' }))).toEqual({ since: 2, label: 'Blocked since' });
+    expect(clockOf(arrived({ status: 'running', sessions: [session({ state: 'waiting', stateAt: 4 })] }))).toEqual({ since: 4, label: 'Waiting since' });
+    expect(clockOf(arrived({ status: 'setup', sessions: [session({ kind: 'setup', state: 'waiting', stateAt: 4 })] }))).toEqual({ since: 4, label: 'Waiting since' });
     // Open in Claude ended the session but the question still waits from when it was asked (PRD R70).
-    expect(clockOf(scoped({ status: 'running', sessions: [session({ state: 'ended', outcome: 'opened', stateAt: 4 })] }))).toEqual({ since: 4, label: 'Waiting since' });
+    expect(clockOf(arrived({ status: 'running', sessions: [session({ state: 'ended', outcome: 'opened', stateAt: 4 })] }))).toEqual({ since: 4, label: 'Waiting since' });
     // A blocked item whose session still waits counts from the block.
-    expect(clockOf(scoped({ status: 'blocked', sessions: [session({ state: 'waiting', stateAt: 4 })] }))).toEqual({ since: 2, label: 'Blocked since' });
+    expect(clockOf(arrived({ status: 'blocked', sessions: [session({ state: 'waiting', stateAt: 4 })] }))).toEqual({ since: 2, label: 'Blocked since' });
     // A ready work item counts from when it became ready, through a question or a block.
-    expect(clockOf(scoped({ status: 'awaiting-approval', readyAt: 6, sessions: [session({ state: 'waiting', stateAt: 4 })] }))).toEqual({ since: 6, label: 'Ready since' });
-    expect(clockOf(scoped({ status: 'blocked', readyAt: 6 }))).toEqual({ since: 6, label: 'Ready since' });
-    expect(clockOf(scoped({ status: 'awaiting-approval', readyAt: 6 }))).toEqual({ since: 6, label: 'Ready since' });
-    expect(clockOf(scoped({ status: 'running', readyAt: 6 }))).toEqual({ since: 6, label: 'Ready since' });
-    expect(clockOf(scoped({ status: 'running' }))).toEqual({ since: 3, label: 'Started working' });
-    expect(clockOf(scoped({ status: 'setup', runStartedAt: null }))).toEqual({ since: 2, label: 'Started working' });
-    expect(clockOf(scoped({ status: 'queued' }))).toEqual({ since: 5, label: 'Yours since' });
-    expect(clockOf(scoped({ status: 'unstarted' }))).toEqual({ since: 5, label: 'Yours since' });
-    expect(clockOf(scoped({ status: 'unstarted' }, null))).toEqual({ since: 1, label: 'Yours since' });
-    expect(clockOf(scoped({ status: 'blocked' }, 5, true))).toEqual({ since: 5, label: 'Yours since' });
+    expect(clockOf(arrived({ status: 'awaiting-approval', readyAt: 6, sessions: [session({ state: 'waiting', stateAt: 4 })] }))).toEqual({ since: 6, label: 'Ready since' });
+    expect(clockOf(arrived({ status: 'blocked', readyAt: 6 }))).toEqual({ since: 6, label: 'Ready since' });
+    expect(clockOf(arrived({ status: 'awaiting-approval', readyAt: 6 }))).toEqual({ since: 6, label: 'Ready since' });
+    expect(clockOf(arrived({ status: 'running', readyAt: 6 }))).toEqual({ since: 6, label: 'Ready since' });
+    expect(clockOf(arrived({ status: 'running' }))).toEqual({ since: 3, label: 'Started working' });
+    expect(clockOf(arrived({ status: 'setup', runStartedAt: null }))).toEqual({ since: 2, label: 'Started working' });
+    expect(clockOf(arrived({ status: 'queued' }))).toEqual({ since: 5, label: 'Yours since' });
+    expect(clockOf(arrived({ status: 'unstarted' }))).toEqual({ since: 5, label: 'Yours since' });
+    expect(clockOf(arrived({ status: 'unstarted' }, null))).toEqual({ since: 1, label: 'Yours since' });
+    expect(clockOf(arrived({ status: 'blocked' }, 5, true))).toEqual({ since: 5, label: 'Yours since' });
     // Done keeps the scope entry the work item had, not the ticket's later one.
-    expect(clockOf(scoped({ status: 'done', doneAt: 9, scopeAt: 4 }, 8))).toEqual({ since: 4, label: 'Yours from' });
-    expect(clockOf(scoped({ status: 'done', doneAt: 9 }, 8))).toEqual({ since: 1, label: 'Yours from' });
+    expect(clockOf(arrived({ status: 'done', doneAt: 9, arrivedAt: 4 }, 8))).toEqual({ since: 4, label: 'Yours from' });
+    expect(clockOf(arrived({ status: 'done', doneAt: 9 }, 8))).toEqual({ since: 1, label: 'Yours from' });
   });
 });
 
@@ -494,7 +494,7 @@ describe('waitTexts', () => {
 describe('rowTime', () => {
   it('shows the time in queue, or the done time on an unsnoozed Done row', () => {
     expect(rowTime(item(1, { status: 'blocked', statusAt: NOW - 3 * 3_600_000 }), NOW)).toEqual({ text: '3h', title: 'Blocked since 2026-10-03 09:00 UTC' });
-    expect(rowTime(item(1, { status: 'done', doneAt: NOW - 2 * 86_400_000, scopeAt: NOW - 5 * 86_400_000 }), NOW)).toEqual({
+    expect(rowTime(item(1, { status: 'done', doneAt: NOW - 2 * 86_400_000, arrivedAt: NOW - 5 * 86_400_000 }), NOW)).toEqual({
       text: `${new Date(NOW - 2 * 86_400_000).getMonth() + 1}/${new Date(NOW - 2 * 86_400_000).getDate()}`,
       title: 'Done 2026-10-01 12:00 UTC; yours from 2026-09-28 12:00 UTC',
     });

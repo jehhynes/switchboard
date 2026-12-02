@@ -1,7 +1,7 @@
 // The Changes tab (PRD R118, architecture.md § Web page): the open conversation's worktree changes from its merge base to disk,
 // every changed file's diff in one scrolling tab at the end of the tab strips, drawn by the diff viewer the page
 // loads on first use, which reads only the files near the view, under a bar with the list's counts, its toggles, a Go to menu to go to a file
-// and a scope menu that picks what the list compares: every change since the base, the uncommitted changes, one commit, or two points.
+// and a range menu that picks what the list compares: every change since the base, the uncommitted changes, one commit, or two points.
 import type { ComponentChildren, VNode } from 'preact';
 import { DIFF_BUDGET, evictions, largeReason, MAX_IN_FLIGHT, rowKey, wantedIndexes } from './changesWindow.js';
 import { FileIcon } from '../files/fileIcons.js';
@@ -119,15 +119,15 @@ export function listRef(list: ChangesList | null): string | null {
   return list === null ? null : list.to === 'worktree' ? fromRef(list) : `${fromRef(list)}..${list.to === 'HEAD' ? list.head : list.to}`;
 }
 
-/** The scope a list's viewed ticks are kept under in the hub: empty for a range to disk, else `<from>..<to>` by commit IDs. */
-export function tickScope(list: ChangesList): string {
+/** The range a list's viewed ticks are kept under in the hub: empty for a range to disk, else `<from>..<to>` by commit IDs. */
+export function tickRange(list: ChangesList): string {
   return list.to === 'worktree' ? '' : `${list.from === 'base' ? (list.base ?? list.head) : list.from}..${list.to === 'HEAD' ? list.head : list.to}`;
 }
 
-/** Which of the scope menu's choices a range is: every change since the base, the uncommitted ones, one commit's own, or two points compared. */
-export type ScopeKind = 'all' | 'uncommitted' | 'commit' | 'compare';
+/** Which of the range menu's choices a range is: every change since the base, the uncommitted ones, one commit's own, or two points compared. */
+export type RangeKind = 'all' | 'uncommitted' | 'commit' | 'compare';
 
-export function scopeKind(range: ChangeRange, commits: readonly CommitInfo[], base: string | null = null): ScopeKind {
+export function rangeKind(range: ChangeRange, commits: readonly CommitInfo[], base: string | null = null): RangeKind {
   if (range.to === 'worktree') {
     return range.from === 'base' ? 'all' : range.from === 'HEAD' ? 'uncommitted' : 'compare';
   }
@@ -143,17 +143,17 @@ export function pointLabel(point: string, base: string | null): string {
   return point === 'base' || point === base ? 'Base' : point === 'worktree' ? 'Working tree' : point === 'HEAD' ? 'HEAD' : short(point);
 }
 
-/** What the scope button says: the scope in a few words. */
-export function scopeLabel(range: ChangeRange, commits: readonly CommitInfo[], base: string | null): string {
-  const kind = scopeKind(range, commits, base);
+/** What the range button says: the range in a few words. */
+export function rangeLabel(range: ChangeRange, commits: readonly CommitInfo[], base: string | null): string {
+  const kind = rangeKind(range, commits, base);
   const commit = commits.find((one) => one.sha === range.to);
 
   return kind === 'all' ? 'All changes' : kind === 'uncommitted' ? 'Uncommitted' : kind === 'commit' ? `${short(commit!.sha)} ${commit!.subject}` : `${pointLabel(range.from, base)} → ${pointLabel(range.to, base)}`;
 }
 
-/** The scope in full, for the scope button's tooltip and the bar note's. */
-export function scopeTitle(range: ChangeRange, commits: readonly CommitInfo[], base: string | null): string {
-  const kind = scopeKind(range, commits, base);
+/** The range in full, for the range button's tooltip and the bar note's. */
+export function rangeTitle(range: ChangeRange, commits: readonly CommitInfo[], base: string | null): string {
+  const kind = rangeKind(range, commits, base);
   const commit = commits.find((one) => one.sha === range.to);
 
   return kind === 'all'
@@ -214,12 +214,12 @@ export const changesUnviewed = (changes: ChangesView): boolean => changes.list?.
 export function changesTab(changes: ChangesView, shown: boolean): VNode {
   const list = changes.list;
   const viewed = list === null ? 0 : totals(list).viewed;
-  const kind = scopeKind(changes.range, list?.commits ?? [], list?.base ?? null);
+  const kind = rangeKind(changes.range, list?.commits ?? [], list?.base ?? null);
   const files = `${kind === 'uncommitted' ? 'uncommitted ' : ''}${list?.total === 1 ? 'file' : 'files'}`;
-  const scope = kind === 'all' ? "Every changed file's diff since the base" : kind === 'uncommitted' ? "Every uncommitted file's diff" : `Every changed file's diff: ${scopeTitle(changes.range, list?.commits ?? [], list?.base ?? null)}`;
+  const compared = kind === 'all' ? "Every changed file's diff since the base" : kind === 'uncommitted' ? "Every uncommitted file's diff" : `Every changed file's diff: ${rangeTitle(changes.range, list?.commits ?? [], list?.base ?? null)}`;
   // A list cut short holds only the first rows, so its counts say so; the rows left out are not known viewed or not.
   const counts = list === null ? null : list.rows.length < list.total ? `${viewed} of the first ${list.rows.length} of ${list.total} ${files} viewed` : `${viewed} of ${list.total} ${files} viewed`;
-  const title = counts === null ? scope : `${scope}\n${counts[0]!.toUpperCase()}${counts.slice(1)}`;
+  const title = counts === null ? compared : `${compared}\n${counts[0]!.toUpperCase()}${counts.slice(1)}`;
 
   return (
     <button class={`tab changes-tab${shown ? ' selected' : ''}`} type="button" role="tab" data-action="diff-tab" aria-selected={shown} tabindex={shown ? 0 : -1} title={title} aria-label={counts === null ? 'Changes' : `Changes, ${counts}`}>
@@ -275,7 +275,7 @@ function Row({ row }: { row: ChangeRow }): VNode {
 
 /** What the Changes tab's bar says: how many files, uncommitted ones when the list has those alone, the lines added and deleted, and a first cut when the worktree has more than the hub lists; the tab's badge counts the viewed ones. */
 export function listNote(list: ChangesList): string {
-  const kind = scopeKind(rangeOf(list), list.commits, list.base) === 'uncommitted' ? ' uncommitted' : '';
+  const kind = rangeKind(rangeOf(list), list.commits, list.base) === 'uncommitted' ? ' uncommitted' : '';
   const files = list.total === 1 ? `1${kind} file` : `${list.total}${kind} files`;
   const { additions, deletions } = totals(list);
   const lines = ` · +${additions} −${deletions}`;
@@ -285,12 +285,12 @@ export function listNote(list: ChangesList): string {
 
 /** The bar note's tooltip: what the list compares. */
 export function listBase(list: ChangesList): string {
-  return scopeTitle(rangeOf(list), list.commits, list.base);
+  return rangeTitle(rangeOf(list), list.commits, list.base);
 }
 
 /** What the Go to menu and the Changes tab say when the list has no rows. */
 export function emptyNote(list: ChangesList): string {
-  const kind = scopeKind(rangeOf(list), list.commits, list.base);
+  const kind = rangeKind(rangeOf(list), list.commits, list.base);
 
   return kind === 'uncommitted'
     ? 'No uncommitted changes.'
@@ -347,7 +347,7 @@ function GoToMenu({ changes }: { changes: ChangesView }): VNode {
   return <div class="glass changes-menu">{body}</div>;
 }
 
-const SCOPE_ICONS: Record<ScopeKind, string> = { all: 'diff-multiple', uncommitted: 'diff-modified', commit: 'git-commit', compare: 'git-compare' };
+const RANGE_ICONS: Record<RangeKind, string> = { all: 'diff-multiple', uncommitted: 'diff-modified', commit: 'git-commit', compare: 'git-compare' };
 
 /**
  * Where a point stands in the branch's history, so a range's end must be newer than its start: the working tree, then each commit since the
@@ -446,7 +446,7 @@ function MoreMenu({ changes, wrapped, tree, empty }: { changes: ChangesView; wra
 }
 
 /**
- * The Changes tab's bar, above the diffs: the tree's button while it is not pinned, Files, which opens the list of files to go to one, the scope
+ * The Changes tab's bar, above the diffs: the tree's button while it is not pinned, Files, which opens the list of files to go to one, the range
  * menu, the note, then Hide viewed, Collapse all, Expand all, Wrap, pressed while long lines wrap, Refresh, and `⋯`. Open in VS Code is in the
  * work item's Actions menu, not here.
  */
@@ -455,7 +455,7 @@ export function renderChangesBar(changes: ChangesView, wrapped: boolean, now = D
   const empty = list === null || list.rows.length === 0;
   const commits = list?.commits ?? [];
   const base = list?.base ?? null;
-  const title = scopeTitle(changes.range, commits, base);
+  const title = rangeTitle(changes.range, commits, base);
   const treeButton = tree.pinned ? null : (
     <button class={`changes-tree-button${tree.flyout ? ' open' : ''}`} type="button" data-action="tree-flyout" aria-expanded={tree.flyout} title={tree.mode === 'files' ? 'Files (Ctrl+B pins them)' : 'Changes and commits (Ctrl+B pins them)'} aria-label={tree.mode === 'files' ? 'Files' : 'Changes and commits'}>
       {/* VS Code's sidebar toggle, so it reads as showing a panel rather than as another list beside Files. */}
@@ -495,9 +495,9 @@ export function renderChangesBar(changes: ChangesView, wrapped: boolean, now = D
     changes.menu ? <GoToMenu changes={changes} /> : null,
     changes.compare !== null && tree.compare !== null ? <CompareMenu query={changes.compare.query} label={tree.compare.label} points={tree.compare.points} /> : null,
     // What the diffs compare, which the tree chooses.
-    <span class="changes-scope" title={`Comparing: ${title}`}>
-      <span class={`codicon codicon-${SCOPE_ICONS[scopeKind(changes.range, commits, base)]}`} aria-hidden="true"></span>
-      <span class="changes-scope-label">{scopeLabel(changes.range, commits, base)}</span>
+    <span class="changes-range" title={`Comparing: ${title}`}>
+      <span class={`codicon codicon-${RANGE_ICONS[rangeKind(changes.range, commits, base)]}`} aria-hidden="true"></span>
+      <span class="changes-range-label">{rangeLabel(changes.range, commits, base)}</span>
     </span>,
     <span class={`changes-note${changes.error !== null && list !== null ? ' error' : ''}`} title={list === null ? undefined : listBase(list)}>
       {changes.error !== null && list !== null ? changes.error : list === null ? 'Changes' : listNote(list)}
@@ -1434,7 +1434,7 @@ export class ChangesController {
   }
 
   /**
-   * A diff or file read answered that the scope's commit is no longer on the branch: unless the page has moved on since the read began, the
+   * A diff or file read answered that the range's commit is no longer on the branch: unless the page has moved on since the read began, the
    * list goes back to every change since the base, as a list read does. True when it did.
    */
   #staleBack(body: Record<string, unknown>, generation: number): boolean {
@@ -1446,13 +1446,13 @@ export class ChangesController {
     return true;
   }
 
-  /** The change routes' query for the scope: nothing for every change since the base. */
+  /** The change routes' query for the range: nothing for every change since the base. */
   #only(range: ChangeRange = this.view.range): Range {
     return sameRange(range, ALL_CHANGES) ? {} : { from: range.from, to: range.to };
   }
 
   /**
-   * Shows another scope, until the page leaves the conversation: the diffs read for the other list are dropped and the list is read again;
+   * Shows another range, until the page leaves the conversation: the diffs read for the other list are dropped and the list is read again;
    * which files are collapsed stays.
    */
   #setRange(range: ChangeRange): void {
@@ -2176,7 +2176,7 @@ export class ChangesController {
   /**
    * Reads the file view's file. `again` sends the ETag it holds, so an unchanged file answers 304 and nothing is drawn, and keeps what it shows
    * when the hub does not answer. A read asked for while another is on its way, unless by a poll (`newer` false), drops that read's answer and is
-   * made once it is back. An answer for another file view, scope or conversation is dropped.
+   * made once it is back. An answer for another file view, range or conversation is dropped.
    */
   async #readFile(open: FileOpen, again = false, newer = true): Promise<void> {
     const key = this.deps.key();
@@ -2266,7 +2266,7 @@ export class ChangesController {
 
     this.#ticking.add(row);
 
-    // The range the row was shown in, kept for every post, even after another scope is chosen meanwhile.
+    // The range the row was shown in, kept for every post, even after another range is chosen meanwhile.
     const range = posted ?? (this.view.list === null ? this.view.range : rangeOf(this.view.list));
 
     try {
@@ -2294,7 +2294,7 @@ export class ChangesController {
 
   /** Another device ticked a file or cleared its tick: the list follows it while the file's content is the one ticked. */
   viewedEvent(data: Viewed): void {
-    const mirror = data['workItemId'] === this.deps.workItemId() && (data['scope'] ?? '') === '' ? this.tree.uncommitted?.rows.find((one) => one.path === data['path'] && one.hash === data['hash']) : undefined;
+    const mirror = data['workItemId'] === this.deps.workItemId() && (data['range'] ?? '') === '' ? this.tree.uncommitted?.rows.find((one) => one.path === data['path'] && one.hash === data['hash']) : undefined;
 
     if (mirror !== undefined && typeof data['viewed'] === 'boolean') {
       mirror.viewed = data['viewed'];
@@ -2302,7 +2302,7 @@ export class ChangesController {
     }
 
     const list = this.view.list;
-    const row = data['workItemId'] === this.deps.workItemId() && list !== null && (data['scope'] ?? '') === tickScope(list) ? list.rows.find((one) => one.path === data['path'] && one.hash === data['hash']) : undefined;
+    const row = data['workItemId'] === this.deps.workItemId() && list !== null && (data['range'] ?? '') === tickRange(list) ? list.rows.find((one) => one.path === data['path'] && one.hash === data['hash']) : undefined;
 
     if (row !== undefined && typeof data['viewed'] === 'boolean') {
       row.viewed = data['viewed'];
@@ -2635,7 +2635,7 @@ export class ChangesController {
         return;
       }
 
-      // The list went or emptied while the module loaded, as when another scope was chosen: the next draw says why, or mounts once it is read.
+      // The list went or emptied while the module loaded, as when another range was chosen: the next draw says why, or mounts once it is read.
       if (this.view.list === null || this.view.list.rows.length === 0) {
         this.deps.draw();
         return;

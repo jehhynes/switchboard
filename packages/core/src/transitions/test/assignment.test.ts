@@ -18,7 +18,7 @@ function listed(key: string, state: 'assigned' | 'pool' | 'neither', change: Par
 
 /** Stored ticket `id` of the acme source with key `${id}`. */
 function known(id: number, state: 'assigned' | 'pool' | 'neither', change: Partial<KnownTicket> = {}): KnownTicket {
-  return { id, source: 'acme', sourceKey: `${id}`, assigned: state === 'assigned', pool: state === 'pool', scopeAt: NOW - 1000, handledAssignmentKey: null, ...change };
+  return { id, source: 'acme', sourceKey: `${id}`, assigned: state === 'assigned', pool: state === 'pool', arrivedAt: NOW - 1000, handledAssignmentKey: null, ...change };
 }
 
 function pollOf(tickets: PolledTicket[], assignments?: PollEvent['assignments']): PollEvent {
@@ -46,17 +46,17 @@ function pool(change: Partial<PickRecords> = {}): PickRecords {
 }
 
 describe('poll (PRD R7, R47, R88)', () => {
-  it('inserts a new ticket with the poll time as its scope time, and names it arrived only when assigned', () => {
+  it('inserts a new ticket with the poll time as its arrival time, and names it arrived only when assigned', () => {
     const { changes } = poll({ tickets: [] }, pollOf([listed('1', 'assigned', { number: '1' }), listed('2', 'pool', { enteredAt: NOW - 50 })]), NOW);
 
     expect(changes.released).toEqual([]);
     expect(changes.tickets).toEqual([
       {
-        insert: { source: 'acme', sourceKey: '1', ref: '#1', number: '1', repo: 'acme/app', sourceId: null, title: 'Issue 1', url: 'https://example.com/acme/app/issues/1', assigned: true, pool: false, sortAt: null, scopeAt: NOW, lastPolledAt: NOW, repoRoot: '', snoozed: false, snoozedUntil: null },
+        insert: { source: 'acme', sourceKey: '1', ref: '#1', number: '1', repo: 'acme/app', sourceId: null, title: 'Issue 1', url: 'https://example.com/acme/app/issues/1', assigned: true, pool: false, sortAt: null, arrivedAt: NOW, lastPolledAt: NOW, repoRoot: '', snoozed: false, snoozedUntil: null },
         pool: null,
         assignment: 'arrived',
       },
-      expect.objectContaining({ insert: expect.objectContaining({ sourceKey: '2', pool: true, scopeAt: NOW - 50 }), pool: null, assignment: null }),
+      expect.objectContaining({ insert: expect.objectContaining({ sourceKey: '2', pool: true, arrivedAt: NOW - 50 }), pool: null, assignment: null }),
     ]);
   });
 
@@ -86,8 +86,8 @@ describe('poll (PRD R7, R47, R88)', () => {
     const { changes } = poll({ tickets: [] }, pollOf([listed('2', 'pool', { enteredAt: NOW - 5 }), listed('2', 'assigned')]), NOW);
 
     expect(changes.tickets).toMatchObject([
-      { insert: { sourceKey: '2', scopeAt: NOW - 5 }, assignment: null },
-      { id: null, sourceKey: '2', patch: { scopeAt: NOW - 5 }, pool: 'left', assignment: 'arrived' },
+      { insert: { sourceKey: '2', arrivedAt: NOW - 5 }, assignment: null },
+      { id: null, sourceKey: '2', patch: { arrivedAt: NOW - 5 }, pool: 'left', assignment: 'arrived' },
     ]);
   });
 
@@ -105,14 +105,14 @@ describe('poll (PRD R7, R47, R88)', () => {
     ]);
   });
 
-  it("keeps a ticket's scope time, takes the source's when it gives one, and keeps blockers a read leaves out", () => {
+  it("keeps a ticket's arrival time, takes the source's when it gives one, and keeps blockers a read leaves out", () => {
     const { changes } = poll({ tickets: [known(1, 'assigned'), known(2, 'assigned')] }, pollOf([listed('1', 'assigned'), listed('2', 'assigned', { enteredAt: NOW - 5, blockers: [] })]), NOW);
 
     expect(changes.tickets.map((write) => ('id' in write ? write.patch : null))).toEqual([
       expect.not.objectContaining({ blockers: expect.anything() }),
-      expect.objectContaining({ scopeAt: NOW - 5, blockers: [] }),
+      expect.objectContaining({ arrivedAt: NOW - 5, blockers: [] }),
     ]);
-    expect(changes.tickets[0]).toMatchObject({ patch: { scopeAt: NOW - 1000 } });
+    expect(changes.tickets[0]).toMatchObject({ patch: { arrivedAt: NOW - 1000 } });
   });
 
   it('takes only a complete poll: a failed one carries no tickets, so it is not an event the transition takes (PRD R88)', () => {

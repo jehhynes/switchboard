@@ -76,7 +76,7 @@ function stored(patch: Partial<Session>, status: WorkItemStatus): { store: Store
   copyFileSync(migrated, file);
 
   const store = Store.open(file);
-  const ticket = store.work.insertTicket({ source: 'github', sourceKey: '7', ref: '#7', repo: '', sourceId: null, title: 'Inbox badge', url: 'https://example.com/acme/app/issues/7', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: 'D:/git/app' } as never);
+  const ticket = store.work.insertTicket({ source: 'github', sourceKey: '7', ref: '#7', repo: '', sourceId: null, title: 'Inbox badge', url: 'https://example.com/acme/app/issues/7', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: 'D:/git/app' } as never);
   const item = store.work.insertWorkItem({ ticketId: ticket.id, playbook: 'dev:fix', status, createdAt: T0 } as never);
 
   store.sessions.insertSession({

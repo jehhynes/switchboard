@@ -51,7 +51,7 @@ describe('readChanges with a range', gitTimeout, () => {
     ]);
     expect(read.ref).toBe(first);
     expect(read.to).toBe(second);
-    expect(read.tickScope).toBe(`${first}..${second}`);
+    expect(read.tickRange).toBe(`${first}..${second}`);
 
     // The diff is the commit's own, its new side the file in the commit, not on disk.
     repo.write('committed.ts', 'on disk\n');
@@ -73,7 +73,7 @@ describe('readChanges with a range', gitTimeout, () => {
     const both = (await readChanges(repo.root, nodeGit, true, { from: 'base', to: second })) as WorktreeChanges;
 
     expect(both.ref).toBe(base);
-    expect(both.tickScope).toBe(`${base}..${second}`);
+    expect(both.tickRange).toBe(`${base}..${second}`);
     expect(both.view.rows.map((row) => [row.path, row.status, row.additions])).toEqual([
       ['added-in-commit.ts', 'A', 1],
       ['committed.ts', 'M', 4],
@@ -84,14 +84,14 @@ describe('readChanges with a range', gitTimeout, () => {
     const toHead = (await readChanges(repo.root, nodeGit, true, { from: 'base', to: 'HEAD' })) as WorktreeChanges;
 
     expect(toHead.to).toBe(second);
-    expect(toHead.tickScope).toBe(`${base}..${second}`);
+    expect(toHead.tickRange).toBe(`${base}..${second}`);
     expect(toHead.view.rows).toEqual(both.view.rows);
 
     const toDisk = (await readChanges(repo.root, nodeGit, true, { from: second, to: 'worktree' })) as WorktreeChanges;
 
     // From HEAD's own commit to disk: the uncommitted work alone, its ticks shared with every list to disk.
     expect(toDisk.view.rows.map((row) => row.path)).toEqual(['.gitignore', 'edited.md', 'gone.txt', 'image.bin', 'notes/new.txt', 'src/new-name.ts']);
-    expect(toDisk.tickScope).toBe('');
+    expect(toDisk.tickRange).toBe('');
 
     const fromFirst = (await readChanges(repo.root, nodeGit, true, { from: first, to: 'worktree' })) as WorktreeChanges;
 
@@ -217,7 +217,7 @@ describe('PageChanges with a range', gitTimeout, () => {
 
     expect((await tick('a', { from: 'main' })).status).toBe(400);
     expect(await tick('b', { from: first, to: second })).toEqual({ status: 200, body: { path: 'committed.ts', hash: inCommit.hash, viewed: true } });
-    expect(told).toEqual([{ path: 'committed.ts', hash: inCommit.hash, viewed: true, scope: `${first}..${second}` }]);
+    expect(told).toEqual([{ path: 'committed.ts', hash: inCommit.hash, viewed: true, range: `${first}..${second}` }]);
     expect((await row(first, second)).viewed).toBe(true);
     // The same file's tick in the commit is not one in the changes to disk, nor in another range to a commit.
     expect((await row()).viewed).toBe(false);

@@ -86,7 +86,7 @@ describe('PageStateQueries', () => {
     const page = new PageStateQueries(db);
 
     db.exec("INSERT INTO pageTabs (workItemId, tab, closed) VALUES (7, x'00', '[]')");
-    db.exec("INSERT INTO viewedFiles (workItemId, scope, path, hash, at) VALUES (7, '', 'src/a.ts', x'00', 1)");
+    db.exec("INSERT INTO viewedFiles (workItemId, range, path, hash, at) VALUES (7, '', 'src/a.ts', x'00', 1)");
     db.exec("INSERT INTO explorerFolders (root, path, at) VALUES ('D:/acme/app', x'00', 1)");
     db.exec("INSERT INTO pagePrefs (name, value) VALUES ('openOn', x'00')");
     expect(() => page.pageTabs(7)).toThrow("A pageTabs row's tab is not text.");

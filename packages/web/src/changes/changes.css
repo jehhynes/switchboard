@@ -16,18 +16,18 @@
 /* After Files, the way back (a file shown, then a range other than every change), then what the diffs compare, cut to its share of the bar. */
 .changes-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: none; border-radius: 4px; background: transparent; color: var(--vscode-foreground); cursor: pointer; }
 .changes-back:hover { background: var(--vscode-toolbar-hoverBackground); }
-.changes-scope { flex: 0 1 auto; min-width: 0; max-width: 45%; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 2px 0 6px; color: var(--vscode-foreground); }
-.changes-scope .codicon { flex: none; font-size: 14px; }
-.changes-scope-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.changes-range { flex: 0 1 auto; min-width: 0; max-width: 45%; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 2px 0 6px; color: var(--vscode-foreground); }
+.changes-range .codicon { flex: none; font-size: 14px; }
+.changes-range-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scope-item { flex: none; display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 100%; min-height: 26px; padding: 2px 8px 2px 4px; border: none; border-radius: 4px; background: transparent; color: var(--vscode-foreground); font: inherit; text-align: left; cursor: pointer; }
 .scope-item:hover, .scope-item:focus-visible { background: var(--vscode-list-hoverBackground); outline: none; }
 .scope-item .codicon { flex: none; font-size: 14px; }
 .scope-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scope-heading { flex: none; margin-top: 4px; padding: 6px 8px 2px 24px; border-top: 1px solid var(--vscode-panel-border); color: var(--vscode-descriptionForeground); font-size: 11px; font-weight: 600; text-transform: uppercase; }
-@media (hover: none), (pointer: coarse) { .changes-scope { height: 44px; } .changes-back { width: 44px; height: 44px; } .scope-item { min-height: 44px; } }
+@media (hover: none), (pointer: coarse) { .changes-range { height: 44px; } .changes-back { width: 44px; height: 44px; } .scope-item { min-height: 44px; } }
 /* On a touch screen, whose 44 px buttons leave a bar under 480 px no room for the note, as on a phone, the note takes a row of its own under
-   Files and the buttons, so it is not cut where no tooltip shows it whole; Wrap ends that row, leaving the scope's name its room above. */
-@media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-scope { flex: 1 1 0; max-width: none; } .changes-note { order: 1; box-sizing: border-box; flex-basis: calc(100% - 51px); padding: 0 6px; } .changes-bar button[data-action="changes-wrap"] { order: 1; } } }
+   Files and the buttons, so it is not cut where no tooltip shows it whole; Wrap ends that row, leaving the range's name its room above. */
+@media (hover: none), (pointer: coarse) { @container (max-width: 479px) { .changes-range { flex: 1 1 0; max-width: none; } .changes-note { order: 1; box-sizing: border-box; flex-basis: calc(100% - 51px); padding: 0 6px; } .changes-bar button[data-action="changes-wrap"] { order: 1; } } }
 .changes-note.error { color: var(--vscode-errorForeground); }
 .changes-bar button.icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: none; border-radius: 4px; background: transparent; color: var(--vscode-foreground); cursor: pointer; }
 .changes-bar button.icon:hover { background: var(--vscode-toolbar-hoverBackground); }
@@ -235,13 +235,13 @@
   .tree-search input { height: 44px; }
   .tree-item:not(:hover):not(:focus-within) .tree-link.icon { visibility: visible; }
   .diff-view.tree-open > .changes-tree { width: min(360px, 100%); }
-  /* A phone's bar keeps Files, the scope and the note; Hide viewed, Collapse all, Expand all, Wrap and Refresh move into ⋯. */
+  /* A phone's bar keeps Files, the range and the note; Hide viewed, Collapse all, Expand all, Wrap and Refresh move into ⋯. */
   @container (max-width: 479px) {
     .changes-bar > button[data-action="changes-hide-viewed"], .changes-bar > button[data-action="changes-collapse-all"], .changes-bar > button[data-action="changes-expand-all"], .changes-bar > button[data-action="changes-wrap"], .changes-bar > button[data-action="changes-refresh"] { display: none; }
     .changes-more-menu .more-phone { display: flex; }
   }
 }
-/* A bar under 440 px, as in the side column, has no room for the toggles beside Files, the scope and ⋯, so they move into ⋯ there too. */
+/* A bar under 440 px, as in the side column, has no room for the toggles beside Files, the range and ⋯, so they move into ⋯ there too. */
 @container (max-width: 439px) {
   .changes-bar > button[data-action="changes-hide-viewed"], .changes-bar > button[data-action="changes-collapse-all"], .changes-bar > button[data-action="changes-expand-all"], .changes-bar > button[data-action="changes-wrap"], .changes-bar > button[data-action="changes-refresh"] { display: none; }
   .changes-more-menu .more-phone { display: flex; }

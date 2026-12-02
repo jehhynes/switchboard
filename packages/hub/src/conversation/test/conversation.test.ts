@@ -49,7 +49,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
 
     /** A standalone session with a Code Mode session. */
     const standalone = (sessionId: string, status = 'running') => {
-      const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: sessionId, ref: `#${sessionId}`, sourceId: null, title: 'New session', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' });
+      const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: sessionId, ref: `#${sessionId}`, sourceId: null, title: 'New session', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' });
       const workItem = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status, createdAt: NOW, interactive: true } as never);
       const one = session({ id: sessionId, workItemId: workItem.id, cwd: 'D:/w12', codeMode: true, nativeSessionId: `n-${sessionId}`, state: 'idle' });
 
@@ -638,7 +638,7 @@ describe('the Claude conversation poll (mechanics M165)', () => {
     };
     const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => 'k1' });
     const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session), activity: new Activity(), store, pageScopes: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), hooks: () => true, now: () => NOW, newId: () => '1', log: () => {} }));
-    const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: 'busy', ref: '#busy', sourceId: null, title: 'Busy', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' } as never);
+    const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: 'busy', ref: '#busy', sourceId: null, title: 'Busy', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' } as never);
     const workItem = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: NOW } as never);
 
     for (let n = 1; n <= 6; n++) {

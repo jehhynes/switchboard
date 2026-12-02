@@ -41,7 +41,7 @@ const inputs = (now = T0): SnapshotInputs => ({
 
 /** A GitHub ticket with one work item, done at `doneAt` or open when null. */
 function ticket(key: string, title: string, doneAt: number | null, extra: { snoozed?: boolean; playbook?: string } = {}): number {
-  const made = store.work.insertTicket({ source: 'github', sourceKey: key, ref: `#${key}`, sourceId: null, title, url: `https://github.com/o/r/issues/${key}`, assigned: false, pool: false, snoozed: extra.snoozed ?? false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' } as never);
+  const made = store.work.insertTicket({ source: 'github', sourceKey: key, ref: `#${key}`, sourceId: null, title, url: `https://github.com/o/r/issues/${key}`, assigned: false, pool: false, snoozed: extra.snoozed ?? false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' } as never);
   const item = store.work.insertWorkItem({ ticketId: made.id, playbook: extra.playbook ?? 'dev:develop', status: doneAt === null ? 'unstarted' : 'done', createdAt: (doneAt ?? T0) - DAY } as never);
 
   if (doneAt !== null) {

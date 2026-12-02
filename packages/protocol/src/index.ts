@@ -388,7 +388,7 @@ export interface ChangeRow {
   viewed?: boolean;
 }
 
-/** A commit since the merge base, for the Changes tab's scope menu: its first parent, subject, and author and committer dates in seconds. */
+/** A commit since the merge base, for the Changes tab's range menu: its first parent, subject, and author and committer dates in seconds. */
 export interface CommitInfo {
   sha: string;
   parent: string | null;

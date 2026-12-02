@@ -483,7 +483,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     isPage: (key) => scopes.isPage(key),
     scope: (key) => scopes.scope(key),
     folders: (scope) => explorerFolders(explorer, scope),
-    viewed: { list: (workItemId, scope) => store.pageState.viewedFiles(workItemId, scope), set: (workItemId, scope, path, hash) => store.pageState.setViewedFile(workItemId, path, hash, deps.now(), scope) },
+    viewed: { list: (workItemId, range) => store.pageState.viewedFiles(workItemId, range), set: (workItemId, range, path, hash) => store.pageState.setViewedFile(workItemId, path, hash, deps.now(), range) },
     viewedChanged: (workItemId, from, payload) => {
       for (const key of conversation.pages()) {
         if (key !== from && scopes.scope(key)?.workItemId === workItemId) {

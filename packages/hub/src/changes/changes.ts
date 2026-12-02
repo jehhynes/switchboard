@@ -17,8 +17,8 @@ import type { ViewedTick } from '@switchboard/protocol/changeRoutes';
 
 /**
  * The web page's Changes list (PRD R118, architecture.md § Web page): a worktree's changes from its merge base to disk, read with the git CLI
- * (PRD R57), committed, staged, unstaged, conflicted and untracked, each file once; or the range the page's
- * scope names: from HEAD, the base or a commit since the base, to disk or to one of those commits.
+ * (PRD R57), committed, staged, unstaged, conflicted and untracked, each file once; or the range the page
+ * names: from HEAD, the base or a commit since the base, to disk or to one of those commits.
  */
 
 /** A row's status letter, as VS Code's Source Control shows it: added, modified, deleted, renamed, untracked, or a conflict. */
@@ -52,7 +52,7 @@ export interface ChangeRange {
 
 export const ALL_CHANGES: ChangeRange = { from: 'base', to: 'worktree' };
 
-/** A commit since the merge base, for the page's scope menu: its first parent, subject, and author (`%at`) and committer (`%ct`) dates in seconds. */
+/** A commit since the merge base, for the page's range menu: its first parent, subject, and author (`%at`) and committer (`%ct`) dates in seconds. */
 export interface CommitInfo {
   sha: string;
   parent: string | null;
@@ -93,7 +93,7 @@ export interface WorktreeChanges {
   /** The commit the rows compare to, or null for disk. */
   to: string | null;
   /** What the rows' viewed ticks are kept under: empty for a range to disk, whose hash is the file on disk, else `<from>..<to>`. */
-  tickScope: string;
+  tickRange: string;
   view: ChangesView;
   /** Each shown row's two sides, by its `path`, and whether its file is untracked. */
   sides: Map<string, DiffRow & { untracked: boolean }>;
@@ -601,7 +601,7 @@ export async function readChanges(
     root,
     ref,
     to,
-    tickScope: to === null ? '' : `${ref}..${to}`,
+    tickRange: to === null ? '' : `${ref}..${to}`,
     // No stamp read: one that never matches, so the read is never used again.
     stamp: stamp ?? '',
     index,
@@ -748,10 +748,10 @@ export interface PageChangesDeps {
   isPage(key: string): boolean;
   scope(key: string): PageScope | null;
   git?: Git;
-  /** The work items' viewed ticks (the store's `viewedFiles`), by tick scope (`WorktreeChanges.tickScope`); without them no file shows as viewed. */
-  viewed?: { list(workItemId: number, scope: string): Map<string, string>; set(workItemId: number, scope: string, path: string, hash: string | null): void };
+  /** The work items' viewed ticks (the store's `viewedFiles`), by tick range (`WorktreeChanges.tickRange`); without them no file shows as viewed. */
+  viewed?: { list(workItemId: number, range: string): Map<string, string>; set(workItemId: number, range: string, path: string, hash: string | null): void };
   /** Tells the other pages showing a work item that a tick changed, as a `viewed` event. */
-  viewedChanged?(workItemId: number, from: string, payload: { path: string; hash: string; viewed: boolean; scope: string }): void;
+  viewedChanged?(workItemId: number, from: string, payload: { path: string; hash: string; viewed: boolean; range: string }): void;
   /** The ignored folders Explore shows for a scope (`explorerFolders`), whose files the file view reads too; without it, none. */
   folders?(scope: PageScope): Promise<string[]>;
 }
@@ -1109,7 +1109,7 @@ export class PageChanges {
       return { status: 409, body: read };
     }
 
-    const ticked = scope.workItemId === null ? new Map<string, string>() : (this.deps.viewed?.list(scope.workItemId, read.tickScope) ?? new Map<string, string>());
+    const ticked = scope.workItemId === null ? new Map<string, string>() : (this.deps.viewed?.list(scope.workItemId, read.tickRange) ?? new Map<string, string>());
     const body = { scopeGen: scope.scopeGen, ...read.view, rows: read.view.rows.map((row) => ({ ...row, viewed: row.hash !== 'unreadable' && ticked.get(row.path) === row.hash })) };
 
     return { status: 200, body, etag: etagOf(body) };
@@ -1347,8 +1347,8 @@ export class PageChanges {
       return { status: 409, body: { error: `${path} changed since it was shown; read it again.`, hash: row.hash } };
     }
 
-    this.deps.viewed.set(scope.workItemId, read.tickScope, path, viewed ? hash : null);
-    this.deps.viewedChanged?.(scope.workItemId, window, { path, hash, viewed, scope: read.tickScope });
+    this.deps.viewed.set(scope.workItemId, read.tickRange, path, viewed ? hash : null);
+    this.deps.viewedChanged?.(scope.workItemId, window, { path, hash, viewed, range: read.tickRange });
     return { status: 200, body: { path, hash, viewed } };
   }
 }

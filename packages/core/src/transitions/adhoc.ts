@@ -29,7 +29,7 @@ export function insertAdhoc(work: Pick<WorkQueries, 'adhocKeys' | 'insertTicket'
   const keys = work.adhocKeys().map(Number);
   const sourceKey = String(Math.max(0, ...keys) + 1);
   // A follow-up keeps its origin when Delete clears its parentId (PRD R27, R120).
-  const ticket = work.insertTicket({ source: ADHOC_SOURCE, sourceKey, ref: `#${sourceKey}`, sourceId: parentId === null ? null : 'task', title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: now, lastPolledAt: null, repoRoot });
+  const ticket = work.insertTicket({ source: ADHOC_SOURCE, sourceKey, ref: `#${sourceKey}`, sourceId: parentId === null ? null : 'task', title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: now, lastPolledAt: null, repoRoot });
   const queued = status === 'queued';
   const item = work.insertWorkItem({
     ticketId: ticket.id,
@@ -50,7 +50,7 @@ export function insertAdhoc(work: Pick<WorkQueries, 'adhocKeys' | 'insertTicket'
     readyAt: null,
     orderAt: null,
     runStartedAt: status === 'unstarted' ? null : now,
-    scopeAt: null,
+    arrivedAt: null,
     doneAt: null,
     doneReason: null,
     parentId,

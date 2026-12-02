@@ -198,18 +198,18 @@ export const NOTICE: StreamEvent<'notice', { notice: InfoNotice }> = { name: 'no
 /** settings.json changed on disk. */
 export const CONFIG: StreamEvent<'config', Record<string, never>> = { name: 'config', payload: objectOf({}) };
 
-/** Another device ticked a changed file viewed at its content hash, or cleared its tick, in a Changes scope (`''` for uncommitted). */
+/** Another device ticked a changed file viewed at its content hash, or cleared its tick, in a Changes range (`''` for uncommitted). */
 export interface Viewed {
   workItemId: number;
   path: string;
   hash: string;
   viewed: boolean;
-  scope?: string;
+  range?: string;
 }
 
 export const VIEWED: StreamEvent<'viewed', Viewed> = {
   name: 'viewed',
-  payload: objectOf<Viewed>({ workItemId: numberSchema, path: stringSchema, hash: stringSchema, viewed: booleanSchema, scope: absentOr(stringSchema) }),
+  payload: objectOf<Viewed>({ workItemId: numberSchema, path: stringSchema, hash: stringSchema, viewed: booleanSchema, range: absentOr(stringSchema) }),
 };
 
 /** A work item's tabs changed; `opId` goes to the page whose request changed them. */

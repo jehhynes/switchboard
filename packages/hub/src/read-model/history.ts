@@ -90,7 +90,7 @@ export interface HistoryView {
   tone: Tone;
   /** The newest work item's playbook; null with none. */
   playbook: string | null;
-  /** The summary line (PRD R59): scope time, the time it waited on the operator, work items, sessions and their time, a snooze. */
+  /** The summary line (PRD R59): arrival time, the time it waited on the operator, work items, sessions and their time, a snooze. */
   facts: string[];
   links: EntryLink[];
   /** Whether any entry was reconstructed, so the page says what was not recorded. */
@@ -916,8 +916,8 @@ export function historyView(history: TicketHistory, now: number, providers: Hist
   const allSessions = history.workItems.flatMap((item) => item.sessions);
   const facts: string[] = [];
 
-  if (ticket.scopeAt !== null) {
-    facts.push(`${ticket.pool ? 'In the pool since' : 'Yours since'} ${timeText(ticket.scopeAt, now)}`);
+  if (ticket.arrivedAt !== null) {
+    facts.push(`${ticket.pool ? 'In the pool since' : 'Yours since'} ${timeText(ticket.arrivedAt, now)}`);
   }
 
   const waited = [...waiting.values()].reduce((total, time) => total + time, 0);

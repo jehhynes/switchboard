@@ -54,7 +54,7 @@ describe('schedules (PRD R82)', () => {
 
     expect(items(h)).toMatchObject([{ playbook: 'ops:cleanup', status: 'running', taskPrompt: expect.stringContaining('/cleanup-worktrees') }]);
     expect(actions).toMatchObject([{ type: 'start-session', kind: 'task', cwd: 'D:/git/widgets', name: 'switchboard · ops:cleanup · schedule cleanup', prompt: expect.stringMatching(/^\/cleanup-worktrees/) }]);
-    expect(ticket(h).scopeAt).toBe(at(16, 12));
+    expect(ticket(h).arrivedAt).toBe(at(16, 12));
   });
 
   it('leaves a run of a playbook that does not start automatically unstarted', () => {

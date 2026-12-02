@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fileKind, compareValid, emptyNote, fileAt, listBase, listNote, listRef, rowTitle, scopeKind, scopeLabel, tickScope } from '../changes.js';
+import { fileKind, compareValid, emptyNote, fileAt, listBase, listNote, listRef, rowTitle, rangeKind, rangeLabel, tickRange } from '../changes.js';
 import type { ChangesList } from '../changes.js';
 import { diffLayout, diffNote, fileNote } from '../changes.js';
 import type { DiffModule } from '../../diff/types.js';
@@ -326,7 +326,7 @@ describe('the Changes list', () => {
   });
 
   /** What the bar says the diffs compare. */
-  const scopeButton = () => root.querySelector<HTMLElement>('.changes-scope')!;
+  const rangeButton = () => root.querySelector<HTMLElement>('.changes-range')!;
   /** Chooses a range from the tree: the uncommitted changes, every change (the bar's way back), or a commit by its subject. */
   const pick = async (text: string) => {
     if (text === 'All changes') {
@@ -344,16 +344,16 @@ describe('the Changes list', () => {
     answers.push({ status: 200, body: structuredClone(LIST) }, { status: 200, body: structuredClone({ ...LIST, from: FIRST, to: HEAD }) }, { status: 200, body: structuredClone(LIST) });
     start();
     await openList();
-    expect(scopeButton().textContent).toBe('All changes');
-    expect(scopeButton().title).toBe('Comparing: All changes since the base, 0123456');
+    expect(rangeButton().textContent).toBe('All changes');
+    expect(rangeButton().title).toBe('Comparing: All changes since the base, 0123456');
     // The tree chooses the range; the bar has no menu of its own for it, and no way back while it shows every change.
-    expect(root.querySelector('[data-action="changes-scope"], .changes-scope-menu, [data-action="changes-back"]')).toBeNull();
+    expect(root.querySelector('[data-action="changes-range"], .changes-range-menu, [data-action="changes-back"]')).toBeNull();
 
     await pick('Second change');
-    expect(scopeButton().textContent).toBe('fedcba9 Second change');
+    expect(rangeButton().textContent).toBe('fedcba9 Second change');
     await pick('All changes');
     expect(listGets().at(-1)).toBe('/v1/conversation/changes?window=pk');
-    expect(scopeButton().textContent).toBe('All changes');
+    expect(rangeButton().textContent).toBe('All changes');
   });
 
   it('ScopeMenu_UncommittedPicked_ReadsTheUncommittedListSaysSoAndIsNotKept', async () => {
@@ -368,8 +368,8 @@ describe('the Changes list', () => {
 
     await pick('Uncommitted changes');
     expect(listGets().at(-1)).toBe('/v1/conversation/changes?window=pk&from=HEAD&to=worktree');
-    expect(scopeButton().textContent).toBe('Uncommitted');
-    expect(scopeButton().querySelector('.codicon-diff-modified')).not.toBeNull();
+    expect(rangeButton().textContent).toBe('Uncommitted');
+    expect(rangeButton().querySelector('.codicon-diff-modified')).not.toBeNull();
     goToButton().click();
     expect(root.querySelectorAll('.change-row')).toHaveLength(2);
     expect(root.querySelector<HTMLElement>('.changes-note')!.title).toBe('Uncommitted changes, against the last commit');
@@ -384,8 +384,8 @@ describe('the Changes list', () => {
     root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
     await flush();
     expect(root.querySelector('.changes-empty')!.textContent).toBe('No uncommitted changes.');
-    // Nothing of the scope is kept on the device.
-    expect(Object.keys(localStorage).filter((name) => /changes|scope/i.test(name) || /HEAD|worktree/.test(localStorage.getItem(name) ?? ''))).toEqual([]);
+    // Nothing of the range is kept on the device.
+    expect(Object.keys(localStorage).filter((name) => /changes|scope|range/i.test(name) || /HEAD|worktree/.test(localStorage.getItem(name) ?? ''))).toEqual([]);
 
     // Another conversation starts on every change since the base again.
     source.emit('scope', { scope: scope(4, 2) });
@@ -393,7 +393,7 @@ describe('the Changes list', () => {
     button().click();
     await flush();
     expect(listGets().at(-1)).toBe('/v1/conversation/changes?window=pk');
-    expect(scopeButton().textContent).toBe('All changes');
+    expect(rangeButton().textContent).toBe('All changes');
   });
 
   it('ScopeMenu_CommitPicked_ReadsThatCommitAgainstItsParentAndNamesIt', async () => {
@@ -405,8 +405,8 @@ describe('the Changes list', () => {
     await pick('Second change');
 
     expect(listGets().at(-1)).toBe(`/v1/conversation/changes?window=pk&from=${FIRST}&to=${HEAD}`);
-    expect(scopeButton().textContent).toBe('fedcba9 Second change');
-    expect(scopeButton().querySelector('.codicon-git-commit')).not.toBeNull();
+    expect(rangeButton().textContent).toBe('fedcba9 Second change');
+    expect(rangeButton().querySelector('.codicon-git-commit')).not.toBeNull();
     expect(root.querySelector<HTMLElement>('.changes-note')!.title).toBe('Commit fedcba9: Second change');
     // One file, named in the singular.
     expect(button().title).toBe("Every changed file's diff: Commit fedcba9: Second change\n0 of 1 file viewed");
@@ -425,7 +425,7 @@ describe('the Changes list', () => {
     await flush();
 
     expect(listGets().slice(-2)).toEqual([`/v1/conversation/changes?window=pk&from=${BASE}&to=${FIRST}`, '/v1/conversation/changes?window=pk']);
-    expect(scopeButton().textContent).toBe('All changes');
+    expect(rangeButton().textContent).toBe('All changes');
     goToButton().click();
     expect(root.querySelectorAll('.change-row')).toHaveLength(3);
   });
@@ -440,7 +440,7 @@ describe('the Changes list', () => {
     await flush();
 
     expect(listGets().at(-1)).toBe('/v1/conversation/changes?window=pk');
-    expect(scopeButton().textContent).toBe('All changes');
+    expect(rangeButton().textContent).toBe('All changes');
   });
 
   it("says why when the hub refuses, and says when the worktree matches its base", async () => {
@@ -633,24 +633,24 @@ describe('the Changes list text', () => {
   });
 
   it('ScopeKind_EachRange_NamesItsChoiceLabelTickScopeAndFileSide', () => {
-    expect(scopeKind({ from: 'base', to: 'worktree' }, COMMITS, BASE)).toBe('all');
-    expect(scopeKind({ from: 'HEAD', to: 'worktree' }, COMMITS, BASE)).toBe('uncommitted');
-    expect(scopeKind({ from: FIRST, to: 'worktree' }, COMMITS, BASE)).toBe('compare');
-    expect(scopeKind({ from: FIRST, to: HEAD }, COMMITS, BASE)).toBe('commit');
+    expect(rangeKind({ from: 'base', to: 'worktree' }, COMMITS, BASE)).toBe('all');
+    expect(rangeKind({ from: 'HEAD', to: 'worktree' }, COMMITS, BASE)).toBe('uncommitted');
+    expect(rangeKind({ from: FIRST, to: 'worktree' }, COMMITS, BASE)).toBe('compare');
+    expect(rangeKind({ from: FIRST, to: HEAD }, COMMITS, BASE)).toBe('commit');
     // The base by name is the first commit's parent too.
-    expect(scopeKind({ from: 'base', to: FIRST }, COMMITS, BASE)).toBe('commit');
-    expect(scopeKind({ from: BASE, to: HEAD }, COMMITS, BASE)).toBe('compare');
-    expect(scopeLabel({ from: BASE, to: HEAD }, COMMITS, BASE)).toBe('Base → fedcba9');
-    expect(scopeLabel({ from: FIRST, to: 'worktree' }, COMMITS, BASE)).toBe('1111111 → Working tree');
+    expect(rangeKind({ from: 'base', to: FIRST }, COMMITS, BASE)).toBe('commit');
+    expect(rangeKind({ from: BASE, to: HEAD }, COMMITS, BASE)).toBe('compare');
+    expect(rangeLabel({ from: BASE, to: HEAD }, COMMITS, BASE)).toBe('Base → fedcba9');
+    expect(rangeLabel({ from: FIRST, to: 'worktree' }, COMMITS, BASE)).toBe('1111111 → Working tree');
     expect(compareValid({ from: 'base', to: FIRST }, COMMITS, BASE)).toBe(true);
     expect(compareValid({ from: FIRST, to: FIRST }, COMMITS, BASE)).toBe(false);
     expect(compareValid({ from: HEAD, to: FIRST }, COMMITS, BASE)).toBe(false);
     expect(compareValid({ from: 'base', to: 'gone' }, COMMITS, BASE)).toBe(false);
-    expect(tickScope(LIST)).toBe('');
-    expect(tickScope({ ...LIST, from: 'base', to: HEAD })).toBe(`${BASE}..${HEAD}`);
-    expect(tickScope({ ...LIST, from: FIRST, to: HEAD })).toBe(`${FIRST}..${HEAD}`);
+    expect(tickRange(LIST)).toBe('');
+    expect(tickRange({ ...LIST, from: 'base', to: HEAD })).toBe(`${BASE}..${HEAD}`);
+    expect(tickRange({ ...LIST, from: FIRST, to: HEAD })).toBe(`${FIRST}..${HEAD}`);
     // To HEAD is kept at the commit HEAD names now.
-    expect(tickScope({ ...LIST, from: 'base', to: 'HEAD' })).toBe(`${BASE}..${HEAD}`);
+    expect(tickRange({ ...LIST, from: 'base', to: 'HEAD' })).toBe(`${BASE}..${HEAD}`);
     expect(listRef({ ...LIST, from: 'base', to: 'HEAD' })).toBe(`${BASE}..${HEAD}`);
     expect(fileAt(LIST, 'base')).toBe(' at the base');
     expect(fileAt({ ...LIST, base: null }, 'base')).toBe(' at HEAD');

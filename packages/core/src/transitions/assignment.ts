@@ -32,7 +32,7 @@ export type RetriagePoolEvent = { type: 'retriage-pool'; ticketId: number };
 export type AssignmentEvent = PollEvent | PickEvent | RetriagePoolEvent;
 
 /** A stored ticket as the poll reads it. */
-export type KnownTicket = Pick<Ticket, 'id' | 'source' | 'sourceKey' | 'assigned' | 'pool' | 'scopeAt' | 'handledAssignmentKey'>;
+export type KnownTicket = Pick<Ticket, 'id' | 'source' | 'sourceKey' | 'assigned' | 'pool' | 'arrivedAt' | 'handledAssignmentKey'>;
 
 export interface PollRecords {
   /** The stored tickets the poll names by key or by handled assignment, and the source's tickets assigned or in the pool. */
@@ -112,7 +112,7 @@ function newWorkItem(ticketId: number, now: number, fields: Pick<NewWorkItem, 'p
     readyAt: null,
     orderAt: null,
     runStartedAt: now,
-    scopeAt: null,
+    arrivedAt: null,
     doneAt: null,
     doneReason: null,
     parentId: null,
@@ -121,11 +121,11 @@ function newWorkItem(ticketId: number, now: number, fields: Pick<NewWorkItem, 'p
 }
 
 /**
- * When the ticket entered the source's scope (PRD R53). The source's time wins, because its scope can be wider than the assigned state and
+ * The ticket's arrival time: when it entered the source's scope (PRD R53). The source's time wins, because its scope can be wider than the assigned state and
  * the pool, such as a GitHub issue on another status. Without one, the ticket keeps its time, or takes this poll's when it has none.
  */
-function scopeAt(known: Pick<KnownTicket, 'scopeAt'> | null, entry: PolledTicket, now: number): number | null {
-  return entry.enteredAt ?? known?.scopeAt ?? (entry.assigned || entry.pool ? now : null);
+function arrivedAt(known: Pick<KnownTicket, 'arrivedAt'> | null, entry: PolledTicket, now: number): number | null {
+  return entry.enteredAt ?? known?.arrivedAt ?? (entry.assigned || entry.pool ? now : null);
 }
 
 /**
@@ -147,7 +147,7 @@ export function poll({ tickets }: PollRecords, event: PollEvent, now: number): {
 
   const own = tickets.filter((ticket) => ticket.source === event.source);
   // Each ticket's state as the entries before read it, so a ticket listed twice changes as the entries say in order.
-  const current = new Map<string, Pick<KnownTicket, 'assigned' | 'pool' | 'scopeAt'> & { id: number | null }>(own.map((ticket) => [ticket.sourceKey, ticket]));
+  const current = new Map<string, Pick<KnownTicket, 'assigned' | 'pool' | 'arrivedAt'> & { id: number | null }>(own.map((ticket) => [ticket.sourceKey, ticket]));
   const writes: TicketWrite[] = [];
 
   for (const entry of event.tickets) {
@@ -162,14 +162,14 @@ export function poll({ tickets }: PollRecords, event: PollEvent, now: number): {
       assigned: entry.assigned,
       pool: entry.pool,
       sortAt: entry.sortAt,
-      scopeAt: scopeAt(known, entry, now),
+      arrivedAt: arrivedAt(known, entry, now),
       lastPolledAt: now,
       // A read that does not list blockers, such as GitHub's read of an issue missing from the search, keeps the last ones seen.
       ...(entry.blockers === undefined ? {} : { blockers: entry.blockers }),
       ...(entry.assigned || entry.pool ? {} : UNSNOOZED),
     };
 
-    current.set(entry.sourceKey, { id: known?.id ?? null, assigned: fields.assigned, pool: fields.pool, scopeAt: fields.scopeAt });
+    current.set(entry.sourceKey, { id: known?.id ?? null, assigned: fields.assigned, pool: fields.pool, arrivedAt: fields.arrivedAt });
 
     if (known === null) {
       writes.push({ insert: { source: event.source, sourceKey: entry.sourceKey, repoRoot: '', snoozed: false, snoozedUntil: null, ...fields }, pool: null, assignment: entry.assigned ? 'arrived' : null });

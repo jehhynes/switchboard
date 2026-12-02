@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { MIGRATIONS, Store } from '../../db/store.js';
-import { legacyDb } from '../../db/test/legacyDb.js';
+import { legacyDb, withScopeColumns } from '../../db/test/legacyDb.js';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
 import { failedAtTriage } from '../../list/group.js';
@@ -180,6 +180,7 @@ describe('sessions', () => {
 
       // The schema before the table: each done report the hub had not confirmed, a settled one included, started its outcome detail.
       const raw = legacyDb(path);
+      withScopeColumns(raw);
       raw.exec(`DROP TABLE doneChecks;
         UPDATE sessions SET outcomeDetail = 'Waiting to read the ticket again; it was still assigned at 2026-10-13T16:25:13.183Z.' WHERE id IN ('${waiting.session}', '${approval.session}', '${marked.session}');
         PRAGMA user_version = ${MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE doneChecks'))}`);
@@ -531,7 +532,7 @@ describe('sessions', () => {
 
     h.now += 1000;
     expect(h.send({ type: 'reopen', workItemId: item })).toEqual({ actions: [], refused: null });
-    expect(h.item(item)).toMatchObject({ status: 'running', doneAt: null, doneReason: null, scopeAt: null, statusAt: h.now });
+    expect(h.item(item)).toMatchObject({ status: 'running', doneAt: null, doneReason: null, arrivedAt: null, statusAt: h.now });
     expect(h.store.sessions.session(session)).toMatchObject({ outcome: null, outcomeDetail: null });
 
     h.report(session, { kind: 'stage', stage: 'fixing the rest' });

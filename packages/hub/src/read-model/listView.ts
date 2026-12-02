@@ -356,7 +356,7 @@ function poolRow(entry: PoolView, now: number, namespaces: Record<string, string
     key: rowKeyOf(entry),
     title: ticket.title,
     priority: priorityTitle(triage),
-    time: queuedTime(ticket.scopeAt === null ? null : { since: ticket.scopeAt, label: 'In the pool since' }, null, now),
+    time: queuedTime(ticket.arrivedAt === null ? null : { since: ticket.arrivedAt, label: 'In the pool since' }, null, now),
     playbook: playbookText(entry, namespaces),
     ticket: shownKey(ticket, undefined),
     source: ticket.source,

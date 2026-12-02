@@ -382,7 +382,7 @@ describe('Snoozed (PRD R49)', () => {
     snoozed: true,
     snoozedUntil: null,
     sortAt: patch.pool ? 1 : null,
-    scopeAt: null,
+    arrivedAt: null,
     lastPolledAt: null,
     repoRoot: '',
     ...patch,

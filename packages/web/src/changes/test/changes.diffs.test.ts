@@ -273,7 +273,7 @@ describe('the Changes list', () => {
   };
 
   /** What the bar says the diffs compare. */
-  const scopeButton = () => root.querySelector<HTMLElement>('.changes-scope')!;
+  const rangeButton = () => root.querySelector<HTMLElement>('.changes-range')!;
   /** Chooses a range from the tree: the uncommitted changes, every change (the bar's way back), or a commit by its subject. */
   const pick = async (text: string) => {
     if (text === 'All changes') {
@@ -906,9 +906,9 @@ describe('the Changes list', () => {
 
     expect(boxes()).toEqual([false, true, false]);
     // A tick in the changes to disk is not one in the commit.
-    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true, scope: '' });
+    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true, range: '' });
     expect(boxes()).toEqual([false, true, false]);
-    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true, scope: `${FIRST}..${HEAD}` });
+    source.emit('viewed', { workItemId: 1, path: 'docs/a.md', hash: 'h-a', viewed: true, range: `${FIRST}..${HEAD}` });
     expect(boxes()).toEqual([true, true, false]);
   });
 

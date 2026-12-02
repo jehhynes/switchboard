@@ -745,6 +745,10 @@ export const MIGRATIONS = [
       WHERE s.kind = 'task' AND s.outcome = 'done' AND instr(s.outcomeDetail, 'Waiting to read the ticket again') = 1 AND w.status IN ('running', 'awaiting-approval')
       ORDER BY s.startedAt, s.rowid;
   UPDATE sessions SET outcomeDetail = NULL WHERE instr(outcomeDetail, 'Waiting to read the ticket again') = 1;`,
+  // A ticket's arrival time (PRD R53) and a viewed tick's commit range get their own names.
+  `ALTER TABLE tickets RENAME COLUMN scopeAt TO arrivedAt;
+  ALTER TABLE workItems RENAME COLUMN scopeAt TO arrivedAt;
+  ALTER TABLE viewedFiles RENAME COLUMN scope TO range;`,
 ];
 
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */
@@ -856,9 +860,9 @@ export interface TicketHistory {
 /** Fields that change on every poll or status change; their change alone is not activity, and the event's time already says when. */
 const UNLOGGED: Record<string, ReadonlySet<string>> = {
   // The snooze event's detail holds its comment (PRD R49).
-  tickets: new Set(['lastPolledAt', 'sortAt', 'scopeAt', 'snoozeComment']),
+  tickets: new Set(['lastPolledAt', 'sortAt', 'arrivedAt', 'snoozeComment']),
   // The start or pick event's detail holds the guidance (PRD R77).
-  workItems: new Set(['statusAt', 'runStartedAt', 'scopeAt', 'queuedAt', 'readyAt', 'orderAt', 'guidance', 'reportedPrompt']),
+  workItems: new Set(['statusAt', 'runStartedAt', 'arrivedAt', 'queuedAt', 'readyAt', 'orderAt', 'guidance', 'reportedPrompt']),
   // The question report's event names the question; its ID and its clearing are bookkeeping. A fork's nativeSessionId change names what it retired.
   // The register event names an external session, and its end already shows when it was cleared.
   // The session-started event names a Code Mode session; its launch and last process tree are bookkeeping (PRD R93, R95).

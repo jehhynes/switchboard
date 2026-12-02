@@ -256,7 +256,7 @@ describe('viewed ticks', gitTimeout, () => {
     expect(edited.viewed).toBe(false);
 
     expect(await changes.viewedCommand({ window: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash: edited.hash, viewed: true })).toEqual({ status: 200, body: { path: 'edited.md', hash: edited.hash, viewed: true } });
-    expect(told).toEqual([[7, 'p1', { path: 'edited.md', hash: edited.hash, viewed: true, scope: '' }]]);
+    expect(told).toEqual([[7, 'p1', { path: 'edited.md', hash: edited.hash, viewed: true, range: '' }]]);
     // A retried opId answers as the first did and tells no one again.
     expect((await changes.viewedCommand({ window: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash: edited.hash, viewed: true })).status).toBe(200);
     expect(told).toHaveLength(1);

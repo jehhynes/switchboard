@@ -50,7 +50,7 @@ function setup(cfg: Config = config(), named: Record<string, FakeSource> = {}) {
 }
 
 function ticket(source: string, sourceKey: string, patch: Partial<NewTicket> = {}): NewTicket {
-  return { source, sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: `Issue ${sourceKey}`, url: `u/${sourceKey}`, assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '', ...patch };
+  return { source, sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: `Issue ${sourceKey}`, url: `u/${sourceKey}`, assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '', ...patch };
 }
 
 describe('SourcesService', () => {

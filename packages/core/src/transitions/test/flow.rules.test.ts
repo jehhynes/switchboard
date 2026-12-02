@@ -423,7 +423,7 @@ describe('task reports (PRD R68)', () => {
 
     h.now += MINUTE;
     expect(h.report(session, { kind: 'task', prompt, repo: null, title: null })).toEqual({ actions: [], refused: null });
-    expect(h.store.work.ticket(2)).toMatchObject({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', title: 'Fix the flaky CartTests', url: '', assigned: true, repoRoot: 'D:/git/widgets', scopeAt: T0 + MINUTE });
+    expect(h.store.work.ticket(2)).toMatchObject({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', title: 'Fix the flaky CartTests', url: '', assigned: true, repoRoot: 'D:/git/widgets', arrivedAt: T0 + MINUTE });
     expect(h.item(2)).toMatchObject({ ticketId: 2, playbook: null, status: 'unstarted', taskPrompt: prompt, parentId: item, queuedAt: null, runStartedAt: null, statusAt: T0 + MINUTE });
     expect(h.item(item)).toMatchObject({ status: 'running', parentId: null });
 
@@ -488,7 +488,7 @@ describe('registered sessions (PRD R81)', () => {
     const h = new Harness();
 
     expect(register(h)).toEqual({ actions: [], refused: null });
-    expect(h.store.work.ticket(1)).toMatchObject({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', title: 'Fix the badge', url: '', assigned: true, repoRoot: 'D:/git/widgets.worktrees/18941', scopeAt: T0 });
+    expect(h.store.work.ticket(1)).toMatchObject({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', title: 'Fix the badge', url: '', assigned: true, repoRoot: 'D:/git/widgets.worktrees/18941', arrivedAt: T0 });
     expect(h.item(1)).toMatchObject({ ticketId: 1, playbook: null, status: 'running', taskPrompt: null, queuedAt: null, runStartedAt: T0, statusAt: T0, parentId: null });
     expect(h.store.sessions.sessionsFor(1)).toEqual([
       expect.objectContaining({ id: 's1', kind: 'task', provider: 'claude', nativeSessionId: NATIVE, shortId: '9273f594', cwd: 'D:/git/widgets.worktrees/18941', state: 'running', released: true, releasing: false, external: true, reports: ['stage', 'worktree', 'done', 'approval', 'link', 'paste', 'task'] }),
@@ -596,7 +596,7 @@ describe('ticket reports (PRD R83)', () => {
     register(h);
 
     expect(move(h)).toEqual({ actions: [], refused: null });
-    expect(h.store.work.ticket(1)).toMatchObject({ source: 'github', sourceKey: '115', ref: '#115', repo: '', sourceId: null, title: 'Issue 115', url: URL, assigned: false, pool: false, repoRoot: 'D:/git/widgets.worktrees/115', adhocKey: '1', scopeAt: T0 });
+    expect(h.store.work.ticket(1)).toMatchObject({ source: 'github', sourceKey: '115', ref: '#115', repo: '', sourceId: null, title: 'Issue 115', url: URL, assigned: false, pool: false, repoRoot: 'D:/git/widgets.worktrees/115', adhocKey: '1', arrivedAt: T0 });
     expect(h.store.work.findTicket('adhoc', '1')).toBeNull();
     expect(h.item(1)).toMatchObject({ ticketId: 1, playbook: 'dev:develop', status: 'running' });
     expect(h.store.sessions.session('s1')!.reports).toEqual(FINISHING_REPORTS);
@@ -699,31 +699,31 @@ describe('in-queue times (PRD R27)', () => {
   it("takes the source's scope entry whenever it has one, even across a status outside the assigned ones", () => {
     const h = new Harness();
     h.poll(entered('1', T0 - 5_000), entered('2', T0 - 1_000, false));
-    expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.scopeAt)).toEqual([T0 - 5_000, T0 - 1_000]);
+    expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.arrivedAt)).toEqual([T0 - 5_000, T0 - 1_000]);
 
     // Out of the assigned statuses and back with the same assignment: the clock does not restart.
     h.now = T0 + 1_000;
     h.poll(entered('1', T0 - 5_000, false), entered('2', T0 - 1_000));
     h.now = T0 + 2_000;
     h.poll(entered('1', T0 - 5_000), entered('2', T0 - 1_000));
-    expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.scopeAt)).toEqual([T0 - 5_000, T0 - 1_000]);
+    expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.arrivedAt)).toEqual([T0 - 5_000, T0 - 1_000]);
 
     // A new assignment moves it.
     h.now = T0 + 3_000;
     h.poll(entered('1', T0 + 2_500), entered('2', T0 - 1_000));
-    expect(h.store.work.findTicket('github', '1')?.scopeAt).toBe(T0 + 2_500);
+    expect(h.store.work.findTicket('github', '1')?.arrivedAt).toBe(T0 + 2_500);
   });
 
   it("without a source time, takes the poll's time once and keeps it, also across a status outside the assigned ones", () => {
     const h = new Harness();
     h.poll(entered('1', null), entered('2', null, false));
-    expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.scopeAt)).toEqual([T0, null]);
+    expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.arrivedAt)).toEqual([T0, null]);
 
     h.now = T0 + 1_000;
     h.poll(entered('1', null, false), entered('2', null));
     h.now = T0 + 2_000;
     h.poll(entered('1', null), entered('2', null));
-    expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.scopeAt)).toEqual([T0, T0 + 1_000]);
+    expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.arrivedAt)).toEqual([T0, T0 + 1_000]);
   });
 
   it('keeps the scope entry on a work item when it is done, so a later return does not move it', () => {
@@ -732,20 +732,20 @@ describe('in-queue times (PRD R27)', () => {
     h.now = T0 + 1_000;
     h.act({ type: 'mark-done', workItemId: 1 });
     h.poll();
-    expect(h.item(1)).toMatchObject({ status: 'done', scopeAt: T0 - 5_000, doneAt: T0 + 1_000 });
+    expect(h.item(1)).toMatchObject({ status: 'done', arrivedAt: T0 - 5_000, doneAt: T0 + 1_000 });
 
     h.now = T0 + 2_000;
     h.poll(entered('1', T0 + 1_500));
-    expect(h.store.work.findTicket('github', '1')?.scopeAt).toBe(T0 + 1_500);
-    expect(h.item(1).scopeAt).toBe(T0 - 5_000);
+    expect(h.store.work.findTicket('github', '1')?.arrivedAt).toBe(T0 + 1_500);
+    expect(h.item(1).arrivedAt).toBe(T0 - 5_000);
 
     // A ticket with no scope entry, such as one done before migration 6 polled it, keeps the work item's creation.
     const g = new Harness();
-    g.store.work.insertTicket({ source: 'github', sourceKey: '9', ref: '#9', repo: '', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
-    g.store.work.insertWorkItem({ ...h.item(1), ticketId: 1, status: 'unstarted', createdAt: T0 - 7_000, scopeAt: null, doneAt: null, doneReason: null });
+    g.store.work.insertTicket({ source: 'github', sourceKey: '9', ref: '#9', repo: '', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+    g.store.work.insertWorkItem({ ...h.item(1), ticketId: 1, status: 'unstarted', createdAt: T0 - 7_000, arrivedAt: null, doneAt: null, doneReason: null });
     g.now = T0 + 9_000;
     g.act({ type: 'mark-done', workItemId: 1 });
-    expect(g.item(1)).toMatchObject({ status: 'done', scopeAt: T0 - 7_000 });
+    expect(g.item(1)).toMatchObject({ status: 'done', arrivedAt: T0 - 7_000 });
   });
 
   it('moves statusAt on each status change, and runStartedAt only when a run starts from another status', () => {

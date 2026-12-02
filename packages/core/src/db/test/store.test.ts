@@ -329,7 +329,7 @@ describe('Store', () => {
     const path = join(dir, 'switchboard.db');
     const store = Store.open(path);
 
-    store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: 5, repoRoot: '' });
+    store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: 5, repoRoot: '' });
     store.close();
 
     const raw = new DatabaseSync(path);
@@ -338,13 +338,13 @@ describe('Store', () => {
     raw.close();
 
     const reopened = Store.open(path);
-    expect(reopened.work.findTicket('github', '1')).toEqual({ id: 1, source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: 5, repoRoot: '', adhocKey: null, handledAssignmentKey: null, snoozeComment: null, blockers: [] });
+    expect(reopened.work.findTicket('github', '1')).toEqual({ id: 1, source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: 5, repoRoot: '', adhocKey: null, handledAssignmentKey: null, snoozeComment: null, blockers: [] });
     reopened.close();
   });
 
   it('lists ad-hoc keys with the moved ones, and deletes a ticket only when nothing is on it (PRD R83)', () => {
     const store = Store.open(':memory:');
-    const ticket = { ref: '', sourceId: null, title: 'T', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' };
+    const ticket = { ref: '', sourceId: null, title: 'T', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' };
     const bare = store.work.insertTicket({ ...ticket, source: 'github', sourceKey: '115' });
     const held = store.work.insertTicket({ ...ticket, source: 'github', sourceKey: '116' });
 
@@ -373,7 +373,7 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect(store.work.ticket(7)).toMatchObject({ pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null });
+    expect(store.work.ticket(7)).toMatchObject({ pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null });
     expect(store.work.ticket(7)).not.toHaveProperty('iceboxed');
     // A work item waiting to be started is unstarted from migration 4 on (PRD R34).
     expect(store.work.workItem(3)).toMatchObject({ status: 'unstarted' });
@@ -498,8 +498,8 @@ describe('Store', () => {
 
     // An ad-hoc ticket entered scope with its first work item; a polled ticket waits for the next poll. A done item counts from its creation,
     // and a queued retry from its queue time, not from its earlier session.
-    expect([store.work.ticket(1)?.scopeAt, store.work.ticket(2)?.scopeAt]).toEqual([10, null]);
-    expect([1, 2, 3, 4].map((id) => [store.work.workItem(id)?.statusAt, store.work.workItem(id)?.runStartedAt, store.work.workItem(id)?.scopeAt])).toEqual([
+    expect([store.work.ticket(1)?.arrivedAt, store.work.ticket(2)?.arrivedAt]).toEqual([10, null]);
+    expect([1, 2, 3, 4].map((id) => [store.work.workItem(id)?.statusAt, store.work.workItem(id)?.runStartedAt, store.work.workItem(id)?.arrivedAt])).toEqual([
       [12, 12, null],
       [25, 21, null],
       [9, 5, 5],
@@ -570,7 +570,7 @@ describe('Store', () => {
 
   it('lists every native and retired ID of every session, ended ones too', () => {
     const store = Store.open(':memory:');
-    const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: 'k', ref: '#k', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: 1, lastPolledAt: null, repoRoot: '' } as never);
+    const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: 'k', ref: '#k', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: 1, lastPolledAt: null, repoRoot: '' } as never);
     const item = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: 1 } as never);
     const session = { workItemId: item.id, kind: 'task', provider: 'claude', shortId: null, cwd: 'C:/r', stateAt: 1, startedAt: 1, released: false } as const;
 
@@ -847,20 +847,20 @@ describe('Store', () => {
 
     expect(() =>
       store.transaction(() => {
-        store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+        store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
         throw new Error('boom');
       }),
     ).toThrow('boom');
     expect(store.work.tickets('github')).toEqual([]);
 
-    expect(store.transaction(() => store.work.insertTicket({ source: 'github', sourceKey: '2', ref: '#2', repo: '', sourceId: null, title: 'Two', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' }).id)).toBe(1);
+    expect(store.transaction(() => store.work.insertTicket({ source: 'github', sourceKey: '2', ref: '#2', repo: '', sourceId: null, title: 'Two', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' }).id)).toBe(1);
     expect(store.work.tickets('github')).toHaveLength(1);
   });
 
   it('finds an assigned or pool ticket by URL ignoring case, and no ticket out of scope or without a URL', () => {
     const store = Store.open(':memory:');
     const add = (sourceKey: string, url: string, assigned: boolean, pool: boolean) =>
-      store.work.insertTicket({ source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: sourceKey, url, assigned, pool, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' }).id;
+      store.work.insertTicket({ source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: sourceKey, url, assigned, pool, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' }).id;
 
     add('1', 'https://github.com/o/r/issues/1', false, false);
     const assigned = add('2', 'https://github.com/O/R/issues/2', true, false);
@@ -916,7 +916,7 @@ describe('Store', () => {
 
   it('replaces a ticket worktree link', () => {
     const store = Store.open(':memory:');
-    const ticket = store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+    const ticket = store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
 
     store.work.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/a', branch: '1-a', linkedBy: 'convention' });
     store.work.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/b', branch: null, linkedBy: 'report' });
@@ -926,8 +926,8 @@ describe('Store', () => {
 
   it("finds the newest work item at a linked worktree's path", () => {
     const store = Store.open(':memory:');
-    const ticket = store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
-    const item = (id: number) => ({ ticketId: ticket.id, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
+    const ticket = store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+    const item = (id: number) => ({ ticketId: ticket.id, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, arrivedAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
 
     store.work.insertWorkItem(item(1));
 
@@ -948,8 +948,8 @@ describe('Store', () => {
 
   it.skipIf(process.platform === 'win32')('tells apart worktree paths that differ only in case off Windows', () => {
     const store = Store.open(':memory:');
-    const ticket = (key: string, title: string) => store.work.insertTicket({ source: 'github', sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
-    const item = (ticketId: number, id: number) => ({ ticketId, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
+    const ticket = (key: string, title: string) => store.work.insertTicket({ source: 'github', sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+    const item = (ticketId: number, id: number) => ({ ticketId, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, arrivedAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
     const upper = ticket('1', 'Upper');
     const lower = ticket('2', 'Lower');
     const upperItem = store.work.insertWorkItem(item(upper.id, 1));
@@ -963,8 +963,8 @@ describe('Store', () => {
 
   it('keeps one paste per label per work item, replacing its file in place (R60)', () => {
     const store = Store.open(':memory:');
-    const ticket = store.work.insertTicket({ source: 'zoho', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
-    const item = (id: number) => ({ ticketId: ticket.id, playbook: 'support:defect', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
+    const ticket = store.work.insertTicket({ source: 'zoho', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
+    const item = (id: number) => ({ ticketId: ticket.id, playbook: 'support:defect', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, arrivedAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
     const first = store.work.insertWorkItem(item(1));
     const second = store.work.insertWorkItem(item(2));
 
@@ -1057,6 +1057,30 @@ describe('Store', () => {
     expect(store.pageState.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h1']]));
     expect(store.pageState.viewedFiles(8)).toEqual(new Map([['b.md', 'h2']]));
     expect(store.pageState.viewedFiles(7, 'b..c')).toEqual(new Map());
+    store.close();
+  });
+
+  it("keeps tickets' and done work items' arrival times and viewed ticks' ranges stored as scope (PRD R53, R118)", () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('RENAME COLUMN scopeAt TO arrivedAt'));
+    const path = join(dir, 'arrived.db');
+    const raw = legacyDb(path);
+
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot, scopeAt) VALUES (1, 'github', '1', 'One', '', 1, '', 40), (2, 'github', '2', 'Two', '', 0, '', NULL);
+      INSERT INTO workItems (id, ticketId, status, createdAt, doneAt, scopeAt) VALUES (5, 1, 'done', 10, 30, 20), (6, 2, 'unstarted', 11, NULL, NULL);
+      INSERT INTO viewedFiles (workItemId, scope, path, hash, at) VALUES (5, '', 'src/a.ts', 'h1', 50), (5, 'b..c', 'src/a.ts', 'c1', 51);`);
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect([store.work.ticket(1)?.arrivedAt, store.work.ticket(2)?.arrivedAt]).toEqual([40, null]);
+    expect([store.work.workItem(5)?.arrivedAt, store.work.workItem(6)?.arrivedAt]).toEqual([20, null]);
+    expect(store.pageState.viewedFiles(5)).toEqual(new Map([['src/a.ts', 'h1']]));
+    expect(store.pageState.viewedFiles(5, 'b..c')).toEqual(new Map([['src/a.ts', 'c1']]));
+    // The range stays part of a tick's key: ticking the same file again in the range replaces only that range's tick.
+    store.pageState.setViewedFile(5, 'src/a.ts', 'c2', 52, 'b..c');
+    expect([store.pageState.viewedFiles(5), store.pageState.viewedFiles(5, 'b..c')]).toEqual([new Map([['src/a.ts', 'h1']]), new Map([['src/a.ts', 'c2']])]);
     store.close();
   });
 

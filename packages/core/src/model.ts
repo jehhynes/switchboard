@@ -52,8 +52,8 @@ export interface Ticket {
   snoozeComment?: string | null;
   /** The source's sort time, which orders the pool so the longest-waiting customer comes first (PRD R27). */
   sortAt: number | null;
-  /** When the ticket last entered the source's scope (assigned or pool); the in-queue time counts from it (PRD R27). */
-  scopeAt: number | null;
+  /** The ticket's arrival time: when it last entered the source's scope (assigned or pool); the in-queue time counts from it (PRD R27, R53). */
+  arrivedAt: number | null;
   lastPolledAt: number | null;
   /** The repo an ad-hoc prompt chose. Empty takes the source's `repoRoot` setting. */
   repoRoot: string;
@@ -111,8 +111,8 @@ export interface WorkItem {
   readyAt: number | null;
   /** The operator's position in Ready for review, which replaces `readyAt` in the sort (PRD R73). */
   orderAt: number | null;
-  /** The ticket's scopeAt, kept when the work item is done, so Done shows the time from entering scope to done (PRD R27). */
-  scopeAt: number | null;
+  /** The ticket's arrival time, kept when the work item is done, so Done shows the time from arrival to done (PRD R27). */
+  arrivedAt: number | null;
   doneAt: number | null;
   doneReason: DoneReason | null;
   /** The work item whose session created this one with a task report (PRD R68). */

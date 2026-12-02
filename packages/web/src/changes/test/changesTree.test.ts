@@ -311,7 +311,7 @@ describe('the Changes tree', () => {
     await flush();
     expect(listGets().slice(before)).toEqual([`/v1/conversation/changes?window=pk&from=${C2}&to=${C3}`]);
     expect(rows().map(([label]) => label)).toContain('3.ts');
-    expect(root.querySelector('.changes-scope-label')!.textContent).toBe('All changes');
+    expect(root.querySelector('.changes-range-label')!.textContent).toBe('All changes');
   });
 
   it('sets what the diffs compare from a hash, a base’s diff since, FILES’ diff and main’s, keeping the tree', async () => {
@@ -331,11 +331,11 @@ describe('the Changes tree', () => {
 
     row('CHANGES').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
     await flush();
-    expect(root.querySelector('.changes-scope-label')!.textContent).toBe('Uncommitted');
+    expect(root.querySelector('.changes-range-label')!.textContent).toBe('Uncommitted');
 
     row('main').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
     await flush();
-    expect(root.querySelector('.changes-scope-label')!.textContent).toBe('All changes');
+    expect(root.querySelector('.changes-range-label')!.textContent).toBe('All changes');
   });
 
   it('shows the whole worktree in the Files tab, folders opened one at a time, and opens a file on disk there', async () => {
@@ -1032,11 +1032,11 @@ describe('the Changes tree', () => {
     back()!.click();
     expect(actions().slice(0, 3)).toEqual(['tree-flyout', 'changes-back', 'changes-menu']);
     expect(root.querySelector('.file-overlay')).toBeNull();
-    expect(root.querySelector('.changes-scope-label')!.textContent).toBe('3333333 query the match pool by exact distance');
+    expect(root.querySelector('.changes-range-label')!.textContent).toBe('3333333 query the match pool by exact distance');
     expect(back()!.getAttribute('aria-label')).toBe('Back to every change since the base');
     back()!.click();
     await flush();
-    expect(root.querySelector('.changes-scope-label')!.textContent).toBe('All changes');
+    expect(root.querySelector('.changes-range-label')!.textContent).toBe('All changes');
     expect(back()).toBeNull();
   });
 
@@ -1093,7 +1093,7 @@ describe('the Changes tree', () => {
     root.querySelector<HTMLElement>('.changes-bar [data-action="file-diff"]')!.click();
     await flush();
     await flush();
-    expect(root.querySelector('.changes-scope-label')!.textContent).toBe('Uncommitted');
+    expect(root.querySelector('.changes-range-label')!.textContent).toBe('Uncommitted');
     // A file no list changes offers no Diff.
     await openFilesTab();
     row('src').querySelector<HTMLElement>('.tree-row')!.click();

@@ -77,9 +77,9 @@ export class PageStateQueries {
   constructor(db: DatabaseSync) {
     this.#tabs = db.prepare('SELECT tab, closed FROM pageTabs WHERE workItemId = ?');
     this.#saveTabs = db.prepare('INSERT INTO pageTabs (workItemId, tab, closed) VALUES (?, ?, ?) ON CONFLICT (workItemId) DO UPDATE SET tab = excluded.tab, closed = excluded.closed');
-    this.#viewed = db.prepare('SELECT path, hash FROM viewedFiles WHERE workItemId = ? AND scope = ?');
-    this.#tickViewed = db.prepare('INSERT INTO viewedFiles (workItemId, scope, path, hash, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (workItemId, scope, path) DO UPDATE SET hash = excluded.hash, at = excluded.at');
-    this.#clearViewed = db.prepare('DELETE FROM viewedFiles WHERE workItemId = ? AND scope = ? AND path = ?');
+    this.#viewed = db.prepare('SELECT path, hash FROM viewedFiles WHERE workItemId = ? AND range = ?');
+    this.#tickViewed = db.prepare('INSERT INTO viewedFiles (workItemId, range, path, hash, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (workItemId, range, path) DO UPDATE SET hash = excluded.hash, at = excluded.at');
+    this.#clearViewed = db.prepare('DELETE FROM viewedFiles WHERE workItemId = ? AND range = ? AND path = ?');
     this.#pref = db.prepare('SELECT value FROM pagePrefs WHERE name = ?');
     this.#savePref = db.prepare('INSERT INTO pagePrefs (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value');
     this.#explorerFolders = db.prepare('SELECT path FROM explorerFolders WHERE root = ? ORDER BY path');
@@ -99,17 +99,17 @@ export class PageStateQueries {
     this.#saveTabs.run(workItemId, tabs.tab, JSON.stringify(tabs.closed));
   }
 
-  /** A work item's viewed ticks in one scope: each ticked file's path and the content hash it was ticked at. The empty scope is the changes to disk. */
-  viewedFiles(workItemId: number, scope = ''): Map<string, string> {
-    return new Map(this.#viewed.all(workItemId, scope).map(decodeViewedFile));
+  /** A work item's viewed ticks in one range: each ticked file's path and the content hash it was ticked at. The empty range is the changes to disk. */
+  viewedFiles(workItemId: number, range = ''): Map<string, string> {
+    return new Map(this.#viewed.all(workItemId, range).map(decodeViewedFile));
   }
 
-  /** Ticks a changed file viewed at a content hash in a scope, or clears its tick with null. */
-  setViewedFile(workItemId: number, path: string, hash: string | null, at: number, scope = ''): void {
+  /** Ticks a changed file viewed at a content hash in a range, or clears its tick with null. */
+  setViewedFile(workItemId: number, path: string, hash: string | null, at: number, range = ''): void {
     if (hash === null) {
-      this.#clearViewed.run(workItemId, scope, path);
+      this.#clearViewed.run(workItemId, range, path);
     } else {
-      this.#tickViewed.run(workItemId, scope, path, hash, at);
+      this.#tickViewed.run(workItemId, range, path, hash, at);
     }
   }
 

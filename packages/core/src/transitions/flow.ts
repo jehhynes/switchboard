@@ -1037,7 +1037,7 @@ class Flow {
 
     if (known === null) {
       this.store.schedules.save({ name, definition: scheduleText(schedule), checkedAt: this.now });
-      return this.store.work.insertTicket({ source: SCHEDULE_SOURCE, sourceKey: name, ref: name, sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: this.now, lastPolledAt: null, repoRoot: schedule.repoRoot });
+      return this.store.work.insertTicket({ source: SCHEDULE_SOURCE, sourceKey: name, ref: name, sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: this.now, lastPolledAt: null, repoRoot: schedule.repoRoot });
     }
 
     if (known.title !== title || known.repoRoot !== schedule.repoRoot) {
@@ -1054,7 +1054,7 @@ class Flow {
     const status: WorkItemStatus = error !== null ? 'failed' : start || playbook!.autoStart ? 'queued' : 'unstarted';
 
     // The in-queue time counts from the run's start, not the schedule's first one (PRD R27).
-    this.store.work.updateTicket(ticket.id, { scopeAt: this.now });
+    this.store.work.updateTicket(ticket.id, { arrivedAt: this.now });
     this.store.work.insertWorkItem({
       ticketId: ticket.id,
       playbook: schedule.playbook,
@@ -1071,7 +1071,7 @@ class Flow {
       readyAt: null,
       orderAt: null,
       runStartedAt: status === 'queued' ? this.now : null,
-      scopeAt: null,
+      arrivedAt: null,
       doneAt: null,
       doneReason: null,
       parentId: null,
@@ -1146,7 +1146,7 @@ class Flow {
     if (ticket !== null && (ticket.handledAssignmentKey != null || this.store.handled.ended(ticket.id, event.key))) throw new Refusal('This assignment was already released or another assignment is registered.');
     const items = ticket === null ? [] : this.store.work.workItemsForTicket(ticket.id).filter((item) => item.status !== 'done');
     if (items.some((item) => this.store.sessions.sessionsFor(item.id).length > 0)) throw new Refusal('This ticket already has started work; resolve it before registering the assignment.');
-    ticket ??= this.store.work.insertTicket({ source: event.source, sourceKey: event.sourceKey, ref: event.ref, number: event.number ?? '', repo: event.repo, title: event.title, url: event.url, sourceId: null, assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+    ticket ??= this.store.work.insertTicket({ source: event.source, sourceKey: event.sourceKey, ref: event.ref, number: event.number ?? '', repo: event.repo, title: event.title, url: event.url, sourceId: null, assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '' });
     for (const item of items) this.store.deleteWorkItem(item.id);
     this.store.work.updateTicket(ticket.id, { handledAssignmentKey: event.key });
     this.store.handled.register({ ticketId: ticket.id, key: event.key, at: this.now, sessionId: session.id, workItemId: origin.id, playbook: origin.playbook });
@@ -2006,7 +2006,7 @@ class Flow {
       ? item.playbook !== null || item.taskPrompt !== null ? 'unstarted' : 'triaging'
       : turnEnded ? (approval ? 'awaiting-approval' : 'finished') : 'running';
 
-    this.setStatus(item.id, { status, doneAt: null, doneReason: null, scopeAt: null, warning: null, error: null, unassignedAt: null, queuedAt: null }, approval && !turnEnded ? 'held' : undefined);
+    this.setStatus(item.id, { status, doneAt: null, doneReason: null, arrivedAt: null, warning: null, error: null, unassignedAt: null, queuedAt: null }, approval && !turnEnded ? 'held' : undefined);
   }
 
   private requireNoSession(item: WorkItem): void {
@@ -2046,7 +2046,7 @@ class Flow {
   }
 
   private done(item: WorkItem, reason: 'session' | 'operator' | 'unassigned', warning: string | null): void {
-    const scopeAt = this.store.work.ticket(item.ticketId)!.scopeAt ?? item.createdAt;
+    const arrivedAt = this.store.work.ticket(item.ticketId)!.arrivedAt ?? item.createdAt;
     const current = this.store.work.workItem(item.id)!;
     const latest = this.store.sessions.sessionsFor(item.id).at(-1);
     const check = latest === undefined ? null : this.store.sessions.doneCheck(latest.id);
@@ -2060,7 +2060,7 @@ class Flow {
       this.store.sessions.endDoneCheck(check.sessionId);
     }
 
-    this.setStatus(item.id, { status: 'done', doneAt: this.now, doneReason: reason, warning, queuedAt: null, scopeAt }, kept ? 'kept' : undefined);
+    this.setStatus(item.id, { status: 'done', doneAt: this.now, doneReason: reason, warning, queuedAt: null, arrivedAt }, kept ? 'kept' : undefined);
     this.endHeldSessions(item.id);
   }
 

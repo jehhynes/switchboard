@@ -35,7 +35,7 @@ const TICKET: Ticket = {
   snoozed: false,
   snoozedUntil: null,
   sortAt: null,
-  scopeAt: null,
+  arrivedAt: null,
   lastPolledAt: null,
   repoRoot: '',
   repo: 'acme/app',

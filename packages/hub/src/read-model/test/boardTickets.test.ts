@@ -7,7 +7,7 @@ import { session as shown } from '../../test/viewFixtures.js';
 import { PROVIDER_LABELS, PROVIDERS } from '../../test/helpers.js';
 
 function ticket(id: number, source: string, url: string, snoozed = false): Ticket {
-  return { id, source, sourceKey: String(id), ref: `#${id}`, number: String(id), repo: '', sourceId: null, title: `t${id}`, url, assigned: true, pool: false, snoozed, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '', adhocKey: null, blockers: [] };
+  return { id, source, sourceKey: String(id), ref: `#${id}`, number: String(id), repo: '', sourceId: null, title: `t${id}`, url, assigned: true, pool: false, snoozed, snoozedUntil: null, sortAt: null, arrivedAt: null, lastPolledAt: null, repoRoot: '', adhocKey: null, blockers: [] };
 }
 
 function session(state: Session['state']): ShownSession {
@@ -17,7 +17,7 @@ function session(state: Session['state']): ShownSession {
 function item(id: number, owner: Ticket, status: WorkItemView['status'], playbook: string | null, sessions: ShownSession[] = []): WorkItemView {
   return {
     id, ticketId: owner.id, playbook, status, taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null,
-    createdAt: 0, statusAt: 0, runStartedAt: null, readyAt: status === 'awaiting-approval' || status === 'finished' ? 0 : null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null,
+    createdAt: 0, statusAt: 0, runStartedAt: null, readyAt: status === 'awaiting-approval' || status === 'finished' ? 0 : null, orderAt: null, arrivedAt: null, doneAt: null, doneReason: null, parentId: null,
     ticket: owner, approval: null, triage: null, state: null, focus: owner.url, sessions, worktree: null, links: [], pastes: [], comments: [], returned: 0, parent: null, moved: false, approvalSends: false, waits: [], reopenable: false, playbookChoices: [], providerLabels: PROVIDER_LABELS, latestProvider: 'claude',
   };
 }
