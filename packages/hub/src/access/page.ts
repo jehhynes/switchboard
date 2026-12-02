@@ -505,13 +505,13 @@ export interface PageActionExtra {
 const NOT_OFFERED = 'This work item can no longer do that.';
 
 /**
- * The action `row-action` posts for a work item's list row, by the control's ID, or its label from a page from before IDs: the hub's own
+ * The action `row-action` posts for a work item's list row, by the control's ID: the hub's own
  * control's action, never the page's, with Snooze's `until` and `comment`, and an input's text and changed choice set as the fields the hub's
  * control names; why not when the row does not offer it now (`not-offered`) or the answer does not do (a text or a changed choice is needed,
  * and a choice must be one offered).
  */
 export function pageActionEvent(row: Pick<ListRow, 'controls' | 'main' | 'ticket'>, name: ControlName, extra: PageActionExtra): { event: Record<string, unknown> } | { refused: string; code?: RefusalCode } {
-  const offered = pageActions(row).find((one) => ('id' in name ? one.id === name.id : one.label === name.label));
+  const offered = pageActions(row).find((one) => one.id === name.id);
 
   if (offered === undefined) {
     return { refused: NOT_OFFERED, code: REFUSAL.notOffered };

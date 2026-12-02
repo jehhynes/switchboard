@@ -491,12 +491,9 @@ describe('pageActions', () => {
     expect((pageActionEvent(row, { id: 'snooze' }, { until: null, comment: null }) as { event: object }).event).not.toHaveProperty('comment');
     expect(pageActionEvent(row, { id: 'approve' }, { until: null, comment: null })).toEqual(none);
     expect(pageActionEvent(row, { id: 'reopen' }, { until: null, comment: null })).toEqual(none);
-    // An older page's label still names its control; an action type is not a label.
-    expect(pageActionEvent(row, { label: 'Start' }, { until: null, comment: null })).toEqual({ event: { type: 'start', workItemId: 1 } });
-    expect(pageActionEvent(row, { label: 'start' }, { until: null, comment: null })).toEqual(none);
   });
 
-  it("runs the same action by a control's ID after its label is reworded, and refuses the old label", () => {
+  it("runs the same action by a control's ID after its label is reworded", () => {
     const row = rowOf(item(1, { status: 'unstarted', playbook: 'dev:build', playbookChoices: ['dev:build', 'dev:fix'] }));
     const reworded = { ...row, main: `${row.main} now`, controls: row.controls.map((one) => ({ ...one, label: `${one.label} now` })) };
     const extra = { until: 5, comment: null, text: 'Use staging' };
@@ -509,8 +506,6 @@ describe('pageActions', () => {
       expect(before).toHaveProperty('event');
       expect(pageActionEvent(reworded, { id }, extra)).toEqual(before);
     }
-
-    expect(pageActionEvent(reworded, { label: 'Mark done' }, extra)).toEqual({ refused: 'This work item can no longer do that.', code: 'not-offered' });
   });
 
   it("offers Reopen with the state controls, and Ready for review's Move and Reset position as the order group, each running the row's own move", () => {

@@ -368,7 +368,7 @@ describe('createHubApp', () => {
     held = null;
   });
 
-  it("runs a row's control by its ID, or an older page's label, and refuses one its row does not offer now with not-offered (architecture.md § Web page)", async () => {
+  it("runs a row's control by its ID, and refuses one its row does not offer now with not-offered (architecture.md § Web page)", async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
     const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli } });
 
@@ -400,12 +400,12 @@ describe('createHubApp', () => {
     expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 1, opId: 'a4', workItemId: 1, id: 'Reopen' })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
     expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 1, opId: 'a5', workItemId: 1 })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
 
-    // A page from before IDs names the control by its label.
+    // Complete the second work item before it leaves the list.
     expect(await routeOf(app, SELECT.path)({ window: page, opId: 's2', workItemId: 2 })).toMatchObject({ status: 200 });
-    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 2, opId: 'a6', workItemId: 2, label: 'Mark done' })).toEqual({ status: 200, body: { done: true } });
+    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 2, opId: 'a6', workItemId: 2, id: 'mark-done' })).toEqual({ status: 200, body: { done: true } });
     await app.activity.settled();
     expect(status(2)).toBe('done');
-    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 2, opId: 'a7', workItemId: 2, label: 'Mark done' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 2, opId: 'a7', workItemId: 2, id: 'mark-done' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
 
     // Done long ago, the selected work item leaves the list the hub builds, so no control of its row is offered.
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));

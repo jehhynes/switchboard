@@ -12,7 +12,7 @@ import type { ReplyTo, RouteReply, Why } from '../routes/server.js';
 export interface RowCommandsDeps {
   pageScopes: Pick<PageScopes, 'isPage' | 'scope'>;
   /**
-   * Runs one of the page's row actions (`PAGE_ACTIONS`) on a work item, named by its ID or an older page's label, after checking that its list
+   * Runs one of the page's row actions (`PAGE_ACTIONS`) on a work item, named by its ID, after checking that its list
    * row still offers it: why not, with `not-offered` when it does not, or null (architecture.md § Web page).
    */
   rowAction?(workItemId: number, name: ControlName, extra: PageActionExtra): Why;
@@ -231,9 +231,9 @@ export class RowCommands {
   }
 }
 
-/** The control a `row-action` or `pool-action` body names: by its ID, else an older page's label. */
+/** The control a `row-action` or `pool-action` body names: by its ID. */
 function nameOf(control: ControlName): ControlName {
-  return 'id' in control ? { id: control.id } : { label: control.label };
+  return { id: control.id };
 }
 
 /** What a row control sends on: left-out fields as null, and a Snooze comment trimmed, or null when blank. */

@@ -84,13 +84,10 @@ describe("the web page's row commands in the window scope rule (architecture.md 
     expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, id: 'snooze', until: 5 })).toEqual({ status: 200, body: { done: true } });
     expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'b', workItemId: 3, id: 'approve' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
     expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'c', workItemId: 3, id: 'comment', text: 'Asked Ana', choice: null }).status).toBe(200);
-    // A page from before IDs names the control by its label, which reaches the hub's check as a label.
-    expect(rows.rowAction(page.key, { scopeGen: 1, opId: 'd', workItemId: 3, label: 'Mark done' }).status).toBe(200);
     expect(actions).toEqual([
       [3, { id: 'snooze' }, { until: 5, comment: 'later', text: null, choice: null }],
       [3, { id: 'approve' }, { until: null, comment: null, text: null, choice: null }],
       [3, { id: 'comment' }, { until: null, comment: null, text: 'Asked Ana', choice: null }],
-      [3, { label: 'Mark done' }, { until: null, comment: null, text: null, choice: null }],
     ]);
 
     expect(await rows.rowPaste(page.key, { scopeGen: 1, workItemId: 3, label: 'Reply' })).toEqual({ status: 200, body: { text: 'Dear Ana' } });
