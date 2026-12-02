@@ -11,7 +11,7 @@ const HISTORY = ['history-ended', 'history-turn', 'history-waiting', 'history-fi
 
 describe('the runs a change affects', () => {
   it('runs nothing for files the page and the checks do not load', () => {
-    const files = ['apps/hub/src/main.ts', 'packages/hub/src/flow.ts', 'packages/claude/src/runner.ts', 'docs/testing.md', 'tools/verify.mjs'];
+    const files = ['apps/hub/src/main.ts', 'packages/hub/src/flow.ts', 'packages/claude/src/sessions/runner.ts', 'docs/testing.md', 'tools/verify.mjs'];
     const choice = runsFor(files);
 
     expect(choice.runs).toEqual([]);

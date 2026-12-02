@@ -2,8 +2,8 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { ExecOptions, ExecResult } from '../src/exec.js';
-import { parseUsage, readUsage, USAGE_INPUT, usageArgs } from '../src/usage.js';
+import type { ExecOptions, ExecResult } from '../../exec.js';
+import { parseUsage, readUsage, USAGE_INPUT, usageArgs } from '../usage.js';
 
 // A get_usage answer as Claude Code 2.1.332 gave it (mechanics M172), with its values changed and no account fields.
 const recorded = readFileSync(new URL('./fixtures/get-usage.jsonl', import.meta.url), 'utf8');

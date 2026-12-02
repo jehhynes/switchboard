@@ -1,6 +1,6 @@
 import { readdirSync, statSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { findTranscript, projectSlug } from '../src/transcript.js';
+import { findTranscript, projectSlug } from '../transcript.js';
 
 vi.mock('node:fs', () => ({ readdirSync: vi.fn(), statSync: vi.fn() }));
 

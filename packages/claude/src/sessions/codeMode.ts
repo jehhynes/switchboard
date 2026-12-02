@@ -2,15 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { ARTIFACTS_ENV, artifactsDir, START_PROMPT } from '@switchboard/core';
-import { PERMISSION_MODES } from './settings.js';
+import { PERMISSION_MODES } from '../settings.js';
 import type { LiveState, StopReason, MarkerReading, ObservedFork, ObservedSession, PermissionMode, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult } from '@switchboard/core';
 import { HolderError, killTree, processTable } from '@switchboard/holder';
 import type { ProcessRow, SessionEntry, SpawnRequest, TerminalOwner } from '@switchboard/holder';
 import { executableDirOnPath } from '@switchboard/core';
-import { markerState } from './hooks.js';
-import type { Marker } from './hooks.js';
-import { readMarkers } from './install.js';
-import { claudeNotFound, failureOf } from './exec.js';
+import { markerState } from '../hooks/hooks.js';
+import type { Marker } from '../hooks/hooks.js';
+import { readMarkers } from '../hooks/install.js';
+import { claudeNotFound, failureOf } from '../exec.js';
 import { conversationRules } from './conversationRules.js';
 
 /** The line Claude prints under its banner when Code Mode is on, the start's positive evidence (mechanics M63). */

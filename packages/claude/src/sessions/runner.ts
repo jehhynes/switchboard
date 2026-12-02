@@ -1,8 +1,8 @@
 import type { LiveState, ObservedFork, ObservedSession } from '@switchboard/core';
-import type { Exec } from './exec.js';
-import { claudeEnvironment, failureOf } from './exec.js';
-import { markerState } from './hooks.js';
-import type { Marker } from './hooks.js';
+import type { Exec } from '../exec.js';
+import { claudeEnvironment, failureOf } from '../exec.js';
+import { markerState } from '../hooks/hooks.js';
+import type { Marker } from '../hooks/hooks.js';
 
 /** One `claude agents --json` entry. A background session has a short `id` and a `state`. */
 export interface RosterEntry {

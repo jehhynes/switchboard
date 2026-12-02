@@ -1,10 +1,10 @@
 import { dirname } from 'node:path';
 import type { CopyRelation, MarkerReading, ObservedFork, ObservedSession, Reconciled, Session, SessionRunner, SessionTarget, StartAction, StartResult, StopReason } from '@switchboard/core';
-import type { Exec } from './exec.js';
+import type { Exec } from '../exec.js';
 import { findForks, forkTargets, relationOf, Transcripts } from './fork.js';
-import { markerState } from './hooks.js';
-import type { Marker } from './hooks.js';
-import { installHooks, readMarkers } from './install.js';
+import { markerState } from '../hooks/hooks.js';
+import type { Marker } from '../hooks/hooks.js';
+import { installHooks, readMarkers } from '../hooks/install.js';
 import { observe, observeForks, readRoster, stopSession } from './runner.js';
 
 /** Why the runner of sessions Switchboard does not hold refuses to start one: every Claude session it starts is held (PRD R93). */

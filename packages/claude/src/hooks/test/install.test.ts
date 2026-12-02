@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CONTRACT_HOOK_SOURCE, HOOK_SOURCE } from '../src/hooks.js';
-import { claudeSettingsPath, installHooks, MARKER_KEEP_MS, markerPass, pruneMarkers, readMarkers } from '../src/install.js';
+import { CONTRACT_HOOK_SOURCE, HOOK_SOURCE } from '../hooks.js';
+import { claudeSettingsPath, installHooks, MARKER_KEEP_MS, markerPass, pruneMarkers, readMarkers } from '../install.js';
 
 let dir: string;
 

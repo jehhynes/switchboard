@@ -1,7 +1,7 @@
 import { onPath } from '@switchboard/core';
 import type { Exec, ModelChoice, Playbook, ProviderDeclaration, ProviderKind, SessionLaunch, Settings } from '@switchboard/core';
 import { classify } from './classifier.js';
-import { CLAUDE_INSTRUCTIONS } from './instructions.js';
+import { CLAUDE_INSTRUCTIONS } from './sessions/instructions.js';
 import { CLAUDE_SETTINGS, claudeOwnsModel } from './settings.js';
 import { claudeView } from './view.js';
 

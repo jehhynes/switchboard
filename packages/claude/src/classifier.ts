@@ -3,7 +3,7 @@ import type { ClassifyInput as SharedClassifyInput, ClassifyResult } from '@swit
 import type { TriageChoice } from '@switchboard/core';
 import type { Exec } from './exec.js';
 import { claudeEnvironment, failureOf } from './exec.js';
-import { claudeRouting } from './routing.js';
+import { claudeRouting } from './hooks/routing.js';
 
 export interface ClassifyInput extends SharedClassifyInput {
   claudePath: string;

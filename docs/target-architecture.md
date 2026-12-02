@@ -51,7 +51,7 @@ This document describes the eventual architecture of Switchboard. The rebuild ke
 
 - The dock projection layer and its row keys; workspace-file writing inside it.
 - Session fields of removed features: `move`, `movedAt`, `SessionMove` and `pendingFork` (Continue in Background, R89).
-- Retired runners that satisfy the live interface with refusals: the Claude follower's `start`, the legacy Codex exec runner ([sessionRunner.ts:34](../packages/claude/src/sessionRunner.ts#L34), [runner.ts:31](../packages/codex/src/sessions/runner.ts#L31)).
+- Retired runners that satisfy the live interface with refusals: the Claude follower's `start`, the legacy Codex exec runner ([sessionRunner.ts:34](../packages/claude/src/sessions/sessionRunner.ts#L34), [runner.ts:31](../packages/codex/src/sessions/runner.ts#L31)).
 - The migration history of removed features in the live schema ([store.ts:8](../packages/core/src/store.ts#L8)).
 - Unused members: `HubApp.snapshot()`, the app `handover` hooks, `PostContext.pageUrl`, `needsCount`, `RequestOptions.keepalive`, the single-kind `InstallKind`.
 - Stale instructions and comments: Show more and "cannot show AskUserQuestion" in the conversation rules ([rules.ts:14](../packages/conversation/src/rules.ts#L14)), mic comments in page.css, package descriptions of background runners.
@@ -610,7 +610,7 @@ Found by reading; none was reproduced. Each is worth fixing on `main` whether or
 | A manual title followed by an automatic one in the first batch read loses the manual title. | [claudeConversation.ts:232](../packages/hub/src/claudeConversation.ts#L232) |
 | A worker's older read model can overwrite a newer synchronous one. | [snapshotBuilder.ts:68](../packages/hub/src/snapshotBuilder.ts#L68) |
 | A Codex send or `/compact` can reach a session stopped while it waited for the connection. | [codexConversation.ts:265](../packages/hub/src/codexConversation.ts#L265) |
-| A holder that stops answering hangs session observation; the console bundle has a fixed name, so a page open across a hub update can load the new one. | [codeMode.ts:681](../packages/claude/src/codeMode.ts#L681), [build.mjs:134](../packages/web/build.mjs#L134) |
+| A holder that stops answering hangs session observation; the console bundle has a fixed name, so a page open across a hub update can load the new one. | [codeMode.ts:681](../packages/claude/src/sessions/codeMode.ts#L681), [build.mjs:134](../packages/web/build.mjs#L134) |
 
 One document disagrees with the page: architecture.md describes a longer fading tail on a folded reply than [replyFade.ts](../packages/web/src/replyFade.ts) draws. This document assumes the page as drawn is the standard and that architecture.md is amended to match.
 

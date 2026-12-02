@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS } from '@switchboard/core';
 import type { ClassifyInput, Exec, Playbook, Settings } from '@switchboard/core';
-import { CLAUDE_ALIASES, claudeLaunch, claudeModelChoices, claudeProvider } from '../src/provider.js';
+import { CLAUDE_ALIASES, claudeLaunch, claudeModelChoices, claudeProvider } from '../provider.js';
 
 const settings = (model: string, triage: string, claudePath = 'claude'): Settings => ({ ...DEFAULT_SETTINGS, sessions: { ...DEFAULT_SETTINGS.sessions, model, claudePath }, triage: { ...DEFAULT_SETTINGS.triage, model: triage } });
 const playbook = (model: string | null, provider: 'claude' | 'codex' | null): Playbook => ({ model, provider }) as Playbook;

@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '@switchboard/core';
-import type { Exec, ExecResult } from '../src/exec.js';
-import { ClaudeRunner, NOT_HELD } from '../src/sessionRunner.js';
-import type { ClaudeRunnerDeps } from '../src/sessionRunner.js';
+import type { Exec, ExecResult } from '../../exec.js';
+import { ClaudeRunner, NOT_HELD } from '../sessionRunner.js';
+import type { ClaudeRunnerDeps } from '../sessionRunner.js';
 
 const ran = (patch: Partial<ExecResult>): ExecResult => ({ code: 0, stdout: '', stderr: '', missing: false, timedOut: false, ...patch });
 

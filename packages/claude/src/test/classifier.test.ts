@@ -2,9 +2,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { classifierArgs, classifierPrompt, classify, parseClassifierOutput } from '../src/classifier.js';
-import type { ClassifyInput } from '../src/classifier.js';
-import type { Exec, ExecResult } from '../src/exec.js';
+import { classifierArgs, classifierPrompt, classify, parseClassifierOutput } from '../classifier.js';
+import type { ClassifyInput } from '../classifier.js';
+import type { Exec, ExecResult } from '../exec.js';
 
 const OUTPUT = readFileSync(join(import.meta.dirname, 'fixtures', 'classifier-output.json'), 'utf8');
 const CHOICES = [

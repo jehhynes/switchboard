@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BACKGROUND_DETAIL, HOOK_EVENTS, markerState, planHooks } from '../src/hooks.js';
-import type { Marker } from '../src/hooks.js';
+import { BACKGROUND_DETAIL, HOOK_EVENTS, markerState, planHooks } from '../hooks.js';
+import type { Marker } from '../hooks.js';
 import { PERMISSION_PROMPT } from '@switchboard/core';
 
 const HOOK = 'C:/Users/me/.switchboard/hook.mjs';

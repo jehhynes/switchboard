@@ -24,9 +24,9 @@ import {
   readTranscriptLaunch,
   showsStartPrompt,
   transcriptLaunch,
-} from '../src/codeMode.js';
-import type { CodeModeRunnerDeps, HolderAccess, HolderLookup } from '../src/codeMode.js';
-import { conversationRules } from '../src/conversationRules.js';
+} from '../codeMode.js';
+import type { CodeModeRunnerDeps, HolderAccess, HolderLookup } from '../codeMode.js';
+import { conversationRules } from '../conversationRules.js';
 
 const fixture = (name: string): { head: string; text: string } => JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'codemode', `${name}.json`), 'utf8')) as { head: string; text: string };
 const ON = fixture('on');

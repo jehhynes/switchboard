@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { limitFromTranscript, readTranscriptLimit, resetFromText } from '../src/limit.js';
+import { limitFromTranscript, readTranscriptLimit, resetFromText } from '../limit.js';
 
 // 2026-11-20 12:34 PM in New York (UTC-5).
 const NOW = Date.UTC(2026, 10, 20, 17, 34, 30);

@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CONTRACT_HOOK_SOURCE, CONTRACT_HOOK_WAIT_MS, contractHookSource, HOOK_SOURCE } from '../src/hooks.js';
+import { CONTRACT_HOOK_SOURCE, CONTRACT_HOOK_WAIT_MS, contractHookSource, HOOK_SOURCE } from '../hooks.js';
 
 /** The test's environment without the variables the hook reads, so a run inside a Switchboard session's terminal, which sets SWITCHBOARD_LAUNCH, gives the same result. */
 const HOOK_ENV: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'SWITCHBOARD_LAUNCH'));

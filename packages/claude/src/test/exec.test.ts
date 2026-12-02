@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { failureOf } from '../src/exec.js';
+import { failureOf } from '../exec.js';
 
 describe('failureOf', () => {
   it('prefers stderr, then stdout, then the exit code', () => {

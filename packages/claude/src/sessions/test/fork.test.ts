@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Session } from '@switchboard/core';
-import { findForks, forkTargets, MISSING_RETRY_MS, relationOf, Transcripts } from '../src/fork.js';
-import type { RosterEntry } from '../src/runner.js';
+import { findForks, forkTargets, MISSING_RETRY_MS, relationOf, Transcripts } from '../fork.js';
+import type { RosterEntry } from '../runner.js';
 
 // Forks recorded with the Claude VS Code extension's own fork code (fixtures/README.md, mechanics M36).
 const fixture = (name: string) => join(import.meta.dirname, 'fixtures', `fork-${name}.jsonl`);
