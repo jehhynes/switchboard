@@ -78,7 +78,7 @@ import type { FileSpec } from './files/fileView.js';
 import { keepWrap, storedWrap } from './files/wrapPreference.js';
 import { artifactTarget, decodedTarget, fileTabLink, localFileUrl, watchPictures } from './files/localLinks.js';
 import type { DiffModule } from './diff/types.js';
-import { useFileIcons } from './files/fileIcons.js';
+import { registerFileIconLoader } from './files/fileIcons.js';
 import { IframeBrowser, canInstallExtension, frameCover, frameUrl, frameLinks, hostSelection as hostSelectionSlice, IFRAME_EXTENSION_ID, IFRAME_RENEW_MS } from './tabs/iframeBrowser.js';
 import type { FrameCover } from './tabs/iframeBrowser.js';
 import type { BrowserIdentity } from './tabs/iframeBrowser.js';
@@ -770,7 +770,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // An open file tab, and the Changes tab's file view of a file on disk, are read again while in view, so a file the session changes shows its new version.
   const filePoll = setInterval(() => (localFiles.refresh(true), changes.refreshFile(true)), deps.filePollMs ?? FILE_POLL_MS);
   // File type icons, whose mapping loads the first time a list draws one (architecture.md § Web page).
-  const dropFileIcons = useFileIcons({ fetch: (...args) => readFetch(...args), loaded: () => draw() });
+  const dropFileIcons = registerFileIconLoader({ fetch: (...args) => readFetch(...args), loaded: () => draw() });
 
   // The groups the operator opened or closed on an earlier load.
   view.collapsed = collapsedGroups(device.read(GROUPS_KEY));
@@ -2953,7 +2953,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       followHistory(false);
       mount(reportHost, null);
       modals.sync();
-      mount(head, [barFrame(renderPoolHead(pool, view)), renderPoolTabs(state, { links: iframe.tabs, link: iframe.selected, open: null, fit: tabFit.fit, menu: view.tabMenu, now: deps.now(), kinds: tabKinds })]);
+      mount(head, [barFrame(renderPoolHead(pool, view)), renderPoolTabs(state, { links: iframe.tabs, link: iframe.selected, openArtifactPath: null, fit: tabFit.fit, menu: view.tabMenu, now: deps.now(), kinds: tabKinds })]);
       paneClasses(panel, ['browser-pane']);
       takePane(panel);
       iframe.draw(panel, pool, false);
@@ -3002,7 +3002,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       artifactsOpened(state.artifacts.filter((one) => one.path === shownArtifact));
     }
 
-    const strip = { ...(browserTab() ? { links: iframe.tabs, link: iframe.selected } : {}), open: shownArtifact, fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds, now: deps.now(), closed: closedNow(), unread: unreadArtifacts(state.artifacts, state.scope.workItemId ?? null, artifactsSeen), files: localFiles.view, changes: changes.view, history: historyShown() };
+    const strip = { ...(browserTab() ? { links: iframe.tabs, link: iframe.selected } : {}), openArtifactPath: shownArtifact, fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds, now: deps.now(), closedArtifactPaths: closedNow(), unreadArtifactPaths: unreadArtifacts(state.artifacts, state.scope.workItemId ?? null, artifactsSeen), files: localFiles.view, changes: changes.view, history: historyShown() };
 
     // The History tab reads the hub only while it shows, and shows its State reports sheet only then.
     const historyShows = (side ? sideTab() : mainTab()) === historyKind && !(isPhone() && root.classList.contains('listing'));

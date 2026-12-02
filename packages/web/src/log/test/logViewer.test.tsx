@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { render } from 'preact';
-import { earlierLines, HubLog, HUB_LOG_POLL_MS, mergeTail, parseRows, splitLines } from '../hubLog.js';
+import { earlierLines, LogViewer, LOG_POLL_MS, mergeTail, parseRows, splitLines } from '../logViewer.js';
 
 let host: HTMLElement;
 const flush = async () => { await act(async () => { await Promise.resolve(); }); };
@@ -13,7 +13,7 @@ const click = async (label: string) => { await act(() => { button(label)!.click(
 const output = () => host.querySelector<HTMLElement>('[role=log]')!;
 const lines = () => [...host.querySelectorAll('.hub-log-line')].map((node) => node.textContent);
 const status = () => host.querySelector('[role=status]')!.textContent!;
-const tick = async (ms = HUB_LOG_POLL_MS) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
+const tick = async (ms = LOG_POLL_MS) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 const numbered = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `2026-11-22T12:00:${String(from + i).padStart(2, '0')}.000Z line ${from + i}\n`).join('');
 /** jsdom lays nothing out: each line is 20 px tall in a 100 px window. */
 const layout = () => {
@@ -85,7 +85,7 @@ describe('the hub log sheet', () => {
       '2026-11-26T10:00:04.000Z voice: an old line with no level',
     ].join('\n') + '\n';
     const read = vi.fn().mockResolvedValue(reply(text));
-    await act(() => render(<HubLog fetch={read} />, host));
+    await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     // Details are off by default: the debug line is hidden.
     expect(lines()).toHaveLength(5);
@@ -121,7 +121,7 @@ describe('the hub log sheet', () => {
     const read = vi.fn().mockResolvedValue(reply('2026-11-22T12:01:00Z ready\r\n2026-11-22T12:02:00Z ERROR <img src=x>\r\n', true));
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-    await act(() => render(<HubLog fetch={read} />, host));
+    await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     expect(read).toHaveBeenCalledWith('/v1/page/hub-log?lines=500', expect.objectContaining({ credentials: 'same-origin', cache: 'no-store' }));
     expect(lines()).toHaveLength(2);
@@ -150,37 +150,37 @@ describe('the hub log sheet', () => {
 
   it('says it is live with the newest line\'s local time and how long ago it checked', async () => {
     const read = vi.fn().mockResolvedValue(reply('2026-11-22T12:00:05.000Z one\nstack line\n'));
-    await act(() => render(<HubLog fetch={read} />, host));
+    await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     const time = new Date('2026-11-22T12:00:05.000Z').toLocaleTimeString();
     expect(status()).toContain(`● Live — last line ${time}, checked 0 s ago`);
     // A stalled read shows the check ageing.
     read.mockImplementation(() => new Promise(() => {}));
-    await tick(HUB_LOG_POLL_MS + 5_000);
+    await tick(LOG_POLL_MS + 5_000);
     expect(status()).toMatch(/checked [67] s ago/);
   });
 
   it('polls without overlapping, stops while hidden, and aborts when closed', async () => {
     const read = vi.fn().mockResolvedValue(reply('first\n'));
-    await act(() => render(<HubLog fetch={read} />, host));
+    await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     await tick();
     expect(read).toHaveBeenCalledTimes(2);
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
     await act(() => { document.dispatchEvent(new Event('visibilitychange')); });
-    await tick(HUB_LOG_POLL_MS * 3);
+    await tick(LOG_POLL_MS * 3);
     expect(read).toHaveBeenCalledTimes(2);
     hidden.mockReturnValue(false);
     await act(() => { document.dispatchEvent(new Event('visibilitychange')); });
     expect(read).toHaveBeenCalledTimes(3);
     await act(() => render(null, host));
-    await tick(HUB_LOG_POLL_MS * 3);
+    await tick(LOG_POLL_MS * 3);
     expect(read).toHaveBeenCalledTimes(3);
   });
 
   it('keeps the lines while reads fail, says it is not updating, and recovers on the next poll', async () => {
     const read = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ text: '', more: false, limited: false, missing: true, file: '', size: 0 }) });
-    await act(() => render(<HubLog fetch={read} />, host));
+    await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     expect(status()).toContain('No log yet. It appears when Switchboard writes its first line.');
     read.mockResolvedValueOnce(reply('kept\n'));
@@ -201,8 +201,8 @@ describe('the hub log sheet', () => {
   it('does not overlap a slow read or apply its answer after the sheet closes', async () => {
     let release: ((answer: Response) => void) | undefined;
     const read = vi.fn(() => new Promise<Response>((done) => { release = done; }));
-    await act(() => render(<HubLog fetch={read} />, host));
-    await tick(HUB_LOG_POLL_MS * 5);
+    await act(() => render(<LogViewer fetch={read} />, host));
+    await tick(LOG_POLL_MS * 5);
     expect(read).toHaveBeenCalledTimes(1);
     await act(() => { document.dispatchEvent(new Event('visibilitychange')); });
     expect(read).toHaveBeenCalledTimes(1);
@@ -211,7 +211,7 @@ describe('the hub log sheet', () => {
     expect(signal.aborted).toBe(true);
     await act(async () => { release!(reply('late private text\n')); });
     expect(host.textContent).toBe('');
-    await tick(HUB_LOG_POLL_MS * 3);
+    await tick(LOG_POLL_MS * 3);
     expect(read).toHaveBeenCalledTimes(1);
   });
 
@@ -219,7 +219,7 @@ describe('the hub log sheet', () => {
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     let release: ((answer: Response) => void) | undefined;
     const read = vi.fn().mockImplementationOnce(() => new Promise<Response>((done) => { release = done; })).mockResolvedValue(reply('fresh\n'));
-    await act(() => render(<HubLog fetch={read} />, host));
+    await act(() => render(<LogViewer fetch={read} />, host));
     const signal = read.mock.calls[0]![1].signal as AbortSignal;
     hidden.mockReturnValue(true);
     await act(() => { document.dispatchEvent(new Event('visibilitychange')); });
@@ -237,7 +237,7 @@ describe('the hub log sheet', () => {
 
   it('loads earlier lines at the top and keeps the line in view where it was', async () => {
     const read = vi.fn().mockResolvedValue(reply(numbered(11, 20), true));
-    await act(() => render(<HubLog fetch={read} />, host));
+    await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     layout();
     await scrollTo(60);
@@ -263,7 +263,7 @@ describe('the hub log sheet', () => {
 
   it('says when earlier lines are gone because the file was replaced', async () => {
     const read = vi.fn().mockResolvedValue(reply(numbered(11, 20), true));
-    await act(() => render(<HubLog fetch={read} />, host));
+    await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     read.mockResolvedValueOnce(reply(numbered(30, 40), true));
     await click('Load earlier lines');
@@ -274,7 +274,7 @@ describe('the hub log sheet', () => {
 
   it('holds new lines back while scrolled up, counts them, and draws them with Jump to latest', async () => {
     const read = vi.fn().mockResolvedValue(reply(numbered(1, 10)));
-    await act(() => render(<HubLog fetch={read} />, host));
+    await act(() => render(<LogViewer fetch={read} />, host));
     layout();
     await flush();
     expect(output().scrollTop).toBe(200);
@@ -295,7 +295,7 @@ describe('the hub log sheet', () => {
 
   it('pauses with Pause, resumes with Resume, and follows again when scrolled to the end', async () => {
     const read = vi.fn().mockResolvedValue(reply(numbered(1, 10)));
-    await act(() => render(<HubLog fetch={read} />, host));
+    await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     layout();
     await click('Pause');
@@ -321,7 +321,7 @@ describe('the hub log sheet', () => {
 
   it('starts again with a note when the file is replaced, cut, or more lines came than one read holds', async () => {
     const read = vi.fn().mockResolvedValue(reply(numbered(1, 5)));
-    await act(() => render(<HubLog fetch={read} />, host));
+    await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     read.mockResolvedValue(reply('2026-11-22T13:00:00.000Z fresh\n', false, { file: 'f2' }));
     await tick();
@@ -335,7 +335,7 @@ describe('the hub log sheet', () => {
 
   it('draws a partial last line completed while paused once the view is back at its end', async () => {
     const read = vi.fn().mockResolvedValue(reply(numbered(1, 10) + 'tw'));
-    await act(() => render(<HubLog fetch={read} />, host));
+    await act(() => render(<LogViewer fetch={read} />, host));
     layout();
     await flush();
     await scrollTo(0);
@@ -349,7 +349,7 @@ describe('the hub log sheet', () => {
 
   it('says when the hub left out lines older builds wrote, and offers no earlier lines', async () => {
     const read = vi.fn().mockResolvedValue(reply('2026-11-26T10:00:00.000Z info  hub: started\n', false, { earlierWithheld: true }));
-    await act(() => render(<HubLog fetch={read} />, host));
+    await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     expect(host.textContent).toContain('Lines from before this build are not shown, since they can hold draft and spoken text.');
     expect(button('Load earlier lines')).toBeUndefined();
@@ -362,7 +362,7 @@ describe('the hub log sheet', () => {
 
   it('reads a partial last line again once it is complete', async () => {
     const read = vi.fn().mockResolvedValue(reply('one\ntw'));
-    await act(() => render(<HubLog fetch={read} />, host));
+    await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     expect(lines()).toEqual(['one', 'tw']);
     read.mockResolvedValue(reply('one\ntwo\nthree\n'));
@@ -372,7 +372,7 @@ describe('the hub log sheet', () => {
 
   it('picks the terminal holder log, starting the view again, and offers no voice log', async () => {
     const read = vi.fn().mockResolvedValue(reply('2026-11-26T01:00:00.000Z info  hub: started\n'));
-    await act(() => render(<HubLog fetch={read} />, host));
+    await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     const picker = host.querySelector<HTMLSelectElement>('select[aria-label=Log]')!;
     expect([...picker.options].map((one) => one.textContent)).toEqual(['Switchboard', 'Terminal holder']);
@@ -392,7 +392,7 @@ describe('the hub log sheet', () => {
   it('retries an interrupted Load earlier lines after returning', async () => {
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     const read = vi.fn().mockResolvedValue(reply('recent\n', true));
-    await act(() => render(<HubLog fetch={read} />, host));
+    await act(() => render(<LogViewer fetch={read} />, host));
     await flush();
     read.mockImplementationOnce(() => new Promise<Response>(() => {}));
     await click('Load earlier lines');

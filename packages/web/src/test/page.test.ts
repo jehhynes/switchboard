@@ -148,7 +148,7 @@ describe('question cards in replies', () => {
       return host.querySelector(selector);
     };
 
-    const opened = { open: null, menu: false, now: 0, history: true };
+    const opened = { openArtifactPath: null, menu: false, now: 0, history: true };
 
     for (const [markup, tab] of [[html(renderTabs('conversation', unread, false, opened)), '[data-tab="history"]'], [html(renderSideSwitch('console', unread, false, opened)), '[data-side="history"]']] as const) {
       const shown = dot(markup, `${tab} .unread-dot`);

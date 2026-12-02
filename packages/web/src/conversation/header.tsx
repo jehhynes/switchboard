@@ -7,7 +7,7 @@ import type { PageState } from '../shell/model.js';
 import { ago, LINK_LABEL_MAX, rowKey } from '../tabs/render.js';
 import type { View } from '../tabs/render.js';
 import { stripContent, UnreadDot } from '../tabs/strip.js';
-import type { ArtifactStrip } from '../tabs/strip.js';
+import type { TabStripOptions } from '../tabs/strip.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import { trusted } from '../markdown/trusted.js';
 import type { PageAction, PageRow } from '@switchboard/protocol';
@@ -315,7 +315,7 @@ export function renderPoolHead(row: PageRow, view: View): VNode {
  * The tab strip atop the column right of the conversation on a wide screen, in `stripTabs`' order (`stripContent`), with the tab of the kind
  * `shown` names (`TabKind.id`) selected; the conversation keeps its own pane beside it. `end`, as the maximize button, closes the strip.
  */
-export function renderSideSwitch(shown: string, state: PageState, browser = false, strip: ArtifactStrip = { open: null, menu: false, now: 0 }, console = true, end: ComponentChildren = null): VNode {
+export function renderSideSwitch(shown: string, state: PageState, browser = false, strip: TabStripOptions = { openArtifactPath: null, menu: false, now: 0 }, console = true, end: ComponentChildren = null): VNode {
   return (
     <nav class="tabs side-switch" role="tablist" aria-label="Side panel">
       {stripContent('wide', shown, state, browser, strip, console)}
@@ -339,7 +339,7 @@ export function renderMaximize(maximized: boolean): VNode {
  * The strip over a pool ticket's Browser pane: its link tabs alone (`strip.links`), as it has no conversation, changes, artifacts or session,
  * fitted with More as any strip (`stripContent`).
  */
-export function renderPoolTabs(state: PageState, strip: ArtifactStrip): VNode {
+export function renderPoolTabs(state: PageState, strip: TabStripOptions): VNode {
   return (
     <nav class="tabs" role="tablist">
       {stripContent('wide', 'browser', { ...state, artifacts: [], state: null }, true, strip, false)}
@@ -348,7 +348,7 @@ export function renderPoolTabs(state: PageState, strip: ArtifactStrip): VNode {
 }
 
 /** The conversation's tab strip on a narrower screen: Chat, then the column's tabs in the same order (`stripContent`), with the tab of the kind `shown` names selected. */
-export function renderTabs(shown: string, state: PageState, browser = false, strip: ArtifactStrip = { open: null, menu: false, now: 0 }, console = true): VNode {
+export function renderTabs(shown: string, state: PageState, browser = false, strip: TabStripOptions = { openArtifactPath: null, menu: false, now: 0 }, console = true): VNode {
   return (
     <nav class="tabs" role="tablist">
       {stripContent('narrow', shown, state, browser, strip, console)}

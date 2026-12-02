@@ -3,7 +3,7 @@ import type { ComponentChildren, VNode } from 'preact';
 import qrcode from 'qrcode-generator';
 import { providerMark } from '@switchboard/conversation/providerIcons';
 import { mount } from '../shell/island.js';
-import { HubLog } from '../log/hubLog.js';
+import { LogViewer } from '../log/logViewer.js';
 import { GrowingText } from '../sheets/grow.js';
 import { AppShortcut } from './appShortcut.js';
 import { trusted } from '../markdown/trusted.js';
@@ -780,7 +780,7 @@ export function renderHeaderSheet(sheet: HeaderSheet | null, header: PageHeader 
   }
 
   if (sheet.kind === 'log') {
-    return <Frame title="Switchboard log" wide="hub-log-sheet" close><HubLog fetch={read} /></Frame>;
+    return <Frame title="Switchboard log" wide="hub-log-sheet" close><LogViewer fetch={read} /></Frame>;
   }
   if (sheet.kind === 'held') return <HeldSheet sheet={sheet} />;
 

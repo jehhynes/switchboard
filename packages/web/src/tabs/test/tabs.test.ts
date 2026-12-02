@@ -120,7 +120,7 @@ describe('stripTabs', () => {
 
 describe('the strips drawn from stripTabs', () => {
   const state: PageState = { ...EMPTY, artifacts: full.artifacts as ArtifactView[] };
-  const strip = { links, link: links[1]!.url, open: null, menu: false, now: 0, files: full.files, changes: newChanges() };
+  const strip = { links, link: links[1]!.url, openArtifactPath: null, menu: false, now: 0, files: full.files, changes: newChanges() };
   const open = { ...strip, history: true };
   const draw = (tree: ReturnType<typeof renderTabs>): HTMLElement[] => {
     const host = document.createElement('div');
@@ -253,7 +253,7 @@ describe('a kind of tab the strip does not know', () => {
   };
   // Listed after the links.
   const kinds = [...STRIP_KINDS.slice(0, 5), acme, ...STRIP_KINDS.slice(5)];
-  const strip = { links, link: links[1]!.url, open: null, menu: true, now: 0, files: full.files, changes: newChanges(), history: true, kinds };
+  const strip = { links, link: links[1]!.url, openArtifactPath: null, menu: true, now: 0, files: full.files, changes: newChanges(), history: true, kinds };
 
   it('Strip_UnknownKind_DrawsItsTabsInItsOrderWithItsOwnMarkup', () => {
     const host = document.createElement('div');
@@ -297,10 +297,10 @@ describe('a kind of tab the strip does not know', () => {
     const parked: StripKind = { tabs: () => [], more: () => [{ unread: true, row: () => h('button', { class: 'menu-row', role: 'menuitem', 'data-parked': 'x' }, 'Parked') as VNode }] };
 
     // The closed artifact is the artifact kind's row; with that kind left out, More neither lists nor counts it.
-    mount(host, renderSideSwitch('history', state, true, { ...strip, closed, kinds: [historyStrip, parked] }, true));
+    mount(host, renderSideSwitch('history', state, true, { ...strip, closedArtifactPaths: closed, kinds: [historyStrip, parked] }, true));
     expect([...host.querySelectorAll<HTMLElement>('.tab-menu .menu-row')].map((row) => row.dataset['parked'] ?? row.dataset['path'])).toEqual(['x']);
     expect(host.querySelector('.tab-more-button')!.getAttribute('aria-label')).toBe('1 more tab, 1 unread');
-    mount(host, renderSideSwitch('history', state, true, { ...strip, closed, kinds: [historyStrip, artifactsStrip, parked] }, true));
+    mount(host, renderSideSwitch('history', state, true, { ...strip, closedArtifactPaths: closed, kinds: [historyStrip, artifactsStrip, parked] }, true));
     expect([...host.querySelectorAll<HTMLElement>('.tab-menu .menu-row')].map((row) => row.dataset['parked'] ?? row.dataset['path'])).toEqual(['chat/a9.md', 'x']);
   });
 });

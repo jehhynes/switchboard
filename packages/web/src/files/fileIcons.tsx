@@ -144,7 +144,7 @@ const cache = new Map<string, string>();
  * Sets how the mapping loads and what draws once it has; the page calls it at start. Nothing loads until an icon is asked for. Answers a function
  * that drops this loader, for a page that closes.
  */
-export function useFileIcons(next: Loader): () => void {
+export function registerFileIconLoader(next: Loader): () => void {
   loader = next;
   return () => {
     if (loader === next) {

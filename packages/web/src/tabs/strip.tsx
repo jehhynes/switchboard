@@ -41,18 +41,19 @@ export function UnreadDot({ label = 'Unread' }: { label?: string }) {
  * What a strip shows beside the fixed tabs: the link tabs and the link shown, the open artifact while one shows, the room its tabs have, whether
  * the More menu is open and the time for its ages, the file tabs, the Changes tab while it applies, and whether History is open.
  */
-export interface ArtifactStrip {
+export interface TabStripOptions {
   links?: FrameLink[];
   link?: string;
-  open: string | null;
+  /** The artifact shown, or null. */
+  openArtifactPath: string | null;
   /** The strip's room (`fitTabs`), unmeasured by default, which shows every tab: as measured, which the strip follows (`fitting`), or fixed. */
   fit?: TabFit | Readable<TabFit>;
   menu: boolean;
   now: number;
   /** The artifacts whose tabs the operator closed (`closedArtifacts`). */
-  closed?: ReadonlySet<string>;
+  closedArtifactPaths?: ReadonlySet<string>;
   /** The artifacts this device has not shown at their version (`unreadArtifacts`), which their tabs and More's rows mark with the unread dot. */
-  unread?: ReadonlySet<string>;
+  unreadArtifactPaths?: ReadonlySet<string>;
   /** The file tabs (localFiles.tsx). */
   files?: LocalFilesView;
   /** The Changes tab's view, or none for a strip without it. */
@@ -309,7 +310,7 @@ export const consoleStrip: StripKind = {
   tabs: (state, layout) => (state.console ? [fixedTab('console', 'Console', 'terminal', state, layout, FIT_REST)] : []),
 };
 
-/** The strip's kinds of tab, which a strip drawn with no kinds of the page's draws (`ArtifactStrip.kinds`). */
+/** The strip's kinds of tab, which a strip drawn with no kinds of the page's draws (`TabStripOptions.kinds`). */
 export const STRIP_KINDS: readonly StripKind[] = [conversationStrip, changesStrip, filesStrip, historyStrip, linksStrip, artifactsStrip, fileStrip, consoleStrip];
 
 /**
@@ -317,7 +318,7 @@ export const STRIP_KINDS: readonly StripKind[] = [conversationStrip, changesStri
  * with the unread dot on its corner while a row is unread, as a tab's, and how many rows it holds in its name and tooltip. Its menu lists each tab
  * the strip does not show, in strip order, then the kinds' own rows; a row does what its tab does.
  */
-function MoreMenu({ hidden, closed, strip }: { hidden: TabView[]; closed: ReadonlyArray<MoreRow>; strip: ArtifactStrip }) {
+function MoreMenu({ hidden, closed, strip }: { hidden: TabView[]; closed: ReadonlyArray<MoreRow>; strip: TabStripOptions }) {
   const count = hidden.length + closed.length;
   const title = `${count} more ${count === 1 ? 'tab' : 'tabs'}`;
   const unreadCount = [...hidden, ...closed].filter((one) => one.unread).length;
@@ -346,13 +347,13 @@ const fixedFit = (fit: TabFit): Readable<TabFit> => ({ get: () => fit, subscribe
  * A strip's tabs, in `stripTabs`' order for its layout: those that fit (`fitTabs`), and More at the end with the rest and the closed artifacts.
  * It follows the strip's measured room (`fitting` in tabs.ts), so a new measure draws it again.
  */
-function StripTabs({ layout, shown, state, browser, strip, console }: { layout: StripLayout; shown: string; state: PageState; browser: boolean; strip: ArtifactStrip; console: boolean }) {
+function StripTabs({ layout, shown, state, browser, strip, console }: { layout: StripLayout; shown: string; state: PageState; browser: boolean; strip: TabStripOptions; console: boolean }) {
   const given = strip.fit ?? UNMEASURED;
   const fit = useSlice('get' in given ? given : fixedFit(given));
-  const closed = strip.closed ?? new Set<string>();
+  const closed = strip.closedArtifactPaths ?? new Set<string>();
   const files: LocalFilesView = strip.files ?? { tabs: [], open: null };
   const kinds = strip.kinds ?? STRIP_KINDS;
-  const stripState: StripState = { shown, stateUnread: state.state?.unread === true, history: strip.history === true, browser, links: strip.links, link: strip.link, artifacts: state.artifacts, open: strip.open, closed, files, changes: strip.changes !== undefined, changesView: strip.changes, unread: strip.unread, now: strip.now, console };
+  const stripState: StripState = { shown, stateUnread: state.state?.unread === true, history: strip.history === true, browser, links: strip.links, link: strip.link, artifacts: state.artifacts, open: strip.openArtifactPath, closed, files, changes: strip.changes !== undefined, changesView: strip.changes, unread: strip.unreadArtifactPaths, now: strip.now, console };
   const tabs = stripTabs(stripState, layout, kinds);
   const shut = kinds.flatMap((kind) => kind.more?.(stripState) ?? []);
   const { shown: fitted, hidden } = fitTabs(tabs, fit, shut.length > 0);
@@ -367,6 +368,6 @@ function StripTabs({ layout, shown, state, browser, strip, console }: { layout: 
 }
 
 /** A strip's tabs and More, drawn into its `nav`. */
-export function stripContent(layout: StripLayout, shown: string, state: PageState, browser: boolean, strip: ArtifactStrip, console: boolean): VNode {
+export function stripContent(layout: StripLayout, shown: string, state: PageState, browser: boolean, strip: TabStripOptions, console: boolean): VNode {
   return <StripTabs layout={layout} shown={shown} state={state} browser={browser} strip={strip} console={console} />;
 }

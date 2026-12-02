@@ -10,7 +10,7 @@ export const COMMIT_DATE_KEY = 'switchboard.commitDate';
 let unkept: boolean | null = null;
 
 /** Whether this device shows committer dates rather than author dates. */
-export function showsCommitted(): boolean {
+export function usesCommitterDate(): boolean {
   if (unkept !== null) {
     return unkept;
   }
@@ -18,21 +18,21 @@ export function showsCommitted(): boolean {
   return device.read(COMMIT_DATE_KEY) === 'committed';
 }
 
-export function keepCommitted(committed: boolean): void {
-  unkept = device.write(COMMIT_DATE_KEY, committed ? 'committed' : 'authored') ? null : committed;
+export function setUseCommitterDate(useCommitterDate: boolean): void {
+  unkept = device.write(COMMIT_DATE_KEY, useCommitterDate ? 'committed' : 'authored') ? null : useCommitterDate;
 }
 
 /** The date a commit shows, in milliseconds. */
-export const commitTime = (info: CommitInfo, committed: boolean): number => (committed ? info.committed : info.authored) * 1000;
+export const commitTime = (info: CommitInfo, useCommitterDate: boolean): number => (useCommitterDate ? info.committed : info.authored) * 1000;
 
 /** A commit's dates for a tooltip: the one shown, named, then the other where they differ. */
-export function commitDates(info: CommitInfo, committed: boolean): string {
+export function commitDates(info: CommitInfo, useCommitterDate: boolean): string {
   const authored = `Authored ${fullTime(info.authored * 1000)}`;
   const written = `Committed ${fullTime(info.committed * 1000)}`;
 
   if (info.authored === info.committed) {
-    return committed ? written : authored;
+    return useCommitterDate ? written : authored;
   }
 
-  return committed ? `${written} · ${authored}` : `${authored} · ${written}`;
+  return useCommitterDate ? `${written} · ${authored}` : `${authored} · ${written}`;
 }

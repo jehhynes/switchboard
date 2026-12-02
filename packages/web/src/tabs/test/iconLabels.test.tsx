@@ -37,8 +37,8 @@ function labelSelector(): string {
 
 describe('the tab strips', () => {
   const strips = [
-    draw(renderTabs('conversation', state, true, { open: null, menu: false, now: 0, changes, history: true }, true)),
-    draw(renderSideSwitch('history', state, true, { open: 'chat/a2.md', fit: room(7), menu: false, now: 0, changes, history: true }, true)),
+    draw(renderTabs('conversation', state, true, { openArtifactPath: null, menu: false, now: 0, changes, history: true }, true)),
+    draw(renderSideSwitch('history', state, true, { openArtifactPath: 'chat/a2.md', fit: room(7), menu: false, now: 0, changes, history: true }, true)),
   ];
 
   it('TabStrips_EveryTab_ShowsAnIcon', () => {
@@ -83,8 +83,8 @@ describe('the tab strips', () => {
     ];
 
     for (const strip of [
-      draw(renderTabs('browser', state, true, { links, link: links[0]!.url, open: null, menu: false, now: 0, changes }, true)),
-      draw(renderSideSwitch('browser', state, true, { links, link: links[0]!.url, open: null, menu: false, now: 0, changes }, true)),
+      draw(renderTabs('browser', state, true, { links, link: links[0]!.url, openArtifactPath: null, menu: false, now: 0, changes }, true)),
+      draw(renderSideSwitch('browser', state, true, { links, link: links[0]!.url, openArtifactPath: null, menu: false, now: 0, changes }, true)),
     ]) {
       const tabs = [...strip.querySelectorAll<HTMLElement>('.link-tab .tab-open')];
 
@@ -180,7 +180,7 @@ describe('the tab strips', () => {
   });
 
   it('LinkTabs_InTheStrip_AreItsOwnChildrenSoTheyAreCounted', () => {
-    const strip = draw(renderTabs('browser', state, true, { open: null, menu: false, now: 0, links: [frameLink('https://github.com/o/r/issues/1', 'Ticket'), frameLink('https://github.com/o/r/pull/2', 'PR #2')], link: 'https://github.com/o/r/pull/2' }));
+    const strip = draw(renderTabs('browser', state, true, { openArtifactPath: null, menu: false, now: 0, links: [frameLink('https://github.com/o/r/issues/1', 'Ticket'), frameLink('https://github.com/o/r/pull/2', 'PR #2')], link: 'https://github.com/o/r/pull/2' }));
 
     expect([...strip.querySelectorAll(':scope .tabs > .link-tab')].map((tab) => tab.textContent)).toEqual(['#1', '#2']);
   });
@@ -190,7 +190,7 @@ describe('the label beside an icon', () => {
   it('IconRows_EveryTextBesideAnIcon_IsTrimmedToItsCapHeight', () => {
     const selector = labelSelector();
     const hosts = [
-      draw(renderTabs('conversation', state, true, { open: null, fit: room(3), menu: true, now: 0, changes }, true)),
+      draw(renderTabs('conversation', state, true, { openArtifactPath: null, fit: room(3), menu: true, now: 0, changes }, true)),
       draw(renderHeader(state, { ...newView(), picker: true })),
       draw(renderHeader(state, { ...newView(), actions: true })),
     ];

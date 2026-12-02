@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { readVersion } from '../readVersion.js';
+import { nextReadVersion } from '../readVersion.js';
 
-describe('readVersion', () => {
+describe('nextReadVersion', () => {
   it('ReadVersion_TwoReadsInOneMillisecond_AreDistinct', () => {
     vi.spyOn(Date, 'now').mockReturnValue(1_000);
 
-    const first = readVersion();
-    const second = readVersion();
+    const first = nextReadVersion();
+    const second = nextReadVersion();
 
     expect(first).not.toBe(second);
     // Never a file view's ETag, which the hub quotes.

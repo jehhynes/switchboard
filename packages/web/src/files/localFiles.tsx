@@ -7,7 +7,7 @@ export { linkTarget, localFileUrl } from './localLinks.js';
 export type { LocalFileData } from './localLinks.js';
 import { linkTarget, localFileUrl, localMarkdown } from './localLinks.js';
 import type { LocalFileData } from './localLinks.js';
-import { readVersion } from './readVersion.js';
+import { nextReadVersion } from './readVersion.js';
 import type { FileViews, ViewKind } from './fileView.js';
 import { filePath } from '../tabs/tabs.js';
 
@@ -258,7 +258,7 @@ export class LocalFilesController {
       } else {
         const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
 
-        entry = response.ok ? { state: 'ok', data: body as unknown as LocalFileData, version: readVersion(), etag: response.headers?.get?.('ETag') ?? null } : { state: 'error', error: String(body['error'] ?? `Switchboard could not load this (status ${response.status}). Try again.`) };
+        entry = response.ok ? { state: 'ok', data: body as unknown as LocalFileData, version: nextReadVersion(), etag: response.headers?.get?.('ETag') ?? null } : { state: 'error', error: String(body['error'] ?? `Switchboard could not load this (status ${response.status}). Try again.`) };
       }
     } catch (failure) {
       entry = again ? null : { state: 'error', error: `Switchboard did not answer: ${String(failure)}` };

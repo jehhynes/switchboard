@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 
-export const HUB_LOG_POLL_MS = 2_000;
+export const LOG_POLL_MS = 2_000;
 /** Lines each poll reads; new lines beyond it in one poll leave a gap the view says. */
-export const HUB_LOG_POLL_LINES = 500;
+export const LOG_POLL_LINES = 500;
 /** Lines each Load earlier lines adds, and the most the view keeps. */
 const STEP = 500;
-export const HUB_LOG_MAX_LINES = 20_000;
+export const LOG_MAX_LINES = 20_000;
 /** Lines compared to find where a read meets the lines held, so repeated text is not taken for the same place. */
 const MATCH = 5;
 const COPIED_MS = 3_000;
@@ -118,7 +118,7 @@ type Model = {
 
 const EMPTY: Model = { drawn: [], latest: [], partial: false, waiting: 0, gap: false, atStart: false, limited: false, missing: false, loaded: false, note: null, file: '', size: 0, withheld: null, earlierWithheld: false };
 
-export function HubLog({ fetch: read }: { fetch: typeof fetch }) {
+export function LogViewer({ fetch: read }: { fetch: typeof fetch }) {
   const [, redraw] = useState(0);
   const model = useRef<Model>(EMPTY);
   const [filter, setFilter] = useState('');
@@ -195,8 +195,8 @@ export function HubLog({ fetch: read }: { fetch: typeof fetch }) {
     const added = merged.added - (now.partial && !merged.gap ? 1 : 0);
     let latest = merged.rows;
     let atStart = merged.gap ? !tail.more : now.atStart;
-    if (latest.length > HUB_LOG_MAX_LINES) {
-      latest = latest.slice(-HUB_LOG_MAX_LINES);
+    if (latest.length > LOG_MAX_LINES) {
+      latest = latest.slice(-LOG_MAX_LINES);
       atStart = false;
     }
     if (followingRef.current) {
@@ -214,7 +214,7 @@ export function HubLog({ fetch: read }: { fetch: typeof fetch }) {
       if (closed || pending !== null || document.hidden) return;
       clearTimeout(timer);
       const earlier = wantEarlier.current;
-      const lines = earlier ? Math.min(HUB_LOG_MAX_LINES, model.current.latest.length + STEP) : HUB_LOG_POLL_LINES;
+      const lines = earlier ? Math.min(LOG_MAX_LINES, model.current.latest.length + STEP) : LOG_POLL_LINES;
       const controller = new AbortController();
       pending = controller;
       setBusy(true);
@@ -233,7 +233,7 @@ export function HubLog({ fetch: read }: { fetch: typeof fetch }) {
         if (!closed && pending === controller) {
           pending = null;
           setBusy(false);
-          if (!document.hidden) timer = setTimeout(() => void load(), wantEarlier.current ? 0 : HUB_LOG_POLL_MS);
+          if (!document.hidden) timer = setTimeout(() => void load(), wantEarlier.current ? 0 : LOG_POLL_MS);
         }
       }
     };
@@ -285,7 +285,7 @@ export function HubLog({ fetch: read }: { fetch: typeof fetch }) {
     }
   };
 
-  const canLoadEarlier = m.loaded && !m.missing && !m.atStart && !m.limited && m.latest.length < HUB_LOG_MAX_LINES;
+  const canLoadEarlier = m.loaded && !m.missing && !m.atStart && !m.limited && m.latest.length < LOG_MAX_LINES;
   const time = lastTime(m.drawn);
   const live = error !== null
     ? <span class="hub-log-failing">Not updating — {error}; retrying</span>
@@ -353,10 +353,10 @@ export function HubLog({ fetch: read }: { fetch: typeof fetch }) {
           if (!paused && model.current.latest !== model.current.drawn) toLatest();
         } else if (!atEnd && !scrolledUp) setScrolledUp(true);
       }}>
-        {canLoadEarlier || (m.latest.length >= HUB_LOG_MAX_LINES && !m.atStart)
+        {canLoadEarlier || (m.latest.length >= LOG_MAX_LINES && !m.atStart)
           ? <div class="hub-log-earlier">
-            {m.latest.length >= HUB_LOG_MAX_LINES
-              ? <span class="sheet-detail">Showing the newest {HUB_LOG_MAX_LINES.toLocaleString()} lines.</span>
+            {m.latest.length >= LOG_MAX_LINES
+              ? <span class="sheet-detail">Showing the newest {LOG_MAX_LINES.toLocaleString()} lines.</span>
               : <button type="button" class="sheet-button secondary" disabled={busy && wantEarlier.current} onClick={() => {
                 wantEarlier.current = true;
                 kick.current();

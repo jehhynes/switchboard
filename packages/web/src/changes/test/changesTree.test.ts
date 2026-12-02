@@ -6,7 +6,7 @@ import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import type { StackData, StackLink } from '@switchboard/protocol';
 import { fullTime } from '@switchboard/conversation/messageMeta';
-import { keepCommitted, showsCommitted } from '../commitDate.js';
+import { setUseCommitterDate, usesCommitterDate } from '../commitDate.js';
 import { drawAtOnce } from '../../test/frame.js';
 import { hubAnswer } from '../../test/pageFixtures.js';
 
@@ -784,13 +784,13 @@ describe('the Changes tree', () => {
     });
 
     try {
-      keepCommitted(true);
-      expect(showsCommitted()).toBe(true);
-      keepCommitted(false);
-      expect(showsCommitted()).toBe(false);
+      setUseCommitterDate(true);
+      expect(usesCommitterDate()).toBe(true);
+      setUseCommitterDate(false);
+      expect(usesCommitterDate()).toBe(false);
     } finally {
       write.mockRestore();
-      keepCommitted(false);
+      setUseCommitterDate(false);
     }
   });
 

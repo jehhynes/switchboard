@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FileIcon, fileIconClass, iconOf, iconStyles, languageOf, resetFileIcons, useFileIcons } from '../fileIcons.js';
+import { FileIcon, fileIconClass, iconOf, iconStyles, languageOf, resetFileIcons, registerFileIconLoader } from '../fileIcons.js';
 import type { FileIconMap } from '../fileIcons.js';
 import { startPage } from '../../main.js';
 import { html } from '../../test/html.js';
@@ -67,7 +67,7 @@ describe('fileIconClass', () => {
     const loaded = vi.fn();
 
     expect(fileIconClass('a.ts')).toBeNull();
-    useFileIcons({ fetch: fetch as unknown as typeof globalThis.fetch, loaded });
+    registerFileIconLoader({ fetch: fetch as unknown as typeof globalThis.fetch, loaded });
     expect(html(FileIcon({ path: 'a.ts' }))).toBe('<span class="codicon codicon-file" aria-hidden="true"></span>');
     expect(fileIconClass('b.md')).toBeNull();
     await flush();
@@ -86,7 +86,7 @@ describe('fileIconClass', () => {
       const fetch = vi.fn(fail);
       const loaded = vi.fn();
 
-      useFileIcons({ fetch: fetch as unknown as typeof globalThis.fetch, loaded });
+      registerFileIconLoader({ fetch: fetch as unknown as typeof globalThis.fetch, loaded });
       fileIconClass('a.ts');
       await flush();
       expect(fileIconClass('a.ts')).toBeNull();
@@ -98,7 +98,7 @@ describe('fileIconClass', () => {
 
   it('leaves the icons to the next page when the page that asked closes before the mapping comes', async () => {
     const loaded = vi.fn();
-    const drop = useFileIcons({ fetch: vi.fn(async () => answer(200, MAP)) as unknown as typeof globalThis.fetch, loaded });
+    const drop = registerFileIconLoader({ fetch: vi.fn(async () => answer(200, MAP)) as unknown as typeof globalThis.fetch, loaded });
 
     fileIconClass('a.ts');
     drop();
@@ -109,7 +109,7 @@ describe('fileIconClass', () => {
 
     const next = vi.fn();
 
-    useFileIcons({ fetch: vi.fn(async () => answer(200, MAP)) as unknown as typeof globalThis.fetch, loaded: next });
+    registerFileIconLoader({ fetch: vi.fn(async () => answer(200, MAP)) as unknown as typeof globalThis.fetch, loaded: next });
     fileIconClass('a.ts');
     await flush();
     expect(next).toHaveBeenCalledTimes(1);
@@ -123,7 +123,7 @@ describe('fileIconClass', () => {
 
       const loaded = vi.fn();
 
-      useFileIcons({ fetch: vi.fn(async () => answer(200, MAP)) as unknown as typeof globalThis.fetch, loaded });
+      registerFileIconLoader({ fetch: vi.fn(async () => answer(200, MAP)) as unknown as typeof globalThis.fetch, loaded });
       fileIconClass('a.ts');
       await flush();
       expect(fileIconClass('a.ts')).toBeNull();
@@ -135,7 +135,7 @@ describe('fileIconClass', () => {
 
     resetFileIcons();
     Object.defineProperty(document, 'fonts', { value: { load }, configurable: true });
-    useFileIcons({ fetch: vi.fn(async () => answer(200, MAP)) as unknown as typeof globalThis.fetch, loaded: () => {} });
+    registerFileIconLoader({ fetch: vi.fn(async () => answer(200, MAP)) as unknown as typeof globalThis.fetch, loaded: () => {} });
     fileIconClass('a.ts');
     await flush();
     expect(load).toHaveBeenCalledWith('16px seti', MAP.icons[MAP.file]![0]);
