@@ -26,6 +26,20 @@ export class Activity {
   /** The end of each running operation, which `settled` waits for. */
   readonly #ends = new Set<Promise<unknown>>();
   #pauses = 0;
+  /** What `whenResumed` holds until the last pause ends, in the order it was asked for. */
+  #held: Array<() => void> = [];
+
+  /**
+   * Calls `start` now, or, while paused, once the last pause ends, as for work an event already recorded in the store; a pause that never ends,
+   * as the hub's stop, never calls it.
+   */
+  whenResumed(start: () => void): void {
+    if (this.#pauses > 0) {
+      this.#held.push(start);
+    } else {
+      start();
+    }
+  }
 
   /** Runs `work` as an operation named by `reason`; rejects with `Paused`, without running it, while paused. */
   run<T>(reason: string, work: () => Promise<T>): Promise<T> {
@@ -73,6 +87,11 @@ export class Activity {
         if (!resumed) {
           resumed = true;
           this.#pauses--;
+
+          // A held start that pauses the hub again leaves the rest held for the next resume.
+          while (this.#pauses === 0 && this.#held.length > 0) {
+            this.#held.shift()!();
+          }
         }
       },
     };

@@ -701,19 +701,24 @@ describe('Codex sessions with a release pending (architecture.md § Codex runner
 });
 
 describe('Codex turn ends during a failed restart onto a new build (PRD R116)', () => {
-  it('settles a turn end the paused hub dropped at the next roster read once the handover fails, so the work item leaves running', async () => {
+  /**
+   * A started Codex app-server session s1 in its first turn, whose conversation the hub has not read yet; `during` ends the turn while the hub is
+   * paused for a restart whose handover then fails, and `turns` is the thread's history as Codex then answers it.
+   */
+  async function turnEndDuringFailedHandover(turns: Json[], during: (deliver: (message: Json) => void) => void) {
     let status = 'active';
     let store: Store | null = null;
     let runtime: Runtime | null = null;
     let deliver = (_message: Json): void => undefined;
     const unexpected: string[] = [];
-    // The requests a start and a roster read make, answered as Codex answers them; any other request is refused and recorded.
+    // The requests a start, a roster read and a conversation read make, answered as Codex answers them; any other request is refused and recorded.
     const answers: Record<string, () => Json> = {
       initialize: () => ({}),
       'thread/start': () => ({ thread: { id: 's1-thread' } }),
       'thread/name/set': () => ({}),
       'turn/start': () => ({ turn: { id: 't1', status: 'inProgress' } }),
       'thread/read': () => ({ thread: { id: 's1-thread', status: { type: status } } }),
+      'thread/turns/list': () => ({ data: turns }),
     };
     const server = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => {
       deliver = receive;
@@ -764,6 +769,7 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
       // The turn ends while the hub is paused for the handover, which then fails before this hub let go of anything.
       handOver: async () => {
         status = 'idle';
+        during(deliver);
         deliver({ method: 'turn/completed', params: { threadId: 's1-thread', turn: { id: 't1', status: 'completed' } } });
         return { error: 'the handover file could not be written' };
       },
@@ -775,13 +781,39 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     // The paused hub dropped the turn end.
     expect(h.store.sessions.session('s1')?.state).toBe('running');
 
+    return { ...h, item, unexpected, close: async () => { h.runtime.stop(); await service.stop(); h.store.close(); server.close(); } };
+  }
+
+  const prompt = { type: 'userMessage', id: 'u1', content: [{ type: 'text', text: 'Do it' }] };
+
+  it('settles a turn end the paused hub dropped at the next roster read once the handover fails, so the work item leaves running', async () => {
+    const h = await turnEndDuringFailedHandover([{ id: 't1', status: 'completed', items: [prompt, { type: 'agentMessage', id: 'r1', text: 'Done.' }] }], () => {});
+
     // The roster read the hub runs every ROSTER_MS reads the thread's state again.
     await h.runtime.readRoster();
     await h.activity.settled();
     expect(h.store.sessions.session('s1')?.state).toBe('idle');
-    expect(h.store.work.workItem(item)?.status).not.toBe('running');
-    expect(unexpected).toEqual([]);
-    h.runtime.stop(); await service.stop(); h.store.close(); server.close();
+    expect(h.store.work.workItem(h.item)?.status).not.toBe('running');
+    expect(h.unexpected).toEqual([]);
+    await h.close();
+  });
+
+  it('shows the question card of a turn end the roster read settles after a failed handover, reading the held-back last reply first (PRD R103)', async () => {
+    const question = { type: 'agentMessage', id: 'r1', text: 'Before I go on:\n\n1. Which port?\n   - A) 8765\n   - B) 8799' };
+    // The last reply arrives live while the hub has not read the thread's history yet, so it is held back until that read.
+    const h = await turnEndDuringFailedHandover([{ id: 't1', status: 'completed', items: [prompt, question] }], (deliver) => deliver({ method: 'item/completed', params: { threadId: 's1-thread', turnId: 't1', item: question } }));
+
+    await h.runtime.readRoster();
+    await h.activity.settled();
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
+    expect(h.store.conversations.latestReplies('s1', 10).map((reply) => reply.opening)).toEqual([question.text]);
+
+    // A later roster read finds the turn already settled and changes nothing.
+    await h.runtime.readRoster();
+    await h.activity.settled();
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', stateDetail: QUESTION_CARD });
+    expect(h.unexpected).toEqual([]);
+    await h.close();
   });
 });
 

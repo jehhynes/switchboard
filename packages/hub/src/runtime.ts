@@ -8,7 +8,7 @@ import { basename, dirname, join } from 'node:path';
 import { CLAUDE, claudeProvider, ExternalSessionRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, HOOKS_REQUIRED, markerPass, pruneMarkers, readRoster, readTranscriptLaunch, readTranscriptLimit } from '@switchboard/claude';
 import { CODEX, codexProvider, RetiredExecRunner, AppServer, AppServerRunner } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
-import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, Provider, Session, SessionRunner, Source, StartResult, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
+import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, Provider, Session, SessionRunner, SessionState, Source, StartResult, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
 import { CONTINUE_TEXT, givesUp, keptFields, waitsOnLimit } from '@switchboard/core';
 import type { ProviderDeclarations, ProviderKind, Registry, ReportReaders, ReportTool } from '@switchboard/core';
 import { activeSession, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, recordRefusal, registry, resumesHeld, sessionName, sessionContract, switchboardHome, triageModel } from '@switchboard/core';
@@ -213,6 +213,8 @@ export class Runtime {
   private readonly holder: HolderLink;
   /** Code Mode sessions whose end runs now, so a retry does not end one twice and an attach waits for it (PRD R95). */
   private readonly ending = new Map<string, Promise<void>>();
+  /** The state each session's latest marker or roster entry showed, so a held turn end yields to a later state, such as its next turn (`deferTurnEnds`). */
+  private readonly observed = new Map<string, SessionState>();
   /** Attach reservations: until when each defers its session's end, for the client to connect (PRD R95). */
   private readonly reservations = new Map<string, number>();
   /** Input reservations: how many messages each session's conversation is typing, which defer its end as a terminal does (architecture.md § Typing a message). */
@@ -515,40 +517,63 @@ export class Runtime {
    * command records of it, such as its operation, commits with it; it does not run for a refused event or a deferred turn end.
    */
   send(event: FlowEvent, done?: () => void): FlowResult {
-    return this.deferTurnEnd(event) ? { actions: [], refused: null } : this.apply(event, done);
+    for (const { sessionId, state } of event.type === 'marker' ? [event] : event.type === 'roster' ? event.sessions : []) {
+      this.observed.set(sessionId, state);
+    }
+
+    const now = this.deferTurnEnds(event);
+
+    return now === null ? { actions: [], refused: null } : this.apply(now, done);
   }
 
   /**
-   * Holds an `idle` marker of a session whose conversation can only be read asynchronously, as a Codex thread's live reply waits for its history,
-   * until it is read, so the flow sees a question card (PRD R103). A later state of the session, such as its next turn, drops the deferred marker.
+   * Holds the turn end of a session whose conversation can only be read asynchronously, as a Codex thread's live reply waits for its history,
+   * until it is read, so the flow sees a question card (PRD R103): an `idle` marker, or a roster read's `idle` entry, as after a turn end the
+   * paused hub dropped. Each session's turn end applies once its own read ends. Returns the part of the event to apply now, or null. A later
+   * state of the session, or a later marker or roster entry with another state, such as its next turn's, drops the held turn end.
    */
-  private deferTurnEnd(event: FlowEvent): boolean {
-    const [id] = event.type === 'marker' ? turnEnds(this.deps.store, event) : [];
-    const read = id === undefined ? null : this.conversation.catchUp(id);
+  private deferTurnEnds(event: FlowEvent): FlowEvent | null {
+    const reads = new Map<string, Promise<void>>();
 
-    if (read === null) {
-      return false;
+    for (const id of turnEnds(this.deps.store, event)) {
+      const read = this.conversation.catchUp(id);
+
+      if (read !== null) reads.set(id, read);
     }
 
-    const { state, stateAt } = this.deps.store.sessions.session(id!)!;
+    if (reads.size === 0) {
+      return event;
+    }
 
-    this.track('conversations are being read', () =>
-      read
-        .catch((error: unknown) => {
-          if (!this.stopped) this.deps.log(`conversation read before a turn end failed: ${String(error)}`, 'warn');
-        })
-        .then(() => {
-          if (this.stopped) return;
+    for (const [id, read] of reads) {
+      const { state, stateAt } = this.deps.store.sessions.session(id)!;
+      const held: FlowEvent = event.type === 'roster' ? { type: 'roster', sessions: event.sessions.filter((entry) => entry.sessionId === id), checked: [id] } : event;
 
-          const now = this.deps.store.sessions.session(id!);
+      this.track('conversations are being read', () =>
+        read
+          .catch((error: unknown) => {
+            if (!this.stopped) this.deps.log(`conversation read before a turn end failed: ${String(error)}`, 'warn');
+          })
+          .then(() => {
+            if (this.stopped) return;
 
-          if (now !== null && now.state === state && now.stateAt === stateAt) {
-            this.apply(event);
-          }
-        }),
-    );
+            const now = this.deps.store.sessions.session(id);
 
-    return true;
+            if (now !== null && now.state === state && now.stateAt === stateAt && this.observed.get(id) === 'idle') {
+              this.apply(held);
+            }
+          }),
+      );
+    }
+
+    // A roster read's other sessions apply now; the held sessions are left out of what it checked, so leaving them out does not end them.
+    if (event.type !== 'roster') {
+      return null;
+    }
+
+    const checked = event.checked ?? this.deps.store.sessions.activeSessions().map((session) => session.id);
+
+    return { ...event, sessions: event.sessions.filter((entry) => !reads.has(entry.sessionId)), checked: checked.filter((id) => !reads.has(id)) };
   }
 
   private apply(event: FlowEvent, done?: () => void): FlowResult {
@@ -573,8 +598,9 @@ export class Runtime {
       return handled;
     });
 
+    // The event is in the store, so an action a pause for a restart holds back runs once the hub resumes, as after a failed handover.
     for (const action of result.actions) {
-      this.track(ACTION_REASONS[action.type], () => this.run(action));
+      this.deps.activity.whenResumed(() => this.track(ACTION_REASONS[action.type], () => this.run(action)));
     }
 
     this.changed();

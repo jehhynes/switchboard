@@ -136,6 +136,34 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     runtime.stop();
   });
 
+  it("settles each held session of a roster read once its own read is in, and drops one whose next turn started meanwhile (PRD R103)", async () => {
+    const { runtime, activity, store } = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() });
+
+    runtime.send({ type: 'adhoc', prompt: 'first', repoRoot: 'D:/git/widgets', start: true });
+    runtime.send({ type: 'adhoc', prompt: 'second', repoRoot: 'D:/git/widgets', start: true });
+    await activity.settled();
+    const [first, second] = store.sessions.activeSessions().map((session) => session.id) as [string, string];
+    const release = new Map<string, () => void>();
+    runtime.setConversationReader({ read: () => {}, catchUp: (id) => new Promise<void>((resolve) => void release.set(id, resolve)) });
+    const turn = () => new Promise((resolve) => setImmediate(resolve));
+
+    runtime.send({ type: 'roster', sessions: [first, second].map((sessionId) => ({ sessionId, state: 'idle' as const, detail: null })), checked: [first, second] });
+    expect([...release.keys()]).toEqual([first, second]);
+    expect([first, second].map((id) => store.sessions.session(id)?.state)).toEqual(['running', 'running']);
+
+    // The second session's read is in while the first one's still waits.
+    release.get(second)!();
+    await turn();
+    expect([first, second].map((id) => store.sessions.session(id)?.state)).toEqual(['running', 'idle']);
+
+    // The first session's next turn starts before its read is in, which leaves its stored state as it was.
+    runtime.send({ type: 'marker', sessionId: first, state: 'running', detail: null });
+    release.get(first)!();
+    await activity.settled();
+    expect([first, second].map((id) => store.sessions.session(id)?.state)).toEqual(['running', 'idle']);
+    runtime.stop();
+  });
+
   it.each([false, true])('drops a deferred turn end after shutdown, including a rejected read (%s)', async (reject) => {
     const { runtime, activity, store, logs } = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() });
     runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });

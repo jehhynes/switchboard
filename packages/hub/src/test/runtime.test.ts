@@ -24,6 +24,7 @@ import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, fakeRunner, FakeCodex, writeMarker } from './runtimeFixtures.js';
 import { appServerRunner, busyWith, until } from './helpers.js';
+import { HubRestart } from '../lifecycle/restart.js';
 
 describe('handled assignment reports', () => {
   const url = 'https://github.com/acme/widgets/issues/7';
@@ -989,5 +990,47 @@ describe('Runtime', () => {
     const { args } = holder.spawns.at(-1)!;
     expect(args.at(-1)).toBe('Fix the flaky CartTests');
     expect(args[args.indexOf('--append-system-prompt') + 1]).toMatch(/^Report to Switchboard/);
+  });
+});
+
+describe('follow-up actions of a turn end during a failed restart onto a new build (PRD R116)', () => {
+  it('starts the queued work item a turn end freed a slot for while the hub was paused, once the handover fails, and only once', async () => {
+    const held = fakeRunner();
+    const { runtime, activity, store } = setup(config({ concurrency: 1 }), () => T0, { codeMode: held });
+
+    runtime.send({ type: 'adhoc', prompt: 'first', repoRoot: 'D:/git/widgets', start: true });
+    runtime.send({ type: 'adhoc', prompt: 'second', repoRoot: 'D:/git/widgets', start: true });
+    await activity.settled();
+    expect(held.starts).toEqual(['s1']);
+    expect(store.work.workItemsWithStatus('queued')).toHaveLength(1);
+
+    const logs: string[] = [];
+    const restart = new HubRestart({
+      build: 'b1',
+      installed: () => 'b2',
+      pause: () => activity.pause(),
+      successor: async () => ({ pid: 42, cancel: () => undefined, exited: Promise.resolve() }),
+      // The first session's turn ends while the hub is paused for the handover, which then fails before this hub let go of anything.
+      handOver: async () => {
+        runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
+        // The flow gave the queued work item the freed slot; its session starts only once the hub runs again.
+        expect(store.sessions.session('s2')?.state).toBe('starting');
+        expect(held.starts).toEqual(['s1']);
+        return { error: 'the handover file could not be written' };
+      },
+      log: (line) => logs.push(line),
+    });
+
+    await restart.check();
+    await activity.settled();
+    expect(logs).toContain('hub: restart failed: the handover file could not be written; this hub keeps running');
+    expect(store.sessions.session('s1')?.state).toBe('idle');
+    expect(held.starts).toEqual(['s1', 's2']);
+    expect(store.sessions.session('s2')?.state).not.toBe('starting');
+
+    await runtime.readRoster();
+    await activity.settled();
+    expect(held.starts).toEqual(['s1', 's2']);
+    runtime.stop();
   });
 });

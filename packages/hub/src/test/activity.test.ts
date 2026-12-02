@@ -63,4 +63,34 @@ describe('Activity', () => {
 
     expect(ran).toEqual(['read']);
   });
+
+  it('starts held work in order once the last pause ends, once each, and holds the rest again when a start pauses the hub', () => {
+    const activity = new Activity();
+    const started: string[] = [];
+    let again: { resume(): void } | null = null;
+
+    activity.whenResumed(() => started.push('now'));
+    expect(started).toEqual(['now']);
+
+    const first = activity.pause();
+    const second = activity.pause();
+    activity.whenResumed(() => started.push('a'));
+    activity.whenResumed(() => {
+      started.push('b');
+      again = activity.pause();
+    });
+    activity.whenResumed(() => started.push('c'));
+
+    first.resume();
+    expect(started).toEqual(['now']);
+    second.resume();
+    expect(started).toEqual(['now', 'a', 'b']);
+    second.resume();
+    expect(started).toEqual(['now', 'a', 'b']);
+
+    again!.resume();
+    expect(started).toEqual(['now', 'a', 'b', 'c']);
+    activity.pause().resume();
+    expect(started).toEqual(['now', 'a', 'b', 'c']);
+  });
 });
