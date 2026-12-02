@@ -36,7 +36,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PAGE_ASSETS } from '../dist/index.js';
-import { launchBrowser, removeTemp, stopBrowser } from './browser-process.mjs';
+import { launchBrowser, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
 import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
 
 const DIFF_DIR = fileURLToPath(new URL('../dist/diff/', import.meta.url));
@@ -357,8 +357,8 @@ window.fetch = async (url, init) => {
   if (inPlace && String(url).endsWith('/select')) setTimeout(() => window.__source.emit('hello', { key: 'pk', groups, header, scope: { kind: 'page', key: 'k', folder: 'D:/w', title: 'Fix it', scopeGen: 4, conversations: [{ workItemId: 1, title: 'Fix it', primary: true, sessionId: 's', state: 'idle', conversation: 'full', unread: 0 }], workItemId: 1, cwd: 'D:/w', sessionId: 's' }, sessions: [session], items: [], more: false, state: null, artifacts: [], unread: 0 }), 30);
   return answer(url, init);
 };
-// The hub's answers to select, seen, page-focus and page-tabs, in the form their declarations read, and {} for other commands.
-const selectionAnswer = (url, init) => { const sent = init && typeof init.body === 'string' ? JSON.parse(init.body) : {}; const name = url.split('?')[0].split('/').pop(); return name === 'select' ? { scopeGen: 4 } : name === 'seen' ? { unread: 0 } : name === 'page-focus' ? { focused: sent.focused } : name === 'page-tabs' ? { tabs: { tab: typeof sent.tab === 'string' ? sent.tab : null, closed: sent.close === undefined ? [] : [sent.close] } } : {}; };
+// The hub's answers to select, seen, page-focus, page-tabs and a session's prompt read, in the form their declarations read, and {} for other commands.
+const selectionAnswer = (url, init) => { const sent = init && typeof init.body === 'string' ? JSON.parse(init.body) : {}; const name = url.split('?')[0].split('/').pop(); return name === 'select' ? { scopeGen: 4 } : name === 'seen' ? { unread: 0 } : name === 'page-focus' ? { focused: sent.focused } : name === 'page-tabs' ? { tabs: { tab: typeof sent.tab === 'string' ? sent.tab : null, closed: sent.close === undefined ? [] : [sent.close] } } : name === 'prompt' ? { prompt: null } : {}; };
 const answer = async (url, init) => ({ status: 200, ok: true, headers: new Headers(), json: async () => (changeRoute(String(url)) ?? (String(url).endsWith('/held-list') ? { held: heldRows } : String(url).endsWith('/page-devices') ? { devices: pairDevices } : String(url).endsWith('/page-pair') ? pairing : String(url).endsWith('/page-history') ? { view: historyView, categories: [{ key: 'state', label: 'States', icon: 'pulse' }, { key: 'you', label: 'You', icon: 'account' }, { key: 'session', label: 'Sessions', icon: 'terminal' }, { key: 'report', label: 'Reports', icon: 'comment' }, { key: 'triage', label: 'Triage', icon: 'filter' }, { key: 'ticket', label: 'Ticket', icon: 'issues' }] } : String(url).endsWith('/page-settings-read') ? settingsRead : String(url).endsWith('/providers') ? providersAnswer : String(url).endsWith('/page-folders') ? folderPlaces : String(url).endsWith('/page-settings-check') ? { errors: [] } : String(url).endsWith('/context-details') ? { details: contextDetails } : ['page-source', 'page-poll', 'page-notice-dismiss', 'row-action', 'pool-action', 'row-move', 'row-command'].some((name) => String(url).endsWith('/' + name)) ? { done: true } : String(url).endsWith('/row-open') ? { opened: true } : String(url).endsWith('/page-search') ? { rows: [], more: false } : String(url).endsWith('/history') ? { items: [], more: false } : selectionAnswer(String(url), init))), text: async () => (String(url).includes('/v1/conversation/artifact/') ? (fileKind === 'code' ? codeText : planText) : '') });
 const matchMedia = window.matchMedia.bind(window);
 window.matchMedia = (query) => (query.includes('display-mode: standalone') ? { matches: true, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : matchMedia(query));
@@ -1655,10 +1655,28 @@ try {
   let id = 0;
 
   await new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error('DevTools refused the connection')); });
-  socket.onmessage = (message) => { const data = JSON.parse(message.data); replies.get(data.id)?.(data); };
+  /**
+   * The first answer or event of the fake hub that the page could not read by its declaration, which fails the check; it also fails each DevTools command
+   * waiting then or sent later, as a page that could not read its answer may never draw what a wait looks for.
+   */
+  let undeclared = null;
+
+  socket.onmessage = (message) => {
+    const data = JSON.parse(message.data);
+    const warning = undeclaredAnswer(data);
+
+    if (warning !== null) {
+      undeclared ??= warning;
+      for (const reply of [...replies.values()]) reply({ error: { message: warning } });
+      replies.clear();
+    }
+
+    replies.get(data.id)?.(data);
+  };
 
   /** Sends one DevTools command and answers its result, throwing its error. */
   const send = async (method, params = {}) => {
+    if (undeclared !== null) throw new Error(method + ': ' + undeclared);
     const reply = await new Promise((done) => { replies.set(++id, done); socket.send(JSON.stringify({ id, method, params })); });
 
     if (reply.error) throw new Error(method + ': ' + reply.error.message);
@@ -1667,6 +1685,7 @@ try {
   const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
 
   await pinPage(send);
+  await send('Runtime.enable');
   const results = [];
   /** The conversation's column at each scheme and size, which the opening view's placeholder is checked against. */
   const columns = new Map();
@@ -2151,6 +2170,7 @@ try {
   }
 
   socket.close();
+  if (undeclared !== null) throw new Error(undeclared);
   if (report) console.log(JSON.stringify(results, null, 1));
 } finally {
   await stopBrowser(launch.browser, launch.exited);

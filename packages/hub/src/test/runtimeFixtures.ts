@@ -71,9 +71,9 @@ export function config(patch: Partial<Settings['sessions']> = {}): Config {
 export const ok = (stdout: string): ExecResult => ({ code: 0, stdout, stderr: '', missing: false, timedOut: false });
 export const fail = (stderr: string): ExecResult => ({ code: 1, stdout: '', stderr, missing: false, timedOut: false });
 
-/** A fake Claude CLI and git. `roster` is what `claude agents --json` lists. */
+/** A fake Claude CLI and git. `roster` is what `claude agents --json` lists, each entry in the form Claude's roster declares (`RosterEntry`). */
 export class FakeCli {
-  roster: object[] = [];
+  roster: RosterEntry[] = [];
   gitGate: Promise<void> | null = null;
   gitEntered: (() => void) | null = null;
   /** When set, the next roster read lists the roster as it is now, then waits for this before returning. */
@@ -141,7 +141,7 @@ export class FakeCli {
     }
 
     if (args[0] === 'stop') {
-      this.roster = this.roster.filter((entry) => (entry as { id: string }).id !== args[1]);
+      this.roster = this.roster.filter((entry) => entry.id !== args[1]);
       return this.stopResult;
     }
 
@@ -276,7 +276,7 @@ export function heldRunner(cli: FakeCli, hooks: () => boolean): SessionRunner {
     },
     reconcile: async (sessions) =>
       sessions.map((session) => {
-        const entry = (cli.roster as RosterEntry[]).find((one) => one.sessionId === session.nativeSessionId && one.pid !== undefined);
+        const entry = cli.roster.find((one) => one.sessionId === session.nativeSessionId && one.pid !== undefined);
 
         return entry === undefined ? { sessionId: session.id, failed: 'Switchboard stopped while the session was starting.' } : { sessionId: session.id, started: { shortId: entry.id!, nativeSessionId: entry.sessionId } };
       }),

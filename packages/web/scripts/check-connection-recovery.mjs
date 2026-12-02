@@ -10,7 +10,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { launchBrowser, removeTemp, stopBrowser } from './browser-process.mjs';
+import { launchBrowser, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
 import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
 
 const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
@@ -147,6 +147,16 @@ const server = createServer(async (req, res) => {
     return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ scopeGen, base: 'b0', head: 'b0', from: 'base', to: 'worktree', commits: [], commitsMore: false, rows: [], stages: { committed: 0, staged: 0, working: 0, untracked: 0 }, shown: 0, total: 0 }));
   }
 
+  // The worktree's files and its branch's stack, read beside its changes, as the hub answers for a clone on a detached HEAD (changeRoutes.ts TREE,
+  // STACK).
+  if (url.pathname === '/v1/conversation/tree') {
+    return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ scopeGen, paths: [], ignored: [], more: false }));
+  }
+
+  if (url.pathname === '/v1/conversation/stack') {
+    return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ scopeGen, repo: 'w', root: 'D:/w', branch: null, head: 'b0', commitIds: [], infos: [], more: false, incomplete: false, github: { state: 'none', observedAt: null }, links: [], main: { ref: null, behind: null, fetchedAt: null } }));
+  }
+
   res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}');
 });
 // The hub's tick, unless a half-open stream is wanted.
@@ -197,7 +207,15 @@ try {
   let id = 0;
 
   await new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error('DevTools refused the connection')); });
-  socket.onmessage = (message) => { const data = JSON.parse(message.data); replies.get(data.id)?.(data); };
+  /** The first answer or event of the fake hub that the page could not read by its declaration, which fails the scenario it came in. */
+  let undeclared = null;
+
+  socket.onmessage = (message) => {
+    const data = JSON.parse(message.data);
+
+    undeclared ??= undeclaredAnswer(data);
+    replies.get(data.id)?.(data);
+  };
 
   // A page that never loads, as an older build's against a hanging hub, never answers an evaluate: each command gives up after 20 s.
   const send = async (method, params = {}) => {
@@ -214,6 +232,7 @@ try {
   const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
 
   await pinPage(send);
+  await send('Runtime.enable');
   /** Waits up to `ms` for `expression` to be true in the page; answers whether it was. */
   const until = async (expression, ms) => {
     const end = Date.now() + ms;
@@ -695,6 +714,9 @@ try {
     } catch (error) {
       found = [String(error)];
     }
+
+    if (undeclared !== null) found.push(undeclared);
+    undeclared = null;
 
     console.log((found.length === 0 ? 'ok   ' : 'FAIL ') + name);
     found.forEach((one) => console.log('     ' + one));

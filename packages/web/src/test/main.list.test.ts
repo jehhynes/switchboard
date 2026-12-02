@@ -229,10 +229,13 @@ describe('the page in use', () => {
 
     // An answer without the text copies nothing and says it did not work.
     answers['/row-paste'] = { status: 200, body: { draft: 'Dear Ana' } };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     click('button.actions');
     click('.actions-menu [data-action="row-paste"]');
     await flush();
     await flush();
+    expect(warn.mock.calls).toEqual([['Switchboard: /v1/conversation/row-paste answered in another form: text: Expected text.']]);
+    warn.mockRestore();
     expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('That did not work. Try again.');
     expect(clipboard).toHaveBeenCalledTimes(1);
 

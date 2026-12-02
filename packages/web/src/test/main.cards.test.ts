@@ -192,10 +192,13 @@ describe('the page in use', () => {
       hello(source, { groups: [listGroup('progress', [listRow(1, { questions: 1 })])], questions, items: [reply('r2', 3, { opening: 'Checking.', kind: 'aside' })], more: true });
       root.querySelector('.toast.warning')?.remove();
       answers['/history'] = { status: 200, body: { items: [reply('r1', 2, { opening: asked })], more: 'no' } };
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       click('[data-work-item="1"] .questions');
       await flush();
       await flush();
       await flush();
+      expect(warn.mock.calls).toEqual([['Switchboard: /v1/conversation/history answered in another form: more: Expected true or false.']]);
+      warn.mockRestore();
       expect(posts.filter((post) => post.url.includes('/history'))).toHaveLength(3);
       expect(root.querySelector('.toast.warning .toast-text')?.textContent).toBe('Switchboard could not find the reply that asked these questions.');
       expect(scrolled).toEqual(['reply:r1']);

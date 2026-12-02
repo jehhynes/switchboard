@@ -1,5 +1,6 @@
 import type { Disposable, Pty } from '../host.js';
 
+/** A pseudo-terminal a test writes output to and exits, over time, as a program would; a fake, since the host listens to it across calls. */
 export class FakePty implements Pty {
   readonly writes: string[] = [];
   readonly sizes: Array<[number, number]> = [];

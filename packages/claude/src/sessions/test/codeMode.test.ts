@@ -269,7 +269,10 @@ describe('codeModeEvidence', () => {
 /** How the holder client fails a request at its deadline (`HolderClient`), which the runner relies on instead of a wait of its own. */
 const UNANSWERED = 'The terminal holder did not answer list within 5 seconds; it may have acted on it.';
 
-/** A holder whose answers the test sets; it fails on a call it was not set up for. */
+/**
+ * A holder whose answers the test sets; it fails on a call it was not set up for. A fake, not a stub: a spawn adds to the list and a kill ends
+ * the entry, as the holder's do, since the runner reads the list back after each.
+ */
 class FakeHolder implements HolderAccess {
   spawned: SpawnRequest[] = [];
   killed: string[] = [];

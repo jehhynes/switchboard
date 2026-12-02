@@ -466,21 +466,27 @@ describe("the page's History tab in use", () => {
     const first = view().sections[0]!;
 
     answers['/page-history'] = { status: 200, body: { view: view({ title: 'Broken', sections: [{ ...first, entries: [{ ...first.entries[0]!, body: 42 as unknown as string }] }] }), categories: CATEGORIES } };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     source.emit('list', { groups: groups(rows) });
     await vi.advanceTimersByTimeAsync(1_000);
     expect(histories()).toEqual([77, 77]);
     expect(root.querySelector('.hist-error')?.textContent).toBe('That did not work. Try again.');
+    expect(warn.mock.calls).toEqual([['Switchboard: /v1/conversation/page-history answered in another form: view: sections: [0] entries: [0] body: Expected text.']]);
     expect(root.querySelector('.history-view h1')?.textContent).toBe('Inbox <badge>');
     page.close();
   });
 
   it('shows a work item that the hub answered opening in a form the page does not read as not opened, and opens it on Try again', async () => {
     answers['/select'] = { status: 200, body: { scopeGen: 'two' } };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { page, source } = start();
 
     hello(source);
     root.querySelector<HTMLElement>('#list [data-action="select"][data-work-item="2"]')!.click();
     await vi.waitFor(() => expect(root.querySelector('.opening-failed')?.textContent).toContain('That did not work. Try again.'));
+    // The page's first open, of work item 1, got the same answer.
+    expect(warn.mock.calls).toEqual(Array(2).fill(['Switchboard: /v1/conversation/select answered in another form: scopeGen: Expected a number.']));
+    warn.mockRestore();
     answers['/select'] = { status: 200, body: { scopeGen: 2 } };
     root.querySelector<HTMLElement>('.opening-failed [data-action="open-retry"]')!.click();
     hello(source, 2);

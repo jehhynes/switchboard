@@ -28,7 +28,7 @@ class FakeSource {
   close(): void {}
 }
 
-const file = (patch: Partial<LocalFileData>): LocalFileData => ({ path: 'D:/w/x', name: 'x', kind: 'text', contents: null, tooLarge: false, size: 1, entries: null, more: false, ...patch });
+const file = (patch: Partial<LocalFileData>): LocalFileData => ({ path: 'D:/w/x', name: 'x', kind: 'text', contents: null, tooLarge: false, size: 1, entries: null, more: false, modified: null, ...patch });
 
 describe("an artifact's picture and link targets", () => {
   const plan = { path: 'chat/plan.md' };

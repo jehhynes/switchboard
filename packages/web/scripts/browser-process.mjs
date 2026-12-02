@@ -1,4 +1,5 @@
-// Starts and ends a check's headless browser and removes its temp folder (check-console.mjs, check-reply-fade.mjs, check-connection-recovery.mjs, check-page-layout.mjs).
+// Starts and ends a check's headless browser, removes its temp folder and reads the page's warnings of an undeclared answer (check-console.mjs,
+// check-reply-fade.mjs, check-connection-recovery.mjs, check-page-layout.mjs).
 import { spawn as nodeSpawn, spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 
@@ -64,4 +65,14 @@ export function removeTemp(dir, { rm = rmSync, warn = console.warn } = {}) {
   } catch (error) {
     warn(`warning: could not remove ${dir} (${error?.code ?? error}); delete it by hand.`);
   }
+}
+
+/**
+ * The page's warning that a check's fake hub gave an answer or event its declaration refuses (src/connection/call.ts, src/main.ts), from a
+ * DevTools message once `Runtime.enable` was sent; null for any other message. A check fails on it, so its fake hub cannot drift from the routes.
+ */
+export function undeclaredAnswer(message) {
+  const text = message.method === 'Runtime.consoleAPICalled' && message.params.type === 'warning' ? message.params.args?.[0]?.value : undefined;
+
+  return typeof text === 'string' && /^Switchboard: (.+ answered in another form|the hub sent an event in another form): /.test(text) ? text : null;
 }

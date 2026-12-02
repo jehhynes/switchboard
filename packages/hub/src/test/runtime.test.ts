@@ -726,7 +726,7 @@ describe('Runtime', () => {
 
     // The marker time is the hook's clock, so a resume counts even when it is earlier than the hub's end time.
     now = T0 + 60_000;
-    cli.roster = [{ id: '00000001', sessionId: '00000001-native', pid: 200, kind: 'interactive', status: 'busy' }];
+    cli.roster = [{ id: '00000001', sessionId: '00000001-native', pid: 200, kind: 'interactive', cwd: 'D:/w', status: 'busy' }];
     writeFileSync(join(dir, '00000001-native.json'), JSON.stringify({ sessionId: '00000001-native', event: 'UserPromptSubmit', at: T0 - 1 }));
     runtime.readMarkers();
     await vi.waitFor(() => expect(store.workItem(1)?.status).toBe('running'));
@@ -875,7 +875,7 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await activity.settled();
 
-    cli.roster = 'not a list' as unknown as object[];
+    cli.roster = 'not a list' as unknown as RosterEntry[];
     await runtime.readRoster();
 
     expect(store.session('s1')?.state).toBe('running');

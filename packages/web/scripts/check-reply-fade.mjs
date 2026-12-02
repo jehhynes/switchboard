@@ -10,7 +10,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PAGE_ASSETS } from '../dist/index.js';
-import { launchBrowser, removeTemp, stopBrowser } from './browser-process.mjs';
+import { launchBrowser, removeTemp, stopBrowser, undeclaredAnswer } from './browser-process.mjs';
 import { pinArgs, pinPage, settle } from './screenshot-environment.mjs';
 
 const SIZES = [
@@ -184,9 +184,27 @@ try {
   let id = 0;
 
   await new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error('DevTools refused the connection')); });
-  socket.onmessage = (message) => { const data = JSON.parse(message.data); replies.get(data.id)?.(data); };
+  /**
+   * The first answer or event of the fake hub that the page could not read by its declaration, which fails the check; it also fails each DevTools command
+   * waiting then or sent later, as a page that could not read its answer may never draw what a wait looks for.
+   */
+  let undeclared = null;
+
+  socket.onmessage = (message) => {
+    const data = JSON.parse(message.data);
+    const warning = undeclaredAnswer(data);
+
+    if (warning !== null) {
+      undeclared ??= warning;
+      for (const reply of [...replies.values()]) reply({ error: { message: warning } });
+      replies.clear();
+    }
+
+    replies.get(data.id)?.(data);
+  };
 
   const send = async (method, params = {}) => {
+    if (undeclared !== null) throw new Error(method + ': ' + undeclared);
     const reply = await new Promise((done) => { replies.set(++id, done); socket.send(JSON.stringify({ id, method, params })); });
 
     if (reply.error) throw new Error(method + ': ' + reply.error.message);
@@ -195,6 +213,7 @@ try {
   const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
 
   await pinPage(send);
+  await send('Runtime.enable');
   const shot = async (name, clip) => {
     if (shots === null) return;
     mkdirSync(shots, { recursive: true });
@@ -319,6 +338,7 @@ try {
   }
 
   socket.close();
+  if (undeclared !== null) throw new Error(undeclared);
   if (report) console.log(JSON.stringify(results, null, 1));
 } finally {
   await stopBrowser(launch.browser, launch.exited);

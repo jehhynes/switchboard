@@ -40,6 +40,26 @@ vi.mock('../main.js', async (importOriginal) => {
   };
 });
 
+/**
+ * The page's warnings that an answer or event did not parse by its declaration (connection/call.ts, main.ts). A fake hub's answer that the
+ * declaration refuses fails its test, so a fake cannot drift from the route it stands in for; a test that sends one on purpose replaces
+ * `console.warn` with its own implementation, which never reaches this one.
+ */
+const UNDECLARED = /^Switchboard: (.+ answered in another form|the hub sent an event in another form): /;
+let undeclared: string[] = [];
+let consoleWarn: typeof console.warn | null = null;
+
+beforeEach(() => {
+  const warn = console.warn;
+
+  undeclared = [];
+  consoleWarn = warn;
+  console.warn = (...args: unknown[]) => {
+    if (typeof args[0] === 'string' && UNDECLARED.test(args[0])) undeclared.push(args[0]);
+    warn(...args);
+  };
+});
+
 /** A real timer, taken before any test fakes timers. */
 const realTimeout = setTimeout;
 /** Whether the test, or a page it started, moved through the history, whose popstate jsdom delivers in a later timer task. */
@@ -66,5 +86,12 @@ afterEach(async () => {
     traversed = false;
     await new Promise((done) => realTimeout(done, 0));
     await new Promise((done) => realTimeout(done, 0));
+  }
+
+  if (consoleWarn !== null) console.warn = consoleWarn;
+  consoleWarn = null;
+
+  if (undeclared.length > 0) {
+    throw new Error(`The test's fake hub gave the page an answer or event its declaration refuses:\n${undeclared.join('\n')}`);
   }
 });

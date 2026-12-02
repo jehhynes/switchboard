@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PROVIDER_SETTINGS } from '../settings/test/providerSettings.js';
 import type { ArtifactView, MessageView, PageGroup, PageRow, ReplyView, SessionView } from '@switchboard/protocol';
 
 /** The hub's provider descriptors, with stand-in marks. */
@@ -14,11 +17,26 @@ export const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: '
 export const listRow = (workItemId: number, patch: Partial<PageRow> = {}): PageRow => ({ workItemId, ticketId: null, title: `Item ${workItemId}`, priority: null, time: null, ticket: `gh ${workItemId}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, host: null, actions: [], main: null, pastes: [], search: '', opens: [], band: null, history: null, ...patch });
 export const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup> = {}): PageGroup => ({ key, title: key, glyph: '\u{ea70}', empty: null, rows, ...patch });
 export const artifact = (path: string, type: ArtifactView['type'], ext: string): ArtifactView => ({ path, owner: 'chat', kind: 'page', title: path, ext, type, updatedAt: 1_500 });
+/** History's filter chips, as the hub lists them (packages/hub/src/read-model/history.ts CATEGORIES). */
+const HISTORY_CATEGORIES = [
+  { key: 'state', label: 'States', icon: 'pulse' },
+  { key: 'you', label: 'You', icon: 'account' },
+  { key: 'session', label: 'Sessions', icon: 'terminal' },
+  { key: 'report', label: 'Reports', icon: 'comment' },
+  { key: 'triage', label: 'Triage', icon: 'filter' },
+  { key: 'ticket', label: 'Ticket', icon: 'issues' },
+];
+/** The Ticket section the hub draws for a ticket with nothing recorded yet. */
+const EMPTY_TICKET_SECTION = { key: 'ticket', workItemId: null, title: 'Ticket', status: '', tone: null, facts: ['Assignment, pool, snoozes and worktree'], prompt: null, entries: [] };
+/** GitHub's and Zoho's settings as the hub sends them from their plugins' declarations. */
+const SOURCE_FIELDS = JSON.parse(readFileSync(join(import.meta.dirname, '../settings/test/fixtures/sourceFields.json'), 'utf8')) as Record<string, unknown[]>;
 /**
  * An answer the hub gives to a page command that succeeds, for a fake that answers every command: `select`, `seen`, `page-focus` and `page-tabs`
  * answer as their declarations say (selectionRoutes.ts, viewRoutes.ts), with nothing else kept, and so do the shown session's routes
- * (sessionInputRoutes.ts, sessionRoutes.ts) and the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts), for a worktree
- * with no changes on a detached HEAD whose files are empty; other commands answer `other`.
+ * (sessionInputRoutes.ts, sessionRoutes.ts), the worktree's `changes`, `file`, `tree` and `stack` reads (changeRoutes.ts), for a worktree
+ * with no changes on a detached HEAD whose files are empty, a ticket's History with nothing recorded (viewRoutes.ts) and an empty
+ * settings.json with no errors (settingsRoutes.ts); other commands answer `other`. The test setup fails a test whose answer a declaration
+ * refuses (setup.ts).
  */
 export const hubAnswer = (url: string, init?: unknown, other: Record<string, unknown> = {}): Record<string, unknown> => {
   const body = (init as { body?: unknown } | undefined)?.body;
@@ -58,6 +76,12 @@ export const hubAnswer = (url: string, init?: unknown, other: Record<string, unk
     }
     case 'tree':
       return { scopeGen: scope.scopeGen, paths: [], ignored: [], more: false };
+    case 'page-history':
+      return { view: { key: `gh ${String(sent['ticketId'])}`, title: 'Fix it', url: '', repo: null, status: '', tone: null, playbook: null, facts: [], links: [], reconstructed: false, recordedSince: null, sections: [EMPTY_TICKET_SECTION] }, categories: HISTORY_CATEGORIES };
+    case 'page-settings-read':
+      return { settings: { path: 'C:/cfg/settings.json', version: 'v1', value: {}, error: null }, providers: ['claude', 'codex'], providerLabels: { claude: 'Claude', codex: 'Codex' }, providerSettings: PROVIDER_SETTINGS, templateVariables: [], sourceKinds: ['github', 'zoho'], sourceLabels: { github: 'GitHub', zoho: 'Zoho Desk' }, sourceFields: SOURCE_FIELDS, inUse: {}, enabled: {}, configDir: 'C:/cfg' };
+    case 'page-settings-check':
+      return { errors: [], warnings: [], issues: [] };
     case 'stack':
       return { scopeGen: scope.scopeGen, repo: 'w', root: 'D:/w', branch: null, head: 'c'.repeat(40), commitIds: [], infos: [], more: false, incomplete: false, github: { state: 'none', observedAt: null }, links: [], main: { ref: null, behind: null, fetchedAt: null } };
     default:
@@ -70,6 +94,7 @@ export const resizeTo = (width: number): void => {
   window.dispatchEvent(new Event('resize'));
 };
 
+/** The page's event stream: a fake, since the page adds its listeners once and the test emits events to them later. */
 export class FakeSource {
   static last: FakeSource | null = null;
   readonly listeners = new Map<string, Array<(event: { data: string }) => void>>();

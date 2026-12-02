@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
-import { launchBrowser, removeTemp, stopBrowser } from '../browser-process.mjs';
+import { launchBrowser, removeTemp, stopBrowser, undeclaredAnswer } from '../browser-process.mjs';
 
 /** A spawned browser: `pid` is undefined for one that failed to start, as Node leaves it. */
 class FakeBrowser extends EventEmitter {
@@ -145,5 +145,22 @@ describe("removing a check's temp folder", () => {
 
     expect(() => removeTemp('C:/tmp/sb-fade-check-a', { rm, warn })).not.toThrow();
     expect(warn).toHaveBeenCalledWith('warning: could not remove C:/tmp/sb-fade-check-a (EPERM); delete it by hand.');
+  });
+});
+
+describe("a check's watch for answers the declarations refuse", () => {
+  /** A DevTools `Runtime.consoleAPICalled` event of the page's `console[type](text)`. */
+  const logged = (type: string, text: string) => ({ method: 'Runtime.consoleAPICalled', params: { type, args: [{ type: 'string', value: text }], executionContextId: 1, timestamp: 1 } });
+
+  it("takes the page's warnings of an answer or an event in another form, and nothing else", () => {
+    const answer = 'Switchboard: /v1/conversation/select answered in another form: scopeGen: Expected a number.';
+    const event = 'Switchboard: the hub sent an event in another form: list: groups: Expected a list.';
+
+    expect(undeclaredAnswer(logged('warning', answer))).toBe(answer);
+    expect(undeclaredAnswer(logged('warning', event))).toBe(event);
+    expect(undeclaredAnswer(logged('warning', 'Switchboard: /v1/conversation/select answered 409: That work item is gone.'))).toBeNull();
+    expect(undeclaredAnswer(logged('warning', 'Switchboard: /v1/conversation/page-focus failed: TimeoutError: That took too long.'))).toBeNull();
+    expect(undeclaredAnswer(logged('log', answer))).toBeNull();
+    expect(undeclaredAnswer({ id: 3, result: { result: { value: answer } } } as never)).toBeNull();
   });
 });

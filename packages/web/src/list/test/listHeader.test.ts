@@ -406,7 +406,7 @@ describe('the list header (architecture.md § Web page)', () => {
     await settle();
     expect(root.textContent).not.toContain('Unreadable row');
     expect(root.querySelector('.search-note')?.textContent).toBe('Switchboard could not search further back: That did not work. Try again.');
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Switchboard: \/v1\/conversation\/page-search answered in another form: rows: \[0\] /));
+    expect(warn.mock.calls).toEqual([[expect.stringMatching(/^Switchboard: \/v1\/conversation\/page-search answered in another form: rows: \[0\] /)]]);
     second.close();
   });
 
@@ -1193,6 +1193,11 @@ describe('the list header (architecture.md § Web page)', () => {
     expect(sent('page-new-session')).toHaveLength(1);
     expect(root.querySelector('#list-dialog .dialog-error')?.textContent).toBe('That did not work. Try again.');
     expect(sent('select')).toHaveLength(0);
+    expect(warn.mock.calls.map(([line]) => line)).toEqual([
+      expect.stringMatching(/^Switchboard: \/v1\/conversation\/providers answered in another form: providers: \[0\] icon: /),
+      expect.stringMatching(/^Switchboard: \/v1\/conversation\/page-folders answered in another form: recent: /),
+      expect.stringMatching(/^Switchboard: \/v1\/conversation\/page-new-session answered in another form: workItemId: /),
+    ]);
     page.close();
   });
 });

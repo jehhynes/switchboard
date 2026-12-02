@@ -9,6 +9,9 @@ import { DEFAULT_SETTINGS } from '../../settings/settings.js';
 import type { Settings, SourceIdentity } from '../../settings/settings.js';
 import { Store } from '../../db/store.js';
 import { PROVIDERS, providerSettings } from '../../providers/test/providers.js';
+// The built-in providers' instructions are data with no import but core's types, so the flow's tests tell sessions what the real ones do.
+import { CLAUDE_INSTRUCTIONS } from '../../../../claude/src/sessions/instructions.js';
+import { CODEX_INSTRUCTIONS } from '../../../../codex/src/sessions/instructions.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12, 0, 0);
 export const MINUTE = 60_000;
@@ -100,13 +103,9 @@ export class Harness {
     return provider === 'codex' ? { execution: 'app-server', launchId: uuid() } : {};
   }
 
-  /** What the built-in providers' sessions are told about asking, as `CLAUDE_INSTRUCTIONS` and `CODEX_INSTRUCTIONS` say it. */
+  /** What the built-in providers' sessions are told about asking: `CLAUDE_INSTRUCTIONS` and `CODEX_INSTRUCTIONS`. */
   instructions(provider: string): Pick<ProviderInstructions, 'questionReport' | 'ask'> | undefined {
-    if (provider === 'claude') {
-      return { questionReport: false, ask: "When you need the operator's answer or choice, or cannot continue without them, ask. Do not report or write a file for a question." };
-    }
-
-    return provider === 'codex' ? { questionReport: true, ask: 'Ask the operator only with the question report. Do not write a file for a question.' } : undefined;
+    return provider === 'claude' ? CLAUDE_INSTRUCTIONS : provider === 'codex' ? CODEX_INSTRUCTIONS : undefined;
   }
 
   send(event: FlowEvent): FlowResult {
