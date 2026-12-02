@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { legacyDb } from './legacyDb.js';
 import { MIGRATIONS, RECENT_FOLDER_COUNT, Store } from '../store.js';
+import { heldSlots } from '../../transitions/starts.js';
+import { liveSessions } from '../../transitions/startsStore.js';
 
 describe('Store', () => {
   let dir: string;
@@ -337,7 +339,7 @@ describe('Store', () => {
     raw.close();
 
     const reopened = Store.open(path);
-    expect(reopened.findTicket('github', '1')).toEqual({ id: 1, source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: 5, repoRoot: '', adhocKey: null, hostWindow: null, handledAssignmentKey: null, snoozeComment: null, blockers: [] });
+    expect(reopened.findTicket('github', '1')).toEqual({ id: 1, source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: 5, repoRoot: '', adhocKey: null, handledAssignmentKey: null, snoozeComment: null, blockers: [] });
     reopened.close();
   });
 
@@ -594,12 +596,47 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect([1, 2, 3].map((id) => store.ticket(id)?.hostWindow)).toEqual(['C:/sb/windows/gh-7-widgets-655280.code-workspace', 'D:/git/support', 'a3f9c0de11b2a3f9c0de11b2']);
+    expect([1, 2, 3].map((id) => store.work.host(id))).toEqual(['C:/sb/windows/gh-7-widgets-655280.code-workspace', 'D:/git/support', 'a3f9c0de11b2a3f9c0de11b2']);
     store.close();
 
     const check = new DatabaseSync(path);
     expect(check.prepare("SELECT name FROM sqlite_master WHERE name = 'windowBindings'").all()).toEqual([]);
     expect(check.prepare('PRAGMA user_version').get()).toEqual({ user_version: MIGRATIONS.length });
+    check.close();
+  });
+
+  it("moves each ticket's host window into the hosted conversations, which keep their slots free between turns", () => {
+    const version = MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE hostedConversations'));
+    const path = join(dir, 'hosted.db');
+    const raw = legacyDb(path);
+    raw.exec(MIGRATIONS.slice(0, version).join(';'));
+    raw.exec(`PRAGMA user_version = ${version};
+      INSERT INTO tickets (id, source, sourceKey, title, url, assigned, repoRoot, hostWindow) VALUES
+        (1, 'adhoc', '1', 'Aside', '', 1, 'D:/w', 'C:/sb/windows/gh-7-widgets-655280.code-workspace'),
+        (2, 'adhoc', '2', 'Folder chat', '', 1, 'D:/git/support', 'D:/git/support'),
+        (3, 'adhoc', '3', 'Page chat', '', 1, 'D:/w', 'a3f9c0de11b2a3f9c0de11b2'),
+        (4, 'github', '7', 'Fix the badge', '', 1, 'D:/w', NULL);
+      INSERT INTO workItems (id, ticketId, status, createdAt, statusAt, interactive) VALUES (1, 1, 'running', 1, 1, 1), (2, 2, 'running', 2, 2, 0), (4, 4, 'running', 4, 4, 0);
+      INSERT INTO sessions (id, workItemId, kind, provider, cwd, state, stateAt, startedAt, released) VALUES
+        ('s1', 1, 'task', 'claude', 'D:/w', 'idle', 1, 1, 0), ('s2', 2, 'task', 'claude', 'D:/git/support', 'idle', 2, 2, 0), ('s4', 4, 'task', 'claude', 'D:/w', 'idle', 4, 4, 0);`);
+    raw.close();
+
+    const store = Store.open(path);
+
+    expect([1, 2, 3, 4].map((id) => store.work.host(id))).toEqual(['C:/sb/windows/gh-7-widgets-655280.code-workspace', 'D:/git/support', 'a3f9c0de11b2a3f9c0de11b2', null]);
+    expect(store.ticketHistory(2)?.host).toBe('D:/git/support');
+    // Idle between turns, the hosted conversations hold no slot, the one whose work item is not interactive too; the task session does.
+    expect(heldSlots(liveSessions(store))).toBe(1);
+    store.sessions.updateSession('s2', { state: 'running' });
+    expect(heldSlots(liveSessions(store))).toBe(2);
+    // A ticket deleted takes its host with it.
+    store.work.deleteBareTicket(3);
+    expect(store.work.host(3)).toBeNull();
+    store.close();
+
+    const check = new DatabaseSync(path);
+    expect(check.prepare("SELECT name FROM pragma_table_info('tickets') WHERE name = 'hostWindow'").all()).toEqual([]);
+    expect(check.prepare('SELECT ticketId FROM hostedConversations ORDER BY ticketId').all().map((row) => row['ticketId'])).toEqual([1, 2]);
     check.close();
   });
 

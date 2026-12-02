@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import type { Exec } from '@switchboard/claude';
 import { RetiredExecRunner } from '@switchboard/codex';
 import { Store } from '@switchboard/core';
@@ -288,12 +289,18 @@ describe('createHubApp', () => {
 
     const hostFile = windowOf((app.runtime.snapshot() as Snapshot).workItems.find((one) => one.ticket.id === hostTicket)!, windowsDir(temp.home))!.file!;
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
-    const hosted = store.insertTicket({ source: 'adhoc', sourceKey: '90', ref: '#90', repo: '', sourceId: null, title: 'Aside', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: aside, hostWindow: hostFile });
-    const gone = store.insertTicket({ source: 'adhoc', sourceKey: '91', ref: '#91', repo: '', sourceId: null, title: 'Orphan', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: aside, hostWindow: join(temp.home, 'gone.code-workspace') });
+    const hosted = store.insertTicket({ source: 'adhoc', sourceKey: '90', ref: '#90', repo: '', sourceId: null, title: 'Aside', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: aside });
+    const gone = store.insertTicket({ source: 'adhoc', sourceKey: '91', ref: '#91', repo: '', sourceId: null, title: 'Orphan', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: aside });
     const hostedItem = store.insertWorkItem({ ticketId: hosted.id, playbook: null, status: 'unstarted', createdAt: 1 } as never);
     const goneItem = store.insertWorkItem({ ticketId: gone.id, playbook: null, status: 'unstarted', createdAt: 2 } as never);
 
     store.close();
+
+    // Only an older hub made hosted conversations; the migration that moved their hosts left rows like these.
+    const raw = new DatabaseSync(join(temp.home, '.switchboard', 'switchboard.db'));
+
+    raw.prepare('INSERT INTO hostedConversations (ticketId, host) VALUES (?, ?), (?, ?)').run(hosted.id, hostFile, gone.id, join(temp.home, 'gone.code-workspace'));
+    raw.close();
     app.runtime.send({ type: 'adhoc', prompt: 'Rebuild again', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
 

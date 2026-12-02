@@ -47,14 +47,14 @@ describe('hosted conversations on the page (architecture.md § Window scope)', (
 
     stored(store, view);
 
-    /** An ad hoc conversation hosted by `host`, a workspace file or a folder, as the flow made one, with its Code Mode session. */
+    /** An ad hoc conversation hosted by `host`, a workspace file or a folder, as an older hub's flow made one and the store keeps it, with its Code Mode session. */
     const host = (hostWindow: string, sessionId: string, status = 'running') => {
-      const ticket = store.insertTicket({ source: 'adhoc', sourceKey: sessionId, ref: `#${sessionId}`, sourceId: null, title: 'New session', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12', hostWindow });
-      const workItem = store.insertWorkItem({ ticketId: ticket.id, playbook: null, status, createdAt: NOW } as never);
+      const ticket = store.insertTicket({ source: 'adhoc', sourceKey: sessionId, ref: `#${sessionId}`, sourceId: null, title: 'New session', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' });
+      const workItem = store.insertWorkItem({ ticketId: ticket.id, playbook: null, status, createdAt: NOW, interactive: true } as never);
       const one = session({ id: sessionId, workItemId: workItem.id, cwd: 'D:/w12', codeMode: true, nativeSessionId: `n-${sessionId}`, state: 'idle' });
 
       store.insertSession(one as StoredSession);
-      hosted.push(item(workItem.id, { ticketId: ticket.id, status: status as WorkItemView['status'], ticket: { ...view.current.ticket, ...ticket }, worktree: null, focus: null, sessions: [one] }));
+      hosted.push(item(workItem.id, { ticketId: ticket.id, status: status as WorkItemView['status'], ticket: { ...view.current.ticket, ...ticket }, host: hostWindow, worktree: null, focus: null, sessions: [one] }));
 
       return workItem.id;
     };

@@ -2074,7 +2074,7 @@ class Flow {
 
   /** Whether the work item is a hosted conversation, which offers no done report and stays open when a turn or its session ends. */
   private interactive(item: WorkItem): boolean {
-    return item.interactive === true || this.store.work.ticket(item.ticketId)?.hostWindow != null;
+    return item.interactive === true || this.store.work.host(item.ticketId) !== null;
   }
 
   private activeSession(item: WorkItem): Session | null {

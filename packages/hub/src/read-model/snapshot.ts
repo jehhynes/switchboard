@@ -42,6 +42,11 @@ export type ShownSession = Session & { view: ProviderSessionView };
 
 export interface WorkItemView extends WorkItem {
   ticket: Ticket;
+  /**
+   * The VS Code window a hosted conversation an older hub stored was started from (architecture.md § Hosted conversations): an item window's
+   * workspace file or a folder, compared by `hostKey`, which Open in VS Code opens, or a page key that names no window; null otherwise.
+   */
+  host: string | null;
   /** The approval its session reported, or null (PRD R23). */
   approval: Approval | null;
   /** The work item's newest state (architecture.md § States), which line 3 of its row shows; null with none. */
@@ -178,6 +183,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
       return {
         ...item,
         ticket,
+        host: store.work.host(item.ticketId),
         approval: store.work.approval(item.id),
         triage: triages.at(-1) ?? null,
         state: store.conversations.workItemState(item.id),

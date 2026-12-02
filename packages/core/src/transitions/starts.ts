@@ -17,7 +17,9 @@ export type LiveSession = Pick<Session, 'id' | 'shortId' | 'state' | 'provider' 
     /** The work item's latest session. */
     latest: Pick<Session, 'id' | 'state' | 'outcome' | 'stateDetail'>;
   };
-  ticket: Pick<Ticket, 'snoozed' | 'hostWindow'>;
+  ticket: Pick<Ticket, 'snoozed'>;
+  /** The host of the work item's ticket, for a hosted conversation; null otherwise. */
+  host: string | null;
 };
 
 /** A queued work item, with its ticket and the provider its next session starts in. */
@@ -39,15 +41,14 @@ export interface StartRecords extends QueueRecords {
 
 /**
  * Live sessions that hold a slot: each work item's active session, while the work item runs, not waiting on a question, and not snoozed
- * (PRD R38). A hosted conversation stays open between turns, so it holds a slot only while its session is in a turn (architecture.md
- * § Hosted conversations).
+ * (PRD R38). A conversation, hosted or standalone, stays open between turns, so it holds a slot only while its session is in a turn
+ * (architecture.md § Hosted conversations).
  */
 export function heldSlots(live: readonly LiveSession[]): number {
-  return live.filter(({ id, state, item, ticket }) => {
-    const hosted = item.interactive === true || ticket.hostWindow != null;
-
-    return item.latest.id === id && !ticket.snoozed && holdsSlot({ status: item.status, sessions: [item.latest] }) && (!hosted || TURN_IN_PROGRESS.includes(state));
-  }).length;
+  return live.filter(
+    ({ id, state, item, ticket, host }) =>
+      item.latest.id === id && !ticket.snoozed && holdsSlot({ status: item.status, sessions: [item.latest] }) && ((item.interactive !== true && host === null) || TURN_IN_PROGRESS.includes(state)),
+  ).length;
 }
 
 /**

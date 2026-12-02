@@ -362,8 +362,8 @@ describe('pageGroups', () => {
     const done = item(2, { status: 'done' });
     const view = snapshot([own, done]);
     const file = 'C:/sb/windows/x.code-workspace';
-    const hostedByItem = item(3, { ticket: { ...item(3).ticket, title: 'Aside', hostWindow: file } });
-    const hostedByFolder = item(4, { ticket: { ...item(4).ticket, title: 'Folder chat', hostWindow: 'D:/git/support' } });
+    const hostedByItem = item(3, { ticket: { ...item(3).ticket, title: 'Aside' }, host: file });
+    const hostedByFolder = item(4, { ticket: { ...item(4).ticket, title: 'Folder chat' }, host: 'D:/git/support' });
     const groups = pageGroups(snapshot([own, done, hostedByItem, hostedByFolder]), 'C:/sb/windows');
 
     expect(groups.map((group) => group.ids).flat()).not.toContain(2);
@@ -375,7 +375,7 @@ describe('pageGroups', () => {
   });
 
   it("lists a conversation whose host is no path, such as a web page's key, as a work item of its own, not under a group named after the key", () => {
-    const keyed = item(5, { ticket: { ...item(5).ticket, title: 'Page chat', hostWindow: 'a3f9c0de11b2a3f9c0de11b2' } });
+    const keyed = item(5, { ticket: { ...item(5).ticket, title: 'Page chat' }, host: 'a3f9c0de11b2a3f9c0de11b2' });
 
     expect(pageGroups(snapshot([keyed]), 'C:/sb/windows')).toEqual([{ kind: 'item', title: 'Page chat', ids: [5] }]);
   });
@@ -386,8 +386,8 @@ describe('pageList', () => {
 
   it("lists the list view's groups in its order with their titles and rows, work items only, hosted conversations where the list view puts them", () => {
     const own = item(1, { ticket: { ...item(1).ticket, title: 'Fix the badge' }, sessions: [session({ id: 's1', workItemId: 1, cwd: 'D:/w1' })] });
-    const byFolder = item(4, { ticket: { ...item(4).ticket, title: 'Folder chat', hostWindow: 'D:/git/support' } });
-    const byWindow = item(5, { ticket: { ...item(5).ticket, title: 'Aside', hostWindow: 'C:/sb/windows/x.code-workspace' } });
+    const byFolder = item(4, { ticket: { ...item(4).ticket, title: 'Folder chat' }, host: 'D:/git/support' });
+    const byWindow = item(5, { ticket: { ...item(5).ticket, title: 'Aside' }, host: 'C:/sb/windows/x.code-workspace' });
     const view = snapshot([own, byFolder, byWindow]);
     const dock = dockView(view, NOW, WINDOWS);
     const list = pageList(dock, view);
@@ -420,7 +420,7 @@ describe('pageList', () => {
   });
 
   it('leaves out rows whose work item or pool ticket the snapshot lacks, and keeps a done hosted conversation in Done', () => {
-    const doneHosted = item(6, { status: 'done', ticket: { ...item(6).ticket, title: 'Old chat', hostWindow: 'D:/git/support' } });
+    const doneHosted = item(6, { status: 'done', ticket: { ...item(6).ticket, title: 'Old chat' }, host: 'D:/git/support' });
     const row = (key: string) => ({ key, title: key, ticket: 'gh 1', sourceKind: 'github', playbook: 'dev', links: [], details: [], mark: null, stripe: null, dim: false, controls: [], main: null, pastes: [], commands: [] }) as unknown as DockView['groups'][number]['rows'][number];
     const dock = { groups: [{ key: 'unstarted', title: 'Unstarted', glyph: 'u', empty: 'Nothing waits to be started.', rows: [row('ticket:9'), row('item:77')] }, { key: 'done', title: 'Done', glyph: 'd', empty: null, rows: [row('item:6')] }] } as Pick<DockView, 'groups'>;
     const list = pageList(dock, snapshot([doneHosted]));

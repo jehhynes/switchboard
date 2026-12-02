@@ -11,7 +11,7 @@ const NOW = 1_000_000_000;
 const HOUR = 3_600_000;
 
 /** Session `id` of work item `item` on ticket `ticket`, the work item's latest, running its turn in the acme provider. */
-function live(id: string, item: number, ticket: number, change: { state?: LiveSession['state']; status?: LiveSession['item']['status']; playbook?: string | null; provider?: string; rateLimit?: SessionLimit | null; latest?: string; outcome?: 'opened' | null; interactive?: boolean; snoozed?: boolean; hostWindow?: string | null } = {}): LiveSession {
+function live(id: string, item: number, ticket: number, change: { state?: LiveSession['state']; status?: LiveSession['item']['status']; playbook?: string | null; provider?: string; rateLimit?: SessionLimit | null; latest?: string; outcome?: 'opened' | null; interactive?: boolean; snoozed?: boolean; host?: string | null } = {}): LiveSession {
   const state = change.state ?? 'running';
 
   return {
@@ -21,7 +21,8 @@ function live(id: string, item: number, ticket: number, change: { state?: LiveSe
     provider: change.provider ?? 'acme',
     rateLimit: change.rateLimit ?? null,
     item: { id: item, ticketId: ticket, status: change.status ?? 'running', playbook: change.playbook ?? 'dev:develop', interactive: change.interactive ?? false, latest: { id: change.latest ?? id, state, outcome: change.outcome ?? null, stateDetail: null } },
-    ticket: { snoozed: change.snoozed ?? false, hostWindow: change.hostWindow ?? null },
+    ticket: { snoozed: change.snoozed ?? false },
+    host: change.host ?? null,
   };
 }
 
@@ -64,8 +65,8 @@ describe('slots (PRD R38)', () => {
   });
 
   it('holds a slot for a hosted conversation only while its session is in a turn', () => {
-    expect(heldSlots([live('s1', 1, 1, { interactive: true, state: 'idle' }), live('s2', 2, 2, { hostWindow: 'acme.code-workspace', state: 'idle' })])).toBe(0);
-    expect(heldSlots([live('s1', 1, 1, { interactive: true, state: 'starting' }), live('s2', 2, 2, { hostWindow: 'acme.code-workspace', state: 'running' })])).toBe(2);
+    expect(heldSlots([live('s1', 1, 1, { interactive: true, state: 'idle' }), live('s2', 2, 2, { host: 'acme.code-workspace', state: 'idle' })])).toBe(0);
+    expect(heldSlots([live('s1', 1, 1, { interactive: true, state: 'starting' }), live('s2', 2, 2, { host: 'acme.code-workspace', state: 'running' })])).toBe(2);
   });
 });
 

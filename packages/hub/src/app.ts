@@ -649,7 +649,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       const item = store.work.workItem(workItemId);
       const ticket = item === null ? null : store.work.ticket(item.ticketId);
 
-      if (ticket?.source === 'adhoc' && ticket.title === NEW_CONVERSATION_TITLE && (item?.interactive || ticket.hostWindow != null)) {
+      if (ticket?.source === 'adhoc' && ticket.title === NEW_CONVERSATION_TITLE && (item?.interactive || store.work.host(ticket.id) !== null)) {
         runtime.send({ type: 'conversation-title', workItemId, text });
       }
     },
@@ -791,9 +791,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       const found = doneSearch.search(store, views().snapshot, runtime.snapshotInputs(), text, since, windows);
       const rows = found.rows.flatMap((row) => {
         const item = store.work.workItem(Number(/^item:(\d+)$/.exec(row.key)?.[1]));
-        const ticket = item === null ? null : store.work.ticket(item.ticketId);
-
-        return item === null ? [] : [pageRow(row, item.id, ticket?.hostWindow ?? null)];
+        return item === null ? [] : [pageRow(row, item.id, store.work.host(item.ticketId))];
       });
 
       return { status: 200, body: { rows, more: found.more } };

@@ -7,7 +7,7 @@ import type { WorkQueries } from '../db/work.js';
 /** What the queue reads: the work queries, the sessions that have not ended, and a work item's sessions. */
 export interface QueueStore {
   sessions: Pick<SessionQueries, 'activeSessions' | 'sessionsFor'>;
-  work: Pick<WorkQueries, 'ticket' | 'workItem' | 'workItemsWithStatus'>;
+  work: Pick<WorkQueries, 'ticket' | 'host' | 'workItem' | 'workItemsWithStatus'>;
 }
 
 /** Every session that has not ended, with its work item and ticket. */
@@ -15,7 +15,7 @@ export function liveSessions(store: QueueStore): LiveSession[] {
   return store.sessions.activeSessions().map((session) => {
     const item = store.work.workItem(session.workItemId)!;
 
-    return { ...session, item: { ...item, latest: store.sessions.sessionsFor(item.id).at(-1)! }, ticket: store.work.ticket(item.ticketId)! };
+    return { ...session, item: { ...item, latest: store.sessions.sessionsFor(item.id).at(-1)! }, ticket: store.work.ticket(item.ticketId)!, host: store.work.host(item.ticketId) };
   });
 }
 

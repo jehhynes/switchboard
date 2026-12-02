@@ -25,7 +25,8 @@ describe('standalone interactive sessions', () => {
     expect(action).toMatchObject({ provider: 'codex', model: 'gpt-6.2-sol', cwd: 'D:/git/switchboard', prompt: '' });
     expect(action.contract).not.toContain(' done ');
     expect(item).toMatchObject({ interactive: true, status: 'running', taskPrompt: null, model: 'gpt-6.2-sol' });
-    expect(h.store.ticket(item.ticketId)).toMatchObject({ title: 'New session', hostWindow: null });
+    expect(h.store.ticket(item.ticketId)).toMatchObject({ title: 'New session' });
+    expect(h.store.work.host(item.ticketId)).toBeNull();
     expect(h.store.session(action.sessionId)).toMatchObject({ promptless: true });
   });
 

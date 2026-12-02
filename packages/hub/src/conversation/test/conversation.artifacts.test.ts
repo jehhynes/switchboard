@@ -527,9 +527,9 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
   it('lists a hosted conversation with its host, and gives the page the host group as its conversations', () => {
     const { store, scopes, service, openPage, view } = setup();
-    const ticket = store.insertTicket({ source: 'adhoc', sourceKey: 'h', ref: '#h', sourceId: null, title: 'Side chat', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12', hostWindow: view.file });
+    const ticket = store.insertTicket({ source: 'adhoc', sourceKey: 'h', ref: '#h', sourceId: null, title: 'Side chat', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' });
     const hosted = store.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: NOW } as never);
-    const snap = snapshot([...view.view.workItems, item(hosted.id, { ticketId: ticket.id, ticket: { ...view.current.ticket, id: ticket.id, title: 'Side chat', hostWindow: view.file } })]);
+    const snap = snapshot([...view.view.workItems, item(hosted.id, { ticketId: ticket.id, ticket: { ...view.current.ticket, id: ticket.id, title: 'Side chat' }, host: view.file })]);
 
     view.view = snap;
     scopes.update(snap);
@@ -542,7 +542,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     service.select(page.key, { workItemId: hosted.id });
     expect(scopes.scope(page.key)?.conversations).toEqual([{ workItemId: 2, primary: true }, { workItemId: hosted.id, primary: false }]);
     // Done while selected, it stays in its host's group.
-    const done = snapshot([...view.view.workItems.filter((one) => one.id !== hosted.id), item(hosted.id, { ticketId: ticket.id, status: 'done', ticket: { ...view.current.ticket, id: ticket.id, title: 'Side chat', hostWindow: view.file } })]);
+    const done = snapshot([...view.view.workItems.filter((one) => one.id !== hosted.id), item(hosted.id, { ticketId: ticket.id, status: 'done', ticket: { ...view.current.ticket, id: ticket.id, title: 'Side chat' }, host: view.file })]);
 
     store.updateWorkItem(hosted.id, { status: 'done' });
     view.view = done;

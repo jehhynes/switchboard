@@ -399,7 +399,7 @@ export function pageGroups(snapshot: Snapshot, windows: string, keep: number | n
   const hostOf = new Map<string, string>();
 
   // A host that is no path, such as a web page's key, hosts nothing: the conversation is a group of its own.
-  const hostOfItem = (item: Snapshot['workItems'][number]): string | null => (item.ticket.hostWindow != null && hostIsPath(item.ticket.hostWindow) ? item.ticket.hostWindow : null);
+  const hostOfItem = (item: Snapshot['workItems'][number]): string | null => (item.host !== null && hostIsPath(item.host) ? item.host : null);
 
   for (const item of [...open].sort((a, b) => b.id - a.id)) {
     if (hostOfItem(item) !== null) {
@@ -699,7 +699,7 @@ export function pageList(dock: Pick<DockView, 'groups'>, snapshot: Pick<Snapshot
       const ticketId = Number(/^ticket:(\d+)$/.exec(row.key)?.[1] ?? NaN);
 
       if (item !== undefined) {
-        rows.push({ ...pageRow(row, item.id, item.ticket.hostWindow ?? null), questions: questions(item) });
+        rows.push({ ...pageRow(row, item.id, item.host), questions: questions(item) });
       } else if (pool.has(ticketId)) {
         rows.push(pageRow(row, null, null, ticketId));
       }
@@ -709,7 +709,7 @@ export function pageList(dock: Pick<DockView, 'groups'>, snapshot: Pick<Snapshot
   });
 }
 
-/** A work item's list view row as the page's list shows it, `host` being its ticket's host window or null; a pool ticket's with no work item and its `ticketId`. */
+/** A work item's list view row as the page's list shows it, `host` being its hosted conversation's host or null; a pool ticket's with no work item and its `ticketId`. */
 export function pageRow(row: DockRow, workItemId: number | null, host: string | null, ticketId: number | null = null): PageRow {
   const actions = pageActions(row);
 

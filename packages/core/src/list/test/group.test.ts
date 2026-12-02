@@ -256,7 +256,7 @@ describe('adhocLabel', () => {
     // A standalone session (PRD R122), with or without a first message, is not a registered session or an ad-hoc prompt.
     expect(adhocLabel({ parentId: null, prompted: false, interactive: true }, none)).toBe('session');
     expect(adhocLabel({ parentId: null, prompted: true, interactive: true }, none)).toBe('session');
-    expect(adhocLabel({ parentId: null, prompted: false, interactive: true }, { sourceId: null, hostWindow: 'D:/git/support' })).toBe('conversation');
+    expect(adhocLabel({ parentId: null, prompted: false, interactive: true, host: 'D:/git/support' }, none)).toBe('conversation');
   });
 });
 

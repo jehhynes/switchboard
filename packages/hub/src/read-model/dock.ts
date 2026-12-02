@@ -626,11 +626,10 @@ function progress(item: WorkItemView, now: number): DockText[] {
  */
 export function windowOf(item: WorkItemView, windows: string): DockWindow | null {
   const latest = item.sessions.at(-1);
-  const hostWindow = item.ticket.hostWindow ?? null;
-  const host = hostWindow === null || hostIsPath(hostWindow) ? hostWindow : null;
+  const host = item.host === null || hostIsPath(item.host) ? item.host : null;
 
   // A host that is no path, such as a web page's key, names no window: the conversation opens its own folder.
-  if (hostWindow !== null && host === null) {
+  if (item.host !== null && host === null) {
     const folder = latest?.cwd || item.ticket.repoRoot;
 
     return folder === '' ? null : { name: folderName(folder), title: item.ticket.title, folders: [folder], file: null, hosted: true, folder };
@@ -666,7 +665,7 @@ export function windowOf(item: WorkItemView, windows: string): DockWindow | null
   return { name, title: item.ticket.title, folders: worktree === null || inWorktree ? [first] : [first, worktree], file: join(windows, `${name}.code-workspace`) };
 }
 
-/** Whether a `Ticket.hostWindow` is a path, a workspace file or a folder, rather than a key that names no window, such as a web page's. */
+/** Whether a hosted conversation's host is a path, a workspace file or a folder, rather than a key that names no window, such as a web page's. */
 export function hostIsPath(host: string): boolean {
   return win32.isAbsolute(host) || posix.isAbsolute(host);
 }

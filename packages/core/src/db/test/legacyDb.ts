@@ -13,10 +13,22 @@ export function legacyDb(path: string): DatabaseSync {
 }
 
 /**
+ * Returns a database the current schema wrote to the schema before hosted conversations were a relation: each hosted ticket's host in its
+ * `hostWindow` column, and no `hostedConversations` table. Columns added this way come last, which reads the same by name.
+ */
+export function withTicketHostWindows(db: DatabaseSync): void {
+  db.exec(`ALTER TABLE tickets ADD COLUMN hostWindow TEXT;
+    UPDATE tickets SET hostWindow = (SELECT host FROM hostedConversations WHERE ticketId = tickets.id);
+    DROP TABLE hostedConversations;`);
+}
+
+/**
  * Returns a database the current schema wrote to the schema whose approval state also stored the status: `waiting` while
- * `awaiting-approval`, `approved` while `queued`, and `idle` for any other status with no held or kept approval.
+ * `awaiting-approval`, `approved` while `queued`, and `idle` for any other status with no held or kept approval; and hosts in
+ * `tickets.hostWindow`, which came later.
  */
 export function withStatusApprovalStates(db: DatabaseSync): void {
+  withTicketHostWindows(db);
   db.exec(`ALTER TABLE approvals RENAME COLUMN state TO stateAfter;
     ALTER TABLE approvals ADD COLUMN state TEXT NOT NULL DEFAULT 'idle' CHECK (state IN ('waiting', 'approved', 'held', 'kept', 'idle'));
     UPDATE approvals SET state = (

@@ -2379,7 +2379,7 @@ export class Runtime {
             `${sessionName(session.kind, item, ticket)} ${session.nativeSessionId ?? ''}`,
             launchId,
             // A session started with no prompt that ended before its first message starts again with its contract (mechanics M87).
-            session.promptless === true ? { contract, name: item.interactive || ticket.hostWindow !== null ? '' : sessionName(session.kind, item, ticket) } : undefined,
+            session.promptless === true ? { contract, name: item.interactive || store.work.host(ticket.id) !== null ? '' : sessionName(session.kind, item, ticket) } : undefined,
             // A session that was never held gets its contract first in the appended prompt: a registered one's was only in its conversation (PRD R81).
             adopted === null ? undefined : contract,
           );

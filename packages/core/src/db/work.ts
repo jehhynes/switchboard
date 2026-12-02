@@ -30,7 +30,9 @@ export interface DoneSearchEntry {
   interactive: boolean;
   /** Whether it is its ticket's first work item. */
   first: boolean;
-  ticket: Pick<Ticket, 'title' | 'source' | 'sourceKey' | 'sourceId' | 'hostWindow' | 'adhocKey'>;
+  ticket: Pick<Ticket, 'title' | 'source' | 'sourceKey' | 'sourceId' | 'adhocKey'>;
+  /** The window that hosts it, for a hosted conversation; null otherwise. */
+  host: string | null;
   branch: string | null;
   /** The targets of its ticket's links. */
   links: string[];
@@ -62,7 +64,6 @@ const TICKET: Columns<Ticket> = {
   snoozeComment: optionalText,
   blockers: json(isBlockers, 'a JSON list of blockers'),
   repo: text,
-  hostWindow: optionalText,
 };
 
 const WORK_ITEM: Columns<WorkItem> = {
@@ -205,9 +206,9 @@ export function decodeDoneSearchEntry(row: StoredRow): DoneSearchEntry {
       source: read(text, 'tickets', 'source'),
       sourceKey: read(text, 'tickets', 'sourceKey'),
       sourceId: read(optionalText, 'tickets', 'sourceId'),
-      hostWindow: read(optionalText, 'tickets', 'hostWindow'),
       adhocKey: read(optionalText, 'tickets', 'adhocKey'),
     },
+    host: read(optionalText, 'hostedConversations', 'host'),
     branch: read(optionalText, 'worktrees', 'branch'),
     links: read(LINK_TARGETS, 'links', 'links'),
   };
@@ -225,7 +226,7 @@ function decodeRepo(row: StoredRow): string {
 
 /**
  * Tickets, work items and what belongs to them (architecture.md § Store), in the `tickets`, `sourceHomes`, `workItems`, `triages`, `worktrees`,
- * `links`, `pastes`, `comments` and `approvals` tables, each row read through its decode function. Writes of logged rows go to the activity log;
+ * `links`, `pastes`, `comments`, `approvals` and `hostedConversations` tables, each row read through its decode function. Writes of logged rows go to the activity log;
  * comments are not logged, because the comment event logs their text (PRD R87), nor are approvals, whose report and Approve log them.
  */
 export class WorkQueries {
@@ -233,6 +234,7 @@ export class WorkQueries {
   readonly #statements: Statements;
   readonly #ticket: StatementSync;
   readonly #findTicket: StatementSync;
+  readonly #host: StatementSync;
   readonly #ticketInScopeByUrl: StatementSync;
   readonly #ticketByUrl: StatementSync;
   readonly #tickets: StatementSync;
@@ -284,6 +286,7 @@ export class WorkQueries {
     this.#log = log;
     this.#ticket = db.prepare('SELECT * FROM tickets WHERE id = ?');
     this.#findTicket = db.prepare('SELECT * FROM tickets WHERE source = ? AND sourceKey = ?');
+    this.#host = db.prepare('SELECT host FROM hostedConversations WHERE ticketId = ?');
     this.#ticketInScopeByUrl = db.prepare("SELECT * FROM tickets WHERE url <> '' AND url = ? COLLATE NOCASE AND (assigned = 1 OR pool = 1) ORDER BY id LIMIT 1");
     this.#ticketByUrl = db.prepare("SELECT * FROM tickets WHERE url <> '' AND url = ? COLLATE NOCASE ORDER BY id LIMIT 1");
     this.#tickets = db.prepare('SELECT * FROM tickets WHERE source = ? ORDER BY id');
@@ -319,9 +322,10 @@ export class WorkQueries {
     this.#doneSearchEntries = db.prepare(
       `SELECT w.id, w.playbook, w.parentId, w.taskPrompt IS NOT NULL AS prompted, w.interactive,
         w.id = (SELECT MIN(f.id) FROM workItems f WHERE f.ticketId = w.ticketId) AS first,
-        t.title, t.source, t.sourceKey, t.sourceId, t.hostWindow, t.adhocKey, wt.branch,
+        t.title, t.source, t.sourceKey, t.sourceId, t.adhocKey, h.host, wt.branch,
         (SELECT json_group_array(l.target) FROM links l WHERE l.ticketId = w.ticketId) AS links
-      FROM workItems w JOIN tickets t ON t.id = w.ticketId LEFT JOIN worktrees wt ON wt.ticketId = w.ticketId
+      FROM workItems w JOIN tickets t ON t.id = w.ticketId LEFT JOIN hostedConversations h ON h.ticketId = w.ticketId
+        LEFT JOIN worktrees wt ON wt.ticketId = w.ticketId
       WHERE w.status = 'done' AND w.doneAt >= ? AND w.doneAt < ? AND t.snoozed = 0 ORDER BY w.doneAt DESC, w.id DESC`,
     );
     this.#triage = db.prepare('SELECT * FROM triages WHERE id = ?');
@@ -412,7 +416,7 @@ export class WorkQueries {
   }
 
   insertTicket(ticket: NewTicket): Ticket {
-    const row = { adhocKey: null, hostWindow: null, repo: '', number: '', handledAssignmentKey: null, snoozeComment: null, blockers: [], ...ticket };
+    const row = { adhocKey: null, repo: '', number: '', handledAssignmentKey: null, snoozeComment: null, blockers: [], ...ticket };
 
     return { id: this.#insert('tickets', TICKET, row), ...row };
   }
@@ -423,6 +427,13 @@ export class WorkQueries {
 
   ticket(id: number): Ticket | null {
     return this.#oneTicket(this.#ticket, id);
+  }
+
+  /** The window that hosts the ticket's conversation, which only an older hub stored (architecture.md § Hosted conversations); null for every other ticket. */
+  host(ticketId: number): string | null {
+    const row = this.#host.get(ticketId) as StoredRow | undefined;
+
+    return row === undefined ? null : text.read(row['host'], 'hostedConversations', 'host');
   }
 
   findTicket(source: string, sourceKey: string): Ticket | null {

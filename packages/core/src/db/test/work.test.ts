@@ -29,7 +29,6 @@ const TICKET_ROW = {
   snoozeComment: null,
   blockers: '[{"url":"https://example.com/acme/app/6","ref":"#6","title":"Blocker"}]',
   repo: 'acme/app',
-  hostWindow: null,
 };
 
 const NEW_TICKET: NewTicket = {
@@ -126,8 +125,8 @@ const DONE_SEARCH_ROW = {
   source: 'acme',
   sourceKey: '7',
   sourceId: null,
-  hostWindow: null,
   adhocKey: null,
+  host: null,
   branch: 'fix-7',
   links: '["https://example.com/acme/app/pull/8"]',
 };
@@ -205,7 +204,8 @@ describe('work row decoders', () => {
       prompted: true,
       interactive: false,
       first: true,
-      ticket: { title: 'Fix the app', source: 'acme', sourceKey: '7', sourceId: null, hostWindow: null, adhocKey: null },
+      ticket: { title: 'Fix the app', source: 'acme', sourceKey: '7', sourceId: null, adhocKey: null },
+      host: null,
       branch: 'fix-7',
       links: ['https://example.com/acme/app/pull/8'],
     });
@@ -218,6 +218,7 @@ describe('work row decoders', () => {
     expect(() => decodeWorkItem({ ...WORK_ITEM_ROW, doneReason: 1 })).toThrow("A workItems row's doneReason is not text.");
     expect(() => decodeDoneSearchEntry({ ...DONE_SEARCH_ROW, title: null })).toThrow("A tickets row's title is not text.");
     expect(() => decodeDoneSearchEntry({ ...DONE_SEARCH_ROW, links: '[1]' })).toThrow("A links row's links is not a JSON list of text.");
+    expect(() => decodeDoneSearchEntry({ ...DONE_SEARCH_ROW, host: 3 })).toThrow("A hostedConversations row's host is not text.");
   });
 
   it('refuse a ticket row whose column has the wrong type, naming the column', () => {
@@ -228,7 +229,6 @@ describe('work row decoders', () => {
     expect(() => decodeTicket({ ...TICKET_ROW, pool: true })).toThrow("A tickets row's pool is not 0 or 1.");
     expect(() => decodeTicket({ ...TICKET_ROW, blockers: '[{"url":1}]' })).toThrow("A tickets row's blockers is not a JSON list of blockers.");
     expect(() => decodeTicket({ ...TICKET_ROW, blockers: '[' })).toThrow("A tickets row's blockers is not a JSON list of blockers.");
-    expect(() => decodeTicket({ ...TICKET_ROW, hostWindow: undefined })).toThrow("A tickets row's hostWindow is not text.");
   });
 });
 
@@ -302,7 +302,7 @@ describe('WorkQueries', () => {
     expect(work.workItems(21).map((one) => one.id)).toEqual([child.id]);
     expect(work.workItems(20).map((one) => one.id)).toEqual([child.id, parent.id]);
     expect(work.doneSearchEntries(0, 100)).toEqual([
-      { id: parent.id, playbook: 'dev:fix', parentId: null, prompted: true, interactive: false, first: true, ticket: { title: 'Fix the app', source: 'acme', sourceKey: '7', sourceId: null, hostWindow: null, adhocKey: null }, branch: 'fix-7', links: [] },
+      { id: parent.id, playbook: 'dev:fix', parentId: null, prompted: true, interactive: false, first: true, ticket: { title: 'Fix the app', source: 'acme', sourceKey: '7', sourceId: null, adhocKey: null }, host: null, branch: 'fix-7', links: [] },
     ]);
   });
 

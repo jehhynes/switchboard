@@ -64,11 +64,6 @@ export interface Ticket {
   repo: string;
   /** The ad-hoc key of a ticket a ticket report moved to a source (PRD R83), so the key is not used again and the item window keeps its name. */
   adhocKey: string | null;
-  /**
-   * The VS Code window an ad hoc conversation stored by an older hub was started from (architecture.md § Hosted conversations): an item window's
-   * workspace file or a folder, compared by `hostKey`, which Open in VS Code opens. No new ticket gets one; null for every other ticket.
-   */
-  hostWindow?: string | null;
   /** The open issues the source lists as blocking this ticket, from the last complete poll that saw it (PRD R90); absent from an older hub's snapshot. */
   blockers?: TicketBlocker[];
 }

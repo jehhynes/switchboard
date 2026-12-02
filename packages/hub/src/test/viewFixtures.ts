@@ -76,6 +76,7 @@ export function item(id: number, patch: Partial<WorkItemView> = {}): WorkItemVie
     parentId: null,
     approval: null,
     ticket: { id, source: 'github', sourceKey: String(100 + id), ref: `#${100 + id}`, number: String(100 + id), repo: '', sourceId: null, title: `Issue <${id}>`, url: `https://github.com/o/r/issues/${100 + id}`, assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: NOW, repoRoot: '', adhocKey: null, blockers: [] },
+    host: null,
     triage: null,
     state: null,
     focus: `https://github.com/o/r/issues/${100 + id}`,

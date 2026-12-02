@@ -84,6 +84,7 @@ export class DoneSearch {
         interactive: entry.interactive,
         moved: entry.ticket.adhocKey !== null && entry.first,
         ticket: entry.ticket as Ticket,
+        host: entry.host,
         links: entry.links.map((target) => ({ target }) as Link),
         worktree: entry.branch === null ? null : ({ branch: entry.branch } as WorkItemView['worktree']),
       };

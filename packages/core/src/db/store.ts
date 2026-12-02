@@ -708,6 +708,14 @@ export const MIGRATIONS = [
   ALTER TABLE approvals ADD COLUMN state TEXT NOT NULL DEFAULT 'none' CHECK (state IN ('held', 'kept', 'none'));
   UPDATE approvals SET state = CASE WHEN stateBefore IN ('held', 'kept') THEN stateBefore ELSE 'none' END;
   ALTER TABLE approvals DROP COLUMN stateBefore;`,
+  // Hosted conversations (architecture.md § Hosted conversations): an older hub's ad hoc ticket's host window, moved off every ticket into a
+  // relation no new ticket joins.
+  `CREATE TABLE hostedConversations (
+    ticketId INTEGER PRIMARY KEY REFERENCES tickets(id) ON DELETE CASCADE,
+    host TEXT NOT NULL
+  );
+  INSERT INTO hostedConversations (ticketId, host) SELECT id, hostWindow FROM tickets WHERE hostWindow IS NOT NULL;
+  ALTER TABLE tickets DROP COLUMN hostWindow;`,
 ];
 
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */
@@ -798,6 +806,8 @@ export interface HistoryEvent extends EventRecord {
 /** Everything recorded about a ticket, for History (PRD R59). */
 export interface TicketHistory {
   ticket: Ticket;
+  /** The window that hosts the ticket's conversation, for a hosted conversation; null otherwise. */
+  host: string | null;
   /** Newest first, each with its sessions, triages, pastes and kept states oldest first; no task prompt. */
   /**
    * `prompted`: the work item has a task prompt, which a registered session's lacks (PRD R81); `prompt`: the prompt of an ad-hoc or task work
@@ -1618,6 +1628,7 @@ export class Store {
 
     return {
       ticket,
+      host: this.work.host(ticketId),
       workItems,
       poolTriages: triages.filter((triage) => triage.workItemId === null),
       worktree: this.work.worktreeFor(ticketId),
