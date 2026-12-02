@@ -36,7 +36,8 @@ Use concise, direct wording everywhere in this repository, including code, ident
 
 ## Example data
 
-Use only sanctioned neutral examples in code, tests, fixtures, docs and screenshots: the organisation `acme`, repositories `acme/app` and `acme/tools`, the project `acme`, people Ada and Ben, the host `example.com` and the email `someone@example.com`. Never use a real company's name, repository, issue number, customer, person or domain, including the operator's employer and its projects. Scrub real data from recorded fixtures before committing them. `npm run verify` fails on a blocked name in tracked files.
+- Never reference the operator's employer, its projects, people, customers or forum in code, tests, fixtures, docs or screenshots; `npm run verify` fails on a name [tools/blocked-names.txt](tools/blocked-names.txt) lists.
+- Scrub the employer's data from recorded fixtures before committing them.
 
 ## Documentation
 
