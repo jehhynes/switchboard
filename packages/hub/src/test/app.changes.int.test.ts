@@ -24,7 +24,7 @@ describe("the hub's worktree routes", { timeout: process.platform === 'win32' ? 
     const page = app.page!.opened();
     const other = app.page!.opened();
     const read = (path: string, query: Record<string, string> = {}, key = page) => routeOf(app, path)(query, { key, remote: false });
-    const notShown = { status: 403, body: { error: 'This page has no work item open, so that was not done. Open one and try again.' } };
+    const notShown = { status: 403, body: { error: 'This page has no work item open, so that was not done. Open one and try again.', code: 'out-of-scope' } };
 
     // Before a work item is open, every read and a tick are refused as out of scope.
     for (const path of [CHANGES.path, TREE.path, STACK.path]) {
@@ -50,9 +50,9 @@ describe("the hub's worktree routes", { timeout: process.platform === 'win32' ? 
     // The handlers' own rules refuse what the declarations take as text.
     expect(await read(FILE_RAW.path, { path: 'src/a.ts', side: 'disk' })).toEqual({ status: 404, body: { error: 'Only a picture or a PDF of this worktree is sent as a file.' } });
     expect(await read(DIFF.path, { path: '../x.ts' })).toEqual({ status: 400, body: { error: 'Expected a path relative to the worktree, sides 0 or 1, and ws ignore or none.' } });
-    expect(await read(FILE.path, { path: 'src/a.ts' })).toEqual({ status: 400, body: { error: 'Expected a path relative to the worktree and a side, disk or base.' } });
+    expect(await read(FILE.path, { path: 'src/a.ts' })).toEqual({ status: 400, body: { error: 'Expected a path relative to the worktree and a side, disk or base.', code: 'invalid-input' } });
     expect(await read(CHANGES.path, { from: 'nowhere' })).toEqual({ status: 400, body: { error: 'Expected from base, HEAD or a commit, and to worktree or a commit.' } });
-    expect(await read(SEARCH.path, { gen: '1' })).toEqual({ status: 400, body: { error: 'Expected q, and case, word and regex as 0 or 1, and gen as a number.' } });
+    expect(await read(SEARCH.path, { gen: '1' })).toEqual({ status: 400, body: { error: 'Expected q, and case, word and regex as 0 or 1, and gen as a number.', code: 'invalid-input' } });
     expect(await read(TREE.path, { dir: '../up' })).toEqual({ status: 400, body: { error: 'Expected dir as a plain relative path of a folder.' } });
     // Another page that has opened nothing reads nothing of this one's worktree.
     expect(await read(CHANGES.path, {}, other)).toEqual(notShown);
@@ -62,10 +62,10 @@ describe("the hub's worktree routes", { timeout: process.platform === 'win32' ? 
 
     expect(await tick({ window: page, scopeGen, opId: 't1', path: 'src/a.ts', hash, viewed: true })).toEqual({ status: 200, body: { path: 'src/a.ts', hash, viewed: true } });
     expect(await read(CHANGES.path)).toMatchObject({ body: { rows: [{ path: 'src/a.ts', viewed: true }] } });
-    expect(await tick({ window: page, scopeGen: scopeGen - 1, opId: 't2', path: 'src/a.ts', hash, viewed: false })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
+    expect(await tick({ window: page, scopeGen: scopeGen - 1, opId: 't2', path: 'src/a.ts', hash, viewed: false })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
     expect(await tick({ window: page, scopeGen, opId: 't3', path: 'src/a.ts', hash: 'other', viewed: false })).toMatchObject({ status: 409, body: { hash } });
     for (const malformed of [{ opId: '' }, { opId: undefined }, { opId: 'o'.repeat(201) }, { viewed: 'yes' }]) {
-      expect(await tick({ window: page, scopeGen, opId: 't5', path: 'src/a.ts', hash, viewed: false, ...malformed })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, path, hash, viewed[, from, to]}.' } });
+      expect(await tick({ window: page, scopeGen, opId: 't5', path: 'src/a.ts', hash, viewed: false, ...malformed })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, path, hash, viewed[, from, to]}.', code: 'invalid-input' } });
     }
     expect(await tick({ window: other, scopeGen: 0, opId: 't4', path: 'src/a.ts', hash, viewed: false })).toEqual(notShown);
   });

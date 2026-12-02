@@ -6,7 +6,7 @@ import { BASE_REFS, etagOf } from './changes.js';
 import type { RouteReply } from '../routes/server.js';
 import { nodeGit } from './git.js';
 import type { Git } from './git.js';
-import { outOfScope } from '../access/pageScopes.js';
+import { outOfScope, scopeChanged } from '../access/pageScopes.js';
 import type { PageScope } from '../access/pageScopes.js';
 
 /**
@@ -506,7 +506,7 @@ export class PageStack {
     const now = this.deps.scope(key);
 
     if (now === null || now.scopeGen !== scope.scopeGen || now.cwd !== scope.cwd || now.workItemId !== scope.workItemId) {
-      return { status: 409, body: { error: "The window's conversation changed." } };
+      return scopeChanged();
     }
 
     if ('error' in answer) {

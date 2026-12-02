@@ -272,13 +272,13 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const other = open(3).key;
     const refused = (patch: Record<string, unknown>, window = key) => sendVia(service, body(window, patch));
 
-    expect(await sendVia(service, { window: key, scopeGen: 1, sessionId: 's2', text: 'x' })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.' } });
-    expect(await refused({}, 'forged')).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
-    expect(await refused({ sessionId: 's3', launch: 'launch-3' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
-    expect(await refused({}, other)).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
-    expect(await refused({ scopeGen: 0 })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
-    expect(await refused({ text: '  \n ' })).toEqual({ status: 400, body: { error: 'The message is empty.' } });
-    expect(await refused({ text: 'x'.repeat(10_001) })).toEqual({ status: 400, body: { error: 'The message is longer than 10,000 characters.' } });
+    expect(await sendVia(service, { window: key, scopeGen: 1, sessionId: 's2', text: 'x' })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.', code: 'invalid-input' } });
+    expect(await refused({}, 'forged')).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
+    expect(await refused({ sessionId: 's3', launch: 'launch-3' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await refused({}, other)).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await refused({ scopeGen: 0 })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(await refused({ text: '  \n ' })).toEqual({ status: 400, body: { error: 'The message is empty.', code: 'invalid-input' } });
+    expect(await refused({ text: 'x'.repeat(10_001) })).toEqual({ status: 400, body: { error: 'The message is longer than 10,000 characters.', code: 'invalid-input' } });
     expect(await refused({ launch: 'launch-0' })).toEqual({ status: 409, body: { error: 'The session restarted while you typed. Send the message again.' } });
     held.cannotType_ = 'The terminal holder is from an older build and cannot type. To switch to this build, run hub.js holder stop --all.';
     expect(await refused({})).toEqual({ status: 409, body: { error: held.cannotType_ } });
@@ -299,7 +299,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     expect(await sendVia(service, body(key, { opId: 'op-c0', text: '/compact\nnow', command: true }))).toEqual({ status: 400, body: { error: 'A slash command is one line that starts with /name.' } });
     expect(await sendVia(service, body(key, { opId: 'op-c1', text: 'compact now', command: true }))).toEqual({ status: 400, body: { error: 'A slash command is one line that starts with /name.' } });
-    expect(await sendVia(service, body(key, { opId: 'op-c2', text: '/compact', command: 'yes' }))).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.' } });
+    expect(await sendVia(service, body(key, { opId: 'op-c2', text: '/compact', command: 'yes' }))).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.', code: 'invalid-input' } });
     expect(held.writes).toEqual([]);
 
     expect(await sendVia(service, body(key, { opId: 'op-c3', text: '/compact keep the plan', command: true }))).toMatchObject({ status: 200, body: { message: { id: 'm-1', text: '/compact keep the plan' } } });
@@ -358,7 +358,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     // A message an earlier session of the work item got with this opId.
     store.addMessage({ id: 'm-earlier', sessionId: 's1', workItemId: 2, at: NOW, origin: 'typed', text: 'old', transcriptUuid: null, provisional: false, withdrawn: false, delivery: 'sent', error: null, opId: 'op-1', pastedAt: NOW });
-    expect(await sendVia(service, body(key, { scopeGen: 0 }))).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
+    expect(await sendVia(service, body(key, { scopeGen: 0 }))).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
     expect(await sendVia(service, body(key))).toMatchObject({ status: 200, body: { message: { id: 'm-1', text: 'Fix the build' } } });
     // The same command again answers the current session's message, not the earlier session's, and adds none.
     expect(await sendVia(service, body(key))).toMatchObject({ status: 200, body: { message: { id: 'm-1' } } });

@@ -43,7 +43,7 @@ import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/ses
 import type { PromptKeyName } from '@switchboard/core/sessionInputRoutes';
 import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import { MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
-import { SEND_TRY_MS } from '@switchboard/core/route';
+import { REFUSAL, SEND_TRY_MS } from '@switchboard/core/route';
 import { traceTouches } from './shell/touchTrace.js';
 import { modalLayers } from './shell/layers.js';
 import { Dictation, speechRecognition } from './conversation/dictation.js';
@@ -53,7 +53,7 @@ import { settings } from './settings/settings.js';
 import { attachments, drawChips } from './conversation/attachments.js';
 import type { Attached } from './conversation/attachments.js';
 import { Connection } from './connection/connection.js';
-import { COMMAND_MS, CONVERSATION_CHANGED, FAILURE_TEXT, NAVIGATION_MS, READ_MS, request, timedFetch, transient } from './connection/request.js';
+import { COMMAND_MS, FAILURE_TEXT, NAVIGATION_MS, READ_MS, request, timedFetch, transient } from './connection/request.js';
 import type { Answer } from './connection/request.js';
 import { dotView, renderBanner, renderScreen, renderUpdate } from './connection/connectionView.js';
 import type { ConnectionView } from './connection/connectionView.js';
@@ -1556,7 +1556,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     // Settled: taken, or refused for good. No answer, an answer the page cannot read, or a refusal for a page key or scope generation the page
     // has not caught up with after a reconnect, which the hub gives before it looks at the opId, leaves it unsettled.
-    if (failed === null || failed.failure === 'bad' || (failed.status === 409 && failed.body['error'] !== CONVERSATION_CHANGED)) {
+    if (failed === null || failed.failure === 'bad' || (failed.status === 409 && failed.body['code'] !== REFUSAL.scopeChanged)) {
       keepSendOp(from, null, op);
     }
 

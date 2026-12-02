@@ -722,7 +722,7 @@ describe('the web page routes', () => {
       const refused = await fromPhone(command, local);
 
       expect(refused.status).toBe(403);
-      expect(JSON.parse(refused.body)).toEqual({ error: 'Do this from the page on the computer that runs Switchboard.' });
+      expect(JSON.parse(refused.body)).toEqual({ error: 'Do this from the page on the computer that runs Switchboard.', code: 'local-only' });
     }
 
     // A paired device lists and stops held sessions, from its own page only.
@@ -732,7 +732,7 @@ describe('the web page routes', () => {
       const other = await post(command, { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { id: 'h1' });
 
       expect(other.status).toBe(403);
-      expect(JSON.parse(other.body)).toEqual({ error: "This page's connection belongs to another sign-in or address. Reload the page." });
+      expect(JSON.parse(other.body)).toEqual({ error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' });
     }
 
     // This computer's page still opens links and VS Code, restarts the holder and uses Settings, from its own page only.
@@ -745,10 +745,10 @@ describe('the web page routes', () => {
 
     for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-list', 'held-stop', 'held-open', 'page-holder-restart']) {
       // From another origin, naming the phone's page, a page key no page holds or none.
-      expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: 'http://localhost:1' }, local)).body)).toEqual({ error: 'The page posts only from its own origin.' });
-      expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: here }, { ...local, window: 'page-2' })).body)).toEqual({ error: "This page's connection belongs to another sign-in or address. Reload the page." });
-      expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: here }, { ...local, window: 'page-9' })).body)).toEqual({ error: gone });
-      expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: here }, { ...local, window: undefined })).body)).toEqual({ error: gone });
+      expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: 'http://localhost:1' }, local)).body)).toEqual({ error: 'The page posts only from its own origin.', code: 'wrong-origin' });
+      expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: here }, { ...local, window: 'page-2' })).body)).toEqual({ error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' });
+      expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: here }, { ...local, window: 'page-9' })).body)).toEqual({ error: gone, code: 'page-closed' });
+      expect(JSON.parse((await post(command, { Cookie: localCookie, Origin: here }, { ...local, window: undefined })).body)).toEqual({ error: gone, code: 'page-closed' });
       expect((await post(command, { Cookie: 'sb_page=forged', Origin: here }, local)).status).toBe(401);
     }
 
@@ -798,7 +798,7 @@ describe('the web page routes', () => {
     // Revoking the phone ends its open page and leaves the others signed in.
     const phoneId = devices.devices[1]!.id;
 
-    expect(JSON.parse((await post('page-device-revoke', { Cookie: localCookie, Origin: here }, { id: 'zz' })).body)).toEqual({ error: 'Expected {window, id}, a device ID of 8 hex characters.' });
+    expect(JSON.parse((await post('page-device-revoke', { Cookie: localCookie, Origin: here }, { id: 'zz' })).body)).toEqual({ error: 'Expected {window, id}, a device ID of 8 hex characters.', code: 'invalid-input' });
     expect(JSON.parse((await post('page-device-revoke', { Cookie: localCookie, Origin: here }, { id: 'ffffffff' })).body)).toEqual({ error: 'No device has the ID ffffffff.' });
     expect(ended).toBe(false);
     expect(JSON.parse((await post('page-device-revoke', { Cookie: localCookie, Origin: here }, { id: phoneId })).body)).toEqual({ revoked: 1 });
@@ -905,16 +905,18 @@ describe('the web page routes', () => {
     // A post comes from an extension with JSON, never from a web page, the page's own origin included.
     const extension = { ...ts, Cookie: phone, Origin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop', 'Content-Type': 'application/json' };
 
-    expect((await send(server.port, 'POST', '/v1/browser/snooze', { ...extension, Origin: 'https://pc.tail.ts.net' }, { url: 'https://github.com/o/r/issues/2', until: null })).status).toBe(403);
+    const fromPage = await send(server.port, 'POST', '/v1/browser/snooze', { ...extension, Origin: 'https://pc.tail.ts.net' }, { url: 'https://github.com/o/r/issues/2', until: null });
+
+    expect([fromPage.status, JSON.parse(fromPage.body)]).toEqual([403, { error: 'forbidden origin', code: 'wrong-origin' }]);
     expect((await send(server.port, 'POST', '/v1/browser/snooze', { ...extension, 'Content-Type': 'text/plain' }, { url: 'https://github.com/o/r/issues/2', until: null })).status).toBe(415);
     expect((await send(server.port, 'POST', '/v1/browser/snooze', { ...extension, Cookie: localCookie }, { url: 'https://github.com/o/r/issues/2', until: null })).status).toBe(401);
     expect((await send(server.port, 'POST', '/v1/browser/cards', extension, {})).status).toBe(404);
     expect((await send(server.port, 'GET', '/v1/browser/snooze', { ...ts, Cookie: phone })).status).toBe(404);
-    expect(JSON.parse((await send(server.port, 'POST', '/v1/browser/snooze', extension, { url: 'https://github.com/o/r/issues/2', until: 'soon' })).body)).toEqual({ error: 'Expected {url, until}, where until is epoch milliseconds or null.' });
+    expect(JSON.parse((await send(server.port, 'POST', '/v1/browser/snooze', extension, { url: 'https://github.com/o/r/issues/2', until: 'soon' })).body)).toEqual({ error: 'Expected {url, until}, where until is epoch milliseconds or null.', code: 'invalid-input' });
     expect(browserPosts).toEqual([]);
     expect((await send(server.port, 'POST', '/v1/browser/unsnooze', { ...extension, Origin: 'https://pc.tail.ts.net' }, { url: 'https://github.com/o/r/issues/2' })).status).toBe(403);
     expect((await send(server.port, 'POST', '/v1/browser/unsnooze', { ...extension, Cookie: localCookie }, { url: 'https://github.com/o/r/issues/2' })).status).toBe(401);
-    expect(JSON.parse((await send(server.port, 'POST', '/v1/browser/unsnooze', extension, { url: 7 })).body)).toEqual({ error: 'Expected {url}.' });
+    expect(JSON.parse((await send(server.port, 'POST', '/v1/browser/unsnooze', extension, { url: 7 })).body)).toEqual({ error: 'Expected {url}.', code: 'invalid-input' });
     expect(browserPosts).toEqual([]);
     expect(await posted(server.port, SNOOZE, extension, { url: 'https://github.com/o/r/issues/2', until: 5 })).toEqual({ done: true });
     expect(await posted(server.port, UNSNOOZE, extension, { url: 'https://github.com/o/r/issues/2' })).toEqual({ done: true });
@@ -943,7 +945,7 @@ describe('the web page routes', () => {
       });
       const refused = await reply;
 
-      expect([refused.status, JSON.parse(refused.body)]).toEqual([403, { error: 'Remote access no longer allows this device.' }]);
+      expect([refused.status, JSON.parse(refused.body)]).toEqual([403, { error: 'Remote access no longer allows this device.', code: 'device-not-allowed' }]);
       remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['alex@example.com'] };
     }
 
@@ -1012,7 +1014,7 @@ describe('the web page routes', () => {
 
     for (const one of [generic, declared]) {
       one.slow.end('"page-2","name":"gh","enabled":true}');
-      expect(await until(one.answer)).toEqual({ status: 403, body: JSON.stringify({ error: 'Remote access no longer allows this device.' }) });
+      expect(await until(one.answer)).toEqual({ status: 403, body: JSON.stringify({ error: 'Remote access no longer allows this device.', code: 'device-not-allowed' }) });
     }
 
     await until(() => (ended.phone ? true : null));
@@ -1145,7 +1147,7 @@ describe('the web page routes', () => {
     // A read's query the declaration does not take is refused with its reason.
     const pathless = await send(server.port, 'GET', '/v1/conversation/file?window=page-1&side=disk', { Cookie: cookie });
 
-    expect([pathless.status, JSON.parse(pathless.body)]).toEqual([400, { error: 'Expected a path relative to the worktree and a side, disk or base.' }]);
+    expect([pathless.status, JSON.parse(pathless.body)]).toEqual([400, { error: 'Expected a path relative to the worktree and a side, disk or base.', code: 'invalid-input' }]);
     expect(posted).toEqual([]);
 
     // A worktree picture under the Changes routes' checks, always with the artifacts' sandbox.
@@ -1203,23 +1205,23 @@ describe('the web page routes', () => {
     expect(uploaded).toEqual([sent]);
 
     const ben = await signIn();
-    const refusals: Array<[string, Record<string, string>, number, string]> = [
-      [path, { Origin: origin }, 401, 'unauthorized'],
-      [path, { Cookie: 'sb_page=forged', Origin: origin }, 401, 'unauthorized'],
-      [path, { Cookie: cookie }, 403, 'The page posts only from its own origin.'],
-      [path, { Cookie: cookie, Origin: 'http://127.0.0.1:8766' }, 403, 'The page posts only from its own origin.'],
-      [path, { Cookie: cookie, Origin: `http://evil.example:${server.port}`, Host: `evil.example:${server.port}` }, 403, 'The page is served only as 127.0.0.1 or localhost.'],
-      [path.replace('page-1', 'page-9'), { Cookie: cookie, Origin: origin }, 403, "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page."],
+    const refusals: Array<[string, Record<string, string>, number, string, string]> = [
+      [path, { Origin: origin }, 401, 'unauthorized', 'signed-out'],
+      [path, { Cookie: 'sb_page=forged', Origin: origin }, 401, 'unauthorized', 'signed-out'],
+      [path, { Cookie: cookie }, 403, 'The page posts only from its own origin.', 'wrong-origin'],
+      [path, { Cookie: cookie, Origin: 'http://127.0.0.1:8766' }, 403, 'The page posts only from its own origin.', 'wrong-origin'],
+      [path, { Cookie: cookie, Origin: `http://evil.example:${server.port}`, Host: `evil.example:${server.port}` }, 403, 'The page is served only as 127.0.0.1 or localhost.', 'address-not-allowed'],
+      [path.replace('page-1', 'page-9'), { Cookie: cookie, Origin: origin }, 403, "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", 'page-closed'],
       // Ben is signed in, but page-1 is the first sign-in's page.
-      [path, { Cookie: ben, Origin: origin }, 403, "This page's connection belongs to another sign-in or address. Reload the page."],
-      [path.replace('scopeGen=3', 'scopeGen=x'), { Cookie: cookie, Origin: origin }, 400, 'Expected window, scopeGen and name, and retry as 1.'],
-      [path.replace('&name=notes%20one.txt', ''), { Cookie: cookie, Origin: origin }, 400, 'Expected window, scopeGen and name, and retry as 1.'],
+      [path, { Cookie: ben, Origin: origin }, 403, "This page's connection belongs to another sign-in or address. Reload the page.", 'other-sign-in'],
+      [path.replace('scopeGen=3', 'scopeGen=x'), { Cookie: cookie, Origin: origin }, 400, 'Expected window, scopeGen and name, and retry as 1.', 'invalid-input'],
+      [path.replace('&name=notes%20one.txt', ''), { Cookie: cookie, Origin: origin }, 400, 'Expected window, scopeGen and name, and retry as 1.', 'invalid-input'],
     ];
 
-    for (const [target, headers, status, error] of refusals) {
+    for (const [target, headers, status, error, code] of refusals) {
       const refused = await sendBytes(server.port, target, headers, bytes);
 
-      expect([refused.status, JSON.parse(refused.body)]).toEqual([status, { error }]);
+      expect([refused.status, JSON.parse(refused.body)]).toEqual([status, { error, code }]);
     }
 
     expect(uploaded).toEqual([sent]);
@@ -1276,7 +1278,7 @@ describe('the web page routes', () => {
     remoteAccess = { hosts: [], logins: [] };
     const phoneRefused = await phoneSending.end();
 
-    expect([phoneRefused.status, JSON.parse(phoneRefused.body)]).toEqual([403, { error: 'Remote access no longer allows this device.' }]);
+    expect([phoneRefused.status, JSON.parse(phoneRefused.body)]).toEqual([403, { error: 'Remote access no longer allows this device.', code: 'device-not-allowed' }]);
 
     const sending = pending(path, { Cookie: cookie, Origin: origin });
 
@@ -1285,7 +1287,7 @@ describe('the web page routes', () => {
     await until(() => (server.clients() === 1 ? true : null));
     const closed = await sending.end();
 
-    expect([closed.status, JSON.parse(closed.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }]);
+    expect([closed.status, JSON.parse(closed.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }]);
     expect(uploaded).toHaveLength(4);
     expect(uploadLogs).toContain('page: refused an upload from a paired device (403) after 1 KB');
     expect(uploadLogs).toContain('page: refused an upload from this computer (403) after 1 KB');
@@ -1461,7 +1463,7 @@ describe('the web page routes', () => {
       const crossed = await get(`/v1/conversation/${route}?window=page-1&path=shot.png&side=disk`, asPhone);
 
       expect(crossed.status).toBe(403);
-      expect(JSON.parse(crossed.body)).toEqual({ error: "This page's connection belongs to another sign-in or address. Reload the page." });
+      expect(JSON.parse(crossed.body)).toEqual({ error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' });
       expect((await get(`/v1/conversation/${route}?window=page-2&path=shot.png&side=disk`)).status).toBe(403);
     }
 
@@ -1552,14 +1554,14 @@ describe('the web page routes', () => {
     posted.length = 0;
 
     const refusals: Array<[Record<string, string>, unknown, number, unknown]> = [
-      [{ Cookie: ada, Origin: 'http://localhost:1' }, check, 403, { error: 'The page posts only from its own origin.' }],
-      [{ Cookie: 'sb_page=forged' }, check, 401, { error: 'unauthorized' }],
+      [{ Cookie: ada, Origin: 'http://localhost:1' }, check, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
+      [{ Cookie: 'sb_page=forged' }, check, 401, { error: 'unauthorized', code: 'signed-out' }],
       // Ben is signed in, but page-1 is Ada's page.
-      [{ Cookie: ben }, check, 403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }],
-      [{ Cookie: ada }, { ...check, window: 'page-9' }, 403, { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." }],
-      [{ Cookie: ada }, { settings: {} }, 403, { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." }],
-      [{ Cookie: ada }, { window: 'page-1', opId: 'o1' }, 400, { error: 'Expected {settings}.' }],
-      [{ Cookie: ada }, ['settings'], 403, { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." }],
+      [{ Cookie: ben }, check, 403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }],
+      [{ Cookie: ada }, { ...check, window: 'page-9' }, 403, { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' }],
+      [{ Cookie: ada }, { settings: {} }, 403, { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' }],
+      [{ Cookie: ada }, { window: 'page-1', opId: 'o1' }, 400, { error: 'Expected {settings}.', code: 'invalid-input' }],
+      [{ Cookie: ada }, ['settings'], 403, { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' }],
     ];
 
     for (const [headers, body, status, error] of refusals) {
@@ -1571,12 +1573,12 @@ describe('the web page routes', () => {
     for (const body of [{ window: 'page-1', value: {}, version: 3 }, { window: 'page-1', version: null }]) {
       const refused = await post(SETTINGS_SAVE.path, { Cookie: ada }, body);
 
-      expect([refused.status, JSON.parse(refused.body)]).toEqual([400, { error: 'Expected {value, version}.' }]);
+      expect([refused.status, JSON.parse(refused.body)]).toEqual([400, { error: 'Expected {value, version}.', code: 'invalid-input' }]);
     }
 
     const notJson = await sendBytes(server.port, SETTINGS_SAVE.path, { 'Content-Type': 'application/json', Origin: here, Cookie: ada }, Buffer.from('{"window":'));
 
-    expect([notJson.status, JSON.parse(notJson.body)]).toEqual([400, { error: 'body is not JSON' }]);
+    expect([notJson.status, JSON.parse(notJson.body)]).toEqual([400, { error: 'body is not JSON', code: 'invalid-input' }]);
     // The hub token reaches no page command.
     expect((await send(server.port, 'POST', SETTINGS_READ.path, { Authorization: `Bearer ${server.token}`, 'Content-Type': 'application/json' }, { window: 'page-1' })).status).toBe(404);
 
@@ -1590,7 +1592,7 @@ describe('the web page routes', () => {
 
     const remote = await send(server.port, 'POST', SETTINGS_READ.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { window: 'page-2' });
 
-    expect([remote.status, JSON.parse(remote.body)]).toEqual([403, { error: 'Do this from the page on the computer that runs Switchboard.' }]);
+    expect([remote.status, JSON.parse(remote.body)]).toEqual([403, { error: 'Do this from the page on the computer that runs Switchboard.', code: 'local-only' }]);
     expect(posted).toEqual([]);
 
     adaPage.destroy();
@@ -1637,16 +1639,16 @@ describe('the web page routes', () => {
 
     const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
-      [SOURCE_SET.path, { Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', name: 'gh', enabled: true }, 403, { error: 'The page posts only from its own origin.' }],
-      [SOURCES_POLL.path, { Cookie: 'sb_page=forged' }, { window: 'page-1' }, 401, { error: 'unauthorized' }],
-      [NOTICE_DISMISS.path, { Cookie: ada }, { window: 'page-9', all: true }, 403, { error: gone }],
-      [DONE_SEARCH.path, { Cookie: ada }, { text: 'signing', since: 0 }, 403, { error: gone }],
-      [SOURCE_SET.path, { Cookie: ada }, { window: 'page-1', name: '', enabled: true }, 400, { error: 'Expected {window, name, enabled}.' }],
-      [SOURCE_SET.path, { Cookie: ada }, { window: 'page-1', name: 'gh', enabled: 'yes' }, 400, { error: 'Expected {window, name, enabled}.' }],
-      [NOTICE_DISMISS.path, { Cookie: ada }, { window: 'page-1' }, 400, { error: 'Expected {window, id} or {window, all}.' }],
-      [NOTICE_DISMISS.path, { Cookie: ada }, { window: 'page-1', id: '', all: false }, 400, { error: 'Expected {window, id} or {window, all}.' }],
-      [DONE_SEARCH.path, { Cookie: ada }, { window: 'page-1', text: 'signing' }, 400, { error: 'Expected {window, text, since}, the search text and the epoch milliseconds to search from.' }],
-      [DONE_SEARCH.path, { Cookie: ada }, { window: 'page-1', text: 'signing', since: null }, 400, { error: 'Expected {window, text, since}, the search text and the epoch milliseconds to search from.' }],
+      [SOURCE_SET.path, { Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', name: 'gh', enabled: true }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
+      [SOURCES_POLL.path, { Cookie: 'sb_page=forged' }, { window: 'page-1' }, 401, { error: 'unauthorized', code: 'signed-out' }],
+      [NOTICE_DISMISS.path, { Cookie: ada }, { window: 'page-9', all: true }, 403, { error: gone, code: 'page-closed' }],
+      [DONE_SEARCH.path, { Cookie: ada }, { text: 'signing', since: 0 }, 403, { error: gone, code: 'page-closed' }],
+      [SOURCE_SET.path, { Cookie: ada }, { window: 'page-1', name: '', enabled: true }, 400, { error: 'Expected {window, name, enabled}.', code: 'invalid-input' }],
+      [SOURCE_SET.path, { Cookie: ada }, { window: 'page-1', name: 'gh', enabled: 'yes' }, 400, { error: 'Expected {window, name, enabled}.', code: 'invalid-input' }],
+      [NOTICE_DISMISS.path, { Cookie: ada }, { window: 'page-1' }, 400, { error: 'Expected {window, id} or {window, all}.', code: 'invalid-input' }],
+      [NOTICE_DISMISS.path, { Cookie: ada }, { window: 'page-1', id: '', all: false }, 400, { error: 'Expected {window, id} or {window, all}.', code: 'invalid-input' }],
+      [DONE_SEARCH.path, { Cookie: ada }, { window: 'page-1', text: 'signing' }, 400, { error: 'Expected {window, text, since}, the search text and the epoch milliseconds to search from.', code: 'invalid-input' }],
+      [DONE_SEARCH.path, { Cookie: ada }, { window: 'page-1', text: 'signing', since: null }, 400, { error: 'Expected {window, text, since}, the search text and the epoch milliseconds to search from.', code: 'invalid-input' }],
     ];
 
     for (const [path, headers, body, status, error] of refusals) {
@@ -1669,7 +1671,7 @@ describe('the web page routes', () => {
     const fromPhone = (window: string) => send(server.port, 'POST', SOURCE_SET.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { window, name: 'gh', enabled: true });
     const theirs = await fromPhone('page-1');
 
-    expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }]);
+    expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }]);
     expect(posted).toEqual([]);
     expect((await fromPhone('page-2')).status).toBe(200);
     expect(posted).toEqual([{ name: 'gh', enabled: true }]);
@@ -1721,17 +1723,17 @@ describe('the web page routes', () => {
     const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
     const malformed = 'Expected {opId, folder, provider, model?, prompt?, run?}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
-      [NEW_SESSION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', opId: 'n3', folder: 'D:/git', provider: 'claude' }, 403, { error: 'The page posts only from its own origin.' }],
-      [PROVIDER_LIST.path, { Cookie: 'sb_page=forged' }, { window: 'page-1' }, 401, { error: 'unauthorized' }],
-      [FOLDERS.path, { Cookie: ada }, { window: 'page-9' }, 403, { error: gone }],
-      [SCHEDULE_RUN.path, { Cookie: ada }, { opId: 'a2', schedule: 'nightly' }, 403, { error: gone }],
-      [FOLDERS.path, { Cookie: ada }, { window: 'page-1', path: 7 }, 400, { error: 'Expected {window, path?}.' }],
-      [NEW_SESSION.path, { Cookie: ada }, { window: 'page-1', opId: '', folder: 'D:/git', provider: 'claude' }, 400, { error: malformed }],
-      [NEW_SESSION.path, { Cookie: ada }, { window: 'page-1', opId: 'n4', folder: 'D:/git', provider: 'claude', run: 'later' }, 400, { error: malformed }],
-      [NEW_SESSION.path, { Cookie: ada }, { window: 'page-1', opId: 'n5', folder: 'D:/git', provider: 'claude', model: ' ' }, 400, { error: malformed }],
-      [NEW_SESSION.path, { Cookie: ada }, { window: 'page-1', opId: 'n6', provider: 'claude' }, 400, { error: malformed }],
-      [SCHEDULE_RUN.path, { Cookie: ada }, { window: 'page-1', opId: 'a3' }, 400, { error: 'Expected {window, opId, schedule}.' }],
-      [SCHEDULE_RUN.path, { Cookie: ada }, { window: 'page-1', opId: '', schedule: 'nightly' }, 400, { error: 'Expected {window, opId, schedule}.' }],
+      [NEW_SESSION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', opId: 'n3', folder: 'D:/git', provider: 'claude' }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
+      [PROVIDER_LIST.path, { Cookie: 'sb_page=forged' }, { window: 'page-1' }, 401, { error: 'unauthorized', code: 'signed-out' }],
+      [FOLDERS.path, { Cookie: ada }, { window: 'page-9' }, 403, { error: gone, code: 'page-closed' }],
+      [SCHEDULE_RUN.path, { Cookie: ada }, { opId: 'a2', schedule: 'nightly' }, 403, { error: gone, code: 'page-closed' }],
+      [FOLDERS.path, { Cookie: ada }, { window: 'page-1', path: 7 }, 400, { error: 'Expected {window, path?}.', code: 'invalid-input' }],
+      [NEW_SESSION.path, { Cookie: ada }, { window: 'page-1', opId: '', folder: 'D:/git', provider: 'claude' }, 400, { error: malformed, code: 'invalid-input' }],
+      [NEW_SESSION.path, { Cookie: ada }, { window: 'page-1', opId: 'n4', folder: 'D:/git', provider: 'claude', run: 'later' }, 400, { error: malformed, code: 'invalid-input' }],
+      [NEW_SESSION.path, { Cookie: ada }, { window: 'page-1', opId: 'n5', folder: 'D:/git', provider: 'claude', model: ' ' }, 400, { error: malformed, code: 'invalid-input' }],
+      [NEW_SESSION.path, { Cookie: ada }, { window: 'page-1', opId: 'n6', provider: 'claude' }, 400, { error: malformed, code: 'invalid-input' }],
+      [SCHEDULE_RUN.path, { Cookie: ada }, { window: 'page-1', opId: 'a3' }, 400, { error: 'Expected {window, opId, schedule}.', code: 'invalid-input' }],
+      [SCHEDULE_RUN.path, { Cookie: ada }, { window: 'page-1', opId: '', schedule: 'nightly' }, 400, { error: 'Expected {window, opId, schedule}.', code: 'invalid-input' }],
     ];
 
     for (const [path, headers, body, status, error] of refusals) {
@@ -1755,7 +1757,7 @@ describe('the web page routes', () => {
     const fromPhone = (window: string) => send(server.port, 'POST', FOLDERS.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { window, remote: false });
     const theirs = await fromPhone('page-1');
 
-    expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }]);
+    expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }]);
     expect(posted).toEqual([]);
     expect((await fromPhone('page-2')).status).toBe(200);
     expect(contexts).toEqual([{ key: 'page-2', remote: true }]);
@@ -1814,29 +1816,29 @@ describe('the web page routes', () => {
     const earlier = 'Expected {window, scopeGen, opId, sessionId, before, limit?}.';
     const tabs = 'Expected {window, workItemId, tab?, close?, reopen?, openOn?}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
-      [SELECT.path, { Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', workItemId: 4 }, 403, { error: 'The page posts only from its own origin.' }],
-      [SEEN.path, { Cookie: 'sb_page=forged' }, { window: 'page-1', scopeGen: 3, sessionId: 's2', ids: [] }, 401, { error: 'unauthorized' }],
-      [CONVERSATION_HISTORY.path, { Cookie: ada }, { window: 'page-9', scopeGen: 3, sessionId: 's2', before: null }, 403, { error: gone }],
-      [PAGE_TABS.path, { Cookie: ada }, { workItemId: 4, tab: 'console' }, 403, { error: gone }],
-      [SELECT.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 'x' }, 400, { error: 'Expected {window, scopeGen, opId, workItemId, sessionId?}.' }],
-      [SELECT.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 4, sessionId: 5 }, 400, { error: 'Expected {window, scopeGen, opId, workItemId, sessionId?}.' }],
-      [SELECT.path, { Cookie: ada }, { window: 'page-1', workItemId: 4 }, 400, { error: 'Expected {window, scopeGen, opId, workItemId, sessionId?}.' }],
-      [SELECT.path, { Cookie: ada }, { window: 'page-1', opId: '', workItemId: 4 }, 400, { error: 'Expected {window, scopeGen, opId, workItemId, sessionId?}.' }],
-      [SEEN.path, { Cookie: ada }, { window: 'page-1', opId: '', scopeGen: 3, sessionId: 's2', ids: [] }, 400, { error: 'Expected {window, scopeGen, opId, sessionId, ids}, with at most 200 IDs.' }],
-      [SEEN.path, { Cookie: ada }, { window: 'page-1', opId: 3, scopeGen: 3, sessionId: 's2', ids: [] }, 400, { error: 'Expected {window, scopeGen, opId, sessionId, ids}, with at most 200 IDs.' }],
-      [SEEN.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', scopeGen: 3, sessionId: 's2', ids: 'x' }, 400, { error: 'Expected {window, scopeGen, opId, sessionId, ids}, with at most 200 IDs.' }],
-      [SEEN.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', scopeGen: 3, sessionId: 's2', ids: Array.from({ length: 201 }, () => 'r1') }, 400, { error: 'Expected {window, scopeGen, opId, sessionId, ids}, with at most 200 IDs.' }],
-      [PAGE_FOCUS.path, { Cookie: ada }, { window: 'page-1' }, 400, { error: 'Expected {window, focused, notify?}.' }],
-      [PAGE_FOCUS.path, { Cookie: ada }, { window: 'page-1', focused: false, notify: 'yes' }, 400, { error: 'Expected {window, focused, notify?}.' }],
-      [CONVERSATION_HISTORY.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, sessionId: 's2' }, 400, { error: earlier }],
-      [CONVERSATION_HISTORY.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, sessionId: 's2', before: null, limit: 0 }, 400, { error: earlier }],
-      [TICKET_HISTORY.path, { Cookie: ada }, { window: 'page-1', ticketId: 'one' }, 400, { error: 'Expected {window, ticketId}.' }],
-      [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, tab: 'status' }, 400, { error: tabs }],
-      [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, tab: 'conversation' }, 400, { error: tabs }],
-      [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, openOn: 'console' }, 400, { error: tabs }],
-      [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, close: { path: 3 } }, 400, { error: tabs }],
-      [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, reopen: '' }, 400, { error: tabs }],
-      [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 'x', tab: 'console' }, 400, { error: tabs }],
+      [SELECT.path, { Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', workItemId: 4 }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
+      [SEEN.path, { Cookie: 'sb_page=forged' }, { window: 'page-1', scopeGen: 3, sessionId: 's2', ids: [] }, 401, { error: 'unauthorized', code: 'signed-out' }],
+      [CONVERSATION_HISTORY.path, { Cookie: ada }, { window: 'page-9', scopeGen: 3, sessionId: 's2', before: null }, 403, { error: gone, code: 'page-closed' }],
+      [PAGE_TABS.path, { Cookie: ada }, { workItemId: 4, tab: 'console' }, 403, { error: gone, code: 'page-closed' }],
+      [SELECT.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 'x' }, 400, { error: 'Expected {window, scopeGen, opId, workItemId, sessionId?}.', code: 'invalid-input' }],
+      [SELECT.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 4, sessionId: 5 }, 400, { error: 'Expected {window, scopeGen, opId, workItemId, sessionId?}.', code: 'invalid-input' }],
+      [SELECT.path, { Cookie: ada }, { window: 'page-1', workItemId: 4 }, 400, { error: 'Expected {window, scopeGen, opId, workItemId, sessionId?}.', code: 'invalid-input' }],
+      [SELECT.path, { Cookie: ada }, { window: 'page-1', opId: '', workItemId: 4 }, 400, { error: 'Expected {window, scopeGen, opId, workItemId, sessionId?}.', code: 'invalid-input' }],
+      [SEEN.path, { Cookie: ada }, { window: 'page-1', opId: '', scopeGen: 3, sessionId: 's2', ids: [] }, 400, { error: 'Expected {window, scopeGen, opId, sessionId, ids}, with at most 200 IDs.', code: 'invalid-input' }],
+      [SEEN.path, { Cookie: ada }, { window: 'page-1', opId: 3, scopeGen: 3, sessionId: 's2', ids: [] }, 400, { error: 'Expected {window, scopeGen, opId, sessionId, ids}, with at most 200 IDs.', code: 'invalid-input' }],
+      [SEEN.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', scopeGen: 3, sessionId: 's2', ids: 'x' }, 400, { error: 'Expected {window, scopeGen, opId, sessionId, ids}, with at most 200 IDs.', code: 'invalid-input' }],
+      [SEEN.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', scopeGen: 3, sessionId: 's2', ids: Array.from({ length: 201 }, () => 'r1') }, 400, { error: 'Expected {window, scopeGen, opId, sessionId, ids}, with at most 200 IDs.', code: 'invalid-input' }],
+      [PAGE_FOCUS.path, { Cookie: ada }, { window: 'page-1' }, 400, { error: 'Expected {window, focused, notify?}.', code: 'invalid-input' }],
+      [PAGE_FOCUS.path, { Cookie: ada }, { window: 'page-1', focused: false, notify: 'yes' }, 400, { error: 'Expected {window, focused, notify?}.', code: 'invalid-input' }],
+      [CONVERSATION_HISTORY.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, sessionId: 's2' }, 400, { error: earlier, code: 'invalid-input' }],
+      [CONVERSATION_HISTORY.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, sessionId: 's2', before: null, limit: 0 }, 400, { error: earlier, code: 'invalid-input' }],
+      [TICKET_HISTORY.path, { Cookie: ada }, { window: 'page-1', ticketId: 'one' }, 400, { error: 'Expected {window, ticketId}.', code: 'invalid-input' }],
+      [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, tab: 'status' }, 400, { error: tabs, code: 'invalid-input' }],
+      [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, tab: 'conversation' }, 400, { error: tabs, code: 'invalid-input' }],
+      [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, openOn: 'console' }, 400, { error: tabs, code: 'invalid-input' }],
+      [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, close: { path: 3 } }, 400, { error: tabs, code: 'invalid-input' }],
+      [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, reopen: '' }, 400, { error: tabs, code: 'invalid-input' }],
+      [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 'x', tab: 'console' }, 400, { error: tabs, code: 'invalid-input' }],
     ];
 
     for (const [path, headers, body, status, error] of refusals) {
@@ -1860,7 +1862,7 @@ describe('the web page routes', () => {
     const fromPhone = (window: string) => send(server.port, 'POST', SELECT.path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, { window, opId: 'o1', workItemId: 4 });
     const theirs = await fromPhone('page-1');
 
-    expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }]);
+    expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }]);
     expect(posted).toEqual([]);
     expect((await fromPhone('page-2')).status).toBe(200);
     expect(contexts).toEqual([{ key: 'page-2', remote: true }]);
@@ -1923,33 +1925,33 @@ describe('the web page routes', () => {
     const paste = 'Expected {window, scopeGen, workItemId, label}.';
     const open = 'Expected {window, opId, workItemId or ticketId, url}.';
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
-      [ROW_ACTION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Approve' }, 403, { error: 'The page posts only from its own origin.' }],
-      [POOL_ACTION.path, { Cookie: 'sb_page=forged' }, { window: 'page-1', opId: 'o1', ticketId: 9, label: 'Start' }, 401, { error: 'unauthorized' }],
-      [ROW_MOVE.path, { Cookie: ada }, { window: 'page-9', opId: 'o1', workItemId: 3, after: null }, 403, { error: gone }],
-      [ROW_PASTE.path, { Cookie: ada }, { scopeGen: 3, workItemId: 4, label: 'Reply' }, 403, { error: gone }],
-      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Snooze…', until: 'soon' }, 400, { error: action }],
-      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, action: 'start' }, 400, { error: action }],
-      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Add comment…', text: 5 }, 400, { error: action }],
-      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Add comment…', text: 'x'.repeat(100_001) }, 400, { error: action }],
-      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Snooze…', until: 5, comment: 'x'.repeat(10_001) }, 400, { error: action }],
-      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 4, label: 'Approve' }, 400, { error: action }],
-      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: '', workItemId: 4, label: 'Approve' }, 400, { error: action }],
-      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o'.repeat(201), workItemId: 4, label: 'Approve' }, 400, { error: action }],
-      [POOL_ACTION.path, { Cookie: ada }, { window: 'page-1', opId: '', ticketId: 9, label: 'Start' }, 400, { error: pool }],
-      [POOL_ACTION.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', ticketId: '9', label: 'Start' }, 400, { error: pool }],
-      [POOL_ACTION.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', ticketId: 9, label: 'Start', text: 7 }, 400, { error: pool }],
-      [ROW_MOVE.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: '3', after: null }, 400, { error: move }],
-      [ROW_MOVE.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 3 }, 400, { error: move }],
-      [ROW_MOVE.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 3, after: 1.5 }, 400, { error: move }],
-      [ROW_MOVE.path, { Cookie: ada }, { window: 'page-1', opId: '', workItemId: 3, after: null }, 400, { error: move }],
-      [ROW_COMMAND.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4 }, 400, { error: command }],
-      [ROW_COMMAND.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: '', workItemId: 4, label: 'Open in VS Code' }, 400, { error: command }],
-      [ROW_OPEN.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 4 }, 400, { error: open }],
-      [ROW_OPEN.path, { Cookie: ada }, { window: 'page-1', opId: '', workItemId: 4, url: 'https://example.com/' }, 400, { error: open }],
-      [ROW_OPEN.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 4, ticketId: 9, url: 'https://example.com/' }, 400, { error: open }],
-      [ROW_OPEN.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', url: 'https://example.com/' }, 400, { error: open }],
-      [ROW_PASTE.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, workItemId: 4 }, 400, { error: paste }],
-      [ROW_PASTE.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, label: 'Reply' }, 400, { error: paste }],
+      [ROW_ACTION.path, { Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Approve' }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
+      [POOL_ACTION.path, { Cookie: 'sb_page=forged' }, { window: 'page-1', opId: 'o1', ticketId: 9, label: 'Start' }, 401, { error: 'unauthorized', code: 'signed-out' }],
+      [ROW_MOVE.path, { Cookie: ada }, { window: 'page-9', opId: 'o1', workItemId: 3, after: null }, 403, { error: gone, code: 'page-closed' }],
+      [ROW_PASTE.path, { Cookie: ada }, { scopeGen: 3, workItemId: 4, label: 'Reply' }, 403, { error: gone, code: 'page-closed' }],
+      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Snooze…', until: 'soon' }, 400, { error: action, code: 'invalid-input' }],
+      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, action: 'start' }, 400, { error: action, code: 'invalid-input' }],
+      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Add comment…', text: 5 }, 400, { error: action, code: 'invalid-input' }],
+      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Add comment…', text: 'x'.repeat(100_001) }, 400, { error: action, code: 'invalid-input' }],
+      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Snooze…', until: 5, comment: 'x'.repeat(10_001) }, 400, { error: action, code: 'invalid-input' }],
+      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 4, label: 'Approve' }, 400, { error: action, code: 'invalid-input' }],
+      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: '', workItemId: 4, label: 'Approve' }, 400, { error: action, code: 'invalid-input' }],
+      [ROW_ACTION.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o'.repeat(201), workItemId: 4, label: 'Approve' }, 400, { error: action, code: 'invalid-input' }],
+      [POOL_ACTION.path, { Cookie: ada }, { window: 'page-1', opId: '', ticketId: 9, label: 'Start' }, 400, { error: pool, code: 'invalid-input' }],
+      [POOL_ACTION.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', ticketId: '9', label: 'Start' }, 400, { error: pool, code: 'invalid-input' }],
+      [POOL_ACTION.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', ticketId: 9, label: 'Start', text: 7 }, 400, { error: pool, code: 'invalid-input' }],
+      [ROW_MOVE.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: '3', after: null }, 400, { error: move, code: 'invalid-input' }],
+      [ROW_MOVE.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 3 }, 400, { error: move, code: 'invalid-input' }],
+      [ROW_MOVE.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 3, after: 1.5 }, 400, { error: move, code: 'invalid-input' }],
+      [ROW_MOVE.path, { Cookie: ada }, { window: 'page-1', opId: '', workItemId: 3, after: null }, 400, { error: move, code: 'invalid-input' }],
+      [ROW_COMMAND.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4 }, 400, { error: command, code: 'invalid-input' }],
+      [ROW_COMMAND.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, opId: '', workItemId: 4, label: 'Open in VS Code' }, 400, { error: command, code: 'invalid-input' }],
+      [ROW_OPEN.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 4 }, 400, { error: open, code: 'invalid-input' }],
+      [ROW_OPEN.path, { Cookie: ada }, { window: 'page-1', opId: '', workItemId: 4, url: 'https://example.com/' }, 400, { error: open, code: 'invalid-input' }],
+      [ROW_OPEN.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 4, ticketId: 9, url: 'https://example.com/' }, 400, { error: open, code: 'invalid-input' }],
+      [ROW_OPEN.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', url: 'https://example.com/' }, 400, { error: open, code: 'invalid-input' }],
+      [ROW_PASTE.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, workItemId: 4 }, 400, { error: paste, code: 'invalid-input' }],
+      [ROW_PASTE.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, label: 'Reply' }, 400, { error: paste, code: 'invalid-input' }],
     ];
 
     for (const [path, headers, body, status, error] of refusals) {
@@ -1971,12 +1973,12 @@ describe('the web page routes', () => {
     const fromPhone = (path: string, body: Record<string, unknown>) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, body);
     const theirs = await fromPhone(ROW_ACTION.path, { window: 'page-1', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Approve' });
 
-    expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }]);
+    expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }]);
 
     for (const [path, body] of [[ROW_OPEN.path, { opId: 'o1', workItemId: 4, url: 'https://example.com/' }], [ROW_COMMAND.path, { scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Open in VS Code' }]] as const) {
       const local = await fromPhone(path, { window: 'page-2', ...body });
 
-      expect([path, local.status, JSON.parse(local.body)]).toEqual([path, 403, { error: 'Do this from the page on the computer that runs Switchboard.' }]);
+      expect([path, local.status, JSON.parse(local.body)]).toEqual([path, 403, { error: 'Do this from the page on the computer that runs Switchboard.', code: 'local-only' }]);
     }
 
     expect(posted).toEqual([]);
@@ -2059,68 +2061,68 @@ describe('the web page routes', () => {
     const consoleForm = `Expected {window, scopeGen, opId, sessionId, launch, data, cols?, rows?} with data at most ${CONSOLE_INPUT_CHARS} characters, and cols and rows together.`;
     const page = (body: Record<string, unknown>) => ({ window: 'page-1', ...body });
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
-      [SEND.path, { Cookie: ada, Origin: 'http://localhost:1' }, page(message), 403, { error: 'The page posts only from its own origin.' }],
-      [PROMPT_KEY.path, { Cookie: 'sb_page=forged' }, page(key), 401, { error: 'unauthorized' }],
+      [SEND.path, { Cookie: ada, Origin: 'http://localhost:1' }, page(message), 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
+      [PROMPT_KEY.path, { Cookie: 'sb_page=forged' }, page(key), 401, { error: 'unauthorized', code: 'signed-out' }],
       // Ben is signed in, but page-1 is Ada's page.
-      [CONSOLE_INPUT.path, { Cookie: ben }, page(keys), 403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }],
-      [RESUME.path, { Cookie: ada }, { ...read, opId: 'o5', window: 'page-9' }, 403, { error: gone }],
-      [ANSWER.path, { Cookie: ada }, { scopeGen: 3, sessionId: 's1', requestId: 'r1', answer: 'accept' }, 403, { error: gone }],
-      [SEND.path, { Cookie: ada }, page({ ...message, opId: '' }), 400, { error: sendForm }],
-      [SEND.path, { Cookie: ada }, page({ ...message, opId: 'o'.repeat(201) }), 400, { error: sendForm }],
-      [SEND.path, { Cookie: ada }, page({ scopeGen: 3, opId: 'o1', sessionId: 's1', text: 'Ship it' }), 400, { error: sendForm }],
-      [SEND.path, { Cookie: ada }, page({ ...message, text: undefined }), 400, { error: sendForm }],
-      [SEND.path, { Cookie: ada }, page({ ...message, command: 'yes' }), 400, { error: sendForm }],
-      [SEND.path, { Cookie: ada }, page({ ...message, dictated: 1 }), 400, { error: sendForm }],
-      [SEND.path, { Cookie: ada }, page({ ...message, answers: [] }), 400, { error: sendForm }],
-      [SEND.path, { Cookie: ada }, page({ ...message, answers: [{ ...card, letters: ['Z'] }] }), 400, { error: sendForm }],
-      [SEND.path, { Cookie: ada }, page({ ...message, answers: [{ ...card, card: 'r1' }] }), 400, { error: sendForm }],
+      [CONSOLE_INPUT.path, { Cookie: ben }, page(keys), 403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }],
+      [RESUME.path, { Cookie: ada }, { ...read, opId: 'o5', window: 'page-9' }, 403, { error: gone, code: 'page-closed' }],
+      [ANSWER.path, { Cookie: ada }, { scopeGen: 3, sessionId: 's1', requestId: 'r1', answer: 'accept' }, 403, { error: gone, code: 'page-closed' }],
+      [SEND.path, { Cookie: ada }, page({ ...message, opId: '' }), 400, { error: sendForm, code: 'invalid-input' }],
+      [SEND.path, { Cookie: ada }, page({ ...message, opId: 'o'.repeat(201) }), 400, { error: sendForm, code: 'invalid-input' }],
+      [SEND.path, { Cookie: ada }, page({ scopeGen: 3, opId: 'o1', sessionId: 's1', text: 'Ship it' }), 400, { error: sendForm, code: 'invalid-input' }],
+      [SEND.path, { Cookie: ada }, page({ ...message, text: undefined }), 400, { error: sendForm, code: 'invalid-input' }],
+      [SEND.path, { Cookie: ada }, page({ ...message, command: 'yes' }), 400, { error: sendForm, code: 'invalid-input' }],
+      [SEND.path, { Cookie: ada }, page({ ...message, dictated: 1 }), 400, { error: sendForm, code: 'invalid-input' }],
+      [SEND.path, { Cookie: ada }, page({ ...message, answers: [] }), 400, { error: sendForm, code: 'invalid-input' }],
+      [SEND.path, { Cookie: ada }, page({ ...message, answers: [{ ...card, letters: ['Z'] }] }), 400, { error: sendForm, code: 'invalid-input' }],
+      [SEND.path, { Cookie: ada }, page({ ...message, answers: [{ ...card, card: 'r1' }] }), 400, { error: sendForm, code: 'invalid-input' }],
       // Two rows for one question, or answers sent as a command.
-      [SEND.path, { Cookie: ada }, page({ ...message, answers: [card, { ...card, letters: ['B'] }] }), 400, { error: sendForm }],
-      [SEND.path, { Cookie: ada }, page({ ...message, answers: [card], command: true }), 400, { error: sendForm }],
-      [SEND.path, { Cookie: ada }, page({ ...message, answers: [{ ...card, other: 'x'.repeat(10_001) }] }), 400, { error: sendForm }],
-      [SEND.path, { Cookie: ada }, page({ ...message, text: ' \n ' }), 400, { error: 'The message is empty.' }],
-      [SEND.path, { Cookie: ada }, page({ ...message, text: 'x'.repeat(10_001) }), 400, { error: 'The message is longer than 10,000 characters.' }],
-      [CARD_DRAFT.path, { Cookie: ada, Origin: 'http://localhost:1' }, page(draft), 403, { error: 'The page posts only from its own origin.' }],
-      [CARD_DISMISS.path, { Cookie: 'sb_page=forged' }, page(dismissal), 401, { error: 'unauthorized' }],
-      [CARD_DISMISS.path, { Cookie: ben }, page(dismissal), 403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }],
-      [CARD_DISMISS.path, { Cookie: ada, Origin: 'http://localhost:1' }, page(dismissal), 403, { error: 'The page posts only from its own origin.' }],
-      [CARD_DRAFT.path, { Cookie: 'sb_page=forged' }, page(draft), 401, { error: 'unauthorized' }],
-      [CARD_DRAFT.path, { Cookie: ben }, page(draft), 403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }],
-      [CARD_DRAFT.path, { Cookie: ada }, { ...draft, window: 'page-9' }, 403, { error: gone }],
-      [CARD_DISMISS.path, { Cookie: ada }, { ...dismissal, window: 'page-9' }, 403, { error: gone }],
-      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, opId: '' }), 400, { error: draftForm }],
-      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, card: 'status:x' }), 400, { error: draftForm }],
-      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, card: 'reply:r1#port-choice' }), 400, { error: draftForm }],
-      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: 'Bad Slug', picks: {} } }), 400, { error: draftForm }],
-      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null } }), 400, { error: draftForm }],
-      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: [] } }), 400, { error: draftForm }],
-      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: { 'port-choice': { letters: ['a'], other: null } } } }), 400, { error: draftForm }],
-      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: { 'port-choice': { letters: ['A'] } } } }), 400, { error: draftForm }],
-      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: { 'port-choice': { letters: [], other: 'x'.repeat(10_001) } } } }), 400, { error: draftForm }],
-      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: { 'Bad Slug': { letters: [], other: null } } } }), 400, { error: draftForm }],
-      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: Object.fromEntries(Array.from({ length: 41 }, (_, index) => [`question-${index}`, { letters: [], other: null }])) } }), 400, { error: draftForm }],
-      [CARD_DISMISS.path, { Cookie: ada }, page({ ...dismissal, opId: '' }), 400, { error: dismissForm }],
-      [CARD_DISMISS.path, { Cookie: ada }, page({ ...dismissal, slug: 'No' }), 400, { error: dismissForm }],
-      [CARD_DISMISS.path, { Cookie: ada }, page({ ...dismissal, scopeGen: undefined }), 400, { error: dismissForm }],
-      [ANSWER.path, { Cookie: ada }, page({ scopeGen: 3, sessionId: 's1', requestId: 'r1', answer: 5 }), 400, { error: answerForm }],
-      [ANSWER.path, { Cookie: ada }, page({ scopeGen: 3, sessionId: 's1', requestId: 'r1', answer: { q1: 1 } }), 400, { error: answerForm }],
-      [ANSWER.path, { Cookie: ada }, page({ scopeGen: 3, sessionId: 's1', answer: 'accept' }), 400, { error: answerForm }],
-      [RESUME.path, { Cookie: ada }, page({ scopeGen: 3, opId: 'o5' }), 400, { error: readForm }],
-      [RESUME.path, { Cookie: ada }, page(read), 400, { error: readForm }],
-      [RESUME.path, { Cookie: ada }, page({ ...read, opId: '' }), 400, { error: readForm }],
-      [PROMPT.path, { Cookie: ada }, page({ ...read, scopeGen: '3' }), 400, { error: readForm }],
-      [CONTEXT_DETAILS.path, { Cookie: ada }, page({ scopeGen: 3 }), 400, { error: readForm }],
-      [COMMANDS.path, { Cookie: ada }, page({ sessionId: 's1' }), 400, { error: readForm }],
-      [PROMPT_KEY.path, { Cookie: ada }, page({ ...key, key: '0' }), 400, { error: keyForm }],
-      [PROMPT_KEY.path, { Cookie: ada }, page({ ...key, key: 'enter' }), 400, { error: keyForm }],
-      [PROMPT_KEY.path, { Cookie: ada }, page({ ...key, launch: undefined }), 400, { error: keyForm }],
-      [PROMPT_KEY.path, { Cookie: ada }, page({ ...key, opId: '' }), 400, { error: keyForm }],
-      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, data: '' }), 400, { error: consoleForm }],
-      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, cols: 100 }), 400, { error: consoleForm }],
-      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, cols: 0, rows: 30 }), 400, { error: consoleForm }],
-      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, cols: 100.5, rows: 30 }), 400, { error: consoleForm }],
-      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, data: 'x'.repeat(CONSOLE_INPUT_CHARS + 1) }), 400, { error: consoleForm }],
-      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, opId: '' }), 400, { error: consoleForm }],
+      [SEND.path, { Cookie: ada }, page({ ...message, answers: [card, { ...card, letters: ['B'] }] }), 400, { error: sendForm, code: 'invalid-input' }],
+      [SEND.path, { Cookie: ada }, page({ ...message, answers: [card], command: true }), 400, { error: sendForm, code: 'invalid-input' }],
+      [SEND.path, { Cookie: ada }, page({ ...message, answers: [{ ...card, other: 'x'.repeat(10_001) }] }), 400, { error: sendForm, code: 'invalid-input' }],
+      [SEND.path, { Cookie: ada }, page({ ...message, text: ' \n ' }), 400, { error: 'The message is empty.', code: 'invalid-input' }],
+      [SEND.path, { Cookie: ada }, page({ ...message, text: 'x'.repeat(10_001) }), 400, { error: 'The message is longer than 10,000 characters.', code: 'invalid-input' }],
+      [CARD_DRAFT.path, { Cookie: ada, Origin: 'http://localhost:1' }, page(draft), 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
+      [CARD_DISMISS.path, { Cookie: 'sb_page=forged' }, page(dismissal), 401, { error: 'unauthorized', code: 'signed-out' }],
+      [CARD_DISMISS.path, { Cookie: ben }, page(dismissal), 403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }],
+      [CARD_DISMISS.path, { Cookie: ada, Origin: 'http://localhost:1' }, page(dismissal), 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
+      [CARD_DRAFT.path, { Cookie: 'sb_page=forged' }, page(draft), 401, { error: 'unauthorized', code: 'signed-out' }],
+      [CARD_DRAFT.path, { Cookie: ben }, page(draft), 403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }],
+      [CARD_DRAFT.path, { Cookie: ada }, { ...draft, window: 'page-9' }, 403, { error: gone, code: 'page-closed' }],
+      [CARD_DISMISS.path, { Cookie: ada }, { ...dismissal, window: 'page-9' }, 403, { error: gone, code: 'page-closed' }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, opId: '' }), 400, { error: draftForm, code: 'invalid-input' }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, card: 'status:x' }), 400, { error: draftForm, code: 'invalid-input' }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, card: 'reply:r1#port-choice' }), 400, { error: draftForm, code: 'invalid-input' }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: 'Bad Slug', picks: {} } }), 400, { error: draftForm, code: 'invalid-input' }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null } }), 400, { error: draftForm, code: 'invalid-input' }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: [] } }), 400, { error: draftForm, code: 'invalid-input' }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: { 'port-choice': { letters: ['a'], other: null } } } }), 400, { error: draftForm, code: 'invalid-input' }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: { 'port-choice': { letters: ['A'] } } } }), 400, { error: draftForm, code: 'invalid-input' }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: { 'port-choice': { letters: [], other: 'x'.repeat(10_001) } } } }), 400, { error: draftForm, code: 'invalid-input' }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: { 'Bad Slug': { letters: [], other: null } } } }), 400, { error: draftForm, code: 'invalid-input' }],
+      [CARD_DRAFT.path, { Cookie: ada }, page({ ...draft, draft: { step: null, picks: Object.fromEntries(Array.from({ length: 41 }, (_, index) => [`question-${index}`, { letters: [], other: null }])) } }), 400, { error: draftForm, code: 'invalid-input' }],
+      [CARD_DISMISS.path, { Cookie: ada }, page({ ...dismissal, opId: '' }), 400, { error: dismissForm, code: 'invalid-input' }],
+      [CARD_DISMISS.path, { Cookie: ada }, page({ ...dismissal, slug: 'No' }), 400, { error: dismissForm, code: 'invalid-input' }],
+      [CARD_DISMISS.path, { Cookie: ada }, page({ ...dismissal, scopeGen: undefined }), 400, { error: dismissForm, code: 'invalid-input' }],
+      [ANSWER.path, { Cookie: ada }, page({ scopeGen: 3, sessionId: 's1', requestId: 'r1', answer: 5 }), 400, { error: answerForm, code: 'invalid-input' }],
+      [ANSWER.path, { Cookie: ada }, page({ scopeGen: 3, sessionId: 's1', requestId: 'r1', answer: { q1: 1 } }), 400, { error: answerForm, code: 'invalid-input' }],
+      [ANSWER.path, { Cookie: ada }, page({ scopeGen: 3, sessionId: 's1', answer: 'accept' }), 400, { error: answerForm, code: 'invalid-input' }],
+      [RESUME.path, { Cookie: ada }, page({ scopeGen: 3, opId: 'o5' }), 400, { error: readForm, code: 'invalid-input' }],
+      [RESUME.path, { Cookie: ada }, page(read), 400, { error: readForm, code: 'invalid-input' }],
+      [RESUME.path, { Cookie: ada }, page({ ...read, opId: '' }), 400, { error: readForm, code: 'invalid-input' }],
+      [PROMPT.path, { Cookie: ada }, page({ ...read, scopeGen: '3' }), 400, { error: readForm, code: 'invalid-input' }],
+      [CONTEXT_DETAILS.path, { Cookie: ada }, page({ scopeGen: 3 }), 400, { error: readForm, code: 'invalid-input' }],
+      [COMMANDS.path, { Cookie: ada }, page({ sessionId: 's1' }), 400, { error: readForm, code: 'invalid-input' }],
+      [PROMPT_KEY.path, { Cookie: ada }, page({ ...key, key: '0' }), 400, { error: keyForm, code: 'invalid-input' }],
+      [PROMPT_KEY.path, { Cookie: ada }, page({ ...key, key: 'enter' }), 400, { error: keyForm, code: 'invalid-input' }],
+      [PROMPT_KEY.path, { Cookie: ada }, page({ ...key, launch: undefined }), 400, { error: keyForm, code: 'invalid-input' }],
+      [PROMPT_KEY.path, { Cookie: ada }, page({ ...key, opId: '' }), 400, { error: keyForm, code: 'invalid-input' }],
+      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, data: '' }), 400, { error: consoleForm, code: 'invalid-input' }],
+      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, cols: 100 }), 400, { error: consoleForm, code: 'invalid-input' }],
+      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, cols: 0, rows: 30 }), 400, { error: consoleForm, code: 'invalid-input' }],
+      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, cols: 100.5, rows: 30 }), 400, { error: consoleForm, code: 'invalid-input' }],
+      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, data: 'x'.repeat(CONSOLE_INPUT_CHARS + 1) }), 400, { error: consoleForm, code: 'invalid-input' }],
+      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, opId: '' }), 400, { error: consoleForm, code: 'invalid-input' }],
     ];
 
     for (const [path, headers, body, status, error] of refusals) {
@@ -2142,7 +2144,7 @@ describe('the web page routes', () => {
     const fromPhone = (path: string, body: Record<string, unknown>) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, body);
     const theirs = await fromPhone(SEND.path, page(message));
 
-    expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }]);
+    expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }]);
     expect(posted).toEqual([]);
 
     // It reads the context meter's details too, which start Claude Code on this computer for its plan usage.
@@ -2189,14 +2191,14 @@ describe('the web page routes', () => {
     const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
     const form = 'Expected {window, scopeGen, opId, path, hash, viewed[, from, to]}.';
     const refusals: Array<[Record<string, string>, unknown, number, unknown]> = [
-      [{ Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', ...tick }, 403, { error: 'The page posts only from its own origin.' }],
-      [{ Cookie: 'sb_page=forged' }, { window: 'page-1', ...tick }, 401, { error: 'unauthorized' }],
+      [{ Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', ...tick }, 403, { error: 'The page posts only from its own origin.', code: 'wrong-origin' }],
+      [{ Cookie: 'sb_page=forged' }, { window: 'page-1', ...tick }, 401, { error: 'unauthorized', code: 'signed-out' }],
       // Ben is signed in, but page-1 is Ada's page.
-      [{ Cookie: ben }, { window: 'page-1', ...tick }, 403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }],
-      [{ Cookie: ada }, { window: 'page-9', ...tick }, 403, { error: gone }],
-      [{ Cookie: ada }, { window: 'page-1', ...tick, viewed: 'yes' }, 400, { error: form }],
-      [{ Cookie: ada }, { window: 'page-1', ...tick, scopeGen: '3' }, 400, { error: form }],
-      [{ Cookie: ada }, { window: 'page-1', ...tick, hash: undefined }, 400, { error: form }],
+      [{ Cookie: ben }, { window: 'page-1', ...tick }, 403, { error: "This page's connection belongs to another sign-in or address. Reload the page.", code: 'other-sign-in' }],
+      [{ Cookie: ada }, { window: 'page-9', ...tick }, 403, { error: gone, code: 'page-closed' }],
+      [{ Cookie: ada }, { window: 'page-1', ...tick, viewed: 'yes' }, 400, { error: form, code: 'invalid-input' }],
+      [{ Cookie: ada }, { window: 'page-1', ...tick, scopeGen: '3' }, 400, { error: form, code: 'invalid-input' }],
+      [{ Cookie: ada }, { window: 'page-1', ...tick, hash: undefined }, 400, { error: form, code: 'invalid-input' }],
     ];
 
     for (const [headers, body, status, error] of refusals) {

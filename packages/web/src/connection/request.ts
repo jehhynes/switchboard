@@ -1,6 +1,8 @@
 // The page's requests to its hub (architecture.md § Web page, Requests): every one ends within its timeout, so no lock waits on a hung
 // connection, and every failure reads as one plain sentence.
 
+import { REFUSAL } from '@switchboard/core/route';
+
 /** How long a request may take: a read, a command, and opening a work item; the page's routes declare theirs from the same. */
 export { COMMAND_MS, NAVIGATION_MS, READ_MS } from '@switchboard/core/route';
 /** The waits between a retried command's attempts, the last repeating. */
@@ -12,13 +14,8 @@ export const RETRY_MS = [500, 1_000, 2_000, 4_000];
  */
 export type Failure = 'network' | 'timeout' | 'unavailable' | 'signedOut' | 'refused' | 'bad';
 
-/**
- * The hub's refusal of a command for a scope generation the page has not caught up with (`CONVERSATION_CHANGED` in
- * packages/hub/src/conversation/conversation.ts). The hub keeps this text, which a page of an older build compares, so the page says it in its own words.
- */
-const HUB_CONVERSATION_CHANGED = "The window's conversation changed.";
-/** What the page says for that refusal. */
-export const CONVERSATION_CHANGED = 'You switched to another session, so that was not done. Try again.';
+/** What the page says for the hub's refusal of a command for a scope generation the page has not caught up with (`REFUSAL.scopeChanged`). */
+const CONVERSATION_CHANGED = 'You switched to another session, so that was not done. Try again.';
 
 /** What a failure says when the hub gave no reason of its own. */
 export const FAILURE_TEXT: Record<Failure, string> = {
@@ -190,7 +187,7 @@ async function once(fetcher: typeof fetch, url: string, init: RequestInit): Prom
   } else if (failure !== null && typeof body['error'] !== 'string') {
     // With no reason from the hub, the status is the only clue left (the operator's decision, 2026-11-25).
     body = { ...body, error: FAILURE_TEXT[failure].replace(/^([^.]*)\./, `$1 (status ${response.status}).`) };
-  } else if (body['error'] === HUB_CONVERSATION_CHANGED) {
+  } else if (body['code'] === REFUSAL.scopeChanged) {
     body = { ...body, error: CONVERSATION_CHANGED };
   }
 

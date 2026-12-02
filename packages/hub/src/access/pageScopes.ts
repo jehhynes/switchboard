@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { Session, WorkItem } from '@switchboard/core';
+import { REFUSAL } from '@switchboard/core/route';
+import type { RefusalCode } from '@switchboard/core/route';
 import { windowOf } from '../read-model/dock.js';
 import { pageGroups } from './page.js';
 import type { Snapshot } from '../read-model/snapshot.js';
@@ -21,8 +23,16 @@ export const OTHER_SIGN_IN = "This page's connection belongs to another sign-in 
  * The 403 for a request outside a page's scope (architecture.md § Window scope), saying which of the scope rule's facts failed: the key is no
  * connected page's (`known` false), the page has no work item open (`scope` null), or the request names something the page does not show.
  */
-export function outOfScope(known: boolean, scope: PageScope | null): { status: 403; body: { error: string } } {
-  return { status: 403, body: { error: !known ? PAGE_GONE : scope === null ? NOTHING_OPEN : NOT_SHOWN } };
+export function outOfScope(known: boolean, scope: PageScope | null): { status: 403; body: { error: string; code: RefusalCode } } {
+  return { status: 403, body: !known ? { error: PAGE_GONE, code: REFUSAL.pageClosed } : { error: scope === null ? NOTHING_OPEN : NOT_SHOWN, code: REFUSAL.outOfScope } };
+}
+
+// Kept as it is: an open page of an older build compares it to keep a send's opId for a retry; the page shows its own words for it.
+const CONVERSATION_CHANGED = "The window's conversation changed.";
+
+/** The 409 for a command or read for a scope generation that is no longer the page's, as after it opened another conversation. */
+export function scopeChanged(): { status: 409; body: { error: string; code: RefusalCode } } {
+  return { status: 409, body: { error: CONVERSATION_CHANGED, code: REFUSAL.scopeChanged } };
 }
 
 /** One of a page's conversations (architecture.md § Window scope): a work item of the selected work item's group. */

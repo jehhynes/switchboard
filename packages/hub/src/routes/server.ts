@@ -5,10 +5,10 @@ import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 import { pipeline } from 'node:stream';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
-import { BROWSER_EXTENSION_ID } from '@switchboard/core';
+import { BROWSER_EXTENSION_ID, REFUSAL } from '@switchboard/core';
 import { EXTENSION_PATH } from '@switchboard/core';
 import type { HubIdentity, Route } from '@switchboard/core';
-import type { FileRoute, UploadRoute } from '@switchboard/core/route';
+import type { FileRoute, RefusalCode, UploadRoute } from '@switchboard/core/route';
 import { DEVICE_REVOKE, DEVICES, PAIR } from '@switchboard/core/deviceRoutes';
 import type { DeviceView, Pairing } from '@switchboard/core/deviceRoutes';
 import { Paused } from '../activity.js';
@@ -46,8 +46,11 @@ export interface RouteContext {
 /** The statuses a route handler refuses with: any but 200, so only a body of the route's declared response answers 200. */
 export type RefusalStatus = 400 | 403 | 404 | 409 | 500 | 503;
 
-/** A refusal's body: why, with any detail the page reads beside it, such as a change route's `stale`, or each error of a settings draft. */
-export type RefusalBody = { error: string; [detail: string]: unknown } | { errors: string[] };
+/**
+ * A refusal's body: why, with the refusal's code when it has one, and any detail the page reads beside it, such as a change route's `stale`, or
+ * each error of a settings draft.
+ */
+export type RefusalBody = { error: string; code?: RefusalCode; [detail: string]: unknown } | { errors: string[] };
 
 /** A route handler's refusal, which carries no `ETag` and no file. */
 export type Refusal = { status: RefusalStatus; body: RefusalBody; etag?: never; file?: never };
@@ -83,7 +86,7 @@ export function handleRoute<I, O>(route: Route<I, O>, handle: (input: I, context
     answer: async (body, context) => {
       const input = route.input.parse(body);
 
-      return 'error' in input ? { status: 400, body: { error: input.error } } : handle(input.value, context);
+      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, context);
     },
   };
 }
@@ -95,7 +98,7 @@ export function handleUpload<I, O>(route: UploadRoute<I, O>, handle: (input: I, 
     answer: async (query, context, bytes = Buffer.alloc(0)) => {
       const input = route.input.parse(query);
 
-      return 'error' in input ? { status: 400, body: { error: input.error } } : handle(input.value, bytes, context);
+      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, bytes, context);
     },
   };
 }
@@ -107,7 +110,7 @@ export function handleFileRoute<I>(route: FileRoute<I>, handle: (input: I, conte
     answer: async (query, context) => {
       const input = route.input.parse(query);
 
-      return 'error' in input ? { status: 400, body: { error: input.error } } : handle(input.value, context);
+      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, context);
     },
   };
 }
@@ -362,7 +365,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
     const stream = closing ? null : (options.conversation?.(key, write) ?? null);
 
     if (stream === null) {
-      json(response, 403, { error: PAGE_GONE });
+      json(response, 403, { error: PAGE_GONE, code: REFUSAL.pageClosed });
       return;
     }
 
@@ -491,7 +494,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
 
     if ('refused' in origin) {
       if (isUpload) logUpload('403', 'unknown', 0);
-      json(response, 403, { error: origin.refused });
+      json(response, 403, { error: origin.refused, code: REFUSAL.address });
       return true;
     }
 
@@ -640,7 +643,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
         response.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': remote ? PAIR_CSP : PAGE_CSP });
         response.end(remote ? pairHtml(false) : SIGNED_OUT_HTML);
       } else {
-        json(response, 401, { error: 'unauthorized' });
+        json(response, 401, { error: 'unauthorized', code: REFUSAL.signedOut });
       }
 
       return true;
@@ -808,7 +811,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
 
     if (request.method === 'GET' && path === '/v1/conversation/files') {
       if (!page.isPage(window)) {
-        json(response, 403, { error: PAGE_GONE });
+        json(response, 403, { error: PAGE_GONE, code: REFUSAL.pageClosed });
         return true;
       }
 
@@ -829,7 +832,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
       const raw = path.endsWith('-raw');
 
       if (page.localFile === undefined || !page.isPage(window) || !owns(window)) {
-        json(response, 403, { error: page.localFile !== undefined && page.isPage(window) ? OTHER_SIGN_IN : PAGE_GONE });
+        json(response, 403, page.localFile !== undefined && page.isPage(window) ? { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn } : { error: PAGE_GONE, code: REFUSAL.pageClosed });
         return true;
       }
 
@@ -861,7 +864,8 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
     }
 
     /** Why a page key is refused, checked again once an upload's body is read; null for this sign-in's own open page. */
-    const keyRefusal = (key: string): string | null => (!page.isPage(key) ? PAGE_GONE : !owns(key) ? OTHER_SIGN_IN : null);
+    const keyRefusal = (key: string): RefusalBody | null =>
+      !page.isPage(key) ? { error: PAGE_GONE, code: REFUSAL.pageClosed } : !owns(key) ? { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn } : null;
     /**
      * A declared upload: a file's bytes as the body, from the page's own origin, for a page key of this sign-in's own stream, at most the
      * route's limit, with or without its length.
@@ -870,27 +874,27 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
       const length = request.headers['content-length'] === undefined ? null : Number(request.headers['content-length']);
       const location = remote ? 'remote' : 'local';
       const tooLarge = `${url.searchParams.get('name') || 'The file'} is larger than ${megabytes(route.maxBytes)} MB.`;
-      const refuse = (status: number, error: string, bytes = 0): void => {
+      const refuse = (status: number, body: RefusalBody, bytes = 0): void => {
         logUpload(String(status), location, bytes);
-        json(response, status, { error });
+        json(response, status, body);
       };
       // The body is not read, so the connection closes rather than wait for it.
-      const refuseUnread = (status: number, error: string): void => {
+      const refuseUnread = (status: number, body: RefusalBody): void => {
         response.setHeader('Connection', 'close');
-        refuse(status, error);
+        refuse(status, body);
       };
       const refused = keyRefusal(window);
 
       if (request.headers.origin !== origin.origin) {
-        refuseUnread(403, 'The page posts only from its own origin.');
+        refuseUnread(403, { error: 'The page posts only from its own origin.', code: REFUSAL.origin });
       } else if (remote && route.access.localOnly) {
-        refuseUnread(403, 'Do this from the page on the computer that runs Switchboard.');
+        refuseUnread(403, { error: 'Do this from the page on the computer that runs Switchboard.', code: REFUSAL.localOnly });
       } else if (refused !== null) {
         refuseUnread(403, refused);
       } else if (length !== null && (!Number.isSafeInteger(length) || length < 0)) {
-        refuseUnread(400, 'The file length is invalid.');
+        refuseUnread(400, { error: 'The file length is invalid.', code: REFUSAL.invalidInput });
       } else if (length !== null && length > route.maxBytes) {
-        refuseUnread(413, tooLarge);
+        refuseUnread(413, { error: tooLarge });
       } else {
         const chunks: Buffer[] = [];
         let size = 0;
@@ -908,11 +912,11 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
           const now = keyRefusal(window);
 
           if (!stillAllowed()) {
-            refuse(403, 'Remote access no longer allows this device.', size);
+            refuse(403, { error: 'Remote access no longer allows this device.', code: REFUSAL.device }, size);
           } else if (now !== null) {
             refuse(403, now, size);
           } else if (size > route.maxBytes) {
-            refuse(413, tooLarge, size);
+            refuse(413, { error: tooLarge }, size);
           } else {
             handler.answer(Object.fromEntries(url.searchParams), { key: window, remote }, Buffer.concat(chunks)).then(
               (reply) => {
@@ -940,11 +944,11 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
       } else if (request.method === 'GET') {
         // A read names its page key in its query, and needs no Origin, which a browser leaves off a same-origin GET.
         if (remote && declared.route.access.localOnly) {
-          json(response, 403, { error: 'Do this from the page on the computer that runs Switchboard.' });
+          json(response, 403, { error: 'Do this from the page on the computer that runs Switchboard.', code: REFUSAL.localOnly });
         } else if (!page.isPage(window)) {
-          json(response, 403, { error: PAGE_GONE });
+          json(response, 403, { error: PAGE_GONE, code: REFUSAL.pageClosed });
         } else if (!owns(window)) {
-          json(response, 403, { error: OTHER_SIGN_IN });
+          json(response, 403, { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn });
         } else {
           declared.answer(Object.fromEntries(url.searchParams), { key: window, remote }).then(
             (reply) => {
@@ -962,20 +966,20 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
       } else if (upload !== null) {
         receiveUpload(upload, declared);
       } else if (request.headers.origin !== origin.origin) {
-        json(response, 403, { error: 'The page posts only from its own origin.' });
+        json(response, 403, { error: 'The page posts only from its own origin.', code: REFUSAL.origin });
       } else if (remote && declared.route.access.localOnly) {
-        json(response, 403, { error: 'Do this from the page on the computer that runs Switchboard.' });
+        json(response, 403, { error: 'Do this from the page on the computer that runs Switchboard.', code: REFUSAL.localOnly });
       } else {
         readJson(request).then(
           (body) => {
             const key = (body as { window?: unknown } | null)?.window;
 
             if (!stillAllowed()) {
-              json(response, 403, { error: 'Remote access no longer allows this device.' });
+              json(response, 403, { error: 'Remote access no longer allows this device.', code: REFUSAL.device });
             } else if (typeof key !== 'string' || !page.isPage(key)) {
-              json(response, 403, { error: PAGE_GONE });
+              json(response, 403, { error: PAGE_GONE, code: REFUSAL.pageClosed });
             } else if (!owns(key)) {
-              json(response, 403, { error: OTHER_SIGN_IN });
+              json(response, 403, { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn });
             } else {
               declared.answer(body, { key, remote }).then(
                 (reply) => json(response, reply.status, reply.body),
@@ -983,7 +987,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
               );
             }
           },
-          (error: Error) => json(response, 400, { error: error.message }),
+          (error: Error) => json(response, 400, { error: error.message, code: REFUSAL.invalidInput }),
         );
       }
 
@@ -1000,7 +1004,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
     }
 
     if (request.headers.origin !== origin.origin) {
-      json(response, 403, { error: 'The page posts only from its own origin.' });
+      json(response, 403, { error: 'The page posts only from its own origin.', code: REFUSAL.origin });
       return true;
     }
 
@@ -1009,12 +1013,12 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
         const key = (body as { window?: unknown } | null)?.window;
 
         if (!stillAllowed()) {
-          json(response, 403, { error: 'Remote access no longer allows this device.' });
+          json(response, 403, { error: 'Remote access no longer allows this device.', code: REFUSAL.device });
           return;
         }
 
         if (typeof key !== 'string' || !page.isPage(key)) {
-          json(response, 403, { error: PAGE_GONE });
+          json(response, 403, { error: PAGE_GONE, code: REFUSAL.pageClosed });
           return;
         }
 
@@ -1023,7 +1027,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
           (error: unknown) => failed(response, error),
         );
       },
-      (error: Error) => json(response, 400, { error: error.message }),
+      (error: Error) => json(response, 400, { error: error.message, code: REFUSAL.invalidInput }),
     );
     return true;
   };
@@ -1091,7 +1095,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
           endPages();
           json(response, 200, { revoked });
         },
-        (error: Error) => json(response, 400, { error: error.message }),
+        (error: Error) => json(response, 400, { error: error.message, code: REFUSAL.invalidInput }),
       );
     } else if (request.method === 'POST' && path === '/page/pair' && page !== undefined) {
       // A pairing link and code for a device on a remote host (architecture.md § Remote access).
@@ -1119,7 +1123,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
             (reply) => json(response, reply.status, reply.body),
             (error: unknown) => failed(response, error),
           ),
-        (error: Error) => json(response, 400, { error: error.message }),
+        (error: Error) => json(response, 400, { error: error.message, code: REFUSAL.invalidInput }),
       );
     } else {
       json(response, 404, { error: 'not found' });

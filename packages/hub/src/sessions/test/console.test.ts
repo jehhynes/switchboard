@@ -277,7 +277,7 @@ describe('the page console keys', () => {
     await tick();
     t.scopes.set('page-1', { sessionId: 's2', scopeGen: 4 });
     release();
-    expect(await answer).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
+    expect(await answer).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(t.calls).toEqual(['reserve s1 L1', 'release s1']);
 
     t.scopes.set('page-1', { sessionId: 's1', scopeGen: 4 });
@@ -333,8 +333,8 @@ describe('the page console keys', () => {
     expect((await consoleInputVia(t.pageConsole, { ...keys, cols: 80 })).status).toBe(400);
     expect((await consoleInputVia(t.pageConsole, { ...keys, cols: 0, rows: 30 })).status).toBe(400);
     expect((await consoleInputVia(t.pageConsole, { ...keys, opId: '' })).status).toBe(400);
-    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'a', window: 'window-1' })).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
-    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'b', sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
+    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'a', window: 'window-1' })).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
+    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'b', sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect((await consoleInputVia(t.pageConsole, { ...keys, opId: 'c', scopeGen: 2 })).status).toBe(409);
     expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'd', launch: 'L0' })).toEqual({ status: 409, body: { error: SESSION_RELAUNCHED } });
     t.sessions.set('s1', held({ provider: 'codex', codeMode: false, execution: 'app-server', nativeSessionId: null } as Partial<Session>));

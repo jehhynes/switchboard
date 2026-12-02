@@ -558,7 +558,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     expect(service.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 2, label: 'Start' }).status).toBe(403);
     expect(service.rowAction(window, { scopeGen: 1, opId: 'a', workItemId: 2, label: 'Start' }).status).toBe(403);
-    expect(service.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, label: 'Start' })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
+    expect(service.rowAction(page.key, { scopeGen: 0, opId: 'a', workItemId: 3, label: 'Start' })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
     expect(actions).toEqual([]);
 
     expect(service.rowAction(page.key, { scopeGen: 1, opId: 'a', workItemId: 3, label: 'Snooze…', until: 5, comment: '  later ' })).toEqual({ status: 200, body: { done: true } });
@@ -582,14 +582,14 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     service.select(page.key, { workItemId: 3 });
     whilePasting(() => service.select(page.key, { workItemId: 2 }));
-    expect(await service.rowPaste(page.key, { scopeGen: 1, workItemId: 3, label: 'Reply' })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
+    expect(await service.rowPaste(page.key, { scopeGen: 1, workItemId: 3, label: 'Reply' })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
 
     service.select(page.key, { workItemId: 3 });
     whilePasting(() => {});
     expect(await service.rowPaste(page.key, { scopeGen: 3, workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: 'Broken could not be read: gone' } });
     // A read that fails after the page moved answers that the page moved.
     whilePasting(() => service.select(page.key, { workItemId: 2 }));
-    expect(await service.rowPaste(page.key, { scopeGen: 3, workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
+    expect(await service.rowPaste(page.key, { scopeGen: 3, workItemId: 3, label: 'Broken' })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
 
     service.select(page.key, { workItemId: 3 });
     whilePasting(() => scopes.close(page.key));
@@ -605,7 +605,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.pageUpload(page.key, 0, 'a.png', png).status).toBe(403);
     service.select(page.key, { workItemId: 3 });
     expect(service.pageUpload(window, 1, 'a.png', png).status).toBe(403);
-    expect(service.pageUpload(page.key, 0, 'a.png', png)).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
+    expect(service.pageUpload(page.key, 0, 'a.png', png)).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
 
     // The hub's answer is the one its declaration reads.
     const written = declared(UPLOAD, service.pageUpload(page.key, 1, 'a.png', png));

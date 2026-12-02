@@ -59,7 +59,7 @@ describe('createHubApp', () => {
 
     // Once it may, it says it instead, with the sound.
     expect(await routeOf(app, PAGE_FOCUS.path)({ window: installed, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
-    expect(await routeOf(app, PAGE_FOCUS.path)({ window: installed, focused: false, notify: 'yes' })).toEqual({ status: 400, body: { error: 'Expected {window, focused, notify?}.' } });
+    expect(await routeOf(app, PAGE_FOCUS.path)({ window: installed, focused: false, notify: 'yes' })).toEqual({ status: 400, body: { error: 'Expected {window, focused, notify?}.', code: 'invalid-input' } });
 
     const second = await needing('Rename the field');
 
@@ -159,8 +159,8 @@ describe('createHubApp', () => {
     expect(await dismiss({ window: key, id: 'setup:sources' })).toEqual({ status: 409, body: { error: 'This notice clears once its cause is fixed, so it cannot be dismissed.' } });
     expect(await dismiss({ window: key, id: 'holder-older:x' })).toEqual({ status: 409, body: { error: 'That notice is gone.' } });
     expect(await dismiss({ window: key, all: true })).toEqual({ status: 409, body: { error: 'No notice can be dismissed.' } });
-    expect(await dismiss({ window: key })).toEqual({ status: 400, body: { error: 'Expected {window, id} or {window, all}.' } });
-    expect(await dismiss({ window: key, id: '' })).toEqual({ status: 400, body: { error: 'Expected {window, id} or {window, all}.' } });
+    expect(await dismiss({ window: key })).toEqual({ status: 400, body: { error: 'Expected {window, id} or {window, all}.', code: 'invalid-input' } });
+    expect(await dismiss({ window: key, id: '' })).toEqual({ status: 400, body: { error: 'Expected {window, id} or {window, all}.', code: 'invalid-input' } });
   });
 
   it('attaches to a held session through the server, refusing a request without the token, a bad body and an unknown session (PRD R95)', async () => {
@@ -284,9 +284,9 @@ describe('createHubApp', () => {
     const page = { window: 'page-1' };
 
     expect(await routeOf(app, HELD_LIST.path)(page)).toEqual({ status: 200, body: { held: [expect.objectContaining({ item: 'No work item', session: 'orphan-1', state: 'live', terminal: null, exited: false })] } });
-    expect(await routeOf(app, HELD_STOP.path)({ ...page, id: '' })).toEqual({ status: 400, body: { error: 'Expected {window, id}.' } });
+    expect(await routeOf(app, HELD_STOP.path)({ ...page, id: '' })).toEqual({ status: 400, body: { error: 'Expected {window, id}.', code: 'invalid-input' } });
     expect(await routeOf(app, HELD_STOP.path)({ ...page, id: 'nope' })).toEqual({ status: 404, body: { error: 'No held session nope.' } });
-    expect(await routeOf(app, HELD_OPEN.path)(page)).toEqual({ status: 400, body: { error: 'Expected {window, id}.' } });
+    expect(await routeOf(app, HELD_OPEN.path)(page)).toEqual({ status: 400, body: { error: 'Expected {window, id}.', code: 'invalid-input' } });
     expect(await routeOf(app, HELD_OPEN.path)({ ...page, id: 'missing' })).toEqual({ status: 404, body: { error: 'No held session missing.' } });
     expect(await routeOf(app, HELD_OPEN.path)({ ...page, id: 'orphan-1' })).toEqual({ status: 409, body: { error: 'This background session has no terminal to open.' } });
     expect(kills).toEqual([]);
@@ -295,7 +295,7 @@ describe('createHubApp', () => {
     expect(await routeOf(app, HELD_LIST.path)(page)).toEqual({ status: 200, body: { held: [] } });
     // A confirmation the view no longer asks is refused, and so is one that is not text, which would otherwise skip the check.
     expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'Restarting stops the held session.' })).toEqual({ status: 409, body: { error: 'The background sessions changed since you were asked. Press Restart and resume again to see them.' } });
-    expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 5 })).toEqual({ status: 400, body: { error: 'Expected {window, detail?}.' } });
+    expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 5 })).toEqual({ status: 400, body: { error: 'Expected {window, detail?}.', code: 'invalid-input' } });
     expect(await routeOf(app, HOLDER_RESTART.path)(page)).toEqual({ status: 200, body: { started: true } });
     expect(await routeOf(app, HOLDER_RESTART.path)(page)).toEqual({ status: 409, body: { error: 'The terminal holder is already restarting.' } });
     await vi.waitFor(() => expect((app.runtime.snapshot() as Snapshot).holder?.restart).toMatchObject({ state: 'done' }));

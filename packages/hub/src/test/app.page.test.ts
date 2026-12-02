@@ -64,7 +64,7 @@ describe('createHubApp', () => {
     expect(await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing KEY', since: 0 })).toMatchObject({ status: 200, body: { more: false, rows: [{ workItemId: 1, title: 'Rotate the signing key', host: null, search: expect.stringContaining('Rotate the signing key') }] } });
     expect((await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing' })).status).toBe(400);
     expect((await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing', since: Number.NaN })).status).toBe(400);
-    expect(await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'x'.repeat(10_001), since: 0 })).toEqual({ status: 400, body: { error: 'Expected {window, text, since}, the search text and the epoch milliseconds to search from.' } });
+    expect(await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'x'.repeat(10_001), since: 0 })).toEqual({ status: 400, body: { error: 'Expected {window, text, since}, the search text and the epoch milliseconds to search from.', code: 'invalid-input' } });
     expect(await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing', since: Date.now() - 30 * 86_400_000 })).toEqual({ status: 200, body: { rows: [], more: false } });
     // The page's New session form makes a task that waits for Start.
     expect(await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'p1', folder: temp.home, provider: 'claude', prompt: 'From the page', run: 'wait' })).toMatchObject({ status: 200, body: { run: 'wait' } });

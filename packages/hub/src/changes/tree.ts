@@ -5,6 +5,7 @@ import type { RouteReply } from '../routes/server.js';
 import { nodeGit, startGit } from './git.js';
 import type { Git, SpawnGit } from './git.js';
 import type { PageScope } from '../access/pageScopes.js';
+import { scopeChanged } from '../access/pageScopes.js';
 import { SEARCH_EXPECTED, TREE_EXPECTED } from '@switchboard/protocol/changeRoutes';
 import { DEFAULT_EXPLORER_FOLDERS, HIDDEN_NAMES, hiddenPath, shownIgnored } from './explorer.js';
 
@@ -140,7 +141,7 @@ export class PageTree {
     ]);
 
     if (!same(this.deps, key, scope)) {
-      return { status: 409, body: { error: "The window's conversation changed." } };
+      return scopeChanged();
     }
 
     const failed = listed.code !== 0 ? listed : status.code !== 0 ? status : null;
@@ -176,7 +177,7 @@ export class PageTree {
     }
 
     if (!same(this.deps, key, scope)) {
-      return { status: 409, body: { error: "The window's conversation changed." } };
+      return scopeChanged();
     }
 
     if (!found) {
@@ -327,7 +328,7 @@ export class PageTree {
     }
 
     if (!same(this.deps, key, scope)) {
-      return { status: 409, body: { error: "The window's conversation changed." } };
+      return scopeChanged();
     }
 
     if (result.error !== undefined) {

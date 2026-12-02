@@ -146,10 +146,10 @@ describe('the page in use', () => {
     // A refusal for a scope generation the page had not caught up with leaves it unsettled; another message replaces it.
     await vi.waitFor(() => expect(box().value).toBe(''));
     type('Next');
-    answers['/send'] = { status: 409, body: { error: "The window's conversation changed." } };
+    // The page knows this refusal by its code, not its text, which it says in its own words.
+    answers['/send'] = { status: 409, body: { error: 'The page moved on to another conversation.', code: 'scope-changed' } };
     click('button.send');
     await vi.waitFor(() => expect(sends().at(-1)!.body['text']).toBe('Next'));
-    // The hub keeps its old text for this refusal, which the page says in its own words.
     await vi.waitFor(() => expect(root.querySelector('#toast .toast-text')?.textContent).toBe('You switched to another session, so that was not done. Try again.'));
     const stale = sends().at(-1)!.body['opId'];
 

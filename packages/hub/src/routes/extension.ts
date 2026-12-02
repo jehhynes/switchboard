@@ -1,6 +1,7 @@
 // The browser extension's declared routes (packages/core/src/routes/extensionRoutes.ts) with their handlers, which the loopback browser endpoint
 // and the web page's origin both serve (architecture.md § Browser extension).
 import type { IncomingMessage } from 'node:http';
+import { REFUSAL } from '@switchboard/core';
 import type { ExtensionRoute } from '@switchboard/core';
 import type { Reply, RouteReply } from './server.js';
 
@@ -22,7 +23,7 @@ export function handleExtensionRoute<I, O>(route: ExtensionRoute<I, O>, handle: 
     answer: async (body, context) => {
       const input = route.input.parse(body);
 
-      return 'error' in input ? { status: 400, body: { error: input.error } } : handle(input.value, context);
+      return 'error' in input ? { status: 400, body: { error: input.error, code: REFUSAL.invalidInput } } : handle(input.value, context);
     },
   };
 }
@@ -73,7 +74,7 @@ async function readExtensionBody(request: IncomingMessage): Promise<{ body: unkn
   if (!origin.startsWith('chrome-extension://') && !origin.startsWith('moz-extension://')) {
     request.resume();
 
-    return { reply: { status: 403, body: { error: 'forbidden origin' } } };
+    return { reply: { status: 403, body: { error: 'forbidden origin', code: REFUSAL.origin } } };
   }
 
   if (contentType !== 'application/json') {
@@ -116,5 +117,5 @@ export async function answerExtension(handler: ExtensionRouteHandler, request: I
     return read.reply;
   }
 
-  return allowed() ? handler.answer(read.body, context) : { status: 403, body: { error: 'Remote access no longer allows this device.' } };
+  return allowed() ? handler.answer(read.body, context) : { status: 403, body: { error: 'Remote access no longer allows this device.', code: REFUSAL.device } };
 }

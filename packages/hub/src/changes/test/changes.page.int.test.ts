@@ -58,8 +58,8 @@ describe('PageChanges', gitTimeout, () => {
   it('refuses a key that is not a page, a page with no selection, and one with no folder', async () => {
     const changes = (isPage: boolean, shown: PageScope | null) => new PageChanges({ isPage: () => isPage, scope: () => shown }).changes('p1');
 
-    expect(await changes(false, scope('x'))).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
-    expect(await changes(true, null)).toEqual({ status: 403, body: { error: 'This page has no work item open, so that was not done. Open one and try again.' } });
+    expect(await changes(false, scope('x'))).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
+    expect(await changes(true, null)).toEqual({ status: 403, body: { error: 'This page has no work item open, so that was not done. Open one and try again.', code: 'out-of-scope' } });
     expect((await changes(true, scope(null))).status).toBe(409);
   });
 
@@ -68,7 +68,7 @@ describe('PageChanges', gitTimeout, () => {
     let gen = 1;
     const changes = new PageChanges({ isPage: () => true, scope: () => scope(repo.root, gen++) });
 
-    expect(await changes.changes('p1')).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
+    expect(await changes.changes('p1')).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
   });
 });
 

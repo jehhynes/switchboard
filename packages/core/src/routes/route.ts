@@ -28,6 +28,35 @@ export const UPLOAD_MS = 120_000;
 /** The longest message the page may send, and the longest first message of a new session, search text, card comment or Snooze comment. */
 export const MAX_MESSAGE_CHARS = 10_000;
 
+/**
+ * Why the hub refused a request, sent as a refusal's `code` beside its `error` text, so a client acts on the code and the text may change.
+ * A refusal of the route's own work, such as a command the work item can no longer do, has text only.
+ */
+export const REFUSAL = {
+  /** A request through a name, proxy or login the page is not served to (403). */
+  address: 'address-not-allowed',
+  /** A `POST` whose `Origin` is not the page's own, or for an extension route not an extension's (403). */
+  origin: 'wrong-origin',
+  /** No page cookie of a current sign-in (401). */
+  signedOut: 'signed-out',
+  /** A paired device that remote access no longer allows (403). */
+  device: 'device-not-allowed',
+  /** A local-only route from a paired device (403). */
+  localOnly: 'local-only',
+  /** A page key no open page holds, as after its stream ended or the hub restarted (403). */
+  pageClosed: 'page-closed',
+  /** A page key that another sign-in or address holds (403). */
+  otherSignIn: 'other-sign-in',
+  /** A work item or session the page does not show, or none open (403). */
+  outOfScope: 'out-of-scope',
+  /** A command for a scope generation the page has not caught up with (409). */
+  scopeChanged: 'scope-changed',
+  /** A body or query the route's input does not parse (400). */
+  invalidInput: 'invalid-input',
+} as const;
+
+export type RefusalCode = (typeof REFUSAL)[keyof typeof REFUSAL];
+
 /** Where the page posts its commands, each under its name. */
 export const PAGE_COMMAND_PATH = '/v1/conversation/';
 

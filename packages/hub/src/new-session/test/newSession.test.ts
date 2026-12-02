@@ -87,7 +87,7 @@ describe("the New session form's routes (PRD R122)", () => {
     expect(await answer(SCHEDULE_RUN.path, { opId: 'a9', schedule: 'refused' })).toEqual({ status: 409, body: { error: 'nightly already has an open work item.' } });
     expect(await answer(SCHEDULE_RUN.path, { opId: 'a9', schedule: 'refused' })).toEqual({ status: 409, body: { error: 'nightly already has an open work item.' } });
     // A prompt is the New session form's, no longer page-adhoc's.
-    expect(await answer(SCHEDULE_RUN.path, { opId: 'a10', prompt: 'Look around', repoRoot: 'D:/w1', start: true, provider: 'codex' })).toEqual({ status: 400, body: { error: 'Expected {window, opId, schedule}.' } });
+    expect(await answer(SCHEDULE_RUN.path, { opId: 'a10', prompt: 'Look around', repoRoot: 'D:/w1', start: true, provider: 'codex' })).toEqual({ status: 400, body: { error: 'Expected {window, opId, schedule}.', code: 'invalid-input' } });
     expect(events).toHaveLength(4);
     expect(shown).toEqual([[page, 71], ['k2', 72]]);
   });
@@ -122,7 +122,7 @@ describe("the New session form's routes (PRD R122)", () => {
     // A task needs a message; bad fields, a provider that is not registered, a missing or relative folder and the flow's refusal create nothing.
     expect(await answer(NEW_SESSION.path, { opId: 's5', folder, provider: 'claude', prompt: ' ', run: 'wait' })).toEqual({ status: 400, body: { error: 'A task needs a first message.' } });
     for (const bad of [{ run: 'later' }, { model: ' ' }, { model: 'm'.repeat(201) }, { prompt: 7 }, { prompt: 'x'.repeat(10_001) }, { opId: '' }, { opId: 'o'.repeat(201) }, { folder: 7 }]) {
-      expect(await answer(NEW_SESSION.path, { opId: 's6', folder, provider: 'claude', ...bad })).toEqual({ status: 400, body: { error: 'Expected {opId, folder, provider, model?, prompt?, run?}.' } });
+      expect(await answer(NEW_SESSION.path, { opId: 's6', folder, provider: 'claude', ...bad })).toEqual({ status: 400, body: { error: 'Expected {opId, folder, provider, model?, prompt?, run?}.', code: 'invalid-input' } });
     }
     expect(await answer(NEW_SESSION.path, { opId: 's6', folder, provider: 'gpt' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
     expect(await answer(NEW_SESSION.path, { opId: 's8', folder: join(dir, 'gone'), provider: 'claude' })).toEqual({ status: 400, body: { error: `${join(dir, 'gone')} is not a folder a session can run in.` } });
@@ -173,6 +173,6 @@ describe("the New session form's routes (PRD R122)", () => {
     expect(((await answer(FOLDERS.path, { path: join(root, 'src') }, remote)).body as { parent: string }).parent).toBe(realpathSync.native(root));
     expect(await answer(FOLDERS.path, { path: outside }, remote)).toMatchObject({ status: 400 });
     expect(await answer(FOLDERS.path, { path: join(root, 'README.md') })).toMatchObject({ status: 400, body: { error: expect.stringContaining('is not a folder') } });
-    expect(await answer(FOLDERS.path, { path: 7 })).toEqual({ status: 400, body: { error: 'Expected {window, path?}.' } });
+    expect(await answer(FOLDERS.path, { path: 7 })).toEqual({ status: 400, body: { error: 'Expected {window, path?}.', code: 'invalid-input' } });
   });
 });

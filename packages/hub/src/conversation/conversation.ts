@@ -1,9 +1,9 @@
 import type { LogLevel } from '@switchboard/core';
-import { MAX_MESSAGE_CHARS, opIdSchema, plainError, RepeatedLog, seconds } from '@switchboard/core';
+import { MAX_MESSAGE_CHARS, opIdSchema, plainError, REFUSAL, RepeatedLog, seconds } from '@switchboard/core';
 import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switchboard/core';
 import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, ProviderSessionView, Store } from '@switchboard/core';
 import { artifactsDir, backgroundCounts, PERMISSION_PROMPT, START_PROMPT, waitsOnLimit } from '@switchboard/core';
-import type { BackgroundCounts, ViewSettings } from '@switchboard/core';
+import type { BackgroundCounts, RefusalCode, ViewSettings } from '@switchboard/core';
 import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, NotWritten, answerMessage, cardSteps, currentStep, messageTags, pasteText, questionKey, resolveAnswers } from '@switchboard/conversation';
 import type { UsageWindow } from '@switchboard/conversation';
 import type { CardDraft, CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
@@ -41,7 +41,7 @@ import { writeUpload } from './uploads.js';
 import { CATEGORIES, historyView } from '../read-model/history.js';
 import { providerChoiceError } from '../new-session/newSession.js';
 import type { PageActionExtra, PageFile, PageHeader, PageListGroup } from '../access/page.js';
-import { GONE_ITEM, NOT_IN_SESSION, outOfScope, PAGE_GONE } from '../access/pageScopes.js';
+import { GONE_ITEM, NOT_IN_SESSION, outOfScope, PAGE_GONE, scopeChanged } from '../access/pageScopes.js';
 import type { ConversationRef, PageScope, PageScopes } from '../access/pageScopes.js';
 import { ClaudeConversationAdapter } from './claudeConversation.js';
 import { SessionTitles } from './sessionTitles.js';
@@ -2445,7 +2445,7 @@ export class ConversationService {
     const marked = this.deps.store.conversations.markSeen(sessionId, ids, this.deps.now());
 
     if (marked === null) {
-      return { status: 403, body: { error: NOT_IN_SESSION } };
+      return { status: 403, body: { error: NOT_IN_SESSION, code: REFUSAL.outOfScope } };
     }
 
     for (const id of marked.replies) {
@@ -2468,7 +2468,7 @@ export class ConversationService {
    */
   select(window: string, { workItemId, sessionId }: Select): ReplyTo<typeof SELECT> {
     if (!this.deps.pageScopes.select(window, workItemId, sessionId ?? null)) {
-      return { status: 403, body: { error: this.deps.pageScopes.isPage(window) ? GONE_ITEM : PAGE_GONE } };
+      return { status: 403, body: this.deps.pageScopes.isPage(window) ? { error: GONE_ITEM } : { error: PAGE_GONE, code: REFUSAL.pageClosed } };
     }
 
     this.scopesChanged([window]);
@@ -2620,11 +2620,6 @@ export function typedText(message: ConversationMessage, codeMode: boolean): stri
   return message.origin === 'voice' ? `${messageTags(true)}${codeMode ? pasteText(message.text) : message.text}` : message.text;
 }
 
-/** Why a command for a conversation the window no longer shows is refused. */
-// Kept as it is: an open page of an older build compares it to keep a send's opId for a retry; the page shows its own words for it
-// (packages/web/src/connection/request.ts).
-export const CONVERSATION_CHANGED = "The window's conversation changed.";
-
 /** How many not-sent `opId`s the service remembers, for a `send` repeated after its message left the conversation. */
 const UNSENT_KEPT = 100;
 
@@ -2643,7 +2638,7 @@ function controlExtra({ until, comment, text, choice }: RowControl): PageActionE
  * Why a command is refused: a session outside the window's scope, a scope generation that is no longer the window's, or, unless it only `reads`,
  * a command for an earlier session the page shows.
  */
-export function refusal(page: { known: boolean; scope: PageScope | null }, scopeGen: number, sessionId: string | null, reads = false): { status: 403 | 409; body: { error: string } } | null {
+export function refusal(page: { known: boolean; scope: PageScope | null }, scopeGen: number, sessionId: string | null, reads = false): { status: 403 | 409; body: { error: string; code?: RefusalCode } } | null {
   const { scope } = page;
 
   if (!page.known || scope === null || (sessionId !== null && scope.sessionId !== sessionId)) {
@@ -2651,7 +2646,7 @@ export function refusal(page: { known: boolean; scope: PageScope | null }, scope
   }
 
   if (scope.scopeGen !== scopeGen) {
-    return { status: 409, body: { error: CONVERSATION_CHANGED } };
+    return scopeChanged();
   }
 
   return sessionId !== null && !reads && scope.earlier === true ? { status: 409, body: { error: EARLIER_SESSION } } : null;

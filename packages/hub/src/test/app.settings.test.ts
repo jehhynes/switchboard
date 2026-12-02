@@ -210,12 +210,12 @@ describe('createHubApp', () => {
     expect(await extension(app, SNOOZE, { url: 'https://github.com/O/r/issues/2', until: null }, false)).toEqual(done);
     expect(await extension(app, SNOOZE, { url: 'https://github.com/O/r/issues/3', until: null })).toEqual({ status: 404, body: { error: 'Switchboard has no ticket for https://github.com/O/r/issues/3.' } });
     expect(await extension(app, SNOOZE, { url: 'https://github.com/O/r/issues/1', until: 1000 })).toEqual({ status: 409, body: { error: 'The snooze time has passed.' } });
-    expect(await extension(app, SNOOZE, { url: 'https://github.com/O/r/issues/1' })).toEqual({ status: 400, body: { error: 'Expected {url, until}, where until is epoch milliseconds or null.' } });
+    expect(await extension(app, SNOOZE, { url: 'https://github.com/O/r/issues/1' })).toEqual({ status: 400, body: { error: 'Expected {url, until}, where until is epoch milliseconds or null.', code: 'invalid-input' } });
     expect(await extension(app, SNOOZED)).toEqual({ status: 200, body: { urls: ['https://github.com/O/r/issues/1', 'https://github.com/O/r/issues/2'] } });
 
     expect(await extension(app, UNSNOOZE, { url: 'https://github.com/o/r/issues/1' })).toEqual(done);
     expect(await extension(app, UNSNOOZE, { url: 'https://github.com/O/r/issues/3' })).toEqual({ status: 404, body: { error: 'Switchboard has no ticket for https://github.com/O/r/issues/3.' } });
-    expect(await extension(app, UNSNOOZE, { url: '' })).toEqual({ status: 400, body: { error: 'Expected {url}.' } });
+    expect(await extension(app, UNSNOOZE, { url: '' })).toEqual({ status: 400, body: { error: 'Expected {url}.', code: 'invalid-input' } });
     expect(await extension(app, SNOOZED)).toEqual({ status: 200, body: { urls: ['https://github.com/O/r/issues/2'] } });
   });
 
@@ -271,7 +271,7 @@ describe('createHubApp', () => {
       status: 200,
       body: { errors: ['playbooks.dev:develop: returnOf must list other playbook names, not dev:develop.'], warnings: [], issues: [] },
     });
-    expect(await routeOf(app, '/v1/conversation/page-settings-check')({})).toEqual({ status: 400, body: { error: 'Expected {settings}.' } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-check')({})).toEqual({ status: 400, body: { error: 'Expected {settings}.', code: 'invalid-input' } });
 
     const value = { sessions: { installHooks: false, concurrency: 3 }, playbooks: { 'dev:develop': playbook } };
 
@@ -282,7 +282,7 @@ describe('createHubApp', () => {
     expect(file()).toEqual(value);
     await until(() => ((app.runtime.snapshot() as { playbooks: { name: string }[] }).playbooks.some((entry) => entry.name === 'dev:develop') ? true : null));
 
-    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ version: null })).toEqual({ status: 400, body: { error: 'Expected {value, version}.' } });
+    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ version: null })).toEqual({ status: 400, body: { error: 'Expected {value, version}.', code: 'invalid-input' } });
     expect(await routeOf(app, '/v1/conversation/page-settings-save')({ value: {}, version: null, configDir: 'D:/old' })).toEqual({
       status: 409,
       body: { errors: [`The config folder is now ${join(temp.home, '.switchboard')}, not D:/old. Settings reads it again; make your change there.`] },

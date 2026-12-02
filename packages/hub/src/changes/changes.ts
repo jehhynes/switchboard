@@ -9,7 +9,7 @@ import { openFile } from '../files/openFile.js';
 import { realInside } from '../files/realPath.js';
 import { nodeGit } from './git.js';
 import type { Git, GitResult } from './git.js';
-import { outOfScope } from '../access/pageScopes.js';
+import { outOfScope, scopeChanged } from '../access/pageScopes.js';
 import type { PageScope } from '../access/pageScopes.js';
 import type { FileReply, Refusal, RouteReply } from '../routes/server.js';
 import { DIFF_EXPECTED, FILE_EXPECTED, RANGE_EXPECTED, VIEWED_EXPECTED } from '@switchboard/protocol/changeRoutes';
@@ -952,8 +952,6 @@ export function same(deps: PageChangesDeps, key: string, scope: PageScope): bool
   return now !== null && now.scopeGen === scope.scopeGen && now.cwd === scope.cwd && now.workItemId === scope.workItemId;
 }
 
-export const CONVERSATION_MOVED = "The window's conversation changed.";
-
 /** How many pages' reads of their changes are kept (`PageChanges`). */
 const KEPT_READS = 16;
 
@@ -1106,7 +1104,7 @@ export class PageChanges {
     const read = await reading;
 
     if (!same(this.deps, key, scope)) {
-      return { status: 409, body: { error: CONVERSATION_MOVED } };
+      return scopeChanged();
     }
 
     if ('error' in read) {
@@ -1163,7 +1161,7 @@ export class PageChanges {
     );
 
     if (!same(this.deps, key, scope)) {
-      return { status: 409, body: { error: CONVERSATION_MOVED } };
+      return scopeChanged();
     }
 
     if ('error' in read) {
@@ -1201,7 +1199,7 @@ export class PageChanges {
       const view = 'error' in root ? null : await readDiskFile(root.root, path, this.deps.git, await this.#folders(scope));
 
       if (!same(this.deps, key, scope)) {
-        return { status: 409, body: { error: CONVERSATION_MOVED } };
+        return scopeChanged();
       }
 
       if ('error' in root) {
@@ -1225,7 +1223,7 @@ export class PageChanges {
     );
 
     if (!same(this.deps, key, scope)) {
-      return { status: 409, body: { error: CONVERSATION_MOVED } };
+      return scopeChanged();
     }
 
     if ('error' in read) {
@@ -1274,7 +1272,7 @@ export class PageChanges {
     }
 
     if (!same(this.deps, key, scope)) {
-      return { status: 409, body: { error: CONVERSATION_MOVED } };
+      return scopeChanged();
     }
 
     return raw === null ? { status: 404, body: { error: 'Only a picture or a PDF of this worktree is sent as a file.' } } : { status: 200, body: null, file: raw };
@@ -1324,7 +1322,7 @@ export class PageChanges {
     }
 
     if (scope.scopeGen !== scopeGen || scope.workItemId === null) {
-      return { status: 409, body: { error: CONVERSATION_MOVED } };
+      return scopeChanged();
     }
 
     if (this.deps.viewed === undefined) {
@@ -1334,7 +1332,7 @@ export class PageChanges {
     const read = await readChanges(scope.cwd!, this.deps.git, false, range);
 
     if (!same(this.deps, window, scope)) {
-      return { status: 409, body: { error: CONVERSATION_MOVED } };
+      return scopeChanged();
     }
 
     if ('error' in read) {

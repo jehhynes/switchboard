@@ -128,7 +128,7 @@ describe('listenHub routes and state', () => {
 
     expect(await call(server.port, 'POST', '/echo', server.token, 2000, { a: 1 })).toEqual({ status: 200, body: '{"got":{"a":1}}' });
     expect((await call(server.port, 'POST', '/boom', server.token, 2000, {}))?.status).toBe(500);
-    expect((await call(server.port, 'POST', '/echo', server.token))?.body).toBe('{"error":"body is not JSON"}');
+    expect((await call(server.port, 'POST', '/echo', server.token))?.body).toBe('{"error":"body is not JSON","code":"invalid-input"}');
     expect((await call(server.port, 'POST', '/echo', null, 2000, {}))?.status).toBe(401);
   });
 
