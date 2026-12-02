@@ -9,12 +9,15 @@ export interface Posted {
 }
 
 /** Posts a page command by its name with the page key, giving up after `timeout`. */
-export type Post = (name: string, body: Record<string, unknown>, options: { timeout: number }) => Promise<Posted>;
+export type Post<P extends Posted = Posted> = (name: string, body: Record<string, unknown>, options: { timeout: number }) => Promise<P>;
 
-/** A route's parsed answer, or the answer that failed: a refusal, no answer, or one the declaration does not read, its body saying why. */
-export type Called<O> = { value: O } | { failed: Posted };
+/**
+ * A route's parsed answer, or the answer that failed, as `post` gave it: a refusal, no answer, or one the declaration does not read, its body
+ * saying why.
+ */
+export type Called<O, P extends Posted = Posted> = { value: O } | { failed: P };
 
-export async function call<I extends Record<string, unknown>, O>(post: Post, route: Route<I, O>, input: I): Promise<Called<O>> {
+export async function call<I extends Record<string, unknown>, O, P extends Posted = Posted>(post: Post<P>, route: Route<I, O>, input: I): Promise<Called<O, P>> {
   const answer = await post(route.path.slice(PAGE_COMMAND_PATH.length), input, { timeout: route.timeoutMs });
 
   if (answer.status !== 200) {
@@ -25,7 +28,7 @@ export async function call<I extends Record<string, unknown>, O>(post: Post, rou
 
   if ('error' in parsed) {
     console.warn(`Switchboard: ${route.path} answered in another form: ${parsed.error}`);
-    return { failed: { status: answer.status, body: { error: FAILURE_TEXT.bad } } };
+    return { failed: { ...answer, body: { error: FAILURE_TEXT.bad } } };
   }
 
   return { value: parsed.value };

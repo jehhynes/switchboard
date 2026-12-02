@@ -18,6 +18,8 @@ import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { HISTORY, PAGE_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
+import { ANSWER, CONSOLE_INPUT, CONSOLE_INPUT_CHARS, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
+import { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
 import type { Route } from '@switchboard/core';
 import { PAGE_CSP } from '../src/page.js';
 import { artifactFile, cookieValue, deviceLabel, knownDevice, pairHtml, SIGNED_OUT_HTML, PAIR_CODE_TRIES, PAIR_MS, PAIR_SCRIPT, pageOrigin, dockRowOf, findFiles, pageHeader, loopbackHost, PageAccess, pageCookie, PUBLIC_PAGE_FILES, PAGE_LINK_MS, PAGE_SESSION_MS, PAGE_SESSIONS_KEPT, pageActionEvent, pageActions, pageCommandOf, pageGroups, pageList, pageOpens, pageReportOf, poolRowOf, rowOpenUrl, tabUrl } from '../src/page.js';
@@ -905,15 +907,6 @@ describe('the web page routes', () => {
       },
       post: {
         '/v1/conversation/new-conversation': async () => ({ status: 200, body: {} }),
-        '/v1/conversation/context-details': async () => ({ status: 200, body: { details: null } }),
-        '/v1/conversation/resume': async (body) => {
-          posted.push(body);
-          return { status: 200, body: {} };
-        },
-        '/v1/conversation/console-input': async (body) => {
-          posted.push(body);
-          return { status: 200, body: { done: true } };
-        },
         '/v1/conversation/page-holder-restart': async (body) => {
           posted.push(body);
           return { status: 200, body: { started: true } };
@@ -922,7 +915,7 @@ describe('the web page routes', () => {
         '/holder/list': async (body) => { posted.push(body); return { status: 200, body: { held: [] } }; },
         '/holder/stop': async (body) => { posted.push(body); return { status: 200, body: { stopped: 's' } }; },
       },
-      routes: [SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, HISTORY, PAGE_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE].map((route: Route<unknown, unknown>) =>
+      routes: [SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, HISTORY, PAGE_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE, SEND, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS].map((route: Route<unknown, unknown>) =>
         handleRoute(route, async (input, context) => {
           posted.push(input);
           contexts.push(context);
@@ -1080,7 +1073,6 @@ describe('the web page routes', () => {
 
     const post = (path: string, origin: string, headers: Record<string, string> = { Cookie: cookie }) => send(port, 'POST', path, { 'Content-Type': 'application/json', Origin: origin, ...headers }, { window: 'page-1', opId: 'o1', workItemId: 4 });
 
-    expect((await post('/v1/conversation/resume', `http://127.0.0.1:${port}`)).status).toBe(200);
     // The list header's commands are page commands too, under the same cookie and origin checks.
     expect((await post('/v1/conversation/page-poll', `http://127.0.0.1:${port}`)).status).toBe(200);
     expect((await post('/v1/conversation/page-poll', `http://127.0.0.1:${server.port}`)).status).toBe(403);
@@ -1092,13 +1084,10 @@ describe('the web page routes', () => {
     // So is opening a work item.
     expect((await post(SELECT.path, `http://127.0.0.1:${port}`)).status).toBe(200);
     expect((await post(SELECT.path, `http://127.0.0.1:${server.port}`)).status).toBe(403);
-    // Restart and resume from the list header passes the page's cookie and origin checks.
+    // Restart from the list header passes the page's cookie and origin checks.
     expect((await post('/v1/conversation/page-holder-restart', `http://127.0.0.1:${port}`)).status).toBe(200);
     expect((await post('/v1/conversation/page-holder-restart', `http://127.0.0.1:${server.port}`)).status).toBe(403);
     expect((await post('/v1/conversation/page-holder-restart', `http://127.0.0.1:${port}`, { Cookie: 'sb_page=forged' })).status).toBe(401);
-    expect((await post('/v1/conversation/resume', `http://127.0.0.1:${server.port}`)).status).toBe(403);
-    expect((await post('/v1/conversation/resume', `http://127.0.0.1:${port}`, {})).status).toBe(404);
-    expect((await post('/v1/conversation/resume', `http://127.0.0.1:${port}`, { Cookie: 'sb_page=forged' })).status).toBe(401);
     for (const command of ['held-list', 'held-stop', 'held-open']) {
       const answer = await post(`/v1/conversation/${command}`, `http://127.0.0.1:${port}`);
       expect(answer.status).toBe(200);
@@ -1107,7 +1096,7 @@ describe('the web page routes', () => {
       expect((await post(`/v1/conversation/${command}`, `http://127.0.0.1:${server.port}`)).status).toBe(403);
       expect((await post(`/v1/conversation/${command}`, `http://127.0.0.1:${port}`, { Cookie: 'sb_page=forged' })).status).toBe(401);
     }
-    expect(posted).toHaveLength(8);
+    expect(posted).toHaveLength(7);
     stream.destroy();
   });
 
@@ -1368,8 +1357,8 @@ describe('the web page routes', () => {
     expect((await send(server.port, 'GET', `/page?code=${code}`, {})).status).toBe(403);
 
     // A paired device posts from its own origin and may not pair, list devices, drive the browser pane, open a link, a held terminal or VS Code on this computer, restart the holder, or use Settings.
-    expect((await post('resume', { ...ts, Cookie: phone, Origin: here })).status).toBe(403);
-    expect((await post('resume', { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' })).status).toBe(200);
+    expect((await post('held-list', { ...ts, Cookie: phone, Origin: here })).status).toBe(403);
+    expect((await post('held-list', { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' })).status).toBe(200);
     for (const command of ['page-pair', 'page-devices', 'page-device-revoke', 'held-open', 'row-open', 'row-command', 'page-holder-restart', 'page-settings-read', 'page-settings-check', 'page-settings-save']) {
       const refused = await post(command, { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' });
 
@@ -1377,8 +1366,8 @@ describe('the web page routes', () => {
       expect(JSON.parse(refused.body)).toEqual({ error: 'Do this from the page on the computer that runs Switchboard.' });
     }
 
-    // A paired device reads the context meter's details too, which start Claude Code on this computer for its plan usage.
-    for (const command of ['held-list', 'held-stop', 'context-details']) {
+    // A paired device lists and stops held sessions.
+    for (const command of ['held-list', 'held-stop']) {
       expect((await post(command, { ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' })).status).toBe(200);
     }
 
@@ -1406,6 +1395,10 @@ describe('the web page routes', () => {
     }
     // And the list rows'.
     for (const command of ['row-action', 'pool-action', 'row-move', 'row-command', 'row-open', 'row-paste']) {
+      expect(PAGE_COMMANDS.has(command)).toBe(false);
+    }
+    // And the shown session's.
+    for (const command of ['send', 'answer', 'resume', 'prompt', 'prompt-key', 'console-input', 'context-details', 'commands']) {
       expect(PAGE_COMMANDS.has(command)).toBe(false);
     }
 
@@ -1595,7 +1588,7 @@ describe('the web page routes', () => {
       slow.write('{"window":');
       return { slow, answer: () => answered };
     };
-    const generic = slowly('/v1/conversation/resume');
+    const generic = slowly('/v1/conversation/held-list');
     const declared = slowly(SOURCE_SET.path);
 
     await new Promise((done) => setTimeout(done, 50));
@@ -1990,15 +1983,26 @@ describe('the web page routes', () => {
     stream.destroy();
     await until(() => (consoles.includes('closed page-1') ? true : null));
 
+    // The keys come from a page that holds its page key's stream: page-2, as page-1 was opened above without one.
+    const page = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, Cookie: cookie } }, (response) => response.resume());
+
+    page.on('error', () => {});
+    page.end();
+    await until(() => (server.clients() === 1 ? true : null));
+
     const origin = `http://127.0.0.1:${server.port}`;
-    const keys = { window: 'page-1', scopeGen: 1, opId: 'o1', sessionId: 's1', launch: 'L', data: 'x' };
-    const post = (body: unknown, headers: Record<string, string>) => send(server.port, 'POST', '/v1/conversation/console-input', { 'Content-Type': 'application/json', ...headers }, body);
+    const keys = { window: 'page-2', scopeGen: 1, opId: 'o1', sessionId: 's1', launch: 'L', data: 'x' };
+    const post = (body: unknown, headers: Record<string, string>) => send(server.port, 'POST', CONSOLE_INPUT.path, { 'Content-Type': 'application/json', ...headers }, body);
 
     expect((await post(keys, { Cookie: cookie })).status).toBe(403);
     expect((await post(keys, { Cookie: cookie, Origin: 'http://localhost:1' })).status).toBe(403);
     expect((await post({ ...keys, window: 'a-window-key' }, { Cookie: cookie, Origin: origin })).status).toBe(403);
-    expect((await post(keys, { Cookie: cookie, Origin: origin })).status).toBe(200);
-    expect(posted).toEqual([keys]);
+    const typed = await post(keys, { Cookie: cookie, Origin: origin });
+
+    expect([typed.status, JSON.parse(typed.body)]).toEqual([200, { command: 'console-input' }]);
+    expect(posted).toEqual([{ scopeGen: 1, opId: 'o1', sessionId: 's1', launch: 'L', data: 'x' }]);
+    page.destroy();
+    await until(() => (server.clients() === 0 ? true : null));
   });
 
   it("answers a declared route only for this computer's page that owns the page key it names, and refuses a malformed body, each before its handler runs", async () => {
@@ -2457,6 +2461,141 @@ describe('the web page routes', () => {
     expect(posted).toEqual([]);
     expect((await fromPhone(ROW_ACTION.path, { window: 'page-2', scopeGen: 3, opId: 'o1', workItemId: 4, label: 'Approve' })).status).toBe(200);
     expect(contexts).toEqual([{ key: 'page-2', remote: true }]);
+
+    adaPage.destroy();
+    phonePage.destroy();
+    await until(() => (server.clients() === 0 ? true : null));
+  });
+
+  it("answers the shown session's routes for the page that owns the page key, with the parsed input, and refuses before the handler runs", async () => {
+    const { posted, contexts } = await serve();
+    const here = `http://127.0.0.1:${server.port}`;
+    const signIn = async (headers: Record<string, string> = {}, path = '/page/link') => {
+      const link = new URL(JSON.parse((await send(server.port, 'POST', path, { Authorization: `Bearer ${server.token}` })).body).url);
+
+      return String((await send(server.port, 'GET', `${link.pathname}${link.search}`, headers)).headers['set-cookie']).split(';')[0]!;
+    };
+    const openPage = (headers: Record<string, string>) => {
+      const stream = request({ host: '127.0.0.1', port: server.port, path: '/v1/conversation/events?page=1', headers: { Host: `127.0.0.1:${server.port}`, ...headers } }, (response) => response.resume());
+
+      stream.on('error', () => {});
+      stream.end();
+      return stream;
+    };
+    const ada = await signIn();
+    const ben = await signIn();
+    const adaPage = openPage({ Cookie: ada });
+
+    await until(() => (server.clients() === 1 ? true : null));
+
+    const post = (path: string, headers: Record<string, string>, body: unknown) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', Origin: here, ...headers }, body);
+    const message = { scopeGen: 3, opId: 'o1', sessionId: 's1', launch: 'L', text: 'Ship it' };
+    const card = { card: 'reply:r1', slug: 'port-choice', letters: ['A'], other: '' };
+    const read = { scopeGen: 3, sessionId: 's1' };
+    const key = { scopeGen: 3, opId: 'o6', sessionId: 's1', launch: 'L', prompt: 'p1', key: '2' };
+    const keys = { scopeGen: 3, opId: 'o7', sessionId: 's1', launch: 'L', data: 'ls\r' };
+    const allowed: Array<[string, Record<string, unknown>, unknown]> = [
+      [SEND.path, message, message],
+      [SEND.path, { ...message, opId: 'o2', launch: null, text: '/review', command: true }, { ...message, opId: 'o2', launch: null, text: '/review', command: true }],
+      [SEND.path, { ...message, opId: 'o3', dictated: true }, { ...message, opId: 'o3', dictated: true }],
+      // A card's answers, whose text the hub writes: a text sent beside them is dropped.
+      [SEND.path, { ...message, opId: 'o4', answers: [card, { ...card, slug: 'keep-route', letters: [], other: 'later' }] }, { scopeGen: 3, opId: 'o4', sessionId: 's1', launch: 'L', answers: [card, { ...card, slug: 'keep-route', letters: [], other: 'later' }] }],
+      [ANSWER.path, { scopeGen: 3, sessionId: 's1', requestId: 'r1', answer: 'accept' }, { scopeGen: 3, sessionId: 's1', requestId: 'r1', answer: 'accept' }],
+      [ANSWER.path, { scopeGen: 3, sessionId: 's1', requestId: 'r2', answer: { q1: 'Blue' } }, { scopeGen: 3, sessionId: 's1', requestId: 'r2', answer: { q1: 'Blue' } }],
+      [RESUME.path, { ...read, opId: 'o5' }, { ...read, opId: 'o5' }],
+      // A read takes no operation ID.
+      [PROMPT.path, read, read],
+      [CONTEXT_DETAILS.path, read, read],
+      [COMMANDS.path, read, read],
+      [PROMPT_KEY.path, key, key],
+      [PROMPT_KEY.path, { ...key, key: 'escape' }, { ...key, key: 'escape' }],
+      [CONSOLE_INPUT.path, keys, keys],
+      // A resize alone types nothing.
+      [CONSOLE_INPUT.path, { ...keys, data: '', cols: 100, rows: 30 }, { ...keys, data: '', cols: 100, rows: 30 }],
+    ];
+
+    for (const [path, body, input] of allowed) {
+      const answer = await post(path, { Cookie: ada }, { window: 'page-1', ...body });
+
+      expect([path, answer.status, JSON.parse(answer.body)]).toEqual([path, 200, { command: path.slice('/v1/conversation/'.length) }]);
+      expect(posted.splice(0)).toEqual([input]);
+      expect(contexts.splice(0)).toEqual([{ key: 'page-1', remote: false }]);
+    }
+
+    const gone = "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.";
+    const sendForm = 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.';
+    const readForm = 'Expected {window, scopeGen, opId, sessionId}.';
+    const answerForm = 'Expected {window, scopeGen, sessionId, requestId, answer}.';
+    const keyForm = 'Expected {window, scopeGen, opId, sessionId, launch, prompt, key} with key a digit, escape or next.';
+    const consoleForm = `Expected {window, scopeGen, opId, sessionId, launch, data, cols?, rows?} with data at most ${CONSOLE_INPUT_CHARS} characters, and cols and rows together.`;
+    const page = (body: Record<string, unknown>) => ({ window: 'page-1', ...body });
+    const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
+      [SEND.path, { Cookie: ada, Origin: 'http://localhost:1' }, page(message), 403, { error: 'The page posts only from its own origin.' }],
+      [PROMPT_KEY.path, { Cookie: 'sb_page=forged' }, page(key), 401, { error: 'unauthorized' }],
+      // Ben is signed in, but page-1 is Ada's page.
+      [CONSOLE_INPUT.path, { Cookie: ben }, page(keys), 403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }],
+      [RESUME.path, { Cookie: ada }, { ...read, opId: 'o5', window: 'page-9' }, 403, { error: gone }],
+      [ANSWER.path, { Cookie: ada }, { scopeGen: 3, sessionId: 's1', requestId: 'r1', answer: 'accept' }, 403, { error: gone }],
+      [SEND.path, { Cookie: ada }, page({ ...message, opId: '' }), 400, { error: sendForm }],
+      [SEND.path, { Cookie: ada }, page({ ...message, opId: 'o'.repeat(201) }), 400, { error: sendForm }],
+      [SEND.path, { Cookie: ada }, page({ scopeGen: 3, opId: 'o1', sessionId: 's1', text: 'Ship it' }), 400, { error: sendForm }],
+      [SEND.path, { Cookie: ada }, page({ ...message, text: undefined }), 400, { error: sendForm }],
+      [SEND.path, { Cookie: ada }, page({ ...message, command: 'yes' }), 400, { error: sendForm }],
+      [SEND.path, { Cookie: ada }, page({ ...message, dictated: 1 }), 400, { error: sendForm }],
+      [SEND.path, { Cookie: ada }, page({ ...message, answers: [] }), 400, { error: sendForm }],
+      [SEND.path, { Cookie: ada }, page({ ...message, answers: [{ ...card, letters: ['Z'] }] }), 400, { error: sendForm }],
+      [SEND.path, { Cookie: ada }, page({ ...message, answers: [{ ...card, card: 'r1' }] }), 400, { error: sendForm }],
+      // Two rows for one question, or answers sent as a command.
+      [SEND.path, { Cookie: ada }, page({ ...message, answers: [card, { ...card, letters: ['B'] }] }), 400, { error: sendForm }],
+      [SEND.path, { Cookie: ada }, page({ ...message, answers: [card], command: true }), 400, { error: sendForm }],
+      [ANSWER.path, { Cookie: ada }, page({ scopeGen: 3, sessionId: 's1', requestId: 'r1', answer: 5 }), 400, { error: answerForm }],
+      [ANSWER.path, { Cookie: ada }, page({ scopeGen: 3, sessionId: 's1', requestId: 'r1', answer: { q1: 1 } }), 400, { error: answerForm }],
+      [ANSWER.path, { Cookie: ada }, page({ scopeGen: 3, sessionId: 's1', answer: 'accept' }), 400, { error: answerForm }],
+      [RESUME.path, { Cookie: ada }, page({ scopeGen: 3, opId: 'o5' }), 400, { error: readForm }],
+      [RESUME.path, { Cookie: ada }, page(read), 400, { error: readForm }],
+      [PROMPT.path, { Cookie: ada }, page({ ...read, scopeGen: '3' }), 400, { error: readForm }],
+      [CONTEXT_DETAILS.path, { Cookie: ada }, page({ scopeGen: 3 }), 400, { error: readForm }],
+      [COMMANDS.path, { Cookie: ada }, page({ sessionId: 's1' }), 400, { error: readForm }],
+      [PROMPT_KEY.path, { Cookie: ada }, page({ ...key, key: '0' }), 400, { error: keyForm }],
+      [PROMPT_KEY.path, { Cookie: ada }, page({ ...key, key: 'enter' }), 400, { error: keyForm }],
+      [PROMPT_KEY.path, { Cookie: ada }, page({ ...key, launch: undefined }), 400, { error: keyForm }],
+      [PROMPT_KEY.path, { Cookie: ada }, page({ ...key, opId: '' }), 400, { error: keyForm }],
+      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, data: '' }), 400, { error: consoleForm }],
+      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, cols: 100 }), 400, { error: consoleForm }],
+      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, cols: 0, rows: 30 }), 400, { error: consoleForm }],
+      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, cols: 100.5, rows: 30 }), 400, { error: consoleForm }],
+      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, data: 'x'.repeat(CONSOLE_INPUT_CHARS + 1) }), 400, { error: consoleForm }],
+      [CONSOLE_INPUT.path, { Cookie: ada }, page({ ...keys, opId: '' }), 400, { error: consoleForm }],
+    ];
+
+    for (const [path, headers, body, status, error] of refusals) {
+      const refused = await post(path, headers, body);
+
+      expect([path, refused.status, JSON.parse(refused.body)]).toEqual([path, status, error]);
+    }
+
+    expect(posted).toEqual([]);
+
+    // A paired device's page sends with its own page key, never with this computer's: none of these is this computer's alone.
+    remoteAccess = { hosts: ['pc.tail.ts.net'], logins: ['ada@example.com'] };
+    const ts = { Host: 'pc.tail.ts.net', 'X-Forwarded-Proto': 'https', 'Tailscale-User-Login': 'ada@example.com' };
+    const phone = await signIn(ts, '/page/pair');
+    const phonePage = openPage({ ...ts, Cookie: phone });
+
+    await until(() => (server.clients() === 2 ? true : null));
+
+    const fromPhone = (path: string, body: Record<string, unknown>) => send(server.port, 'POST', path, { 'Content-Type': 'application/json', ...ts, Cookie: phone, Origin: 'https://pc.tail.ts.net' }, body);
+    const theirs = await fromPhone(SEND.path, page(message));
+
+    expect([theirs.status, JSON.parse(theirs.body)]).toEqual([403, { error: "This page's connection belongs to another sign-in or address. Reload the page." }]);
+    expect(posted).toEqual([]);
+
+    // It reads the context meter's details too, which start Claude Code on this computer for its plan usage.
+    for (const [path, body] of [[SEND.path, message], [PROMPT_KEY.path, key], [CONSOLE_INPUT.path, keys], [CONTEXT_DETAILS.path, read]] as const) {
+      expect((await fromPhone(path, { window: 'page-2', ...body })).status).toBe(200);
+    }
+
+    expect(contexts).toEqual([{ key: 'page-2', remote: true }, { key: 'page-2', remote: true }, { key: 'page-2', remote: true }, { key: 'page-2', remote: true }]);
 
     adaPage.destroy();
     phonePage.destroy();

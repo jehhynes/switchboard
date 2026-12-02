@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { startPage } from '../src/main.js';
 import { drawAtOnce } from './frame.js';
-import { message, reply, session, scope, FakeSource, hubAnswer } from './pageFixtures.js';
+import { message, sendAnswer, reply, session, scope, FakeSource, hubAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './speech.js';
 
 describe('the page against late answers', () => {
@@ -68,7 +68,7 @@ describe('the page against late answers', () => {
     type('first words');
     await flush();
     expect(posts.filter((one) => one.url.includes('/send')).map((one) => one.body['text'])).toEqual(['first words']);
-    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm1' } } });
+    pending.shift()!.resolve({ status: 200, body: sendAnswer('m1') });
     await flush();
     expect(input.value).toBe('');
 
@@ -88,13 +88,13 @@ describe('the page against late answers', () => {
     helloFor(source, 1, 3);
     type('first words');
     source.emit('message', { message: message('m1', 9, { workItemId: 1, delivery: 'not-sent', error: 'The holder did not answer.', text: 'first words' }) });
-    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm1' } } });
+    pending.shift()!.resolve({ status: 200, body: sendAnswer('m1') });
     await flush();
     expect(root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!.value).toBe('first words');
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('The holder did not answer.');
 
     type('second words');
-    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm2' } } });
+    pending.shift()!.resolve({ status: 200, body: sendAnswer('m2') });
     await flush();
     expect(root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!.value).toBe('');
     helloFor(source, 2, 4);
@@ -143,7 +143,7 @@ describe('the page against late answers', () => {
     helloFor(source, 1, 3, [reply('r1', 1, { opening: 'Pick:\n- A) x\n- B) y' })]);
     root.querySelector<HTMLElement>('[data-action="card-pick"][data-letter="A"]')!.click();
     root.querySelector<HTMLElement>('[data-action="card-send"]')!.click();
-    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm5' } } });
+    pending.shift()!.resolve({ status: 200, body: sendAnswer('m5') });
     await flush();
     source.emit('message', { message: message('m5', 9, { workItemId: 1, delivery: 'not-sent', error: 'The session ended.', text: '[answers]\n- pick: Pick: → A) x' }) });
     expect(root.querySelector('.qc-error')!.textContent).toBe('The session ended.');
@@ -373,7 +373,7 @@ describe('the page against late answers', () => {
     expect(sends().at(-1)).toMatchObject({ text: 'Also, fix it', dictated: true });
 
     // Taken, the box empties and its next message, typed, is not dictated.
-    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm5' } } });
+    pending.shift()!.resolve({ status: 200, body: sendAnswer('m5') });
     await flush();
     expect(input.value).toBe('');
     typeIn('typed');
@@ -381,7 +381,7 @@ describe('the page against late answers', () => {
     await flush();
     expect(sends().at(-1)).toMatchObject({ text: 'typed' });
     expect(sends().at(-1)).not.toHaveProperty('dictated');
-    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm6' } } });
+    pending.shift()!.resolve({ status: 200, body: sendAnswer('m6') });
     await flush();
 
     // A box emptied after dictation holds no dictated words.
@@ -393,7 +393,7 @@ describe('the page against late answers', () => {
     key('Enter');
     await flush();
     expect(sends().at(-1)).not.toHaveProperty('dictated');
-    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm7' } } });
+    pending.shift()!.resolve({ status: 200, body: sendAnswer('m7') });
     await flush();
 
     // Dictated words belong to their work item's draft: another work item stops dictation, and its typed message is not dictated.
@@ -410,7 +410,7 @@ describe('the page against late answers', () => {
     await flush();
     expect(sends().at(-1)).toMatchObject({ text: 'two' });
     expect(sends().at(-1)).not.toHaveProperty('dictated');
-    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm8' } } });
+    pending.shift()!.resolve({ status: 200, body: sendAnswer('m8') });
     await flush();
     helloFor(source, 1, 5);
     expect(input.value).toBe('check the logs');
@@ -480,7 +480,7 @@ describe('the page against late answers', () => {
     mic().click();
     expect(FakeRecognition.made).toHaveLength(made);
     expect(mic().getAttribute('data-on')).toBe('true');
-    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm5' } } });
+    pending.shift()!.resolve({ status: 200, body: sendAnswer('m5') });
     await flush();
     expect(input.value).toBe('');
 
@@ -509,7 +509,7 @@ describe('the page against late answers', () => {
     key('Enter');
     await flush();
     expect(sends().at(-1)).toMatchObject({ text: 'check the logs', dictated: true });
-    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm5' } } });
+    pending.shift()!.resolve({ status: 200, body: sendAnswer('m5') });
     await flush();
 
     // A dictated message a stopped hub left unsent comes back dictated; a typed one does not.
@@ -518,7 +518,7 @@ describe('the page against late answers', () => {
     key('Enter');
     await flush();
     expect(sends().at(-1)).toMatchObject({ text: 'run the tests', dictated: true });
-    pending.shift()!.resolve({ status: 200, body: { message: { id: 'm6' } } });
+    pending.shift()!.resolve({ status: 200, body: sendAnswer('m6') });
     await flush();
     source.emit('message', { message: message('m10', 10, { workItemId: 1, delivery: 'not-sent', error: 'The holder did not answer.', text: 'typed words' }), giveBack: true });
     key('Enter');

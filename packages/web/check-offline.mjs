@@ -123,7 +123,11 @@ const server = createServer(async (req, res) => {
         return;
       }
 
-      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ message: { id: 'x-' + body.opId } }));
+      // The message the hub stored, open until its typing settles.
+      const workItemId = Number(String(body.sessionId).slice(1));
+      const message = { type: 'message', id: 'x-' + body.opId, sessionId: body.sessionId, workItemId, at: Date.now(), ord: 1_000 + sends.length, provisional: true, withdrawn: false, origin: 'typed', text: body.text, delivery: 'open', error: null };
+
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ message }));
       return;
     }
 

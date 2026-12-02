@@ -21,6 +21,7 @@ import type { PageHeader } from '../src/page.js';
 import { NOW, item, session, snapshot } from './views.js';
 import { openPageFile } from '../src/localFiles.js';
 import { stored, FakeHeld, settled, setupSend } from './conversationFixtures.js';
+import { sendVia } from './sessionRoutes.js';
 
 describe('ConversationService send', { timeout: 20_000 }, () => {
   describe('question cards (PRD R103)', () => {
@@ -70,7 +71,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect(listed()).toEqual([2, 3]);
 
       // A partial answer leaves the card's other question waiting.
-      expect(service.send(body(mine.key, { text: undefined, answers: [card()] })).status).toBe(200);
+      expect(sendVia(service, body(mine.key, { text: undefined, answers: [card()] })).status).toBe(200);
       service.questionsChangedNow('s2');
       expect(listed()).toEqual([2, 3, 2]);
 
@@ -133,7 +134,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const mine = open(2);
 
       expect(service.waitingQuestions(running)).toBe(2);
-      const answer = messageOf(service.send(body(mine.key, { text: undefined, answers: [card()] })));
+      const answer = messageOf(sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
 
       store.updateMessage(answer.id, { delivery: 'sent' });
       expect(service.waitingQuestions(running)).toBe(1);
@@ -193,7 +194,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect((open(2).frames[0] as { questions?: { carried?: unknown[] } }).questions?.carried).toHaveLength(2);
 
       // Answered in part, the card keeps both questions as they stand.
-      const sent = messageOf(service.send(body(mine.key, { text: undefined, answers: [card()] })));
+      const sent = messageOf(sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
 
       expect(carried()).toEqual([
         ['reply:q1#port-choice', 'answered'],
@@ -223,7 +224,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect(store.reply('q1')).toBeNull();
       expect(service.questionsView('s2')).toMatchObject({ open: 1, oldest: 'reply:q1' });
 
-      const sent = messageOf(service.send(body(mine.key, { text: undefined, answers: [card()] })));
+      const sent = messageOf(sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
 
       expect(store.message(sent.id)?.answers).toEqual([
         { replyId: 'q1', slug: 'port-choice', letters: ['B'], other: '', via: 'card' },
@@ -237,12 +238,12 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const mine = open(2);
 
       service.cardCommand('card-dismiss', { window: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' });
-      const first = messageOf(service.send(body(mine.key, { text: undefined, answers: [card()] })));
+      const first = messageOf(sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
 
       expect(store.dismissals('s2')[0]?.reportedIn).toBe(first.id);
       store.updateMessage(first.id, { delivery: 'unconfirmed', error: 'Not in the transcript.' });
 
-      const second = messageOf(service.send(body(mine.key, { text: undefined, answers: [card()], opId: 'op-second' })));
+      const second = messageOf(sendVia(service, body(mine.key, { text: undefined, answers: [card()], opId: 'op-second' })));
 
       expect(store.message(second.id)?.answers).toContainEqual({ replyId: 'q1', slug: 'keep-route', letters: [], other: '', via: 'card', dismissed: true });
       expect(store.dismissals('s2')[0]?.reportedIn).toBe(second.id);
@@ -253,7 +254,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const mine = open(2);
 
       service.cardCommand('card-dismiss', { window: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' });
-      const first = messageOf(service.send(body(mine.key, { text: undefined, answers: [card()] })));
+      const first = messageOf(sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
 
       expect(store.dismissals('s2')[0]?.reportedIn).toBe(first.id);
       expect(store.message(first.id)?.delivery).toBe('open');
@@ -267,7 +268,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       store.unreportDismissals('s2', first.id);
       expect(service.questionsView('s2').open).toBe(1);
 
-      const again = messageOf(service.send(body(mine.key, { opId: 'op-2', text: undefined, answers: [card()] })));
+      const again = messageOf(sendVia(service, body(mine.key, { opId: 'op-2', text: undefined, answers: [card()] })));
 
       expect(store.message(again.id)?.answers?.map((one) => [one.slug, one.dismissed === true])).toEqual([
         ['port-choice', false],
@@ -278,7 +279,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     it('writes the [answers] message a Send posts, stores its links, and types it', async () => {
       const { service, store, open, body, held, view } = setupCards();
       const mine = open(2);
-      const answer = service.send(body(mine.key, { text: undefined, answers: [card({ other: 'unless it is taken' }), card({ slug: 'keep-route', letters: [], other: ' keep it,\n for now ' })] }));
+      const answer = sendVia(service, body(mine.key, { text: undefined, answers: [card({ other: 'unless it is taken' }), card({ slug: 'keep-route', letters: [], other: ' keep it,\n for now ' })] }));
 
       expect(answer.status).toBe(200);
       expect(messageOf(answer).text).toBe('[answers]\n- port-choice: Which port? → B) 8799; Comment: unless it is taken\n- keep-route: Keep the old route? → Comment: keep it, for now');
@@ -294,28 +295,28 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const { service, store, open, body, view } = setupCards();
       const mine = open(2);
 
-      expect(service.send(body(mine.key, { text: undefined, answers: [card({ letters: ['Z'] })] })).status).toBe(400);
-      expect(service.send(body(mine.key, { text: undefined, answers: [] })).status).toBe(400);
+      expect(sendVia(service, body(mine.key, { text: undefined, answers: [card({ letters: ['Z'] })] })).status).toBe(400);
+      expect(sendVia(service, body(mine.key, { text: undefined, answers: [] })).status).toBe(400);
       // Two rows for one question are refused, whatever their picks.
-      expect(service.send(body(mine.key, { text: undefined, answers: [card(), card({ letters: ['B'] })] })).status).toBe(400);
-      expect(service.send(body(mine.key, { text: undefined, answers: [card()], command: true })).status).toBe(400);
-      expect(service.send(body(mine.key, { text: undefined, answers: [card({ letters: [], other: ' ' })] }))).toEqual({ status: 409, body: { error: 'Pick an answer first.' } });
-      expect(service.send(body(mine.key, { text: undefined, answers: [card({ slug: 'no-such-question' })] }))).toEqual({ status: 409, body: { error: 'That question is no longer in the conversation.' } });
-      expect(service.send(body(mine.key, { text: undefined, answers: [card()] })).status).toBe(200);
+      expect(sendVia(service, body(mine.key, { text: undefined, answers: [card(), card({ letters: ['B'] })] })).status).toBe(400);
+      expect(sendVia(service, body(mine.key, { text: undefined, answers: [card()], command: true })).status).toBe(400);
+      expect(sendVia(service, body(mine.key, { text: undefined, answers: [card({ letters: [], other: ' ' })] }))).toEqual({ status: 409, body: { error: 'Pick an answer first.' } });
+      expect(sendVia(service, body(mine.key, { text: undefined, answers: [card({ slug: 'no-such-question' })] }))).toEqual({ status: 409, body: { error: 'That question is no longer in the conversation.' } });
+      expect(sendVia(service, body(mine.key, { text: undefined, answers: [card()] })).status).toBe(200);
       // A second Send of the same question, from another window or page.
-      expect(service.send(body(mine.key, { opId: 'op-2', text: undefined, answers: [card()] }))).toEqual({ status: 409, body: { error: 'Already answered.' } });
+      expect(sendVia(service, body(mine.key, { opId: 'op-2', text: undefined, answers: [card()] }))).toEqual({ status: 409, body: { error: 'Already answered.' } });
 
       ask(store, 'q2', 'Settled.\n[withdraw: keep-route — not needed]');
-      expect(service.send(body(mine.key, { opId: 'op-3', text: undefined, answers: [card({ slug: 'keep-route', letters: ['A'] })] }))).toEqual({ status: 409, body: { error: 'That question was withdrawn.' } });
+      expect(sendVia(service, body(mine.key, { opId: 'op-3', text: undefined, answers: [card({ slug: 'keep-route', letters: ['A'] })] }))).toEqual({ status: 409, body: { error: 'That question was withdrawn.' } });
       ask(store, 'q3', '1. Which port now? {#port-choice}\n   - A) 1\n   - B) 2');
       ask(store, 'q4', '1. Which port again? {#port-choice}\n   - A) 1\n   - B) 2');
-      expect(service.send(body(mine.key, { opId: 'op-4', text: undefined, answers: [card({ card: 'reply:q3', letters: ['A'] })] }))).toEqual({ status: 409, body: { error: 'That question was replaced; answer the new one.' } });
+      expect(sendVia(service, body(mine.key, { opId: 'op-4', text: undefined, answers: [card({ card: 'reply:q3', letters: ['A'] })] }))).toEqual({ status: 409, body: { error: 'That question was replaced; answer the new one.' } });
     });
 
     it('resolves a typed message once, when it is stored, and never again after a later reply', () => {
       const { service, store, open, body, view } = setupCards();
       const mine = open(2);
-      const typed = messageOf(service.send(body(mine.key, { text: 'port-choice A, keep-route: B' })));
+      const typed = messageOf(sendVia(service, body(mine.key, { text: 'port-choice A, keep-route: B' })));
 
       expect(store.message(typed.id)?.answers).toEqual([
         { replyId: 'q1', slug: 'port-choice', letters: ['A'], other: '', via: 'typed' },
@@ -327,13 +328,13 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect(service.ledger('s2').open).toEqual(['reply:q2#port-choice']);
 
       // A message that answers nothing is stored with no links and leaves the question open.
-      const other = messageOf(service.send(body(mine.key, { opId: 'op-2', text: 'Hold off on the route for now.' })));
+      const other = messageOf(sendVia(service, body(mine.key, { opId: 'op-2', text: 'Hold off on the route for now.' })));
 
       expect(store.message(other.id)?.answers).toEqual([]);
       expect(service.ledger('s2').open).toEqual(['reply:q2#port-choice']);
       // A lone letter answers the current question of the card the operator works in.
       expect(service.cardCommand('card-draft', { window: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q2', draft: { step: 'port-choice', picks: {} } }).status).toBe(200);
-      const lone = messageOf(service.send(body(mine.key, { opId: 'op-3', text: 'b' })));
+      const lone = messageOf(sendVia(service, body(mine.key, { opId: 'op-3', text: 'b' })));
 
       expect(store.message(lone.id)?.answers).toEqual([{ replyId: 'q2', slug: 'port-choice', letters: ['B'], other: '', via: 'typed' }]);
     });
@@ -374,13 +375,13 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect(settledFor).toEqual(['s2']);
       expect(service.ledger('s2').open).toEqual(['reply:q1#port-choice']);
 
-      const sent = messageOf(service.send(body(mine.key, { text: undefined, answers: [card()] })));
+      const sent = messageOf(sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
 
       expect(sent.text).toBe('[answers]\n- port-choice: Which port? → B) 8799\n- keep-route: Keep the old route? → No answer (dismissed)');
       expect(store.dismissals('s2')).toEqual([{ replyId: 'q1', slug: 'keep-route', at: expect.any(Number), afterId: 'q1', reportedIn: sent.id }]);
       // A told dismissal is not told again.
       ask(store, 'q2', '1. Another? {#another-one}\n   - A) x\n   - B) y');
-      expect(messageOf(service.send(body(mine.key, { opId: 'op-2', text: undefined, answers: [card({ card: 'reply:q2', slug: 'another-one', letters: ['A'] })] }))).text).toBe('[answers]\n- another-one: Another? → A) x');
+      expect(messageOf(sendVia(service, body(mine.key, { opId: 'op-2', text: undefined, answers: [card({ card: 'reply:q2', slug: 'another-one', letters: ['A'] })] }))).text).toBe('[answers]\n- another-one: Another? → A) x');
     });
 
     it('falls back to the oldest open card for a lone letter, moves a pick to a question asked again, and refuses answers over the length limit', () => {
@@ -391,7 +392,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       // The operator worked in q1, whose questions are then all answered; a lone letter goes to the open card q2.
       expect(draft('reply:q1', { step: 'port-choice', picks: { 'port-choice': { letters: ['A'], other: null } } }).status).toBe(200);
       ask(store, 'q2', '1. Which colour? {#colour-choice}\n   - A) Red\n   - B) Blue');
-      service.send(body(mine.key, { text: undefined, answers: [card(), card({ slug: 'keep-route', letters: ['A'] })] }));
+      sendVia(service, body(mine.key, { text: undefined, answers: [card(), card({ slug: 'keep-route', letters: ['A'] })] }));
       expect(service.currentQuestion('s2')).toMatchObject({ card: 'reply:q2', slug: 'colour-choice' });
 
       // A pick moves to the same question asked again when its options match.
@@ -401,7 +402,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       ask(store, 'q4', '1. Which colour now? {#colour-choice}\n   - A) Green\n   - B) Grey');
       expect(service.questionsView('s2').drafts['reply:q4']).toBeUndefined();
 
-      expect(service.send(body(mine.key, { opId: 'op-9', text: undefined, answers: [card({ card: 'reply:q4', slug: 'colour-choice', letters: [], other: 'x'.repeat(9_990) })] }))).toEqual({ status: 409, body: { error: 'The answers are longer than 10,000 characters.' } });
+      expect(sendVia(service, body(mine.key, { opId: 'op-9', text: undefined, answers: [card({ card: 'reply:q4', slug: 'colour-choice', letters: [], other: 'x'.repeat(9_990) })] }))).toEqual({ status: 409, body: { error: 'The answers are longer than 10,000 characters.' } });
     });
 
     it('keeps a card\'s draft while its answer is being sent, so an answer that comes back not sent keeps its picks', () => {
@@ -410,7 +411,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const draft = { step: 'keep-route', picks: { 'port-choice': { letters: ['B'], other: null }, 'keep-route': { letters: ['A'], other: null } } };
 
       service.cardCommand('card-draft', { window: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft });
-      const sent = messageOf(service.send(body(mine.key, { text: undefined, answers: [card(), card({ slug: 'keep-route', letters: ['A'] })] })));
+      const sent = messageOf(sendVia(service, body(mine.key, { text: undefined, answers: [card(), card({ slug: 'keep-route', letters: ['A'] })] })));
 
       expect(store.message(sent.id)?.delivery).toBe('open');
       expect(service.questionsView('s2').drafts['reply:q1']).toEqual(draft);

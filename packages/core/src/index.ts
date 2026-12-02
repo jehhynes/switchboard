@@ -45,3 +45,4 @@ export * from './settingsRoutes.js';
 export * from './newSessionRoutes.js';
 export * from './selectionRoutes.js';
 export * from './rowRoutes.js';
+export * from './sessionInputRoutes.js';

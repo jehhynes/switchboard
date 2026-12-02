@@ -25,6 +25,7 @@ import { NOW, item, session, snapshot } from './views.js';
 import { openPageFile } from '../src/localFiles.js';
 import { dir, WINDOWS, worktree, world, stored, pageOn, FakeHeld } from './conversationFixtures.js';
 import { PROVIDERS } from './helpers.js';
+import { promptKeyVia, promptVia, resumeVia, sendVia } from './sessionRoutes.js';
 
 describe('ConversationService artifacts', () => {
   /** World 2 and 3 as in `world`, with their sessions in this test's folder, so their artifact folders are real. */
@@ -509,7 +510,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     // A done work item is listed in Done.
     expect((page.frames[0]!['groups'] as Array<{ key: string; rows: Array<{ workItemId: number }> }>).find((group) => group.key === 'done')?.rows.map((row) => row.workItemId)).toEqual([1]);
     expect(listed.find((row) => row.workItemId === 3)?.title).toBe('Issue <3>');
-    expect(service.send({ window: page.key, scopeGen: 0, opId: 'o', sessionId: 's2', launch: null, text: 'hi' }).status).toBe(403);
+    expect(sendVia(service, { window: page.key, scopeGen: 0, opId: 'o', sessionId: 's2', launch: null, text: 'hi' }).status).toBe(403);
 
     // Any work item, where a window may select only its own conversations.
     expect(service.select(page.key, { workItemId: 3 })).toEqual({ status: 200, body: { scopeGen: 1 } });
@@ -705,16 +706,16 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const window = 'forged';
 
     service.select(page.key, { workItemId: 3 });
-    expect((await service.resume({ window: page.key, scopeGen: 1, opId: 'r', sessionId: 's3' })).body).toEqual({ error: 'The session has not ended.' });
+    expect((await resumeVia(service, { window: page.key, scopeGen: 1, opId: 'r', sessionId: 's3' })).body).toEqual({ error: 'The session has not ended.' });
     store.updateSession('s3', { state: 'ended' });
-    expect((await service.resume({ window: page.key, scopeGen: 1, opId: 'r', sessionId: 's2' })).status).toBe(403);
-    expect((await service.resume({ window: page.key, scopeGen: 0, opId: 'r', sessionId: 's3' })).status).toBe(409);
-    expect((await service.resume({ window, scopeGen: 1, opId: 'r', sessionId: 's3' })).status).toBe(403);
+    expect((await resumeVia(service, { window: page.key, scopeGen: 1, opId: 'r', sessionId: 's2' })).status).toBe(403);
+    expect((await resumeVia(service, { window: page.key, scopeGen: 0, opId: 'r', sessionId: 's3' })).status).toBe(409);
+    expect((await resumeVia(service, { window, scopeGen: 1, opId: 'r', sessionId: 's3' })).status).toBe(403);
     expect(resumed).toEqual([]);
 
-    expect(await service.resume({ window: page.key, scopeGen: 1, opId: 'r', sessionId: 's3' })).toEqual({ status: 200, body: { resumed: true } });
+    expect(await resumeVia(service, { window: page.key, scopeGen: 1, opId: 'r', sessionId: 's3' })).toEqual({ status: 200, body: { resumed: true } });
     refuseResume('Session s3 still has 1 process from its previous run (pid 9). Stop them or wait for them to end.');
-    expect(await service.resume({ window: page.key, scopeGen: 1, opId: 'r2', sessionId: 's3' })).toEqual({ status: 409, body: { error: 'Session s3 still has 1 process from its previous run (pid 9). Stop them or wait for them to end.' } });
+    expect(await resumeVia(service, { window: page.key, scopeGen: 1, opId: 'r2', sessionId: 's3' })).toEqual({ status: 409, body: { error: 'Session s3 still has 1 process from its previous run (pid 9). Stop them or wait for them to end.' } });
     expect(resumed).toEqual(['s3', 's3']);
   });
 
@@ -787,8 +788,8 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const gen = scopes.scope(page.key)!.scopeGen;
 
     expect((service.hello(page.key) as { sessions: Array<{ conversation: string }> }).sessions[0]!.conversation).toBe('read-only');
-    expect(service.send({ window: page.key, scopeGen: gen, opId: 'm', sessionId: 's4', launch: null, text: 'hi' })).toEqual({ status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } });
-    expect((await service.resume({ window: page.key, scopeGen: gen, opId: 'r', sessionId: 's4' })).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
+    expect(sendVia(service, { window: page.key, scopeGen: gen, opId: 'm', sessionId: 's4', launch: null, text: 'hi' })).toEqual({ status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } });
+    expect((await resumeVia(service, { window: page.key, scopeGen: gen, opId: 'r', sessionId: 's4' })).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
     expect(service.pageUpload(page.key, gen, 'a.txt', Buffer.from('a')).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
     // Reading it is allowed.
     expect(service.history(page.key, { scopeGen: gen, sessionId: 's4', before: null }).status).toBe(200);
@@ -814,8 +815,8 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const { store, service, openPage, held } = setup();
     const page = openPage();
     const prompt = readFileSync(join(import.meta.dirname, '..', '..', 'conversation', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
-    const ask = (body: Record<string, unknown> = {}) => service.prompt({ window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3', ...body });
-    const press = (key: string, opId: string, id: string) => service.promptKey({ window: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
+    const ask = (body: Record<string, unknown> = {}) => promptVia(service, { window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3', ...body });
+    const press = (key: string, opId: string, id: string) => promptKeyVia(service, { window: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
 
     service.select(page.key, { workItemId: 3 });
     held.shown = prompt;
@@ -869,7 +870,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       killTree: async () => null,
     });
     const client = await HolderClient.connect({ port: await host.listen(), token: 'a'.repeat(64) });
-    const press = (opId: string, id: string) => service.promptKey({ window: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key: '1' });
+    const press = (opId: string, id: string) => promptKeyVia(service, { window: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key: '1' });
     let afterRead: () => void = () => undefined;
 
     try {
@@ -885,7 +886,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       service.select(page.key, { workItemId: 3 });
       store.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
 
-      const shown = ((await service.prompt({ window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' })).body as { prompt: { id: string } }).prompt;
+      const shown = ((await promptVia(service, { window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' })).body as { prompt: { id: string } }).prompt;
 
       // The program redraws after the hub read the screen and before it types: the key is not written.
       afterRead = () => emit('\u001b[2K');
@@ -905,8 +906,8 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const { store, service, openPage, held } = setup();
     const page = openPage();
     const trust = readFileSync(join(import.meta.dirname, '..', '..', 'conversation', 'test', 'fixtures', 'prompts', 'trust.txt'), 'utf8').split('\n');
-    const ask = () => service.prompt({ window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' });
-    const press = (key: string, opId: string, id: string) => service.promptKey({ window: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
+    const ask = () => promptVia(service, { window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' });
+    const press = (key: string, opId: string, id: string) => promptKeyVia(service, { window: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
 
     service.select(page.key, { workItemId: 3 });
     held.shown = trust;

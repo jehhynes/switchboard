@@ -1,0 +1,102 @@
+// The page's input to the session it shows (architecture.md § Web page): an answer to a native request, a resume, a key on the prompt its
+// terminal shows and the console's keys. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen` and with the hub's reason.
+// The routes whose answers use the conversation's types (send, the prompt, the context details, the commands) are declared in
+// packages/protocol's sessionRoutes.ts.
+import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
+import type { Route } from './route.js';
+import { expecting, nullOr, numberSchema, objectOf, oneOf, stringSchema } from './schema.js';
+import type { Schema } from './schema.js';
+
+/** The most text one `console-input` types: a pasted block, not a message, which the composer sends. */
+export const CONSOLE_INPUT_CHARS = 64 * 1024;
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const trueSchema: Schema<true> = { parse: (value) => (value === true ? { value: true } : { error: 'Expected true.' }) };
+/** The page's operation ID, which the hub answers once. */
+const opIdSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && value !== '' ? { value } : { error: 'Expected an operation ID.' }) };
+
+/** A native request's answer: a permission's decision, or each question's answer by its ID. */
+export type RequestAnswer = { scopeGen: number; sessionId: string; requestId: string; answer: string | Record<string, string> };
+
+const answerSchema: Schema<string | Record<string, string>> = {
+  parse: (value) => (typeof value === 'string' || (isObject(value) && Object.values(value).every((one) => typeof one === 'string')) ? { value: value as string | Record<string, string> } : { error: 'Expected a decision or the answers by question.' }),
+};
+
+/** Answers a request the page's session waits on, such as a Codex permission; 409 for a request that is no longer pending, with the reason. */
+export const ANSWER: Route<RequestAnswer, { answered: true }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}answer`,
+  input: expecting('Expected {window, scopeGen, sessionId, requestId, answer}.', objectOf<RequestAnswer>({ scopeGen: numberSchema, sessionId: stringSchema, requestId: stringSchema, answer: answerSchema })),
+  response: objectOf<{ answered: true }>({ answered: trueSchema }),
+  access: { localOnly: false },
+  timeoutMs: COMMAND_MS,
+};
+
+export type Resume = { scopeGen: number; opId: string; sessionId: string };
+
+/** Resumes the page's current session when it has ended; 409 for a session that has not ended, and with the resume's refusal. */
+export const RESUME: Route<Resume, { resumed: true }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}resume`,
+  input: expecting('Expected {window, scopeGen, opId, sessionId}.', objectOf<Resume>({ scopeGen: numberSchema, opId: stringSchema, sessionId: stringSchema })),
+  response: objectOf<{ resumed: true }>({ resumed: trueSchema }),
+  access: { localOnly: false },
+  timeoutMs: COMMAND_MS,
+};
+
+/** A key on a prompt: an option's digit, Escape, or → on a question form. */
+export type PromptKeyName = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | 'escape' | 'next';
+
+export type PromptKeyPress = { scopeGen: number; opId: string; sessionId: string; launch: string | null; prompt: string; key: PromptKeyName };
+
+/**
+ * Presses one key on the prompt the page showed (`prompt` is its id), for the launch the page showed. 409 when the screen no longer shows that
+ * prompt, the key is not one of its own or a key was just typed in a terminal. A repeated `opId` answers the first result.
+ */
+export const PROMPT_KEY: Route<PromptKeyPress, { done: true }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}prompt-key`,
+  input: expecting(
+    'Expected {window, scopeGen, opId, sessionId, launch, prompt, key} with key a digit, escape or next.',
+    objectOf<PromptKeyPress>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, launch: nullOr(stringSchema), prompt: stringSchema, key: oneOf<PromptKeyName>('1', '2', '3', '4', '5', '6', '7', '8', '9', 'escape', 'next') }),
+  ),
+  response: objectOf<{ done: true }>({ done: trueSchema }),
+  access: { localOnly: false },
+  timeoutMs: COMMAND_MS,
+};
+
+export type ConsoleInput = { scopeGen: number; opId: string; sessionId: string; launch: string | null; data: string; cols?: number; rows?: number };
+
+const CONSOLE_INPUT_EXPECTED = `Expected {window, scopeGen, opId, sessionId, launch, data, cols?, rows?} with data at most ${CONSOLE_INPUT_CHARS} characters, and cols and rows together.`;
+const isSize = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 1000;
+const consoleKeys = objectOf<Omit<ConsoleInput, 'cols' | 'rows'>>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, launch: nullOr(stringSchema), data: stringSchema });
+
+/**
+ * Keys the console typed for the page's current session, with the console's size when it changed; `data` may be empty only with a size. 409 when
+ * the session cannot take them or was launched again. A repeated `opId` answers the first result.
+ */
+export const CONSOLE_INPUT: Route<ConsoleInput, { done: true }> = {
+  method: 'POST',
+  path: `${PAGE_COMMAND_PATH}console-input`,
+  input: {
+    parse: (value) => {
+      const keys = consoleKeys.parse(value);
+
+      if ('error' in keys) {
+        return { error: CONSOLE_INPUT_EXPECTED };
+      }
+
+      const { cols, rows } = value as Record<string, unknown>;
+      const sized = cols !== undefined || rows !== undefined;
+
+      if (keys.value.data.length > CONSOLE_INPUT_CHARS || (keys.value.data === '' && !sized) || (sized && !(isSize(cols) && isSize(rows)))) {
+        return { error: CONSOLE_INPUT_EXPECTED };
+      }
+
+      return { value: sized ? { ...keys.value, cols: cols as number, rows: rows as number } : keys.value };
+    },
+  },
+  response: objectOf<{ done: true }>({ done: trueSchema }),
+  access: { localOnly: false },
+  timeoutMs: COMMAND_MS,
+};

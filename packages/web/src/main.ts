@@ -39,6 +39,10 @@ import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { HISTORY, PAGE_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import type { RowControl } from '@switchboard/core/rowRoutes';
+import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
+import type { PromptKeyName } from '@switchboard/core/sessionInputRoutes';
+import { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
+import { SEND_TRY_MS } from '@switchboard/core/route';
 import { traceTouches } from './touchTrace.js';
 import { modalLayers } from './layers.js';
 import { Dictation, speechRecognition } from './dictation.js';
@@ -62,8 +66,6 @@ import type { Route, ScrollPlace, TabSet } from './route.js';
 import { renderContextMeter } from '@switchboard/conversation/contextMeter';
 import type { ContextDetails, ContextDetailsState, ContextMenuState } from '@switchboard/conversation/contextMeter';
 
-/** How long the context meter's details may take: Claude's plan usage comes from a Claude Code process the hub gives 30 s. */
-const CONTEXT_DETAILS_MS = 40_000;
 import { EMPTY_HISTORY_UI, expandable, historyReports, needsYou, renderHistory, renderReportSheet, reportStep } from './history.js';
 import type { HistoryHead, HistoryOpen, HistoryUi } from './history.js';
 import type { HistoryCategory, HistoryView } from '@switchboard/protocol';
@@ -192,11 +194,10 @@ export interface PageDeps {
   frame?(run: () => void): void;
 }
 
-/** How long a message's send is tried again on a transient failure, with the same `opId`, and how long one try may take. */
+/** How long a message's send is tried again on a transient failure, with the same `opId`; one try's deadline is core's `SEND_TRY_MS`. */
 export const SEND_RETRY_MS = 30_000;
 /** How many opened artifacts' drawn HTML the page keeps for its current scope (`artifactDocs`). */
 export const ARTIFACT_DOCS_KEPT = 8;
-export const SEND_TRY_MS = 10_000;
 
 /** What the console's script, `console.js`, offers once loaded (architecture.md § Web page). */
 export interface ConsoleModule {
@@ -1116,7 +1117,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     pinned: () => (pinWorks() ? listPinned : undefined),
   });
   /** Calls a declared route (call.ts) with the page key. */
-  const callRoute = <I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O>> => call((name, body, options) => post(name, body, false, options), route, input);
+  const callRoute = <I extends Record<string, unknown>, O>(route: Declared<I, O>, input: NoInfer<I>): Promise<Called<O, Answer>> => call<I, O, Answer>((name, body, options) => post(name, body, false, options), route, input);
+  /**
+   * Calls a declared route whose `opId` makes a repeat harmless: a transient failure is tried again for `retryFor`, each try with the input
+   * `build` gives then, so it names the scope generation the page has then.
+   */
+  const callRetrying = <I extends Record<string, unknown>, O>(route: Declared<I, O>, build: () => NoInfer<I>, retryFor: number): Promise<Called<O, Answer>> =>
+    call<I, O, Answer>((name, _first, { timeout }) => post(name, build, false, { timeout, retryFor }), route, build());
   /** A command for the conversation the page shows, refused by the hub when the page has moved on since. */
   const command = (name: string, body: Record<string, unknown> = {}, options: { timeout?: number; retryFor?: number; opId?: string } = {}): Promise<Answer> => post(name, () => ({ scopeGen: state.scope?.scopeGen ?? -1, ...body }), false, options);
 
@@ -1457,8 +1464,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         drawMenu();
       }
     } else if (slash !== null && state.session !== null && !draftShown()) {
-      const answer = await command('commands', { sessionId: state.session.id });
-      const commands = ((answer.body['commands'] as Array<{ name: string; description: string }> | undefined) ?? []).filter((one) => one.name.toLowerCase().includes(slash.toLowerCase()));
+      const answer = await callRoute(COMMANDS, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: state.session.id });
+      const commands = ('value' in answer ? answer.value.commands : []).filter((one) => one.name.toLowerCase().includes(slash.toLowerCase()));
 
       if (current()) {
         menuOpen = { kind: 'commands', items: commands.sort((a, b) => Number(!a.name.toLowerCase().startsWith(slash.toLowerCase())) - Number(!b.name.toLowerCase().startsWith(slash.toLowerCase()))) };
@@ -1532,15 +1539,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     // A draft with dictated words goes as dictated (architecture.md § Dictation).
     const dictated = from !== null && dictatedDrafts.has(from);
-    const sent = command('send', { ...target, text, ...(asCommand ? { command: true } : {}), ...(dictated ? { dictated: true } : {}) }, { timeout: SEND_TRY_MS, retryFor: SEND_RETRY_MS, opId: op });
+    const sent = callRetrying(SEND, () => ({ scopeGen: state.scope?.scopeGen ?? -1, opId: op, ...target, text, ...(asCommand ? { command: true } : {}), ...(dictated ? { dictated: true } : {}) }), SEND_RETRY_MS);
 
     toEnd();
 
-    const answer = await sent;
+    const called = await sent;
+    const failed = 'failed' in called ? called.failed : null;
 
-    // Settled: taken, or refused for good. No answer, or a refusal for a page key or scope generation the page has not caught up with after a
-    // reconnect, which the hub gives before it looks at the opId, leaves it unsettled.
-    if (answer.status === 200 || answer.failure === 'bad' || (answer.status === 409 && answer.body['error'] !== CONVERSATION_CHANGED)) {
+    // Settled: taken, or refused for good. No answer, an answer the page cannot read, or a refusal for a page key or scope generation the page
+    // has not caught up with after a reconnect, which the hub gives before it looks at the opId, leaves it unsettled.
+    if (failed === null || failed.failure === 'bad' || (failed.status === 409 && failed.body['error'] !== CONVERSATION_CHANGED)) {
       keepSendOp(from, null, op);
     }
 
@@ -1548,14 +1556,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     input.readOnly = false;
     composerHost.classList.remove('sending');
 
-    const id = (answer.body['message'] as { id?: string } | undefined)?.id ?? null;
+    const id = 'value' in called ? called.value.message.id : null;
     const late = id === null ? undefined : unsent.get(id);
 
-    if (answer.status === 200 && late === undefined) {
-      if (id !== null) {
-        mine.add(id);
-      }
-
+    if (id !== null && late === undefined) {
+      mine.add(id);
 
       if (from !== null) {
         dictatedDrafts.set(from, false);
@@ -1590,9 +1595,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         giveBack(from, typed, late.error, dictated);
       }
     } else if (from === draftOf) {
-      showError(notSent(answer));
+      showError(notSent(failed!));
     } else {
-      giveBack(from, '', notSent(answer));
+      giveBack(from, '', notSent(failed!));
     }
 
     for (const one of held.splice(0)) {
@@ -1871,13 +1876,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     const from = draftOf;
-    const answer = await command('send', { sessionId: session.id, launch: session.launch, text: '/compact', command: true });
-    const why = String(answer.body['error'] ?? 'The session did not run /compact.');
+    const answer = await callRoute(SEND, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), sessionId: session.id, launch: session.launch, text: '/compact', command: true });
+    const why = 'failed' in answer ? String(answer.failed.body['error'] ?? 'The session did not run /compact.') : null;
 
     // A refusal shows above the box of the conversation it was sent from, now or when it is selected again.
-    if (answer.status !== 200 && from === draftOf) {
+    if (why !== null && from === draftOf) {
       showError(why);
-    } else if (answer.status !== 200 && from !== null) {
+    } else if (why !== null && from !== null) {
       errors.set(from, why);
     }
   };
@@ -1894,7 +1899,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     contextDetails = asked;
     drawContext();
 
-    const answer = await command('context-details', { sessionId: session.id }, { timeout: CONTEXT_DETAILS_MS });
+    const answer = await callRoute(CONTEXT_DETAILS, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: session.id });
 
     // The menu closed, was asked again, or the page moved to another scope meanwhile.
     if (contextDetails !== asked || !detailsShown(asked)) {
@@ -1903,7 +1908,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     contextDetails = {
       ...asked,
-      state: answer.status === 200 && typeof answer.body['details'] === 'object' && answer.body['details'] !== null ? { state: 'shown', details: answer.body['details'] as ContextDetails } : { state: 'failed', error: String(answer.body['error'] ?? 'Switchboard could not read the details.') },
+      state: 'value' in answer ? { state: 'shown', details: answer.value.details } : { state: 'failed', error: String(answer.failed.body['error'] ?? 'Switchboard could not read the details.') },
     };
     drawContext();
   };
@@ -3558,9 +3563,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
           url: `/v1/conversation/console?window=${encodeURIComponent(key)}&sessionId=${encodeURIComponent(sessionId)}`,
           EventSource: deps.EventSource,
           type: async (data, size) => {
-            const answer = await command('console-input', { sessionId, launch, data, ...size });
+            const answer = await callRoute(CONSOLE_INPUT, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), sessionId, launch, data, ...size });
 
-            return answer.status === 200 ? null : String(answer.body['error'] ?? `The keys were not sent to the session (status ${answer.status}).`);
+            return 'value' in answer ? null : String(answer.failed.body['error'] ?? `The keys were not sent to the session (status ${answer.failed.status}).`);
           },
           copy: (text) => void navigator.clipboard?.writeText(text).catch(() => undefined),
           readOnly: state.scope?.earlier === true,
@@ -4288,14 +4293,16 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     draw();
     toEnd();
 
-    const answer = await command('send', { sessionId: session.id, launch: session.launch, answers: given.map(({ one, pick }) => ({ card: key, slug: one.question.slug, letters: pick.letters, other: pick.other ?? '' })) }, { timeout: SEND_TRY_MS, retryFor: SEND_RETRY_MS });
-    const id = (answer.body['message'] as { id?: string } | undefined)?.id ?? null;
+    const op = newOp();
+    const answers = given.map(({ one, pick }) => ({ card: key, slug: one.question.slug, letters: pick.letters, other: pick.other ?? '' }));
+    const answer = await callRetrying(SEND, () => ({ scopeGen: state.scope?.scopeGen ?? -1, opId: op, sessionId: session.id, launch: session.launch, answers }), SEND_RETRY_MS);
+    const id = 'value' in answer ? answer.value.message.id : null;
     const late = id === null ? undefined : unsent.get(id);
 
     ui.sending = false;
 
-    if (answer.status !== 200 || late !== undefined) {
-      ui.error = late?.error ?? String(answer.body['error'] ?? 'Your message was not sent. Try again.');
+    if ('failed' in answer || late !== undefined) {
+      ui.error = late?.error ?? ('failed' in answer ? String(answer.failed.body['error'] ?? 'Your message was not sent. Try again.') : 'Your message was not sent. Try again.');
       unsent.delete(id ?? '');
     } else {
       ui.sentId = id;
@@ -5396,7 +5403,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    let answer: unknown = decision;
+    let answer: string | Record<string, string> | null = decision;
 
     if (decision === null) {
       const answers: Record<string, string> = {};
@@ -5415,10 +5422,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       answer = answers;
     }
 
-    const reply = await command('answer', { sessionId: state.session.id, requestId, answer });
+    const reply = await callRoute(ANSWER, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: state.session.id, requestId, answer: answer ?? {} });
 
-    if (reply.status !== 200) {
-      showError(String(reply.body['error'] ?? 'Codex did not confirm the answer. Check its terminal.'));
+    if ('failed' in reply) {
+      showError(String(reply.failed.body['error'] ?? 'Codex did not confirm the answer. Check its terminal.'));
     }
   };
 
@@ -5547,7 +5554,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     promptAsking = true;
 
-    const answer = await command('prompt', { sessionId });
+    const answer = await callRoute(PROMPT, { scopeGen: state.scope?.scopeGen ?? -1, sessionId });
 
     promptAsking = false;
 
@@ -5555,7 +5562,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    const prompt = answer.status === 200 ? ((answer.body['prompt'] as ScreenPrompt | null | undefined) ?? null) : null;
+    const prompt = 'value' in answer ? answer.value.prompt : null;
 
     if (JSON.stringify(prompt) !== JSON.stringify(view.prompt?.prompt ?? null) || view.prompt?.sessionId !== sessionId) {
       view.prompt = { sessionId, prompt, sending: view.prompt?.sending === true && view.prompt.sessionId === sessionId };
@@ -5574,10 +5581,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     shown.sending = true;
     draw();
 
-    const answer = await command('prompt-key', { sessionId: state.session.id, launch: state.session.launch, prompt: shown.prompt.id, key });
+    // One of the prompt's own keys, as drawn on its buttons; the hub refuses any other.
+    const answer = await callRoute(PROMPT_KEY, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), sessionId: state.session.id, launch: state.session.launch, prompt: shown.prompt.id, key: key as PromptKeyName });
 
     shown.sending = false;
-    showError(answer.status === 200 ? null : String(answer.body['error'] ?? `The key was not sent to the session (status ${answer.status}).`));
+    showError('value' in answer ? null : String(answer.failed.body['error'] ?? `The key was not sent to the session (status ${answer.failed.status}).`));
     draw();
     void readPrompt();
   };
@@ -5592,10 +5600,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     resuming = true;
     draw();
 
-    const answer = await command('resume', { sessionId: state.session.id });
+    const answer = await callRoute(RESUME, { scopeGen: state.scope?.scopeGen ?? -1, opId: newOp(), sessionId: state.session.id });
 
     resuming = false;
-    showError(answer.status === 200 ? null : String(answer.body['error'] ?? `The session did not resume (status ${answer.status}).`));
+    showError('value' in answer ? null : String(answer.failed.body['error'] ?? `The session did not resume (status ${answer.failed.status}).`));
     draw();
   };
 

@@ -16,6 +16,8 @@ import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
 import type { Earlier, TabsChange } from '@switchboard/protocol/viewRoutes';
 import type { Focus, Seen, Select } from '@switchboard/core/selectionRoutes';
 import type { PoolAction, RowAction, RowCommand, RowControl, RowMove, RowOpen, RowPaste } from '@switchboard/core/rowRoutes';
+import type { PromptKeyPress, RequestAnswer, Resume } from '@switchboard/core/sessionInputRoutes';
+import type { Send as SendInput, SessionRead } from '@switchboard/protocol/sessionRoutes';
 import type { StreamEvent } from '@switchboard/core/event';
 import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationChange, InputOutcome, InputSteps, PromptKey, ScreenPrompt, SlashCommand } from '@switchboard/conversation';
 import { SESSION_ENDED, SESSION_RELAUNCHED } from './runtime.js';
@@ -619,9 +621,8 @@ export class ConversationService {
     return { ...view, requests: adapter.requests(session), reason: adapter.cannotSend(session) ?? view.reason };
   }
 
-  async answer(body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
-    const { window, scopeGen, sessionId, requestId, answer } = body;
-    if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof sessionId !== 'string' || typeof requestId !== 'string') return { status: 400, body: { error: 'Expected {window, scopeGen, sessionId, requestId, answer}.' } };
+  /** `answer` (`ANSWER`): answers a native request the page's current session waits on; 409 for one no longer pending, with the reason. */
+  async answer(window: string, { scopeGen, sessionId, requestId, answer }: RequestAnswer): Promise<{ status: number; body: unknown }> {
     const refused = refusal(this.#page(window), scopeGen, sessionId);
     if (refused !== null) return refused;
     const session = this.deps.store.sessions.session(sessionId);
@@ -1286,16 +1287,10 @@ export class ConversationService {
   }
 
   /**
-   * `resume {window, scopeGen, opId, sessionId}` (architecture.md § Web page): resumes the page's selected conversation's current session when it
+   * `resume` (`RESUME`, architecture.md § Web page): resumes the page's selected conversation's current session when it
    * has ended; 403 outside the scope or for a window key, 409 for a stale `scopeGen`, a session that has not ended, and with the resume's refusal.
    */
-  async resume(body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
-    const { window, scopeGen, opId, sessionId } = body;
-
-    if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof opId !== 'string' || typeof sessionId !== 'string') {
-      return { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } };
-    }
-
+  async resume(window: string, { scopeGen, sessionId }: Resume): Promise<{ status: number; body: unknown }> {
     const refused = refusal(this.#page(window), scopeGen, sessionId);
 
     if (refused !== null) {
@@ -1357,16 +1352,10 @@ export class ConversationService {
   }
 
   /**
-   * `prompt {window, scopeGen, opId, sessionId}`: `{prompt}`, the permission prompt, question form or start prompt the page's current Code Mode
+   * `prompt` (`PROMPT`): `{prompt}`, the permission prompt, question form or start prompt the page's current Code Mode
    * session waits on as its screen shows it, or null when the screen shows none; refused as `history` is, and with 409 for a session not waiting on one.
    */
-  async prompt(body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
-    const { window, scopeGen, sessionId } = body;
-
-    if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof sessionId !== 'string') {
-      return { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } };
-    }
-
+  async prompt(window: string, { scopeGen, sessionId }: SessionRead): Promise<{ status: number; body: unknown }> {
     const found = await this.#promptOf(window, scopeGen, sessionId);
 
     return 'refused' in found ? found.refused : { status: 200, body: { prompt: found.prompt } };
@@ -1378,20 +1367,14 @@ export class ConversationService {
   readonly #promptQueues = new Map<string, Promise<unknown>>();
 
   /**
-   * `prompt-key {window, scopeGen, opId, sessionId, launch, prompt, key}` presses one key on the prompt the page showed: an option's digit,
+   * `prompt-key` (`PROMPT_KEY`) presses one key on the prompt the page showed: an option's digit,
    * `escape` or `next` (→ on a question form); an unnumbered option of a start prompt is reached with the arrows, then Enter once the screen
    * shows the cursor on it. It takes the session's input reservation, reads the screen again, and refuses with 409 when the screen no longer
    * shows that prompt (`prompt` is its id), the key is not one of its own, or a key was typed in a terminal in the last 1.5 s. Each key
    * and the Enter are written only while the screen is the one checked for them, so output or a key typed in between refuses them too; a
    * repeated `opId` answers the first result.
    */
-  async promptKey(body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
-    const { window, scopeGen, opId, sessionId, launch, prompt, key } = body;
-
-    if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof opId !== 'string' || opId === '' || typeof sessionId !== 'string' || !(launch === null || typeof launch === 'string') || typeof prompt !== 'string' || typeof key !== 'string' || !/^([1-9]|escape|next)$/.test(key)) {
-      return { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, prompt, key} with key a digit, escape or next.' } };
-    }
-
+  async promptKey(window: string, { scopeGen, opId, sessionId, launch, prompt, key }: PromptKeyPress): Promise<{ status: number; body: unknown }> {
     const done = this.#promptKeys.get(`${window} ${opId}`);
 
     if (done !== undefined) {
@@ -1399,7 +1382,7 @@ export class ConversationService {
     }
 
     const queued = this.#promptQueues.get(sessionId) ?? Promise.resolve();
-    const answer = queued.then(() => this.#pressPromptKey(window, scopeGen, sessionId, launch, prompt, key as PromptKey));
+    const answer = queued.then(() => this.#pressPromptKey(window, scopeGen, sessionId, launch, prompt, key));
     const settled = answer.then(() => undefined, () => undefined);
 
     this.#promptQueues.set(sessionId, settled);
@@ -2157,19 +2140,20 @@ export class ConversationService {
   }
 
   /**
-   * `send` (architecture.md § Typing a message): a message typed in the window's composer to its current session. Refused with 403 outside the
+   * `send` (`SEND`, architecture.md § Typing a message): a message typed in the window's composer to its current session. Refused with 403 outside the
    * window's scope, 409 for a stale `scopeGen`, a session that cannot take it or one resumed under another launch, and 400 for an empty or long
    * text. The message is stored `open` and answered at once; its typing runs in the session's queue, and its delivery arrives as `message`
    * events. A repeated `opId` returns the message it added and types nothing again. `command` types a slash command chosen from the composer's
    * list without the escape that keeps every other message a message; it must be one line that starts with `/name`.
    */
-  send(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, scopeGen, opId, sessionId, launch, command, answers, dictated } = body;
-    const given = answers === undefined ? null : parseAnswers(answers);
+  send(window: string, input: SendInput): { status: number; body: unknown } {
+    const { scopeGen, opId, sessionId, launch, command, dictated } = input;
+    const given = 'answers' in input ? input.answers : null;
     // A card's Send posts its answers, whose text the hub writes (`answerMessage`).
-    const text = given === null ? body['text'] : '';
+    const text = 'text' in input ? input.text : '';
 
-    if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof opId !== 'string' || opId === '' || opId.length > 200 || typeof sessionId !== 'string' || !(launch === null || typeof launch === 'string') || typeof text !== 'string' || !(command === undefined || typeof command === 'boolean') || (answers !== undefined && (given === null || command === true)) || !(dictated === undefined || typeof dictated === 'boolean')) {
+    // The declaration checks the answers' form; their comments' length is the conversation's limit.
+    if (given !== null && given.some((one) => one.other.length > MAX_MESSAGE_CHARS)) {
       return { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.' } };
     }
 
@@ -2599,20 +2583,10 @@ export class ConversationService {
   }
 
   /**
-   * `commands` (architecture.md § Slash commands): the slash commands the window's current session offers, for the composer's list: the built-ins,
-   * then the skills its transcript lists. Refused as `history` is: 403 outside the scope, 409 for a stale `scopeGen`. It only reads.
-   */
-  /**
-   * `context-details {window, scopeGen, opId, sessionId}`: the context meter's details for the page's session, read once on the page's request
+   * `context-details` (`CONTEXT_DETAILS`): the context meter's details for the page's session, read once on the page's request
    * (architecture.md § Context meter), with the limit the session is stopped at; 409 with the reason when they cannot be read.
    */
-  async contextDetails(body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
-    const { window, scopeGen, sessionId } = body;
-
-    if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof sessionId !== 'string') {
-      return { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } };
-    }
-
+  async contextDetails(window: string, { scopeGen, sessionId }: SessionRead): Promise<{ status: number; body: unknown }> {
     const refused = refusal(this.#page(window), scopeGen, sessionId, true);
 
     if (refused !== null) {
@@ -2635,13 +2609,11 @@ export class ConversationService {
     }
   }
 
-  commands(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, scopeGen, sessionId } = body;
-
-    if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof sessionId !== 'string') {
-      return { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.' } };
-    }
-
+  /**
+   * `commands` (`COMMANDS`, architecture.md § Slash commands): the slash commands the window's current session offers, for the composer's list:
+   * the built-ins, then the skills its transcript lists. Refused as `history` is: 403 outside the scope, 409 for a stale `scopeGen`. It only reads.
+   */
+  commands(window: string, { scopeGen, sessionId }: SessionRead): { status: number; body: unknown } {
     const refused = refusal(this.#page(window), scopeGen, sessionId, true);
 
     if (refused !== null) {
@@ -2759,26 +2731,6 @@ function parseDraft(value: unknown): CardDraft | null {
   }
 
   return { step: step as string | null, picks: checked };
-}
-
-/** A card's answers from a `send` body: 1 to 8 of `{card, slug, letters, other}`, one per question; null when malformed. */
-function parseAnswers(value: unknown): Array<{ card: string; slug: string; letters: string[]; other: string }> | null {
-  if (!Array.isArray(value) || value.length === 0 || value.length > 8) {
-    return null;
-  }
-
-  const parsed = value.map((one: unknown) => {
-    const { card, slug, letters, other } = (typeof one === 'object' && one !== null ? one : {}) as Record<string, unknown>;
-
-    return typeof card === 'string' && /^reply:[^#\s]{1,200}$/.test(card) && typeof slug === 'string' && SLUG.test(slug) && Array.isArray(letters) && letters.length <= 8 && letters.every((letter) => typeof letter === 'string' && /^[A-H]$/.test(letter)) && typeof other === 'string' && other.length <= MAX_MESSAGE_CHARS
-      ? { card, slug, letters: letters as string[], other }
-      : null;
-  });
-
-  // Two rows for one question could not both be its answer.
-  const keys = new Set(parsed.map((one) => (one === null ? '' : `${one.card}#${one.slug}`)));
-
-  return parsed.every((one) => one !== null) && keys.size === parsed.length ? (parsed as Array<{ card: string; slug: string; letters: string[]; other: string }>) : null;
 }
 
 /** The real path of the file an artifact tag names (architecture.md § Artifacts), or why it is no artifact: none, not a file, in a `.git` folder, or in one of `refused`. */

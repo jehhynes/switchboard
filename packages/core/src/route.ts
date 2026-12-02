@@ -13,6 +13,10 @@ export interface Access {
 export const READ_MS = 15_000;
 export const COMMAND_MS = 20_000;
 export const NAVIGATION_MS = 10_000;
+/** One try of a message's send, which the page tries again with the same `opId` on a transient failure. */
+export const SEND_TRY_MS = 10_000;
+/** The context meter's details: Claude's plan usage comes from a Claude Code process the hub gives 30 s. */
+export const CONTEXT_DETAILS_MS = 40_000;
 
 /** Where the page posts its commands, each under its name. */
 export const PAGE_COMMAND_PATH = '/v1/conversation/';

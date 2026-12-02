@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "The wire types of the hub's conversation API and the web page's list, the declarations of the page stream's events and of the list header's and the shown work item's routes: the web page imports them and the hub checks its views against them and emits through the declarations (architecture.md § Conversation API).",
+  "description": "The wire types of the hub's conversation API and the web page's list, the declarations of the page stream's events and of the list header's, the shown work item's and its session's routes: the web page imports them and the hub checks its views against them and emits through the declarations (architecture.md § Conversation API).",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -27,6 +27,11 @@
       "source": "./src/viewRoutes.ts",
       "types": "./dist/viewRoutes.d.ts",
       "default": "./dist/viewRoutes.js"
+    },
+    "./sessionRoutes": {
+      "source": "./src/sessionRoutes.ts",
+      "types": "./dist/sessionRoutes.d.ts",
+      "default": "./dist/sessionRoutes.js"
     }
   },
   "scripts": {

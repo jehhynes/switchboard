@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { sessionViewOf } from '@switchboard/core';
 import type { Session } from '@switchboard/core';
-import { CONSOLE_INPUT_CHARS, PageConsole } from '../src/console.js';
+import { PageConsole } from '../src/console.js';
+import { CONSOLE_INPUT_CHARS } from '@switchboard/core/sessionInputRoutes';
 import type { HeldViewHandlers } from '../src/runtime.js';
 import { BUILT_IN_PROVIDERS, SESSION_RELAUNCHED } from '../src/runtime.js';
 import type { WindowScope } from '../src/windows.js';
+import { consoleInputVia } from './sessionRoutes.js';
 
 const held = (patch: Partial<Session> = {}): Session => ({ id: 's1', provider: 'claude', nativeSessionId: null, shortId: null, codeMode: true, launchId: 'L1', execution: null, state: 'idle', ...patch }) as unknown as Session;
 /** Why the page has no console for `session`, as its provider says. */
@@ -270,7 +272,7 @@ describe('the page console keys', () => {
     current = t.pageConsole;
 
     const release = t.holdReserve();
-    const answer = t.pageConsole.input({ ...keys, cols: 100, rows: 30 });
+    const answer = consoleInputVia(t.pageConsole, { ...keys, cols: 100, rows: 30 });
 
     await tick();
     t.scopes.set('page-1', { sessionId: 's2', scopeGen: 4 });
@@ -281,7 +283,7 @@ describe('the page console keys', () => {
     t.scopes.set('page-1', { sessionId: 's1', scopeGen: 4 });
 
     const relaunch = t.holdReserve();
-    const relaunched = t.pageConsole.input({ ...keys, opId: 'o2', scopeGen: 4 });
+    const relaunched = consoleInputVia(t.pageConsole, { ...keys, opId: 'o2', scopeGen: 4 });
 
     await tick();
     t.sessions.set('s1', held({ launchId: 'L2' }));
@@ -294,9 +296,9 @@ describe('the page console keys', () => {
     const t = setup();
 
     current = t.pageConsole;
-    expect(await t.pageConsole.input(keys)).toEqual({ status: 200, body: { done: true } });
-    expect(await t.pageConsole.input({ ...keys, opId: 'o2', data: 'ls\r', cols: 100, rows: 30 })).toEqual({ status: 200, body: { done: true } });
-    expect(await t.pageConsole.input({ ...keys, opId: 'o3', data: '', cols: 90, rows: 30 })).toEqual({ status: 200, body: { done: true } });
+    expect(await consoleInputVia(t.pageConsole, keys)).toEqual({ status: 200, body: { done: true } });
+    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'o2', data: 'ls\r', cols: 100, rows: 30 })).toEqual({ status: 200, body: { done: true } });
+    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'o3', data: '', cols: 90, rows: 30 })).toEqual({ status: 200, body: { done: true } });
     expect(t.calls).toEqual([
       'reserve s1 L1',
       'write s1 "\\u001b"',
@@ -316,7 +318,7 @@ describe('the page console keys', () => {
 
     current = t.pageConsole;
 
-    const answers = await Promise.all([t.pageConsole.input({ ...keys, data: 'a' }), t.pageConsole.input({ ...keys, opId: 'o2', data: 'b' }), t.pageConsole.input({ ...keys, data: 'a' })]);
+    const answers = await Promise.all([consoleInputVia(t.pageConsole, { ...keys, data: 'a' }), consoleInputVia(t.pageConsole, { ...keys, opId: 'o2', data: 'b' }), consoleInputVia(t.pageConsole, { ...keys, data: 'a' })]);
 
     expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200]);
     expect(t.calls.filter((call) => call.startsWith('write'))).toEqual(['write s1 "a"', 'write s1 "b"']);
@@ -326,20 +328,20 @@ describe('the page console keys', () => {
     const t = setup();
 
     current = t.pageConsole;
-    expect((await t.pageConsole.input({ ...keys, data: '' })).status).toBe(400);
-    expect((await t.pageConsole.input({ ...keys, data: 'x'.repeat(CONSOLE_INPUT_CHARS + 1) })).status).toBe(400);
-    expect((await t.pageConsole.input({ ...keys, cols: 80 })).status).toBe(400);
-    expect((await t.pageConsole.input({ ...keys, cols: 0, rows: 30 })).status).toBe(400);
-    expect((await t.pageConsole.input({ ...keys, opId: '' })).status).toBe(400);
-    expect(await t.pageConsole.input({ ...keys, opId: 'a', window: 'window-1' })).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
-    expect(await t.pageConsole.input({ ...keys, opId: 'b', sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
-    expect((await t.pageConsole.input({ ...keys, opId: 'c', scopeGen: 2 })).status).toBe(409);
-    expect(await t.pageConsole.input({ ...keys, opId: 'd', launch: 'L0' })).toEqual({ status: 409, body: { error: SESSION_RELAUNCHED } });
+    expect((await consoleInputVia(t.pageConsole, { ...keys, data: '' })).status).toBe(400);
+    expect((await consoleInputVia(t.pageConsole, { ...keys, data: 'x'.repeat(CONSOLE_INPUT_CHARS + 1) })).status).toBe(400);
+    expect((await consoleInputVia(t.pageConsole, { ...keys, cols: 80 })).status).toBe(400);
+    expect((await consoleInputVia(t.pageConsole, { ...keys, cols: 0, rows: 30 })).status).toBe(400);
+    expect((await consoleInputVia(t.pageConsole, { ...keys, opId: '' })).status).toBe(400);
+    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'a', window: 'window-1' })).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
+    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'b', sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
+    expect((await consoleInputVia(t.pageConsole, { ...keys, opId: 'c', scopeGen: 2 })).status).toBe(409);
+    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'd', launch: 'L0' })).toEqual({ status: 409, body: { error: SESSION_RELAUNCHED } });
     t.sessions.set('s1', held({ provider: 'codex', codeMode: false, execution: 'app-server', nativeSessionId: null } as Partial<Session>));
-    expect((await t.pageConsole.input({ ...keys, opId: 'e' })).status).toBe(409);
+    expect((await consoleInputVia(t.pageConsole, { ...keys, opId: 'e' })).status).toBe(409);
     t.sessions.set('s1', held());
     t.refuseReserve('The session has ended.');
-    expect(await t.pageConsole.input({ ...keys, opId: 'f' })).toEqual({ status: 409, body: { error: 'The session has ended.' } });
+    expect(await consoleInputVia(t.pageConsole, { ...keys, opId: 'f' })).toEqual({ status: 409, body: { error: 'The session has ended.' } });
     expect(t.calls).toEqual([]);
   });
 
@@ -348,7 +350,7 @@ describe('the page console keys', () => {
 
     current = t.pageConsole;
     t.failWrite('Session s1 has ended.');
-    expect(await t.pageConsole.input(keys)).toEqual({ status: 409, body: { error: 'The keys were not typed: Session s1 has ended.' } });
+    expect(await consoleInputVia(t.pageConsole, keys)).toEqual({ status: 409, body: { error: 'The keys were not typed: Session s1 has ended.' } });
     expect(t.calls).toEqual(['reserve s1 L1', 'release s1']);
   });
 });

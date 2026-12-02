@@ -7,6 +7,7 @@
  */
 
 import { dimCss, LightColors, MINIMUM_CONTRAST, terminalTheme } from './consoleColors.js';
+import { CONSOLE_INPUT_CHARS } from '@switchboard/core/sessionInputRoutes';
 
 /** The part of xterm.js's `Terminal` the console uses, so tests can pass a fake. */
 export interface ConsoleTerm {
@@ -61,8 +62,8 @@ export interface MountedConsole {
  */
 export const CONSOLE_FONT_PX = 13;
 export const CONSOLE_MIN_FONT_PX = 3;
-/** The most characters one `console-input` carries, as the hub takes; a longer paste goes in order in several. */
-export const CONSOLE_INPUT_CHARS = 64 * 1024;
+// The most characters one `console-input` carries, as its declaration takes; a longer paste goes in order in several.
+export { CONSOLE_INPUT_CHARS };
 /** How long the console waits after its pane resizes before it gives the session its new size while it types. */
 export const CONSOLE_RESIZE_MS = 200;
 /** The DEC private modes that make a terminal report the mouse or the focus, which the console never turns on (mechanics M101). */

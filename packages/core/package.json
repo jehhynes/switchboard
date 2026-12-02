@@ -107,6 +107,11 @@
       "source": "./src/rowRoutes.ts",
       "types": "./dist/rowRoutes.d.ts",
       "default": "./dist/rowRoutes.js"
+    },
+    "./sessionInputRoutes": {
+      "source": "./src/sessionInputRoutes.ts",
+      "types": "./dist/sessionInputRoutes.d.ts",
+      "default": "./dist/sessionInputRoutes.js"
     }
   },
   "scripts": {

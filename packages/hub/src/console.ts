@@ -1,4 +1,5 @@
 import type { LogLevel } from '@switchboard/core';
+import type { ConsoleInput } from '@switchboard/core/sessionInputRoutes';
 import type { Session, SessionView } from '@switchboard/core';
 import { refusal } from './conversation.js';
 import { SESSION_RELAUNCHED } from './runtime.js';
@@ -6,8 +7,6 @@ import type { HeldViewHandlers } from './runtime.js';
 import { outOfScope } from './windows.js';
 import type { WindowScope } from './windows.js';
 
-/** The most text one `console-input` types: a pasted block, not a message, which the composer sends. */
-export const CONSOLE_INPUT_CHARS = 64 * 1024;
 /** How often open consoles are checked against their page's scope, so one whose page moved on, or whose session was replaced, ends. */
 export const CONSOLE_CHECK_MS = 1_000;
 /** How many `console-input` answers are kept by page key and `opId`, so a repeated one is never typed twice. */
@@ -29,8 +28,6 @@ export interface PageConsoleDeps {
 
 /** Writes one SSE event to a console stream; false once the stream has more queued than `CONSOLE_QUEUE_BYTES` (`page.ts`). */
 export type ConsoleSend = (event: string, data: unknown) => boolean;
-
-const isSize = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 1000;
 
 /**
  * The web page's console (architecture.md § Web page): a page's view of its selected conversation's held session, streamed from the terminal
@@ -158,30 +155,12 @@ export class PageConsole {
   }
 
   /**
-   * `console-input {window, scopeGen, opId, sessionId, launch, data, cols?, rows?}` types the keys of the page's console into its selected
+   * `console-input` (`CONSOLE_INPUT`) types the keys of the page's console into its selected
    * conversation's current Code Mode session, under the launch the page showed and the session's input reservation, as `prompt-key` does, and
    * with `cols` and `rows` first resizes the session to the console that types; `data` may be empty to resize alone. Refused as `history` is,
    * and with 409 for another launch or an ended session. A repeated `opId` answers the first result; one page's keys are typed in order.
    */
-  input(body: Record<string, unknown>): Promise<{ status: number; body: unknown }> {
-    const { window, scopeGen, opId, sessionId, launch, data, cols, rows } = body;
-    const sized = cols !== undefined || rows !== undefined;
-
-    if (
-      typeof window !== 'string' ||
-      typeof scopeGen !== 'number' ||
-      typeof opId !== 'string' ||
-      opId === '' ||
-      typeof sessionId !== 'string' ||
-      !(launch === null || typeof launch === 'string') ||
-      typeof data !== 'string' ||
-      data.length > CONSOLE_INPUT_CHARS ||
-      (data === '' && !sized) ||
-      (sized && !(isSize(cols) && isSize(rows)))
-    ) {
-      return Promise.resolve({ status: 400, body: { error: `Expected {window, scopeGen, opId, sessionId, launch, data, cols?, rows?} with data at most ${CONSOLE_INPUT_CHARS} characters, and cols and rows together.` } });
-    }
-
+  input(window: string, { scopeGen, opId, sessionId, launch, data, cols, rows }: ConsoleInput): Promise<{ status: number; body: unknown }> {
     const done = this.#answers.get(`${window} ${opId}`);
 
     if (done !== undefined) {
@@ -189,7 +168,7 @@ export class PageConsole {
     }
 
     const queued = this.#queues.get(window) ?? Promise.resolve();
-    const answer = queued.then(() => this.#type(window, scopeGen, sessionId, launch, data, sized ? { cols: cols as number, rows: rows as number } : null));
+    const answer = queued.then(() => this.#type(window, scopeGen, sessionId, launch, data, cols !== undefined && rows !== undefined ? { cols, rows } : null));
     const settled = answer.then(
       () => undefined,
       () => undefined,

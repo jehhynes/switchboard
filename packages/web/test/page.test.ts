@@ -889,7 +889,7 @@ describe('attaching files from the composer', () => {
         });
       }
 
-      return Promise.resolve({ status: 200, ok: true, json: async () => hubAnswer(url, init, { message: { id: 'm1' } }) } as unknown as Response);
+      return Promise.resolve({ status: 200, ok: true, json: async () => hubAnswer(url, init) } as unknown as Response);
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
     const source = FakeSource.last!;

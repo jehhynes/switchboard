@@ -6,7 +6,7 @@ import { loadMermaid, startPage, SEND_RETRY_MS } from '../src/main.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../src/connection.js';
 import { NAVIGATION_MS } from '../src/request.js';
 import { drawAtOnce } from './frame.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, hubAnswer } from './pageFixtures.js';
+import { message, sendAnswer, reply, session, scope, listRow, listGroup, artifact, FakeSource, hubAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -136,7 +136,7 @@ describe('the page in use', () => {
 
     hello(again.source);
     type('Ship it');
-    answers['/send'] = { status: 200, body: { message: { id: 'm9' } } };
+    answers['/send'] = { status: 200, body: sendAnswer('m9') };
     click('button.send');
     await flush();
     await flush();
@@ -155,7 +155,7 @@ describe('the page in use', () => {
 
     expect(JSON.parse(localStorage.getItem('switchboard.sendOps')!)).toEqual({ '1': { key: expect.stringContaining('Next'), opId: stale } });
     type('Something else');
-    answers['/send'] = { status: 200, body: { message: { id: 'm10' } } };
+    answers['/send'] = { status: 200, body: sendAnswer('m10') };
     click('button.send');
     await vi.waitFor(() => expect(sends().at(-1)!.body['text']).toBe('Something else'));
     expect(sends().at(-1)!.body['opId']).not.toBe(stale);
@@ -165,7 +165,7 @@ describe('the page in use', () => {
 
     await vi.waitFor(() => expect(box().value).toBe(''));
     type('Third');
-    answers['/send'] = { status: 200, body: { message: { id: 'm11' } }, wait: new Promise<void>((resolve) => void (release = resolve)) };
+    answers['/send'] = { status: 200, body: sendAnswer('m11'), wait: new Promise<void>((resolve) => void (release = resolve)) };
     click('button.send');
     await vi.waitFor(() => expect(sends().at(-1)!.body['text']).toBe('Third'));
     localStorage.setItem('switchboard.sendOps', JSON.stringify({ '1': { key: 'other', opId: 'newer' } }));
@@ -320,7 +320,7 @@ describe('the page in use', () => {
 
     const first = sends()[0]!.body['opId'];
 
-    answers['/send'] = { status: 200, body: { message: { id: 'm9' } } };
+    answers['/send'] = { status: 200, body: sendAnswer('m9') };
     click('button.send');
     await vi.advanceTimersByTimeAsync(0);
     expect(sends().at(-1)!.body['opId']).toBe(first);

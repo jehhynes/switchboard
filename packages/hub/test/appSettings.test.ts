@@ -17,6 +17,7 @@ import { openStream, tempHome, until } from './helpers.js';
 import type { HubApp } from '../src/serve.js';
 import type { RuntimeDeps } from '../src/runtime.js';
 import { routeOf, toggleSource, temp, closers, noCli, writeSettings, start } from './appFixtures.js';
+import { SEND } from '@switchboard/protocol/sessionRoutes';
 
 /** The needs-you alerts the hub shows as system notifications; no test shows a real one. */
 const systemAlerts = vi.hoisted(() => [] as Array<{ alerts: unknown[]; sound: boolean }>);
@@ -314,7 +315,7 @@ describe('createHubApp', () => {
       expect(app.post[route]).toBeUndefined();
     }
 
-    expect(app.post['/v1/conversation/send']).toBeDefined();
+    expect(app.routes?.some((one) => one.route.path === SEND.path)).toBe(true);
   });
 
 });
