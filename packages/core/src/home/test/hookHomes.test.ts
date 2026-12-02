@@ -4,7 +4,8 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { answers, hubRunning, lockAddress, scriptHome, stoppedHomes } from '../hookHomes.js';
+import { answers } from '../answers.js';
+import { hubRunning, lockAddress, scriptHome, stoppedHomes } from '../hookHomes.js';
 
 describe('scriptHome', () => {
   it('reads the Switchboard home of each script Switchboard installs, with either slash', () => {

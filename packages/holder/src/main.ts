@@ -3,6 +3,7 @@ import type { Server } from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
+import { answers } from '@switchboard/core/answers';
 import { Host } from './host.js';
 import { closePseudoTerminal, releasePseudoTerminal } from './close.js';
 import { loadNodePty } from './nodePty.js';
@@ -20,7 +21,7 @@ function option(name: string): string | undefined {
   return process.argv.find((arg) => arg.startsWith(prefix))?.slice(prefix.length);
 }
 
-/** One holder.log line in the hub log's format (logLine in @switchboard/core, which the holder does not depend on): time, level, text. */
+/** One holder.log line in the hub log's format (as logLine in @switchboard/core writes it): time, level, text. */
 function log(message: string, level: 'error' | 'warn' | 'info' = 'info'): void {
   process.stdout.write(`${new Date().toISOString()} ${level.padEnd(5)} ${message}\n`);
 }
@@ -31,17 +32,6 @@ function listen(address: string): Promise<Server | null> {
 
     server.once('error', (error: NodeJS.ErrnoException) => (error.code === 'EADDRINUSE' ? resolve(null) : reject(error)));
     server.listen(address, () => resolve(server));
-  });
-}
-
-function answers(address: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    const socket = createConnection(address, () => {
-      socket.destroy();
-      resolve(true);
-    });
-
-    socket.on('error', () => resolve(false));
   });
 }
 

@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { closeSync, constants, openSync, rmSync } from 'node:fs';
-import { createConnection, createServer } from 'node:net';
+import { createServer } from 'node:net';
 import type { Server } from 'node:net';
 import { join, resolve, win32 } from 'node:path';
+import { answers } from '@switchboard/core';
 
 /** macOS's open(2) flag for an exclusive flock(2) lock, which Node's fs.constants lacks. */
 const O_EXLOCK = 0x20;
@@ -36,17 +37,6 @@ function listen(address: string): Promise<Server | null> {
 
     server.once('error', (error: NodeJS.ErrnoException) => (error.code === 'EADDRINUSE' ? done(null) : fail(error)));
     server.listen(address, () => done(server));
-  });
-}
-
-function answers(address: string): Promise<boolean> {
-  return new Promise((done) => {
-    const socket = createConnection(address, () => {
-      socket.destroy();
-      done(true);
-    });
-
-    socket.on('error', () => done(false));
   });
 }
 

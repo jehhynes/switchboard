@@ -13,7 +13,7 @@ npm workspaces, TypeScript strict and Node ≥ 22.13, following Ground Control's
 | `packages/core` | Domain types, source and runner interfaces, store, playbook loader and renderer, flow rules | — |
 | `packages/claude` | Claude Code runner, classifier and [Code Mode sessions](#code-mode-sessions) | core, conversation, the holder client |
 | `packages/codex` | Codex runner, classifier, run records and hooks ([Codex runner](#codex-runner)) | core |
-| `packages/holder` | The [terminal holder](#terminal-holder): its host, client, attach client and protocol. The client imports no native module; the host is installed per build in the Switchboard home with its native terminal dependency | nothing in Switchboard |
+| `packages/holder` | The [terminal holder](#terminal-holder): its host, client, attach client and protocol. The client imports no native module; the host is installed per build in the Switchboard home with its native terminal dependency | core's lock check (`@switchboard/core/answers`) |
 | `packages/conversation` | Shared conversation log, rules and artifacts, and Claude's transcript, screen and guarded input mechanics ([Conversation](#conversation)) | core |
 | `packages/github`, `packages/zoho` | The built-in GitHub and Zoho Desk sources | core |
 | `packages/protocol` | The wire types of the conversation API and the web page's routes, and the declarations of the page stream's events with their payload schemas ([Conversation API](#conversation-api)) | core; conversation types |

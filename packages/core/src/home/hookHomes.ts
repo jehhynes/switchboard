@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { createConnection } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join, resolve, win32 } from 'node:path';
+import { answers } from './answers.js';
 import { switchboardHome } from './paths.js';
 
 /** A script Switchboard installs as a hook: one of its files directly in a Switchboard home, which is always named `.switchboard`. */
@@ -24,27 +24,6 @@ export function lockAddress(home: string, platform: NodeJS.Platform = process.pl
   }
 
   return join(switchboardHome(home), 'hub.sock');
-}
-
-/** How long `answers` waits for a connection before it takes the listener for a busy one. */
-export const ANSWER_TIMEOUT_MS = 2_000;
-
-/**
- * Whether a process listens on the address. A listener too busy to accept, such as a hung hub, still holds it: on Windows a connection to its
- * pipe waits, for about 30 seconds and then fails with ETIMEDOUT, and on Linux one to its full socket fails at once with EAGAIN.
- */
-export function answers(address: string, timeoutMs: number = ANSWER_TIMEOUT_MS): Promise<boolean> {
-  return new Promise((done) => {
-    const settle = (listening: boolean): void => {
-      clearTimeout(timer);
-      socket.destroy();
-      done(listening);
-    };
-    const socket = createConnection(address, () => settle(true));
-    const timer = setTimeout(() => settle(true), timeoutMs);
-
-    socket.on('error', (error: NodeJS.ErrnoException) => settle(error.code === 'EAGAIN' || error.code === 'ETIMEDOUT'));
-  });
 }
 
 /** Whether a hub holds the lock of a Switchboard home. A hub takes its lock before it installs hooks, so a starting hub counts. */

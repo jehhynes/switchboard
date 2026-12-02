@@ -86,8 +86,7 @@ describe('checkPlan in this repository', () => {
     const workspaces = loadWorkspaces(REPO);
     const plan = checkPlan(workspaces, touchedWorkspaces(workspaces, ['packages/core/src/index.ts']).touched);
 
-    expect([...plan.affected].sort()).toEqual(workspaces.filter((w) => w.name !== '@switchboard/holder').map((w) => w.name).sort());
-    expect(plan.toBuild.has('@switchboard/holder')).toBe(true);
+    expect([...plan.affected].sort()).toEqual(workspaces.map((w) => w.name).sort());
   });
 
   it('CheckPlan_StagedFileInTheHolder_LeavesOutWorkspacesThatDoNotDependOnIt', () => {

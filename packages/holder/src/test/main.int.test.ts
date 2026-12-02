@@ -2,9 +2,10 @@ import { spawn, execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { answers } from '@switchboard/core/answers';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HolderClient } from '../client.js';
-import { parseHolderRecord, recordPath } from '../record.js';
+import { holderLockAddress, parseHolderRecord, recordPath } from '../record.js';
 import type { HolderRecord } from '../record.js';
 
 const MAIN = join(import.meta.dirname, '..', '..', 'dist', 'main.js');
@@ -233,6 +234,33 @@ describe('built holder', () => {
     await client.shutdown();
     expect(await holder.exited).toBe(0);
   }, 90_000);
+
+  it('leaves the lock to a holder too busy to accept connections, and exits', async () => {
+    const home = newHome();
+    const address = holderLockAddress(home);
+    // A holder whose event loop is blocked: the OS accepts the first few connections for it (four pipe instances on Windows, the backlog
+    // on Linux), and the next one waits on Windows and is refused with EAGAIN on Linux.
+    const hung = spawn(process.execPath, ['-e', "require('node:net').createServer().listen({ path: process.env.ADDRESS, backlog: 1 }, () => process.send('ready', () => { for (;;); }))"], {
+      env: { ...process.env, ADDRESS: address },
+      stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+    });
+
+    pids.push(hung.pid!);
+    await new Promise((resolve) => hung.once('message', resolve));
+
+    for (let connection = 0; connection < 8; connection++) {
+      await answers(address, 500);
+    }
+
+    const second = startHolder(home);
+
+    expect(await second.exited).toBe(0);
+    expect(existsSync(recordPath(home))).toBe(false);
+
+    if (process.platform !== 'win32') {
+      expect(existsSync(address)).toBe(true);
+    }
+  }, 30_000);
 
   it('lets a new holder take over after a forced exit left the record behind', async () => {
     const home = newHome();

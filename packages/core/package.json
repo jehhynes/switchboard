@@ -13,6 +13,11 @@
       "types": "./dist/time.d.ts",
       "default": "./dist/time.js"
     },
+    "./answers": {
+      "source": "./src/home/answers.ts",
+      "types": "./dist/home/answers.d.ts",
+      "default": "./dist/home/answers.js"
+    },
     "./hubRecord": {
       "source": "./src/home/hubRecord.ts",
       "types": "./dist/home/hubRecord.d.ts",
