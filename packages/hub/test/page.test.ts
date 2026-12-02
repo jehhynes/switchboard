@@ -16,7 +16,7 @@ import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, Store } from '@switchboar
 import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
-import { HISTORY, PAGE_HISTORY, PAGE_TABS, STATES } from '@switchboard/protocol/viewRoutes';
+import { HISTORY, PAGE_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import type { Route } from '@switchboard/core';
 import { PAGE_CSP } from '../src/page.js';
@@ -922,7 +922,7 @@ describe('the web page routes', () => {
         '/holder/list': async (body) => { posted.push(body); return { status: 200, body: { held: [] } }; },
         '/holder/stop': async (body) => { posted.push(body); return { status: 200, body: { stopped: 's' } }; },
       },
-      routes: [SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, HISTORY, STATES, PAGE_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE].map((route: Route<unknown, unknown>) =>
+      routes: [SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, HISTORY, PAGE_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE].map((route: Route<unknown, unknown>) =>
         handleRoute(route, async (input, context) => {
           posted.push(input);
           contexts.push(context);
@@ -2274,7 +2274,6 @@ describe('the web page routes', () => {
       [PAGE_FOCUS.path, { opId: 'o5', focused: false, notify: true }, { focused: false, notify: true }],
       [HISTORY.path, { opId: 'o6', scopeGen: 3, sessionId: 's2', before: null }, { scopeGen: 3, sessionId: 's2', before: null }],
       [HISTORY.path, { opId: 'o7', scopeGen: 3, sessionId: 's2', before: 'r1', limit: 10 }, { scopeGen: 3, sessionId: 's2', before: 'r1', limit: 10 }],
-      [STATES.path, { opId: 'o8', scopeGen: 3, sessionId: 's2', before: null }, { scopeGen: 3, sessionId: 's2', before: null }],
       [PAGE_HISTORY.path, { opId: 'o9', ticketId: 7 }, { ticketId: 7 }],
       [PAGE_TABS.path, { opId: 'o10', workItemId: 4, tab: 'artifact:chat/plan.md' }, { workItemId: 4, tab: 'artifact:chat/plan.md', opId: 'o10' }],
       [PAGE_TABS.path, { opId: 'o11', workItemId: 4, tab: null, openOn: 'status' }, { workItemId: 4, tab: null, openOn: 'status', opId: 'o11' }],
@@ -2309,7 +2308,6 @@ describe('the web page routes', () => {
       [PAGE_FOCUS.path, { Cookie: ada }, { window: 'page-1', focused: false, notify: 'yes' }, 400, { error: 'Expected {window, focused, notify?}.' }],
       [HISTORY.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, sessionId: 's2' }, 400, { error: earlier }],
       [HISTORY.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, sessionId: 's2', before: null, limit: 0 }, 400, { error: earlier }],
-      [STATES.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, sessionId: 's2', before: 3 }, 400, { error: earlier }],
       [PAGE_HISTORY.path, { Cookie: ada }, { window: 'page-1', ticketId: 'one' }, 400, { error: 'Expected {window, ticketId}.' }],
       [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, tab: 'status' }, 400, { error: tabs }],
       [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, tab: 'conversation' }, 400, { error: tabs }],

@@ -5,7 +5,7 @@ import { parseQuestions } from '@switchboard/conversation/questions';
 import { html } from './html.js';
 import { COMMENT_SETTLE_MS, loadMermaid, startPage } from '../src/main.js';
 import { drawAtOnce } from './frame.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, hubAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -34,7 +34,7 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const name = Object.keys(answers).find((one) => url.includes(one));
-      const answer = name === undefined ? { status: 200, body: {} } : answers[name]!;
+      const answer = name === undefined ? { status: 200, body: hubAnswer(url, init) } : answers[name]!;
 
       await answer.wait;
 
@@ -1277,7 +1277,7 @@ describe('the page in use', () => {
     localStorage.setItem('switchboard.briefReplies', '1');
     localStorage.setItem('switchboard.expandReplies', '0');
     localStorage.setItem('switchboard.messageDetails', '1');
-    const fetch = vi.fn(async () => ({ status: 200, ok: true, json: async () => ({}), text: async () => '' }) as unknown as Response);
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => hubAnswer(url, init), text: async () => '' }) as unknown as Response);
     const paired = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false });
 
     hello(FakeSource.last!, { items, settings: { briefReplies: false, messageTimes: false } });

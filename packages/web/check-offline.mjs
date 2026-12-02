@@ -101,7 +101,7 @@ const server = createServer(async (req, res) => {
 
     if (name === 'select') {
       if (mode.selectFail) return void res.writeHead(409, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'The work item could not be opened: its worktree is missing.' }));
-      res.writeHead(200, { 'Content-Type': 'application/json' }).end('{}');
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ scopeGen: body.workItemId }));
 
       const stream = [...streams].find((one) => one.key === body.window);
 
@@ -127,8 +127,9 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    // The list header's, the New session form's and the list rows' commands answer as the hub's do, and so does a read of earlier items.
-    const answer = name === 'history' ? { items: [], more: false } : name === 'page-settings-read' ? settingsRead : ['page-source', 'page-poll', 'page-notice-dismiss', 'row-action', 'pool-action', 'row-move', 'row-command'].includes(name) ? { done: true } : name === 'row-open' ? { opened: true } : name === 'page-search' ? { rows: [], more: false } : name === 'providers' ? providersAnswer : name === 'page-folders' ? { recent: [], repoRoots: [], worktrees: [], computer: [] } : {};
+    // The list header's, the New session form's and the list rows' commands answer as the hub's do, and so do a read of earlier items and the
+    // page's seen, focus and tabs.
+    const answer = name === 'seen' ? { unread: 0 } : name === 'page-focus' ? { focused: body.focused } : name === 'page-tabs' ? { tabs: { tab: typeof body.tab === 'string' ? body.tab : null, closed: body.close === undefined ? [] : [body.close] } } : name === 'history' ? { items: [], more: false } : name === 'page-settings-read' ? settingsRead : ['page-source', 'page-poll', 'page-notice-dismiss', 'row-action', 'pool-action', 'row-move', 'row-command'].includes(name) ? { done: true } : name === 'row-open' ? { opened: true } : name === 'page-search' ? { rows: [], more: false } : name === 'providers' ? providersAnswer : name === 'page-folders' ? { recent: [], repoRoots: [], worktrees: [], computer: [] } : {};
 
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(answer));
     return;

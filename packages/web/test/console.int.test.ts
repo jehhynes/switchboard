@@ -13,6 +13,7 @@ import { EMPTY } from '../src/model.js';
 import type { SessionView } from '@switchboard/protocol';
 import { PAGE_ASSETS } from '../dist/index.js';
 import { drawAtOnce } from './frame.js';
+import { hubAnswer } from './pageFixtures.js';
 
 class FakeSource {
   static all: FakeSource[] = [];
@@ -1001,7 +1002,7 @@ describe('the Console tab', () => {
     );
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
-      return { status: 200, ok: true, json: async () => ({ done: true }), text: async () => '' } as unknown as Response;
+      return { status: 200, ok: true, json: async () => hubAnswer(url, init, { done: true }), text: async () => '' } as unknown as Response;
     });
 
     document.body.replaceChildren(root);

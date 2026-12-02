@@ -8,7 +8,7 @@ import { loadMermaid, startPage } from '../src/main.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../src/connection.js';
 import { NAVIGATION_MS } from '../src/request.js';
 import { drawAtOnce } from './frame.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, PROVIDERS } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, PROVIDERS, hubAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -37,7 +37,7 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const name = Object.keys(answers).find((one) => url.includes(one));
-      const answer = name === undefined ? { status: 200, body: {} } : answers[name]!;
+      const answer = name === undefined ? { status: 200, body: hubAnswer(url, init) } : answers[name]!;
 
       await answer.wait;
 
@@ -119,7 +119,7 @@ describe('the page in use', () => {
   it("offers the same mic on a paired device's page, which needs no permission from this computer", () => {
     vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
     onTestFinished(() => void vi.unstubAllGlobals());
-    const fetch = vi.fn(async () => ({ status: 200, ok: true, json: async () => ({}), text: async () => '' }) as unknown as Response);
+    const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => hubAnswer(url, init), text: async () => '' }) as unknown as Response);
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false });
 
     hello(FakeSource.last!);
@@ -135,7 +135,7 @@ describe('the page in use', () => {
     let now = 10_000;
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
-      return { status: 200, ok: true, json: async () => ({}), text: async () => '' } as unknown as Response;
+      return { status: 200, ok: true, json: async () => hubAnswer(url, init), text: async () => '' } as unknown as Response;
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => now });
 
@@ -154,7 +154,7 @@ describe('the page in use', () => {
     let now = 10_000;
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
-      return { status: 200, ok: true, json: async () => ({}), text: async () => '' } as unknown as Response;
+      return { status: 200, ok: true, json: async () => hubAnswer(url, init), text: async () => '' } as unknown as Response;
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => now });
     const seenState = () => posts.filter((post) => post.url.endsWith('/seen') && (post.body['ids'] as string[]).includes('st-r1')).length;
@@ -528,7 +528,7 @@ describe('the page in use', () => {
       startPage(root, {
         fetch: (async (url: string, init?: { body?: string }) => {
           posts.push({ url, body: init?.body ? JSON.parse(init.body) : {} });
-          return { status: 200, ok: true, json: async () => ({}) };
+          return { status: 200, ok: true, json: async () => hubAnswer(url, init) };
         }) as unknown as typeof globalThis.fetch,
         EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, local: false, standalone: () => false, openUrl: () => undefined,
         extensionInstallable: () => true, toExtension: async () => (extension ? { ok: true } : null),

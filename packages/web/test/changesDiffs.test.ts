@@ -6,6 +6,7 @@ import { startPage } from '../src/main.js';
 import { keepWrap, storedWrap } from '../src/wrapPref.js';
 import type { PageRow } from '@switchboard/protocol';
 import { drawAtOnce } from './frame.js';
+import { hubAnswer } from './pageFixtures.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -230,7 +231,7 @@ describe('the Changes list', () => {
           ? (diffAnswers[diffPath] ?? { status: 200, body: { path: diffPath, status: 'M', patch: 'diff --git a/x b/x', old: 'a', new: 'b', binary: false, tooLarge: null } })
           : url.startsWith('/v1/conversation/changes')
             ? (answers.shift() ?? { status: 200, body: structuredClone(LIST) })
-            : { status: 200, body: {} };
+            : { status: 200, body: hubAnswer(url, init) };
 
       if (diffPath !== null) {
         gets.push(url);

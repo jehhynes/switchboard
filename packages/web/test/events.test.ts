@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodePageEvent, PAGE_EVENTS } from '@switchboard/protocol/events';
 import { startPage } from '../src/main.js';
 import { drawAtOnce } from './frame.js';
-import { artifact, FakeSource, listGroup, listRow, message, scope, session } from './pageFixtures.js';
+import { artifact, FakeSource, listGroup, listRow, message, scope, session, hubAnswer } from './pageFixtures.js';
 
 describe('the page stream events', () => {
   it('decodes a declared event without the frame fields, refuses a malformed one by the field that failed, and knows no undeclared event', () => {
@@ -38,7 +38,7 @@ describe('the page stream events', () => {
     });
 
     const start = () => {
-      const fetch = vi.fn(async () => ({ status: 200, ok: true, json: async () => ({}), text: async () => '' }) as unknown as Response);
+      const fetch = vi.fn(async (url: string, init?: { body?: string }) => ({ status: 200, ok: true, json: async () => hubAnswer(url, init), text: async () => '' }) as unknown as Response);
       const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
 
       return { page, source: FakeSource.last! };

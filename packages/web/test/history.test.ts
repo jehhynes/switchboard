@@ -5,7 +5,7 @@ import type { HistoryHead, HistoryOpen } from '../src/history.js';
 import { html } from './html.js';
 import type { HistoryCategory, HistoryEntry, HistoryView, PageGroup, PageRow, StateView } from '@switchboard/protocol';
 import { drawAtOnce } from './frame.js';
-import { resizeTo } from './pageFixtures.js';
+import { resizeTo, hubAnswer } from './pageFixtures.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -320,7 +320,7 @@ describe("the page's History tab in use", () => {
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
-      const answer = Object.entries(answers).find(([name]) => url.endsWith(name))?.[1] ?? { status: 200, body: {} };
+      const answer = Object.entries(answers).find(([name]) => url.endsWith(name))?.[1] ?? { status: 200, body: hubAnswer(url, init) };
 
       return { status: answer.status, ok: answer.status === 200, json: async () => answer.body, text: async () => '' } as unknown as Response;
     });
@@ -353,10 +353,10 @@ describe("the page's History tab in use", () => {
 
   it('drops an answer that a later read overtook', async () => {
     const releases: Array<(body: unknown) => void> = [];
-    const fetch = vi.fn((url: string) =>
+    const fetch = vi.fn((url: string, init?: { body?: string }) =>
       url.endsWith('/page-history')
         ? new Promise<Response>((resolve) => releases.push((body) => resolve({ status: 200, ok: true, json: async () => body } as unknown as Response)))
-        : Promise.resolve({ status: 200, ok: true, json: async () => ({}) } as unknown as Response),
+        : Promise.resolve({ status: 200, ok: true, json: async () => hubAnswer(url, init) } as unknown as Response),
     );
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => T0 });
     const source = FakeSource.last!;

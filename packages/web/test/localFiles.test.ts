@@ -5,6 +5,7 @@ import { renderMarkdown } from '../src/markdown.js';
 import type { DiffModule } from '../src/diff/types.js';
 import { LINK_ANSWER_MS, startPage } from '../src/main.js';
 import { drawAtOnce } from './frame.js';
+import { hubAnswer } from './pageFixtures.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -168,7 +169,7 @@ describe('web links with the browser pane', () => {
 
       const status = url.endsWith('/pane-open') ? (options.paneOpen ?? 200) : 200;
 
-      return { status, ok: status === 200, json: async () => (status === 200 ? {} : { error: 'The Chrome pane is not connected.' }) } as unknown as Response;
+      return { status, ok: status === 200, json: async () => (status === 200 ? hubAnswer(url, init) : { error: 'The Chrome pane is not connected.' }) } as unknown as Response;
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, standalone: () => options.installed, local: options.local ?? true, openUrl: (url) => opened.push(url), toExtension: options.toExtension ?? (async () => ({ ok: true })) });
     const source = FakeSource.last!;
@@ -338,7 +339,7 @@ describe('local file tabs', () => {
 
       const path = new URLSearchParams(url.slice(url.indexOf('?'))).get('path') ?? '';
       // The Changes tab's routes answer an empty list and a tree of one picture, for a folder link that opens the explorer.
-      const changes = url.startsWith('/v1/conversation/changes?') ? { scopeGen: 3, base: 'b0', head: 'c1', from: 'base', to: 'worktree', commits: [], commitsMore: false, rows: [], total: 0, shown: 0 } : url.startsWith('/v1/conversation/tree?') ? { scopeGen: 3, paths: ['.wip/shots/a.png', 'src/a.ts'], more: false } : {};
+      const changes = url.startsWith('/v1/conversation/changes?') ? { scopeGen: 3, base: 'b0', head: 'c1', from: 'base', to: 'worktree', commits: [], commitsMore: false, rows: [], total: 0, shown: 0 } : url.startsWith('/v1/conversation/tree?') ? { scopeGen: 3, paths: ['.wip/shots/a.png', 'src/a.ts'], more: false } : hubAnswer(url, init);
       const answer = url.startsWith('/v1/conversation/local-file?') ? (answers[path] ?? { status: 404, body: { error: 'none' } }) : { status: 200, body: changes };
       if (url.startsWith('/v1/conversation/local-file?')) {
         validators.push((init?.headers as Record<string, string> | undefined)?.['If-None-Match'] ?? null);

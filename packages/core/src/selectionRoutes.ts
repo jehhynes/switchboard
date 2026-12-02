@@ -24,14 +24,14 @@ export type Select = {
  * a session that is not the work item's. Not refused for a stale `scopeGen`, since it names its whole target. The answer is the new `scopeGen`,
  * which the page does not read: it takes the scope from the stream.
  */
-export const SELECT: Route<Select, { scopeGen?: number | null }> = {
+export const SELECT: Route<Select, { scopeGen: number | null }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}select`,
   input: expecting(
     'Expected {window, scopeGen, opId, workItemId, sessionId?}.',
     withOpId(objectOf<Select>({ workItemId: integerSchema, sessionId: { parse: (value) => (value === undefined || value === null ? { value: null } : stringSchema.parse(value)) } })),
   ),
-  response: objectOf<{ scopeGen?: number | null }>({ scopeGen: absentOr(nullOr(numberSchema)) }),
+  response: objectOf<{ scopeGen: number | null }>({ scopeGen: nullOr(numberSchema) }),
   access: { localOnly: false },
   timeoutMs: NAVIGATION_MS,
 };
@@ -47,7 +47,7 @@ export type Seen = {
  * session, marking none, and 409 for a stale `scopeGen`. Marking again changes nothing, so a repeat is safe. The answer is the session's unread
  * count, which the page does not read: it takes it from the stream.
  */
-export const SEEN: Route<Seen, { unread?: number }> = {
+export const SEEN: Route<Seen, { unread: number }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}seen`,
   input: expecting(
@@ -60,7 +60,7 @@ export const SEEN: Route<Seen, { unread?: number }> = {
       }),
     ),
   ),
-  response: objectOf<{ unread?: number }>({ unread: absentOr(numberSchema) }),
+  response: objectOf<{ unread: number }>({ unread: numberSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
 };
@@ -73,11 +73,11 @@ export type Focus = {
 };
 
 /** The page's focus and visibility, and whether it may show notifications, for needs-you alerts (architecture.md § Needs-you alerts). */
-export const PAGE_FOCUS: Route<Focus, { focused?: boolean }> = {
+export const PAGE_FOCUS: Route<Focus, { focused: boolean }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-focus`,
   input: expecting('Expected {window, focused, notify?}.', objectOf<Focus>({ focused: booleanSchema, notify: absentOr(booleanSchema) })),
-  response: objectOf<{ focused?: boolean }>({ focused: absentOr(booleanSchema) }),
+  response: objectOf<{ focused: boolean }>({ focused: booleanSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
 };

@@ -6,7 +6,7 @@ import { loadMermaid, startPage, SEND_RETRY_MS } from '../src/main.js';
 import { BACKOFF_MS, GRACE_MS, JITTER } from '../src/connection.js';
 import { NAVIGATION_MS } from '../src/request.js';
 import { drawAtOnce } from './frame.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, hubAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -35,7 +35,7 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const name = Object.keys(answers).find((one) => url.includes(one));
-      const answer = name === undefined ? { status: 200, body: {} } : answers[name]!;
+      const answer = name === undefined ? { status: 200, body: hubAnswer(url, init) } : answers[name]!;
 
       await answer.wait;
 
@@ -64,7 +64,7 @@ describe('the page in use', () => {
 
     hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(3, { title: 'Other work' })])] });
     expect(root.querySelector('#panel ol.timeline')).not.toBeNull();
-    answers['/select'] = { status: 200, body: {}, wait: new Promise(() => {}) };
+    answers['/select'] = { status: 200, body: { scopeGen: 4 }, wait: new Promise(() => {}) };
     root.querySelector<HTMLElement>('[data-work-item="3"]')!.click();
     expect(root.querySelector('#head .opening-title')?.textContent).toBe('Other work');
     expect(root.querySelector('#panel ol.timeline')).toBeNull();
@@ -90,7 +90,7 @@ describe('the page in use', () => {
     const { page, source } = start();
 
     hello(source, { groups: [listGroup('progress', [listRow(1, { title: 'Fix it' }), listRow(3, { title: 'Other work' })])] });
-    answers['/select'] = { status: 200, body: {}, wait: new Promise(() => {}) };
+    answers['/select'] = { status: 200, body: { scopeGen: 4 }, wait: new Promise(() => {}) };
     root.querySelector<HTMLElement>('[data-work-item="3"]')!.click();
     source.emit('scope', { scope: { ...scope, workItemId: 3, title: 'Other work', scopeGen: 4, conversations: [{ ...scope.conversations[0]!, workItemId: 3, title: 'Other work' }] } });
     expect(root.querySelector('#panel .opening-note')).not.toBeNull();
@@ -181,7 +181,7 @@ describe('the page in use', () => {
     const { page, source } = start();
 
     hello(source);
-    answers['/select'] = { status: 200, body: {}, wait: new Promise(() => {}) };
+    answers['/select'] = { status: 200, body: { scopeGen: 4 }, wait: new Promise(() => {}) };
     root.querySelector<HTMLElement>('[data-work-item="2"]')!.click();
     await vi.advanceTimersByTimeAsync(0);
     expect(posts.filter((post) => post.url.endsWith('/select'))).toHaveLength(1);

@@ -62,7 +62,7 @@ import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchbo
 import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { newSessionRoutes } from './newSession.js';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
-import { HISTORY, PAGE_HISTORY, PAGE_TABS, STATES } from '@switchboard/protocol/viewRoutes';
+import { HISTORY, PAGE_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 
 const RELOAD_DEBOUNCE_MS = 300;
@@ -850,13 +850,12 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       },
       conversationsChanged: () => conversation.conversationsChanged(),
     }),
-    // Opening a work item, the replies and states its page saw, the page's focus, the conversation's earlier items and states, a ticket's
+    // Opening a work item, the replies and states its page saw, the page's focus, the conversation's earlier items, a ticket's
     // History and the tabs kept for every device (architecture.md § Web page), each for the page that owns the key.
     handleRoute(SELECT, async (input, { key }) => conversation.select(key, input)),
     handleRoute(SEEN, async (input, { key }) => conversation.seen(key, input)),
     handleRoute(PAGE_FOCUS, async (input, { key }) => conversation.pageFocus(key, input)),
     handleRoute(HISTORY, async (input, { key }) => conversation.history(key, input)),
-    handleRoute(STATES, async (input, { key }) => conversation.states(key, input)),
     handleRoute(PAGE_HISTORY, async (input, { key }) => conversation.pageHistory(key, input)),
     handleRoute(PAGE_TABS, async (input, { key }) => conversation.pageTabs(key, input)),
     // A list row's controls, a drag in Ready for review, Open in VS Code, a link opened in the default browser and Copy's drafted text.

@@ -5,7 +5,7 @@ import { html } from './html.js';
 import { CHAT_MAX, CHAT_MIN, loadMermaid, SIDE_MAX, SIDE_MIN, startPage } from '../src/main.js';
 import { drawAtOnce } from './frame.js';
 import type { DiffModule } from '../src/diff/types.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, hubAnswer } from './pageFixtures.js';
 
 describe('the page in use', () => {
   let posts: Array<{ url: string; body: Record<string, unknown> }>;
@@ -34,7 +34,7 @@ describe('the page in use', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const name = Object.keys(answers).find((one) => url.includes(one));
-      const answer = name === undefined ? { status: 200, body: {} } : answers[name]!;
+      const answer = name === undefined ? { status: 200, body: hubAnswer(url, init) } : answers[name]!;
 
       await answer.wait;
 

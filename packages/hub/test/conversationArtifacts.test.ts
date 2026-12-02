@@ -792,7 +792,6 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.pageUpload(page.key, gen, 'a.txt', Buffer.from('a')).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
     // Reading it is allowed.
     expect(service.history(page.key, { scopeGen: gen, sessionId: 's4', before: null }).status).toBe(200);
-    expect(service.states(page.key, { scopeGen: gen, sessionId: 's4', before: null }).status).toBe(200);
 
     // A newer session keeps the page on the one it chose; the dropdown lists the session that was current.
     later('s6', 'task', NOW);

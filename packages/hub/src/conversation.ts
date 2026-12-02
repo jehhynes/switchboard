@@ -59,8 +59,6 @@ export const CONVERSATION_POLL_MS = 300;
 
 /** Items a window's `hello` and each `history` page carry. */
 export const PAGE_ITEMS = 100;
-/** States each `states` page carries. */
-export const PAGE_STATES = 50;
 
 /** How a session shows in a window's Conversation view. */
 export interface SessionView {
@@ -2598,25 +2596,6 @@ export class ConversationService {
     const page = this.deps.store.conversations.conversation(sessionId, before, Math.min(limit ?? PAGE_ITEMS, PAGE_ITEMS), false);
 
     return { status: 200, body: { items: page.items.filter((item) => !item.withdrawn).map(itemView), more: page.more } };
-  }
-
-  /**
-   * `states` (architecture.md § States): the states of the window's current session, newest first, before the state `before` names, or
-   * from the latest with null. Refused as `history` is: 403 outside the scope, 409 for a stale `scopeGen`.
-   */
-  states(window: string, { scopeGen, sessionId, before, limit }: Earlier): { status: number; body: unknown } {
-    const refused = refusal(this.#page(window), scopeGen, sessionId, true);
-
-    if (refused !== null) {
-      return refused;
-    }
-
-    const page = this.deps.store.conversations.states(sessionId, before, Math.min(limit ?? PAGE_STATES, PAGE_STATES));
-    const session = this.deps.store.sessions.session(sessionId);
-
-    const shown = session === null ? null : this.deps.providerView(session);
-
-    return { status: 200, body: { states: page.states.map((state) => stateView(state, session, shown)), more: page.more } };
   }
 
   /**

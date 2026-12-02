@@ -27,7 +27,7 @@ import { startPage } from '../src/main.js';
 import { DETAIL_MIN } from '../src/layout.js';
 import type { MessageView, PageRow, ReplyView, SessionView, StateView } from '@switchboard/protocol';
 import { drawAtOnce } from './frame.js';
-import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, PROVIDERS } from './pageFixtures.js';
+import { message, reply, session, scope, listRow, listGroup, artifact, FakeSource, PROVIDERS, hubAnswer } from './pageFixtures.js';
 
 /** History with no ticket History: the head and the pinned state alone. */
 const renderState = (state: StateView | null, now: number) => renderHistory(null, state, now, { key: 'gh 1', title: 'Fix it', sourceKind: null, playbook: null, status: null, needsYou: null, workItemId: 1, sessionId: 's' });
@@ -889,7 +889,7 @@ describe('attaching files from the composer', () => {
         });
       }
 
-      return Promise.resolve({ status: 200, ok: true, json: async () => ({ message: { id: 'm1' } }) } as unknown as Response);
+      return Promise.resolve({ status: 200, ok: true, json: async () => hubAnswer(url, init, { message: { id: 'm1' } }) } as unknown as Response);
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
     const source = FakeSource.last!;

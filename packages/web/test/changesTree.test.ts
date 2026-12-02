@@ -8,6 +8,7 @@ import type { StackData, StackLink } from '@switchboard/protocol';
 import { fullTime } from '@switchboard/conversation/messageMeta';
 import { keepCommitted, showsCommitted } from '../src/commitDate.js';
 import { drawAtOnce } from './frame.js';
+import { hubAnswer } from './pageFixtures.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -237,7 +238,7 @@ describe('the Changes tree', () => {
         return json({ path: new URLSearchParams(url.slice(url.indexOf('?'))).get('path'), side: 'disk', contents: 'x', binary: false, tooLarge: false });
       }
 
-      return json({});
+      return json(hubAnswer(url, init));
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => module });
     const source = FakeSource.last!;

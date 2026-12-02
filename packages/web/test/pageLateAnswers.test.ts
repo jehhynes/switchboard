@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { startPage } from '../src/main.js';
 import { drawAtOnce } from './frame.js';
-import { message, reply, session, scope, FakeSource } from './pageFixtures.js';
+import { message, reply, session, scope, FakeSource, hubAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './speech.js';
 
 describe('the page against late answers', () => {
@@ -30,7 +30,7 @@ describe('the page against late answers', () => {
 
       const reply = (answer: { status: number; body: unknown }) => ({ status: answer.status, ok: answer.status === 200, json: async () => answer.body, text: async () => '' }) as unknown as Response;
 
-      return held.test(url) ? new Promise<Response>((resolve) => pending.push({ url, resolve: (answer) => resolve(reply(answer)) })) : Promise.resolve(reply({ status: 200, body: {} }));
+      return held.test(url) ? new Promise<Response>((resolve) => pending.push({ url, resolve: (answer) => resolve(reply(answer)) })) : Promise.resolve(reply({ status: 200, body: hubAnswer(url, init) }));
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000 });
 

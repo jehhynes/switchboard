@@ -12,6 +12,27 @@ export const scope = { kind: 'page' as const, key: 'k', folder: 'D:/w', title: '
 export const listRow = (workItemId: number, patch: Partial<PageRow> = {}): PageRow => ({ workItemId, ticketId: null, title: `Item ${workItemId}`, priority: null, time: null, ticket: `gh ${workItemId}`, sourceKind: 'github', url: '', playbook: 'dev:build', links: [], returned: 0, comment: null, mark: null, details: [], stripe: null, dim: false, host: null, actions: [], main: null, pastes: [], search: '', opens: [], band: null, history: null, ...patch });
 export const listGroup = (key: string, rows: PageRow[], patch: Partial<PageGroup> = {}): PageGroup => ({ key, title: key, glyph: '\u{ea70}', empty: null, rows, ...patch });
 export const artifact = (path: string, type: ArtifactView['type'], ext: string): ArtifactView => ({ path, owner: 'chat', kind: 'page', title: path, ext, type, updatedAt: 1_500 });
+/**
+ * An answer the hub gives to a page command that succeeds, for a fake that answers every command: `select`, `seen`, `page-focus` and `page-tabs`
+ * answer as their declarations say (selectionRoutes.ts, viewRoutes.ts), with nothing else kept, and other commands `other`.
+ */
+export const hubAnswer = (url: string, init?: unknown, other: Record<string, unknown> = {}): Record<string, unknown> => {
+  const body = (init as { body?: unknown } | undefined)?.body;
+  const sent = (typeof body === 'string' ? JSON.parse(body) : {}) as Record<string, unknown>;
+
+  switch (url.split('/').at(-1)) {
+    case 'select':
+      return { scopeGen: 4 };
+    case 'seen':
+      return { unread: 0 };
+    case 'page-focus':
+      return { focused: sent['focused'] };
+    case 'page-tabs':
+      return { tabs: { tab: typeof sent['tab'] === 'string' ? sent['tab'] : null, closed: sent['close'] === undefined ? [] : [sent['close']] } };
+    default:
+      return other;
+  }
+};
 /** Sets the page's width and tells the page, as a window resize does. */
 export const resizeTo = (width: number): void => {
   window.innerWidth = width;

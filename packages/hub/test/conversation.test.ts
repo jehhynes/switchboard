@@ -448,30 +448,6 @@ describe('ConversationService', () => {
     expect(mine.frames.filter((frame) => frame.type === 'state').at(-1)).toMatchObject({ state: { headline: 'fixing tests', stale: 'session' } });
   });
 
-  it("serves a window's earlier statuses newest first, and refuses another window's session, a forged key or a stale scope generation", async () => {
-    const { view, service, transcript, reply, open } = setup();
-
-    transcript('D:/w12', 'n2', [reply('a1', '[state]\nOne.'), reply('a2', '[state]\nTwo.'), reply('a3', '[state]\nThree.')]);
-    transcript('D:/w3', 'n3', [reply('b1', '[state]\nTheirs.')]);
-    await service.poll();
-
-    const { key, frames } = open(2);
-    const other = open(3).key;
-    const latest = (frames[0]!['state'] as { id: string; headline: string });
-
-    expect(latest.headline).toBe('Three.');
-    expect(service.states(key, { scopeGen: 1, sessionId: 's2', before: latest.id, limit: 1 })).toMatchObject({ status: 200, body: { states: [{ headline: 'Two.' }], more: true } });
-    expect(service.states(key, { scopeGen: 1, sessionId: 's2', before: null })).toMatchObject({ status: 200, body: { states: [{ headline: 'Three.' }, { headline: 'Two.' }, { headline: 'One.' }], more: false } });
-    expect(service.states(key, { scopeGen: 1, sessionId: 's3', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
-    expect(service.states(other, { scopeGen: 1, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } });
-    expect(service.states('forged', { scopeGen: 1, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page." } });
-    expect(service.states(key, { scopeGen: 0, sessionId: 's2', before: null })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
-    // Another session's state as the cursor has nothing before it.
-    const theirs = service.states(other, { scopeGen: 1, sessionId: 's3', before: null }) as { body: { states: Array<{ id: string }> } };
-
-    expect(service.states(key, { scopeGen: 1, sessionId: 's2', before: theirs.body.states[0]!.id })).toEqual({ status: 200, body: { states: [], more: false } });
-  });
-
   describe('a transcript more than one bounded read behind (mechanics M165)', () => {
     const replies = (reply: (uuid: string, text: string) => string, count: number, from = 0) => Array.from({ length: count }, (_, n) => reply(`r${from + n}`, `Reply ${from + n}, ${'padding '.repeat(10)}`));
 

@@ -4,6 +4,7 @@ import type { ChangesList } from '../src/changes.js';
 import type { DiffModule } from '../src/diff/types.js';
 import { startPage } from '../src/main.js';
 import { drawAtOnce } from './frame.js';
+import { hubAnswer } from './pageFixtures.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -145,7 +146,7 @@ describe('the Changes file view', () => {
         return { status, ok: status === 200, headers: new Headers(answer.etag === undefined ? {} : { ETag: answer.etag }), json: async () => answer.body } as unknown as Response;
       }
 
-      return { status: 200, ok: true, headers: new Headers(), json: async () => ({}) } as unknown as Response;
+      return { status: 200, ok: true, headers: new Headers(), json: async () => hubAnswer(url, init) } as unknown as Response;
     });
     const page = startPage(root, { fetch: fetch as unknown as typeof globalThis.fetch, EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000, loadDiff: async () => module, filePollMs });
     const source = FakeSource.last!;

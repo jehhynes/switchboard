@@ -1,18 +1,18 @@
-// The page's routes for the work item it shows (architecture.md § Conversation API, § Web page): the conversation's earlier items and states, a
+// The page's routes for the work item it shows (architecture.md § Conversation API, § Web page): the conversation's earlier items, a
 // ticket's History, and the tabs the hub keeps for every device. They are declared here, not in core, because they answer with the page's view
 // types.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from '@switchboard/core/route';
 import type { Route } from '@switchboard/core/route';
 import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from '@switchboard/core/schema';
 import type { Schema } from '@switchboard/core/schema';
-import { itemSchema, pageTabsSchema, stateSchema } from './events.js';
+import { itemSchema, pageTabsSchema } from './events.js';
 import type { PageTabs } from './events.js';
-import type { HistoryCategory, HistoryEntry, HistoryLink, HistorySection, HistoryView, ItemView, StateView } from './index.js';
+import type { HistoryCategory, HistoryEntry, HistoryLink, HistorySection, HistoryView, ItemView } from './index.js';
 
 /** Text of 1 to 500 characters. */
 const pathSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && value.length > 0 && value.length <= 500 ? { value } : { error: 'Expected a path.' }) };
 
-/** A page of the current session's items or states, newest first, before the one `before` names, or from the latest with null. */
+/** A page of the current session's items, newest first, before the one `before` names, or from the latest with null. */
 export type Earlier = {
   scopeGen: number;
   sessionId: string;
@@ -41,16 +41,6 @@ export const HISTORY: Route<Earlier, { items: ItemView[]; more: boolean }> = {
   path: `${PAGE_COMMAND_PATH}history`,
   input: earlier,
   response: objectOf<{ items: ItemView[]; more: boolean }>({ items: arrayOf(itemSchema), more: booleanSchema }),
-  access: { localOnly: false },
-  timeoutMs: COMMAND_MS,
-};
-
-/** The session's states (architecture.md § States), refused as `history` is. The page does not call it. */
-export const STATES: Route<Earlier, { states: StateView[]; more: boolean }> = {
-  method: 'POST',
-  path: `${PAGE_COMMAND_PATH}states`,
-  input: earlier,
-  response: objectOf<{ states: StateView[]; more: boolean }>({ states: arrayOf(stateSchema), more: booleanSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
 };
@@ -111,7 +101,7 @@ export type TabsChange = {
  * Keeps the column's tab or the tab every work item opens on, or closes or opens again one artifact's tab, for the page's work item and every
  * device; each page showing it gets `tabs`. 403 for another work item. The answer's tabs, which the page does not read, are the stream's too.
  */
-export const PAGE_TABS: Route<TabsChange, { tabs?: PageTabs }> = {
+export const PAGE_TABS: Route<TabsChange, { tabs: PageTabs }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-tabs`,
   input: expecting(
@@ -126,7 +116,7 @@ export const PAGE_TABS: Route<TabsChange, { tabs?: PageTabs }> = {
       opId: { parse: (value) => ({ value: typeof value === 'string' ? value : undefined }) },
     }),
   ),
-  response: objectOf<{ tabs?: PageTabs }>({ tabs: absentOr(pageTabsSchema) }),
+  response: objectOf<{ tabs: PageTabs }>({ tabs: pageTabsSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
 };

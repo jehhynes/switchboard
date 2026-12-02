@@ -6,7 +6,7 @@ import { html } from './html.js';
 import type { SearchView } from '../src/listHeader.js';
 import type { PageGroup, PageHeader, PageNotice, PageRow, SourceGroup } from '@switchboard/protocol';
 import { drawAtOnce } from './frame.js';
-import { PROVIDERS } from './pageFixtures.js';
+import { PROVIDERS, hubAnswer } from './pageFixtures.js';
 
 class FakeSource {
   static last: FakeSource | null = null;
@@ -64,7 +64,7 @@ describe('the list header (architecture.md § Web page)', () => {
       posts.push({ url, body: init?.body === undefined ? {} : (JSON.parse(init.body) as Record<string, unknown>) });
 
       const name = Object.keys(answers).find((one) => url.endsWith(one));
-      const answer = name === undefined ? { status: 200, body: {} } : answers[name]!;
+      const answer = name === undefined ? { status: 200, body: hubAnswer(url, init) } : answers[name]!;
 
       await answer.wait;
 
@@ -328,7 +328,7 @@ describe('the list header (architecture.md § Web page)', () => {
     const replies: Array<{ status: number; body: unknown }> = [];
     const fetch = vi.fn(async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: JSON.parse(init?.body ?? '{}') as Record<string, unknown> });
-      const reply = url.endsWith('/page-search') ? await new Promise<{ status: number; body: unknown }>((resolve) => releases.push(() => resolve(replies.shift()!))) : { status: 200, body: {} };
+      const reply = url.endsWith('/page-search') ? await new Promise<{ status: number; body: unknown }>((resolve) => releases.push(() => resolve(replies.shift()!))) : { status: 200, body: hubAnswer(url, init) };
 
       return { status: reply.status, ok: reply.status === 200, json: async () => reply.body } as unknown as Response;
     });

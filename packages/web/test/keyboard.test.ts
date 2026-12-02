@@ -3,6 +3,7 @@ import type { PageGroup, PageRow } from '@switchboard/protocol';
 import { startPage } from '../src/main.js';
 import { drawAtOnce } from './frame.js';
 import { PAGE_ASSETS } from '@switchboard/web';
+import { hubAnswer } from './pageFixtures.js';
 
 const css = PAGE_ASSETS['page.css']!.body;
 
@@ -37,7 +38,7 @@ const start = (groups: PageGroup[]): Source => {
     fetch: (async (url: string, init?: { body?: string }) => {
       posts.push({ url, body: JSON.parse(init?.body ?? '{}') });
       if (gate !== null && url.endsWith('/select')) await gate;
-      return { status: refused && url.endsWith('/select') ? 409 : 200, ok: true, json: async () => (refused ? { error: 'No longer available.' } : url.endsWith('/row-action') ? { done: true } : {}), text: async () => '' } as Response;
+      return { status: refused && url.endsWith('/select') ? 409 : 200, ok: true, json: async () => (refused && url.endsWith('/select') ? { error: 'No longer available.' } : url.endsWith('/row-action') ? { done: true } : hubAnswer(url, init)), text: async () => '' } as Response;
     }) as typeof fetch,
     openUrl: (url) => opened.push(url),
   });
