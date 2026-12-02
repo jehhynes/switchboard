@@ -46,8 +46,9 @@ export function logWriter(path: string, out: (text: string) => void, outFd = 1):
     let byPath: boolean;
 
     try {
-      const output = fstatSync(outFd);
-      const file = statSync(path);
+      // As BigInts: a Windows file ID exceeds 2^53, so as numbers a rotated file and its successor can share one.
+      const output = fstatSync(outFd, { bigint: true });
+      const file = statSync(path, { bigint: true });
       byPath = output.isFile() && (output.ino !== file.ino || output.dev !== file.dev);
     } catch {
       byPath = false;

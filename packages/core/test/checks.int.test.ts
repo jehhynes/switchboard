@@ -8,8 +8,13 @@ import { HELD } from '../../../tools/check-lock.mjs';
 import { cleanGitEnv } from '../../../tools/git-guard.mjs';
 import { INVENTORY, takeInventory } from '../../../tools/names.mjs';
 import { checkKey, cleanTree, passed, passedAncestor, recordPass, verifiedFile, verifyProfile } from '../../../tools/verified.mjs';
+import { ciTimeouts } from '../../../tools/vitest-timeouts.js';
 
-describe('verified trees', () => {
+// Each test runs git, and the hook's tests a node process that runs git, several times one after another at the below-normal priority checks
+// run at (tools/low-priority.mjs); Windows process startup on a busy machine can exceed Vitest's five-second default. CI keeps its own limit.
+const gitTimeout = { timeout: ciTimeouts.testTimeout ?? (process.platform === 'win32' ? 15_000 : 5_000) };
+
+describe('verified trees', gitTimeout, () => {
   const key = checkKey('verify');
 
   /** A scratch repository with one commit, isolated as docs/testing.md requires. */
@@ -126,7 +131,7 @@ describe('verified trees', () => {
   });
 });
 
-describe('the pre-commit hook with only workspace files staged', () => {
+describe('the pre-commit hook with only workspace files staged', gitTimeout, () => {
   const PRECOMMIT = fileURLToPath(new URL('../../../tools/precommit.mjs', import.meta.url));
   // The hook's `narrow` list names web and hub.
   const WORKSPACES = { 'packages/core': '@switchboard/core', 'packages/web': '@switchboard/web', 'packages/hub': '@switchboard/hub', 'packages/claude': '@switchboard/claude' };

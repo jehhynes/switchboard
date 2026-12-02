@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, writeFile, appendFile, rename, rm, truncate } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,6 +8,10 @@ import { markHubLog, readHubLog, readLog, readTail, HUB_LOG_MARKER, HUB_LOG_WITH
 vi.mock('node:fs/promises', async (original) => {
   const fs = await original<typeof import('node:fs/promises')>();
   return { ...fs, open: vi.fn(fs.open) };
+});
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof import('node:fs')>();
+  return { ...fs, statSync: vi.fn(fs.statSync) };
 });
 
 let home: string;
@@ -20,7 +24,7 @@ describe('the hub log tail', () => {
     const fs = await import('node:fs/promises');
     const read = vi.fn().mockResolvedValue({ bytesRead: 0 });
     const close = vi.fn();
-    const file = { stat: async () => ({ size: 512 * 1024 * 1024 }), read, close } as unknown as Awaited<ReturnType<typeof fs.open>>;
+    const file = { stat: async () => ({ size: 512n * 1024n * 1024n, ino: 1n, birthtimeNs: 0n }), read, close } as unknown as Awaited<ReturnType<typeof fs.open>>;
     vi.mocked(fs.open).mockResolvedValueOnce(file).mockResolvedValueOnce(file);
     expect(await readTail(join(home, 'hub.log'), 500)).toMatchObject({ text: '', more: false, limited: false, missing: false });
     expect(read).toHaveBeenCalledTimes(1);
@@ -125,6 +129,52 @@ describe("hub.log's lines from before the cleaned log", () => {
     expect(await readHubLog(home, 10)).toMatchObject({ text: '', more: false, earlierWithheld: true });
     await appendFile(log(), 'after the cut\n');
     expect((await readHubLog(home, 10)).text).toBe('');
+  });
+
+  // Two file IDs observed for hub.log and the file created under its name after a rename; NTFS gave the second the first's birth time. As
+  // numbers they are equal, and neither is exact.
+  const [first, second] = [0x1d800000016d061n, 0x1d800000016d065n];
+  const born = 1_764_547_200_123_456_789n;
+  /** A real file's stats with the inode `ino` and the birth time both files share. */
+  const asFile = <T extends { ino: number | bigint }>(stat: T, ino: bigint): T =>
+    Object.assign(stat, typeof stat.ino === 'bigint' ? { ino, birthtimeNs: born, birthtimeMs: born / 1_000_000n } : { ino: Number(ino), birthtimeMs: Number(born) / 1e6 });
+  /** The next open of a file reports `ino` as its inode. */
+  const openAs = async (ino: bigint) => {
+    const fs = await import('node:fs/promises');
+    const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+    vi.mocked(fs.open).mockImplementationOnce(async (...args) => {
+      const handle = await actual.open(...args);
+      const stat = handle.stat.bind(handle);
+      return Object.assign(handle, { stat: async (options?: { bigint?: boolean }) => asFile(await stat(options as { bigint: false }), ino) });
+    });
+  };
+
+  // The observed pair, and a pair whose first inode prints as the number it rounds to, so the earlier number form of its identity is the same.
+  it.each([[first, second], [132856189008924770n, 132856189008924773n]])('tells hub.log from a file that replaced it with an inode equal only as a number, as NTFS file IDs above 2^53 are (%s, %s)', async (first, second) => {
+    expect(Number(first)).toBe(Number(second));
+    await writeFile(log(), OLD);
+    await rm(join(home, HUB_LOG_MARKER));
+    vi.mocked(statSync).mockImplementationOnce(((path: string, options?: { bigint?: boolean }) => asFile(statSync(path, options as { bigint: false }), first)) as typeof statSync);
+    markHubLog(home);
+    await rename(log(), join(home, 'hub.log.1'));
+    await writeFile(log(), NEW);
+    await openAs(second);
+    expect(await readHubLog(home, 10)).toMatchObject({ text: NEW, more: false });
+    // The file the marker names, moved back, keeps its earlier bytes withheld.
+    await rm(log());
+    await rename(join(home, 'hub.log.1'), log());
+    await openAs(first);
+    expect(await readHubLog(home, 10)).toMatchObject({ text: '', more: false, earlierWithheld: true });
+  });
+
+  it('withholds the earlier bytes of the file a marker written with the inode as a number names', async () => {
+    expect(BigInt(Number(first))).not.toBe(first);
+    await writeFile(log(), OLD + NEW);
+    // As earlier builds wrote it, from Stats, whose inode is a number.
+    const stat = asFile(statSync(log()), first);
+    await writeFile(join(home, HUB_LOG_MARKER), JSON.stringify({ file: `${stat.ino}-${Math.round(stat.birthtimeMs)}`, cleanFrom: Buffer.byteLength(OLD) }));
+    await openAs(first);
+    expect(await readHubLog(home, 10)).toMatchObject({ text: NEW, more: false, earlierWithheld: true });
   });
 
   it('writes no marker when hub.log cannot be read, so its lines stay withheld', async () => {

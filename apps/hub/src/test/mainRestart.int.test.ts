@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { homedir } from 'node:os';
@@ -47,7 +47,7 @@ describe('hub entry point', () => {
       const after = await until(() => {
         const found = record();
 
-        return found !== null && found.pid !== before.pid ? found : null;
+        return found !== null && found.token !== before.token ? found : null;
       }, 30_000);
       const old = await first.exited;
 
@@ -97,8 +97,10 @@ describe('hub entry point', () => {
     await new Promise<void>((done) => standIn.listen(0, '127.0.0.1', done));
     writeFileSync(hubRecordPath(home), JSON.stringify({ protocol: 1, version: '0.0.0', build: 'old', configDir: board, execPath: process.execPath, port: (standIn.address() as AddressInfo).port, token: 't', pid: process.pid, startedAt: 'now' }));
 
+    // Watched by size, as a hub watches its bundle: reading it every few milliseconds would hold it open when the install renames the new
+    // bundle over it, which Windows refuses.
     const copied = setInterval(() => {
-      if (readFileSync(bundle, 'utf8') !== 'old build') {
+      if (statSync(bundle, { throwIfNoEntry: false })?.size !== 'old build'.length) {
         clearInterval(copied);
         rmSync(hubRecordPath(home));
         standIn.closeAllConnections();
@@ -159,7 +161,7 @@ describe('hub entry point', () => {
     const before = await until(() => {
       const found = record();
 
-      return found !== null && found.pid !== plain.pid ? found : null;
+      return found !== null && found.token !== plain.token ? found : null;
     });
 
     try {
@@ -167,7 +169,7 @@ describe('hub entry point', () => {
       const after = record()!;
 
       expect(restarted.code, hubLog()).toBe(0);
-      expect(after.pid).not.toBe(before.pid);
+      expect(after.token).not.toBe(before.token);
       expect(after.build).toBe(before.build);
       expect(restarted.stdout).toBe(`Restarting the hub (pid ${before.pid}, build ${before.build}) onto build ${before.build}.\nRestarted: pid ${after.pid}, build ${after.build}.\n`);
     } finally {
@@ -243,7 +245,7 @@ describe('hub entry point', () => {
       const same = await launch(join(dist, 'hub.js'), {}, ['install', '--wait']).exited;
 
       expect(same).toMatchObject({ code: 0, stdout: `Already installed: hub build ${before.build} in ${hubBundlePath(home)}.\nConfig folder: ${switchboardHome(home)}.\n` });
-      expect(record()?.pid).toBe(before.pid);
+      expect(record()?.token).toBe(before.token);
 
       writeBuildFolder(dist, `${shim}// another build\n`);
 
@@ -253,7 +255,7 @@ describe('hub entry point', () => {
 
       expect(waited.code, hubLog()).toBe(0);
       expect(waited.stderr).toBe('');
-      expect(after.pid).not.toBe(before.pid);
+      expect(after.token).not.toBe(before.token);
       expect(after.build).toBe(next);
       expect(waited.stdout).toMatch(new RegExp(`^Installed hub build ${next} in .*\\.\\nConfig folder: .*\\.\\nThe running hub \\(pid ${before.pid}, build ${before.build}\\) restarts onto it once it is quiet; waiting for that\\.\\n(It waits until it is quiet: .*\\.\\n)?Restarted: pid ${after.pid}, build ${next}\\.\\n$`));
     } finally {

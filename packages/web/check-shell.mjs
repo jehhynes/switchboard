@@ -1612,6 +1612,13 @@ const base = 'http://127.0.0.1:' + server.address().port + '/page/';
 const dir = mkdtempSync(join(tmpdir(), 'sb-shell-check-'));
 const launch = launchBrowser(browsers[0], ['--headless=new', '--disable-gpu', '--no-first-run', '--remote-debugging-port=0', ...pinArgs, '--user-data-dir=' + join(dir, 'profile'), 'about:blank']);
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+/** A script that scrolls each shown file view that scrolls to its end, answering whether there was one, or with `end` false back to where it was. */
+const scrollFileViews = (end) => `(() => {
+  if (!${end}) { for (const [view, top] of window.shotScrolls ?? []) view.scrollTop = top; window.shotScrolls = []; return true; }
+  window.shotScrolls = [...document.querySelectorAll('.diff-host.file-view')].filter((view) => view.checkVisibility() && view.scrollHeight > view.clientHeight).map((view) => [view, view.scrollTop]);
+  for (const [view] of window.shotScrolls) view.scrollTop = view.scrollHeight;
+  return window.shotScrolls.length > 0;
+})()`;
 let failed = 0;
 
 try {
@@ -1709,6 +1716,14 @@ try {
         if (view === 'diffs') await evaluate('new Promise((done) => { const end = Date.now() + 10000; const wait = () => (document.querySelector(".diff-chevron") || Date.now() > end ? setTimeout(done, 300) : setTimeout(wait, 100)); wait(); })');
         // A shot's view is measured once it has settled (pin.mjs), as a loaded machine can still be fitting a strip or loading the diff viewer.
         await settle(evaluate);
+        // The file viewer counts a wrapped line it has not measured as one row, and a loaded machine can leave lines below the fold unmeasured,
+        // which makes the content's estimated height shorter and the scroll bar's thumb longer. A shot scrolls each file view to its end and
+        // back, so it draws and measures them first.
+        if (shots !== null && (await evaluate(scrollFileViews(true)))) {
+          await settle(evaluate);
+          await evaluate(scrollFileViews(false));
+          await settle(evaluate);
+        }
         const m = await evaluate(measure);
 
         // The main control's accessible name as the browser computes it, which a hidden label or an aria-label would change; not while a modal

@@ -1,11 +1,16 @@
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hubLogPath, LOG_ROTATE_BYTES, switchboardHome } from '@switchboard/core';
-import { closeSync, openSync, renameSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, renameSync, statSync, type StatOptions } from 'node:fs';
 import { logWriter, startDetached } from '../start.js';
 import { startSuccessor } from '../restart.js';
+
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof import('node:fs')>();
+  return { ...fs, fstatSync: vi.fn(fs.fstatSync), statSync: vi.fn(fs.statSync) };
+});
 
 let home: string;
 afterEach(() => rmSync(home, { recursive: true, force: true, maxRetries: 5 }));
@@ -75,6 +80,32 @@ describe("the hub's log writer", () => {
       expect(readFileSync(`${path}.1`, 'utf8')).toBe('one\n');
       expect(written).toEqual(['one\n']);
     } finally {
+      closeSync(fd);
+    }
+  });
+
+  it('tells its output from the hub.log that replaced it when their inodes are equal only as numbers, as NTFS file IDs above 2^53 are', async () => {
+    home = mkdtempSync(join(tmpdir(), 'switchboard-start-'));
+    const path = join(home, 'hub.log');
+    const fd = openSync(path, 'a');
+    const write = logWriter(path, (text) => appendFileSync(fd, text), fd);
+    // Two file IDs observed for hub.log and the file created under its name after a rename; the files themselves are real.
+    const [first, second] = [0x1d800000016d061n, 0x1d800000016d065n];
+    expect(Number(first)).toBe(Number(second));
+    const fs = await vi.importActual<typeof import('node:fs')>('node:fs');
+    const withIno = <T extends { ino: number | bigint }>(stat: T, ino: bigint): T => Object.assign(stat, { ino: typeof stat.ino === 'bigint' ? ino : Number(ino) });
+    vi.mocked(fstatSync).mockImplementation(((target: number, options?: StatOptions) => withIno(fs.fstatSync(target, options)!, first)) as typeof fstatSync);
+    vi.mocked(statSync).mockImplementation(((target: string, options?: StatOptions) => withIno(fs.statSync(target, options)!, second)) as typeof statSync);
+
+    try {
+      renameSync(path, `${path}.1`);
+      writeFileSync(path, '');
+      write('two\n');
+      expect(readFileSync(path, 'utf8')).toBe('two\n');
+      expect(readFileSync(`${path}.1`, 'utf8')).toBe('');
+    } finally {
+      vi.mocked(fstatSync).mockReset();
+      vi.mocked(statSync).mockReset();
       closeSync(fd);
     }
   });

@@ -1,5 +1,5 @@
 import { open } from 'node:fs/promises';
-import { existsSync, readFileSync, statSync, writeFileSync, type Stats } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync, type BigIntStats } from 'node:fs';
 import { join } from 'node:path';
 
 export const HUB_LOG_LINES = 500;
@@ -28,9 +28,26 @@ const STAMP = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\s/;
 /** Where a log's lines that may be shown start: byte `cleanFrom` of the file whose identity is `file`. */
 export type CleanStart = { file: string; cleanFrom: number };
 
-/** A file's identity, its inode and birth time, which a rotated or replaced file does not share. */
-function fileIdentity(stat: Stats): string {
-  return `${stat.ino}-${Math.round(stat.birthtimeMs)}`;
+/**
+ * A file's identity, its inode and birth time, which a rotated or replaced file does not share. The inode is read as a BigInt and written with
+ * an `n`, as a BigInt literal is: a Windows file ID exceeds 2^53, so as a number two files can share one, and NTFS gives a file created under a
+ * just-renamed file's name that file's birth time.
+ */
+function fileIdentity(stat: BigIntStats): string {
+  return `${stat.ino}n-${birthMs(stat)}`;
+}
+
+/**
+ * Whether `file`, a marker's identity, names the file `stat` describes. Earlier builds wrote the inode as a number, without the `n`; such a
+ * marker is compared as they compared it, so its file's earlier bytes stay withheld, as are those of a file whose inode rounds to the same number.
+ */
+function namesFile(file: string, stat: BigIntStats): boolean {
+  return file === fileIdentity(stat) || file === `${Number(stat.ino)}-${birthMs(stat)}`;
+}
+
+/** The birth time in whole milliseconds, rounded as earlier builds rounded `Stats.birthtimeMs`. */
+function birthMs(stat: BigIntStats): number {
+  return Math.round(Number(stat.birthtimeNs / 1_000_000_000n) * 1000 + Number(stat.birthtimeNs % 1_000_000_000n) / 1_000_000);
 }
 
 /** Writes the hub log's marker at a hub's start when it is missing, unreadable or in the earlier form that held a start time. */
@@ -41,8 +58,8 @@ export function markHubLog(home: string, logPath = join(home, LOG_FILES.hub)): v
 
   let start: CleanStart;
   try {
-    const stat = statSync(logPath);
-    start = { file: fileIdentity(stat), cleanFrom: legacyStart(home, logPath) ?? stat.size };
+    const stat = statSync(logPath, { bigint: true });
+    start = { file: fileIdentity(stat), cleanFrom: legacyStart(home, logPath) ?? Number(stat.size) };
   } catch (error) {
     // Any other failure leaves the marker unwritten, so the page gets none of hub.log's lines.
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return;
@@ -131,10 +148,11 @@ export async function readTail(path: string, lines: number, start?: CleanStart):
   }
 
   try {
-    const stat = await file.stat();
+    const stat = await file.stat({ bigint: true });
     const identity = fileIdentity(stat);
-    const floor = start !== undefined && start.file === identity ? start.cleanFrom : 0;
-    let position = stat.size;
+    const size = Number(stat.size);
+    const floor = start !== undefined && namesFile(start.file, stat) ? start.cleanFrom : 0;
+    let position = size;
     let bytes = 0;
     let newlines = 0;
     const chunks: Buffer[] = [];
@@ -158,7 +176,7 @@ export async function readTail(path: string, lines: number, start?: CleanStart):
     if (position > floor) text = text.includes('\n') ? text.slice(text.indexOf('\n') + 1) : '';
     const rows = text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
     const more = position > floor || rows.length > lines;
-    return { text: rows.slice(-lines).join(''), more, limited, missing: false, file: identity, size: stat.size, ...(floor > 0 ? { earlierWithheld: true } : {}) };
+    return { text: rows.slice(-lines).join(''), more, limited, missing: false, file: identity, size, ...(floor > 0 ? { earlierWithheld: true } : {}) };
   } finally {
     await file.close();
   }

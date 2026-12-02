@@ -133,13 +133,14 @@ describe('hub entry point', () => {
 
       expect(second).toMatchObject({ code: 0, stdout: `A supervisor is already running for this home on ${supervisorAddress(home)}.\n` });
 
-      // A forced exit is a crash: the supervisor starts the hub again.
+      // A forced exit is a crash: the supervisor starts the hub again. A new hub is told by its record's token, since Windows can give it the
+      // killed hub's pid.
       process.kill(first.pid, 'SIGKILL');
 
       const again = await until(() => {
         const found = record();
 
-        return found !== null && found.pid !== first.pid ? found : null;
+        return found !== null && found.token !== first.token ? found : null;
       }, 40_000);
 
       expect(await status(again)).toBe(200);
