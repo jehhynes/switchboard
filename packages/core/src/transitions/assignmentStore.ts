@@ -3,8 +3,8 @@ import type { DepartingItem, KnownTicket, PickEvent, PollEvent, PoolRecords, Ret
 import type { AssignmentFact } from './assignmentHistory.js';
 import type { FactLog } from './historyLine.js';
 import type { Playbook } from '../settings/playbook.js';
-import type { SessionQueries } from '../queries/sessions.js';
-import type { WorkQueries } from '../queries/work.js';
+import type { SessionQueries } from '../db/sessions.js';
+import type { WorkQueries } from '../db/work.js';
 
 /** What the assignment transitions read and write: the work queries, a work item's sessions, its deletion with its activity, and History's facts. */
 export interface AssignmentStore extends FactLog<AssignmentFact> {

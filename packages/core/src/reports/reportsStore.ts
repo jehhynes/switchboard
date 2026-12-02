@@ -3,13 +3,13 @@ import type { FactLog } from '../transitions/historyLine.js';
 import { keptReport } from './reports.js';
 import type { ReportChanges, ReportFact, ReportReads, ReportTool } from './reports.js';
 import type { Session } from '../model.js';
-import type { ConversationQueries } from '../conversation/conversationQueries.js';
+import type { ConversationQueries } from '../db/conversation.js';
 import type { Playbook } from '../settings/playbook.js';
 import { repoRoots, ticketRoot } from '../git/repo.js';
-import type { SessionQueries } from '../queries/sessions.js';
+import type { SessionQueries } from '../db/sessions.js';
 import type { Settings } from '../settings/settings.js';
-import type { Store } from '../queries/store.js';
-import type { WorkQueries } from '../queries/work.js';
+import type { Store } from '../db/store.js';
+import type { WorkQueries } from '../db/work.js';
 
 /** The queries a report transition reads and writes, and History's facts. */
 export interface ReportStore extends FactLog<ReportFact> {

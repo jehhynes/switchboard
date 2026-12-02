@@ -1,9 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ConversationQueries, decodeCheckpoint, decodeDismissal, decodeExternalArtifact, decodeMessage, decodeReply, decodeState } from '../conversationQueries.js';
-import type { ConversationMessage, ConversationReply } from '../conversation.js';
+import { ConversationQueries, decodeCheckpoint, decodeDismissal, decodeExternalArtifact, decodeMessage, decodeReply, decodeState } from '../conversation.js';
+import type { ConversationMessage, ConversationReply } from '../../conversation/conversation.js';
 import type { Session } from '../../model.js';
-import { MIGRATIONS } from '../../queries/store.js';
+import { MIGRATIONS } from '../store.js';
 
 const MESSAGE_ROW = {
   seq: 4,

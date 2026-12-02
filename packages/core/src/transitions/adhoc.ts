@@ -1,6 +1,6 @@
 import type { Ticket, WorkItem } from '../model.js';
 import type { Provider } from '../settings/settings.js';
-import type { WorkQueries } from '../queries/work.js';
+import type { WorkQueries } from '../db/work.js';
 
 export const ADHOC_SOURCE = 'adhoc';
 

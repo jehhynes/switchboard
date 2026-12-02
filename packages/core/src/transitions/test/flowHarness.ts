@@ -7,7 +7,7 @@ import { reportTools } from '../../reports/reports.js';
 import type { Playbook } from '../../settings/playbook.js';
 import { DEFAULT_SETTINGS } from '../../settings/settings.js';
 import type { Settings, SourceIdentity } from '../../settings/settings.js';
-import { Store } from '../../queries/store.js';
+import { Store } from '../../db/store.js';
 import { PROVIDERS, providerSettings } from '../../providers/test/providers.js';
 
 export const T0 = Date.UTC(2026, 9, 3, 12, 0, 0);

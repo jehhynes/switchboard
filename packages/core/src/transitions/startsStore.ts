@@ -1,8 +1,8 @@
 import type { WorkItem } from '../model.js';
 import type { Provider } from '../settings/settings.js';
 import type { LiveSession, QueuedItem, QueueRecords, StartRecords } from './starts.js';
-import type { SessionQueries } from '../queries/sessions.js';
-import type { WorkQueries } from '../queries/work.js';
+import type { SessionQueries } from '../db/sessions.js';
+import type { WorkQueries } from '../db/work.js';
 
 /** What the queue reads: the work queries, the sessions that have not ended, and a work item's sessions. */
 export interface QueueStore {

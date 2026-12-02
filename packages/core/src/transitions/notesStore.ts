@@ -2,7 +2,7 @@ import type { FactLog } from './historyLine.js';
 import { comment, move, resetPosition, restore, snooze } from './notes.js';
 import type { Outcome } from './domain.js';
 import type { NoteEvent, NoteFact, OrderChanges, ReviewCandidate, TicketChanges } from './notes.js';
-import type { WorkQueries } from '../queries/work.js';
+import type { WorkQueries } from '../db/work.js';
 
 /** The work queries a note reads and writes. */
 type NoteStore = Pick<WorkQueries, 'ticket' | 'updateTicket' | 'workItem' | 'updateWorkItem' | 'readyWorkItems' | 'triagesFor' | 'addComment'>;

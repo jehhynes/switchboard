@@ -23,7 +23,7 @@ import { keptReport } from '../reports/reports.js';
 import type { ReportTool } from '../reports/reports.js';
 import { applyReport } from '../reports/reportsStore.js';
 import { ADHOC_SOURCE, firstLine, insertAdhoc } from './adhoc.js';
-import type { Actor, EventRecord, Store } from '../queries/store.js';
+import type { Actor, EventRecord, Store } from '../db/store.js';
 import { renderTaskPrompt, sessionContract, sessionPrompt } from '../settings/template.js';
 import type { TemplateVariable } from '../settings/template.js';
 import { NO_TASK_PLAYBOOKS, NOTHING_NEW } from './triage.js';

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { legacyDb } from '../../queries/test/legacyDb.js';
+import { legacyDb } from './legacyDb.js';
 import { CONVERSATION_RETENTION, MIGRATIONS, Store, TURN_SLACK_MS } from '../../index.js';
 import type { ConversationReply } from '../../index.js';
 

@@ -2,9 +2,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MIGRATIONS, Store } from '../../queries/store.js';
+import { MIGRATIONS, Store } from '../../db/store.js';
 import { Harness, issue, MINUTE } from './flowHarness.js';
-import { legacyDb, withoutApprovalRecords } from '../../queries/test/legacyDb.js';
+import { legacyDb, withoutApprovalRecords } from '../../db/test/legacyDb.js';
 
 function setup() {
   const h = new Harness();

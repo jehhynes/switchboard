@@ -1,7 +1,7 @@
 import { approve } from './approval.js';
 import type { ApprovalFact, ApproveEvent } from './approval.js';
 import type { FactLog } from './historyLine.js';
-import type { WorkQueries } from '../queries/work.js';
+import type { WorkQueries } from '../db/work.js';
 
 /** The work queries Approve reads and writes. */
 type ApprovalStore = Pick<WorkQueries, 'workItem' | 'approval' | 'updateWorkItem'>;

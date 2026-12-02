@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { approvalLine, approve, keptWhenDone, returnsToApproval } from '../approval.js';
 import type { FlowAction } from '../flow.js';
-import { MIGRATIONS, Store } from '../../queries/store.js';
-import { legacyDb, withoutApprovalRecords, withoutApprovalStates } from '../../queries/test/legacyDb.js';
+import { MIGRATIONS, Store } from '../../db/store.js';
+import { legacyDb, withoutApprovalRecords, withoutApprovalStates } from '../../db/test/legacyDb.js';
 import type { PolledTicket } from '../../sources/source.js';
 import { HOUR, Harness, REPORT, T0, issue, playbooks, settings } from './flowHarness.js';
 

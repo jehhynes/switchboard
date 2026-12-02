@@ -5,11 +5,11 @@ import { applyArrival, applyPoll } from '../assignmentStore.js';
 import type { AssignmentStore } from '../assignmentStore.js';
 import type { Session, Ticket, WorkItem } from '../../model.js';
 import type { PolledTicket } from '../../sources/source.js';
-import { Store } from '../../queries/store.js';
+import { Store } from '../../db/store.js';
 import type { TriagedStatus, TriageFact } from '../triage.js';
 import { applyTriageEnd, applyTriageStart } from '../triageStore.js';
 import type { TriageConfig, TriageStore } from '../triageStore.js';
-import type { WorkQueries } from '../../queries/work.js';
+import type { WorkQueries } from '../../db/work.js';
 import { playbooks, settings } from './flowHarness.js';
 
 // The appliers run against an in-memory store; the Flow's callbacks are recorded here.

@@ -23,7 +23,7 @@ npm workspaces, TypeScript strict and Node ≥ 22.13, following Ground Control's
 | `extensions/chrome` | The [browser extension](#browser-extension) for GitHub project boards, embedded link tabs and the web page's Switchboard tab group | browser-safe core modules, the hub's browser endpoint |
 | `extensions/firefox` | The Firefox build of `extensions/chrome`, from the same source | `extensions/chrome` |
 
-Inside a package, `src` holds its entry and a few shared files at the root and everything else in folders named for the areas of [target-architecture.md](target-architecture.md), such as core's `transitions/` and `queries/`, the hub's `read-model/` and the web page's `shell/`. A new file goes in the folder of its area. The smallest packages, `protocol`, `zoho`, `holder`, `apps/hub` and `extensions/firefox`, have no folders.
+Inside a package, `src` holds its entry and a few shared files at the root and everything else in folders named for the areas of [target-architecture.md](target-architecture.md), such as core's `transitions/` and `db/`, the hub's `read-model/` and the web page's `shell/`. A new file goes in the folder of its area. The smallest packages, `protocol`, `zoho`, `holder`, `apps/hub` and `extensions/firefox`, have no folders.
 
 The ad-hoc source is local: the core's flow creates its tickets from the operator's prompts and from task reports, and nothing polls it. State, the hub bundle, its record and its log live in the Switchboard home, `~/.switchboard`. Settings and playbooks live in the [config folder](#config-folder), which the hub names in the Switchboard home's `config.json`, so the operator can keep them in a git repository.
 
@@ -45,7 +45,7 @@ The ad-hoc source is local: the core's flow creates its tickets from the operato
 
 ## Data model
 
-The store owns the durable state; the schema and its migrations are in `packages/core/src/queries/store.ts`.
+The store owns the durable state; the schema and its migrations are in `packages/core/src/db/store.ts`.
 
 | Entity | Records |
 |---|---|
