@@ -37,9 +37,9 @@ describe('the page features (feature.ts)', () => {
     features.add(recording('b', calls, ['mine', 'Escape']));
     features.add(recording('a', calls, ['theirs']));
 
-    expect(features.click(button('theirs'))).toBe(true);
-    expect(features.click(button('mine'))).toBe(true);
-    expect(features.click(button('other'))).toBe(false);
+    expect(features.click(button('theirs'), new MouseEvent('click'))).toBe(true);
+    expect(features.click(button('mine'), new MouseEvent('click'))).toBe(true);
+    expect(features.click(button('other'), new MouseEvent('click'))).toBe(false);
     expect(features.key(new KeyboardEvent('keydown', { key: 'Escape' }))).toBe(true);
     expect(features.key(new KeyboardEvent('keydown', { key: 'Enter' }))).toBe(false);
     expect(calls).toEqual(['b click theirs', 'a click theirs', 'b click mine', 'b click other', 'a click other', 'b key Escape', 'b key Enter', 'a key Enter']);

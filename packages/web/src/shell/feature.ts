@@ -13,7 +13,7 @@ export interface PageFeature {
    */
   follow?(shown: string | null): void;
   /** A press the page's own controls, links and tabs did not take, which the page offers last; true when it was one of the feature's. */
-  click?(target: HTMLElement): boolean;
+  click?(target: HTMLElement, event: MouseEvent): boolean;
   /** A key the page's tab strips did not take; true when the feature handled it. */
   key?(event: KeyboardEvent): boolean;
   /** A stream event the page applied, with the pinned state before it. */
@@ -32,7 +32,7 @@ export function pageFeatures() {
     /** Registers a feature after those registered before it, and gives it back. */
     add: <F extends PageFeature>(feature: F): F => (features.push(feature), feature),
     follow: (shown: string | null): void => features.forEach((one) => one.follow?.(shown)),
-    click: (target: HTMLElement): boolean => features.some((one) => one.click?.(target) === true),
+    click: (target: HTMLElement, event: MouseEvent): boolean => features.some((one) => one.click?.(target, event) === true),
     key: (event: KeyboardEvent): boolean => features.some((one) => one.key?.(event) === true),
     event: (type: string, before: StateView | null): void => features.forEach((one) => one.event?.(type, before)),
     hello: (shownItem: number | null): void => features.forEach((one) => one.hello?.(shownItem)),

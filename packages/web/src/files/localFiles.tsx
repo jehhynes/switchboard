@@ -88,9 +88,9 @@ export interface LocalFilesDeps {
   draw(): void;
   /** Shows the file tab, in the side column on a wide screen and in the conversation's strip on a narrower one. */
   show(): void;
-  /** Opens an artifact's tab or shows the one it has (main.ts); not `chosen` for a restore. */
+  /** Opens an artifact's tab or shows the one it has (documents.ts); not `chosen` for a restore. */
   openArtifact(path: string, chosen?: boolean): void;
-  /** Opens a file's tab at a line or shows the one it has, as the operator's choice (main.ts). */
+  /** Opens a file's tab at a line or shows the one it has, as the operator's choice (documents.ts). */
   openFile(path: string, line: number | null): void;
   /** Whether the page shows the file tab now: the column's tab on a wide page, the conversation's on a narrower one. */
   fileShown(): boolean;

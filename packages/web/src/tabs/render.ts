@@ -121,12 +121,11 @@ export interface CardDraft {
   menuOpen: boolean;
 }
 
-/** What the page keeps beside the hub's state: open folds, the open dropdown, the cards and the open artifact. */
+/** What the page keeps beside the hub's state: open folds, the open dropdown and the cards. */
 export interface View {
   open: Set<string>;
   picker: boolean;
   cards: Map<string, CardDraft>;
-  artifact: string | null;
   /** What the operator picked or typed for a Codex request's questions, by `<request ID>:<question ID>`. */
   requestValues: Map<string, string>;
   /** The list's collapsed groups, by key. */
@@ -180,7 +179,7 @@ export type Dialog =
   | { kind: 'snooze'; row: string; action: PageAction; title: string; choices: SnoozeChoice[]; picked: string; date: string; comment: string }
   | { kind: 'text'; title: string; text: string };
 
-export const newView = (): View => ({ open: new Set(), picker: false, cards: new Map(), artifact: null, requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, actions: false, linkMenu: false, copyMenu: false, rowMenu: null, dialog: null, acting: false, prompt: null, newDraft: null, tabMenu: false });
+export const newView = (): View => ({ open: new Set(), picker: false, cards: new Map(), requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, actions: false, linkMenu: false, copyMenu: false, rowMenu: null, dialog: null, acting: false, prompt: null, newDraft: null, tabMenu: false });
 
 /** The longest menu label for a link; a longer one is cut with an ellipsis and shown whole in its tooltip. */
 export const LINK_LABEL_MAX = 48;

@@ -93,7 +93,7 @@ export interface ArtifactsTabInput extends ArtifactsStripInput {
   code(artifact: ArtifactView): boolean;
   draw(host: HTMLElement): void;
   keep(places: Record<string, ScrollPlace>, workItemId: number, host: HTMLElement): Record<string, ScrollPlace>;
-  /** Opens an artifact's tab as no choice of the operator's (`openArtifactTab`). */
+  /** Opens an artifact's tab as no choice of the operator's (`openArtifactTab` in documents.ts). */
   openTab(path: string): void;
   /** An address names an artifact gone or closed on every device: History or Changes shows in its place. */
   gone(): void;

@@ -43,7 +43,7 @@ export interface FileTabInput {
   /** Brings a file tab drawn anew in a pane host back to where it was left. */
   place(host: HTMLElement): void;
   leave(host: HTMLElement): void;
-  /** Opens a file's tab at its line as no choice of the operator's (`openFileTab`). */
+  /** Opens a file's tab at its line as no choice of the operator's (`openFileTab` in documents.ts). */
   openFile(path: string, line: number | null): void;
   choose(): void;
 }
