@@ -21,9 +21,9 @@ import type { Registry } from '../registry.js';
 export type ArgType = 'text' | 'trimmed' | 'string' | 'prompt' | 'path' | 'absolute' | 'file' | 'url' | 'link';
 
 /** One argument of a report: positional, after the session ID, unless it has a flag. */
-export interface ReportArg {
+export interface ReportArg<K extends string = string> {
   /** Its field in the report's body. */
-  key: string;
+  key: K;
   /** `--<flag> <value>`; absent for a positional argument. */
   flag?: string;
   /** The usage text's placeholder. */
@@ -162,8 +162,20 @@ export interface ReportTool<I = Record<string, unknown>, R extends keyof ReportR
   history?(detail: Readonly<Record<string, unknown>>, ticketId: number): ReportLine;
 }
 
-function tool<I, R extends keyof ReportReads = never>(entry: ReportTool<I, R>): ReportTool {
-  return entry as unknown as ReportTool;
+/** A report's input as its arguments parse it (`reportInput`): each a string, or null when it is optional and left out. */
+export type ArgsInput<A extends readonly ReportArg[]> = { [X in A[number] as X['key']]: X extends { optional: true } ? string | null : string };
+
+/**
+ * A report tool, its input typed from its `args` and the fields its `check` adds (`C`), and its records from its `reads`. The
+ * registry holds it as a `ReportTool`, whose input is any parsed body.
+ */
+export function reportTool<const A extends readonly ReportArg[], C extends Record<string, unknown> = {}, R extends keyof ReportReads = never>(
+  entry: Omit<ReportTool<ArgsInput<A> & C, R>, 'args' | 'check'> & {
+    args: A;
+    check?(input: ArgsInput<A>, sessionId: string, read: ReportReaders): Promise<{ refused: string } | { input: ArgsInput<A> & C }>;
+  },
+): ReportTool {
+  return entry;
 }
 
 const str = (value: unknown): string => (value === null || value === undefined ? '' : String(value));
@@ -274,7 +286,7 @@ export function contractLines(tools: Registry<ReportTool>, reports: readonly str
   return [...listed(false), ...listed(true)];
 }
 
-const stage = tool<{ stage: string }, 'latest'>({
+const stage = reportTool({
   args: [{ key: 'stage', meta: 'headline', type: 'text', rest: true, kept: true }],
   offer: 'always',
   usage: true,
@@ -290,7 +302,7 @@ const stage = tool<{ stage: string }, 'latest'>({
   history: (detail) => ({ state: true, icon: 'pulse', text: str(detail['stage']).trim(), says: ['stage'] }),
 });
 
-const worktree = tool<{ path: string; branch?: string | null }, 'ticketId'>({
+const worktree = reportTool({
   args: [{ key: 'path', meta: 'path', type: 'path', kept: true }],
   offer: 'playbook',
   usage: true,
@@ -307,7 +319,7 @@ const worktree = tool<{ path: string; branch?: string | null }, 'ticketId'>({
   history: (detail) => ({ icon: 'repo', text: `Reported the worktree ${str(detail['path'])}`, folder: str(detail['path']), says: ['*'] }),
 });
 
-const done = tool<{ assigned?: boolean }>({
+const done = reportTool({
   args: [],
   offer: 'playbook',
   usage: true,
@@ -322,7 +334,7 @@ const done = tool<{ assigned?: boolean }>({
       : { icon: 'pass-filled', text: 'Reported done', tone: 'success', says: ['outcome'] },
 });
 
-const approval = tool<{ prompt: string; summary: string | null; report: string | null }, 'latest'>({
+const approval = reportTool({
   args: [
     { key: 'prompt', flag: 'prompt', meta: 'prompt', type: 'prompt' },
     { key: 'summary', flag: 'summary', meta: 'text', type: 'string', optional: true, bare: true },
@@ -361,7 +373,7 @@ const approval = tool<{ prompt: string; summary: string | null; report: string |
   }),
 });
 
-const link = tool<{ label: string; target: string }, 'ticketId'>({
+const link = reportTool({
   args: [
     { key: 'label', flag: 'label', meta: 'text', type: 'trimmed', kept: true },
     { key: 'target', flag: 'target', meta: 'http(s) url', type: 'link', kept: true },
@@ -380,7 +392,7 @@ const link = tool<{ label: string; target: string }, 'ticketId'>({
   history: (detail) => ({ icon: 'link', text: `Linked ${str(detail['label'])}`, links: [{ label: str(detail['label']), target: str(detail['target']) }], says: ['*'] }),
 });
 
-const handled = tool({
+const handled = reportTool({
   args: [
     { key: 'url', meta: 'ticket url', type: 'url', kept: true },
     { key: 'releaseKey', flag: 'release', meta: 'assignment key', type: 'text', optional: true },
@@ -391,7 +403,7 @@ const handled = tool({
     "- {{report}} handled {{session.id}} <ticket url> [--release <assignment key>], only when a skill directs it: register another ticket's current assignment as already handled before publishing it to the work queue; save the returned assignment key for an explicit release.",
 });
 
-const playbook = tool<{ playbook: string }, 'latest' | 'playbooks'>({
+const playbook = reportTool({
   args: [{ key: 'playbook', meta: 'name', type: 'text', kept: true }],
   offer: 'playbook',
   usage: true,
@@ -413,7 +425,7 @@ const playbook = tool<{ playbook: string }, 'latest' | 'playbooks'>({
   history: (detail) => ({ icon: 'arrow-right', text: `Handed the work to ${str(detail['playbook'])}`, says: ['playbook'] }),
 });
 
-const paste = tool<{ label: string; file: string }, 'latest'>({
+const paste = reportTool({
   args: [
     { key: 'label', flag: 'label', meta: 'text', type: 'trimmed', kept: true },
     { key: 'file', flag: 'file', meta: 'absolute path', type: 'file', kept: true },
@@ -433,7 +445,7 @@ const paste = tool<{ label: string; file: string }, 'latest'>({
  * A follow-up for a new unstarted ad-hoc work item (PRD R68), which the contract does not list, so only the operator starts one. It runs in
  * the named repo, else the reporting ticket's, which must be a configured repo root; a null title takes the prompt's first line.
  */
-const task = tool<{ prompt: string; repo: string | null; title: string | null }, 'repoRoots' | 'followUps'>({
+const task = reportTool({
   args: [
     { key: 'prompt', flag: 'prompt', meta: 'prompt', type: 'prompt', cliNotBlank: true },
     { key: 'repo', flag: 'repo', meta: 'path', type: 'absolute', optional: true },
@@ -468,7 +480,7 @@ const task = tool<{ prompt: string; repo: string | null; title: string | null },
 });
 
 /** A session's question, which it waits on once its turn ends (PRD R70). */
-const question = tool<{ text: string }, 'freshId'>({
+const question = reportTool({
   args: [{ key: 'text', flag: 'text', meta: 'question', type: 'trimmed' }],
   offer: 'provider',
   usage: true,
@@ -486,7 +498,7 @@ const question = tool<{ text: string }, 'freshId'>({
 });
 
 /** Moves the session's ad-hoc work item onto a source's ticket (PRD R83); History shows this line only for one the hub refused before the move. */
-const ticket = tool({
+const ticket = reportTool({
   args: [
     { key: 'url', meta: 'ticket url', type: 'url', kept: true },
     { key: 'playbook', flag: 'playbook', meta: 'name', type: 'text', optional: true, kept: true },

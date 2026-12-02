@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { contractLines, playbookOptions, reportInput, reportTools, reportUsage, usageLine } from '../reports.js';
+import { contractLines, playbookOptions, reportInput, reportTool, reportTools, reportUsage, usageLine } from '../reports.js';
 import type { ReportRecords, ReportTool } from '../reports.js';
 import { applyReport } from '../reportsStore.js';
 import type { ReportStore } from '../reportsStore.js';
@@ -156,15 +156,41 @@ describe("loading a report transition's records", () => {
 });
 
 describe('a report tool added by registration alone', () => {
-  const ACME: ReportTool = {
+  const ACME = reportTool({
     args: [{ key: 'note', flag: 'note', meta: 'text', type: 'trimmed', kept: true }],
     offer: 'always',
     usage: true,
     contract: '- {{report}} acme {{session.id}} --note <text>, when acme asks for a note.',
     reads: ['ticketId'],
-    apply: ({ ticketId }, input, now) => ({ changes: { link: { ticketId, label: String(input['note']), target: 'https://example.com/note', reportedAt: now, mentioned: false } } }),
+    apply: ({ ticketId }, input, now) => ({ changes: { link: { ticketId, label: input.note, target: 'https://example.com/note', reportedAt: now, mentioned: false } } }),
     history: (detail) => ({ icon: 'note', text: `Noted ${String(detail['note'])}` }),
-  };
+  });
+
+  it('types its input from its arguments and its records from its reads, so a mistyped key fails the build', () => {
+    const noted = reportTool({
+      args: [
+        { key: 'note', flag: 'note', meta: 'text', type: 'trimmed' },
+        { key: 'by', flag: 'by', meta: 'name', type: 'text', optional: true },
+      ],
+      offer: 'always',
+      usage: true,
+      contract: null,
+      check: async (input) => ({ input: { ...input, seen: true } }),
+      reads: ['freshId'],
+      apply: (records, input) => {
+        // @ts-expect-error The tool has no `notes` argument.
+        void input.notes;
+        // @ts-expect-error An optional argument left out is null.
+        void input.by.length;
+        // @ts-expect-error The tool does not read the ticket.
+        void records.ticketId;
+
+        return { changes: input.seen ? { question: { sessionId: records.session.id, question: { id: records.freshId, text: `${input.note} ${input.by ?? ''}` } } } : {} };
+      },
+    });
+
+    expect(reportInput(noted, { note: ' Ready ' }, 'linux')).toEqual({ note: 'Ready', by: null });
+  });
 
   it('parses, shows in the usage text and in the contract of a session started after it', () => {
     const h = new Harness({ playbooks: playbooks(undefined, { 'dev:finish': { description: 'Finish it', reports: ['done'], template: 'Finish it.' } }) });
