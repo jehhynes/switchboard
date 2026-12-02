@@ -1,4 +1,4 @@
-// The web page's Settings (architecture.md § Web page, PRD R54): its state, fields and pages, ported from the retired dock's Settings window.
+// The web page's Settings (architecture.md § Web page, PRD R54): its state, fields and pages.
 import { playbookOptions, reportTools } from '@switchboard/core/reports';
 import { clone, parseConfig } from '@switchboard/core/settingsRoutes';
 import type { EditorConfig, Field as Declared, Json, JsonObject } from '@switchboard/core/settingsRoutes';

@@ -9,7 +9,8 @@ import { ConversationService, refusal, sessionView, typedText } from '../convers
 import type { ConversationServiceDeps } from '../conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '../conversationAdapter.js';
 import type { InputOutcome } from '@switchboard/conversation';
-import { dockView, windowOf } from '../../read-model/dock.js';
+import { listView } from '../../read-model/listView.js';
+import { windowOf } from '../../access/workspaces.js';
 import { canonicalFolder } from '../../new-session/folders.js';
 import { PageScopes } from '../../access/pageScopes.js';
 import type { PageScope } from '../../access/pageScopes.js';

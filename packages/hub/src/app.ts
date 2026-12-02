@@ -14,7 +14,8 @@ import { Activity } from './activity.js';
 import { findBash } from './sources/bash.js';
 import { boardTicketsOf } from './read-model/boardTickets.js';
 import { DoneSearch } from './read-model/doneSearch.js';
-import { dockView, windowsDir, writeWorkspaceFile } from './read-model/dock.js';
+import { listView } from './read-model/listView.js';
+import { windowsDir, writeWorkspaceFile } from './access/workspaces.js';
 import { checkErrors, filePluginPaths, loadConfig, noKind, pluginPaths, readSettingsFile, saveSettings, settingsIssues } from './settings/config.js';
 import { PluginRegistry } from './sources/plugins.js';
 import type { Config } from './settings/config.js';
@@ -35,7 +36,7 @@ import { tailscaleIdentity } from './access/tailscale.js';
 import { markHubLog, readLog } from './log/hubLog.js';
 import { labelSessions } from './log/logLabels.js';
 import type { RemoteAccess } from './access/page.js';
-import { dockRowOf, PageAccess, pageActionEvent, pageCommandOf, pageHeader, pageReportOf, pageList, pageRow, poolRowOf, rowOpenUrl } from './access/page.js';
+import { listRowOf, PageAccess, pageActionEvent, pageCommandOf, pageHeader, pageReportOf, pageList, pageRow, poolRowOf, rowOpenUrl } from './access/page.js';
 import { launcher } from './launch.js';
 import type { Launcher } from './launch.js';
 import { pageAsset } from './install/pageAssets.js';
@@ -398,7 +399,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     inThread: (inputs) => {
       const snapshot = buildSnapshot(store, inputs, runtime.providers.all());
 
-      return { snapshot, dock: dockView(snapshot, inputs.now, windows) };
+      return { snapshot, list: listView(snapshot, inputs.now, windows) };
     },
     onBuilt: (built) => published(built),
     worker: options.snapshotWorker === undefined ? null : { script: options.snapshotWorker, data: { kind: 'snapshot', db: join(home, 'switchboard.db'), windows } },
@@ -436,7 +437,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
    * leaves no command for the window.
    */
   const commandInWindow = async (workItemId: number, label: string): Promise<string | null> => {
-    const row = dockRowOf(views().dock, workItemId);
+    const row = listRowOf(views().list, workItemId);
     const built = row === null ? { refused: 'This work item is no longer in the list.' } : pageCommandOf(row, label);
 
     if ('refused' in built) {
@@ -553,16 +554,16 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     pageList: () => {
       const built = views();
 
-      return pageList(built.dock, built.snapshot, (item) => conversation.waitingQuestions(item));
+      return pageList(built.list, built.snapshot, (item) => conversation.waitingQuestions(item));
     },
     pageHeader: () => {
       const built = views();
 
-      return pageHeader(built.dock, notices.header(allNotices(built)));
+      return pageHeader(built.list, notices.header(allNotices(built)));
     },
     // The page's row actions run the hub's own controls, rechecked against the row as it is now (architecture.md § Web page).
     rowAction: (workItemId, label, extra) => {
-      const row = dockRowOf(views().dock, workItemId);
+      const row = listRowOf(views().list, workItemId);
       const built = row === null ? { refused: 'This work item is no longer in the list.' } : pageActionEvent(row, label, extra);
 
       if ('refused' in built) {
@@ -590,9 +591,9 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     questionsSettled: (sessionId) => runtime.questionsSettled(sessionId),
     // A drag of a Ready for review row on the page, which moves it within Ready for review (PRD R73).
     rowMove: (workItemId, after) => {
-      const { dock } = views();
+      const { list } = views();
 
-      if (dockRowOf(dock, workItemId)?.movable !== true || (after !== null && dockRowOf(dock, after)?.movable !== true)) {
+      if (listRowOf(list, workItemId)?.movable !== true || (after !== null && listRowOf(list, after)?.movable !== true)) {
         return 'The work item is not in Ready for review.';
       }
 
@@ -600,7 +601,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     },
     // A pool ticket's controls, which the page runs from its row's menu, rechecked against the row as it is now (architecture.md § Web page).
     poolAction: (ticketId, label, extra) => {
-      const row = poolRowOf(views().dock, ticketId);
+      const row = poolRowOf(views().list, ticketId);
       const built = row === null ? { refused: 'The ticket is no longer in the pool.' } : pageActionEvent(row, label, extra);
 
       if ('refused' in built) {
@@ -615,7 +616,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     rowCommand: (workItemId, label) => commandInWindow(workItemId, label),
     // The installed page's link, opened in the default browser only when its row holds it now (architecture.md § Web page).
     rowOpen: (rowKey, url) => {
-      const row = views().dock.groups.flatMap((group) => group.rows).find((one) => one.key === rowKey) ?? null;
+      const row = views().list.groups.flatMap((group) => group.rows).find((one) => one.key === rowKey) ?? null;
       const target = row === null ? null : rowOpenUrl(row, url);
 
       if (target === null) {
@@ -630,7 +631,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       }
     },
     rowPaste: async (workItemId, label) => {
-      const paste = dockRowOf(views().dock, workItemId)?.pastes.find((one) => one.label === label);
+      const paste = listRowOf(views().list, workItemId)?.pastes.find((one) => one.label === label);
 
       // Read as the approval draft is: the one file, never in the Switchboard home (architecture.md § Web page).
       return paste === undefined ? null : pasteText(paste.file, [home]);
@@ -676,7 +677,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
     announced = built.snapshot;
     notices.observe(allNotices(built));
-    notices.announce(built.dock.info);
+    notices.announce(built.list.info);
 
     // One surface, `alerts.surface`, shows each needs-you message: a web page or a system notification.
     if (needing.length > 0) {
@@ -702,7 +703,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
    * asks, so a session that started a turn while the operator read it is never interrupted unnamed. Without one, as from an older client, it runs.
    */
   const restartHolder = (detail: unknown): string | null => {
-    const asked = views().dock.notices.flatMap((one) => (one.action?.kind === 'holder-restart' ? [one.action.confirm.detail] : []))[0];
+    const asked = views().list.notices.flatMap((one) => (one.action?.kind === 'holder-restart' ? [one.action.confirm.detail] : []))[0];
 
     if (typeof detail === 'string' && detail !== asked) {
       return 'The background sessions changed since you were asked. Press Restart and resume again to see them.';
@@ -713,7 +714,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   /** Opens the held session `id` in the terminal app through its attach client (architecture.md § Opening a session). */
   const openHeld = async (id: string): Promise<RouteReply<{ opening: true }>> => {
     await runtime.listHeld();
-    const held = builder.buildNow().dock.held?.find((one) => one.session === id);
+    const held = builder.buildNow().list.held?.find((one) => one.session === id);
     if (held === undefined) return { status: 404, body: { error: `No held session ${id}.` } };
     if (held.terminal === null) return { status: 409, body: { error: 'This background session has no terminal to open.' } };
     if (launch.openTerminal === undefined) return { status: 409, body: { error: 'This hub cannot open the terminal app.' } };
@@ -726,9 +727,9 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   };
   const views = (): Built => (builder.inThread && builder.dirty ? builder.buildNow() : (builder.latest() ?? builder.buildNow()));
 
-  /** The bell's notices: the dock view's. */
+  /** The bell's notices: the list view's. */
   function allNotices(built: Built): Notice[] {
-    return built.dock.notices;
+    return built.list.notices;
   }
 
   runtime.onChange(() => builder.schedule());
@@ -848,7 +849,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       now: deps.now,
       newStandalone: (folder, provider, model, prompt, made) => madeAdhoc({ type: 'new-session', repoRoot: folder, provider, model, ...(prompt === null ? {} : { prompt }) }, 'The session was not made.', made),
       newTask: (folder, provider, model, prompt, start, made) => madeAdhoc({ type: 'adhoc', prompt, repoRoot: folder, start, provider, model }, 'The task was not made.', made),
-      schedules: () => views().dock.schedules.map((one) => one.name),
+      schedules: () => views().list.schedules.map((one) => one.name),
       // Run a schedule now sends the `run-schedule` event; the run is its ticket's newest work item.
       runSchedule: (name) => {
         const { refused } = runtime.send({ type: 'run-schedule', name });
@@ -886,7 +887,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     // Background sessions (PRD R94): listed, one stopped as any Stop does or opened in the terminal app, and Restart and resume of an older holder.
     handleRoute(HELD_LIST, async () => {
       await runtime.listHeld();
-      return { status: 200, body: { held: builder.buildNow().dock.held ?? [] } };
+      return { status: 200, body: { held: builder.buildNow().list.held ?? [] } };
     }),
     handleRoute(HELD_STOP, async ({ id }) => {
       const result = await runtime.stopHeld(id);
@@ -1019,7 +1020,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
       },
       // hub.js holder list and stop (PRD R94).
-      '/holder/list': async () => ({ status: 200, body: { sessions: await runtime.listHeld(), holder: runtime.heldHolder(), installed: runtime.holderInstalled(), held: builder.buildNow().dock.held ?? [] } }),
+      '/holder/list': async () => ({ status: 200, body: { sessions: await runtime.listHeld(), holder: runtime.heldHolder(), installed: runtime.holderInstalled(), held: builder.buildNow().list.held ?? [] } }),
       '/holder/open': async (body) => (isRecord(body) && typeof body['id'] === 'string' && body['id'] !== '' ? openHeld(body['id']) : { status: 400, body: { error: 'Expected {id}.' } }),
       '/holder/stop': async (body) => {
         if (!isRecord(body) || typeof body['id'] !== 'string' || body['id'] === '') {
@@ -1108,7 +1109,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         const checkouts = [worktree, worktree === null ? null : await mainCheckout(worktree), root !== null && 'root' in root ? root.root : null];
 
         // Open report's draft, which may lie outside them, opens as that one file (architecture.md § Web page).
-        const row = dockRowOf(views().dock, scope.workItemId);
+        const row = listRowOf(views().list, scope.workItemId);
         const report = row === null ? null : pageReportOf(row);
 
         // A file that is one of the work item's artifacts opens as that artifact's tab on the page.

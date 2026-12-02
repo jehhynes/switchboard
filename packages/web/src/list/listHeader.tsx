@@ -25,7 +25,7 @@ import { device } from '../shell/deviceStorage.js';
 
 type Answer = { status: number; body: Record<string, unknown> };
 
-/** A session in the hub's dock view (PRD R94). */
+/** A session in the hub's list view (PRD R94). */
 /** A row of Background sessions, as the hub lists it. */
 export type HeldRow = HeldView;
 
@@ -146,7 +146,7 @@ export interface SearchView {
 }
 
 /**
- * Each source kind's logo, as the header draws it (carried over from the retired dock's `App.axaml`): GitHub's
+ * Each source kind's logo, as the header draws it: GitHub's
  * mark and Zoho Desk's outline, each in the colour of its ticket pill, grey while the kind is off.
  */
 const LOGOS: Record<string, { viewBox: string; path: string; stroke: boolean; evenOdd: boolean }> = {

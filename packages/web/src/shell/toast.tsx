@@ -13,7 +13,7 @@ export interface ToastMessage {
   workItemId: number | null;
 }
 
-/** How long a message shows on a visible page with the pointer off it, carried over from the retired dock's status toast. */
+/** How long a message shows on a visible page with the pointer off it. */
 export const TOAST_SHOWN_MS = 10_000;
 /** How often the page counts that time. */
 const TOAST_TICK_MS = 1_000;

@@ -22,7 +22,7 @@ import { ATTACH_RESERVATION_MS, INPUT_SETTLE_MS, PULL_REQUESTS_FOCUS_MS, questio
 import type { RuntimeDeps } from '../runtime.js';
 import { Activity } from '../activity.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
-import { dockView } from '../read-model/dock.js';
+import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { appServerRunner, PROVIDERS } from './helpers.js';
 import { declaredAnswers } from '../conversation/test/sessionRouteCalls.js';

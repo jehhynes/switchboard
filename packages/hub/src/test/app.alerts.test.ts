@@ -8,7 +8,7 @@ import { createServer as createNetServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHubApp, parseAction, parseReport } from '../app.js';
-import { windowOf, windowsDir } from '../read-model/dock.js';
+import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToHub } from '../lifecycle/client.js';
 import { listenHub } from '../routes/server.js';
@@ -69,29 +69,29 @@ describe('createHubApp', () => {
 
   it('shows needs-you messages for the retired alerts.surface dock as for auto, and as system notifications for system even with a page that may notify (PRD R65)', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } }, alerts: { surface: 'dock' } });
-    const dockApp = await start();
-    const dockFrames: string[] = [];
+    const listApp = await start();
+    const listFrames: string[] = [];
 
     // With no installed page that may notify, a system notification says it.
-    const first = await needingIn(dockApp)('Fix the badge');
+    const first = await needingIn(listApp)('Fix the badge');
 
     await until(() => (systemAlerts.length === 1 ? true : null));
     expect(systemAlerts[0]).toEqual({ alerts: [expect.objectContaining({ workItemId: first, title: 'Fix the badge' })], sound: true });
 
     // The installed page that may notify says it instead.
-    const dockPage = dockApp.page!.opened(true);
+    const listPage = listApp.page!.opened(true);
 
-    dockApp.conversation!(dockPage, (frame) => dockFrames.push(frame));
-    expect(await routeOf(dockApp, PAGE_FOCUS.path)({ window: dockPage, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
+    listApp.conversation!(listPage, (frame) => listFrames.push(frame));
+    expect(await routeOf(listApp, PAGE_FOCUS.path)({ window: listPage, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
 
-    const shown = await needingIn(dockApp)('Rename the field');
+    const shown = await needingIn(listApp)('Rename the field');
 
-    await until(() => (dockFrames.some((frame) => frame.includes('event: needs\n')) ? true : null));
-    expect(dockFrames.find((frame) => frame.includes('event: needs\n'))).toContain(`"workItemId":${shown}`);
+    await until(() => (listFrames.some((frame) => frame.includes('event: needs\n')) ? true : null));
+    expect(listFrames.find((frame) => frame.includes('event: needs\n'))).toContain(`"workItemId":${shown}`);
     expect(systemAlerts).toHaveLength(1);
     systemAlerts.length = 0;
     closers.pop();
-    await dockApp.close();
+    await listApp.close();
 
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } }, alerts: { surface: 'system' } });
     const app = await start();

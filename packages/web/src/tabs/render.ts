@@ -182,7 +182,7 @@ export type Dialog =
 
 export const newView = (): View => ({ open: new Set(), picker: false, cards: new Map(), artifact: null, requestValues: new Map(), collapsed: new Set(COLLAPSED_GROUPS), bands: new Map(), list: false, drawer: null, actions: false, linkMenu: false, copyMenu: false, rowMenu: null, dialog: null, acting: false, prompt: null, newDraft: null, tabMenu: false });
 
-/** The longest menu label for a link, carried over from the retired dock; a longer one is cut with an ellipsis and shown whole in its tooltip. */
+/** The longest menu label for a link; a longer one is cut with an ellipsis and shown whole in its tooltip. */
 export const LINK_LABEL_MAX = 48;
 
 /** A row's key in the list: `item:<work item ID>`, or a pool ticket's `ticket:<ticket ID>`. */

@@ -7,7 +7,7 @@ import type { SessionRunner } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Paused } from '../activity.js';
 import { claudeUsageOnce, createHubApp, noneInstalled, parseAction, parseReport } from '../app.js';
-import { windowOf, windowsDir } from '../read-model/dock.js';
+import { windowOf, windowsDir } from '../access/workspaces.js';
 import { loadConfig } from '../settings/config.js';
 import { postToHub } from '../lifecycle/client.js';
 import { listenHub } from '../routes/server.js';

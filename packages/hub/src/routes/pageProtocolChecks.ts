@@ -7,7 +7,7 @@ import type { ScreenPrompt } from '@switchboard/conversation';
 import type * as Page from '@switchboard/protocol';
 import type { NativeRequest } from '../conversation/conversationAdapter.js';
 import type { ArtifactView, ConversationEntry, MessageView, ReplyView, ScopeView, SessionView, StateView } from '../conversation/conversation.js';
-import type { DockSourceGroup } from '../read-model/dock.js';
+import type { SourceGroup } from '../read-model/listView.js';
 import type { CATEGORIES, Entry, HistoryView, Section } from '../read-model/history.js';
 import type { PageAction, PageHeader, PageListGroup, PageRow } from '../access/page.js';
 import type { InfoNotice, PageNotice } from '../read-model/notices.js';
@@ -31,7 +31,7 @@ export type PageProtocolChecks = [
   Carries<PageHeader, Page.PageHeader>,
   Carries<PageNotice, Page.PageNotice>,
   Carries<InfoNotice, Page.InfoNotice>,
-  Carries<DockSourceGroup, Page.SourceGroup>,
+  Carries<SourceGroup, Page.SourceGroup>,
   Carries<(typeof CATEGORIES)[number], Page.HistoryCategory>,
   Carries<HistoryView, Page.HistoryView>,
   Carries<Section, Page.HistorySection>,

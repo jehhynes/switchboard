@@ -21,7 +21,7 @@ import { PageScopes } from '../access/pageScopes.js';
 import { ATTACH_RESERVATION_MS, INPUT_SETTLE_MS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, repoKeysOf, Runtime, SESSION_ENDED, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
-import { dockView } from '../read-model/dock.js';
+import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { T0, home, playbook, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup } from './runtimeFixtures.js';
 

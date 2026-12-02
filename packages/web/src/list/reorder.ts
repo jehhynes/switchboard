@@ -2,7 +2,7 @@
 // there on release; Escape, a cancelled pointer or a lost capture ends the drag without a move. A mouse or pen drags once it moves a few pixels
 // up or down; a finger first holds still on the row, so a touch that moves at once still scrolls the list.
 
-/** How far a mouse or pen moves up or down from its press before the press becomes a drag, carried over from the retired dock. */
+/** How far a mouse or pen moves up or down from its press before the press becomes a drag. */
 export const DRAG_START_PX = 4;
 /** How long a finger holds still on a row before the touch becomes a drag. */
 export const HOLD_MS = 500;

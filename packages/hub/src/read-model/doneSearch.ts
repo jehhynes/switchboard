@@ -3,8 +3,8 @@
  * the searched range past them.
  */
 import type { Link, ProviderDeclarations, Store, Ticket, WorkItem } from '@switchboard/core';
-import { dockRow, searchText } from './dock.js';
-import type { DockRow } from './dock.js';
+import { listRow, searchText } from './listView.js';
+import type { ListRow } from './listView.js';
 import { doneSince } from './rows.js';
 import { workItemViews } from './snapshot.js';
 import type { Snapshot, SnapshotInputs, WorkItemView } from './snapshot.js';
@@ -14,7 +14,7 @@ export const SEARCH_LIMIT = 100;
 
 export interface DoneSearchResult {
   /** The matching Done rows, newest first, each in a band named by its month, such as `October 2026`. */
-  rows: DockRow[];
+  rows: ListRow[];
   /** Whether more rows matched than `SEARCH_LIMIT`. */
   more: boolean;
 }
@@ -63,7 +63,7 @@ export class DoneSearch {
     const items = matched.slice(0, SEARCH_LIMIT).flatMap((id) => store.work.workItem(id) ?? []);
 
     return {
-      rows: items.map((item: WorkItem) => dockRow(snapshot, view(item), 'done', inputs.now, windows, null, monthBand(item.doneAt ?? item.createdAt))),
+      rows: items.map((item: WorkItem) => listRow(snapshot, view(item), 'done', inputs.now, windows, null, monthBand(item.doneAt ?? item.createdAt))),
       more: matched.length > SEARCH_LIMIT,
     };
   }

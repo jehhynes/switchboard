@@ -347,7 +347,7 @@ export interface ConversationServiceDeps {
   /** Runs the page's Open in VS Code for a work item's row by its label, after checking its row offers it now: why not, or null. */
   rowCommand?(workItemId: number, label: string): Promise<string | null>;
   /**
-   * Opens a row's ticket URL or link in the default browser, the row named by its dock key (`item:<id>` or a pool ticket's `ticket:<id>`), after
+   * Opens a row's ticket URL or link in the default browser, the row named by its list key (`item:<id>` or a pool ticket's `ticket:<id>`), after
    * checking that it holds the URL now: why not, or null.
    */
   rowOpen?(rowKey: string, url: string): string | null;

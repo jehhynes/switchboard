@@ -12,7 +12,8 @@ import { Activity } from '../../activity.js';
 import type { ConversationServiceDeps } from '../conversation.js';
 import type { ConversationAdapter, ConversationChanged } from '../conversationAdapter.js';
 import type { InputOutcome } from '@switchboard/conversation';
-import { dockView, windowOf } from '../../read-model/dock.js';
+import { listView } from '../../read-model/listView.js';
+import { windowOf } from '../../access/workspaces.js';
 import { canonicalFolder } from '../../new-session/folders.js';
 import { PAGE_GONE, PageScopes } from '../../access/pageScopes.js';
 import type { PageScope } from '../../access/pageScopes.js';
@@ -314,7 +315,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       hooks: () => true,
       now: () => NOW,
       newId: () => String(++id),
-      pageList: () => pageList(dockView(view.view, NOW, WINDOWS), view.view),
+      pageList: () => pageList(listView(view.view, NOW, WINDOWS), view.view),
       pageFocused: (key, focused) => focus.push([key, focused]),
       pageHeader: () => header,
       rowAction: (workItemId, label, snooze) => {

@@ -11,7 +11,7 @@ process.env['TZ'] = 'America/New_York';
 
 const { PERMISSION_PROMPT, sessionViewOf, START_PROMPT, Store } = await import('@switchboard/core');
 const { sessionView, stateView } = await import('../../conversation/conversation.js');
-const { dockView, openOf } = await import('../dock.js');
+const { listView, openOf } = await import('../listView.js');
 const { historyView, sessionOpen } = await import('../history.js');
 const { controlsOf, limitTexts, mainControl, mainTitle, startPromptText, terminalCommand } = await import('../rows.js');
 const { BUILT_IN_PROVIDERS } = await import('../../runtime.js');
@@ -112,7 +112,7 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
   const held = [{ session: 's1', label: 'gh 7', workItemId: 1, key: 'gh 7', nativeSessionId: session.nativeSessionId, cwd: 'D:/git/app', state: session.state, idleSince: T0, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: false }];
   const snapshot = buildSnapshot(store, { ...inputs(), held }, BUILT_IN_PROVIDERS);
   const item = snapshot.workItems[0]!;
-  const dock = dockView(snapshot, T0, 'C:/w');
+  const list = listView(snapshot, T0, 'C:/w');
   const main = mainControl(item);
   const history = store.ticketHistory(1)!;
 
@@ -129,7 +129,7 @@ function views(patch: Partial<Session>, status: WorkItemStatus) {
       limit: limitTexts(item, T0),
     },
     // The windows' files are joined with the platform's separator; the recording keeps forward slashes so it reads the same on every platform.
-    dock: forwardSlashes({ rows: dock.groups.flatMap((group) => group.rows), held: dock.held ?? null, open: openOf(item, 'C:/w') }),
+    list: forwardSlashes({ rows: list.groups.flatMap((group) => group.rows), held: list.held ?? null, open: openOf(item, 'C:/w') }),
     console: shown.noConsole,
     conversation: { hooks: sessionView(session, shown, true, true), withoutHooks: sessionView(session, shown, true, false), state: stateView(state, session, shown) },
     history: {
@@ -157,8 +157,8 @@ describe('session views', () => {
 
       expect(shown.rows.terminal).toBeNull();
       expect(shown.rows.controls.map((control) => control.label)).not.toContain('Open in terminal');
-      expect(shown.dock.open).toBeNull();
-      expect(shown.dock.held).toEqual([expect.objectContaining({ terminal: null })]);
+      expect(shown.list.open).toBeNull();
+      expect(shown.list.held).toEqual([expect.objectContaining({ terminal: null })]);
       expect(shown.history.open).toBeNull();
       expect(shown.history.entries.flatMap((entry) => entry.links)).toEqual([]);
       expect(shown.console).toBe('Switchboard has no provider acme, so this session has no console here.');

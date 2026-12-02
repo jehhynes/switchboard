@@ -172,7 +172,7 @@ export interface ArtifactView {
   file?: string;
 }
 
-/** A row of the page's list: the hub's dock row's three lines, mark and stripe (`PageRow` in the hub's `page.ts`). */
+/** A row of the page's list: the hub's list row's three lines, mark and stripe (`PageRow` in the hub's `page.ts`). */
 export interface PageRow {
   /** The work item's ID, or null on a pool ticket's row, which has no conversation and carries its ticket's ID instead. */
   workItemId: number | null;
@@ -289,7 +289,7 @@ export interface HistoryView {
   sections: HistorySection[];
 }
 
-/** One header icon: the configured sources of one kind (`DockSourceGroup` in the hub's `dock.ts`). */
+/** One header icon: the configured sources of one kind (`SourceGroup` in the hub's `listView.ts`). */
 export interface SourceGroup {
   kind: string;
   label?: string;

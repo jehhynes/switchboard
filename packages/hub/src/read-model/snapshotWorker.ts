@@ -2,7 +2,7 @@ import { parentPort, workerData } from 'node:worker_threads';
 import type { MessagePort } from 'node:worker_threads';
 import { Store } from '@switchboard/core';
 import type { ProviderDeclarations } from '@switchboard/core';
-import { dockView } from './dock.js';
+import { listView } from './listView.js';
 import { buildSnapshot } from './snapshot.js';
 import type { SnapshotInputs } from './snapshot.js';
 
@@ -20,8 +20,8 @@ export interface SnapshotRequest {
   inputs: SnapshotInputs;
 }
 
-/** The snapshot and the list view (`dockView`) as JSON, which the main thread parses once, or why the build failed. */
-export type SnapshotReply = { id: number; snapshot: string; dock: string } | { id: number; error: string };
+/** The snapshot and the list view (`listView`) as JSON, which the main thread parses once, or why the build failed. */
+export type SnapshotReply = { id: number; snapshot: string; list: string } | { id: number; error: string };
 
 /** Answers each request on the port with a snapshot built from a read-only store and the inputs it carries, its sessions shown by `providers`. */
 export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, data: SnapshotWorkerData, providers: ProviderDeclarations): void {
@@ -35,7 +35,7 @@ export function serveSnapshots(port: Pick<MessagePort, 'on' | 'postMessage'>, da
       // One read transaction, so a commit on the main thread between two queries cannot mix two states.
       const snapshot = reader.readTransaction(() => buildSnapshot(reader, request.inputs, providers));
 
-      port.postMessage({ id: request.id, snapshot: JSON.stringify(snapshot), dock: JSON.stringify(dockView(snapshot, request.inputs.now, data.windows)) } satisfies SnapshotReply);
+      port.postMessage({ id: request.id, snapshot: JSON.stringify(snapshot), list: JSON.stringify(listView(snapshot, request.inputs.now, data.windows)) } satisfies SnapshotReply);
     } catch (error) {
       port.postMessage({ id: request.id, error: error instanceof Error ? error.message : String(error) } satisfies SnapshotReply);
     }

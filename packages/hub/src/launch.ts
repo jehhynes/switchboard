@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { posix, win32 } from 'node:path';
-import type { DockTerminal } from './read-model/dock.js';
+import type { SessionTerminal } from './read-model/listView.js';
 
 /** What the hub starts on this computer for the web page (architecture.md § Web page); each throws when it cannot start. */
 export interface Launcher {
@@ -10,7 +10,7 @@ export interface Launcher {
   /** Opens a workspace file or a folder in VS Code, which brings forward the window already on it; rejects when VS Code does not start. */
   openCode(target: string): void | Promise<void>;
   /** Opens the held session's attach client in the terminal app. */
-  openTerminal?(terminal: DockTerminal): void | Promise<void>;
+  openTerminal?(terminal: SessionTerminal): void | Promise<void>;
 }
 
 /** How a launcher starts a program: detached, with no shell, so no argument is read by one. */

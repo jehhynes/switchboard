@@ -1,7 +1,7 @@
 import type { LimitReading, Session, SessionLimit } from '../model.js';
 import type { Provider } from '../settings/settings.js';
 
-// Imports only types, so the dock view and the browser can bundle it.
+// Imports only types, so the list view and the browser can bundle it.
 
 /** After a reset Claude Code continues by itself 47 to 93 s later (mechanics M100); the hub continues only a session that has not by then. */
 export const CLI_MARGIN_MS = 180_000;

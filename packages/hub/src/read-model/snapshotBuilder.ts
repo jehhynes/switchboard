@@ -1,13 +1,13 @@
 import type { LogLevel } from '@switchboard/core';
 import { Worker } from 'node:worker_threads';
-import type { DockView } from './dock.js';
+import type { ListView } from './listView.js';
 import type { Snapshot, SnapshotInputs } from './snapshot.js';
 import type { SnapshotReply, SnapshotRequest, SnapshotWorkerData } from './snapshotWorker.js';
 
 /** A build: the snapshot, the list view built from it, and how long the main thread waited for it. */
 export interface Built {
   snapshot: Snapshot;
-  dock: DockView;
+  list: ListView;
   ms: number;
 }
 
@@ -15,7 +15,7 @@ export interface SnapshotBuilderOptions {
   /** The runtime's inputs, read when each build starts, so a build reflects every change before it. */
   inputs(): SnapshotInputs;
   /** Builds on the main thread, when there is no worker script or the worker failed. */
-  inThread(inputs: SnapshotInputs): { snapshot: Snapshot; dock: DockView };
+  inThread(inputs: SnapshotInputs): { snapshot: Snapshot; list: ListView };
   /** Called with each finished build, which a window then gets whole. */
   onBuilt(built: Built): void;
   /** The worker's script and data; null builds on the main thread. */
@@ -173,7 +173,7 @@ export class SnapshotBuilder {
     if ('error' in reply) {
       pending.reject(new Error(reply.error));
     } else {
-      pending.resolve({ snapshot: JSON.parse(reply.snapshot) as Snapshot, dock: JSON.parse(reply.dock) as DockView });
+      pending.resolve({ snapshot: JSON.parse(reply.snapshot) as Snapshot, list: JSON.parse(reply.list) as ListView });
     }
   }
 

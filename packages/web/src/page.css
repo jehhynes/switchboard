@@ -12,7 +12,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: non
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { touch-action: pinch-zoom; }
 textarea { overscroll-behavior: none; }
-/* The page's own colours, which VS Code's theme has no variable for, carried over from the retired dock, in dark and, with the operating
+/* The page's own colours, which VS Code's theme has no variable for, in dark and, with the operating
    system's light setting, in light (theme.css). The composer's fill in light is the input's, white on the conversation's grey, as 2026 Light's chat input is.
    Surfaces (operator decision 2026-11-25): content, the right column's views, the work item list and the Changes tree, takes the editor's
    colour, the deepest of the scheme as in VS Code's 2026 themes; the conversation and the bars take the side bar's, a step more moderate.

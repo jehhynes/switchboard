@@ -136,7 +136,7 @@ const OLD_VIEW_KEYS = ['switchboard.messageDetails', 'switchboard.briefReplies',
 const OLD_TEXT_SCALE = 'switchboard.textScale';
 const CHAT_WIDTH = 'switchboard.chatWidth';
 /**
- * The drawer's timing, carried over from the retired dock's auto-hide: a pointer resting on the sliver this long shows it, and a drawer shown that way hides once
+ * The drawer's timing's auto-hide: a pointer resting on the sliver this long shows it, and a drawer shown that way hides once
  * nothing has kept it open for `DRAWER_HIDE_MS`, checked every `DRAWER_TICK_MS`.
  */
 export const DRAWER_REVEAL_MS = 500;

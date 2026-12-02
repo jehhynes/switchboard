@@ -20,7 +20,7 @@ import { PageScopes } from '../access/pageScopes.js';
 import { ATTACH_RESERVATION_MS, INPUT_SETTLE_MS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, repoKeysOf, Runtime, SESSION_ENDED, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
-import { dockView } from '../read-model/dock.js';
+import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { T0, home, playbook, PLAYBOOKS, config, ok, fail, issue, deferred, setup, fakeRunner, FakeCodex, writeMarker } from './runtimeFixtures.js';
 import { appServerRunner, busyWith, until } from './helpers.js';
@@ -218,7 +218,7 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await activity.settled();
     expect(asked).toEqual([['https://github.com/acme/widgets/pull/12']]);
-    expect(dockView(runtime.snapshot(), now, 'W').groups.flatMap((group) => group.rows).find((row) => row.key === 'item:1')?.links.find((link) => link.kind === 'pr')?.pr).toEqual({ state: 'open', review: 'changes-requested', checks: 'failing' });
+    expect(listView(runtime.snapshot(), now, 'W').groups.flatMap((group) => group.rows).find((row) => row.key === 'item:1')?.links.find((link) => link.kind === 'pr')?.pr).toEqual({ state: 'open', review: 'changes-requested', checks: 'failing' });
 
     // A window in front reads them again, at most every 30 seconds.
     statuses['https://github.com/acme/widgets/pull/12'] = { state: 'merged', review: 'approved', checks: 'passing' };

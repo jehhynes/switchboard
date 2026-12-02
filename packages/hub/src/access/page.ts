@@ -6,8 +6,8 @@ import type { AccessQueries, PageDevice, ProviderDescriptor } from '@switchboard
 import type { IncomingHttpHeaders } from 'node:http';
 import { ARTIFACT_SEGMENT, artifactType } from '@switchboard/conversation';
 import { PAGE_SCRIPT_HASHES } from '@switchboard/web';
-import { windowOf } from '../read-model/dock.js';
-import type { DockRow, DockSourceGroup, DockView } from '../read-model/dock.js';
+import { windowOf } from './workspaces.js';
+import type { ListRow, SourceGroup, ListView } from '../read-model/listView.js';
 import { realInsideSync } from '../files/realPath.js';
 import type { PageNotice } from '../read-model/notices.js';
 import { CONTROL_GLYPHS } from '../read-model/rows.js';
@@ -399,23 +399,23 @@ export interface PageRow {
   ticketId: number | null;
   title: string;
   /** Line 1: the priority dot's tooltip, or null, and the time at its end. */
-  priority: DockRow['priority'];
-  time: DockRow['time'];
+  priority: ListRow['priority'];
+  time: ListRow['time'];
   /** The ticket's key, such as `gh 18941`, and its source's plugin, which colours its pill; `url` is the ticket's, empty for an ad-hoc one. */
   ticket: string;
-  /** The key without its source's label, shown after the source's logo; left out where the key starts otherwise (`DockRow.ticketNumber`). */
+  /** The key without its source's label, shown after the source's logo; left out where the key starts otherwise (`ListRow.ticketNumber`). */
   ticketNumber?: string;
   sourceKind: string;
   url: string;
   playbook: string;
   /** Line 2 after the ticket's key: its link pills, the Returned count, and the comment icon before the playbook. */
-  links: Omit<DockRow['links'][number], 'pr'>[];
+  links: Omit<ListRow['links'][number], 'pr'>[];
   returned: number;
-  comment: DockRow['comment'];
+  comment: ListRow['comment'];
   /** Line 3: the mark, then the details. */
-  mark: DockRow['mark'];
-  details: DockRow['details'];
-  stripe: DockRow['stripe'];
+  mark: ListRow['mark'];
+  details: ListRow['details'];
+  stripe: ListRow['stripe'];
   /** A Ready for review row on the agent's turn, which the list dims. */
   dim: boolean;
   /** Always null; retained for pages opened before R102 was withdrawn. */
@@ -482,10 +482,10 @@ const CONTROL_ICONS = new Map<string, string>(Object.entries(CONTROL_GLYPHS).map
  * main control, its work, its state, its notes (Add comment…), its order in Ready for review, then the controls that ask first. Stop session asks first on
  * the page, as Delete does.
  */
-export function pageActions(row: Pick<DockRow, 'controls' | 'main' | 'ticket'>): PageAction[] {
+export function pageActions(row: Pick<ListRow, 'controls' | 'main' | 'ticket'>): PageAction[] {
   const offered = row.controls.filter((control) => (PAGE_ACTIONS as readonly string[]).includes(String(control.action['type'])));
   const main = offered.find((control) => control.label === row.main && control.confirm === undefined);
-  const groupOf = (control: DockRow['controls'][number]): PageActionGroup => {
+  const groupOf = (control: ListRow['controls'][number]): PageActionGroup => {
     const type = String(control.action['type']);
 
     return control === main ? 'main' : control.confirm !== undefined ? 'asking' : STATE_ACTIONS.has(type) ? 'state' : ORDER_ACTIONS.has(type) ? 'order' : type === 'comment' ? 'notes' : 'work';
@@ -516,7 +516,7 @@ export interface PageActionExtra {
  * Snooze's `until` and `comment`, and an input's text and changed choice set as the fields the hub's control names; why not when the row no longer offers it or the answer does not do (a text or a changed choice is needed, and a choice must be one
  * offered).
  */
-export function pageActionEvent(row: Pick<DockRow, 'controls' | 'main' | 'ticket'>, label: string, extra: PageActionExtra): { event: Record<string, unknown> } | { refused: string } {
+export function pageActionEvent(row: Pick<ListRow, 'controls' | 'main' | 'ticket'>, label: string, extra: PageActionExtra): { event: Record<string, unknown> } | { refused: string } {
   const offered = pageActions(row).find((one) => one.label === label);
 
   if (offered === undefined) {
@@ -567,19 +567,19 @@ export const OPEN_REPORT = 'Open report';
  * The draft the list row's Open report names, which the page opens in a file tab and `local-file` reads for the page's selected work item; null
  * without one. The page shows History itself, and leaves out Open changes and Open in terminal, which its Changes and Console tabs replace.
  */
-export function pageReportOf(row: Pick<DockRow, 'commands'>): string | null {
+export function pageReportOf(row: Pick<ListRow, 'commands'>): string | null {
   const url = row.commands.find((command) => command.command['type'] === 'openUrl' && command.label === OPEN_REPORT)?.command['url'];
 
   return typeof url === 'string' && url !== '' ? url : null;
 }
 
 /** The window the page's VS Code controls open: the work item's workspace file; null for none. */
-function destinationOf(row: Pick<DockRow, 'window'>): string | null {
+function destinationOf(row: Pick<ListRow, 'window'>): string | null {
   return row.window?.file ?? null;
 }
 
 /** What the row opens from the page: Open in VS Code when it has a window, then Open report when the row lists a draft, with or without a window. */
-export function pageOpens(row: Pick<DockRow, 'window' | 'commands'>): PageOpen[] {
+export function pageOpens(row: Pick<ListRow, 'window' | 'commands'>): PageOpen[] {
   const report = pageReportOf(row);
 
   return [...(destinationOf(row) === null ? [] : [{ label: OPEN_IN_VSCODE, icon: 'vscode' }]), ...(report === null ? [] : [{ label: OPEN_REPORT, icon: 'symbol-file', file: report }])];
@@ -589,7 +589,7 @@ export function pageOpens(row: Pick<DockRow, 'window' | 'commands'>): PageOpen[]
  * What `row-command` runs, by its label: Open in VS Code's workspace file or folder, which VS Code opens without the Switchboard extension; why
  * not when the row no longer offers it. Open report opens on the page, not through this.
  */
-export function pageCommandOf(row: Pick<DockRow, 'window' | 'commands'>, label: string): { destination: string } | { refused: string } {
+export function pageCommandOf(row: Pick<ListRow, 'window' | 'commands'>, label: string): { destination: string } | { refused: string } {
   const destination = destinationOf(row);
 
   if (destination === null || label !== OPEN_IN_VSCODE) {
@@ -636,11 +636,11 @@ export interface PageListGroup {
  * list view's rows where it puts them: the work items' and the pool
  * tickets' in Unstarted and Snoozed; `questions` counts a work item's waiting questions (`ConversationService.waitingQuestions`).
  */
-export function pageList(dock: Pick<DockView, 'groups'>, snapshot: Pick<Snapshot, 'workItems' | 'pool'>, questions: (item: Snapshot['workItems'][number]) => number = () => 0): PageListGroup[] {
+export function pageList(list: Pick<ListView, 'groups'>, snapshot: Pick<Snapshot, 'workItems' | 'pool'>, questions: (item: Snapshot['workItems'][number]) => number = () => 0): PageListGroup[] {
   const items = new Map(snapshot.workItems.map((item) => [item.id, item]));
   const pool = new Set(snapshot.pool.map((entry) => entry.ticket.id));
 
-  return dock.groups.map((group) => {
+  return list.groups.map((group) => {
     const rows: PageRow[] = [];
 
     for (const row of group.rows) {
@@ -660,7 +660,7 @@ export function pageList(dock: Pick<DockView, 'groups'>, snapshot: Pick<Snapshot
 }
 
 /** A work item's list view row as the page's list shows it; a pool ticket's with no work item and its `ticketId`. */
-export function pageRow(row: DockRow, workItemId: number | null, ticketId: number | null = null): PageRow {
+export function pageRow(row: ListRow, workItemId: number | null, ticketId: number | null = null): PageRow {
   const actions = pageActions(row);
 
   return {
@@ -694,7 +694,7 @@ export function pageRow(row: DockRow, workItemId: number | null, ticketId: numbe
 }
 
 /** The ticket the row's History command opens, or null without one. */
-function historyOf(row: Pick<DockRow, 'commands'>): PageRow['history'] {
+function historyOf(row: Pick<ListRow, 'commands'>): PageRow['history'] {
   const command = row.commands.find((one) => one.command['type'] === 'history')?.command;
 
   return command === undefined || typeof command['ticketId'] !== 'number' ? null : { ticketId: command['ticketId'], key: String(command['key'] ?? '') };
@@ -705,7 +705,7 @@ export interface PageHeader {
   /** The bell's notices not dismissed, oldest first (PRD R42, R94; `Notices` in `notices.ts`). */
   notices: PageNotice[];
   /** The configured sources but ad-hoc, by kind, as the header's icons show them. */
-  sources: DockSourceGroup[];
+  sources: SourceGroup[];
   /** The repos an ad-hoc prompt can run in, the first being the default (PRD R6). */
   repoRoots: string[];
   /** The schedules the New session form can run now (PRD R82). */
@@ -715,18 +715,18 @@ export interface PageHeader {
 }
 
 /** The page's list header, from the built list view, so the header and the list agree; the New session form asks `page-folders` for its folders. */
-export function pageHeader(dock: Pick<DockView, 'sources' | 'repoRoots' | 'schedules' | 'providers'>, notices: PageNotice[]): PageHeader {
-  return { notices, sources: dock.sources, repoRoots: dock.repoRoots, schedules: dock.schedules, providers: dock.providers };
+export function pageHeader(list: Pick<ListView, 'sources' | 'repoRoots' | 'schedules' | 'providers'>, notices: PageNotice[]): PageHeader {
+  return { notices, sources: list.sources, repoRoots: list.repoRoots, schedules: list.schedules, providers: list.providers };
 }
 
 /** A pool ticket's row in the list view, or null when no group lists it. */
-export function poolRowOf(dock: Pick<DockView, 'groups'>, ticketId: number): DockRow | null {
-  return dock.groups.flatMap((group) => group.rows).find((row) => row.key === `ticket:${ticketId}`) ?? null;
+export function poolRowOf(list: Pick<ListView, 'groups'>, ticketId: number): ListRow | null {
+  return list.groups.flatMap((group) => group.rows).find((row) => row.key === `ticket:${ticketId}`) ?? null;
 }
 
 /** A work item's row in the list view, or null when no group lists it. */
-export function dockRowOf(dock: Pick<DockView, 'groups'>, workItemId: number): DockRow | null {
-  return dock.groups.flatMap((group) => group.rows).find((row) => row.key === `item:${workItemId}`) ?? null;
+export function listRowOf(list: Pick<ListView, 'groups'>, workItemId: number): ListRow | null {
+  return list.groups.flatMap((group) => group.rows).find((row) => row.key === `item:${workItemId}`) ?? null;
 }
 
 /** An artifact's file, or a file an artifact uses: `<owner>/<file>` or deeper, each segment an `ARTIFACT_SEGMENT`. */

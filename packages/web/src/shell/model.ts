@@ -10,7 +10,7 @@ export interface PageState {
   key: string | null;
   connected: boolean;
   groups: PageGroup[];
-  /** What the list's header shows: the sources of the hub's dock header; null before the hub sent it. */
+  /** What the list's header shows: the sources of the hub's list header; null before the hub sent it. */
   header: PageHeader | null;
   /** The selected work item's group, its current session and what it shows; null before the page selected one. */
   scope: ScopeView | null;

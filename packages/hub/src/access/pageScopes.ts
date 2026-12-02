@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Session, WorkItem } from '@switchboard/core';
 import { REFUSAL } from '@switchboard/core/route';
 import type { RefusalCode } from '@switchboard/core/route';
-import { windowOf } from '../read-model/dock.js';
+import { windowOf } from './workspaces.js';
 import { pageGroups } from './page.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 

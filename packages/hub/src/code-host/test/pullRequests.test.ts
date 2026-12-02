@@ -5,7 +5,7 @@ import { githubGhPath, GithubCodeHost } from '@switchboard/github';
 import type { Gh } from '@switchboard/github';
 import { describe, expect, it, vi } from 'vitest';
 import { Activity } from '../../activity.js';
-import { dockView } from '../../read-model/dock.js';
+import { listView } from '../../read-model/listView.js';
 import { STATUS_WORDS } from '../../read-model/history.js';
 import { PULL_REQUESTS_FOCUS_MS, PullRequestStatuses } from '../pullRequests.js';
 import { busyWith } from '../../test/helpers.js';
@@ -232,7 +232,7 @@ describe('pull request status for any source', () => {
     expect(store.ticket(1)?.source).toBe('desk');
     expect(paths).toEqual(['/opt/gh']);
     expect(gh.mock.calls[0]![0]).toContain('repository(owner: "acme", name: "app") { pullRequest(number: 12)');
-    const row = dockView(runtime.snapshot(), T0, 'W').groups.flatMap((group) => group.rows).find((one) => one.key === 'item:1');
+    const row = listView(runtime.snapshot(), T0, 'W').groups.flatMap((group) => group.rows).find((one) => one.key === 'item:1');
     expect(row?.links.filter((link) => link.kind === 'pr')).toEqual([expect.objectContaining({ url: 'https://github.com/Acme/App/pull/12/files', mentioned: false, pr: { state: 'open', review: 'approved', checks: 'passing' } })]);
   });
 });

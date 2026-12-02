@@ -26,7 +26,7 @@ export interface SettingsDeps {
 }
 
 
-/** The draft is checked this long after the last edit, carried over from the retired dock. */
+/** The draft is checked this long after the last edit. */
 export const CHECK_DELAY_MS = 250;
 
 /** The question Settings asks: before closing over unsaved changes, or before deleting a playbook. */

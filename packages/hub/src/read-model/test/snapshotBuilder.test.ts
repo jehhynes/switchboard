@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { dockView } from '../dock.js';
+import { listView } from '../listView.js';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { buildSnapshot } from '../snapshot.js';
 import { SnapshotBuilder } from '../snapshotBuilder.js';
@@ -46,7 +46,7 @@ describe('SnapshotBuilder', () => {
     let reads = 0;
     const builder = new SnapshotBuilder({
       inputs: () => (reads++, inputs()),
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), dock: dockView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
       onBuilt: (one) => {
         built.push(one);
 
@@ -78,7 +78,7 @@ describe('SnapshotBuilder', () => {
     const logs: string[] = [];
     const builder = new SnapshotBuilder({
       inputs,
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), dock: dockView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
       onBuilt: (one) => built.push(one),
       worker: { script: join(dir, 'missing.js'), data: { kind: 'snapshot', db: join(dir, 'missing.db'), windows: 'C:/w' } },
       now: Date.now,
@@ -104,7 +104,7 @@ describe('SnapshotBuilder', () => {
 
     const builder = new SnapshotBuilder({
       inputs,
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), dock: dockView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
       onBuilt: (one) => built.push(one),
       worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
       now: Date.now,
@@ -131,12 +131,12 @@ describe('SnapshotBuilder', () => {
     writeFileSync(
       script,
       "const { existsSync } = require('node:fs');\nconst { parentPort } = require('node:worker_threads');\n" +
-        `parentPort.on('message', ({ id }) => { const answer = () => existsSync(${JSON.stringify(go)}) ? parentPort.postMessage({ id, snapshot: JSON.stringify({ from: 'worker' }), dock: '{}' }) : setTimeout(answer, 10); answer(); });`,
+        `parentPort.on('message', ({ id }) => { const answer = () => existsSync(${JSON.stringify(go)}) ? parentPort.postMessage({ id, snapshot: JSON.stringify({ from: 'worker' }), list: '{}' }) : setTimeout(answer, 10); answer(); });`,
     );
 
     const builder = new SnapshotBuilder({
       inputs: () => (reads++, inputs()),
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), dock: dockView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
       onBuilt: (one) => built.push(one),
       worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
       now: Date.now,
@@ -177,12 +177,12 @@ describe('SnapshotBuilder', () => {
     writeFileSync(
       script,
       "const { existsSync } = require('node:fs');\nconst { parentPort } = require('node:worker_threads');\n" +
-        `parentPort.on('message', ({ id, inputs }) => { const answer = () => existsSync(${JSON.stringify(go)}) ? parentPort.postMessage(inputs.fail ? { id, error: 'unreadable' } : { id, snapshot: JSON.stringify({ from: 'worker' }), dock: '{}' }) : setTimeout(answer, 10); answer(); });`,
+        `parentPort.on('message', ({ id, inputs }) => { const answer = () => existsSync(${JSON.stringify(go)}) ? parentPort.postMessage(inputs.fail ? { id, error: 'unreadable' } : { id, snapshot: JSON.stringify({ from: 'worker' }), list: '{}' }) : setTimeout(answer, 10); answer(); });`,
     );
 
     const builder = new SnapshotBuilder({
       inputs: () => (reads++, { ...inputs(), fail } as ReturnType<typeof inputs>),
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), dock: dockView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
       onBuilt: (one) => built.push(one),
       worker: { script, data: { kind: 'snapshot', db: join(dir, 'x.db'), windows: 'C:/w' } },
       now: Date.now,

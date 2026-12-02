@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { dockView } from '../dock.js';
+import { listView } from '../listView.js';
 import { BUILT_IN_PROVIDERS } from '../../runtime.js';
 import { buildSnapshot } from '../snapshot.js';
 import { SnapshotBuilder } from '../snapshotBuilder.js';
@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 describe('SnapshotBuilder', () => {
-  it('builds in a worker thread from a read-only store the same snapshot and dock view the main thread would', async () => {
+  it('builds in a worker thread from a read-only store the same snapshot and list view the main thread would', async () => {
     const path = join(dir, 'switchboard.db');
     const store = storeWithItem(path);
     const built: Built[] = [];
@@ -46,12 +46,12 @@ describe('SnapshotBuilder', () => {
     builder.schedule();
     await until(() => built.length === 1);
     expect(built[0]!.snapshot).toEqual(JSON.parse(JSON.stringify(buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS))));
-    expect(built[0]!.dock).toEqual(JSON.parse(JSON.stringify(dockView(buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS), T0, 'C:/w'))));
+    expect(built[0]!.list).toEqual(JSON.parse(JSON.stringify(listView(buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS), T0, 'C:/w'))));
     // What the worker read, as the store holds it.
     expect(built[0]!.snapshot.workItems.map((item) => [item.id, item.ticket.title, item.status])).toEqual([[1, 'Built in a worker', 'running']]);
-    expect(built[0]!.dock.groups.flatMap((group) => group.rows).map((row) => [row.key, row.title])).toEqual([['item:1', 'Built in a worker']]);
+    expect(built[0]!.list.groups.flatMap((group) => group.rows).map((row) => [row.key, row.title])).toEqual([['item:1', 'Built in a worker']]);
     // The worker knows GitHub's link kinds, as the main thread does.
-    expect(built[0]!.dock.groups.flatMap((group) => group.rows).flatMap((row) => row.links.map((link) => [link.kind, link.badge]))).toEqual([['pr', '12']]);
+    expect(built[0]!.list.groups.flatMap((group) => group.rows).flatMap((row) => row.links.map((link) => [link.kind, link.badge]))).toEqual([['pr', '12']]);
     expect(logs).toEqual([]);
     await builder.close();
     store.close();
@@ -62,7 +62,7 @@ describe('SnapshotBuilder', () => {
     const logs: string[] = [];
     const builder = new SnapshotBuilder({
       inputs,
-      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), dock: dockView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
+      inThread: (given) => ({ snapshot: buildSnapshot(store, given, BUILT_IN_PROVIDERS), list: listView(buildSnapshot(store, given, BUILT_IN_PROVIDERS), given.now, 'C:/w') }),
       onBuilt: () => undefined,
       worker: { script: WORKER, data: { kind: 'snapshot', db: join(dir, 'absent', 'x.db'), windows: 'C:/w' } },
       now: Date.now,

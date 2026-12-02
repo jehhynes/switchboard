@@ -1,8 +1,5 @@
 import type { ProviderDescriptor, SourceIcon } from '@switchboard/core';
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { stateStale, switchboardHome } from '@switchboard/core';
+import { stateStale } from '@switchboard/core';
 import type { Provider, PullRequestStatus } from '@switchboard/core';
 import { activeSession, MARK_GLYPHS, MARK_TITLES, markOf, turnOf } from '@switchboard/core/group';
 import type { Mark } from '@switchboard/core/group';
@@ -11,7 +8,9 @@ import type { SnoozeChoice } from '@switchboard/core/snooze';
 import { linkKey, linkView, type LinkView } from '@switchboard/core/linkKinds';
 import { heldTexts } from '../sessions/held.js';
 import type { HeldSession } from '../sessions/held.js';
-import { noticeHash } from './notices.js';
+import { noticesOf } from './notices.js';
+import { windowOf } from '../access/workspaces.js';
+import type { CodeWindow } from '../access/workspaces.js';
 import type { InfoNotice, Notice } from './notices.js';
 import {
   age,
@@ -35,8 +34,6 @@ import {
   rowKeyOf,
   rowTime,
   searchDescription,
-  errorNotices,
-  setupNotices,
   staleSince,
   startPromptText,
   stripeOf,
@@ -52,7 +49,7 @@ import type { Control, RepoKeys, RowGroup } from './rows.js';
 import type { PoolView, Snapshot, WorkItemView } from '../runtime.js';
 
 /** A piece of a row's third line: its text, its tooltip, and `warning` or `error` to colour it. */
-export interface DockText {
+export interface RowText {
   text: string;
   title: string | null;
   /** `dim`: a state whose turn or session has ended (architecture.md § States). */
@@ -60,69 +57,11 @@ export interface DockText {
 }
 
 /**
- * A work item's VS Code window (PRD R71). `name` names the workspace file and ends the window title, as `sb:<name>`, which tells the
- * window apart; `title` is the ticket title, which starts it. The first folder never changes for a name.
- */
-export interface DockWindow {
-  name: string;
-  title: string;
-  folders: string[];
-  /** The window's `.code-workspace` file, `<Switchboard home>/windows/<name>.code-workspace`; null for a folder window, which has none. */
-  file: string | null;
-}
-
-/** Where the item windows' workspace files are, `<Switchboard home>/windows`. */
-export function windowsDir(home: string): string {
-  return join(switchboardHome(home), 'windows');
-}
-
-/**
- * The workspace file's text: the folders, a `window.title` of the ticket title, the active editor and `sb:<name>`, and
- * `extensions.ignoreRecommendations`, because VS Code keeps a dismissed recommendation prompt per workspace, so each new item window would
- * ask again (M50). VS Code reads every `$` in a title as the start of a variable and drops the text up to a later `}`, so the ticket title's
- * `$` becomes a fullwidth `＄`.
- */
-export function workspaceText(window: DockWindow): string {
-  const title = `${window.title.replaceAll('$', '＄')}\${separator}\${activeEditorShort}\${separator}sb:${window.name}`;
-
-  return `${JSON.stringify({ folders: window.folders.map((path) => ({ path })), settings: { 'window.title': title, 'window.titleSeparator': ' · ', 'extensions.ignoreRecommendations': true } }, null, 2)}\n`;
-}
-
-/** Writes a window's workspace file when its text differs, because VS Code applies any change to an open window; `written` caches what each file holds. */
-export function writeWorkspaceFile(window: DockWindow, written: Map<string, string> = new Map()): void {
-  const text = workspaceText(window);
-  const file = window.file;
-
-  // A folder window has no workspace file to write.
-  if (file === null || written.get(file) === text) {
-    return;
-  }
-
-  let current: string | null = null;
-
-  try {
-    current = readFileSync(file, 'utf8');
-  } catch {
-    // A missing file is written.
-  }
-
-  if (current !== text) {
-    const temporary = `${file}.${process.pid}.tmp`;
-
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(temporary, text);
-    renameSync(temporary, file);
-  }
-
-  written.set(file, text);
-}
-
-/**
  * A session's terminal window (PRD R28, R71): `args` for the agent's CLI, which the hub names in `executable` when it sends the view; `name` is
  * the window's `sb:` name, one per session; `handoff` is the Open in Codex stop that runs first (PRD R70); `active` marks a session resumed
  * elsewhere, whose terminal is only brought forward, else its item window opens it.
  */
-export interface DockTerminal {
+export interface SessionTerminal {
   provider: Provider;
   sessionId: string;
   cwd: string;
@@ -141,7 +80,7 @@ export interface DockTerminal {
  * A row of the held sessions window (PRD R94): the work item's key or `No work item`, the session IDs, folder, state, idle time, memory and
  * attached terminals; `terminal` opens its attach terminal in the terminal app, null for an orphan, which no session of the store names.
  */
-export interface DockHeld {
+export interface HeldRow {
   session: string;
   item: string;
   nativeSessionId: string;
@@ -153,19 +92,19 @@ export interface DockHeld {
   orphan: boolean;
   /** The process has exited, whatever state the store still holds; Stop is then refused. */
   exited: boolean;
-  terminal: DockTerminal | null;
+  terminal: SessionTerminal | null;
 }
 
 /**
  * What a click does besides the switch: Open in Claude or Codex first, a session to open in the window's view of its provider, or the ticket in
  * the browser for a row with no window.
  */
-export type DockOpen =
+export type RowOpen =
   | { type: 'question'; workItemId: number; sessionId: string; cwd: string; provider: Provider }
   | { type: 'session'; sessionId: string; cwd: string; provider: Provider }
   | { type: 'url'; url: string };
 
-export interface DockRow {
+export interface ListRow {
   /** `item:<work item ID>` or `ticket:<pool ticket ID>`. */
   key: string;
   title: string;
@@ -188,7 +127,7 @@ export interface DockRow {
   /** The mark, its codicon glyph and its meaning in words. */
   mark: { kind: Mark; glyph: string; title: string } | null;
   /** Line 3 after the mark: waits, wake time, warning and error, the parent, and the stage or approval summary. */
-  details: DockText[];
+  details: RowText[];
   /** The left stripe's colour (PRD R27): failed, blocked or asking, the operator's turn, or none on the agent's turn. */
   stripe: 'error' | 'warning' | 'turn' | null;
   /** Whose turn it is on an unsnoozed active row; null outside active groups. F8 visits `operator` rows (PRD R73). */
@@ -197,10 +136,10 @@ export interface DockRow {
   dim: boolean;
   /** Ready for review rows can be dragged to a new place (PRD R73). */
   movable: boolean;
-  window: DockWindow | null;
-  open: DockOpen | null;
+  window: CodeWindow | null;
+  open: RowOpen | null;
   /** The terminal app window Open in terminal opens (PRD R28); null when the row offers none. */
-  terminal: DockTerminal | null;
+  terminal: SessionTerminal | null;
   /**
    * The hub controls in the right-click menu, each with its codicon glyph and the action it runs; Snooze carries no wake time.
    * A control with `confirm` posts only after the operator confirms, such as Delete (PRD R120); one with `input` posts the text the operator
@@ -242,18 +181,18 @@ export interface DockRow {
   band: string | null;
 }
 
-export interface DockGroup {
+export interface ListGroup {
   key: RowGroup;
   title: string;
   /** The group's codicon glyph. */
   glyph: string;
   /** What the group says when it has no rows, or null. */
   empty: string | null;
-  rows: DockRow[];
+  rows: ListRow[];
 }
 
 /** Everything the list view holds, built whole on each change (PRD R71). */
-export interface DockView {
+export interface ListView {
   /**
    * The bell's notices (architecture.md § Web page, List header): settings, playbook, hook and source
    * errors, what an unconfigured home lacks, background sessions without a work item, and the terminal holder's.
@@ -261,11 +200,11 @@ export interface DockView {
   notices: Notice[];
   /** One-time notices, which go to the pages as a toast: a holder restart that went well. */
   info: InfoNotice[];
-  groups: DockGroup[];
+  groups: ListGroup[];
   /** Snooze's choices with their wake times, (PRD R49); the chosen one's `until` goes with the action. */
   snooze: SnoozeChoice[];
   /** The configured sources but ad-hoc, by kind in order of first appearance, for the header's icons (PRD R3, R71). */
-  sources: DockSourceGroup[];
+  sources: SourceGroup[];
   /** The repos an ad-hoc prompt can run in, the first being the default (PRD R6). */
   repoRoots: string[];
   /** The schedules the New session form can run now (PRD R82). */
@@ -273,11 +212,11 @@ export interface DockView {
   /** The registered providers, in display order (PRD R22). */
   providers: ProviderDescriptor[];
   /** The snapshot's held sessions, orphans first (PRD R94); absent when the holder holds none. */
-  held?: DockHeld[];
+  held?: HeldRow[];
 }
 
 /** The rows by group and in list order, as texts the list draws without rules of its own (PRD R27, R71). */
-export function dockView(snapshot: Snapshot, now: number, windows: string): DockView {
+export function listView(snapshot: Snapshot, now: number, windows: string): ListView {
   const groups = listGroups(snapshot);
   const keys: RowGroup[] = [
     'review',
@@ -290,7 +229,7 @@ export function dockView(snapshot: Snapshot, now: number, windows: string): Dock
   const order = groups.review.map((entry) => (entry as WorkItemView).id);
   // Done is sorted newest first, so each band's rows are consecutive.
   const row = (group: RowGroup) => (entry: WorkItemView | PoolView) =>
-    dockRow(snapshot, entry, group, now, windows, group === 'review' ? order : null, group === 'done' && 'status' in entry ? doneBand(entry.doneAt ?? entry.createdAt, now) : null);
+    listRow(snapshot, entry, group, now, windows, group === 'review' ? order : null, group === 'done' && 'status' in entry ? doneBand(entry.doneAt ?? entry.createdAt, now) : null);
 
   return {
     ...noticesOf(snapshot),
@@ -310,111 +249,29 @@ export function searchText(entry: Pick<WorkItemView, 'ticket' | 'links' | 'statu
 }
 
 /** A row of `group` as the list draws it; `order` is Ready for review's IDs in list order when the row is in that group. */
-export function dockRow(snapshot: Snapshot, entry: WorkItemView | PoolView, group: RowGroup, now: number, windows: string, order: number[] | null, band: string | null): DockRow {
+export function listRow(snapshot: Snapshot, entry: WorkItemView | PoolView, group: RowGroup, now: number, windows: string, order: number[] | null, band: string | null): ListRow {
   const kind = snapshot.sourceStates.find((source) => source.name === entry.ticket.source)?.kind;
   const shown = 'status' in entry ? itemRow(entry, now, snapshot.namespaces, windows, order, snapshot.repoKeys) : poolRow(entry, now, snapshot.namespaces);
 
   return { ...shown, ticket: shownKey(entry.ticket, snapshot.repoKeys), ticketNumber: shownNumber(entry.ticket, snapshot.repoKeys), sourceKind: kind ?? entry.ticket.source, search: searchText(entry, group, snapshot), links: linksOf(entry, snapshot.repoKeys, snapshot.pullRequests), returned: entry.returned, comment: 'status' in entry ? commentOf(entry) : null, band };
 }
 
-function heldRow(snapshot: Snapshot, one: HeldSession, now: number, windows: string): DockHeld {
+function heldRow(snapshot: Snapshot, one: HeldSession, now: number, windows: string): HeldRow {
   const { item, nativeSessionId, idle, memory } = heldTexts(one, now);
   const owner = one.workItemId === null ? undefined : snapshot.workItems.find((entry) => entry.id === one.workItemId);
   const session = owner?.sessions.find((entry) => entry.id === one.session);
   // Only a session the hub attaches to has an attach command: `hub.js attach` takes no session in its own terminal.
-  const terminal = owner === undefined || session === undefined || one.orphan || session.view.terminal !== 'attach' ? null : attachDockTerminal(owner, session, windows);
+  const terminal = owner === undefined || session === undefined || one.orphan || session.view.terminal !== 'attach' ? null : attachSessionTerminal(owner, session, windows);
 
   // The page names the work item by its key and title; `hub.js holder list` keeps the key alone.
   return { session: one.session, item: owner === undefined ? item : `${item} · ${owner.ticket.title}`, nativeSessionId, cwd: one.cwd, state: one.state, idle, memory, clients: one.clients, orphan: one.orphan, exited: one.exitedAt !== null, terminal };
-}
-
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-
-/** The bell's notices and one-time notices the snapshot holds (architecture.md § Web page, List header). */
-export function noticesOf(snapshot: Snapshot): { notices: Notice[]; info: InfoNotice[] } {
-  const holder = holderNotices(snapshot);
-
-  return { notices: [...errorNotices(snapshot), ...setupNotices(snapshot), ...orphanNotices(snapshot.held ?? []), ...holder.notices], info: holder.info };
-}
-
-/**
- * The holder's notices (architecture.md § Restarting the holder). The sessions a restart resumes are the live held ones whose session the
- * store holds active; one that is starting, running or waiting is in a turn, which the restart interrupts, so the confirmation names it. Out
- * of date is dismissed until the next install, since its ID names the installed build; a restart that went well is a one-time notice, and one
- * that failed stays until dismissed or the hub restarts.
- */
-export function holderNotices(snapshot: Pick<Snapshot, 'holder' | 'held' | 'workItems'>): { notices: Notice[]; info: InfoNotice[] } {
-  const holder = snapshot.holder;
-  const notices: Notice[] = [];
-  const info: InfoNotice[] = [];
-
-  if (holder === undefined) {
-    return { notices, info };
-  }
-
-  const restart = holder.restart;
-
-  if (restart?.state === 'running') {
-    notices.push({ id: 'holder-restarting', class: 'transient', text: 'Restarting background sessions on the installed build…', dismiss: null });
-  } else if (holder.older) {
-    const live = (snapshot.held ?? []).filter((one) => one.exitedAt === null);
-    const sessionOf = (id: string) => snapshot.workItems.flatMap((item) => item.sessions.map((session) => ({ item, session }))).find((entry) => entry.session.id === id);
-    const resumed = live.filter((one) => !one.orphan && (sessionOf(one.session)?.session.state ?? 'ended') !== 'ended');
-    const busy = resumed.filter((one) => ['starting', 'running', 'waiting'].includes(sessionOf(one.session)!.session.state));
-    const others = live.length - resumed.length;
-    const name = (one: HeldSession) => {
-      const title = sessionOf(one.session)!.item.ticket.title;
-
-      return one.key === null ? title : `${title} (${one.key})`;
-    };
-    const parts = [
-      live.length === 0 ? 'No background session is running.' : '',
-      resumed.length === 0 ? '' : `Restarting stops ${resumed.length === 1 ? 'the background session' : `the ${resumed.length} background sessions`} and resumes ${resumed.length === 1 ? 'it' : 'them'} on the installed build.`,
-      busy.length === 0 ? '' : `${busy.length === 1 ? 'This session is' : 'These sessions are'} not idle, so the restart interrupts ${busy.length === 1 ? 'its turn' : 'their turns'}: ${busy.map(name).join(', ')}.`,
-      others === 0 ? '' : `${plural(others, resumed.length === 0 ? 'background session' : 'other background session', resumed.length === 0 ? 'background sessions' : 'other background sessions')} ${others === 1 ? 'ends and is' : 'end and are'} not resumed.`,
-    ];
-
-    notices.push({
-      id: `holder-older:${holder.installed ?? ''}`,
-      class: 'action',
-      text: `Switchboard runs background sessions on an older build. Restart to update${resumed.length === 0 ? '' : resumed.length === 1 ? '; the session stops and resumes' : `; the ${resumed.length} sessions stop and resume`}.`,
-      dismiss: 'kept',
-      action: { kind: 'holder-restart', label: 'Restart and resume', confirm: { question: 'Restart background sessions on the installed build?', detail: parts.filter((part) => part !== '').join(' '), action: 'Restart and resume' } },
-    });
-  }
-
-  if (restart?.state === 'done') {
-    const resumed = plural(restart.resumed, 'session', 'sessions');
-    const failed = restart.failed.length === 0 ? '' : ` ${plural(restart.failed.length, 'session', 'sessions')} did not resume: ${restart.failed.map((one) => `${one.key ?? one.session}: ${one.error}`).join(' ')}`;
-    const text =
-      restart.error === null
-        ? `Background sessions restarted${restart.resumed === 0 ? '' : ` and ${resumed} resumed`}.`
-        : `Background sessions did not restart: ${restart.error}${restart.resumed === 0 ? '' : ` ${resumed} resumed.`}`;
-
-    if (restart.error === null && restart.failed.length === 0) {
-      info.push({ id: `holder-restarted:${restart.at}`, text, at: restart.at });
-    } else {
-      notices.push({ id: `holder-result:${restart.at}`, class: 'action', text: `${text}${failed}`, dismiss: 'memory' });
-    }
-  }
-
-  return { notices, info };
-}
-
-/** Background sessions without a work item, with Review; a dismissal lasts until the set of them changes, since the ID names it. */
-function orphanNotices(held: HeldSession[]): Notice[] {
-  const orphans = held.filter((one) => one.orphan).map((one) => one.session).sort();
-
-  return orphans.length === 0
-    ? []
-    : [{ id: `orphans:${noticeHash(orphans.join(' '))}`, class: 'action', text: `${plural(orphans.length, 'background session', 'background sessions')} without a work item.`, dismiss: 'kept', action: { kind: 'held', label: 'Review' } }];
 }
 
 /**
  * One header icon: the sources of one kind. The icon is on while any of them is polled. A kind with one source toggles it on click; a kind with
  * several opens a menu with a check box per source (PRD R71).
  */
-export interface DockSourceGroup {
+export interface SourceGroup {
   kind: string;
   /** The plugin's name for the kind, such as `GitHub`. */
   label: string;
@@ -425,7 +282,7 @@ export interface DockSourceGroup {
   sources: { name: string; enabled: boolean }[];
 }
 
-export function sourceGroups(states: Snapshot['sourceStates']): DockSourceGroup[] {
+export function sourceGroups(states: Snapshot['sourceStates']): SourceGroup[] {
   const kinds = [...new Set(states.map((state) => state.kind))];
 
   return kinds.map((kind) => {
@@ -441,7 +298,7 @@ export function sourceGroups(states: Snapshot['sourceStates']): DockSourceGroup[
 }
 
 /** A work item's row; `order` is Ready for review's IDs in list order when the row is in that group, for its Move controls. */
-function itemRow(item: WorkItemView, now: number, namespaces: Record<string, string>, windows: string, order: number[] | null, keys: RepoKeys | undefined): Omit<DockRow, 'sourceKind' | 'ticketNumber' | 'search' | 'links' | 'returned' | 'comment' | 'band'> {
+function itemRow(item: WorkItemView, now: number, namespaces: Record<string, string>, windows: string, order: number[] | null, keys: RepoKeys | undefined): Omit<ListRow, 'sourceKind' | 'ticketNumber' | 'search' | 'links' | 'returned' | 'comment' | 'band'> {
   const kind = markOf(item);
   const controls = order === null ? controlsOf(item) : [...controlsOf(item), ...moveControls(item, order)];
   const turn = item.ticket.snoozed ? null : turnOf(item);
@@ -484,11 +341,11 @@ function itemRow(item: WorkItemView, now: number, namespaces: Record<string, str
 }
 
 /** Line 3 with nothing but the mark names the mark in words, so the icon is never alone (PRD R27). */
-function orMarkTitle(kind: Mark | null, details: DockText[]): DockText[] {
+function orMarkTitle(kind: Mark | null, details: RowText[]): RowText[] {
   return kind !== null && details.length === 0 ? [{ text: MARK_TITLES[kind], title: null, tone: null }] : details;
 }
 
-function poolRow(entry: PoolView, now: number, namespaces: Record<string, string>): Omit<DockRow, 'sourceKind' | 'ticketNumber' | 'search' | 'links' | 'returned' | 'comment' | 'band'> {
+function poolRow(entry: PoolView, now: number, namespaces: Record<string, string>): Omit<ListRow, 'sourceKind' | 'ticketNumber' | 'search' | 'links' | 'returned' | 'comment' | 'band'> {
   const { ticket, triage } = entry;
   const { main, controls } = poolControls(entry);
   const triaging = triage !== null && triage.endedAt === null;
@@ -528,11 +385,11 @@ function poolRow(entry: PoolView, now: number, namespaces: Record<string, string
  * The ticket's links in the order reported, mentioned ones last, each once by its link kind's canonical key, named by its pull request or issue
  * number when it has one (PRD R52, R61).
  */
-function linksOf(entry: WorkItemView | PoolView, keys: RepoKeys | undefined, pullRequests: Snapshot['pullRequests'] = {}): DockRow['links'] {
+function linksOf(entry: WorkItemView | PoolView, keys: RepoKeys | undefined, pullRequests: Snapshot['pullRequests'] = {}): ListRow['links'] {
   const seen = new Set<string>([linkKey(entry.ticket.url)]);
   const ordered = [...entry.links.filter((link) => !link.mentioned), ...entry.links.filter((link) => link.mentioned)];
 
-  return ordered.flatMap((link): DockRow['links'] => {
+  return ordered.flatMap((link): ListRow['links'] => {
     const { mentioned } = link;
     const key = linkKey(link.target);
 
@@ -549,7 +406,7 @@ function linksOf(entry: WorkItemView | PoolView, keys: RepoKeys | undefined, pul
   });
 }
 
-function clipped(text: string, max: number, tone: DockText['tone'] = null): DockText {
+function clipped(text: string, max: number, tone: RowText['tone'] = null): RowText {
   const { text: shown, full } = clip(text, max);
 
   return { text: shown, title: full, tone };
@@ -559,7 +416,7 @@ function clipped(text: string, max: number, tone: DockText['tone'] = null): Dock
  * A snoozed row's wake time, unless the snooze is indefinite, then the snooze's comment (PRD R49). With a comment the wake time is only its
  * date, with the whole time as its tooltip, so the comment keeps most of line 3.
  */
-function wake(ticket: { snoozed: boolean; snoozedUntil: number | null; snoozeComment?: string | null }): DockText[] {
+function wake(ticket: { snoozed: boolean; snoozedUntil: number | null; snoozeComment?: string | null }): RowText[] {
   if (!ticket.snoozed) {
     return [];
   }
@@ -575,7 +432,7 @@ function wake(ticket: { snoozed: boolean; snoozedUntil: number | null; snoozeCom
 }
 
 /** Line 2's comment icon: each comment under its time, oldest first (PRD R87). */
-function commentOf(item: WorkItemView): DockRow['comment'] {
+function commentOf(item: WorkItemView): ListRow['comment'] {
   return item.comments.length === 0 ? null : { glyph: CONTROL_GLYPHS.comment, title: item.comments.map((comment) => `${wakeText(comment.at)}\n${comment.text}`).join('\n\n') };
 }
 
@@ -588,7 +445,7 @@ function oneLine(text: string): string {
  * The approval summary, else the state's headline, each with its age, for line 3 (PRD R27, R58). A state whose turn ended is dimmed; one whose
  * session ended is dimmed, and its tooltip names it the last state (architecture.md § States).
  */
-function progress(item: WorkItemView, now: number): DockText[] {
+function progress(item: WorkItemView, now: number): RowText[] {
   const summary = item.status === 'awaiting-approval' ? (item.approval?.summary ?? null) : null;
   const state = item.state;
 
@@ -613,33 +470,8 @@ function progress(item: WorkItemView, now: number): DockText[] {
   return [{ text: `${text} · ${age(state.at, now)}`, title, tone: stale !== null ? 'warning' : old === null ? null : 'dim' }];
 }
 
-/**
- * The work item's window: the latest session's folder first, else the worktree, with the worktree second when the session ran
- * elsewhere; null with neither. The name is the ticket key, the first folder's name when that folder is not the worktree, and a hash of the first folder.
- */
-export function windowOf(item: WorkItemView, windows: string): DockWindow | null {
-  const latest = item.sessions.at(-1);
-  const first = latest?.cwd ?? item.worktree?.path ?? null;
-
-  // A registered session lives in the operator's own window until it ends; an item window would open it again as a copy (PRD R81).
-  if (first === null || first === '' || (latest?.external === true && latest.state !== 'ended')) {
-    return null;
-  }
-
-  const worktree = item.worktree?.path ?? null;
-  const inWorktree = worktree !== null && samePath(first, worktree);
-  // The hash names the first folder, so a window's first folder never changes: another folder, or a moved worktree, gets another window.
-  const hash = createHash('sha256').update(normalPath(first)).digest('hex').slice(0, 6);
-  // A ticket a ticket report moved keeps its ad-hoc name, so its open window is still found (PRD R83).
-  const named = item.ticket.adhocKey === null ? ticketKey(item.ticket) : ticketKey({ source: 'adhoc', sourceKey: item.ticket.adhocKey });
-  const key = `${named.replace(' ', '-')}${inWorktree ? '' : `-${folderName(first)}`}-${hash}`;
-  const name = key.replace(/[^A-Za-z0-9._-]+/g, '-');
-
-  return { name, title: item.ticket.title, folders: worktree === null || inWorktree ? [first] : [first, worktree], file: join(windows, `${name}.code-workspace`) };
-}
-
 /** The latest session, when Switchboard does not run it now. */
-export function openOf(item: WorkItemView, windows: string): DockOpen | null {
+export function openOf(item: WorkItemView, windows: string): RowOpen | null {
   // A row with no window opens its focus (PRD R71, R79), and a registered session opens nowhere while it lives in the operator's window (PRD R81).
   if (windowOf(item, windows) === null) {
     return item.focus === null ? null : { type: 'url', url: item.focus };
@@ -666,7 +498,7 @@ export function openOf(item: WorkItemView, windows: string): DockOpen | null {
 }
 
 /** Open in terminal's window for the latest session (PRD R28): `claude attach` in its background process, else a resume; null when none applies. */
-function menuTerminal(item: WorkItemView, windows: string): DockTerminal | null {
+function menuTerminal(item: WorkItemView, windows: string): SessionTerminal | null {
   const command = terminalCommand(item);
   const latest = item.sessions.at(-1);
 
@@ -679,7 +511,7 @@ function menuTerminal(item: WorkItemView, windows: string): DockTerminal | null 
   }
 
   if (latest.view.terminal === 'attach') {
-    return attachDockTerminal(item, latest, windows);
+    return attachSessionTerminal(item, latest, windows);
   }
 
   const provider = command['provider'] as Provider;
@@ -695,7 +527,7 @@ function menuTerminal(item: WorkItemView, windows: string): DockTerminal | null 
 }
 
 /** A session's attach terminal, named by its Switchboard session ID (PRD R95). */
-function attachDockTerminal(item: WorkItemView, session: WorkItemView['sessions'][number], windows: string): DockTerminal {
+function attachSessionTerminal(item: WorkItemView, session: WorkItemView['sessions'][number], windows: string): SessionTerminal {
   // Named from the window of this session's folder, so an older held session keeps its terminal after a newer session starts elsewhere.
   const own = { ...item, sessions: item.sessions.slice(0, item.sessions.indexOf(session) + 1) };
 
@@ -703,8 +535,8 @@ function attachDockTerminal(item: WorkItemView, session: WorkItemView['sessions'
 }
 
 /** The fields the session's provider adds to the messages that open its terminal, which the terminal they start reads. */
-function terminalFields(session: WorkItemView['sessions'][number]): Pick<DockTerminal, 'codeMode' | 'execution'> {
-  return session.view.terminalFields as Pick<DockTerminal, 'codeMode' | 'execution'>;
+function terminalFields(session: WorkItemView['sessions'][number]): Pick<SessionTerminal, 'codeMode' | 'execution'> {
+  return session.view.terminalFields as Pick<SessionTerminal, 'codeMode' | 'execution'>;
 }
 
 /**
@@ -720,7 +552,7 @@ function terminalName(item: WorkItemView, windows: string, suffix: string): { na
 }
 
 /** The controls the hub runs; Copy and the controls that open something are in `pastes` and `commands` (PRD R71). */
-function hubControls(controls: Control[]): DockRow['controls'] {
+function hubControls(controls: Control[]): ListRow['controls'] {
   return controls.flatMap((control) =>
     control.message['type'] === 'action'
       ? [
@@ -741,22 +573,10 @@ function hubControls(controls: Control[]): DockRow['controls'] {
 /** Each group's glyph: bell, eye, play-circle, inbox, pass and clockface. */
 const GROUP_GLYPHS: Record<RowGroup, string> = { blocked: '\u{eaa2}', review: '\u{ea70}', progress: '\u{eba6}', unstarted: '\u{eb09}', done: '\u{eba4}', snoozed: '\u{ec75}' };
 
-function normalPath(path: string): string {
-  return path.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase();
-}
-
 /**
  * The controls that open something for the row (PRD R57, R59). Copy is in the row's pastes; Show in Source Control is left out, because the
  * item window's Source Control view already holds the worktree (PRD R71).
  */
-function windowCommands(controls: Control[]): DockRow['commands'] {
+function windowCommands(controls: Control[]): ListRow['commands'] {
   return controls.flatMap((control) => (['changes', 'terminal', 'history'].includes(String(control.message['type'])) ? [{ label: control.label, glyph: CONTROL_GLYPHS[control.icon], command: control.message }] : []));
-}
-
-function samePath(a: string, b: string): boolean {
-  return normalPath(a) === normalPath(b);
-}
-
-function folderName(path: string): string {
-  return path.split(/[\\/]/).filter((segment) => segment !== '').at(-1) ?? path;
 }

@@ -675,7 +675,7 @@ describe('drawing', () => {
     expect(header.querySelector('button.picker .unread-dot')?.getAttribute('title')).toBe('Unread replies or state');
   });
 
-  it("draws a row's three lines from the hub's dock row: priority, title and time; comment, playbook, ticket, links and Returned; mark and details", () => {
+  it("draws a row's three lines from the hub's list row: priority, title and time; comment, playbook, ticket, links and Returned; mark and details", () => {
     const root = document.createElement('div');
     const links: PageRow['links'] = [
       { label: 'PR #19002', url: 'https://github.com/o/r/pull/19002', kind: 'pr', badge: '19002', glyph: '\u{ea64}', color: { dark: '#a371f7', light: '#8250df' }, mentioned: false },
@@ -1081,7 +1081,7 @@ describe("the list's CSS", () => {
 
     expect(selected).toHaveLength(1);
     expect(selected[0]).toContain('background: var(--sb-row-selected)');
-    // The selection colours, carried over from the retired dock: the theme's in Dark Modern and #E4E6F1 in Light Modern.
+    // The selection colours: the theme's in Dark Modern and #E4E6F1 in Light Modern.
     expect(css).toMatch(/:root \{[^}]*--sb-row-selected: var\(--vscode-list-activeSelectionBackground\);/);
     expect(css).toMatch(/@media \(prefers-color-scheme: light\) \{\s*:root \{[^}]*--sb-row-selected: #E4E6F1;/);
     expect(selected[0]).not.toMatch(/box-shadow|outline|border/);

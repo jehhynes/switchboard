@@ -1,4 +1,7 @@
 import type { PageStateQueries } from '@switchboard/core';
+import type { Snapshot } from '../runtime.js';
+import type { HeldSession } from '../sessions/held.js';
+import { errorNotices, setupNotices } from './rows.js';
 
 /**
  * The list header's notices (architecture.md § Web page, List header): one list the hub sends every page, each notice by a stable ID, with the
@@ -11,7 +14,7 @@ export type NoticeAction =
   | { kind: 'holder-restart'; label: string; confirm: { question: string; detail: string; action: string } };
 
 /**
- * A notice as the dock view builds it: `action` asks the operator to act, `transient` is a state that ends by itself. `dismiss` says
+ * A notice as the list view builds it: `action` asks the operator to act, `transient` is a state that ends by itself. `dismiss` says
  * whether × dismisses it, and where the dismissal is kept: `kept` in the store, for a notice whose cause outlives a hub restart, `memory` for one
  * that ends with the hub, null for an error, which clears only when fixed.
  */
@@ -228,4 +231,86 @@ export function noticeHash(text: string): string {
   }
 
   return hash.toString(36);
+}
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/** The bell's notices and one-time notices the snapshot holds (architecture.md § Web page, List header). */
+export function noticesOf(snapshot: Snapshot): { notices: Notice[]; info: InfoNotice[] } {
+  const holder = holderNotices(snapshot);
+
+  return { notices: [...errorNotices(snapshot), ...setupNotices(snapshot), ...orphanNotices(snapshot.held ?? []), ...holder.notices], info: holder.info };
+}
+
+/**
+ * The holder's notices (architecture.md § Restarting the holder). The sessions a restart resumes are the live held ones whose session the
+ * store holds active; one that is starting, running or waiting is in a turn, which the restart interrupts, so the confirmation names it. Out
+ * of date is dismissed until the next install, since its ID names the installed build; a restart that went well is a one-time notice, and one
+ * that failed stays until dismissed or the hub restarts.
+ */
+export function holderNotices(snapshot: Pick<Snapshot, 'holder' | 'held' | 'workItems'>): { notices: Notice[]; info: InfoNotice[] } {
+  const holder = snapshot.holder;
+  const notices: Notice[] = [];
+  const info: InfoNotice[] = [];
+
+  if (holder === undefined) {
+    return { notices, info };
+  }
+
+  const restart = holder.restart;
+
+  if (restart?.state === 'running') {
+    notices.push({ id: 'holder-restarting', class: 'transient', text: 'Restarting background sessions on the installed build…', dismiss: null });
+  } else if (holder.older) {
+    const live = (snapshot.held ?? []).filter((one) => one.exitedAt === null);
+    const sessionOf = (id: string) => snapshot.workItems.flatMap((item) => item.sessions.map((session) => ({ item, session }))).find((entry) => entry.session.id === id);
+    const resumed = live.filter((one) => !one.orphan && (sessionOf(one.session)?.session.state ?? 'ended') !== 'ended');
+    const busy = resumed.filter((one) => ['starting', 'running', 'waiting'].includes(sessionOf(one.session)!.session.state));
+    const others = live.length - resumed.length;
+    const name = (one: HeldSession) => {
+      const title = sessionOf(one.session)!.item.ticket.title;
+
+      return one.key === null ? title : `${title} (${one.key})`;
+    };
+    const parts = [
+      live.length === 0 ? 'No background session is running.' : '',
+      resumed.length === 0 ? '' : `Restarting stops ${resumed.length === 1 ? 'the background session' : `the ${resumed.length} background sessions`} and resumes ${resumed.length === 1 ? 'it' : 'them'} on the installed build.`,
+      busy.length === 0 ? '' : `${busy.length === 1 ? 'This session is' : 'These sessions are'} not idle, so the restart interrupts ${busy.length === 1 ? 'its turn' : 'their turns'}: ${busy.map(name).join(', ')}.`,
+      others === 0 ? '' : `${plural(others, resumed.length === 0 ? 'background session' : 'other background session', resumed.length === 0 ? 'background sessions' : 'other background sessions')} ${others === 1 ? 'ends and is' : 'end and are'} not resumed.`,
+    ];
+
+    notices.push({
+      id: `holder-older:${holder.installed ?? ''}`,
+      class: 'action',
+      text: `Switchboard runs background sessions on an older build. Restart to update${resumed.length === 0 ? '' : resumed.length === 1 ? '; the session stops and resumes' : `; the ${resumed.length} sessions stop and resume`}.`,
+      dismiss: 'kept',
+      action: { kind: 'holder-restart', label: 'Restart and resume', confirm: { question: 'Restart background sessions on the installed build?', detail: parts.filter((part) => part !== '').join(' '), action: 'Restart and resume' } },
+    });
+  }
+
+  if (restart?.state === 'done') {
+    const resumed = plural(restart.resumed, 'session', 'sessions');
+    const failed = restart.failed.length === 0 ? '' : ` ${plural(restart.failed.length, 'session', 'sessions')} did not resume: ${restart.failed.map((one) => `${one.key ?? one.session}: ${one.error}`).join(' ')}`;
+    const text =
+      restart.error === null
+        ? `Background sessions restarted${restart.resumed === 0 ? '' : ` and ${resumed} resumed`}.`
+        : `Background sessions did not restart: ${restart.error}${restart.resumed === 0 ? '' : ` ${resumed} resumed.`}`;
+
+    if (restart.error === null && restart.failed.length === 0) {
+      info.push({ id: `holder-restarted:${restart.at}`, text, at: restart.at });
+    } else {
+      notices.push({ id: `holder-result:${restart.at}`, class: 'action', text: `${text}${failed}`, dismiss: 'memory' });
+    }
+  }
+
+  return { notices, info };
+}
+
+/** Background sessions without a work item, with Review; a dismissal lasts until the set of them changes, since the ID names it. */
+function orphanNotices(held: HeldSession[]): Notice[] {
+  const orphans = held.filter((one) => one.orphan).map((one) => one.session).sort();
+
+  return orphans.length === 0
+    ? []
+    : [{ id: `orphans:${noticeHash(orphans.join(' '))}`, class: 'action', text: `${plural(orphans.length, 'background session', 'background sessions')} without a work item.`, dismiss: 'kept', action: { kind: 'held', label: 'Review' } }];
 }

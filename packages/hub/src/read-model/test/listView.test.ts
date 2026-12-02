@@ -1,23 +1,30 @@
-import { mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { MESSAGES, PERMISSION_PROMPT, QUESTION_CARD } from '@switchboard/core';
 import { wakeText } from '@switchboard/core/snooze';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { dockView, sourceGroups, windowOf, windowsDir, workspaceText, writeWorkspaceFile } from '../dock.js';
-import type { DockRow } from '../dock.js';
+import { listView, sourceGroups } from '../listView.js';
+import { windowOf } from '../../access/workspaces.js';
+import type { ListRow } from '../listView.js';
 import { CONTROL_GLYPHS } from '../rows.js';
 import type { HeldSession } from '../../sessions/held.js';
-import type { Notice } from '../notices.js';
 import type { Snapshot, WorkItemView } from '../../runtime.js';
 import { approvalOf, item, NOW, pool, session, snapshot, triage, workState } from '../../test/viewFixtures.js';
 
 /** Where the tests' item windows keep their workspace files. */
 const W = 'C:\\Users\\op\\.switchboard\\windows';
 const worktree = { id: 1, ticketId: 7, path: 'D:/git/widgets/.worktrees/107-fix', branch: '107-fix', linkedBy: 'report' as const };
-const row = (entry: WorkItemView): DockRow => dockView(snapshot([entry]), NOW, W).groups.flatMap((group) => group.rows)[0]!;
+const row = (entry: WorkItemView): ListRow => listView(snapshot([entry]), NOW, W).groups.flatMap((group) => group.rows)[0]!;
 
-describe('dockView', () => {
+describe('listView', () => {
+  it('names an ad-hoc row by how it was made, and a scheduled row by its playbook (PRD R27, R82)', () => {
+    const adhoc = { ...item(7).ticket, source: 'adhoc', sourceKey: '3', url: '' };
+
+    expect(row(item(7, { status: 'unstarted', playbook: null, taskPrompt: 'Fix it', ticket: adhoc, focus: null })).playbook).toBe('ad-hoc');
+    expect(row(item(7, { status: 'unstarted', playbook: null, taskPrompt: 'Fix it', parentId: 2, ticket: adhoc, focus: null })).playbook).toBe('task');
+    expect(row(item(7, { playbook: null, taskPrompt: null, ticket: adhoc, focus: null })).playbook).toBe('registered');
+    expect(row(item(7, { status: 'unstarted', playbook: 'ops:cleanup', ticket: { ...adhoc, source: 'schedule', sourceKey: 'cleanup' }, focus: null })).ticket).toBe('schedule cleanup');
+  });
+
   // Wake times are local; the recorded message is in UTC.
   const zone = process.env['TZ'];
 
@@ -33,7 +40,7 @@ describe('dockView', () => {
   });
 
   it('offers the snooze choices with their wake times', () => {
-    expect(dockView(snapshot([]), NOW, W).snooze.map((choice) => [choice.label, choice.description, choice.until])).toEqual([
+    expect(listView(snapshot([]), NOW, W).snooze.map((choice) => [choice.label, choice.description, choice.until])).toEqual([
       ['Tomorrow', 'Sun, Oct 4, 6:00 AM', Date.UTC(2026, 9, 4, 6)],
       ['In 2 days', 'Mon, Oct 5, 6:00 AM', Date.UTC(2026, 9, 5, 6)],
       ['In 3 days', 'Tue, Oct 6, 6:00 AM', Date.UTC(2026, 9, 6, 6)],
@@ -44,12 +51,12 @@ describe('dockView', () => {
   });
 
   it("leaves out the held sessions and their note when the holder holds none (PRD R94)", () => {
-    expect('held' in dockView(snapshot([]), NOW, W)).toBe(false);
-    expect('heldNote' in dockView(snapshot([]), NOW, W)).toBe(false);
+    expect('held' in listView(snapshot([]), NOW, W)).toBe(false);
+    expect('heldNote' in listView(snapshot([]), NOW, W)).toBe(false);
   });
 
   it('lists the groups in order, with Snoozed before Done and only when it has rows', () => {
-    const view = dockView(snapshot([item(1, { status: 'blocked' }), item(2), item(3, { status: 'unstarted' })], { pool: [pool(4)] }), NOW, W);
+    const view = listView(snapshot([item(1, { status: 'blocked' }), item(2), item(3, { status: 'unstarted' })], { pool: [pool(4)] }), NOW, W);
 
     expect(view.groups.map((group) => [group.key, group.title, group.empty, group.rows.map((entry) => entry.key)])).toEqual([
       ['review', 'Ready for review', 'Nothing to review. Finished work appears here for you to check.', []],
@@ -59,7 +66,7 @@ describe('dockView', () => {
       ['done', 'Done', null, []],
     ]);
     // Blocked on you is left out when empty, as Snoozed is.
-    expect(dockView(snapshot([item(5, { ticket: { ...item(5).ticket, snoozed: true } })]), NOW, W).groups.map((group) => [group.key, group.rows.map((entry) => entry.key)])).toEqual([
+    expect(listView(snapshot([item(5, { ticket: { ...item(5).ticket, snoozed: true } })]), NOW, W).groups.map((group) => [group.key, group.rows.map((entry) => entry.key)])).toEqual([
       ['review', []],
       ['progress', []],
       ['unstarted', []],
@@ -69,7 +76,7 @@ describe('dockView', () => {
   });
 
   it("gives each row its turn, dimming and Move controls (PRD R27, R73)", () => {
-    const view = dockView(
+    const view = listView(
       snapshot([
         item(1, { status: 'awaiting-approval', readyAt: NOW - 3000 }),
         item(2, { status: 'running', readyAt: NOW - 2000, sessions: [session()] }),
@@ -109,7 +116,7 @@ describe('dockView', () => {
   });
 
   it('lists configuration errors, then what an unconfigured home lacks, as notices that cannot be dismissed', () => {
-    expect(dockView(snapshot([], { sources: [], errors: { settings: 'bad JSON', playbooks: [], hooks: null, sources: {} } }), NOW, W).notices).toEqual([
+    expect(listView(snapshot([], { sources: [], errors: { settings: 'bad JSON', playbooks: [], hooks: null, sources: {} } }), NOW, W).notices).toEqual([
       { id: 'settings', class: 'action', text: 'Settings: bad JSON', dismiss: null, action: { kind: 'settings', label: 'Open Settings' } },
       { id: 'setup:sources', class: 'action', text: 'No source is on. Turn one on in the list header.', dismiss: null },
     ]);
@@ -164,7 +171,7 @@ describe('dockView', () => {
 
     expect(card).toMatchObject({ mark: { kind: 'question', title: 'Answer a question' }, stripe: 'warning', details: [{ text: 'Answer a question', title: null, tone: null }] });
     expect(card.main).toBeNull();
-    expect(dockView(snapshot([item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, codeMode: true })] })]), NOW, W).groups.find((group) => group.rows.length > 0)?.key).toBe('blocked');
+    expect(listView(snapshot([item(7, { status: 'running', sessions: [session({ state: 'idle', stateDetail: QUESTION_CARD, codeMode: true })] })]), NOW, W).groups.find((group) => group.rows.length > 0)?.key).toBe('blocked');
   });
 
   it('says why an unstarted work item waits when nothing is newer than the earlier work item (PRD R80)', () => {
@@ -192,7 +199,7 @@ describe('dockView', () => {
     const { blockers: _omitted, ...older } = item(1).ticket;
     expect(row(item(1, { status: 'unstarted', ticket: older })).details).toEqual([]);
 
-    const pooled = dockView(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, blockers: one } })] }), NOW, W).groups.flatMap((group) => group.rows);
+    const pooled = listView(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, blockers: one } })] }), NOW, W).groups.flatMap((group) => group.rows);
     expect(pooled.map((entry) => entry.details)).toEqual([[{ text: 'Blocker: #12', title: 'Open issues that block this one:\n#12 Migrate the schema\nA start waits until it closes.', tone: 'warning' }]]);
   });
 
@@ -274,7 +281,7 @@ describe('dockView', () => {
     expect(snoozed(null, long).details[0]!.text).toMatch(/^Waiting for the 4\.2 release\. Then .*…$/);
     expect(snoozed(null, long).details[0]!.text.length).toBeLessThanOrEqual(81);
 
-    const view = dockView(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, snoozed: true, snoozedUntil: null, snoozeComment: 'Customer is away' } })] }), NOW, W);
+    const view = listView(snapshot([], { pool: [pool(4, { ticket: { ...pool(4).ticket, snoozed: true, snoozedUntil: null, snoozeComment: 'Customer is away' } })] }), NOW, W);
     expect(view.groups.find((group) => group.key === 'snoozed')!.rows[0]).toMatchObject({ details: [{ text: 'Customer is away', title: 'Customer is away', tone: null }], comment: null });
   });
 
@@ -291,13 +298,13 @@ describe('dockView', () => {
   it('keeps a work item that failed at triage in Unstarted with its Failed mark, its error and Retry, but no stripe or turn (PRD R27, R34)', () => {
     const failed = item(7, { status: 'failed', error: 'Timed out.', playbook: null, triage: triage({ playbook: null, error: 'Timed out.' }) });
 
-    expect(dockView(snapshot([failed]), NOW, W).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['unstarted']);
+    expect(listView(snapshot([failed]), NOW, W).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['unstarted']);
     expect(row(failed)).toMatchObject({ mark: { kind: 'failed', glyph: '\u{ea87}' }, stripe: null, turn: null, main: 'Retry', mainGlyph: '\u{eb37}' });
     expect(row(failed).details).toEqual([{ text: 'Timed out.', title: null, tone: 'warning' }]);
     expect(row(failed).controls[0]).toEqual({ label: 'Retry', glyph: '\u{eb37}', action: { type: 'retry', workItemId: 7 } });
 
     const started = item(7, { status: 'failed', error: 'Workspace not trusted', triage: triage() });
-    expect(dockView(snapshot([started]), NOW, W).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['blocked']);
+    expect(listView(snapshot([started]), NOW, W).groups.filter((group) => group.rows.length > 0).map((group) => group.key)).toEqual(['blocked']);
     expect(row(started)).toMatchObject({ mark: { kind: 'failed' }, stripe: 'error', turn: 'operator', main: 'Retry' });
   });
 
@@ -318,7 +325,7 @@ describe('dockView', () => {
   it('opens the focus of a row with no window, keeping the ticket URL for Open ticket (PRD R71, R79)', () => {
     const focus = 'https://github.com/o/r/issues/107#issuecomment-5';
     const unstarted = row(item(7, { status: 'unstarted', focus }));
-    const pooled = dockView(snapshot([], { pool: [pool(4, { focus: 'https://github.com/o/r/issues/104#issuecomment-6' }), pool(5, { focus: null })] }), NOW, W).groups.flatMap((group) => group.rows);
+    const pooled = listView(snapshot([], { pool: [pool(4, { focus: 'https://github.com/o/r/issues/104#issuecomment-6' }), pool(5, { focus: null })] }), NOW, W).groups.flatMap((group) => group.rows);
 
     expect([unstarted.open, unstarted.url]).toEqual([{ type: 'url', url: focus }, 'https://github.com/o/r/issues/107']);
     expect(pooled.map((entry) => [entry.open, entry.url])).toEqual([
@@ -363,7 +370,7 @@ describe('dockView', () => {
   });
 
   it('lists the sources and repo roots for the header', () => {
-    const view = dockView(snapshot([], { sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }, { name: 'zoho', kind: 'zoho', label: 'zoho', enabled: false }] }), NOW, W);
+    const view = listView(snapshot([], { sourceStates: [{ name: 'github', kind: 'github', label: 'github', enabled: true }, { name: 'zoho', kind: 'zoho', label: 'zoho', enabled: false }] }), NOW, W);
 
     expect(view.sources).toEqual([
       { kind: 'github', label: 'github', enabled: true, title: 'github: on\nClick to turn it off.', sources: [{ name: 'github', enabled: true }] },
@@ -381,7 +388,7 @@ describe('dockView', () => {
       { id: 3, ticketId: 8, label: 'Issue', target: 'https://github.com/acme/widgets-dashboard/issues/7', reportedAt: NOW, mentioned: false },
     ];
     const keys = { homes: { github: 'acme/widgets' }, prefixes: { 'acme/widgets-dashboard': 'dash' } };
-    const shown = (repoKeys?: typeof keys) => dockView(snapshot([dashboard], repoKeys === undefined ? {} : { repoKeys }), NOW, W).groups.flatMap((group) => group.rows)[0]!;
+    const shown = (repoKeys?: typeof keys) => listView(snapshot([dashboard], repoKeys === undefined ? {} : { repoKeys }), NOW, W).groups.flatMap((group) => group.rows)[0]!;
 
     expect(shown(keys)).toMatchObject({ ticket: 'dash 63', links: [{ label: 'gh 5', badge: '5' }, { label: 'alice/tools#6', badge: 'alice/tools#6' }, { label: 'dash 7', badge: 'dash 7' }] });
     // An issue in another GitHub source's home repository shows its number after GitHub's mark, that source's label read with it; a prefix that reads as a source's label stays.
@@ -424,7 +431,7 @@ describe('dockView', () => {
     dashboard.ticket = { ...dashboard.ticket, source: 'widgets-dashboard' };
     const removed = item(9);
     removed.ticket = { ...removed.ticket, source: 'forum' };
-    const view = dockView(snapshot([dashboard, removed], { sourceStates: [{ name: 'widgets-dashboard', kind: 'github', label: 'github', enabled: true }] }), NOW, W);
+    const view = listView(snapshot([dashboard, removed], { sourceStates: [{ name: 'widgets-dashboard', kind: 'github', label: 'github', enabled: true }] }), NOW, W);
     const rows = view.groups.flatMap((group) => group.rows);
 
     expect(rows.map((row) => [row.ticket, row.source, row.sourceKind])).toEqual([
@@ -434,7 +441,7 @@ describe('dockView', () => {
   });
 
   it('gives a pool row its ticket, its triage state and its pool controls, and no window', () => {
-    const view = dockView(snapshot([], { pool: [pool(4, { triage: triage({ playbook: null, endedAt: null }) }), pool(5, { triage: triage({ playbook: null, error: 'timed out' }) })] }), NOW, W);
+    const view = listView(snapshot([], { pool: [pool(4, { triage: triage({ playbook: null, endedAt: null }) }), pool(5, { triage: triage({ playbook: null, error: 'timed out' }) })] }), NOW, W);
     const [triaging, failed] = view.groups.find((group) => group.key === 'unstarted')!.rows;
 
     expect(triaging).toMatchObject({ key: 'ticket:4', playbook: 'dev:triage', mark: { kind: 'triaging', glyph: '\u{eb19}', title: 'Triaging' }, window: null, open: { type: 'url', url: 'https://github.com/o/r/issues/104' }, time: null });
@@ -482,10 +489,10 @@ describe('dockView', () => {
     return session({ ...patch, view: { ...shown.view, held: false, terminal: null, terminalFields: {} } });
   };
 
-  it("matches the recorded dockView output the page's rows are built from", () => {
-    const fixture = new URL('./fixtures/dock-view.json', import.meta.url);
+  it("matches the recorded listView output the page's rows are built from", () => {
+    const fixture = new URL('./fixtures/list-view.json', import.meta.url);
     const recorded = JSON.parse(readFileSync(fixture, 'utf8')) as unknown;
-    const view = dockView(
+    const view = listView(
       snapshot(
         [
           item(7, {
@@ -535,9 +542,9 @@ describe('dockView', () => {
   });
 });
 
-describe('dockView of Code Mode sessions (PRD R95)', () => {
+describe('listView of Code Mode sessions (PRD R95)', () => {
   const held = (patch: Partial<WorkItemView['sessions'][number]> = {}) => session({ codeMode: true, ...patch });
-  const shown = (entry: WorkItemView, patch: Partial<Snapshot> = {}): DockRow => dockView(snapshot([entry], patch), NOW, W).groups.flatMap((group) => group.rows)[0]!;
+  const shown = (entry: WorkItemView, patch: Partial<Snapshot> = {}): ListRow => listView(snapshot([entry], patch), NOW, W).groups.flatMap((group) => group.rows)[0]!;
   const base = windowOf(item(7, { sessions: [session()] }), W)!.name;
   const attach = { provider: 'claude', sessionId: 's1', cwd: 'D:/git/widgets', args: ['attach', 's1'], name: `${base}-s1`, title: `Issue <7> · sb:${base}-s1`, handoff: null, active: false, codeMode: true };
   const open = { type: 'session', sessionId: 's1', cwd: 'D:/git/widgets', provider: 'claude' };
@@ -572,14 +579,14 @@ describe('dockView of Code Mode sessions (PRD R95)', () => {
   });
 });
 
-describe('dockView held sessions (PRD R94)', () => {
+describe('listView held sessions (PRD R94)', () => {
   const entry = (patch: Partial<HeldSession> = {}): HeldSession => ({ session: 's1', label: 'dev · gh 107 aaaa1111-native', workItemId: 7, key: 'gh 107', nativeSessionId: 'aaaa1111-native', cwd: 'D:/git/widgets', state: 'idle', idleSince: NOW - 125 * 60_000, memoryBytes: 300 * 1024 * 1024, clients: 1, exitedAt: null, exitCode: null, orphan: false, ...patch });
   const owner = item(7, { sessions: [session({ codeMode: true, state: 'idle' })] });
   const base = windowOf(owner, W)!.name;
 
   it('lists each held session with its columns, its work item by key and title, and the attach terminal of a session the store has', () => {
     expect(owner.ticket.title).not.toBe('');
-    const view = dockView(snapshot([owner], { held: [entry()] }), NOW, W);
+    const view = listView(snapshot([owner], { held: [entry()] }), NOW, W);
 
     expect(view.held).toEqual([
       {
@@ -601,8 +608,8 @@ describe('dockView held sessions (PRD R94)', () => {
 
   it('gives an orphan no terminal and counts orphans in a notice with Review, whose ID changes with the set of orphans', () => {
     const orphan = entry({ session: 'o1', workItemId: null, key: 'gh 9', nativeSessionId: null, state: 'live', memoryBytes: null, exitedAt: NOW, orphan: true });
-    const view = dockView(snapshot([owner], { held: [orphan, entry()] }), NOW, W);
-    const notice = (held: HeldSession[]) => dockView(snapshot([], { held }), NOW, W).notices.find((one) => one.id.startsWith('orphans:'));
+    const view = listView(snapshot([owner], { held: [orphan, entry()] }), NOW, W);
+    const notice = (held: HeldSession[]) => listView(snapshot([], { held }), NOW, W).notices.find((one) => one.id.startsWith('orphans:'));
 
     expect(view.held?.[0]).toMatchObject({ session: 'o1', item: 'No work item', nativeSessionId: '-', idle: '-', memory: '-', orphan: true, exited: true, terminal: null });
     expect(notice([orphan, entry()])).toMatchObject({ class: 'action', text: '1 background session without a work item.', dismiss: 'kept', action: { kind: 'held', label: 'Review' } });
@@ -614,8 +621,8 @@ describe('dockView held sessions (PRD R94)', () => {
 
   it("keeps an older held session's terminal name after a newer session starts in another folder", () => {
     const setup = session({ codeMode: true, state: 'idle', releasing: true });
-    const before = dockView(snapshot([item(7, { sessions: [setup] })], { held: [entry()] }), NOW, W).held?.[0]?.terminal?.name;
-    const after = dockView(snapshot([item(7, { worktree, sessions: [setup, session({ id: 's2', codeMode: true, cwd: worktree.path })] })], { held: [entry()] }), NOW, W).held?.[0]?.terminal?.name;
+    const before = listView(snapshot([item(7, { sessions: [setup] })], { held: [entry()] }), NOW, W).held?.[0]?.terminal?.name;
+    const after = listView(snapshot([item(7, { worktree, sessions: [setup, session({ id: 's2', codeMode: true, cwd: worktree.path })] })], { held: [entry()] }), NOW, W).held?.[0]?.terminal?.name;
 
     expect(after).toBe(before);
     expect(after).toBe(`${base}-s1`);
@@ -624,94 +631,16 @@ describe('dockView held sessions (PRD R94)', () => {
   it("gives a Codex app-server session's terminal no attach command, which takes only Code Mode sessions", () => {
     const codex = item(7, { sessions: [session({ provider: 'codex', execution: 'app-server', nativeSessionId: 'thread-1', state: 'idle' })] });
 
-    expect(dockView(snapshot([codex], { held: [entry({ nativeSessionId: 'thread-1' })] }), NOW, W).held?.[0]).toMatchObject({ session: 's1', orphan: false, terminal: null });
+    expect(listView(snapshot([codex], { held: [entry({ nativeSessionId: 'thread-1' })] }), NOW, W).held?.[0]).toMatchObject({ session: 's1', orphan: false, terminal: null });
   });
 });
 
-describe('dockView holder notice (architecture.md § Restarting the holder)', () => {
-  const held = (session: string, patch: Partial<HeldSession> = {}): HeldSession => ({ session, label: '', workItemId: 7, key: 'gh 107', nativeSessionId: null, cwd: 'D:/git/widgets', state: 'idle', idleSince: NOW, memoryBytes: null, clients: 0, exitedAt: null, exitCode: null, orphan: false, ...patch });
-  const older = { build: 'aaaaaaaaaaaaaaaa', installed: 'bbbbbbbbbbbbbbbb', older: true, restart: null };
-
-  const holderOf = (view: { notices: Notice[] }) => view.notices.find((one) => one.id.startsWith('holder-'));
-  const confirmOf = (notice: Notice | undefined) => (notice?.action?.kind === 'holder-restart' ? notice.action.confirm : undefined);
-
-  it('shows nothing without a holder, or for a holder of the installed build', () => {
-    expect(holderOf(dockView(snapshot([]), NOW, W))).toBeUndefined();
-    expect(holderOf(dockView(snapshot([], { holder: { ...older, older: false } }), NOW, W))).toBeUndefined();
-  });
-
-  it('counts the sessions a restart resumes and names the ones it interrupts mid-turn, and the ones it ends', () => {
-    const items = [
-      item(7, { sessions: [session({ id: 's1', state: 'idle' })] }),
-      item(8, { sessions: [session({ id: 's2', workItemId: 8, state: 'running' })] }),
-      item(9, { sessions: [session({ id: 's3', workItemId: 9, state: 'waiting' })] }),
-      item(10, { sessions: [session({ id: 's4', workItemId: 10, state: 'ended' })] }),
-    ];
-    const view = dockView(snapshot(items, { holder: older, held: [held('o1', { orphan: true, workItemId: null }), held('s1'), held('s2', { key: 'gh 108' }), held('s3', { key: 'gh 109' }), held('s4'), held('x1', { exitedAt: NOW })] }), NOW, W);
-
-    // Dismissed until the next install, since its ID names the installed build.
-    expect(holderOf(view)).toEqual({
-      id: 'holder-older:bbbbbbbbbbbbbbbb',
-      class: 'action',
-      text: 'Switchboard runs background sessions on an older build. Restart to update; the 3 sessions stop and resume.',
-      dismiss: 'kept',
-      action: {
-        kind: 'holder-restart',
-        label: 'Restart and resume',
-        confirm: {
-          question: 'Restart background sessions on the installed build?',
-          detail: 'Restarting stops the 3 background sessions and resumes them on the installed build. These sessions are not idle, so the restart interrupts their turns: Issue <8> (gh 108), Issue <9> (gh 109). 2 other background sessions end and are not resumed.',
-          action: 'Restart and resume',
-        },
-      },
-    });
-    expect(view.notices.filter((one) => one.id.startsWith('holder-'))).toHaveLength(1);
-    expect(view.info).toEqual([]);
-
-    const one = dockView(snapshot([items[1]!], { holder: older, held: [held('s2', { key: 'gh 108' })] }), NOW, W);
-
-    expect(holderOf(one)?.text).toBe('Switchboard runs background sessions on an older build. Restart to update; the session stops and resumes.');
-    expect(confirmOf(holderOf(one))?.detail).toBe('Restarting stops the background session and resumes it on the installed build. This session is not idle, so the restart interrupts its turn: Issue <8> (gh 108).');
-
-    const none = dockView(snapshot([], { holder: older }), NOW, W);
-
-    expect(holderOf(none)?.text).toBe('Switchboard runs background sessions on an older build. Restart to update.');
-    expect(confirmOf(holderOf(none))?.detail).toBe('No background session is running.');
-    expect(confirmOf(holderOf(dockView(snapshot([], { holder: older, held: [held('o1', { orphan: true, workItemId: null })] }), NOW, W)))?.detail).toBe('1 background session ends and is not resumed.');
-    expect(holderOf(dockView(snapshot([], { holder: { ...older, installed: 'cccccccccccccccc' } }), NOW, W))?.id).toBe('holder-older:cccccccccccccccc');
-  });
-
-  it('offers no restart while one runs, sends a restart that went well once as a toast, and keeps a failed one until dismissed', () => {
-    const running = dockView(snapshot([], { holder: { ...older, restart: { state: 'running', at: NOW } } }), NOW, W);
-
-    expect(running.notices).toEqual([{ id: 'holder-restarting', class: 'transient', text: 'Restarting background sessions on the installed build…', dismiss: null }]);
-
-    const done = { state: 'done' as const, at: NOW, resumed: 2, failed: [], error: null };
-    const well = dockView(snapshot([], { holder: { ...older, older: false, restart: done } }), NOW, W);
-
-    expect(well.info).toEqual([{ id: `holder-restarted:${NOW}`, text: 'Background sessions restarted and 2 sessions resumed.', at: NOW }]);
-    expect(holderOf(well)).toBeUndefined();
-    expect(dockView(snapshot([], { holder: { ...older, older: false, restart: { ...done, resumed: 0 } } }), NOW, W).info[0]?.text).toBe('Background sessions restarted.');
-
-    const partly = dockView(snapshot([], { holder: { ...older, older: false, restart: { ...done, resumed: 1, failed: [{ session: 's2', key: 'gh 108', error: 'Claude Code did not start.' }] } } }), NOW, W);
-
-    expect(partly.info).toEqual([]);
-    expect(holderOf(partly)).toEqual({ id: `holder-result:${NOW}`, class: 'action', text: 'Background sessions restarted and 1 session resumed. 1 session did not resume: gh 108: Claude Code did not start.', dismiss: 'memory' });
-
-    // A failed restart leaves the old holder, so the notice offers it again beside the result.
-    const failed = dockView(snapshot([], { holder: { ...older, restart: { ...done, resumed: 1, error: 'The terminal holder (pid 4) did not exit and could not be ended: Access is denied.' } } }), NOW, W);
-
-    expect(failed.notices.find((one) => one.id.startsWith('holder-result:'))?.text).toBe('Background sessions did not restart: The terminal holder (pid 4) did not exit and could not be ended: Access is denied. 1 session resumed.');
-    expect(confirmOf(failed.notices.find((one) => one.id.startsWith('holder-older:')))).toBeDefined();
-  });
-});
-
-describe('dockView Open in terminal (PRD R28)', () => {
-  const shown = (entry: WorkItemView): DockRow => dockView(snapshot([entry]), NOW, W).groups.flatMap((group) => group.rows)[0]!;
+describe('listView Open in terminal (PRD R28)', () => {
+  const shown = (entry: WorkItemView): ListRow => listView(snapshot([entry]), NOW, W).groups.flatMap((group) => group.rows)[0]!;
   // An ended Claude session resumes in the holder, so the session the terminal app resumes is a Codex exec run.
   const ended = item(7, { status: 'blocked', sessions: [session({ provider: 'codex', state: 'ended' })] });
   const base = windowOf(item(7, { sessions: [session()] }), W)!.name;
-  const terminalLabels = (row: DockRow) => row.commands.filter((command) => command.command['type'] === 'terminal').map((command) => command.label);
+  const terminalLabels = (row: ListRow) => row.commands.filter((command) => command.command['type'] === 'terminal').map((command) => command.label);
 
   it("opens Open in terminal in the terminal app, never in the item window, and leaves the click and the item window's other commands", () => {
     const app = shown(ended);
@@ -744,142 +673,6 @@ describe('CONTROL_GLYPHS', () => {
   });
 });
 
-describe('windowOf', () => {
-
-  it('opens the latest session folder first, with the worktree second when the session ran elsewhere', () => {
-    expect(windowOf(item(7, { worktree, sessions: [session({ cwd: 'D:\\git\\widgets\\.worktrees\\107-fix\\' })] }), W)).toEqual({
-      name: 'gh-107-9a479b',
-      title: 'Issue <7>',
-      folders: ['D:\\git\\widgets\\.worktrees\\107-fix\\'],
-      file: join(W, 'gh-107-9a479b.code-workspace'),
-    });
-    expect(windowOf(item(7, { worktree, sessions: [session({ cwd: 'D:/git/widgets' })] }), W)).toEqual({
-      name: 'gh-107-widgets-760e0e',
-      title: 'Issue <7>',
-      folders: ['D:/git/widgets', 'D:/git/widgets/.worktrees/107-fix'],
-      file: join(W, 'gh-107-widgets-760e0e.code-workspace'),
-    });
-    expect(windowOf(item(7, { worktree }), W)).toEqual({
-      name: 'gh-107-9a479b',
-      title: 'Issue <7>',
-      folders: ['D:/git/widgets/.worktrees/107-fix'],
-      file: join(W, 'gh-107-9a479b.code-workspace'),
-    });
-    expect(windowOf(item(7, { sessions: [session({ cwd: 'D:/git/support' })], ticket: { ...item(7).ticket, source: 'zoho', sourceKey: '4521/a b' } }), W)).toEqual({
-      name: 'zoho-4521-a-b-support-d24afb',
-      title: 'Issue <7>',
-      folders: ['D:/git/support'],
-      file: join(W, 'zoho-4521-a-b-support-d24afb.code-workspace'),
-    });
-    expect(windowOf(item(7), W)).toBeNull();
-  });
-
-  it('names an ad-hoc row by how it was made, and a scheduled row by its playbook (PRD R27, R82)', () => {
-    const adhoc = { ...item(7).ticket, source: 'adhoc', sourceKey: '3', url: '' };
-
-    expect(row(item(7, { status: 'unstarted', playbook: null, taskPrompt: 'Fix it', ticket: adhoc, focus: null })).playbook).toBe('ad-hoc');
-    expect(row(item(7, { status: 'unstarted', playbook: null, taskPrompt: 'Fix it', parentId: 2, ticket: adhoc, focus: null })).playbook).toBe('task');
-    expect(row(item(7, { playbook: null, taskPrompt: null, ticket: adhoc, focus: null })).playbook).toBe('registered');
-    expect(row(item(7, { status: 'unstarted', playbook: 'ops:cleanup', ticket: { ...adhoc, source: 'schedule', sourceKey: 'cleanup' }, focus: null })).ticket).toBe('schedule cleanup');
-  });
-
-  it('keeps the ad-hoc label and item window name of a work item a ticket report moved, and names the ticket by its new key (PRD R83)', () => {
-    const adhoc = { ...item(7).ticket, source: 'adhoc', sourceKey: '3', url: '' };
-    const moved = { ...item(7).ticket, source: 'github', sourceKey: '115', adhocKey: '3' };
-    const ended = [session({ state: 'ended', cwd: 'D:/git/widgets' })];
-    const before = windowOf(item(7, { ticket: adhoc, sessions: ended }), W)!;
-    const after = windowOf(item(7, { ticket: moved, sessions: ended }), W)!;
-
-    expect(row(item(7, { playbook: null, taskPrompt: null, ticket: moved, moved: true, focus: null })).playbook).toBe('registered');
-    expect(row(item(7, { playbook: null, taskPrompt: null, ticket: moved, moved: true, focus: null })).ticket).toBe('gh 115');
-    // A later work item of the ticket whose triage chose no playbook is unnamed, not registered.
-    expect(row(item(8, { status: 'failed', playbook: null, taskPrompt: null, ticket: moved, moved: false, focus: null })).playbook).toBe('');
-    expect(after.name).toMatch(/^adhoc-3-widgets-[0-9a-f]{6}$/);
-    expect(after.name).toBe(before.name);
-    expect(after.file).toBe(before.file);
-  });
-
-  it('gives a registered session no item window or terminal while it lives in the operator window, and both once it ends (PRD R81)', () => {
-    const adhoc = { ...item(7).ticket, source: 'adhoc', sourceKey: '3', url: '' };
-    const live = item(7, { ticket: adhoc, focus: null, sessions: [session({ released: true, external: true, cwd: 'D:/git/widgets' })] });
-    const ended = item(7, { ticket: adhoc, focus: null, status: 'blocked', sessions: [session({ released: true, external: false, state: 'ended', cwd: 'D:/git/widgets' })] });
-    const terminal = (entry: WorkItemView) => row(entry).terminal !== null;
-
-    expect(windowOf(live, W)).toBeNull();
-    expect(row(live)).toMatchObject({ window: null, open: null });
-    expect(terminal(live)).toBe(false);
-    expect(windowOf(ended, W)).toMatchObject({ folders: ['D:/git/widgets'] });
-    // Once ended it resumes in the holder, so it opens by its Switchboard session ID.
-    expect(row(ended).open).toMatchObject({ type: 'session', sessionId: 's1' });
-    expect(terminal(ended)).toBe(true);
-  });
-
-  it('gives each first folder its own name, so a window never changes its first folder', () => {
-    const names = ['D:/one/review', 'D:/two/review'].map((cwd) => windowOf(item(7, { sessions: [session({ cwd })] }), W)!.name);
-    const moved = windowOf(item(7, { worktree: { ...worktree, path: 'E:/wt/107-fix' } }), W)!.name;
-
-    expect(names[0]).toMatch(/^gh-107-review-[0-9a-f]{6}$/);
-    expect(names[1]).toMatch(/^gh-107-review-[0-9a-f]{6}$/);
-    expect(names[0]).not.toBe(names[1]);
-    expect(moved).toMatch(/^gh-107-[0-9a-f]{6}$/);
-    expect(moved).not.toBe('gh-107-9a479b');
-  });
-});
-
-describe('workspace files', () => {
-  const window = { name: 'gh-107-widgets', title: 'Fix ${x} badge for $5', folders: ['D:/git/widgets', 'D:/git/widgets/.worktrees/107-fix'], file: '' };
-
-  it('lists the folders, ends the title with the window name, replacing each $ in the ticket title, and turns off recommendation prompts', () => {
-    expect(workspaceText(window)).toBe(
-      [
-        '{',
-        '  "folders": [',
-        '    {',
-        '      "path": "D:/git/widgets"',
-        '    },',
-        '    {',
-        '      "path": "D:/git/widgets/.worktrees/107-fix"',
-        '    }',
-        '  ],',
-        '  "settings": {',
-        '    "window.title": "Fix ＄{x} badge for ＄5${separator}${activeEditorShort}${separator}sb:gh-107-widgets",',
-        '    "window.titleSeparator": " · ",',
-        '    "extensions.ignoreRecommendations": true',
-        '  }',
-        '}',
-        '',
-      ].join('\n'),
-    );
-  });
-
-  it('is under the Switchboard home', () => {
-    expect(windowsDir('C:/Users/op')).toBe(join('C:/Users/op', '.switchboard', 'windows'));
-  });
-
-  it('writes a file only when its text changed', () => {
-    const file = join(mkdtempSync(join(tmpdir(), 'switchboard-windows-')), 'windows', 'gh-107-widgets.code-workspace');
-    const written = new Map<string, string>();
-    const past = new Date(Date.now() - 3_600_000);
-
-    writeWorkspaceFile({ ...window, file }, written);
-    utimesSync(file, past, past);
-    writeWorkspaceFile({ ...window, file }, new Map());
-    expect(statSync(file).mtimeMs).toBe(past.getTime());
-
-    writeWorkspaceFile({ ...window, file, title: 'Renamed' }, written);
-    expect(readFileSync(file, 'utf8')).toContain('Renamed');
-  });
-
-  it('rewrites a file changed on disk when no cache holds it', () => {
-    const file = join(mkdtempSync(join(tmpdir(), 'switchboard-windows-')), 'gh-107-widgets.code-workspace');
-
-    writeWorkspaceFile({ ...window, file });
-    writeFileSync(file, 'edited');
-    writeWorkspaceFile({ ...window, file });
-    expect(readFileSync(file, 'utf8')).toBe(workspaceText(window));
-  });
-});
-
 describe('a row waiting on a usage limit (architecture.md § Rate limits)', () => {
   it('stays In progress on the agent\'s turn, with the Rate limited mark and when it resumes on line 3', () => {
     const resetsAt = NOW + 3_600_000;
@@ -887,6 +680,6 @@ describe('a row waiting on a usage limit (architecture.md § Rate limits)', () =
 
     expect(limited).toMatchObject({ mark: { kind: 'limited', glyph: '\u{f700}', title: 'Usage limit' }, stripe: null, turn: 'agent' });
     expect(limited.details[0]?.text).toMatch(/^Usage limit · resumes \d{1,2}:\d{2} [AP]M$/);
-    expect(dockView(snapshot([item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: null, resetsAt: null, exact: false, cli: false, message: null, since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: NOW + 300_000 } })] })]), NOW, W).groups.find((group) => group.rows.length > 0)?.key).toBe('progress');
+    expect(listView(snapshot([item(1, { status: 'running', sessions: [session({ codeMode: true, state: 'failed', stateDetail: 'rate_limit', rateLimit: { kind: 'usage', window: null, resetsAt: null, exact: false, cli: false, message: null, since: NOW, at: NOW, launchId: 'l', attempts: 0, nextAt: NOW + 300_000 } })] })]), NOW, W).groups.find((group) => group.rows.length > 0)?.key).toBe('progress');
   });
 });
