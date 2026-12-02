@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
-import { message, sendAnswer, reply, session, scope, FakeSource, hubAnswer } from './pageFixtures.js';
+import { listGroup, listRow, message, sendAnswer, reply, session, scope, FakeSource, hubAnswer } from './pageFixtures.js';
 import { FakeRecognition } from './fakeRecognition.js';
 
 describe('the page against late answers', () => {
@@ -42,7 +42,7 @@ describe('the page against late answers', () => {
     }
   };
   const scopeOf = (workItemId: number, scopeGen: number, sessionId: string) => ({ ...scope, workItemId, scopeGen, sessionId, conversations: [1, 2].map((id) => ({ ...scope.conversations[0]!, workItemId: id, title: `W${id}`, sessionId: `s${id}` })) });
-  const helloFor = (source: FakeSource, workItemId: number, scopeGen: number, items: unknown[] = []) => source.emit('hello', { key: 'pk', groups: [], scope: scopeOf(workItemId, scopeGen, `s${workItemId}`), sessions: [session({ id: `s${workItemId}` })], items, more: true, state: null, artifacts: [] });
+  const helloFor = (source: FakeSource, workItemId: number, scopeGen: number, items: unknown[] = []) => source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: scopeOf(workItemId, scopeGen, `s${workItemId}`), sessions: [session({ id: `s${workItemId}` })], items, more: true, state: null, artifacts: [] });
   const type = (text: string) => {
     const input = root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')!;
 
@@ -122,10 +122,8 @@ describe('the page against late answers', () => {
     const { page, source } = start(/select/);
 
     helloFor(source, 1, 3);
-    root.querySelector<HTMLElement>('[data-action="picker"]')!.click();
-    root.querySelector<HTMLElement>('.conversation-menu [data-work-item="2"]')!.click();
-    root.querySelector<HTMLElement>('[data-action="picker"]')!.click();
-    root.querySelector<HTMLElement>('.conversation-menu [data-work-item="1"]')!.click();
+    root.querySelector<HTMLElement>('#list .row[data-work-item="2"]')!.click();
+    root.querySelector<HTMLElement>('#list .row[data-work-item="1"]')!.click();
     expect(pending).toHaveLength(1);
     source.emit('scope', { scope: scopeOf(2, 4, 's2') });
     helloFor(source, 2, 4);
@@ -160,7 +158,7 @@ describe('the page against late answers', () => {
       { id: 'u1', title: 'Something else', kind: 'unsupported', questions: [], decisions: [] },
     ];
 
-    source.emit('hello', { key: 'pk', groups: [], scope: scopeOf(1, 3, 's1'), sessions: [session({ id: 's1', provider: 'codex', state: 'waiting', waitingFor: 'question', requests } as never)], items: [], more: false, state: null, artifacts: [] });
+    source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1), listRow(2)])], scope: scopeOf(1, 3, 's1'), sessions: [session({ id: 's1', provider: 'codex', state: 'waiting', waitingFor: 'question', requests } as never)], items: [], more: false, state: null, artifacts: [] });
     expect(root.querySelector('#panel')!.textContent).toContain('Answer it in the terminal.');
     expect(root.querySelector<HTMLInputElement>('.request-field[data-field="q1:key"]')!.type).toBe('password');
     root.querySelector<HTMLElement>('[data-action="request-decision"][data-decision="accept"]')!.click();
@@ -281,11 +279,12 @@ describe('the page against late answers', () => {
 
     // Another work item chosen before its scope comes.
     typeIn('see @sr');
-    click('[data-action="picker"]');
-    click('.conversation-menu [data-work-item="2"]');
+    click('#list .row[data-work-item="2"]');
     pending.shift()!.resolve({ status: 200, body: { files: [{ path: 'src/a.ts', dir: false }] } });
     await flush();
     expect(menu.hidden).toBe(true);
+
+    helloFor(source, 2, 4);
 
     // Sending closes a list open for the text sent, and drops one still on its way.
     typeIn('/co');
@@ -307,8 +306,7 @@ describe('the page against late answers', () => {
     pending.shift()!.resolve({ status: 200, body: { files: [{ path: 'src/a.ts', dir: false }] } });
     await flush();
     expect(menu.hidden).toBe(false);
-    click('[data-action="picker"]');
-    click('.conversation-menu [data-work-item="2"]');
+    click('#list .row[data-work-item="2"]');
     expect(menu.hidden).toBe(true);
     page.close();
   });

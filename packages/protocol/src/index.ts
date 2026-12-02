@@ -57,6 +57,7 @@ export interface SessionEntry {
 export interface ConversationEntry {
   workItemId: number;
   title: string;
+  /** Compatibility for older pages; the hub sends true until the server release removes it. */
   primary: boolean;
   sessionId: string | null;
   state: SessionState | null;

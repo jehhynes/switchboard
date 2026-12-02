@@ -157,19 +157,19 @@ export interface TranscriptCheckpoint {
  * Whether a path names a folder rather than a workspace file (architecture.md § Hub lifecycle, Platforms):
  * workspace files end in `.code-workspace`.
  */
-export function isFolderHost(host: string): boolean {
-  return !/\.code-workspace$/i.test(host.replace(/[\\/]+$/, ''));
+export function isSessionFolder(folder: string): boolean {
+  return !/\.code-workspace$/i.test(folder.replace(/[\\/]+$/, ''));
 }
 
 /**
  * How New session compares paths: `windowFileKey`, except that folders keep their case outside Windows and macOS,
  * so two Linux folders that differ only in case stay distinct (architecture.md § Hub lifecycle, Platforms).
  */
-export function hostKey(host: string): string {
+export function sessionFolderKey(folder: string): string {
   const platform = (globalThis as { process?: { platform?: string } }).process?.platform;
 
   // A POSIX folder name may hold a backslash, so only a trailing separator is dropped there.
-  return isFolderHost(host) && platform !== 'win32' && platform !== 'darwin' ? host.replace(/(.)\/+$/, '$1') : windowFileKey(host);
+  return isSessionFolder(folder) && platform !== 'win32' && platform !== 'darwin' ? folder.replace(/(.)\/+$/, '$1') : windowFileKey(folder);
 }
 
 /** How workspace file paths compare: forward slashes, no trailing slash, lower case, so spellings of one file match. */

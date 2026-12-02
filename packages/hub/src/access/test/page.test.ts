@@ -7,7 +7,7 @@ import type { RemoteAccess } from '../page.js';
 import { createHash } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { Store } from '@switchboard/core';
-import { artifactFile, cookieValue, deviceLabel, knownDevice, pairHtml, SIGNED_OUT_HTML, PAIR_CODE_TRIES, PAIR_MS, PAIR_SCRIPT, pageOrigin, listRowOf, findFiles, pageHeader, loopbackHost, PageAccess, pageCookie, PAGE_LINK_MS, PAGE_SESSION_MS, PAGE_SESSIONS_KEPT, pageActionEvent, pageActions, pageCommandOf, pageGroups, pageList, pageOpens, pageReportOf, poolRowOf, rowOpenUrl, tabUrl } from '../page.js';
+import { artifactFile, cookieValue, deviceLabel, knownDevice, pairHtml, SIGNED_OUT_HTML, PAIR_CODE_TRIES, PAIR_MS, PAIR_SCRIPT, pageOrigin, listRowOf, findFiles, pageHeader, loopbackHost, PageAccess, pageCookie, PAGE_LINK_MS, PAGE_SESSION_MS, PAGE_SESSIONS_KEPT, pageActionEvent, pageActions, pageCommandOf, pageList, pageOpens, pageReportOf, poolRowOf, rowOpenUrl, tabUrl } from '../page.js';
 import { listView } from '../../read-model/listView.js';
 import type { ListView } from '../../read-model/listView.js';
 import { approvalOf, item, NOW, session, snapshot, triage } from '../../test/viewFixtures.js';
@@ -353,15 +353,6 @@ describe('remote access', () => {
     expect(deviceLabel('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36 Edg/141.0.0.0')).toBe('Windows · Edge');
     expect(deviceLabel('Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0')).toBe('Android · Firefox');
     expect(deviceLabel(undefined)).toBe('Unknown device · browser');
-  });
-});
-
-describe('pageGroups', () => {
-  it('lists each work item separately, newest first, and keeps only the selected done item', () => {
-    const view = snapshot([item(1), item(2, { status: 'done' }), item(3)]);
-    expect(pageGroups(view, 'C:/sb/windows').map((group) => group.ids)).toEqual([[3], [1]]);
-    expect(pageGroups(view, 'C:/sb/windows', 2).map((group) => group.ids)).toEqual([[3], [2], [1]]);
-    expect(view.workItems.map((item) => item.id)).toEqual([1, 2, 3]);
   });
 });
 

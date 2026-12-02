@@ -3782,7 +3782,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     return flushing === null || flushing.then(() => selection.latest(mine));
   };
   /**
-   * Opens a work item; `sameHead` for a conversation the shown work item's dropdown made, which opens under its head. `sessionId` names an earlier
+   * Opens a work item; `sameHead` for a session chosen in the shown work item's dropdown, which opens under its head. `sessionId` names an earlier
    * session of it to show read-only; null shows its current session. `behind` selects it for a row menu's control that acts in place: a phone's
    * list and a drawer stay shown, and a refusal shows in the toast.
    */
@@ -3811,10 +3811,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // Choosing a work item hides the drawer, unless the control acts in place.
     if (!behind) closeDrawer();
     // Another work item shows its own head and a placeholder at once, not the one shown before (opening.tsx).
-    // A conversation of the shown work item's dropdown opens under the same head, as before.
+    // A session of the shown work item opens under the same head.
     // Behind a phone's list or a drawer it opens as under the shown head, so a refusal shows in the toast rather than in the conversation the
     // list hides.
-    selection.choose({ workItemId, sessionId }, !sameHead && !behind && (state.scope === null || !state.scope.conversations.some((entry) => entry.workItemId === workItemId)));
+    selection.choose({ workItemId, sessionId }, !sameHead && !behind && state.scope?.workItemId !== workItemId);
     showError(null);
 
     view.list = stay;

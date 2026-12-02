@@ -3,7 +3,6 @@ import type { Session, WorkItem } from '@switchboard/core';
 import { REFUSAL } from '@switchboard/core/route';
 import type { RefusalCode } from '@switchboard/core/route';
 import { windowOf } from './workspaces.js';
-import { pageGroups } from './page.js';
 import type { Snapshot } from '../read-model/snapshot.js';
 
 /** Why the hub refuses a page key that no connected page holds, as after the page's stream ended or the hub restarted (403). */
@@ -40,13 +39,7 @@ export function scopeChanged(): { status: 409; body: { error: string; code: Refu
   return { status: 409, body: { error: CONVERSATION_CHANGED, code: REFUSAL.scopeChanged } };
 }
 
-/** One of a page's conversations (architecture.md § Window scope): a work item of the selected work item's group. */
-export interface ConversationRef {
-  workItemId: number;
-  primary: boolean;
-}
-
-/** What a web page may see: its conversations, and of the selected one its work item and current session (architecture.md § Window scope). */
+/** What a web page may see: its selected work item and session (architecture.md § Window scope). */
 export interface PageScope {
   /** The web page, bound to the work item it selected (architecture.md § Web page). */
   kind: 'page';
@@ -58,8 +51,6 @@ export interface PageScope {
   title: string;
   /** Rises each time the page's selected conversation or its current session changes, so a command for the earlier one is refused. */
   scopeGen: number;
-  /** The selected work item's group in the page's list, the group's own work item first when it has one. */
-  conversations: ConversationRef[];
   /** The selected conversation's work item. */
   workItemId: number | null;
   /** The selected conversation's current session's folder, or the checkout before its first. */
@@ -83,8 +74,6 @@ export interface PageScopesDeps {
 
 interface Page {
   key: string;
-  workItemId: number | null;
-  ticketId: number | null;
   title: string;
   folder: string | null;
   scopeGen: number;
@@ -93,17 +82,15 @@ interface Page {
   /** An earlier session of the selected work item the page shows instead of the current one; null shows the current one. */
   pinned: string | null;
   cwd: string | null;
-  /** The selected work item's group in the page's list, the group's own work item first when it has one. */
-  group: { ids: number[]; head: boolean };
 }
 
 /**
  * The scope rule (architecture.md § Window scope): each web page's conversation stream gets a page key, bound to nothing until it selects a work
- * item, and then to that work item's group in the page's list. Never kept in the store, so a reload starts unbound.
+ * item, and then to that work item. Never kept in the store, so a reload starts unbound.
  */
 export class PageScopes {
   readonly #pages = new Map<string, Page>();
-  /** The latest snapshot, which a page's `select` reads its work item's window and group from. */
+  /** The latest snapshot, which a page's `select` reads its work item's window from. */
   #snapshot: Snapshot | null = null;
 
   constructor(private readonly deps: PageScopesDeps) {}
@@ -112,7 +99,7 @@ export class PageScopes {
   openPage(): string {
     const key = this.deps.newKey?.() ?? randomBytes(24).toString('hex');
 
-    this.#pages.set(key, { key, workItemId: null, ticketId: null, title: '', folder: null, scopeGen: 0, selected: null, sessionId: null, pinned: null, cwd: null, group: { ids: [], head: false } });
+    this.#pages.set(key, { key, title: '', folder: null, scopeGen: 0, selected: null, sessionId: null, pinned: null, cwd: null });
     return key;
   }
 
@@ -136,7 +123,7 @@ export class PageScopes {
     return [...this.#pages.values()].filter((page) => this.#bind(page)).map((page) => page.key);
   }
 
-  /** A page's selected work item again: its title, folder, group and current session; true when its selection or session changed. */
+  /** A page's selected work item again: its title, folder and current session; true when its selection or session changed. */
   #bind(page: Page): boolean {
     const before = { selected: page.selected, sessionId: page.sessionId };
 
@@ -156,26 +143,20 @@ export class PageScopes {
     return changed;
   }
 
-  /** A page's work item's title, the folder its window works in, and its group in the page's list. */
+  /** A page's work item's title and the folder its window works in. */
   #place(page: Page): void {
     const id = page.selected;
 
-    page.workItemId = id;
-
     if (id === null) {
-      page.group = { ids: [], head: false };
       return;
     }
 
     const item = this.deps.store.workItem(id);
     const ticket = item === null ? null : this.deps.store.ticket(item.ticketId);
     const shown = this.#snapshot?.workItems.find((one) => one.id === id);
-    const group = this.#snapshot === null ? undefined : pageGroups(this.#snapshot, this.deps.windows, id).find((one) => one.ids.includes(id));
 
-    page.ticketId = item?.ticketId ?? null;
     page.title = ticket?.title ?? page.title;
     page.folder = (shown === undefined ? null : (windowOf(shown, this.deps.windows)?.folders[0] ?? null)) ?? ticket?.repoRoot ?? null;
-    page.group = group === undefined ? { ids: [id], head: false } : { ids: group.ids, head: group.kind === 'item' };
   }
 
   /**
@@ -188,19 +169,10 @@ export class PageScopes {
     const latest = sessions.at(-1);
     const pinned = page.pinned === null ? undefined : sessions.find((one) => one.id === page.pinned && one !== latest);
     const shown = pinned ?? latest;
-    const item = page.selected === null ? null : this.deps.store.workItem(page.selected);
-    const ticket = item === null ? null : this.deps.store.ticket(item.ticketId);
 
     page.pinned = pinned?.id ?? null;
     page.sessionId = shown?.id ?? null;
-    page.cwd = page.selected === null ? null : (latest?.cwd ?? (page.selected === page.workItemId ? page.folder : ticket?.repoRoot || page.folder));
-  }
-
-  /** A page's conversations: its selected work item's group in the page's list, the group's own work item first when it has one. */
-  #listed(page: Page): ConversationRef[] {
-    const ids = page.selected === null ? [] : page.group.ids.includes(page.selected) ? page.group.ids : [page.selected];
-
-    return ids.filter((id) => this.deps.store.workItem(id) !== null).map((id, index) => ({ workItemId: id, primary: page.group.head && index === 0 && ids === page.group.ids }));
+    page.cwd = page.selected === null ? null : (latest?.cwd ?? page.folder);
   }
 
   /** The page's scope, or null for an unknown key or a page with no selection. */
@@ -209,7 +181,7 @@ export class PageScopes {
 
     return page === undefined || page.selected === null
       ? null
-      : { kind: 'page', key, folder: page.folder, title: page.title, scopeGen: page.scopeGen, conversations: this.#listed(page), workItemId: page.selected, cwd: page.cwd, sessionId: page.sessionId, ...(page.pinned === null ? {} : { earlier: true as const }) };
+      : { kind: 'page', key, folder: page.folder, title: page.title, scopeGen: page.scopeGen, workItemId: page.selected, cwd: page.cwd, sessionId: page.sessionId, ...(page.pinned === null ? {} : { earlier: true as const }) };
   }
 
   /** Whether the key names a connected page. */
@@ -217,16 +189,16 @@ export class PageScopes {
     return this.#pages.has(key);
   }
 
-  /** Whether the work item is one of the page's conversations. */
+  /** Whether the page has selected this work item. */
   holds(key: string, workItemId: number): boolean {
     const page = this.#pages.get(key);
 
-    return page !== undefined && this.#listed(page).some((ref) => ref.workItemId === workItemId);
+    return page !== undefined && page.selected === workItemId && this.deps.store.workItem(workItemId) !== null;
   }
 
   /**
    * Selects any work item the store knows (architecture.md § Web page), raising the page's `scopeGen`; the scope rule then holds it to that work
-   * item's group. `sessionId` names one of the work item's sessions, an earlier one to show it read-only or the current one. False for an unknown
+   * item. `sessionId` names one of the work item's sessions, an earlier one to show it read-only or the current one. False for an unknown
    * key, work item or session.
    */
   select(key: string, workItemId: number, sessionId: string | null = null): boolean {
@@ -249,7 +221,7 @@ export class PageScopes {
     return [...this.#pages.values()].filter((page) => page.selected !== null && page.sessionId === sessionId).map((page) => page.key);
   }
 
-  /** The keys of connected pages that list the work item among their conversations. */
+  /** The keys of connected pages that selected the work item. */
   listing(workItemId: number): string[] {
     return [...this.#pages.keys()].filter((key) => this.holds(key, workItemId));
   }

@@ -147,7 +147,7 @@ describe('readDiff without sides', gitTimeout, () => {
 });
 
 describe('PageChanges.diff', gitTimeout, () => {
-  const scope = (cwd: string): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen: 1, conversations: [], workItemId: 7, cwd, sessionId: 's1' });
+  const scope = (cwd: string): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen: 1, workItemId: 7, cwd, sessionId: 's1' });
 
   it('answers a change row with an ETag, and refuses a path that is not plain or not a change', async () => {
     const repo = busyRepo();
@@ -198,7 +198,7 @@ describe('PageChanges.diff', gitTimeout, () => {
 });
 
 describe('the file view', gitTimeout, () => {
-  const scope = (cwd: string): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen: 1, conversations: [], workItemId: 7, cwd, sessionId: 's1' });
+  const scope = (cwd: string): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen: 1, workItemId: 7, cwd, sessionId: 's1' });
 
   it("reads a file git tracks or would track on disk, and a change row's file at the base, and nothing else", async () => {
     const repo = busyRepo();

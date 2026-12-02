@@ -52,7 +52,7 @@ function stackRepo() {
   return { root: repo.root, git, at, commit, sha, together };
 }
 
-const scope = (cwd: string, patch: Partial<PageScope> = {}): PageScope => ({ kind: 'page', key: 'p', folder: cwd, title: '', scopeGen: 1, conversations: [], workItemId: 7, cwd, sessionId: null, ...patch });
+const scope = (cwd: string, patch: Partial<PageScope> = {}): PageScope => ({ kind: 'page', key: 'p', folder: cwd, title: '', scopeGen: 1, workItemId: 7, cwd, sessionId: null, ...patch });
 
 /** A page's stack reads; `gh` registers the GitHub code host reading through it. */
 function page(cwd: string, { gh, ...patch }: Partial<PageStackDeps> & { gh?: (repo: string) => Gh } = {}) {

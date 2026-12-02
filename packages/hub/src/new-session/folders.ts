@@ -2,19 +2,19 @@ import { realpathSync, statSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
-import { hostKey, isFolderHost } from '@switchboard/core';
+import { sessionFolderKey, isSessionFolder } from '@switchboard/core';
 import { SKIPPED } from '../access/page.js';
 
 /**
  * A folder as the hub records it: its real path, which resolves links and, on Windows, the case of each name, so every spelling of one folder
  * gives one path; null for a path that is not a readable folder, or one whose name ends in `.code-workspace`, which `windowOf` would read as a
- * workspace file (`isFolderHost`).
+ * workspace file (`isSessionFolder`).
  */
 export function canonicalFolder(path: string): string | null {
   try {
     const real = realpathSync.native(path);
 
-    return statSync(real).isDirectory() && isFolderHost(real) ? real : null;
+    return statSync(real).isDirectory() && isSessionFolder(real) ? real : null;
   } catch {
     return null;
   }
@@ -49,10 +49,10 @@ export interface FolderListing {
   more: boolean;
 }
 
-/** Whether canonical `folder` is canonical `root` or inside it, in any spelling `hostKey` treats as one. */
+/** Whether canonical `folder` is canonical `root` or inside it, in any spelling `sessionFolderKey` treats as one. */
 function within(folder: string, root: string): boolean {
-  const inner = hostKey(folder);
-  const outer = hostKey(root).replace(/\/+$/, '');
+  const inner = sessionFolderKey(folder);
+  const outer = sessionFolderKey(root).replace(/\/+$/, '');
 
   return inner === outer || inner.startsWith(`${outer}/`);
 }
@@ -94,7 +94,7 @@ export async function folderPlaces(roots: FolderRoots, local: boolean, platform:
   const seen = new Set<string>();
   const group = (folders: readonly string[]): string[] =>
     folders.filter((folder) => {
-      const key = hostKey(folder);
+      const key = sessionFolderKey(folder);
 
       if (seen.has(key) || canonicalFolder(folder) === null) {
         return false;

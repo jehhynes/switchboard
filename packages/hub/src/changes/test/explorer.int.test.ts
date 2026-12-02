@@ -39,7 +39,7 @@ function deps(source = 'github', folders: string[] = []): ExplorerDeps & { learn
   };
 }
 
-const scopeOf = (cwd: string | null, workItemId: number | null = 7): PageScope => ({ kind: 'page', key: 'p', folder: cwd ?? '', title: '', scopeGen: 1, conversations: [], workItemId, cwd, sessionId: null });
+const scopeOf = (cwd: string | null, workItemId: number | null = 7): PageScope => ({ kind: 'page', key: 'p', folder: cwd ?? '', title: '', scopeGen: 1, workItemId, cwd, sessionId: null });
 
 describe('explorer folder rules', () => {
   it('hides .git and node_modules at any depth, in any case', () => {

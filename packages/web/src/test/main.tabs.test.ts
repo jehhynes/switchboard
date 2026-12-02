@@ -644,9 +644,9 @@ describe('the page in use', () => {
     openMore();
     click('#list .row[data-work-item="2"]');
     expect(menu()).toBeNull();
-    hello(source, { artifacts });
-    openMore();
     hello(source, { artifacts, scope: { ...scope, workItemId: 2, scopeGen: 4 } });
+    openMore();
+    hello(source, { artifacts, scope: { ...scope, workItemId: 1, scopeGen: 5 } });
     expect(root.querySelector('#detail .tab-more')).not.toBeNull();
     expect(menu()).toBeNull();
 

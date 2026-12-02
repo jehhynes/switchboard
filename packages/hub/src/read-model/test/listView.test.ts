@@ -16,6 +16,13 @@ const worktree = { id: 1, ticketId: 7, path: 'D:/git/widgets/.worktrees/107-fix'
 const row = (entry: WorkItemView): ListRow => listView(snapshot([entry]), NOW, W).groups.flatMap((group) => group.rows)[0]!;
 
 describe('listView', () => {
+  it('marks an idle promptless standalone session Idle with no turn, then gives a running turn to the agent', () => {
+    const standalone = item(7, { status: 'running', interactive: true, sessions: [session({ state: 'idle', promptless: true })] });
+
+    expect(row(standalone)).toMatchObject({ mark: { kind: 'idle', title: 'Idle' }, turn: null });
+    expect(row({ ...standalone, sessions: [session({ state: 'running', promptless: true })] }).turn).toBe('agent');
+  });
+
   it('names an ad-hoc row by how it was made, and a scheduled row by its playbook (PRD R27, R82)', () => {
     const adhoc = { ...item(7).ticket, source: 'adhoc', sourceKey: '3', url: '' };
 

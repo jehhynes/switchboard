@@ -153,7 +153,7 @@ describe('readChanges with a range', gitTimeout, () => {
 });
 
 describe('PageChanges with a range', gitTimeout, () => {
-  const scope = (cwd: string): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen: 1, conversations: [], workItemId: 7, cwd, sessionId: 's1' });
+  const scope = (cwd: string): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen: 1, workItemId: 7, cwd, sessionId: 's1' });
 
   it('PageChanges_Uncommitted_AnswersTheListDiffsAndFilesAgainstHead', { timeout: 30_000 }, async () => {
     const repo = busyRepo();

@@ -18,7 +18,7 @@ afterAll(() => removeRepos());
 const gitTimeout = { timeout: ciTimeouts.testTimeout ?? (process.platform === 'win32' ? 15_000 : 5_000) };
 
 describe('PageChanges', gitTimeout, () => {
-  const scope = (cwd: string | null, scopeGen = 1): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, conversations: [], workItemId: 7, cwd, sessionId: 's1' });
+  const scope = (cwd: string | null, scopeGen = 1): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, workItemId: 7, cwd, sessionId: 's1' });
 
   it("answers the page's selected conversation's changes with the scope generation it read them for", async () => {
     const repo = busyRepo();
@@ -73,7 +73,7 @@ describe('PageChanges', gitTimeout, () => {
 });
 
 describe('PageChanges reuses the list read', gitTimeout, () => {
-  const scope = (cwd: string, scopeGen = 1): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, conversations: [], workItemId: 7, cwd, sessionId: 's1' });
+  const scope = (cwd: string, scopeGen = 1): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, workItemId: 7, cwd, sessionId: 's1' });
   /** nodeGit, recording each invocation's arguments. */
   const recording = () => {
     const calls: string[][] = [];
@@ -236,7 +236,7 @@ describe('PageChanges reuses the list read', gitTimeout, () => {
 });
 
 describe('viewed ticks', gitTimeout, () => {
-  const scope = (cwd: string, scopeGen = 1): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, conversations: [], workItemId: 7, cwd, sessionId: 's1' });
+  const scope = (cwd: string, scopeGen = 1): PageScope => ({ kind: 'page', key: 'p1', folder: cwd, title: 'T', scopeGen, workItemId: 7, cwd, sessionId: 's1' });
 
   it("gives each row its content's blob ID, or deleted, and marks a row viewed only at the hash it was ticked at", { timeout: 30_000 }, async () => {
     const repo = busyRepo();

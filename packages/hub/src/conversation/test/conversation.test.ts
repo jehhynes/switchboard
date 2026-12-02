@@ -134,7 +134,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
 
     expect(mine.frames[0]).toMatchObject({ type: 'hello', scope: { kind: 'page', workItemId: 2, sessionId: 's2', conversations: [{ workItemId: 2, primary: true, title: 'Issue <1>' }] } });
     expect((mine.frames[0]!['scope'] as { conversations: unknown[] }).conversations).toHaveLength(1);
-    expect(scopes.scope(theirs.key)?.conversations).toEqual([{ workItemId: 3, primary: true }]);
+    expect(scopes.scope(theirs.key)?.workItemId).toBe(3);
 
     // Selecting a standalone session raises the scope generation, and the page starts from that conversation's hello.
     expect(service.select(mine.key, { workItemId: mineSession })).toEqual({ status: 200, body: { scopeGen: 2 } });
@@ -158,8 +158,8 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     const folder = open(inFolder);
     const itemPage = open(2);
 
-    expect(scopes.scope(folder.key)).toMatchObject({ kind: 'page', workItemId: inFolder, sessionId: 'f1', conversations: [{ workItemId: inFolder, primary: true }] });
-    expect(scopes.scope(itemPage.key)?.conversations).toEqual([{ workItemId: 2, primary: true }]);
+    expect(scopes.scope(folder.key)).toMatchObject({ kind: 'page', workItemId: inFolder, sessionId: 'f1' });
+    expect(scopes.scope(itemPage.key)?.workItemId).toBe(2);
     expect(service.history(folder.key, { scopeGen: 1, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(service.history(itemPage.key, { scopeGen: 1, sessionId: 'f1', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(await sendVia(service, { window: itemPage.key, scopeGen: 1, opId: 'h3', sessionId: 'f1', launch: null, text: 'hi' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
@@ -184,7 +184,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
 });
 
 describe('refusal', () => {
-  const shown: PageScope = { kind: 'page', key: 'p', folder: null, title: 'T', scopeGen: 2, conversations: [], workItemId: 1, cwd: null, sessionId: 's1' };
+  const shown: PageScope = { kind: 'page', key: 'p', folder: null, title: 'T', scopeGen: 2, workItemId: 1, cwd: null, sessionId: 's1' };
 
   it('says which scope fact failed: a key no page holds, a page with nothing open, another session, or a stale generation', () => {
     expect(refusal({ known: false, scope: null }, 2, 's1')).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });

@@ -42,7 +42,7 @@ import { CATEGORIES, historyView } from '../read-model/history.js';
 import { providerChoiceError } from '../new-session/newSession.js';
 import type { PageActionExtra, PageFile, PageHeader, PageListGroup } from '../access/page.js';
 import { GONE_ITEM, NOT_IN_SESSION, outOfScope, pageClosed, scopeChanged } from '../access/pageScopes.js';
-import type { ConversationRef, PageScope, PageScopes } from '../access/pageScopes.js';
+import type { PageScope, PageScopes } from '../access/pageScopes.js';
 import { ClaudeConversationAdapter } from './claudeConversation.js';
 import { SessionTitles } from './sessionTitles.js';
 import type { ConversationAdapter, ConversationChanged, DeliveryOutcome, NativeRequest } from './conversationAdapter.js';
@@ -268,7 +268,7 @@ export interface ConversationEntry {
 }
 
 /** The scope a window is sent: its conversations as dropdown entries. */
-export type ScopeView = Omit<PageScope, 'conversations'> & { conversations: ConversationEntry[] };
+export type ScopeView = PageScope & { conversations: ConversationEntry[] };
 
 /** Why a message waiting to be typed is no longer typed into its session. */
 export const NEWER_SESSION = 'A newer session of this work item started; the message was not sent.';
@@ -555,9 +555,8 @@ export class ConversationService {
     const pages = [...this.#streams.keys()].filter((key) => this.deps.pageScopes.isPage(key));
 
     for (const key of pages) {
-      for (const ref of this.deps.pageScopes.scope(key)?.conversations ?? []) {
-        for (const session of this.deps.store.sessions.sessionsFor(ref.workItemId)) this.#titles.title(session);
-      }
+      const id = this.deps.pageScopes.scope(key)?.workItemId;
+      if (id != null) for (const session of this.deps.store.sessions.sessionsFor(id)) this.#titles.title(session);
     }
 
     if (this.#titles.version !== this.#titlesSent) {
@@ -1023,43 +1022,41 @@ export class ConversationService {
   }
 
   /**
-   * The dropdown's entries of a page's conversations: each one's title, current session's state, provider, name (`#sessionName`) and unread
-   * count, and its earlier sessions, newest first.
+   * The selected work item's session metadata, in the wire array older pages expect.
    */
-  entries(refs: ConversationRef[]): ConversationEntry[] {
-    return refs.flatMap((ref) => {
-      const item = this.deps.store.work.workItem(ref.workItemId);
-      const ticket = item === null ? null : this.deps.store.work.ticket(item.ticketId);
+  entries(workItemId: number | null): ConversationEntry[] {
+    const item = workItemId === null ? null : this.deps.store.work.workItem(workItemId);
+    const ticket = item === null ? null : this.deps.store.work.ticket(item.ticketId);
 
-      if (item === null || ticket === null) {
-        return [];
-      }
+    if (item === null || ticket === null) {
+      return [];
+    }
 
-      const all = this.deps.store.sessions.sessionsFor(item.id);
-      const session = all.at(-1) ?? null;
-      const view = session === null ? null : this.#view(session, true, this.deps.hooks());
-      const earlier = all.slice(0, -1).reverse().map((one) => sessionEntry(one, this.#sessionName(one), this.deps.providerView(one)));
+    const all = this.deps.store.sessions.sessionsFor(item.id);
+    const session = all.at(-1) ?? null;
+    const view = session === null ? null : this.#view(session, true, this.deps.hooks());
+    const earlier = all.slice(0, -1).reverse().map((one) => sessionEntry(one, this.#sessionName(one), this.deps.providerView(one)));
 
-      return [
-        {
-          workItemId: item.id,
-          title: ticket.title,
-          primary: ref.primary,
-          sessionId: session?.id ?? null,
-          state: view?.state ?? null,
-          conversation: view?.conversation ?? null,
-          unread: session === null ? 0 : this.deps.store.conversations.unreadCount(session.id),
-          ...(view?.provider === undefined ? {} : { provider: view.provider }),
-          ...(session === null ? {} : { sessionTitle: this.#sessionName(session), sessionStartedAt: session.startedAt }),
-          ...(earlier.length === 0 ? {} : { sessions: earlier }),
-        },
-      ];
-    });
+    return [
+      {
+        workItemId: item.id,
+        title: ticket.title,
+        // Older pages read this field; remove with the server release.
+        primary: true,
+        sessionId: session?.id ?? null,
+        state: view?.state ?? null,
+        conversation: view?.conversation ?? null,
+        unread: session === null ? 0 : this.deps.store.conversations.unreadCount(session.id),
+        ...(view?.provider === undefined ? {} : { provider: view.provider }),
+        ...(session === null ? {} : { sessionTitle: this.#sessionName(session), sessionStartedAt: session.startedAt }),
+        ...(earlier.length === 0 ? {} : { sessions: earlier }),
+      },
+    ];
   }
 
   /** The scope as the window is sent it, with its conversations as dropdown entries. */
   scopeView(scope: PageScope | null): ScopeView | null {
-    return scope === null ? null : { ...scope, conversations: this.entries(scope.conversations) };
+    return scope === null ? null : { ...scope, conversations: this.entries(scope.workItemId) };
   }
 
   /** The dropdown each window was last sent. */
@@ -1728,7 +1725,7 @@ export class ConversationService {
     }
   }
 
-  /** Sends each window its dropdown when an entry changed while its selection did not: a conversation added or done, a title, state or count. */
+  /** Sends each page its selected work item's session metadata when it changes without changing the selection. */
   conversationsChanged(): void {
     for (const key of this.#streams.keys()) {
       const scope = this.deps.pageScopes.scope(key);
@@ -1737,7 +1734,7 @@ export class ConversationService {
         continue;
       }
 
-      const conversations = this.entries(scope.conversations);
+      const conversations = this.entries(scope.workItemId);
       const text = JSON.stringify(conversations);
 
       if (this.#conversationsShown.get(key) !== text) {

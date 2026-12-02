@@ -342,7 +342,7 @@ describe('the page in use', () => {
     hello(source, { sessions: [session({ provider: 'claude' })] });
     typed('The work item draft');
     click('[data-action="picker"]');
-    expect([...root.querySelectorAll('.conversation-menu .menu-row')].map((row) => row.textContent)).toEqual(['Fix it', 'Side', 'New session in this work item…']);
+    expect([...root.querySelectorAll('.conversation-menu .menu-row')].map((row) => row.textContent)).toEqual(['Fix it', 'New session in this work item…']);
     click('[data-action="new-conversation"]');
     await flush();
 
@@ -473,20 +473,21 @@ describe('the page in use', () => {
     hello(source, { ...kept, scope: { ...scope, workItemId: 2 }, tabs: { tab: 'console', closed: [] } });
     expect(shown()).toBe('conversation');
 
-    // A conversation of its dropdown the hub refuses to open leaves the open one's tab as it was.
+    // A refused work item shows why it could not open under its own title.
     openHistory();
     click('.header > button.back-toggle');
     refuse = true;
     click('[data-work-item="1"]');
     await flush();
+    await flush();
     refuse = false;
-    expect(shown()).toBe('history');
+    expect(root.querySelector('.opening-why')?.textContent).toBe('That work item is gone.');
 
     // A reload: the conversation.
     page.close();
     page = open();
     source = FakeSource.last!;
-    hello(source, { ...kept, scope: { ...scope, workItemId: 2 } });
+    hello(source, { ...kept, scope });
     source.emit('pane', { pane: paired });
     expect(shown()).toBe('conversation');
     page.close();

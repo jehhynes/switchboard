@@ -376,20 +376,6 @@ export function cookieValue(header: string | undefined, name: string): string | 
   return null;
 }
 
-/** One work item in the page's conversation selector. */
-export interface PageGroup {
-  kind: 'item';
-  title: string;
-  ids: number[];
-}
-
-/** Open work items, newest first, retaining the selected work item when done. */
-export function pageGroups(snapshot: Snapshot, _windows: string, keep: number | null = null): PageGroup[] {
-  return snapshot.workItems.filter((item) => item.status !== 'done' || item.id === keep)
-    .sort((a, b) => b.id - a.id)
-    .map((item) => ({ kind: 'item', title: item.ticket.title, ids: [item.id] }));
-}
-
 /**
  * A row of the page's list: the list row's three lines, its mark and its stripe, as the hub's list view built them (architecture.md § Web page); a work item's
  * with its ID, or a pool ticket's, which has no conversation, with its ticket's ID and no work item.

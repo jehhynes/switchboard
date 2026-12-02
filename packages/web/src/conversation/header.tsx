@@ -1,4 +1,4 @@
-// The conversation's header (architecture.md § Web page): the dropdown of the selected work item's conversations, the row's actions, and the
+// The conversation's header (architecture.md § Web page): the selected work item's session dropdown, the row's actions, and the
 // tabs under it or the switch atop the side column.
 import type { ComponentChildren, VNode } from 'preact';
 import { providerMark } from '@switchboard/conversation/providerIcons';
@@ -6,7 +6,7 @@ import { selectedEntry, selectedRow, stateIcon } from '../shell/model.js';
 import type { PageState } from '../shell/model.js';
 import { ago, LINK_LABEL_MAX, rowKey } from '../tabs/render.js';
 import type { View } from '../tabs/render.js';
-import { stripContent, UnreadDot } from '../tabs/strip.js';
+import { stripContent } from '../tabs/strip.js';
 import type { TabStripOptions } from '../tabs/strip.js';
 import { ConnectionDot } from '../connection/connectionView.js';
 import { trusted } from '../markdown/trusted.js';
@@ -195,9 +195,9 @@ const conversationProvider = (entry: Entry, state: PageState): string | undefine
 
 /**
  * The dropdown's button: the state codicon, the work item's title over the session's name, muted and left out when it is the title, the
- * provider's mark, and the unread dot while another conversation has unread items.
+ * provider's mark.
  */
-function PickerLabel({ icon, mark = '', title, session, unread = false }: { icon: VNode; mark?: string; title: string; session?: string | undefined; unread?: boolean }) {
+function PickerLabel({ icon, mark = '', title, session }: { icon: VNode; mark?: string; title: string; session?: string | undefined }) {
   return (
     <>
       {icon}
@@ -206,27 +206,24 @@ function PickerLabel({ icon, mark = '', title, session, unread = false }: { icon
         <span class="title">{title}</span>
         {session === undefined || session === title ? null : <span class="picker-session">{session}</span>}
       </span>
-      {unread ? <UnreadDot label="Unread replies or state" /> : null}
     </>
   );
 }
 
 /**
  * A conversation as each of the dropdown's rows draws it: its current session's state
- * codicon, provider's mark and name as its CLI gives it (`sessionTitle`, the work item's title from a hub that sends none), and the unread dot when
- * `unread` (architecture.md § Unread).
+ * codicon, provider's mark and name as its CLI gives it (`sessionTitle`, the work item's title from a hub that sends none), for the selected work item.
  */
-function ConversationLabel({ entry, state, unread = false }: { entry: Entry; state: PageState; unread?: boolean }) {
+function ConversationLabel({ entry, state }: { entry: Entry; state: PageState }) {
   return (
     <>
       <SessionLabel icon={conversationIcon(entry, state)} mark={markOf(conversationProvider(entry, state), state)} title={entry.sessionTitle ?? entry.title} />
-      {unread ? <UnreadDot label="Unread replies or state" /> : null}
     </>
   );
 }
 
 
-/** The header: the dropdown of the selected work item's conversations, its button drawn as its rows are, and the row's actions. */
+/** The header: the selected work item's session dropdown, its button drawn as its rows are, and the row's actions. */
 export function renderHeader(state: PageState, view: View, now = Date.now()): VNode {
   const scope = state.scope!;
   const earlier = scope.earlier === true ? (selectedEntry(state)?.sessions?.find((one) => one.sessionId === scope.sessionId) ?? null) : null;
@@ -235,22 +232,19 @@ export function renderHeader(state: PageState, view: View, now = Date.now()): VN
   const shownName = earlier?.title ?? selected?.sessionTitle;
   const title = selected?.title ?? scope.title;
   const tooltip = shownName === undefined || shownName === title ? title : `${shownName} · ${title}`;
-  // The button carries the dot while a conversation the operator is not looking at has unseen items.
-  const othersUnread = scope.conversations.some((entry) => entry.workItemId !== scope.workItemId && entry.unread > 0);
   // New conversation…'s draft shows in the shown work item in place of its current session until its first message starts one.
   const drafting = view.newDraft !== null && view.newDraft.workItemId === scope.workItemId;
   const pickerMenu =
     view.picker ? (
-      <ul class="glass menu conversation-menu" role="menu" aria-label="Work items and sessions">
-        {scope.conversations.flatMap((entry) => [
-          <li role="none" key={entry.workItemId}>
-            <button type="button" class="menu-row conversation-row" role="menuitemradio" aria-checked={entry.workItemId === scope.workItemId && scope.earlier !== true && !drafting} data-action="select" data-work-item={String(entry.workItemId)}>
-              <ConversationLabel entry={entry} state={state} unread={entry.workItemId !== scope.workItemId && entry.unread > 0} />
+      <ul class="glass menu conversation-menu" role="menu" aria-label="Sessions">
+        {selected === null ? null : <>
+          <li role="none">
+            <button type="button" class="menu-row conversation-row" role="menuitemradio" aria-checked={scope.earlier !== true && !drafting} data-action="select" data-work-item={String(selected.workItemId)}>
+              <ConversationLabel entry={selected} state={state} />
             </button>
-          </li>,
-          // The shown conversation's earlier sessions, newest first, as an approval, a retry or a setup session left them.
-          ...(entry.workItemId === scope.workItemId ? (entry.sessions ?? []) : []).map((one) => <SessionRowButton entry={entry} one={one} state={state} now={now} />),
-        ])}
+          </li>
+          {(selected.sessions ?? []).map((one) => <SessionRowButton entry={selected} one={one} state={state} now={now} />)}
+        </>}
         <Separator />
         <li role="none">
           <button type="button" class="menu-row new-row" role="menuitem" data-action="new-conversation">
@@ -279,7 +273,7 @@ export function renderHeader(state: PageState, view: View, now = Date.now()): VN
           ) : selected === null ? (
             <PickerLabel icon={<Codicon {...stateIcon(state.session?.state, state.session?.waitingFor, state.session?.limit)} />} title={title} />
           ) : (
-            <PickerLabel icon={<Codicon {...conversationIcon(selected, state)} />} mark={markOf(conversationProvider(selected, state), state)} title={title} session={selected.sessionTitle} unread={othersUnread} />
+            <PickerLabel icon={<Codicon {...conversationIcon(selected, state)} />} mark={markOf(conversationProvider(selected, state), state)} title={title} session={selected.sessionTitle} />
           )}
           <span class="codicon codicon-chevron-down" aria-hidden="true"></span>
         </button>

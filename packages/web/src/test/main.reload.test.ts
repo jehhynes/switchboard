@@ -943,7 +943,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("brings a file tab back to where it was scrolled, keeps the artifact shown before a dropdown conversation, and keeps another page's tab sets", async () => {
+  it("brings a file tab back to where it was scrolled, keeps the artifact shown before another work item, and keeps another page's tab sets", async () => {
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1');
 
@@ -979,14 +979,12 @@ describe('the page in use', () => {
     resizeTo(1440);
     expect(doc().scrollTop).toBe(380);
 
-    // An artifact shown on work item 1 stays its tab after a conversation of its dropdown and back.
+    // An artifact shown on work item 1 stays its tab after another work item and back.
     click('#detail .artifact-tab[data-path="chat/p.html"] .tab-open');
     expect(root.querySelector('#detail .artifact-tab.selected')?.getAttribute('data-path')).toBe('chat/p.html');
-    click('#head [data-action="picker"]');
-    click('#head [data-action="select"][data-work-item="2"]');
+    click('#list [data-work-item="2"]');
     helloFor(source, 2);
-    click('#head [data-action="picker"]');
-    click('#head [data-action="select"][data-work-item="1"]');
+    click('#list [data-work-item="1"]');
     helloFor(source, 1);
     expect(root.querySelector('#detail .artifact-tab.selected')?.getAttribute('data-path')).toBe('chat/p.html');
 

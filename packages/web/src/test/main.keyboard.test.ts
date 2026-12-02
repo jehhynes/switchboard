@@ -482,7 +482,7 @@ it('keeps a phone list\'s selection on the open work item when Back returns to t
   expect([...root.querySelectorAll<HTMLElement>('.row.selected, .row[aria-current="true"]')].map((one) => one.dataset['row'])).toEqual(['item:1']);
 });
 
-it('selects a conversation of the open work item\'s host group from its click, before its scope comes, and goes back to the open one when the hub refuses it', async () => {
+it('selects a work item before its scope comes, and shows a refusal under the requested work item', async () => {
   const source = start([group('review', [row(1), row(2)])]);
   const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, conversations: [{ workItemId: 1, title: 'Item 1', primary: true, sessionId: null, state: 'idle', conversation: 'full', unread: 0 }, { workItemId: 2, title: 'Item 2', primary: false, sessionId: null, state: 'idle', conversation: 'full', unread: 0 }], workItemId: id, cwd: 'D:/scratch', sessionId: null });
   source.emit('scope', { scope: scope(1) });
@@ -499,7 +499,8 @@ it('selects a conversation of the open work item\'s host group from its click, b
   expect(marked()).toEqual(['item:1']);
   await flush();
   await flush();
-  expect(marked()).toEqual(['item:2']);
+  expect(marked()).toEqual(['item:1']);
+  expect(el('.opening-why').textContent).toBe('No longer available.');
 });
 
 it('selects the work item the hub shows by itself, as New session opens one, over the one the page last asked for', async () => {
@@ -513,7 +514,7 @@ it('selects the work item the hub shows by itself, as New session opens one, ove
   expect([...root.querySelectorAll<HTMLElement>('.row.selected, .row[aria-current="true"]')].map((one) => one.dataset['row'])).toEqual(['item:3']);
 });
 
-it('keeps the latest choice under the shown head selected while a late scope of an earlier one, or of its earlier session, comes', async () => {
+it('keeps the latest work item choice selected while a late scope of an earlier choice comes', async () => {
   const source = start([group('review', [row(1), row(2), row(3)])]);
   const conversations = [1, 2, 3].map((id) => ({ workItemId: id, title: `Item ${id}`, primary: id === 1, sessionId: null, state: 'idle', conversation: 'full', unread: 0 }));
   const scope = (id: number, gen = id) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: gen, conversations, workItemId: id, cwd: 'D:/scratch', sessionId: null });
@@ -544,20 +545,7 @@ it('keeps the latest choice under the shown head selected while a late scope of 
   gate = null; release(); await flush(); await flush();
   source.emit('scope', { scope: scope(3, 11) });
   expect(marked()).toEqual(['item:3']);
-  // 2, then an earlier session of 3, the one shown, before 2's answer: 3 is selected, and stays after 2's late scope and 3's own.
-  gate = new Promise((done) => { release = done; });
-  el('.row[data-row="item:2"]').click();
-  await flush();
-  const earlier = document.createElement('button');
-  earlier.dataset['action'] = 'select-session'; earlier.dataset['workItem'] = '3'; earlier.dataset['session'] = 'old';
-  root.append(earlier);
-  earlier.click();
-  expect(marked()).toEqual(['item:3']);
-  source.emit('scope', { scope: scope(2, 20) });
-  expect(marked()).toEqual(['item:3']);
-  gate = null; release(); await flush(); await flush();
-  source.emit('scope', { scope: { ...scope(3, 21), sessionId: 'old', earlier: true } });
-  expect(marked()).toEqual(['item:3']);
+
 });
 
 it('cycles F8 in list order through operator-turn rows, opens a closed group and clears a hiding search', async () => {

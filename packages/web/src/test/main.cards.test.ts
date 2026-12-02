@@ -1300,7 +1300,7 @@ describe('the page in use', () => {
     paired.close();
   });
 
-  it('opens the dropdown, selects another conversation, pages back, and folds a focused reply', async () => {
+  it('opens the session dropdown, selects another work item, pages back, and folds a focused reply', async () => {
     const { page, source } = start();
 
     hello(source, { items: [reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })], settings: { briefReplies: true } });
@@ -1308,11 +1308,12 @@ describe('the page in use', () => {
     click('[data-action="more"]');
     expect(shownText()).toContain('Whole reply.');
     click('[data-action="picker"]');
-    expect([...root.querySelectorAll('.conversation-menu .menu-row')].map((row) => row.textContent)).toEqual(['Fix it', 'Side', 'New session in this work item…']);
-    click('.conversation-menu [data-work-item="2"]');
+    expect([...root.querySelectorAll('.conversation-menu .menu-row')].map((row) => row.textContent)).toEqual(['Fix it', 'New session in this work item…']);
+    click('#list .row[data-work-item="2"]');
     await flush();
     expect(posts.find((post) => post.url.endsWith('/select'))?.body['workItemId']).toBe(2);
     expect(location.hash).toBe('#w=2');
+    hello(source, { scope: { ...scope, workItemId: 2, scopeGen: 4 } });
     answers['/history'] = { status: 200, body: { items: [message('m0', 0)], more: false } };
     click('[data-action="earlier"]');
     await flush();

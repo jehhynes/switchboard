@@ -5,7 +5,7 @@ import type { FSWatcher } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
-import { hostKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, Store, switchboardHome, ticketRoot } from '@switchboard/core';
+import { sessionFolderKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, Store, switchboardHome, ticketRoot } from '@switchboard/core';
 import { resumesHeld, sessionViewOf, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import { reportInput, reportTools } from '@switchboard/core';
 import type { FlowEvent, Registry, ReportTool, SourceSettings, ViewSettings } from '@switchboard/core';
@@ -429,7 +429,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
     return item === null ? { refused: failed } : { workItemId: item };
   };
-  const sameFolder = (one: string, other: string): boolean => hostKey(one) === hostKey(other);
+  const sameFolder = (one: string, other: string): boolean => sessionFolderKey(one) === sessionFolderKey(other);
 
   // The web page's console of a held session (architecture.md § Web page).
   /**
@@ -454,7 +454,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         deps.log(`workspace file ${window.file} not written: ${String(error)}`, 'warn');
         return `The workspace file was not written: ${(error as Error).message}`;
       }
-
     }
 
     try {
@@ -654,7 +653,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       const item = store.work.workItem(workItemId);
       const ticket = item === null ? null : store.work.ticket(item.ticketId);
 
-      if (ticket?.source === 'adhoc' && ticket.title === NEW_CONVERSATION_TITLE && (item?.interactive)) {
+      if (ticket?.source === 'adhoc' && ticket.title === NEW_CONVERSATION_TITLE && item?.interactive) {
         runtime.send({ type: 'conversation-title', workItemId, text });
       }
     },

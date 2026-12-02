@@ -20,7 +20,7 @@ beforeAll(() => isolateGit());
 const gitTimeout = { timeout: process.platform === 'win32' ? 30_000 : 10_000 };
 
 function page(cwd: string, patch: Partial<PageTreeDeps> = {}) {
-  let current: PageScope = { kind: 'page', key: 'p', folder: cwd, title: '', scopeGen: 1, conversations: [], workItemId: 7, cwd, sessionId: null };
+  let current: PageScope = { kind: 'page', key: 'p', folder: cwd, title: '', scopeGen: 1, workItemId: 7, cwd, sessionId: null };
 
   return { tree: new PageTree({ isPage: (key) => key === 'p', scope: () => current, ...patch }), move: (next: Partial<PageScope>) => (current = { ...current, ...next }) };
 }

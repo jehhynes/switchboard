@@ -497,7 +497,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     // Any work item, where a window may select only its own conversations.
     expect(service.select(page.key, { workItemId: 3 })).toEqual({ status: 200, body: { scopeGen: 1 } });
-    expect(scopes.scope(page.key)).toMatchObject({ kind: 'page', workItemId: 3, sessionId: 's3', cwd: 'D:/w3', conversations: [{ workItemId: 3, primary: true }] });
+    expect(scopes.scope(page.key)).toMatchObject({ kind: 'page', workItemId: 3, sessionId: 's3', cwd: 'D:/w3' });
     expect(page.frames.map((frame) => frame.type)).toEqual(['hello', 'scope', 'hello']);
     expect(page.frames[2]).toMatchObject({ scope: { kind: 'page', workItemId: 3 }, key: page.key });
 
