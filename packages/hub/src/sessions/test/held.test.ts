@@ -91,8 +91,7 @@ describe('orphans across holder and hub versions (architecture.md § Visibility 
     await spawner.spawn({ session: 'o1', label, ...(owner === undefined ? {} : { owner }), file: 'claude', args: [], cwd: 'D:/acme', env: {}, cols: 80, rows: 24 });
     spawner.close();
 
-    // The fixture's Code Mode runner is left out, so the hub's own ends the orphan over the wire.
-    const context = setup(config(), () => T0, { claude: fakeRunner(), codeMode: undefined } as unknown as Parameters<typeof setup>[2], undefined, {}, { holder: { lockHeld: async () => true } });
+    const context = setup(config(), () => T0, { claude: fakeRunner() }, undefined, {}, { holder: { lockHeld: async () => true } });
 
     expect((await context.runtime.listHeld()).map((one) => [one.session, one.key, one.nativeSessionId, one.orphan])).toEqual([['o1', 'gh 7', NATIVE, true]]);
     expect(await context.runtime.stopHeld(NATIVE.slice(0, 8))).toEqual({ stopped: 'o1' });

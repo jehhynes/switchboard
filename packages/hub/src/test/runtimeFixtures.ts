@@ -2,14 +2,13 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { ExternalSessionRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
-import type { RosterEntry } from '@switchboard/claude';
+import { CODE_MODE_ON, ExternalSessionRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
 import { RetiredExecRunner } from '@switchboard/codex';
 import { describeGithub, GithubSource, parseGithubConfig } from '@switchboard/github';
 import type { Exec, ExecResult } from '@switchboard/claude';
 import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, reportTools, sessionViewOf, Store, UNCONFIRMED_DONE } from '@switchboard/core';
-import { recordPath } from '@switchboard/holder';
-import type { SessionEntry } from '@switchboard/holder';
+import { HolderError, PROTOCOL, recordPath } from '@switchboard/holder';
+import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
 import type { ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, PullRequestStatus, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
@@ -59,7 +58,7 @@ export function config(patch: Partial<Settings['sessions']> = {}): Config {
   return {
     settings: {
       ...DEFAULT_SETTINGS,
-      sessions: { ...DEFAULT_SETTINGS.sessions, installHooks: false, ...patch },
+      sessions: { ...DEFAULT_SETTINGS.sessions, installHooks: true, ...patch },
       sources: { github: { kind: 'github', pollIntervalSeconds: 300, repoRoot: 'D:/git/widgets', triagePlaybook: 'triage:github', setupPrompt: '', namespace: '', options: { repo: 'acme/widgets' }, identity: describeGithub({ repo: 'acme/widgets' }) } },
     },
     settingsError: null,
@@ -72,13 +71,10 @@ export function config(patch: Partial<Settings['sessions']> = {}): Config {
 export const ok = (stdout: string): ExecResult => ({ code: 0, stdout, stderr: '', missing: false, timedOut: false });
 export const fail = (stderr: string): ExecResult => ({ code: 1, stdout: '', stderr, missing: false, timedOut: false });
 
-/** A fake Claude CLI and git. `roster` is what `claude agents --json` lists, each entry in the form Claude's roster declares (`RosterEntry`). */
+/** A fake Claude CLI and git: the classifier, Node.js checks and `git worktree list`. */
 export class FakeCli {
-  roster: RosterEntry[] = [];
   gitGate: Promise<void> | null = null;
   gitEntered: (() => void) | null = null;
-  /** When set, the next roster read lists the roster as it is now, then waits for this before returning. */
-  rosterGate: Promise<void> | null = null;
   calls: string[][] = [];
   /** What `<sessions.nodePath> --version` answers. */
   nodeResult = ok('v24.0.0\n');
@@ -91,12 +87,7 @@ export class FakeCli {
   codexClassifyResult = ok('{"type":"turn.completed"}\n');
   /** Per-ticket classifier output by triage context, overriding `classifyResult`. */
   classifyByContext = new Map<string, ExecResult>();
-  startResult: ExecResult | null = null;
-  stopResult = ok('');
   worktrees = 'worktree D:/git/widgets\nHEAD abc\nbranch refs/heads/master\n\nworktree D:/git/widgets-wt/7-fix\nHEAD def\nbranch refs/heads/7-fix\n';
-  started = 0;
-  /** The start actions the held runner was given. */
-  heldStarts: StartAction[] = [];
   /** The folder of each git call. */
   gitCwds: string[] = [];
 
@@ -130,20 +121,6 @@ export class FakeCli {
     if (args[0] === 'exec' && args.includes('--output-schema')) {
       writeFileSync(args[args.indexOf('--output-last-message') + 1]!, '{"playbook":"dev:develop"}');
       return this.codexClassifyResult;
-    }
-
-    if (args[0] === 'agents') {
-      const listed = JSON.stringify(this.roster);
-      const gate = this.rosterGate;
-      this.rosterGate = null;
-      await gate;
-
-      return ok(listed);
-    }
-
-    if (args[0] === 'stop') {
-      this.roster = this.roster.filter((entry) => entry.id !== args[1]);
-      return this.stopResult;
     }
 
     if (args[0] === '--version') {
@@ -236,67 +213,133 @@ export class FakeCodex {
   }
 }
 
+/** Writes the marker Claude's hook writes for a held session's process, which carries its launch (PRD R93); `fields` adds or replaces fields. */
+export function writeMarker(session: { nativeSessionId: string | null; launchId?: string | null }, fields: Record<string, unknown>): void {
+  const dir = join(home, '.switchboard', 'activity');
+
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, `${session.nativeSessionId}.json`), JSON.stringify({ sessionId: session.nativeSessionId, launch: session.launchId, startSource: null, ...fields }));
+}
+
+/** The start of Claude's output in a held terminal with Code Mode on (mechanics M63). */
+export const CODE_MODE_BANNER = `Claude Code\n${CODE_MODE_ON}\n`;
+
 /**
- * A stand-in for the terminal holder's runner, which holds every Claude session (PRD R93): a start lists the session in the fake CLI's roster under
- * a short ID, so a test drives its state through that list and the hook markers, and a stop takes it off the list.
+ * The terminal holder with Claude in it, answering as the holder's `Host` does: a fake, since the runner reads its list across calls. A spawn
+ * lists the session and starts Claude as observed: the Code Mode line under its banner (mechanics M63) and the SessionStart marker its hook
+ * writes with the launch (`SWITCHBOARD_LAUNCH`). An exited session stays listed, as the holder keeps it until a spawn replaces it.
  */
-export function heldRunner(cli: FakeCli, hooks: () => boolean): SessionRunner {
-  const markers = () => (hooks() ? readMarkers(join(home, '.switchboard')) : new Map<string, ReturnType<typeof readMarkers> extends Map<string, infer M> ? M : never>());
+export class FakeHolder implements HolderConnection {
+  readonly welcome = { protocol: PROTOCOL, build: 'b', pid: 4243 };
+  readonly compatible = true;
+  readonly entries: SessionEntry[] = [];
+  readonly spawns: SpawnRequest[] = [];
+  /** What Claude prints when it starts with Code Mode on; without Code Mode it prints no Code Mode line. */
+  output = CODE_MODE_BANNER;
+  /** When set, a started Claude exits at once with this code, before its hook writes a marker. */
+  exitCode: number | null = null;
+  /** When set, ending a live session fails with this reason, as when the holder cannot end its process tree. */
+  endFails: string | null = null;
+  /** When set, each list fails as an unanswered request does. */
+  listFails = false;
+  /** When set, the next list answers the sessions listed when it was asked, then waits for this. */
+  listGate: Promise<void> | null = null;
+  private readonly screens = new Map<string, string>();
+  private pid = 900;
 
-  return {
-    start: async (action) => {
-      cli.heldStarts.push(action);
-      // A start waits on the holder, as a real one does.
-      await new Promise((done) => setImmediate(done));
+  constructor(private readonly now: () => number) {}
 
-      if (cli.startResult !== null && cli.startResult.code !== 0) {
-        return { error: cli.startResult.stderr.trim() };
-      }
+  async spawn(request: SpawnRequest): Promise<{ session: string; pid: number }> {
+    if (this.entries.some((one) => one.session === request.session && one.exitedAt === null)) {
+      throw new HolderError(`Session ${request.session} is already held.`, true);
+    }
 
-      const id = `0000000${++cli.started}`;
+    this.spawns.push(request);
 
-      cli.roster.push({ id, sessionId: `${id}-native`, pid: 100 + cli.started, kind: 'interactive', cwd: action.cwd, status: 'busy' });
+    const pid = ++this.pid;
+    const at = this.now();
+    const exited = this.exitCode === null ? {} : { exitedAt: at, exitCode: this.exitCode };
+    const resumed = request.args.indexOf('--resume');
+    const nativeSessionId = request.args[(resumed === -1 ? request.args.indexOf('--session-id') : resumed) + 1]!;
+    const output = request.env['CLAUDE_CODE_EXPERIMENTAL_CODE_MODE'] === '1' ? this.output : this.output.replace(`${CODE_MODE_ON}\n`, '');
 
-      return { shortId: id, nativeSessionId: `${id}-native`, ...(action.launchId === undefined ? {} : { launchId: action.launchId }) };
-    },
-    observe: async (sessions) => {
-      const read = await cli.exec('claude', ['agents', '--json'], { timeoutMs: 1 });
+    this.entries.splice(0, this.entries.length, ...this.entries.filter((one) => one.session !== request.session), {
+      session: request.session,
+      label: request.label,
+      ...(request.owner === undefined ? {} : { owner: request.owner }),
+      pid,
+      cwd: request.cwd,
+      startedAt: at,
+      lastInputAt: null,
+      lastOutputAt: at,
+      exitedAt: null,
+      exitCode: null,
+      clients: 0,
+      memoryBytes: null,
+      ...exited,
+    });
+    this.screens.set(request.session, output);
 
-      if (read.code !== 0) {
-        return { error: read.stderr };
-      }
+    if (this.exitCode === null) {
+      writeMarker({ nativeSessionId, launchId: request.env['SWITCHBOARD_LAUNCH'] ?? null }, { v: 1, event: 'SessionStart', at, cwd: request.cwd, source: resumed === -1 ? 'startup' : 'resume', startSource: resumed === -1 ? null : 'resume' });
+    }
 
-      const entries: unknown = JSON.parse(read.stdout);
-      const known = markers();
+    return { session: request.session, pid };
+  }
 
-      if (!Array.isArray(entries)) {
-        return { error: 'claude agents returned an unexpected response.' };
-      }
+  async list(): Promise<SessionEntry[]> {
+    if (this.listFails) {
+      throw new HolderError('The terminal holder did not answer list within 5 seconds; it may have acted on it.');
+    }
 
-      return {
-        sessions: sessions.flatMap((session) => {
-          const entry = (entries as RosterEntry[]).find((one) => one.id === session.shortId && one.pid !== undefined);
-          const marker = session.nativeSessionId === null ? undefined : known.get(session.nativeSessionId);
+    const listed = this.entries.map((one) => ({ ...one }));
+    const gate = this.listGate;
 
-          return entry === undefined ? [] : [{ sessionId: session.id, ...((marker === undefined ? null : markerState(marker)) ?? { state: rosterState(entry), detail: null }), interactive: false }];
-        }),
-      };
-    },
-    markers: () => new Map([...markers()].map(([id, marker]) => [id, { at: marker.at ?? 0, cwd: marker.cwd ?? null, observed: markerState(marker), recheck: false }])),
-    isBackground: async () => true,
-    stop: async (target) => {
-      const result = await cli.exec('claude', ['stop', target.shortId ?? ''], { timeoutMs: 1 });
+    this.listGate = null;
+    await gate;
 
-      return result.code === 0 ? null : { error: result.stderr };
-    },
-    reconcile: async (sessions) =>
-      sessions.map((session) => {
-        const entry = cli.roster.find((one) => one.sessionId === session.nativeSessionId && one.pid !== undefined);
+    return listed;
+  }
 
-        return entry === undefined ? { sessionId: session.id, failed: 'Switchboard stopped while the session was starting.' } : { sessionId: session.id, started: { shortId: entry.id!, nativeSessionId: entry.sessionId } };
-      }),
-    installHooks: async () => null,
-  };
+  async kill(session: string): Promise<number | null> {
+    const entry = this.entries.find((one) => one.session === session);
+
+    if (entry === undefined) {
+      throw new HolderError(`No session ${session} is held.`, true);
+    }
+
+    if (entry.exitedAt === null && this.endFails !== null) {
+      throw new HolderError(`Session ${session} could not be ended: ${this.endFails}`, true);
+    }
+
+    if (entry.exitedAt === null) {
+      this.exit(session, 1);
+    }
+
+    return entry.exitCode;
+  }
+
+  /** The session's program exits on its own. */
+  exit(session: string, exitCode: number): void {
+    const entry = this.entries.find((one) => one.session === session)!;
+
+    entry.exitedAt = this.now();
+    entry.exitCode = exitCode;
+  }
+
+  async screen(session: string): Promise<{ head: string; text: string }> {
+    const output = this.screens.get(session);
+
+    if (output === undefined) {
+      throw new HolderError(`No session ${session} is held.`, true);
+    }
+
+    return { head: output, text: output };
+  }
+
+  async shutdown(): Promise<void> {}
+  onClose(): void {}
+  close(): void {}
 }
 
 /** A null `codex` leaves the runtime to build its own Codex runner. */
@@ -309,6 +352,7 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
   }
 
   const source = new FakeSource();
+  const holder = new FakeHolder(now);
   let ids = 0;
   const logs: string[] = [];
   // The done check's timeout fires only when a test releases it.
@@ -316,6 +360,13 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
   // The re-read after a blocked done report runs only when a test releases it.
   const recheck = deferred();
   const activity = extra.activity ?? new Activity();
+
+  // The holder's record, which the hub reads to connect to it; a test with its own holder writes its own.
+  if (extra.holder === undefined) {
+    mkdirSync(join(home, '.switchboard'), { recursive: true });
+    writeFileSync(recordPath(join(home, '.switchboard')), JSON.stringify({ protocol: PROTOCOL, build: 'b', port: 4100, token: 'holder-token', pid: holder.welcome.pid, startedAt: '2026-11-18T00:00:00.000Z' }));
+  }
+
   const runtime = new Runtime(
     {
       userHome: home,
@@ -330,14 +381,16 @@ export function setup(cfg = config(), now = () => T0, runners?: RuntimeDeps['run
       claudeSettings: join(home, '.claude', 'settings.json'),
       configDir: join(home, 'cfg'),
       log: (line) => logs.push(line),
-      runners: { codeMode: heldRunner(cli, () => cfg.settings.sessions.installHooks), codexAppServer: appServerRunner(), ...(codex === null ? {} : { codex: codex.runner() }), ...runners },
+      runners: { codexAppServer: appServerRunner(), ...(codex === null ? {} : { codex: codex.runner() }), ...runners },
+      holder: { connect: async () => holder, lockHeld: async () => true },
+      makeArtifactsDir: () => {},
       activity,
       ...extra,
     },
     cfg,
   );
 
-  return { store, cli, source, runtime, logs, late, recheck, codex, activity };
+  return { store, cli, source, runtime, logs, late, recheck, codex, activity, holder };
 }
 
 

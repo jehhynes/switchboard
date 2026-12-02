@@ -2,7 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { ExternalSessionRunner, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
+import { ExternalSessionRunner, PANEL_PROMPT, conversationRules, markerState, projectSlug, readMarkers, rosterState } from '@switchboard/claude';
 import type { RosterEntry } from '@switchboard/claude';
 import { RetiredExecRunner } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
@@ -42,7 +42,7 @@ describe('Runtime', () => {
   });
 
   it('triages the pool, lists it oldest first, and starts the triaged playbook on a pick with fake runners', async () => {
-    const { store, cli, source, runtime, activity } = setup(config());
+    const { store, holder, source, runtime, activity } = setup(config());
     source.result = { tickets: [{ ...issue('9'), assigned: false, pool: true, sortAt: 20, enteredAt: null }, { ...issue('8'), assigned: false, pool: true, sortAt: 10, enteredAt: null }] };
     source.context = async (ticket) => ({ context: `Issue ${ticket.sourceKey} text`, links: ticket.sourceKey === '9' ? [{ label: 'Issue #90', target: 'https://github.com/o/r/issues/90' }] : [] });
 
@@ -58,11 +58,15 @@ describe('Runtime', () => {
     expect(runtime.send({ type: 'pick', ticketId: pool[0]!.ticket.id }).refused).toBeNull();
     await activity.settled();
 
-    const start = cli.heldStarts[0];
-    expect(start).toMatchObject({ contract: expect.stringMatching(/^Report to Switchboard with these commands:\n- .* stage s1 /), prompt: 'Build 8.' });
+    // The held Claude gets the contract first in its appended system prompt, then the panel's sections, and the prompt as its last argument.
+    const { args } = holder.spawns[0]!;
+    const appended = args[args.indexOf('--append-system-prompt') + 1]!;
+    const contract = appended.slice(0, appended.indexOf(`\n\n${PANEL_PROMPT}`));
+    expect(contract).toMatch(/^Report to Switchboard with these commands:\n- .* stage s1 /);
+    expect(args.at(-1)).toBe('Build 8.');
     expect(store.session('s1')).toMatchObject({ kind: 'task', state: 'running' });
     // After a compaction, the hook gets the contract the session started with, then the conversation rules (mechanics M30).
-    expect(runtime.contract(store.session('s1')!.nativeSessionId!)?.startsWith(`${start!.contract}\n\n`)).toBe(true);
+    expect(runtime.contract(store.session('s1')!.nativeSessionId!)?.startsWith(`${contract}\n\n`)).toBe(true);
     expect(runtime.contract('not-a-switchboard-session')).toBeNull();
     expect(runtime.snapshot().pool.map((entry) => entry.ticket.sourceKey)).toEqual(['9']);
     expect(runtime.snapshot().workItems).toMatchObject([{ status: 'running', playbook: 'dev:develop', triage: { playbook: 'dev:develop' } }]);
@@ -72,7 +76,7 @@ describe('Runtime', () => {
     const cfg = config();
     cfg.settings.schedules = { cleanup: { playbook: 'ops:cleanup', repoRoot: 'D:/git/widgets', every: null, day: null, at: null } };
     cfg.playbooks = new Map([...PLAYBOOKS, playbook('ops:cleanup', { description: 'Remove finished worktrees', reports: ['done'], template: '/cleanup-worktrees' })]);
-    const { store, cli, source, runtime, activity } = setup(cfg);
+    const { store, holder, source, runtime, activity } = setup(cfg);
 
     expect(runtime.snapshot().schedules).toEqual([{ name: 'cleanup', playbook: 'ops:cleanup' }]);
 
@@ -90,7 +94,7 @@ describe('Runtime', () => {
       runtime.send({ type: 'roster', sessions: [], checked: [sessionId] });
     }
 
-    expect(cli.heldStarts).toHaveLength(2);
+    expect(holder.spawns.map((spawn) => spawn.session)).toEqual(['s1', 's2']);
   });
 
   it('lists the pool oldest first with each rating, counts the started done work items of a returned ticket with the same playbook or one it is a return of, and hides a disabled source (PRD R50, R51)', async () => {

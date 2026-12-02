@@ -441,6 +441,9 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     const { runtime, store, logs } = await twoSessions(fakeRunner());
 
     store.updateSession('s1', { codeMode: true, state: 'starting' });
+    // The holder exits: its record goes and its lock is free.
+    rmSync(recordPath(join(home, '.switchboard')));
+    runtime['holder']['deps'].lockHeld = async () => false;
     expect(await runtime['holder'].find(false)).toEqual({ gone: true });
 
     expect(store.session('s2')).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: 'The terminal holder stopped.' });

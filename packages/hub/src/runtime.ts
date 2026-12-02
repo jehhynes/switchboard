@@ -138,6 +138,8 @@ export interface RuntimeDeps {
   markerPruneMs?: number;
   /** Stand-ins for the holder link's connection, lock check and start, for tests. */
   holder?: Partial<Pick<HolderLinkDeps, 'connect' | 'lockHeld' | 'launch' | 'killTree'>>;
+  /** Makes a work item's artifact folder before its held session starts; a stand-in for tests, whose session folders do not exist. */
+  makeArtifactsDir?(dir: string): void;
   /** The hub's running operations, which the restart onto a new build waits for; each operation the runtime starts runs under it. */
   activity: Activity;
 }
@@ -320,6 +322,7 @@ export class Runtime {
           now: deps.now,
           sleep: deps.sleep,
           ...(deps.codeModeIdleMs === undefined ? {} : { idleMs: deps.codeModeIdleMs }),
+          ...(deps.makeArtifactsDir === undefined ? {} : { makeArtifactsDir: deps.makeArtifactsDir }),
           // Confirms a held process's new session ID after /clear, /branch or /resume (mechanics M67).
           roster: async () => {
             const roster = await readRoster(claudePath(), deps.exec);

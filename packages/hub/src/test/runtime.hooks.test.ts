@@ -26,53 +26,55 @@ import { T0, home, config, ok, fail, issue, FakeCodex, setup } from './runtimeFi
 
 describe('Runtime', () => {
   it('stops a session and reports a failed stop', async () => {
-    const { store, cli, source, runtime, activity } = setup();
+    const { store, holder, source, runtime, activity } = setup();
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
     await activity.settled();
 
-    cli.stopResult = fail('No such agent');
+    holder.endFails = 'Access is denied.';
     runtime.send({ type: 'stop', workItemId: 1 });
     await activity.settled();
-    expect(store.workItem(1)).toMatchObject({ status: 'running', error: 'Stop failed: No such agent' });
+    expect(store.workItem(1)).toMatchObject({ status: 'running', error: 'Stop failed: Session s1 could not be ended: Access is denied.' });
 
-    cli.stopResult = ok('');
+    holder.endFails = null;
     runtime.send({ type: 'stop', workItemId: 1 });
     await activity.settled();
     expect(store.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
+    expect(holder.entries.find((one) => one.session === 's1')?.exitedAt).not.toBeNull();
   });
 
   it('logs a failed stop of a deleted work item, which has no row to show it (PRD R120)', async () => {
-    const { store, cli, source, runtime, activity, logs } = setup();
+    const { store, holder, source, runtime, activity, logs } = setup();
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
     await activity.settled();
     const [session] = store.sessionsFor(1);
 
-    cli.stopResult = fail('No such agent');
+    holder.endFails = 'Access is denied.';
     runtime.send({ type: 'delete', workItemId: 1 });
     await activity.settled();
 
     expect(store.workItem(1)).toBeNull();
-    expect(logs).toContain(`stop of deleted session ${session!.id} (${session!.shortId}) failed; it may still be running: No such agent`);
+    expect(logs).toContain(`stop of deleted session ${session!.id} (${session!.shortId}) failed; it may still be running: Session s1 could not be ended: Access is denied.`);
   });
 
   it('reconciles at startup and installs hooks when enabled', async () => {
     let now = T0;
-    const { store, runtime, activity, cli } = setup(config({ installHooks: true }), () => now);
+    const { store, runtime, activity, holder } = setup(config({ installHooks: true }), () => now);
     store.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'x', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: 'D:/x' });
     runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/scratch', start: true });
     await activity.settled();
+    const native = store.session('s1')!.nativeSessionId!;
     store.updateSession('s1', { state: 'starting', shortId: null });
 
     await runtime.startup();
 
-    expect(store.session('s1')).toMatchObject({ state: 'running', nativeSessionId: '00000001-native', shortId: '00000001', stateDetail: null, outcome: null });
+    expect(store.session('s1')).toMatchObject({ state: 'running', nativeSessionId: native, shortId: native.slice(0, 8), stateDetail: null, outcome: null });
     expect(store.workItem(1)).toMatchObject({ status: 'running', error: null, warning: null });
 
     // One the holder no longer holds failed to start.
     store.updateSession('s1', { state: 'starting', shortId: null });
-    cli.roster = [];
+    holder.entries.length = 0;
     now += 1_000;
     await runtime.startup();
     expect(store.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: 'Switchboard stopped while the session was starting.' });
@@ -262,7 +264,7 @@ describe('Runtime', () => {
 
   it('installs both agents\' hooks when sessions.installHooks turns on, and drops their errors when it turns off', async () => {
     const codex = new FakeCodex();
-    const { runtime, activity } = setup(config(), () => T0, undefined, codex);
+    const { runtime, activity } = setup(config({ installHooks: false }), () => T0, undefined, codex);
 
     await runtime.startup();
     expect(existsSync(join(home, '.claude', 'settings.json'))).toBe(false);
@@ -279,21 +281,21 @@ describe('Runtime', () => {
     await activity.settled();
     expect(codex.trustCalls).toBe(1);
 
-    runtime.reload(config());
+    runtime.reload(config({ installHooks: false }));
     await activity.settled();
     expect(runtime.snapshot().errors.hooks).toBeNull();
   });
 
   it('clears the hook error of an install still running when sessions.installHooks turns off', async () => {
     const codex = new FakeCodex();
-    const { runtime, activity } = setup(config(), () => T0, undefined, codex);
+    const { runtime, activity } = setup(config({ installHooks: false }), () => T0, undefined, codex);
     const held: ((answer: string | null) => void)[] = [];
 
     await runtime.startup();
     codex.heldTrust = held;
     runtime.reload(config({ installHooks: true }));
     await vi.waitFor(() => expect(held).toHaveLength(1));
-    runtime.reload(config());
+    runtime.reload(config({ installHooks: false }));
     held[0]!("Codex did not trust Switchboard's hooks: no app-server");
     await activity.settled();
 
@@ -302,10 +304,10 @@ describe('Runtime', () => {
 
   it('does not install hooks on a path change while sessions.installHooks is off', async () => {
     const codex = new FakeCodex();
-    const { runtime, activity } = setup(config(), () => T0, undefined, codex);
+    const { runtime, activity } = setup(config({ installHooks: false }), () => T0, undefined, codex);
 
     codex.trustError = 'should not run';
-    runtime.reload(config({ codexPath: '/usr/local/bin/codex' }));
+    runtime.reload(config({ installHooks: false, codexPath: '/usr/local/bin/codex' }));
     await activity.settled();
 
     expect(runtime.snapshot().errors.hooks).toBeNull();
