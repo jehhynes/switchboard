@@ -36,7 +36,7 @@ import type { Called } from './connection/call.js';
 import type { Route as Declared } from '@switchboard/core/route';
 import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
-import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
+import { CONVERSATION_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import type { RowControl } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
@@ -62,7 +62,7 @@ import { fitting, opened as openedSlice, stripTabs } from './tabs/tabs.js';
 import type { TabKind, TabView } from './tabs/tabs.js';
 import { conversationKind as newConversationKind } from './conversation/conversationTab.js';
 import { changesKind as newChangesKind, filesKind as newFilesKind } from './changes/changesTabs.js';
-import { historyKind as newHistoryKind } from './history/historyTab.js';
+import { historyFeature } from './history/historyFeature.js';
 import { linksKind as newLinksKind, linksStrip } from './tabs/linkTabs.js';
 import { artifactsKind as newArtifactsKind } from './tabs/artifactTabs.js';
 import { fileKind as newFileKind } from './files/fileTabs.js';
@@ -73,9 +73,6 @@ import type { Route, ScrollPlace, TabSet } from './shell/route.js';
 import { renderContextMeter } from '@switchboard/conversation/contextMeter';
 import type { ContextDetails, ContextDetailsState, ContextMenuState } from '@switchboard/conversation/contextMeter';
 
-import { EMPTY_HISTORY_UI, expandable, historyStates, needsYou, renderHistory, renderStatesDialog, stateStep } from './history/history.js';
-import type { HistoryHead, HistoryOpen, HistoryUi } from './history/history.js';
-import type { HistoryCategory, HistoryView } from '@switchboard/protocol';
 import { askForNotifications, notificationsAllowed, notifyNeeds, playChime } from './list/alerts.js';
 import { ChangesController, diffLayout, quoteText } from './changes/changes.js';
 import { LocalFilesController } from './files/localFiles.js';
@@ -142,8 +139,6 @@ const CHAT_WIDTH = 'switchboard.chatWidth';
 export const DRAWER_REVEAL_MS = 500;
 export const DRAWER_HIDE_MS = 400;
 const DRAWER_TICK_MS = 100;
-/** How often an open History reads the hub again, so its times stay current, and how soon after a list change. */
-export const HISTORY_REFRESH_MS = 30_000;
 /** How often an open file tab in view is read again; an unchanged file answers 304. */
 export const FILE_POLL_MS = 2_000;
 export const FRAME_SHOW_DELAY_MS = 100;
@@ -153,7 +148,6 @@ export const LAYER_MOVE_MS = 1_000;
 export const LINK_ANSWER_MS = 2_000;
 /** How much sooner the extension stops starting a link the page asked for than the page stops waiting. */
 const LINK_MARGIN_MS = 500;
-const HISTORY_CHANGE_MS = 1_000;
 /** How long a press on a row's waiting questions waits for its work item's card to be drawn before it leaves the conversation where it opened. */
 const CARD_WAIT_MS = 5_000;
 /** At most this many earlier pages of the conversation are read to reach that card. */
@@ -438,17 +432,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** Whether the Console tab shows: an active session, not ended, that the terminal holder may hold; otherwise its console would be blank, so there is no tab. */
   const showConsole = (): boolean => hasConsole(state.session);
-  /** Whether the open work item's row offers its ticket's History, which the History tab reads under the state. */
-  const offersHistory = (): boolean => (selectedRow(state)?.history ?? null) !== null;
-  /** The work item whose History a row's menu chose before its `hello` came, to open once its kept tabs are back. */
-  let historyOnHello: number | null = null;
-  /**
-   * The work item whose History tab is open on this device: opened only on request (`openHistory`), closed by its close mark, and kept in the
-   * work item's `TabSet`, so it stays open for that work item on this device until closed.
-   */
-  let historyFor: number | null = null;
-  /** Whether the History tab shows: open for the open work item. */
-  const historyShown = (): boolean => historyFor !== null && historyFor === state.scope?.workItemId;
   /** The column's tab where no other applies: the first of its fallbacks that shows, else the last (`columnFallbacks`). */
   const sideFallback = (): TabKind => columnFallbacks.find((kind) => kind.shows()) ?? columnFallbacks.at(-1)!;
   /**
@@ -775,6 +758,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   let dragView: DragView | null = null;
   // The route the page starts on (route.ts): the address's, or the one this device kept for an installed app started again with no hash.
   const firstRoute = startRoute(location.hash, device.read(ROUTE_KEY));
+  // The page's listeners on its root, the document and the window end with the page.
+  const listening = new AbortController();
   // The page's state (store.ts): the page's other state moves into slices feature by feature.
   const store = new Store();
   // The work item whose tabs were last chosen on its opening (tabs.ts), which its `hello` brings.
@@ -822,19 +807,38 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   });
   const changesKind: TabKind = newChangesKind(changes);
   const filesKind: TabKind = newFilesKind(changes);
-  const historyKind: TabKind = newHistoryKind({
-    open: () => historyShown(),
-    unread: () => state.state?.unread === true,
-    draw: (pane) => {
-      drawPane(pane, renderHistory(offersHistory() ? shownHistory : null, state.state, deps.now(), historyHead(), localPage()));
-      drawDiagrams(pane);
-      placeHistory(pane);
+  // The ticket's History (historyFeature.ts), before the page's `opened` listener below, so each work item opens with it closed.
+  const ticketHistory = historyFeature({
+    store,
+    post: (name, body, options) => post(name, body, false, options),
+    root,
+    statesHost,
+    signal: listening.signal,
+    row: () => selectedRow(state),
+    scope: () => state.scope,
+    state: () => state.state,
+    now: () => deps.now(),
+    local: () => localPage(),
+    opened,
+    draw: () => draw(),
+    drawPane: (pane, tree) => drawPane(pane, tree),
+    drawDiagrams: (pane) => drawDiagrams(pane),
+    scrollPlaces: () => scrollPlaces(),
+    choose: (kind) => chooseTab(kind),
+    show: (kind) => {
+      leaving(kind);
+      chooseTab(kind);
+      view.artifact = null;
+      draw();
+      (wide() ? detailHead : head).querySelector<HTMLElement>(`[data-side="${kind.id}"], [data-tab="${kind.id}"]`)?.focus();
     },
-    leave: (pane) => void historyPlaced.delete(pane),
-    keep: (places, w, pane) => historyPlace(places, w, pane),
-    openFor: (workItemId) => void (historyFor = workItemId),
-    close: () => void (historyFor = null),
-    choose: () => chooseTab(historyKind),
+    forRow: (key, run, opens) => forRow(key, run, opens),
+    closeMenus: () => closeMenus(),
+    closeTab: (id, focused) => closeDoc(id, focused),
+    openLink: (url, label) => openLinkTab(url, label),
+    openFile: (path) => openFileTab(path),
+    openFolder: () => void runCommand(OPEN_IN_VSCODE),
+    openSession: (workItemId, sessionId) => void selectSession(workItemId, sessionId),
   });
   /** Whether the work item's links can show in embedded tabs. */
   const browserUseful = (): boolean => browserTab() && iframe.ready && selectedRow(state) !== null && itemLinks();
@@ -850,7 +854,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     openLink: (url) => openLinkTab(url, '', false),
     choose: () => chooseTab(linksKind),
     useful: () => browserUseful(),
-    ahead: () => state.state === null || !historyShown(),
+    ahead: () => state.state === null || !ticketHistory.kind.shows(),
     first: () => browserUseful() && state.session === null,
   });
   const artifactsKind: TabKind = newArtifactsKind({
@@ -928,11 +932,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     draw: (pane) => drawConsole(pane),
     choose: () => chooseTab(consoleKind),
     // History, while open, in place of a Console gone.
-    fallback: () => historyKind,
+    fallback: () => ticketHistory.kind,
   });
-  const tabKinds: readonly TabKind[] = [conversationKind, changesKind, filesKind, historyKind, linksKind, artifactsKind, fileKind, consoleKind];
+  const tabKinds: readonly TabKind[] = [conversationKind, changesKind, filesKind, ticketHistory.kind, linksKind, artifactsKind, fileKind, consoleKind];
   /** The column's tab where no other applies (`sideFallback`): History while it is open, else Changes, the column's first tab. */
-  const columnFallbacks: readonly TabKind[] = [historyKind, changesKind];
+  const columnFallbacks: readonly TabKind[] = [ticketHistory.kind, changesKind];
   /** A pool ticket's strip: its link tabs alone, as it has no conversation, changes, artifacts or session. */
   const poolLinks = linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true });
   /** A route with the tab an older address names (`TabKind.legacy`) named as it is now. */
@@ -947,7 +951,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const kindNamed = (id: string): TabKind | null => tabKinds.find((kind) => kind.id === id) ?? null;
   /** The kind whose pane the conversation's pane shows, as chosen (`mainTab`), and the column's (`sideTab`). */
   let tabKind: TabKind = conversationKind;
-  let sideKind: TabKind = historyKind;
+  let sideKind: TabKind = ticketHistory.kind;
 
   // A work item opened anew: its opening tabs (`openTabs`), then the tabs this device kept for it.
   opened.subscribe((item, left) => {
@@ -961,8 +965,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     tabChosen = false;
-    // Closed until asked for, or until its kept tabs open it (`restoreTabs`).
-    historyFor = null;
     openTabs();
     tabSets = readTabSets() ?? tabSets;
 
@@ -1081,9 +1083,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     return answer;
   };
   // The list's header: the source icons, search and More Actions (architecture.md § Web page).
-  // The page's listeners on its root, the document and the window end with the page.
-  const listening = new AbortController();
-
   watchPictures(root, listening.signal);
   // Settings over the whole page (architecture.md § Web page); it reads settings.json again when the page comes back.
   const settingsHost = shell.settings;
@@ -2819,8 +2818,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     if (pool !== null) {
       iframe.follow(pool);
-      followHistory(false);
-      mount(statesHost, null);
+      ticketHistory.follow(false);
       modals.sync();
       mount(head, [barFrame(renderPoolHead(pool, view)), renderPoolTabs({ fit: tabFit.fit, menu: view.tabMenu, kinds: [poolLinks] })]);
       paneClasses(panel, ['browser-pane']);
@@ -2834,8 +2832,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     if (state.scope === null || pending !== null) {
       iframe.follow(null);
-      followHistory(false);
-      mount(statesHost, null);
+      ticketHistory.follow(false);
       modals.sync();
       mount(head, pending === null ? null : [barFrame(renderOpeningHead(pending, view.connection)), side ? null : renderOpeningTabs(false)]);
       paneClasses(panel, []);
@@ -2876,10 +2873,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const strip = { fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds };
 
     // The History tab reads the hub only while it shows, and shows its States dialog only then.
-    const historyShows = (side ? sideTab() : mainTab()) === historyKind && !(isPhone() && root.classList.contains('listing'));
-
-    followHistory(historyShows);
-    mount(statesHost, historyShows && offersHistory() ? renderStatesDialog(shownHistory, state.state, deps.now(), historyHead()) : null);
+    ticketHistory.follow((side ? sideTab() : mainTab()) === ticketHistory.kind && !(isPhone() && root.classList.contains('listing')));
     modals.sync();
     mount(head, [barFrame(renderHeader(state, view, deps.now())), side ? null : renderTabs(mainTab().id, strip)]);
 
@@ -3168,32 +3162,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** A conversation's place's key: by work item and session, so an earlier session shown keeps its own place and lends it to no other. */
   const conversationPlace = (w: number): string => `${w} conversation ${state.session?.id ?? ''}`;
-  /** History's place: its body's scroll top in the pane that shows it. */
-  const historyPlace = (places: Record<string, ScrollPlace>, w: number, pane: HTMLElement): Record<string, ScrollPlace> => {
-    const body = pane.querySelector<HTMLElement>('.hist-body');
-
-    // Only a body brought back to its place: one still loading would keep the top in place of the operator's place.
-    return body === null || historyPlaced.get(pane) !== body ? places : withScroll(places, `${w} history`, { id: null, offset: 0, pinned: false, top: body.scrollTop });
-  };
-  /** The History body each pane last brought back to its kept place, so it is placed once each time it shows. */
-  const historyPlaced = new WeakMap<HTMLElement, HTMLElement>();
-  const placeHistory = (pane: HTMLElement): void => {
-    const body = pane.querySelector<HTMLElement>('.hist-body');
-    const w = state.scope?.workItemId;
-
-    // Not while the ticket's History loads: a body too short for the place would lose it. The state alone draws at once.
-    if (body === null || w == null || (offersHistory() && shownHistory?.view == null) || historyPlaced.get(pane) === body) {
-      return;
-    }
-
-    historyPlaced.set(pane, body);
-
-    const top = scrollPlaces()[`${w} history`]?.top;
-
-    if (top !== undefined) {
-      body.scrollTop = top;
-    }
-  };
   /** The kept scroll top of an artifact's document for the work item shown; null for none. */
   const artifactTop = (path: string): number | null => {
     const w = state.scope?.workItemId;
@@ -3303,7 +3271,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const files = localFiles.view.tabs;
     const shownFile = files.findIndex((one) => one.id === localFiles.view.open);
     const links = iframe.kept(w);
-    const set: TabSet = { side: sideKind.id, tab: tabKind.id, artifact: view.artifact, changes: changes.view.tab && !changesFallback, changesFile: changes.view.tab && !changesFallback ? changes.focusPath : null, filesTab: changes.filesOpen, filesFile: changes.filesOpen ? (changes.diskFile?.path ?? null) : null, files: files.map((one) => ({ target: one.target, line: one.line })), file: shownFile === -1 ? null : shownFile, ...(links === null ? {} : { links }), ...(historyShown() ? { history: true } : {}) };
+    const set: TabSet = { side: sideKind.id, tab: tabKind.id, artifact: view.artifact, changes: changes.view.tab && !changesFallback, changesFile: changes.view.tab && !changesFallback ? changes.focusPath : null, filesTab: changes.filesOpen, filesFile: changes.filesOpen ? (changes.diskFile?.path ?? null) : null, files: files.map((one) => ({ target: one.target, line: one.line })), file: shownFile === -1 ? null : shownFile, ...(links === null ? {} : { links }), ...(ticketHistory.kind.shows() ? { history: true } : {}) };
     const key = tabSetKey(w);
 
     if (Object.keys(tabSets).at(-1) === key && JSON.stringify(tabSets[key]) === JSON.stringify(set)) {
@@ -3349,7 +3317,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     localFiles.view.open = (set.file === null ? undefined : localFiles.view.tabs[set.file])?.id ?? localFiles.view.tabs.at(-1)?.id ?? null;
-    historyFor = set.history === true ? w : null;
+    ticketHistory.reopen(set.history === true ? w : null);
 
     const side = kindNamed(set.side);
     const tab = kindNamed(set.tab);
@@ -3565,166 +3533,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // Storage full or refused: the choice lasts this load.
     device.writeJson(GROUPS_KEY, { ...kept, [group]: open });
   };
-
-  // ---- History ----
-  /** The History the History tab shows, the open work item's ticket's, or null before it first shows; each ticket's settings last while the page is open. */
-  let shownHistory: HistoryOpen | null = null;
-  /** Whether the History tab shows, so the page reads the hub for it. */
-  let historyLive = false;
-  const historyUis = new Map<number, HistoryUi>();
-  let historyTick: ReturnType<typeof setInterval> | null = null;
-  let historyChange: ReturnType<typeof setTimeout> | null = null;
-  // Each read of the hub, so an answer that a later read overtook is dropped.
-  let historyRead = 0;
-  /** Reads the shown History from the hub; a failed read keeps what it shows and says why. */
-  const readHistory = async (): Promise<void> => {
-    const asked = shownHistory;
-
-    if (asked === null || !historyLive) {
-      return;
-    }
-
-    const read = ++historyRead;
-    const answer = await callRoute(TICKET_HISTORY, { ticketId: asked.ticketId });
-
-    if (shownHistory !== asked || read !== historyRead) {
-      return;
-    }
-
-    if ('value' in answer) {
-      asked.view = answer.value.view;
-      asked.categories = answer.value.categories;
-      asked.error = null;
-    } else {
-      asked.error = String(answer.failed.body['error'] ?? `Switchboard did not answer (status ${answer.failed.status}).`);
-    }
-
-    draw();
-  };
-  /**
-   * Follows whether the History tab shows, on each draw: while it does, the open work item's ticket's History is read at once, every
-   * `HISTORY_REFRESH_MS` and soon after a list change; another ticket's starts at Loading…, and the same ticket's keeps what it showed until
-   * the read answers. Hidden, it reads nothing, and an answer on its way is dropped.
-   */
-  const followHistory = (shows: boolean): void => {
-    const ticket = shows ? (selectedRow(state)?.history ?? null) : null;
-
-    if (ticket === null) {
-      if (historyLive) {
-        historyLive = false;
-        historyRead++;
-        clearInterval(historyTick ?? undefined);
-        clearTimeout(historyChange ?? undefined);
-        historyTick = null;
-        historyChange = null;
-      }
-
-      return;
-    }
-
-    if (shownHistory?.ticketId !== ticket.ticketId) {
-      shownHistory = { ticketId: ticket.ticketId, key: ticket.key, view: null, categories: [], error: null, ui: historyUis.get(ticket.ticketId) ?? { ...EMPTY_HISTORY_UI } };
-      historyRead++;
-    } else if (historyLive) {
-      return;
-    }
-
-    historyLive = true;
-    historyTick ??= setInterval(() => void readHistory(), HISTORY_REFRESH_MS);
-    void readHistory();
-  };
-  /** The head History shows before its ticket's History loads: the open work item's row and scope (`HistoryHead`). */
-  const historyHead = (): HistoryHead => {
-    const row = selectedRow(state);
-
-    return {
-      key: row?.history?.key ?? row?.ticket ?? '',
-      title: state.scope?.title ?? row?.title ?? '',
-      sourceKind: row?.sourceKind ?? null,
-      playbook: row === null || row === undefined || row.playbook === '' ? null : row.playbook,
-      status: row?.mark?.title ?? null,
-      needsYou: needsYou(row ?? null),
-      workItemId: state.scope?.workItemId ?? row?.workItemId ?? null,
-      sessionId: state.scope?.sessionId ?? null,
-    };
-  };
-  /** The operator changed the open History's chips, filter, groups, runs or States dialog: kept for the ticket while the page is open. */
-  const setHistoryUi = (ui: HistoryUi): void => {
-    if (shownHistory !== null) {
-      shownHistory.ui = ui;
-      historyUis.set(shownHistory.ticketId, ui);
-    }
-  };
-  /** The button that opened the States dialog, as a selector, which takes the focus back when it closes. */
-  let stateOpener: string | null = null;
-  /** The States dialog shows the state `id`. */
-  const showState = (id: string): void => {
-    if (shownHistory?.ui.state != null) {
-      setHistoryUi({ ...shownHistory.ui, state: { ...shownHistory.ui.state, id } });
-      draw();
-    }
-  };
-  /** The States dialog steps `step` states newer, or older when negative, kept at the oldest and the newest. */
-  const stepState = (step: number): void => {
-    const at = shownHistory?.ui.state;
-
-    if (shownHistory?.view == null || at == null) {
-      return;
-    }
-
-    const next = stateStep(historyStates(shownHistory.view, at.section, state.state, historyHead()), at.id, step);
-    const focused = document.activeElement;
-
-    if (next !== null && next !== at.id) {
-      showState(next);
-      // A step button that reached the end is disabled, so the focus moves to the picker.
-      if (focused instanceof HTMLButtonElement && focused.disabled) {
-        root.querySelector<HTMLElement>('.hist-state-pick')?.focus();
-      }
-    }
-  };
-  const closeStates = (): void => {
-    if (shownHistory?.ui.state != null) {
-      setHistoryUi({ ...shownHistory.ui, state: null });
-      draw();
-      (stateOpener === null ? null : root.querySelector<HTMLElement>(stateOpener))?.focus();
-      stateOpener = null;
-    }
-  };
-
-  root.addEventListener('input', (event) => {
-    const field = event.target as HTMLInputElement;
-
-    if (shownHistory !== null && field.classList?.contains('hist-filter')) {
-      setHistoryUi({ ...shownHistory.ui, query: field.value });
-      draw();
-    } else if (shownHistory?.ui.state != null && field.classList?.contains('hist-state-pick')) {
-      showState(field.value);
-    }
-  }, { signal: listening.signal });
-  // A section or run the operator opened or closed stays so across redraws.
-  root.addEventListener(
-    'toggle',
-    (event) => {
-      const details = event.target as HTMLDetailsElement;
-      const section = details.dataset?.['section'];
-      const run = details.dataset?.['run'];
-
-      if (shownHistory === null || !(details instanceof HTMLDetailsElement) || details.closest('.history-view') === null) {
-        return;
-      }
-
-      // Drawn again, so the next drawing compares against what the page shows, and Expand all opens a run the operator closed.
-      if (section !== undefined && (shownHistory.ui.sections[section] ?? null) !== details.open) {
-        setHistoryUi({ ...shownHistory.ui, sections: { ...shownHistory.ui.sections, [section]: details.open } });
-        draw();
-      } else if (run !== undefined && shownHistory.ui.runs.includes(run) !== details.open) {
-        setHistoryUi({ ...shownHistory.ui, runs: details.open ? [...shownHistory.ui.runs, run] : shownHistory.ui.runs.filter((one) => one !== run) });
-        draw();
-      }
-    },
-    { capture: true, signal: listening.signal },
-  );
 
   // ---- Selecting ----
   /**
@@ -4282,15 +4090,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     rowControl.wait(key, run);
     void select(row.workItemId, false, null, !opens);
   };
-  /** Opens the open work item's History tab, selects it and gives it the focus. */
-  const openHistory = (): void => {
-    historyFor = state.scope?.workItemId ?? null;
-    leaving(historyKind);
-    chooseTab(historyKind);
-    view.artifact = null;
-    draw();
-    (wide() ? detailHead : head).querySelector<HTMLElement>('[data-side="history"], [data-tab="history"]')?.focus();
-  };
   /** The strip's tabs as drawn (tabs.ts), in its order at the page's width. */
   const docTabs = (): Array<TabView & { readonly kind: TabKind }> =>
     stripTabs({ shown: (wide() ? sideTab() : mainTab()).id, layout: wide() ? 'wide' : 'narrow' }, tabKinds);
@@ -4623,115 +4422,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         event.preventDefault();
         openLink(button!.dataset['row'] ?? '', button!.dataset['link'] ?? '', event.ctrlKey || event.metaKey);
         break;
-      case 'row-history':
-        // The menu's work item's History tab: the header's menu names the open work item; a row's menu in the list opens its row first (forRow).
-        forRow(button!.dataset['row'] ?? '', () => {
-          closeMenus();
-
-          // A row's menu runs this once its work item's scope comes; its `hello` then puts its kept tabs back, so History opens after that.
-          if (state.scope?.workItemId != null && state.scope.workItemId !== opened.item()) {
-            historyOnHello = state.scope.workItemId;
-            draw();
-          } else {
-            openHistory();
-          }
-        }, true);
-        break;
-      case 'open-history':
-        // The header's History for a work item open without a row in the list.
-        closeMenus();
-        openHistory();
-        break;
-      case 'history-chip':
-        if (shownHistory !== null) {
-          const category = button!.dataset['category'] ?? '';
-          const hidden = shownHistory.ui.hidden.includes(category) ? shownHistory.ui.hidden.filter((one) => one !== category) : [...shownHistory.ui.hidden, category];
-
-          setHistoryUi({ ...shownHistory.ui, hidden });
-          draw();
-        }
-
-        break;
-      case 'history-chips':
-        if (shownHistory !== null) {
-          setHistoryUi({ ...shownHistory.ui, chips: !shownHistory.ui.chips });
-          draw();
-        }
-
-        break;
-      case 'history-section':
-        if (shownHistory?.view != null) {
-          const section = button!.dataset['section'] ?? '';
-
-          setHistoryUi({ ...shownHistory.ui, sections: { ...shownHistory.ui.sections, [section]: button!.getAttribute('aria-expanded') !== 'true' } });
-          draw();
-        }
-
-        break;
-      case 'history-all':
-        if (shownHistory?.view != null) {
-          // Expand all opens the groups and the runs; Collapse all closes them.
-          setHistoryUi(
-            button!.dataset['all'] === 'open'
-              ? expandable(shownHistory.view, shownHistory.ui, historyHead(), state.state?.id ?? null, deps.now())
-              : { ...shownHistory.ui, sections: Object.fromEntries(shownHistory.view.sections.map((section) => [section.key, false])), runs: [] },
-          );
-          draw();
-        }
-
-        break;
-      case 'history-state':
-        if (shownHistory?.view != null) {
-          const entryKey = button!.closest<HTMLElement>('[data-entry]')?.dataset['entry'];
-
-          // Closing the dialog gives the focus back to the button that opened it.
-          stateOpener = entryKey === undefined ? '.hist-now [data-action="history-state"]' : `.hist-entry[data-entry=${JSON.stringify(entryKey)}] [data-action="history-state"]`;
-          setHistoryUi({ ...shownHistory.ui, state: { section: button!.dataset['section'] ?? '', id: button!.dataset['state'] ?? '' } });
-          draw();
-          root.querySelector<HTMLElement>('.hist-state-pick')?.focus();
-        }
-
-        break;
-      case 'history-state-step':
-        stepState(Number(button!.dataset['step']));
-        break;
-      case 'history-state-latest':
-        stepState(Infinity);
-        root.querySelector<HTMLElement>('.hist-state-pick')?.focus();
-        break;
-      case 'history-state-close':
-        // A press on the dialog itself is not one on its backdrop.
-        if (!button!.classList.contains('dialog-backdrop') || target === button) {
-          closeStates();
-        }
-
-        break;
-      case 'history-open': {
-        const target = tabUrl(button!.dataset['url'] ?? '');
-
-        if (target !== null) {
-          openLinkTab(target, button!.dataset['label'] ?? '');
-        }
-
-        break;
-      }
-      case 'history-file':
-        openFileTab(button!.dataset['path'] ?? '');
-        break;
-      case 'history-folder':
-        void runCommand(OPEN_IN_VSCODE);
-        break;
-      case 'history-session': {
-        const workItemId = Number(button!.dataset['workItem']);
-        const sessionId = button!.dataset['session'] ?? '';
-
-        // An earlier session shows read-only; the hub shows the current one as the conversation.
-        if (Number.isInteger(workItemId) && sessionId !== '') {
-          void selectSession(workItemId, sessionId);
-        }
-
-        break;
-      }
       case 'row-report':
         forRow(button!.dataset['row'] ?? '', () => {
           closeMenus();
@@ -4852,9 +4542,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         }
 
         break;
-      case 'close-history':
-        closeDoc('history', button!.closest('.history-tab')?.contains(document.activeElement) === true);
-        break;
       case 'card-pick':
         pickCard(button!.dataset['card']!, button!.dataset['slug']!, button!.dataset['letter']!);
         break;
@@ -4965,6 +4652,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         break;
       }
       default:
+        // History's controls (historyFeature.ts `click`), after the page's own links, tabs and replies.
+        if (ticketHistory.click(target)) {
+          break;
+        }
+
         if (view.picker && target.closest('.header') === null) {
           view.picker = false;
           draw();
@@ -5180,20 +4872,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    // The States dialog: Escape closes it, and Left and Right step older and newer except in its picker, which takes them itself.
-    if (shownHistory?.ui.state != null && root.querySelector('.hist-state-dialog') !== null && !event.defaultPrevented) {
-      if (event.key === 'Escape') {
-        closeStates();
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        return;
-      }
-
-      if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && !(event.target instanceof HTMLSelectElement) && !event.altKey && !event.ctrlKey && !event.metaKey) {
-        stepState(event.key === 'ArrowLeft' ? -1 : 1);
-        event.preventDefault();
-        return;
-      }
+    // The States dialog's keys (historyFeature.ts `key`).
+    if (ticketHistory.key(event)) {
+      return;
     }
 
     // Ctrl+Enter goes ahead in an input dialog, whose box takes several lines.
@@ -6145,14 +5826,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         }
       }
 
-      // An open History reads again soon after the list changed, as the History tab does after a stream state.
-      // A new pinned state moves the one before it into the timeline, which the next read brings.
-      if ((type === 'list' || (type === 'state' && state.state?.id !== before.state?.id)) && historyLive && historyChange === null) {
-        historyChange = setTimeout(() => {
-          historyChange = null;
-          void readHistory();
-        }, HISTORY_CHANGE_MS);
-      }
+      ticketHistory.event(type, before.state);
 
       // Another device ticked a changed file viewed, or cleared its tick (architecture.md § Web page).
       if (data.type === 'viewed') {
@@ -6262,15 +5936,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         }
       }
 
-      // History a row's menu chose for this work item before its `hello`, now that its kept tabs are back.
-      if (type === 'hello' && historyOnHello !== null) {
-        const asked = historyOnHello;
-
-        historyOnHello = null;
-
-        if (asked === shownItem) {
-          queueMicrotask(() => state.scope?.workItemId === asked && openHistory());
-        }
+      if (type === 'hello') {
+        ticketHistory.hello(shownItem);
       }
 
       applyHostSelection();
@@ -6327,8 +5994,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       clearInterval(seenTimer);
       clearInterval(filePoll);
-      clearInterval(historyTick ?? undefined);
-      clearTimeout(historyChange ?? undefined);
       browserResize?.disconnect();
       strips?.disconnect();
       settingsShown?.disconnect();
