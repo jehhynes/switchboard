@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Store } from '@switchboard/core';
 import { FOLDERS, NEW_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import { providerChoiceError, newSessionRoutes } from '../newSession.js';
 import type { RouteContext } from '../../routes/server.js';
@@ -26,16 +27,28 @@ function setup() {
   const shown: Array<[string, number]> = [];
   const roots = { recent: [] as string[], repoRoots: [] as string[], worktrees: [] as string[] };
   let changed = 0;
+  const store = Store.open(':memory:');
   const routes = newSessionRoutes({
     providers: () => PROVIDERS,
     folderRoots: () => roots,
     rememberFolder: (folder) => remembered.push(folder),
-    newStandalone: (folder, provider, model, prompt) => {
+    operations: store.operations,
+    // Page keys k1 and k2 are one sign-in's, as a page reconnected under a new key is.
+    actor: (key) => (key === 'k3' ? 'sign-in-b' : 'sign-in-a'),
+    now: () => 1_000,
+    newStandalone: (folder, provider, model, prompt, made) => {
       created.push({ kind: 'session', folder, provider, model, prompt });
-      return prompt === 'refuse' ? { refused: 'Code Mode sessions need hooks.' } : { workItemId: 50 + created.length };
+
+      if (prompt === 'refuse') {
+        return { refused: 'Code Mode sessions need hooks.' };
+      }
+
+      made(50 + created.length);
+      return { workItemId: 50 + created.length };
     },
-    newTask: (folder, provider, model, prompt, start) => {
+    newTask: (folder, provider, model, prompt, start, made) => {
       created.push({ kind: 'task', folder, provider, model, prompt, start });
+      made(50 + created.length);
       return { workItemId: 50 + created.length };
     },
     schedules: () => ['nightly', 'refused'],
@@ -90,8 +103,11 @@ describe("the New session form's routes (PRD R122)", () => {
     expect(remembered).toEqual([realpathSync.native(folder)]);
     expect(shown).toEqual([[page, 51]]);
     expect(changed()).toBe(1);
-    expect((await answer(NEW_SESSION.path, { opId: 's1', folder, provider: 'claude' })).status).toBe(200);
+    // A repeat, from the page reconnected under a new key too, answers the first; with other details it is refused; another sign-in's is its own.
+    expect(await answer(NEW_SESSION.path, { opId: 's1', folder, provider: 'codex', model: ' gpt-6.2-sol ' }, { key: 'k2' })).toEqual({ status: 200, body: { workItemId: 51, folder: realpathSync.native(folder), run: 'now' } });
+    expect(await answer(NEW_SESSION.path, { opId: 's1', folder, provider: 'claude' })).toEqual({ status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } });
     expect(created).toHaveLength(1);
+    expect(await answer(NEW_SESSION.path, { opId: 's1', folder, provider: 'claude' }, { key: 'k3' })).toMatchObject({ status: 200, body: { workItemId: 52 } });
     // A first message as the conversation's first turn, or a task queued or waiting.
     expect(await answer(NEW_SESSION.path, { opId: 's2', folder, provider: 'claude', prompt: '  Find the bug  ', run: 'now' })).toMatchObject({ status: 200, body: { run: 'now' } });
     expect(created.at(-1)).toMatchObject({ kind: 'session', prompt: 'Find the bug' });
@@ -108,8 +124,8 @@ describe("the New session form's routes (PRD R122)", () => {
     expect(await answer(NEW_SESSION.path, { opId: 's8', folder: join(dir, 'gone'), provider: 'claude' })).toEqual({ status: 400, body: { error: `${join(dir, 'gone')} is not a folder a session can run in.` } });
     expect((await answer(NEW_SESSION.path, { opId: 's9', folder: 'work', provider: 'claude' })).status).toBe(400);
     expect(await answer(NEW_SESSION.path, { opId: 's10', folder, provider: 'claude', prompt: 'refuse' })).toEqual({ status: 409, body: { error: 'Code Mode sessions need hooks.' } });
-    expect(created).toHaveLength(5);
-    expect(shown).toHaveLength(4);
+    expect(created).toHaveLength(6);
+    expect(shown).toHaveLength(5);
     expect([providerChoiceError([]), providerChoiceError(['Claude']), providerChoiceError(['Ada', 'Ben', 'Claude'])]).toEqual(['No provider is registered.', 'Choose Claude.', 'Choose Ada, Ben or Claude.']);
   });
 

@@ -23,6 +23,7 @@ import type { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes
 import type { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import type { ANSWER, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import type { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
+import { operationKey, record, repeated } from '../routes/operations.js';
 import { doneOr } from '../routes/server.js';
 import type { ReplyTo, RouteReply } from '../routes/server.js';
 import type { StreamEvent } from '@switchboard/core/event';
@@ -305,9 +306,11 @@ export interface ConversationServiceDeps {
   claudeUsage?(): Promise<{ windows: UsageWindow[] } | { error: string }>;
   /**
    * Starts a new session of the work item with `prompt`, the operator's first message, as New conversation… on the page does (architecture.md
-   * § Web page): the session, or why it was refused.
+   * § Web page): the session, or why it was refused. `made` runs with the session in the transaction that makes it.
    */
-  newItemSession?(workItemId: number, prompt: string, provider?: Provider): { sessionId: string } | { refused: string };
+  newItemSession?(workItemId: number, prompt: string, provider: Provider | undefined, made: (sessionId: string) => void): { sessionId: string } | { refused: string };
+  /** Who holds page key `key`: its sign-in, whose operations a page reconnected under a new key finds; the key itself without it. */
+  actor?(key: string): string;
   /** A state was stored from a reply, which the list row shows. */
   stateAdded?(): void;
   /** A message was added to a work item's conversation, whose first titles a hosted conversation. */
@@ -2498,8 +2501,9 @@ export class ConversationService {
    * `page-conversation {window, scopeGen, opId, text, provider?}` (architecture.md § Web page): the dropdown's New conversation… on the page, sent
    * with the draft's first message. Starts a new session of the work item the page shows, never one the page names, with `text` as its prompt, in
    * `provider` or else its latest session's; its earlier sessions stay listed, read-only. Shows the new session and answers `{workItemId, sessionId}`.
-   * 403 for a key that is not a page's or a page with no selection, 409 for a stale `scopeGen` and with the flow's refusal. A repeated `opId`,
-   * from the same page or the page reconnected under a new key, answers the first session and starts none while the page shows its work item.
+   * 403 for a key that is not a page's or a page with no selection, 409 for a stale `scopeGen` and with the flow's refusal. A repeated `opId` of
+   * the same sign-in, from the same page, the page reconnected under a new key or after a hub restart, answers the first session and starts none
+   * while the page shows its work item and sends the same text and provider; 409 when it does not.
    */
   pageConversation(body: Record<string, unknown>): { status: number; body: unknown } {
     const { window, scopeGen, provider, text } = body;
@@ -2513,12 +2517,12 @@ export class ConversationService {
     if (provider !== undefined && (typeof provider !== 'string' || !this.#registered(provider))) return { status: 400, body: { error: this.#providerChoiceError() } };
 
     const scope = this.deps.pageScopes.isPage(window) ? this.deps.pageScopes.scope(window) : null;
-    // Kept by opId alone, since a page that reconnects retries under a new key and scope generation; answered only to a page that shows the
-    // same work item.
-    const earlier = this.#itemSessions.get(opId);
+    // Kept by sign-in, since a page that reconnects retries under a new key and scope generation, and bound to the work item the page shows.
+    const operation = operationKey(this.deps.actor?.(window) ?? `page:${window}`, 'new-conversation', opId, [scope?.workItemId ?? null, text, provider ?? null]);
+    const earlier = scope?.workItemId == null ? null : repeated<{ workItemId: number; sessionId: string }>(this.deps.store.operations, operation);
 
-    if (earlier !== undefined && scope?.workItemId === earlier.workItemId) {
-      return { status: 200, body: earlier };
+    if (earlier !== null) {
+      return earlier;
     }
 
     const refused = refusal({ known: this.deps.pageScopes.isPage(window), scope: scope?.workItemId == null ? null : scope }, scopeGen, null);
@@ -2532,19 +2536,13 @@ export class ConversationService {
     }
 
     const workItemId = scope!.workItemId!;
-    const made = this.deps.newItemSession?.(workItemId, text, provider) ?? { refused: 'The session was not started.' };
+    const made = this.deps.newItemSession?.(workItemId, text, provider, (sessionId) => record(this.deps.store.operations, operation, { workItemId, sessionId }, this.deps.now())) ?? { refused: 'The session was not started.' };
 
     if ('refused' in made) {
       return { status: 409, body: { error: made.refused } };
     }
 
     const answer = { workItemId, sessionId: made.sessionId };
-
-    this.#itemSessions.set(opId, answer);
-
-    for (const old of [...this.#itemSessions.keys()].slice(0, -UNSENT_KEPT)) {
-      this.#itemSessions.delete(old);
-    }
 
     // The page shows the new session, its current one, even when it showed an earlier one when New conversation… was chosen.
     this.deps.pageScopes.select(window, workItemId);
@@ -2553,8 +2551,6 @@ export class ConversationService {
 
     return { status: 200, body: answer };
   }
-  /** The sessions `page-conversation` started, by opId, keeping the last `UNSENT_KEPT`. */
-  readonly #itemSessions = new Map<string, { workItemId: number; sessionId: string }>();
 
   /**
    * Older items of the window's current session: refused with 403 for a key no window holds or a session that is not the window's current one,

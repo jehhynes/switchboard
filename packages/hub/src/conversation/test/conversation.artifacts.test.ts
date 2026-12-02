@@ -983,11 +983,14 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       hooks: () => true,
       now: () => NOW,
       newId: () => 'id',
-      newItemSession: (workItemId, prompt, provider) => {
+      newItemSession: (workItemId, prompt, provider, recorded) => {
         if (refuse !== null) return { refused: refuse };
         made.push([workItemId, prompt, provider]);
+        recorded(`new-${made.length}`);
         return { sessionId: `new-${made.length}` };
       },
+      // Every page is one sign-in's, as a page reconnected under a new key is.
+      actor: () => 'sign-in',
       log: () => {},
     }));
 
@@ -1022,11 +1025,16 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const again = scopes.openPage();
 
     service.select(again, { workItemId: 3 });
-    expect(service.pageConversation({ window: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
+    expect(service.pageConversation({ window: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
     expect(made).toHaveLength(1);
-    // A page showing another work item gets no answer of it, and a stale scope generation is refused as any other.
+    // The same opId with another message or provider, or from a page showing another work item, is refused.
+    const reused = { status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } };
+    expect(service.pageConversation({ window: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it pass?', provider: 'codex' })).toEqual(reused);
+    expect(service.pageConversation({ window: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?' })).toEqual(reused);
     service.select(again, { workItemId: 2 });
-    expect(service.pageConversation({ window: again, scopeGen: 0, opId: 'n', text: 'Why did it fail?' }).status).toBe(409);
+    expect(service.pageConversation({ window: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual(reused);
+    // A page with no selection is refused as before, not answered.
+    expect(service.pageConversation({ window: scopes.openPage(), scopeGen: 0, opId: 'n', text: 'Why did it fail?', provider: 'codex' }).status).toBe(403);
     expect(made).toHaveLength(1);
   });
 

@@ -31,6 +31,17 @@ beforeEach(() => {
   systemAlerts.length = 0;
 });
 
+/** A hub on the test's home whose own close the test may call first, as a hub restart does. */
+async function reopened() {
+  const app = await createHubApp({ home: temp.home, log: () => {}, deps: { exec: noCli, runners: fakeCodex() } });
+  const closeOnce = app.close.bind(app);
+  let closing: Promise<void> | null = null;
+  const close = (): Promise<void> => (closing ??= Promise.resolve(closeOnce()));
+
+  closers.push(close);
+  return Object.assign(app, { close });
+}
+
 describe('createHubApp', () => {
   it('searches Done rows before the Done list for the page (PRD R63)', async () => {
     writeSettings({ sessions: { installHooks: false }, sources: { adhoc: { repoRoot: 'D:/scratch' } } });
@@ -76,7 +87,7 @@ describe('createHubApp', () => {
     expect(first).toMatchObject({ status: 200, body: { workItemId: 1, run: 'now' } });
     // The page that asked shows the new work item.
     expect(scopes()).toEqual([1]);
-    expect(await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'one', folder: temp.home, provider: 'claude' })).toEqual(first);
+    expect(await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'one', folder: temp.home, provider: 'codex', model: 'gpt-6.2-sol' })).toEqual(first);
     expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'two', folder: temp.home, provider: 'codex', model: null, prompt: 'Find the bug' })).status).toBe(200);
     expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'three', folder: other, provider: 'codex', prompt: 'Sweep the logs', run: 'queue', model: 'gpt-6.2-sol' })).status).toBe(200);
     expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'bad', folder: join(temp.home, 'gone'), provider: 'codex' })).status).toBe(400);
@@ -91,6 +102,77 @@ describe('createHubApp', () => {
     expect(writer.workItem(1)).toMatchObject({ interactive: true, model: 'gpt-6.2-sol' });
     expect(writer.workItem(2)).toMatchObject({ interactive: true, taskPrompt: 'Find the bug' });
     expect(writer.workItem(3)).toMatchObject({ interactive: false, model: 'gpt-6.2-sol', taskPrompt: 'Sweep the logs' });
+    writer.close();
+  });
+
+  it('creates one work item for a New session or task request repeated after a lost answer, a reconnect and a hub restart, and refuses its operation ID with other details (PRD R122)', async () => {
+    writeSettings({ sessions: { provider: 'codex' }, sources: { adhoc: { repoRoot: temp.home } } });
+    const app = await reopened();
+    const session = { opId: 'one', folder: temp.home, provider: 'codex' };
+    const task = { opId: 'two', folder: temp.home, provider: 'codex', prompt: 'Sweep the logs', run: 'wait' };
+    const page = app.page!.opened(false, false, 'sign-in-a');
+    const first = await routeOf(app, NEW_SESSION.path)({ window: page, ...session });
+    const firstTask = await routeOf(app, NEW_SESSION.path)({ window: page, ...task });
+
+    expect(first).toMatchObject({ status: 200, body: { workItemId: 1, run: 'now' } });
+    expect(firstTask).toMatchObject({ status: 200, body: { workItemId: 2, run: 'wait' } });
+    // The answer was lost: the same page, then the page reconnected under a new key, asks again.
+    expect(await routeOf(app, NEW_SESSION.path)({ window: page, ...session })).toEqual(first);
+    const reconnected = app.page!.opened(false, false, 'sign-in-a');
+    expect(await routeOf(app, NEW_SESSION.path)({ window: reconnected, ...session })).toEqual(first);
+    expect(await routeOf(app, NEW_SESSION.path)({ window: reconnected, ...task })).toEqual(firstTask);
+    // The operation ID with other details is refused, and another device's is its own.
+    const reused = { status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } };
+    expect(await routeOf(app, NEW_SESSION.path)({ window: reconnected, ...task, prompt: 'Sweep the other logs' })).toEqual(reused);
+    expect(await routeOf(app, NEW_SESSION.path)({ window: reconnected, ...session, provider: 'claude' })).toEqual(reused);
+    expect(await routeOf(app, NEW_SESSION.path)({ window: app.page!.opened(false, false, 'sign-in-b'), ...task })).toMatchObject({ status: 200, body: { workItemId: 3 } });
+    await app.activity.settled();
+    await app.close();
+
+    // After a hub restart.
+    const restarted = await reopened();
+    const after = restarted.page!.opened(false, false, 'sign-in-a');
+    expect(await routeOf(restarted, NEW_SESSION.path)({ window: after, ...session })).toEqual(first);
+    expect(await routeOf(restarted, NEW_SESSION.path)({ window: after, ...task })).toEqual(firstTask);
+    await restarted.activity.settled();
+
+    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+    expect(writer.workItem(3)).toMatchObject({ taskPrompt: 'Sweep the logs' });
+    expect(writer.workItem(4)).toBeNull();
+    writer.close();
+  });
+
+  it("starts New conversation… once for a request repeated after a reconnect and a hub restart, and refuses its operation ID with other details (architecture.md § Web page)", async () => {
+    writeSettings({ sessions: { provider: 'codex' }, sources: { adhoc: { repoRoot: temp.home } } });
+    const app = await reopened();
+    const page = app.page!.opened(false, false, 'sign-in-a');
+
+    expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'one', folder: temp.home, provider: 'codex', prompt: 'Find the bug' })).status).toBe(200);
+    await app.activity.settled();
+
+    const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
+
+    writer.updateSession(writer.sessionsFor(1)[0]!.id, { state: 'idle' });
+
+    /** Shows work item 1 on `key` and posts New conversation… with `text`, as a page that shows it does. */
+    const send = async (hub: HubApp, key: string, text: string) => {
+      const { scopeGen } = (await routeOf(hub, SELECT.path)({ window: key, opId: 's', workItemId: 1 })).body as { scopeGen: number };
+
+      return hub.post['/v1/conversation/page-conversation']!({ window: key, scopeGen, opId: 'n', text, provider: 'codex' });
+    };
+    const made = await send(app, page, 'Start over');
+
+    expect(made).toMatchObject({ status: 200, body: { workItemId: 1 } });
+    expect(await send(app, app.page!.opened(false, false, 'sign-in-a'), 'Start over')).toEqual(made);
+    expect(await send(app, page, 'Start again')).toEqual({ status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } });
+    await app.activity.settled();
+    await app.close();
+
+    const restarted = await reopened();
+
+    expect(await send(restarted, restarted.page!.opened(false, false, 'sign-in-a'), 'Start over')).toEqual(made);
+    await restarted.activity.settled();
+    expect(writer.sessionsFor(1)).toHaveLength(2);
     writer.close();
   });
 

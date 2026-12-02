@@ -7,6 +7,7 @@ import { ownPrompt } from '../list/group.js';
 import type { ConversationMessage, ConversationReply, ConversationState, TranscriptCheckpoint } from '../conversation/conversation.js';
 import { ConversationQueries } from './conversation.js';
 import { HandledAssignmentQueries } from './handledAssignments.js';
+import { OperationQueries } from './operations.js';
 import type { ConversationItem, ExternalArtifact, QuestionDismissal, ReplyBlock } from './conversation.js';
 import { AccessQueries } from './access.js';
 import type { PageDevice, PageSession } from './access.js';
@@ -716,6 +717,17 @@ export const MIGRATIONS = [
   );
   INSERT INTO hostedConversations (ticketId, host) SELECT id, hostWindow FROM tickets WHERE hostWindow IS NOT NULL;
   ALTER TABLE tickets DROP COLUMN hostWindow;`,
+  // Commands that create work, by sign-in, command and operation ID, so a retry after a reconnect or a hub restart creates nothing more.
+  `CREATE TABLE operations (
+    actor TEXT NOT NULL,
+    command TEXT NOT NULL,
+    opId TEXT NOT NULL,
+    input TEXT NOT NULL,
+    result TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (actor, command, opId)
+  );
+  CREATE INDEX operationsByAt ON operations (at);`,
 ];
 
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */
@@ -874,6 +886,8 @@ export class Store {
   readonly conversations: ConversationQueries;
   /** Handled-assignment registrations, written outside the activity log beside the event that logs them. */
   readonly handled: HandledAssignmentQueries;
+  /** Commands that created work, by sign-in, command and operation ID. */
+  readonly operations: OperationQueries;
   /** The event whose writes are logged; its ID is null until it is stored. */
   #event: (EventRecord & { id: number | null }) | null = null;
 
@@ -891,6 +905,7 @@ export class Store {
     this.sessions = new SessionQueries(db, log);
     this.conversations = new ConversationQueries(db, this.sessions);
     this.handled = new HandledAssignmentQueries(db);
+    this.operations = new OperationQueries(db);
   }
 
   /** Opens or creates the database and applies pending migrations. Use `:memory:` in tests. */

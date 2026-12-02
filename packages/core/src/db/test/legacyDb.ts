@@ -12,11 +12,18 @@ export function legacyDb(path: string): DatabaseSync {
   return db;
 }
 
+/** Returns a database the current schema wrote to the schema before commands that create work kept their operations. */
+export function withoutOperations(db: DatabaseSync): void {
+  db.exec('DROP TABLE operations;');
+}
+
 /**
  * Returns a database the current schema wrote to the schema before hosted conversations were a relation: each hosted ticket's host in its
- * `hostWindow` column, and no `hostedConversations` table. Columns added this way come last, which reads the same by name.
+ * `hostWindow` column, no `hostedConversations` table, and no operations, which came later. Columns added this way come last, which reads
+ * the same by name.
  */
 export function withTicketHostWindows(db: DatabaseSync): void {
+  withoutOperations(db);
   db.exec(`ALTER TABLE tickets ADD COLUMN hostWindow TEXT;
     UPDATE tickets SET hostWindow = (SELECT host FROM hostedConversations WHERE ticketId = tickets.id);
     DROP TABLE hostedConversations;`);

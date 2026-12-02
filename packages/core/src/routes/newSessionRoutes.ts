@@ -116,7 +116,8 @@ export interface NewSessionMade {
 
 /**
  * A standalone conversation, or with `run` `queue` or `wait` and a first message an ad-hoc task (PRD R6); the work item opens on the page. 400
- * for a folder the page may not use or a provider that is not registered, 409 with the hub's refusal; a repeated `opId` answers the first success.
+ * for a folder the page may not use or a provider that is not registered, 409 with the hub's refusal. A repeated `opId` of the same sign-in, also
+ * after a reconnect or a hub restart, answers the first success, and 409 with other fields.
  */
 export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
   method: 'POST',

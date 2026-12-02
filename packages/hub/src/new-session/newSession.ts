@@ -3,10 +3,12 @@ import { FOLDERS, NEW_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSession
 import type { NewSessionMade } from '@switchboard/core/newSessionRoutes';
 import { allowedFolder, folderPlaces, listFolder, rootList } from './folders.js';
 import type { FolderRoots } from './folders.js';
+import { operationKey, record, repeated } from '../routes/operations.js';
+import type { Operations } from '../routes/operations.js';
 import { handleRoute } from '../routes/server.js';
 import type { ReplyTo, RouteHandler } from '../routes/server.js';
 
-/** How many answers each route keeps by page key and `opId`, so a retried command creates once. */
+/** How many answers Run a schedule now keeps by page key and `opId`, so a retried command runs once. */
 const KEPT = 100;
 
 export interface NewSessionDeps {
@@ -16,10 +18,21 @@ export interface NewSessionDeps {
   folderRoots(): FolderRoots;
   /** Puts a folder new work was created in first among the recent folders. */
   rememberFolder(folder: string): void;
-  /** Makes a standalone conversation (PRD R122), empty or with `prompt` as its first message, and starts it: its work item, or why not. */
-  newStandalone(folder: string, provider: string, model: string | null, prompt: string | null): { workItemId: number } | { refused: string };
-  /** Makes an ad-hoc task (PRD R6) with `prompt`, started when a slot is free when `start`, else waiting for Start: its work item, or why not. */
-  newTask(folder: string, provider: string, model: string | null, prompt: string, start: boolean): { workItemId: number } | { refused: string };
+  /** The stored operations of New session, so a repeated one creates nothing more. */
+  operations: Operations;
+  /** Who holds page key `key`: its sign-in, whose operations a page reconnected under a new key finds. */
+  actor(key: string): string;
+  now(): number;
+  /**
+   * Makes a standalone conversation (PRD R122), empty or with `prompt` as its first message, and starts it: its work item, or why not. `made`
+   * runs with the work item in the transaction that makes it.
+   */
+  newStandalone(folder: string, provider: string, model: string | null, prompt: string | null, made: (workItemId: number) => void): { workItemId: number } | { refused: string };
+  /**
+   * Makes an ad-hoc task (PRD R6) with `prompt`, started when a slot is free when `start`, else waiting for Start: its work item, or why not.
+   * `made` runs with the work item in the transaction that makes it.
+   */
+  newTask(folder: string, provider: string, model: string | null, prompt: string, start: boolean, made: (workItemId: number) => void): { workItemId: number } | { refused: string };
   /** The names of the schedules the list header offers. */
   schedules(): string[];
   /** Runs a schedule now (PRD R82): the run's work item, or why not. */
@@ -46,7 +59,6 @@ function keep<T>(answers: Map<string, T>, key: string, answer: T): void {
 
 export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
   // Each success by page key and `opId`; a refusal is not kept, so a retry after it runs again.
-  const made = new Map<string, { status: 200; body: NewSessionMade }>();
   const ran = new Map<string, ReplyTo<typeof SCHEDULE_RUN>>();
 
   return [
@@ -77,9 +89,11 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
         return { status: 400, body: { error: 'A task needs a first message.' } };
       }
 
-      const earlier = made.get(`${key} ${opId}`);
+      // A success is kept by sign-in and `opId`, bound to the request; a refusal is not kept, so a retry after it runs again.
+      const operation = operationKey(deps.actor(key), 'new-session', opId, [folder, provider, model, prompt, run]);
+      const earlier = repeated<NewSessionMade>(deps.operations, operation);
 
-      if (earlier !== undefined) {
+      if (earlier !== null) {
         return earlier;
       }
 
@@ -90,19 +104,18 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
       }
 
       const chosen = model?.trim() ?? null;
-      const result = run === 'now' ? deps.newStandalone(allowed.folder, provider, chosen, message === '' ? null : message) : deps.newTask(allowed.folder, provider, chosen, message, run === 'queue');
+      const answer = (workItemId: number): NewSessionMade => ({ workItemId, folder: allowed.folder, run });
+      const made = (workItemId: number): void => record(deps.operations, operation, answer(workItemId), deps.now());
+      const result = run === 'now' ? deps.newStandalone(allowed.folder, provider, chosen, message === '' ? null : message, made) : deps.newTask(allowed.folder, provider, chosen, message, run === 'queue', made);
 
       if ('refused' in result) {
         return { status: 409, body: { error: result.refused } };
       }
 
-      const answer: { status: 200; body: NewSessionMade } = { status: 200, body: { workItemId: result.workItemId, folder: allowed.folder, run } };
-
-      keep(made, `${key} ${opId}`, answer);
       deps.rememberFolder(allowed.folder);
       deps.show(key, result.workItemId);
       deps.conversationsChanged();
-      return answer;
+      return { status: 200, body: answer(result.workItemId) };
     }),
     // Only a schedule the list header offers is run; the run opens on the page.
     handleRoute(SCHEDULE_RUN, async ({ opId, schedule }, { key }) => {

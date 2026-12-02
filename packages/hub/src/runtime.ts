@@ -507,9 +507,12 @@ export class Runtime {
     }
   }
 
-  /** Applies one event in one transaction and starts its actions. */
-  send(event: FlowEvent): FlowResult {
-    return this.deferTurnEnd(event) ? { actions: [], refused: null } : this.apply(event);
+  /**
+   * Applies one event in one transaction and starts its actions. `done` runs in that transaction once the flow applied the event, so what a
+   * command records of it, such as its operation, commits with it; it does not run for a refused event or a held turn end.
+   */
+  send(event: FlowEvent, done?: () => void): FlowResult {
+    return this.deferTurnEnd(event) ? { actions: [], refused: null } : this.apply(event, done);
   }
 
   /**
@@ -545,7 +548,7 @@ export class Runtime {
     return true;
   }
 
-  private apply(event: FlowEvent): FlowResult {
+  private apply(event: FlowEvent, done?: () => void): FlowResult {
     const { settings, playbooks } = this.config;
     const ending = turnEnds(this.deps.store, event);
 
@@ -557,9 +560,15 @@ export class Runtime {
       }
     }
 
-    const result = this.deps.store.transaction(() =>
-      handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, newUuid: randomUUID, prepare: (provider) => this.providers.get(provider)?.prepare(settings, randomUUID) ?? {}, providerSettings: (provider) => this.providers.get(provider)?.settings, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) }),
-    );
+    const result = this.deps.store.transaction(() => {
+      const handled = handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, newUuid: randomUUID, prepare: (provider) => this.providers.get(provider)?.prepare(settings, randomUUID) ?? {}, providerSettings: (provider) => this.providers.get(provider)?.settings, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) });
+
+      if (handled.refused === null) {
+        done?.();
+      }
+
+      return handled;
+    });
 
     for (const action of result.actions) {
       this.track(ACTION_REASONS[action.type], () => this.run(action));
