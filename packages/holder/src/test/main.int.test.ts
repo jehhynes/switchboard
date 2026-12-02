@@ -189,16 +189,16 @@ describe('built holder', () => {
     // last lines later, so the test asks again until it has them; every answer must come within the deadline.
     const elapsedMs: number[] = [];
     const deadline = Date.now() + 60_000;
-    let answers: [Awaited<ReturnType<HolderClient['snapshot']>>, Awaited<ReturnType<HolderClient['snapshot']>>, Awaited<ReturnType<HolderClient['screen']>>];
+    let snapshots: [Awaited<ReturnType<HolderClient['snapshot']>>, Awaited<ReturnType<HolderClient['snapshot']>>, Awaited<ReturnType<HolderClient['screen']>>];
 
     do {
       const askedAt = performance.now();
 
-      answers = await Promise.all([client.snapshot('s1', SCROLLBACK_LINES), client.snapshot('s1', 0), client.screen('s1')]);
+      snapshots = await Promise.all([client.snapshot('s1', SCROLLBACK_LINES), client.snapshot('s1', 0), client.screen('s1')]);
       elapsedMs.push(performance.now() - askedAt);
-    } while (!answers[0].data.includes(number(last)) && Date.now() < deadline);
+    } while (!snapshots[0].data.includes(number(last)) && Date.now() < deadline);
 
-    const [full, screen, plain] = answers;
+    const [full, screen, plain] = snapshots;
 
     expect(full.data).toContain(number(last));
     expect(full.data).toContain(number(2_000 + 50));

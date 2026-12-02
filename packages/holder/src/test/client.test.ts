@@ -1,6 +1,6 @@
 import { createServer } from 'node:net';
 import type { Server, Socket } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HolderClient, HolderError } from '../client.js';
 import { LineReader, MAX_LINE_BYTES, PROTOCOL, encode } from '../protocol.js';
 import type { ClientMessage, HostMessage } from '../protocol.js';
@@ -8,9 +8,14 @@ import type { ClientMessage, HostMessage } from '../protocol.js';
 const TOKEN = 'a'.repeat(64);
 
 let server: Server | null = null;
+const peers = new Set<Socket>();
 
 afterEach(async () => {
+  vi.useRealTimers();
+  // close() waits for every peer, including one a failed assertion kept the client from closing.
+  for (const peer of peers) peer.destroy();
   await new Promise((resolve) => (server === null ? resolve(undefined) : server.close(resolve)));
+  peers.clear();
   server = null;
 });
 
@@ -20,6 +25,8 @@ async function silentHolder(): Promise<{ port: number; requests: ClientMessage[]
   let peer: Socket | null = null;
 
   server = createServer((socket) => {
+    peers.add(socket);
+    socket.once('close', () => peers.delete(socket));
     const reader = new LineReader(MAX_LINE_BYTES);
 
     peer = socket;
@@ -44,12 +51,12 @@ async function silentHolder(): Promise<{ port: number; requests: ClientMessage[]
 }
 
 const until = async (check: () => boolean): Promise<void> => {
-  for (let tries = 0; !check(); tries++) {
-    if (tries > 200) {
-      throw new Error('The condition did not hold.');
+  for (const end = Date.now() + 5_000; !check(); ) {
+    if (Date.now() > end) {
+      throw new Error('The loopback holder did not receive the request or close the connection within 5 seconds.');
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await new Promise((resolve) => setImmediate(resolve));
   }
 };
 
@@ -57,10 +64,15 @@ describe('HolderClient request deadlines', () => {
   it('rejects a request the holder does not answer in time as possibly acted on, not refused, and drops its late answer', async () => {
     const holder = await silentHolder();
     const client = await HolderClient.connect({ port: holder.port, token: TOKEN, requestTimeoutMs: 50 });
-    const failure = await client.screen('s1').then(
+    // Advance only request deadlines; socket delivery and the handshake still use real I/O.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const failed = client.screen('s1').then(
       () => null,
       (error: unknown) => error,
     );
+    await until(() => holder.requests.length === 1);
+    await vi.advanceTimersByTimeAsync(50);
+    const failure = await failed;
 
     expect(failure).toBeInstanceOf(HolderError);
     expect((failure as HolderError).refused).toBe(false);
@@ -81,12 +93,15 @@ describe('HolderClient request deadlines', () => {
   it('gives a spawn and a kill the time the holder waits on the program on top of the answer deadline', async () => {
     const holder = await silentHolder();
     const client = await HolderClient.connect({ port: holder.port, token: TOKEN, requestTimeoutMs: 50 });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const outcomes: string[] = [];
 
     void client.spawn({ session: 's1', label: 'Ada', file: 'claude', args: [], cwd: 'D:/work', env: {}, cols: 80, rows: 24 }).then(() => outcomes.push('spawned'), (error: Error) => outcomes.push(`spawn: ${error.message}`));
     void client.kill('s2').then(() => outcomes.push('killed'), (error: Error) => outcomes.push(`kill: ${error.message}`));
-    await expect(client.list()).rejects.toThrow('The terminal holder did not answer list within 0.05 seconds');
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    const listed = expect(client.list()).rejects.toThrow('The terminal holder did not answer list within 0.05 seconds');
+    await until(() => holder.requests.length === 3);
+    await vi.advanceTimersByTimeAsync(150);
+    await listed;
 
     expect(outcomes).toEqual([]);
     client.close();

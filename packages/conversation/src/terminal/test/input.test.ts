@@ -470,35 +470,34 @@ describe('SessionInput', () => {
     expect(other.writes.filter((data) => data.startsWith('\u001b[200~') || data === CLEAR_LINE)).toEqual(['\u001b[200~Hello\u001b[201~']);
   });
 
-  it("never clears the operator's own text: a box with more than the message, one a terminal typed into, or text that changed under a key", async () => {
+  // Each case replays screens through xterm's real write timers. Keep the three sends independent: their combined replay exceeded
+  // five seconds under parallel load, even though the injected input clock advances without wall-clock waits.
+  it.each([
+    { change: 'text added after Enter', message: 'Hello', key: '\r', box: 'Hello and mine', terminalKey: false, clears: 0 },
+    { change: 'a terminal key after Enter', message: 'Hello', key: '\r', box: 'Hello', terminalKey: true, clears: 0 },
+    { change: 'text changed after Ctrl+U', message: 'one\ntwo', key: CLEAR_LINE, box: 'one\nmine', terminalKey: false, clears: 1 },
+  ])("never clears the operator's own text: $change", async ({ message, key, box, terminalKey, clears }) => {
     const outcomes: InputOutcome[] = [];
+    const session = new FakeSession();
 
-    // The operator added to the stuck message in the terminal.
-    const more = new FakeSession();
+    session.dropEnters = 99;
+    const { deps } = session.deps({
+      write: async (data: string) => {
+        const answer = session.write(data);
 
-    more.dropEnters = 99;
-    await new SessionInput('s1', more.deps({ write: async (data: string) => { const answer = more.write(data); if (data === '\r') more.box = 'Hello and mine'; return answer; } }).deps).send('Hello', (outcome) => outcomes.push(outcome));
+        if (data === key) {
+          if (terminalKey) session.keyAt = session.clock;
+          else session.box = box;
+        }
 
-    // A key typed in a terminal since the paste.
-    const typed = new FakeSession();
+        return answer;
+      },
+    });
 
-    typed.dropEnters = 99;
-    await new SessionInput('s1', typed.deps({ write: async (data: string) => { const answer = typed.write(data); if (data === '\r') typed.keyAt = typed.clock; return answer; } }).deps).send('Hello', (outcome) => outcomes.push(outcome));
-
-    // The box changed to other text after the first Ctrl+U.
-    const changed = new FakeSession();
-
-    changed.dropEnters = 99;
-    await new SessionInput('s1', changed.deps({ write: async (data: string) => { const answer = changed.write(data); if (data === CLEAR_LINE) changed.box = 'one\nmine'; return answer; } }).deps).send('one\ntwo', (outcome) => outcomes.push(outcome));
-
-    expect(outcomes).toEqual([
-      { delivery: 'not-sent', error: NOT_CLEARED },
-      { delivery: 'not-sent', error: NOT_CLEARED },
-      { delivery: 'not-sent', error: NOT_CLEARED },
-    ]);
-    expect([more.box, typed.box, changed.box]).toEqual(['Hello and mine', 'Hello', 'one\nmine']);
-    expect([more.writes, typed.writes].map((writes) => writes.filter((data) => data === CLEAR_LINE))).toEqual([[], []]);
-    expect(changed.writes.filter((data) => data === CLEAR_LINE)).toHaveLength(1);
+    await new SessionInput('s1', deps).send(message, (outcome) => outcomes.push(outcome));
+    expect(outcomes).toEqual([{ delivery: 'not-sent', error: NOT_CLEARED }]);
+    expect(session.box).toBe(box);
+    expect(session.writes.filter((data) => data === CLEAR_LINE)).toHaveLength(clears);
   });
 
   it('counts a message sent when the transcript shows it as a clearing write fails or the screen cannot be read after it', async () => {
