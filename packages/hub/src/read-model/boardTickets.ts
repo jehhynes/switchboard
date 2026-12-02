@@ -1,15 +1,16 @@
 import { groupOf, markOf, triageLabel } from '@switchboard/core';
-import type { Card } from '@switchboard/core';
+import type { BoardTicket } from '@switchboard/core';
 import { stripeOf } from './rows.js';
 import type { Snapshot } from '../runtime.js';
 
 /**
- * One card per ticket URL of a polled source, for the Chrome extension (PRD R67). A ticket shows as its pool entry,
- * otherwise its open work item, otherwise its latest one, as in Snoozed (PRD R49). Links are the ticket's (PRD R52).
+ * One entry per ticket URL of a polled source, which the browser extension shows on that ticket's GitHub board card or table row (PRD R67).
+ * A ticket shows as its pool entry, otherwise its open work item, otherwise its latest one, as in Snoozed (PRD R49). Links are the ticket's
+ * (PRD R52).
  */
-export function cardsOf(snapshot: Snapshot): Card[] {
+export function boardTicketsOf(snapshot: Snapshot): BoardTicket[] {
   const polled = new Set(snapshot.sources);
-  const cards = new Map<string, { card: Card; open: boolean; id: number }>();
+  const cards = new Map<string, { card: BoardTicket; open: boolean; id: number }>();
 
   for (const item of snapshot.workItems) {
     const { ticket } = item;

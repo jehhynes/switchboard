@@ -4,7 +4,7 @@ import { createServer as createHttpServer, request } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
 import { hubRecordPath, parseHubRecord, Store, switchboardHome } from '@switchboard/core';
-import type { Card } from '@switchboard/core';
+import type { BoardTicket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findHub } from '../discover.js';
 import { buildOf } from '../../install/bundle.js';
@@ -45,7 +45,7 @@ export function pageApp(overrides: Partial<HubApp> = {}): HubApp {
   return {
     post: {},
     snoozedUrls: () => [],
-    cards: () => [],
+    boardTickets: () => [],
     snoozeUrl: () => null,
     unsnoozeUrl: () => null,
     busy: () => false,

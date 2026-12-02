@@ -5,7 +5,7 @@ import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
-import { HISTORY, PAGE_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
+import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { handleRoute } from '../../routes/server.js';
 import { declared } from '../../routes/test/declared.js';
 import type { Reply, RouteReply } from '../../routes/server.js';
@@ -17,8 +17,8 @@ const ROUTES = {
   select: SELECT,
   seen: SEEN,
   pageFocus: PAGE_FOCUS,
-  history: HISTORY,
-  pageHistory: PAGE_HISTORY,
+  history: CONVERSATION_HISTORY,
+  pageHistory: TICKET_HISTORY,
   pageTabs: PAGE_TABS,
   rowAction: ROW_ACTION,
   poolAction: POOL_ACTION,

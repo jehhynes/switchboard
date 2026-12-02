@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pageOpenUrl, watchPillClicks } from '../open.js';
-import { applyPills, cardsByIssue } from '../pills.js';
+import { applyPills, boardTicketsByIssue } from '../pills.js';
 
 const COLUMN = readFileSync(join(import.meta.dirname, 'fixtures', 'column.html'), 'utf8');
 
@@ -30,7 +30,7 @@ describe('watchPillClicks', () => {
     const reachedGitHub = vi.fn();
 
     document.body.innerHTML = COLUMN;
-    applyPills(document, cardsByIssue([{ url: 'https://github.com/github/roadmap/issues/1035', playbook: 'dev:review-pr', group: 'blocked', snoozed: false }]));
+    applyPills(document, boardTicketsByIssue([{ url: 'https://github.com/github/roadmap/issues/1035', playbook: 'dev:review-pr', group: 'blocked', snoozed: false }]));
     watch = watchPillClicks(document, (uri) => opened.push(uri));
     document.body.addEventListener('click', reachedGitHub);
 
@@ -51,7 +51,7 @@ describe('watchPillClicks', () => {
     const opened: string[] = [];
 
     document.body.innerHTML = readFileSync(join(import.meta.dirname, 'fixtures', 'table.html'), 'utf8');
-    applyPills(document, cardsByIssue([{ url: 'https://github.com/github/roadmap/issues/1040', playbook: 'dev:review-pr', group: 'blocked', snoozed: false }]));
+    applyPills(document, boardTicketsByIssue([{ url: 'https://github.com/github/roadmap/issues/1040', playbook: 'dev:review-pr', group: 'blocked', snoozed: false }]));
     watch = watchPillClicks(document, (uri) => opened.push(uri));
     document.querySelector('[role="rowheader"] .switchboard-pill')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 
@@ -63,7 +63,7 @@ describe('watchPillClicks', () => {
     const reachedGitHub = vi.fn();
 
     document.body.innerHTML = COLUMN;
-    applyPills(document, cardsByIssue([{ url: 'https://github.com/github/roadmap/issues/1035', playbook: 'dev:review-pr', group: 'blocked', snoozed: false }]));
+    applyPills(document, boardTicketsByIssue([{ url: 'https://github.com/github/roadmap/issues/1035', playbook: 'dev:review-pr', group: 'blocked', snoozed: false }]));
     watch = watchPillClicks(document, (uri) => opened.push(uri));
     document.body.addEventListener('keydown', reachedGitHub);
 

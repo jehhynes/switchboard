@@ -36,7 +36,7 @@ import type { Called } from './connection/call.js';
 import type { Route as Declared } from '@switchboard/core/route';
 import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
-import { HISTORY, PAGE_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
+import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import type { RowControl } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
@@ -3714,7 +3714,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     const read = ++historyRead;
-    const answer = await callRoute(PAGE_HISTORY, { ticketId: asked.ticketId });
+    const answer = await callRoute(TICKET_HISTORY, { ticketId: asked.ticketId });
 
     if (shownHistory !== asked || read !== historyRead) {
       return;
@@ -5916,7 +5916,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     const shown = `${state.key} ${state.scope?.scopeGen} ${state.session.id}`;
-    const answer = await callRoute(HISTORY, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: state.session.id, before: oldest?.id ?? null });
+    const answer = await callRoute(CONVERSATION_HISTORY, { scopeGen: state.scope?.scopeGen ?? -1, sessionId: state.session.id, before: oldest?.id ?? null });
 
     // A page that moved on meanwhile never takes another conversation's history.
     if ('value' in answer && shown === `${state.key} ${state.scope?.scopeGen} ${state.session?.id}`) {

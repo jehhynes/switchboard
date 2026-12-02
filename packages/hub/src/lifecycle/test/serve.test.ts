@@ -4,7 +4,7 @@ import { createServer as createHttpServer, request } from 'node:http';
 import type { Server as HttpServer } from 'node:http';
 import { createServer } from 'node:net';
 import { hubRecordPath, parseHubRecord, SETTINGS_CHECK, Store, switchboardHome } from '@switchboard/core';
-import type { Card } from '@switchboard/core';
+import type { BoardTicket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findHub } from '../discover.js';
 import { buildOf } from '../../install/bundle.js';
@@ -138,7 +138,7 @@ describe('serveHub', () => {
   it('refuses new requests once stopping and closes the app only after the requests it is answering', async () => {
     const events: string[] = [];
     let release: (() => void) | null = null;
-    const app: HubApp = { post: { '/slow': () => new Promise((done) => (release = () => (events.push('answered'), done({ status: 200, body: {} })))), '/fast': async () => ({ status: 200, body: {} }) }, snoozedUrls: () => [], cards: () => [], snoozeUrl: () => null, unsnoozeUrl: () => null, busy: () => false, close: () => void events.push('app closed') };
+    const app: HubApp = { post: { '/slow': () => new Promise((done) => (release = () => (events.push('answered'), done({ status: 200, body: {} })))), '/fast': async () => ({ status: 200, body: {} }) }, snoozedUrls: () => [], boardTickets: () => [], snoozeUrl: () => null, unsnoozeUrl: () => null, busy: () => false, close: () => void events.push('app closed') };
     const hub = served(await serve({ app: async () => app, browserPort: null }));
     const slow = call(hub.record.port, 'POST', '/slow', hub.record.token, 5000, {});
 
@@ -248,8 +248,8 @@ describe('serveHub', () => {
   });
 
   describe('browser endpoint', () => {
-    const cards: Card[] = [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:qa-failure', group: 'blocked', snoozed: false }];
-    const app = (urls: string[], snoozeUrl: HubApp['snoozeUrl'] = () => null, unsnoozeUrl: HubApp['unsnoozeUrl'] = () => null): HubApp => ({ post: {}, snoozedUrls: () => urls, cards: () => cards, snoozeUrl, unsnoozeUrl, busy: () => false, close: () => {} });
+    const cards: BoardTicket[] = [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:qa-failure', group: 'blocked', snoozed: false }];
+    const app = (urls: string[], snoozeUrl: HubApp['snoozeUrl'] = () => null, unsnoozeUrl: HubApp['unsnoozeUrl'] = () => null): HubApp => ({ post: {}, snoozedUrls: () => urls, boardTickets: () => cards, snoozeUrl, unsnoozeUrl, busy: () => false, close: () => {} });
 
     async function freePort(): Promise<number> {
       const probe = createServer();

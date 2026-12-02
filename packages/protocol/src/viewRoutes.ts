@@ -13,7 +13,7 @@ import type { HistoryCategory, HistoryEntry, HistoryLink, HistorySection, Histor
 const pathSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && value.length > 0 && value.length <= 500 ? { value } : { error: 'Expected a path.' }) };
 
 /** A page of the current session's items, newest first, before the one `before` names, or from the latest with null. */
-export type Earlier = {
+export type ConversationHistoryRequest = {
   scopeGen: number;
   sessionId: string;
   before: string | null;
@@ -24,7 +24,7 @@ export type Earlier = {
 const EARLIER_EXPECTED = 'Expected {window, scopeGen, opId, sessionId, before, limit?}.';
 const earlier = expecting(
   EARLIER_EXPECTED,
-  objectOf<Earlier>({
+  objectOf<ConversationHistoryRequest>({
     scopeGen: numberSchema,
     sessionId: stringSchema,
     before: nullOr(stringSchema),
@@ -36,7 +36,7 @@ const earlier = expecting(
  * Older items of the page's current session, or of the earlier session it shows. 403 outside the page's scope, 409 when its work item changed
  * since `scopeGen`.
  */
-export const HISTORY: Route<Earlier, { items: ItemView[]; more: boolean }> = {
+export const CONVERSATION_HISTORY: Route<ConversationHistoryRequest, { items: ItemView[]; more: boolean }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}history`,
   input: earlier,
@@ -70,7 +70,7 @@ export interface TicketHistory {
 }
 
 /** A ticket's History (PRD R109). 409 for a ticket the store does not know. */
-export const PAGE_HISTORY: Route<{ ticketId: number }, TicketHistory> = {
+export const TICKET_HISTORY: Route<{ ticketId: number }, TicketHistory> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-history`,
   input: expecting('Expected {window, ticketId}.', objectOf({ ticketId: integerSchema })),

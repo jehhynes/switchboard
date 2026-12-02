@@ -1,6 +1,6 @@
 import { request } from 'node:http';
 import { createServer } from 'node:net';
-import type { Card } from '@switchboard/core';
+import type { BoardTicket } from '@switchboard/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { listenBrowser } from '../browser.js';
 import type { BrowserServer } from '../browser.js';
@@ -54,7 +54,7 @@ describe('listenBrowser', () => {
   });
 
   it('lists the cards on each request, with no CORS header', async () => {
-    let cards: Card[] = [
+    let cards: BoardTicket[] = [
       { url: 'https://github.com/o/r/issues/1', playbook: 'dev:review-pr', group: 'blocked', snoozed: false, links: ['https://github.com/o/r/pull/3'] },
       { url: 'https://github.com/o/r/issues/2', playbook: null, group: 'unstarted', snoozed: true, links: [] },
     ];

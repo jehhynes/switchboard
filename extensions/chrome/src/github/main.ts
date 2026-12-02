@@ -1,8 +1,8 @@
-import type { Card } from '@switchboard/core/group';
+import type { BoardTicket } from '@switchboard/core/group';
 import { issueKey, watchBoard } from './board.js';
 import { watchCardMenus } from './menu.js';
 import { pageOpenUrl, watchPillClicks } from './open.js';
-import { cardsByIssue, watchPills } from './pills.js';
+import { boardTicketsByIssue, watchPills } from './pills.js';
 import { snoozeMenus } from './snooze.js';
 import type { SnoozeAnswer } from './snooze.js';
 
@@ -13,17 +13,17 @@ const board = watchBoard(document, async () => {
 });
 
 // The card menu's items follow the pills' latest accepted read, so they need no read of their own.
-let cards = new Map<string, Card>();
+let tickets = new Map<string, BoardTicket>();
 
 const pills = watchPills(
   document,
   async () => {
     const result = await chrome.runtime.sendMessage({ type: 'cards' }).catch(() => null);
 
-    return Array.isArray(result) ? (result as Card[]) : null;
+    return Array.isArray(result) ? (result as BoardTicket[]) : null;
   },
   Date.now,
-  (result) => (cards = cardsByIssue(result ?? [])),
+  (result) => (tickets = boardTicketsByIssue(result ?? [])),
 );
 
 const ask = async (message: object): Promise<SnoozeAnswer> => {
@@ -65,13 +65,13 @@ const open = (ticketUrl: string): void => {
     return;
   }
 
-  window.open(pageOpenUrl(page, cards.get(issueKey(ticketUrl) ?? '')), '_blank', 'noopener');
+  window.open(pageOpenUrl(page, tickets.get(issueKey(ticketUrl) ?? '')), '_blank', 'noopener');
   readPage();
 };
 
 watchCardMenus(
   document,
-  (url) => cards.get(issueKey(url) ?? ''),
+  (url) => tickets.get(issueKey(url) ?? ''),
   snoozeMenus(
     document,
     { snooze: (url, until) => ask({ type: 'snooze', url, until }), unsnooze: (url) => ask({ type: 'unsnooze', url }) },

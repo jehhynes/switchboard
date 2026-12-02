@@ -6,7 +6,7 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { BROWSER_PORT, HUB_NAME, PROTOCOL, hubRecordPath, switchboardHome } from '@switchboard/core';
-import type { Card, HubRecord } from '@switchboard/core';
+import type { BoardTicket, HubRecord } from '@switchboard/core';
 import { listenBrowser } from '../routes/browser.js';
 import type { BrowserServer } from '../routes/browser.js';
 import type { SnoozeByUrl, UnsnoozeByUrl } from '../routes/browserSnooze.js';
@@ -34,7 +34,7 @@ export interface HubApp {
   /** URLs of snoozed tickets, for the Chrome extension (PRD R56). */
   snoozedUrls(): string[];
   /** Each ticket's playbook and group, for the Chrome extension (PRD R67). */
-  cards(): Card[];
+  boardTickets(): BoardTicket[];
   /** Snoozes a ticket by URL for the Chrome extension (PRD R66). */
   snoozeUrl: SnoozeByUrl;
   /** Ends a ticket's snooze by URL for the Chrome extension (PRD R66). */
@@ -243,7 +243,7 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
 
   if (app !== undefined && browserPort !== null) {
     // A taken port, such as one held by a second hub for another home, costs only the Chrome extension.
-    browser = await listenBrowser(browserPort, () => app.snoozedUrls(), () => app.cards(), (url, until) => app.snoozeUrl(url, until), (url) => app.unsnoozeUrl(url), async () => {
+    browser = await listenBrowser(browserPort, () => app.snoozedUrls(), () => app.boardTickets(), (url, until) => app.snoozeUrl(url, until), (url) => app.unsnoozeUrl(url), async () => {
       const origin = new URL(await server.pageUrl()).origin;
       return { enabled: app.page?.browser?.iframeEnabled?.() === true, origins: [origin, origin.replace('127.0.0.1', 'localhost')] };
     }).catch((error: unknown) => {

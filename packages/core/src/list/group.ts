@@ -434,7 +434,7 @@ export function ownPrompt(item: Pick<WorkItem, 'playbook' | 'taskPrompt'>): stri
 }
 
 /** A ticket on the browser endpoint's `GET /cards` (PRD R67). `url` is the ticket's URL as stored. */
-export interface Card {
+export interface BoardTicket {
   url: string;
   /** The playbook the list row shows, `<namespace>:triage` during triage, or null before triage chooses one. */
   playbook: string | null;

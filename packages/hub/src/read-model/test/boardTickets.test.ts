@@ -1,6 +1,6 @@
 import type { Session, Ticket, Triage } from '@switchboard/core';
 import { describe, expect, it } from 'vitest';
-import { cardsOf } from '../cards.js';
+import { boardTicketsOf } from '../boardTickets.js';
 import type { PoolView, Snapshot, WorkItemView } from '../../runtime.js';
 import type { ShownSession } from '../snapshot.js';
 import { session as shown } from '../../test/views.js';
@@ -32,9 +32,9 @@ function snapshot(workItems: WorkItemView[], pool: PoolView[], sources: string[]
 
 const issue = (n: number) => `https://github.com/o/r/issues/${n}`;
 
-describe('cardsOf', () => {
+describe('boardTicketsOf', () => {
   it("gives each work item of a polled source its playbook, panel group and the list row's stripe", () => {
-    const cards = cardsOf(
+    const cards = boardTicketsOf(
       snapshot(
         [
           item(1, ticket(1, 'github', issue(1)), 'awaiting-approval', 'dev:review-pr'),
@@ -62,7 +62,7 @@ describe('cardsOf', () => {
   it('shows a ticket as its open work item, otherwise its latest one, with that work item\'s ID (PRD R121)', () => {
     const returning = ticket(1, 'github', issue(1));
     const finished = ticket(2, 'github', issue(2));
-    const cards = cardsOf(
+    const cards = boardTicketsOf(
       snapshot(
         [
           item(1, returning, 'done', 'dev:review-pr'),
@@ -83,7 +83,7 @@ describe('cardsOf', () => {
   });
 
   it('leaves out tickets of sources not polled and tickets with no URL', () => {
-    const cards = cardsOf(
+    const cards = boardTicketsOf(
       snapshot(
         [
           item(1, ticket(1, 'github', issue(1)), 'running', 'dev:new-dev'),
@@ -100,7 +100,7 @@ describe('cardsOf', () => {
 
   it('shows a pool ticket as Unstarted with its triage\'s playbook, over its done work items', () => {
     const picked = ticket(1, 'zoho', 'https://desk.example.test/1', true);
-    const cards = cardsOf(
+    const cards = boardTicketsOf(
       snapshot(
         [item(1, picked, 'done', 'support:defect')],
         [
@@ -127,7 +127,7 @@ describe('cardsOf', () => {
     const pooled = ticket(2, 'zoho', 'https://desk.example.test/2');
     const link = (target: string) => ({ id: 1, ticketId: 0, label: 'PR', target, reportedAt: 0, mentioned: false });
     const withLinks = (entry: WorkItemView, targets: string[]): WorkItemView => ({ ...entry, links: targets.map(link) });
-    const cards = cardsOf(
+    const cards = boardTicketsOf(
       snapshot(
         [withLinks(item(1, linked, 'running', 'dev:develop'), ['https://github.com/o/r/pull/7', 'https://example.test/doc']), withLinks(item(2, pooled, 'done', 'support:defect'), ['https://github.com/o/r/issues/8'])],
         [{ ticket: pooled, focus: null, triage: triage('support:case', 10), returned: 1, playbookChoices: [], links: [link('https://github.com/o/r/issues/9')] }],

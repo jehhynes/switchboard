@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
-import type { Card } from '@switchboard/core';
+import type { BoardTicket } from '@switchboard/core';
 import { handleSnooze, handleUnsnooze } from './browserSnooze.js';
 import type { SnoozeByUrl, UnsnoozeByUrl } from './browserSnooze.js';
 
@@ -15,7 +15,7 @@ export interface BrowserServer {
  * cannot read `hub.json`, so the port is fixed. It sends no CORS headers, so web pages cannot read it, and it refuses a
  * Host other than the loopback address, against DNS rebinding. `GET /iframe` vouches for configured page origins and the embedding setting.
  */
-export function listenBrowser(port: number, snoozed: () => string[], cards: () => Card[], snooze?: SnoozeByUrl, unsnooze?: UnsnoozeByUrl, iframe?: () => Promise<{ enabled: boolean; origins: string[] }>): Promise<BrowserServer> {
+export function listenBrowser(port: number, snoozed: () => string[], boardTickets: () => BoardTicket[], snooze?: SnoozeByUrl, unsnooze?: UnsnoozeByUrl, iframe?: () => Promise<{ enabled: boolean; origins: string[] }>): Promise<BrowserServer> {
   const server: Server = createServer((request, response) => {
     const listening = (server.address() as { port: number }).port;
     const hosts = new Set([`127.0.0.1:${listening}`, `localhost:${listening}`]);
@@ -31,7 +31,7 @@ export function listenBrowser(port: number, snoozed: () => string[], cards: () =
     } else if (request.method === 'GET' && path === '/snoozed') {
       reply(200, { urls: snoozed() });
     } else if (request.method === 'GET' && path === '/cards') {
-      reply(200, { cards: cards() });
+      reply(200, { cards: boardTickets() });
 
     } else if (request.method === 'GET' && path === '/iframe') {
       void (iframe?.() ?? Promise.resolve({ enabled: false, origins: [] })).then((state) => reply(200, state), () => reply(503, { enabled: false, origins: [] }));

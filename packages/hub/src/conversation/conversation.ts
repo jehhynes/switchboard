@@ -13,12 +13,12 @@ import { promptInput, readPrompt, samePrompt, screenRows, stepsText, TYPING_PAUS
 import type { QuestionsView } from '@switchboard/protocol';
 import { ARTIFACT, CONVERSATIONS, HELLO, LIST, MESSAGE, NEEDS, QUESTIONS, REPLY, SCOPE, SESSION, STATE, TABS, UNREAD } from '@switchboard/protocol/events';
 import type { ArtifactChange, Hello } from '@switchboard/protocol/events';
-import type { Earlier, TabsChange } from '@switchboard/protocol/viewRoutes';
+import type { ConversationHistoryRequest, TabsChange } from '@switchboard/protocol/viewRoutes';
 import type { Focus, Seen, Select } from '@switchboard/core/selectionRoutes';
 import type { PoolAction, RowAction, RowCommand, RowControl, RowMove, RowOpen, RowPaste } from '@switchboard/core/rowRoutes';
 import type { PromptKeyPress, RequestAnswer, Resume } from '@switchboard/core/sessionInputRoutes';
 import type { Send as SendInput, SessionRead } from '@switchboard/protocol/sessionRoutes';
-import type { HISTORY, PAGE_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
+import type { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import type { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
 import type { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import type { ANSWER, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
@@ -1894,7 +1894,7 @@ export class ConversationService {
    * (`historyView`), with the filter chips' categories: `{view, categories}`. 403 for a key that is not a page's, 409 for a ticket the store
    * does not know.
    */
-  pageHistory(window: string, { ticketId }: { ticketId: number }): ReplyTo<typeof PAGE_HISTORY> {
+  pageHistory(window: string, { ticketId }: { ticketId: number }): ReplyTo<typeof TICKET_HISTORY> {
     if (!this.deps.windows.isPage(window)) {
       return this.#outside(window);
     }
@@ -2568,7 +2568,7 @@ export class ConversationService {
    * Older items of the window's current session: refused with 403 for a key no window holds or a session that is not the window's current one,
    * and with 409 when the window's work item changed since `scopeGen`.
    */
-  history(window: string, { scopeGen, sessionId, before, limit }: Earlier): ReplyTo<typeof HISTORY> {
+  history(window: string, { scopeGen, sessionId, before, limit }: ConversationHistoryRequest): ReplyTo<typeof CONVERSATION_HISTORY> {
     const scope = this.deps.windows.scope(window);
     const refused = refusal({ known: this.deps.windows.isPage(window), scope }, scopeGen, sessionId, true);
 

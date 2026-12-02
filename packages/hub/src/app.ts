@@ -12,7 +12,7 @@ import type { FlowEvent, Registry, ReportTool, SourceSettings, ViewSettings } fr
 import { linksIn } from '@switchboard/core/linkKinds';
 import { Activity } from './activity.js';
 import { findBash } from './sources/bash.js';
-import { cardsOf } from './read-model/cards.js';
+import { boardTicketsOf } from './read-model/boardTickets.js';
 import { DoneSearch } from './read-model/dockSearch.js';
 import { dockView, windowsDir, writeWorkspaceFile } from './read-model/dock.js';
 import { checkErrors, filePluginPaths, loadConfig, noKind, pluginPaths, readConfigFile, saveSettings, settingsIssues } from './settings/config.js';
@@ -61,7 +61,7 @@ import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchbo
 import { PROVIDER_LIST } from '@switchboard/core/newSessionRoutes';
 import { newSessionRoutes } from './new-session/newSession.js';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
-import { HISTORY, PAGE_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
+import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
@@ -861,8 +861,8 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     handleRoute(SELECT, async (input, { key }) => conversation.select(key, input)),
     handleRoute(SEEN, async (input, { key }) => conversation.seen(key, input)),
     handleRoute(PAGE_FOCUS, async (input, { key }) => conversation.pageFocus(key, input)),
-    handleRoute(HISTORY, async (input, { key }) => conversation.history(key, input)),
-    handleRoute(PAGE_HISTORY, async (input, { key }) => conversation.pageHistory(key, input)),
+    handleRoute(CONVERSATION_HISTORY, async (input, { key }) => conversation.history(key, input)),
+    handleRoute(TICKET_HISTORY, async (input, { key }) => conversation.pageHistory(key, input)),
     handleRoute(PAGE_TABS, async (input, { key }) => conversation.pageTabs(key, input)),
     // A list row's controls, a drag in Ready for review, Open in VS Code, a link opened in the default browser and Copy's drafted text.
     handleRoute(ROW_ACTION, async (input, { key }) => conversation.rowAction(key, input)),
@@ -897,7 +897,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   const browser: PageBrowser = {
     iframeEnabled: () => config.settings.web.iframeBrowser,
     snoozed: () => store.work.snoozedTickets(deps.now()).flatMap((ticket) => (ticket.url === '' ? [] : [ticket.url])),
-    cards: () => cardsOf(views().snapshot),
+    boardTickets: () => boardTicketsOf(views().snapshot),
     snooze: (url, until) => {
       const ticket = store.work.ticketInScopeByUrl(url);
 
@@ -1097,7 +1097,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       remoteChanged = changed;
     },
     snoozedUrls: () => browser.snoozed(),
-    cards: () => browser.cards(),
+    boardTickets: () => browser.boardTickets(),
     snoozeUrl: (url, until) => browser.snooze(url, until),
     unsnoozeUrl: (url) => browser.unsnooze(url),
     busy: () => runtime.hasActiveSessions(),

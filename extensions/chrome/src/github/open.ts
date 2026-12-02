@@ -1,4 +1,4 @@
-import type { Card } from '@switchboard/core/group';
+import type { BoardTicket } from '@switchboard/core/group';
 import { itemHref } from './board.js';
 import { PILL } from './pills.js';
 
@@ -6,7 +6,7 @@ import { PILL } from './pills.js';
  * The web page's address for a ticket's card (PRD R69, R121): its work item's conversation, or the page for a pool ticket or a card the hub has
  * not sent.
  */
-export function pageOpenUrl(origin: string, card: Pick<Card, 'workItemId'> | undefined): string {
+export function pageOpenUrl(origin: string, card: Pick<BoardTicket, 'workItemId'> | undefined): string {
   const id = card?.workItemId;
 
   return typeof id === 'number' ? `${origin}/page/#w=${id}` : `${origin}/page/`;

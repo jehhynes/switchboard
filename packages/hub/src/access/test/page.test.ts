@@ -16,7 +16,7 @@ import { SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, Store } from '@switchboar
 import { DONE_SEARCH, NOTICE_DISMISS, SOURCE_SET, SOURCES_POLL } from '@switchboard/protocol/listHeaderRoutes';
 import { FOLDERS, NEW_SESSION, PROVIDER_LIST, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
-import { HISTORY, PAGE_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
+import { CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS } from '@switchboard/protocol/viewRoutes';
 import { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import { ANSWER, CONSOLE_INPUT, CONSOLE_INPUT_CHARS, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
@@ -848,7 +848,7 @@ describe('the web page routes', () => {
       browser: {
         iframeEnabled: () => iframe.enabled,
         snoozed: () => ['https://github.com/o/r/issues/1'],
-        cards: () => [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:new-dev', group: 'progress', snoozed: false, workItemId: 7 }],
+        boardTickets: () => [{ url: 'https://github.com/o/r/issues/2', playbook: 'dev:new-dev', group: 'progress', snoozed: false, workItemId: 7 }],
         snooze: (url, until) => {
           browserPosts.push({ snooze: url, until });
           return url.endsWith('/2') ? { refused: null } : null;
@@ -931,7 +931,7 @@ describe('the web page routes', () => {
         '/holder/stop': async (body) => { posted.push(body); return { status: 200, body: { stopped: 's' } }; },
       },
       routes: [
-        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, HISTORY, PAGE_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE, SEND, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED].map((route: Route<unknown, unknown>) =>
+        ...[SETTINGS_READ, SETTINGS_CHECK, SETTINGS_SAVE, SOURCE_SET, SOURCES_POLL, NOTICE_DISMISS, DONE_SEARCH, PROVIDER_LIST, FOLDERS, NEW_SESSION, SCHEDULE_RUN, SELECT, SEEN, PAGE_FOCUS, CONVERSATION_HISTORY, TICKET_HISTORY, PAGE_TABS, ROW_ACTION, POOL_ACTION, ROW_MOVE, ROW_COMMAND, ROW_OPEN, ROW_PASTE, SEND, ANSWER, RESUME, PROMPT, PROMPT_KEY, CONSOLE_INPUT, CONTEXT_DETAILS, COMMANDS, MARK_VIEWED].map((route: Route<unknown, unknown>) =>
           handleRoute(route, async (input, context) => {
             posted.push(input);
             contexts.push(context);
@@ -2318,9 +2318,9 @@ describe('the web page routes', () => {
       [SEEN.path, { opId: 'o3', scopeGen: 3, sessionId: 's2', ids: ['r1', 'st1'] }, { scopeGen: 3, sessionId: 's2', ids: ['r1', 'st1'] }],
       [PAGE_FOCUS.path, { opId: 'o4', focused: true }, { focused: true }],
       [PAGE_FOCUS.path, { opId: 'o5', focused: false, notify: true }, { focused: false, notify: true }],
-      [HISTORY.path, { opId: 'o6', scopeGen: 3, sessionId: 's2', before: null }, { scopeGen: 3, sessionId: 's2', before: null }],
-      [HISTORY.path, { opId: 'o7', scopeGen: 3, sessionId: 's2', before: 'r1', limit: 10 }, { scopeGen: 3, sessionId: 's2', before: 'r1', limit: 10 }],
-      [PAGE_HISTORY.path, { opId: 'o9', ticketId: 7 }, { ticketId: 7 }],
+      [CONVERSATION_HISTORY.path, { opId: 'o6', scopeGen: 3, sessionId: 's2', before: null }, { scopeGen: 3, sessionId: 's2', before: null }],
+      [CONVERSATION_HISTORY.path, { opId: 'o7', scopeGen: 3, sessionId: 's2', before: 'r1', limit: 10 }, { scopeGen: 3, sessionId: 's2', before: 'r1', limit: 10 }],
+      [TICKET_HISTORY.path, { opId: 'o9', ticketId: 7 }, { ticketId: 7 }],
       [PAGE_TABS.path, { opId: 'o10', workItemId: 4, tab: 'artifact:chat/plan.md' }, { workItemId: 4, tab: 'artifact:chat/plan.md', opId: 'o10' }],
       [PAGE_TABS.path, { opId: 'o11', workItemId: 4, tab: null, openOn: 'status' }, { workItemId: 4, tab: null, openOn: 'status', opId: 'o11' }],
       // A closed tab's other fields are dropped, and an opId that is not text is left out.
@@ -2342,7 +2342,7 @@ describe('the web page routes', () => {
     const refusals: Array<[string, Record<string, string>, unknown, number, unknown]> = [
       [SELECT.path, { Cookie: ada, Origin: 'http://localhost:1' }, { window: 'page-1', workItemId: 4 }, 403, { error: 'The page posts only from its own origin.' }],
       [SEEN.path, { Cookie: 'sb_page=forged' }, { window: 'page-1', scopeGen: 3, sessionId: 's2', ids: [] }, 401, { error: 'unauthorized' }],
-      [HISTORY.path, { Cookie: ada }, { window: 'page-9', scopeGen: 3, sessionId: 's2', before: null }, 403, { error: gone }],
+      [CONVERSATION_HISTORY.path, { Cookie: ada }, { window: 'page-9', scopeGen: 3, sessionId: 's2', before: null }, 403, { error: gone }],
       [PAGE_TABS.path, { Cookie: ada }, { workItemId: 4, tab: 'console' }, 403, { error: gone }],
       [SELECT.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 'x' }, 400, { error: 'Expected {window, scopeGen, opId, workItemId, sessionId?}.' }],
       [SELECT.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', workItemId: 4, sessionId: 5 }, 400, { error: 'Expected {window, scopeGen, opId, workItemId, sessionId?}.' }],
@@ -2352,9 +2352,9 @@ describe('the web page routes', () => {
       [SEEN.path, { Cookie: ada }, { window: 'page-1', opId: 'o1', scopeGen: 3, sessionId: 's2', ids: Array.from({ length: 201 }, () => 'r1') }, 400, { error: 'Expected {window, scopeGen, opId, sessionId, ids}, with at most 200 IDs.' }],
       [PAGE_FOCUS.path, { Cookie: ada }, { window: 'page-1' }, 400, { error: 'Expected {window, focused, notify?}.' }],
       [PAGE_FOCUS.path, { Cookie: ada }, { window: 'page-1', focused: false, notify: 'yes' }, 400, { error: 'Expected {window, focused, notify?}.' }],
-      [HISTORY.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, sessionId: 's2' }, 400, { error: earlier }],
-      [HISTORY.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, sessionId: 's2', before: null, limit: 0 }, 400, { error: earlier }],
-      [PAGE_HISTORY.path, { Cookie: ada }, { window: 'page-1', ticketId: 'one' }, 400, { error: 'Expected {window, ticketId}.' }],
+      [CONVERSATION_HISTORY.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, sessionId: 's2' }, 400, { error: earlier }],
+      [CONVERSATION_HISTORY.path, { Cookie: ada }, { window: 'page-1', scopeGen: 3, sessionId: 's2', before: null, limit: 0 }, 400, { error: earlier }],
+      [TICKET_HISTORY.path, { Cookie: ada }, { window: 'page-1', ticketId: 'one' }, 400, { error: 'Expected {window, ticketId}.' }],
       [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, tab: 'status' }, 400, { error: tabs }],
       [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, tab: 'conversation' }, 400, { error: tabs }],
       [PAGE_TABS.path, { Cookie: ada }, { window: 'page-1', workItemId: 4, openOn: 'console' }, 400, { error: tabs }],

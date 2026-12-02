@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Card } from '@switchboard/core/group';
+import type { BoardTicket } from '@switchboard/core/group';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { issueKey } from '../board.js';
 import { menuCard, watchCardMenus } from '../menu.js';
@@ -8,7 +8,7 @@ import type { SnoozeMenus } from '../snooze.js';
 
 const FIXTURE = readFileSync(join(import.meta.dirname, 'fixtures', 'card-menu.html'), 'utf8');
 const ISSUE = 'https://github.com/github/roadmap/issues/1090';
-const card = (group: Card['group'], snoozed = false): Card => ({ url: 'https://github.com/GitHub/roadmap/issues/1090', playbook: 'dev:review', group, snoozed });
+const card = (group: BoardTicket['group'], snoozed = false): BoardTicket => ({ url: 'https://github.com/GitHub/roadmap/issues/1090', playbook: 'dev:review', group, snoozed });
 
 describe('watchCardMenus', () => {
   let watch: { stop(): void } | null = null;
@@ -38,7 +38,7 @@ describe('watchCardMenus', () => {
     await new Promise((done) => setTimeout(done, 0));
   }
 
-  function start(found: Card | undefined) {
+  function start(found: BoardTicket | undefined) {
     watch = watchCardMenus(document, (url) => (issueKey(url) === 'github/roadmap#1090' ? found : undefined), snooze as unknown as SnoozeMenus, (uri) => opened.push(uri));
   }
 
@@ -139,8 +139,8 @@ describe('watchCardMenus', () => {
   });
 
   it('follows a card that becomes snoozed, or that a failed read drops, while its menu is open', async () => {
-    let found: Card | undefined = card('blocked');
-    const change = async (next: Card | undefined) => {
+    let found: BoardTicket | undefined = card('blocked');
+    const change = async (next: BoardTicket | undefined) => {
       found = next;
       // A new cards read changes the card's pill.
       document.querySelector('[data-board-card-id]')!.append(document.createElement('span'));

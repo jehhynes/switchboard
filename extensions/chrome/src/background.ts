@@ -2,7 +2,7 @@ import { linkKinds } from '@switchboard/core/linkKinds';
 import { githubIssue, githubPullRequest } from '@switchboard/github/links';
 import { downloadedIcon, shortcutIconFile, shortcutRequest } from './embedding/shortcut.js';
 import { REMOTE_FILE, readLocalPage, readRoutes, readSnoozed } from './hub.js';
-import { readCards } from './github/pills.js';
+import { readBoardTickets } from './github/pills.js';
 import { postSnooze, postUnsnooze, snoozeMessage, unsnoozeMessage } from './github/snooze.js';
 import { GROUP_TITLE, answerLink, linkOpener, linkRequest, placedKinds } from './tab-group/tabs.js';
 import type { Tabs } from './tab-group/tabs.js';
@@ -44,7 +44,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     return false;
   }
 
-  void routes.then((hub) => readCards((url) => fetch(url, { cache: 'no-store' }), hub)).then(sendResponse);
+  void routes.then((hub) => readBoardTickets((url) => fetch(url, { cache: 'no-store' }), hub)).then(sendResponse);
 
   return true;
 });

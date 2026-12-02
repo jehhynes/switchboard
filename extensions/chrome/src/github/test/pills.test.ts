@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Card } from '@switchboard/core/group';
+import type { BoardTicket } from '@switchboard/core/group';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REFRESH_MS } from '../board.js';
-import { applyPills, cardsByIssue, readCards, watchPills } from '../pills.js';
+import { applyPills, boardTicketsByIssue, readBoardTickets, watchPills } from '../pills.js';
 import { remoteRoutes } from '../../hub.js';
 
 const COLUMN = readFileSync(join(import.meta.dirname, 'fixtures', 'column.html'), 'utf8');
@@ -20,55 +20,55 @@ const pills = () =>
     title: pill.title,
   }));
 
-const needs: Card = { url: 'https://github.com/GitHub/Roadmap/issues/1035', playbook: 'dev:review-pr', group: 'blocked', snoozed: false };
-const working: Card = { url: 'https://github.com/github/roadmap/issues/1090', playbook: 'dev:new-dev', group: 'progress', snoozed: false };
+const needs: BoardTicket = { url: 'https://github.com/GitHub/Roadmap/issues/1035', playbook: 'dev:review-pr', group: 'blocked', snoozed: false };
+const working: BoardTicket = { url: 'https://github.com/github/roadmap/issues/1090', playbook: 'dev:new-dev', group: 'progress', snoozed: false };
 
-describe('readCards', () => {
+describe('readBoardTickets', () => {
   const body = JSON.stringify({ cards: [needs, { url: 'https://desk.example.test/1', playbook: null, group: 'unstarted', snoozed: true }] });
 
   it('reads the cards from the hub\'s browser endpoint', async () => {
     const fetchUrl = vi.fn(reply(200, body));
 
-    expect(await readCards(fetchUrl)).toEqual([needs, { url: 'https://desk.example.test/1', playbook: null, group: 'unstarted', snoozed: true }]);
+    expect(await readBoardTickets(fetchUrl)).toEqual([needs, { url: 'https://desk.example.test/1', playbook: null, group: 'unstarted', snoozed: true }]);
     expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('http://127.0.0.1:47615/cards');
   });
 
   it('returns null for a failed request, an older hub\'s 404 or another body', async () => {
-    expect(await readCards(async () => Promise.reject(new TypeError('Failed to fetch')))).toBeNull();
-    expect(await readCards(reply(404, '{"error":"not found"}'))).toBeNull();
-    expect(await readCards(reply(200, 'not json'))).toBeNull();
-    expect(await readCards(reply(200, 'null'))).toBeNull();
-    expect(await readCards(reply(200, '{}'))).toBeNull();
-    expect(await readCards(reply(200, '{"cards":[null]}'))).toBeNull();
-    expect(await readCards(reply(200, JSON.stringify({ cards: [{ ...needs, group: 'toString' }] })))).toBeNull();
-    expect(await readCards(reply(200, JSON.stringify({ cards: [{ ...needs, playbook: 1 }] })))).toBeNull();
-    expect(await readCards(reply(200, JSON.stringify({ cards: [{ ...needs, snoozed: 'no' }] })))).toBeNull();
-    expect(await readCards(reply(200, JSON.stringify({ cards: [{ ...needs, url: 2 }] })))).toBeNull();
-    expect(await readCards(reply(200, JSON.stringify({ cards: [{ ...needs, mark: 'toString' }] })))).toBeNull();
-    expect(await readCards(reply(200, JSON.stringify({ cards: [{ ...needs, mark: 'waiting' }] })))).toBeNull();
-    expect(await readCards(reply(200, JSON.stringify({ cards: [{ ...needs, stripe: 'agent' }] })))).toBeNull();
-    expect(await readCards(reply(200, JSON.stringify({ cards: [{ ...needs, workItemId: '7' }] })))).toBeNull();
-    expect(await readCards(reply(200, JSON.stringify({ cards: [{ ...needs, workItemId: 1.5 }] })))).toBeNull();
+    expect(await readBoardTickets(async () => Promise.reject(new TypeError('Failed to fetch')))).toBeNull();
+    expect(await readBoardTickets(reply(404, '{"error":"not found"}'))).toBeNull();
+    expect(await readBoardTickets(reply(200, 'not json'))).toBeNull();
+    expect(await readBoardTickets(reply(200, 'null'))).toBeNull();
+    expect(await readBoardTickets(reply(200, '{}'))).toBeNull();
+    expect(await readBoardTickets(reply(200, '{"cards":[null]}'))).toBeNull();
+    expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, group: 'toString' }] })))).toBeNull();
+    expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, playbook: 1 }] })))).toBeNull();
+    expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, snoozed: 'no' }] })))).toBeNull();
+    expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, url: 2 }] })))).toBeNull();
+    expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, mark: 'toString' }] })))).toBeNull();
+    expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, mark: 'waiting' }] })))).toBeNull();
+    expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, stripe: 'agent' }] })))).toBeNull();
+    expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, workItemId: '7' }] })))).toBeNull();
+    expect(await readBoardTickets(reply(200, JSON.stringify({ cards: [{ ...needs, workItemId: 1.5 }] })))).toBeNull();
   });
 
   it("reads a work item's ID, null for a pool ticket (PRD R121), through the page's origin on another device", async () => {
     const cards = [{ ...needs, workItemId: 7 }, { ...working, workItemId: null }];
     const fetchUrl = vi.fn(reply(200, JSON.stringify({ cards })));
 
-    expect(await readCards(fetchUrl, remoteRoutes('https://pc.tail.ts.net'))).toEqual(cards);
+    expect(await readBoardTickets(fetchUrl, remoteRoutes('https://pc.tail.ts.net'))).toEqual(cards);
     expect(fetchUrl).toHaveBeenCalledExactlyOnceWith('https://pc.tail.ts.net/v1/browser/cards');
   });
 
   it('accepts a mark and a stripe, null ones and a card without them', async () => {
     const cards = [{ ...needs, mark: 'question', stripe: 'warning' }, { ...working, mark: null, stripe: null }, needs];
 
-    expect(await readCards(reply(200, JSON.stringify({ cards })))).toEqual(cards);
+    expect(await readBoardTickets(reply(200, JSON.stringify({ cards })))).toEqual(cards);
   });
 });
 
-describe('cardsByIssue', () => {
+describe('boardTicketsByIssue', () => {
   it('keys GitHub issue cards by owner/repo#number and leaves out other URLs', () => {
-    const map = cardsByIssue([needs, { ...working, url: 'https://github.com/o/r/pull/3' }, { ...working, url: 'https://desk.example.test/1' }]);
+    const map = boardTicketsByIssue([needs, { ...working, url: 'https://github.com/o/r/pull/3' }, { ...working, url: 'https://desk.example.test/1' }]);
 
     expect([...map.keys()]).toEqual(['github/roadmap#1035']);
   });
@@ -78,7 +78,7 @@ describe('applyPills in a project table', () => {
   it('puts a pill after the issue number in each matching row\'s title, once, and removes it when the card goes', async () => {
     document.body.innerHTML = readFileSync(join(import.meta.dirname, 'fixtures', 'table.html'), 'utf8');
 
-    const cards = cardsByIssue([needs, working]);
+    const cards = boardTicketsByIssue([needs, working]);
     const rowPills = () =>
       [...document.querySelectorAll<HTMLElement>('[role="rowheader"] .switchboard-pill')].map((pill) => [pill.closest('[role="row"]')!.querySelector('a')!.getAttribute('href'), pill.previousElementSibling?.textContent, pill.textContent]);
 
@@ -105,7 +105,7 @@ describe('applyPills', () => {
   });
 
   it('puts a pill after the issue reference of each matching card, with its group', () => {
-    applyPills(document, cardsByIssue([needs, working, { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', snoozed: true }]));
+    applyPills(document, boardTicketsByIssue([needs, working, { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', snoozed: true }]));
 
     expect(pills()).toEqual([
       { card: '88050488', after: 'board-card-header-title-88050488', namespace: 'dev:', text: 'dev:review-pr', group: 'blocked', title: 'Switchboard: Blocked on you. Click to open in Switchboard.' },
@@ -116,8 +116,8 @@ describe('applyPills', () => {
 
   it("keeps pill text, namespaces and marks neutral gray on pale light-theme fills", () => {
     document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8')}</style>`;
-    const ready: Card = { url: 'https://github.com/github/roadmap/issues/1153', playbook: 'dev:review-pr', group: 'review', mark: 'send', snoozed: false, stripe: 'turn' };
-    applyPills(document, cardsByIssue([{ ...needs, stripe: 'warning' }, working, ready]));
+    const ready: BoardTicket = { url: 'https://github.com/github/roadmap/issues/1153', playbook: 'dev:review-pr', group: 'review', mark: 'send', snoozed: false, stripe: 'turn' };
+    applyPills(document, boardTicketsByIssue([{ ...needs, stripe: 'warning' }, working, ready]));
 
     const colour = (id: string) => getComputedStyle(card(id).querySelector('.switchboard-pill')!).color;
 
@@ -125,7 +125,7 @@ describe('applyPills', () => {
     expect(colour('94970044')).toBe('rgb(61, 68, 77)');
     expect(colour('126571572')).toBe('rgb(61, 68, 77)');
 
-    applyPills(document, cardsByIssue([{ ...needs, mark: 'failed', stripe: 'error' }, { ...ready, stripe: null }]));
+    applyPills(document, boardTicketsByIssue([{ ...needs, mark: 'failed', stripe: 'error' }, { ...ready, stripe: null }]));
     expect(colour('88050488')).toBe('rgb(61, 68, 77)');
     expect(colour('126571572')).toBe('rgb(61, 68, 77)');
 
@@ -134,7 +134,7 @@ describe('applyPills', () => {
     }
 
     // A hub older than the stripe sends none.
-    applyPills(document, cardsByIssue([needs]));
+    applyPills(document, boardTicketsByIssue([needs]));
     expect(colour('88050488')).toBe('rgb(61, 68, 77)');
     document.head.innerHTML = '';
   });
@@ -149,7 +149,7 @@ describe('applyPills', () => {
     document.documentElement.dataset['lightTheme'] = day;
     document.documentElement.dataset['darkTheme'] = night;
     document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8')}</style>`;
-    applyPills(document, cardsByIssue([{ ...needs, stripe: 'warning', mark: 'failed' }, working]));
+    applyPills(document, boardTicketsByIssue([{ ...needs, stripe: 'warning', mark: 'failed' }, working]));
 
     const parts = document.querySelectorAll('.switchboard-pill, .switchboard-namespace, .switchboard-mark');
     expect(parts.length).toBe(5);
@@ -169,7 +169,7 @@ describe('applyPills', () => {
     }).reduce((sum, channel, i) => sum + channel * [0.2126, 0.7152, 0.0722][i]!, 0);
 
     for (const stripe of ['error', 'warning', 'turn', null] as const) {
-      applyPills(document, cardsByIssue([{ ...needs, stripe }]));
+      applyPills(document, boardTicketsByIssue([{ ...needs, stripe }]));
       const style = getComputedStyle(card('88050488').querySelector('.switchboard-pill')!);
       expect([style.height, style.boxSizing, style.fontSize, style.lineHeight]).toEqual(['20px', 'border-box', '12px', '1']);
       // jsdom does not resolve theme variables or color-mix; use the stylesheet's fallbacks.
@@ -184,7 +184,7 @@ describe('applyPills', () => {
   });
 
   it('names the pill by its playbook, group and mark, and what a click does', () => {
-    applyPills(document, cardsByIssue([
+    applyPills(document, boardTicketsByIssue([
       { ...needs, playbook: 'dev:develop', mark: 'failed', stripe: 'error' },
       working,
       { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', mark: 'triaging', snoozed: true },
@@ -198,11 +198,11 @@ describe('applyPills', () => {
   });
 
   it('updates a changed pill in place, so a focused pill keeps its focus', () => {
-    applyPills(document, cardsByIssue([{ ...needs, mark: 'question', stripe: 'warning' }]));
+    applyPills(document, boardTicketsByIssue([{ ...needs, mark: 'question', stripe: 'warning' }]));
     const pill = card('88050488').querySelector<HTMLElement>('.switchboard-pill')!;
 
     pill.focus();
-    applyPills(document, cardsByIssue([{ ...needs, mark: 'failed', stripe: 'error' }]));
+    applyPills(document, boardTicketsByIssue([{ ...needs, mark: 'failed', stripe: 'error' }]));
 
     expect(card('88050488').querySelector('.switchboard-pill')).toBe(pill);
     expect(document.activeElement).toBe(pill);
@@ -215,12 +215,12 @@ describe('applyPills', () => {
     const selection = document.getSelection()!;
 
     selection.setBaseAndExtent(label, 0, label, 3);
-    applyPills(document, cardsByIssue([{ ...needs, mark: 'question', stripe: 'warning' }]));
+    applyPills(document, boardTicketsByIssue([{ ...needs, mark: 'question', stripe: 'warning' }]));
     expect(pill.lastChild).toBe(label);
     expect(selection.toString()).toBe('rev');
     expect(pill.textContent).toBe('\u{eb32}dev:review-pr');
 
-    applyPills(document, cardsByIssue([needs]));
+    applyPills(document, boardTicketsByIssue([needs]));
     expect(pill.hasAttribute('data-switchboard-tone')).toBe(false);
     expect(pill.querySelector('.switchboard-mark')).toBeNull();
     expect(pill.lastChild).toBe(label);
@@ -228,7 +228,7 @@ describe('applyPills', () => {
   });
 
   it('puts the panel row\'s mark before the playbook and names it in the tooltip', () => {
-    applyPills(document, cardsByIssue([
+    applyPills(document, boardTicketsByIssue([
       { ...needs, mark: 'question' },
       { ...working, group: 'unstarted', mark: 'queued' },
       { url: 'https://github.com/github/roadmap/issues/1153', playbook: 'dev:sb-plan', group: 'blocked', mark: 'blocked', snoozed: true },
@@ -248,7 +248,7 @@ describe('applyPills', () => {
   });
 
   it('shows no mark for a null mark or a hub that sends none', () => {
-    applyPills(document, cardsByIssue([{ ...needs, mark: null }, working]));
+    applyPills(document, boardTicketsByIssue([{ ...needs, mark: null }, working]));
 
     expect(document.querySelectorAll('.switchboard-mark')).toHaveLength(0);
     expect(pills().map((pill) => pill.title)).toEqual(['Switchboard: Blocked on you. Click to open in Switchboard.', 'Switchboard: In progress. Click to open in Switchboard.']);
@@ -256,7 +256,7 @@ describe('applyPills', () => {
 
   it('colours a Failed mark with content.css and spins Running and Triaging', () => {
     document.head.innerHTML = `<style>${readFileSync(join(import.meta.dirname, '..', 'content.css'), 'utf8')}</style>`;
-    applyPills(document, cardsByIssue([{ ...needs, mark: 'failed' }, { ...working, mark: 'running' }, { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', mark: 'triaging', snoozed: false }]));
+    applyPills(document, boardTicketsByIssue([{ ...needs, mark: 'failed' }, { ...working, mark: 'running' }, { url: 'https://github.com/github/roadmap/issues/1153', playbook: null, group: 'unstarted', mark: 'triaging', snoozed: false }]));
 
     const style = (id: string) => getComputedStyle(card(id).querySelector('.switchboard-mark')!);
 
@@ -268,22 +268,22 @@ describe('applyPills', () => {
   });
 
   it('replaces a pill whose mark changed', () => {
-    applyPills(document, cardsByIssue([{ ...working, mark: 'setup' }]));
-    applyPills(document, cardsByIssue([{ ...working, mark: 'running' }]));
+    applyPills(document, boardTicketsByIssue([{ ...working, mark: 'setup' }]));
+    applyPills(document, boardTicketsByIssue([{ ...working, mark: 'running' }]));
 
     expect([...document.querySelectorAll('.switchboard-mark')].map((mark) => mark.getAttribute('data-switchboard-mark'))).toEqual(['running']);
   });
 
   it('matches the title link, not an issue linked in the card fields', () => {
     card('94970044').querySelector('ul[aria-label="Fields"]')!.insertAdjacentHTML('beforeend', '<li><a href="https://github.com/github/roadmap/issues/1035">Parent</a></li>');
-    applyPills(document, cardsByIssue([needs]));
+    applyPills(document, boardTicketsByIssue([needs]));
 
     expect(pills().map((pill) => pill.card)).toEqual(['88050488']);
   });
 
   it('replaces a pill whose card changed and removes pills whose card is gone', () => {
-    applyPills(document, cardsByIssue([needs, working]));
-    applyPills(document, cardsByIssue([{ ...needs, playbook: 'dev:review-pr-followup', group: 'progress' }]));
+    applyPills(document, boardTicketsByIssue([needs, working]));
+    applyPills(document, boardTicketsByIssue([{ ...needs, playbook: 'dev:review-pr-followup', group: 'progress' }]));
 
     expect(pills()).toEqual([
       { card: '88050488', after: 'board-card-header-title-88050488', namespace: 'dev:', text: 'dev:review-pr-followup', group: 'progress', title: 'Switchboard: In progress. Click to open in Switchboard.' },
@@ -294,7 +294,7 @@ describe('applyPills', () => {
   });
 
   it('makes no mutation when applied again unchanged', async () => {
-    const cards = cardsByIssue([{ ...needs, mark: 'question' }, working]);
+    const cards = boardTicketsByIssue([{ ...needs, mark: 'question' }, working]);
 
     applyPills(document, cards);
 
@@ -311,7 +311,7 @@ describe('applyPills', () => {
 
   it('adds nothing to a card GitHub has emptied out of view', () => {
     card('88050488').replaceChildren();
-    applyPills(document, cardsByIssue([needs]));
+    applyPills(document, boardTicketsByIssue([needs]));
 
     expect(pills()).toEqual([]);
   });
@@ -333,7 +333,7 @@ describe('watchPills', () => {
 
   it('reads nothing while no board is on the page, then reads, applies and refreshes', async () => {
     let time = 0;
-    const read = vi.fn(async (): Promise<Card[] | null> => [needs]);
+    const read = vi.fn(async (): Promise<BoardTicket[] | null> => [needs]);
 
     document.body.innerHTML = '<main>repository page</main>';
     watch = watchPills(document, read, () => time);
@@ -362,7 +362,7 @@ describe('watchPills', () => {
   });
 
   it('reads again on refresh before REFRESH_MS has passed', async () => {
-    const read = vi.fn(async (): Promise<Card[] | null> => [needs]);
+    const read = vi.fn(async (): Promise<BoardTicket[] | null> => [needs]);
 
     document.body.innerHTML = COLUMN;
     const watcher = watchPills(document, read, () => 0);
@@ -378,7 +378,7 @@ describe('watchPills', () => {
   });
 
   it('reads again when the tab becomes visible and ignores a read that a later read overtook', async () => {
-    const replies: ((cards: Card[]) => void)[] = [];
+    const replies: ((cards: BoardTicket[]) => void)[] = [];
 
     document.body.innerHTML = COLUMN;
     watch = watchPills(document, () => new Promise((resolve) => replies.push(resolve)), () => 0);

@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib';
 import { pipeline } from 'node:stream';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core';
-import type { Card, HubIdentity, Route } from '@switchboard/core';
+import type { BoardTicket, HubIdentity, Route } from '@switchboard/core';
 import type { FileRoute } from '@switchboard/core/route';
 import { Paused } from '../activity.js';
 import { handleSnooze, handleUnsnooze } from './browserSnooze.js';
@@ -159,7 +159,7 @@ export interface PageRoutes {
 export interface PageBrowser {
   iframeEnabled?(): boolean;
   snoozed(): string[];
-  cards(): Card[];
+  boardTickets(): BoardTicket[];
   snooze: SnoozeByUrl;
   unsnooze: UnsnoozeByUrl;
   /** The extension as a zip for a page on `origin`, an HTTPS origin for another device or null for this computer; null when none is installed. */
@@ -717,7 +717,7 @@ export function listenHub(options: HubServerOptions): Promise<HubServer> {
       } else if (request.method === 'GET' && route === 'snoozed') {
         json(response, 200, { urls: browser.snoozed() });
       } else if (request.method === 'GET' && route === 'cards') {
-        json(response, 200, { cards: browser.cards() });
+        json(response, 200, { cards: browser.boardTickets() });
       } else if (request.method === 'GET' && route === 'iframe') {
         json(response, 200, { enabled: browser.iframeEnabled?.() === true });
       } else if (request.method === 'POST' && route === 'snooze') {
