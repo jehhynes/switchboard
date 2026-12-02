@@ -56,7 +56,7 @@ export interface StackView {
   /** The current branch's own commits, from its nearest base's fork point, newest first. */
   commitIds: string[];
   /** Each listed commit's first parent, subject and author and committer dates, for commits past the `changes` answer's 200, and the paths it changes, at most {@link MAX_INFO_FILES}, so the tree's filter finds a commit by a file. */
-  infos: { sha: string; parent: string | null; subject: string; authored: number; committed: number; time: number; files: string[] }[];
+  infos: { sha: string; parent: string | null; subject: string; authored: number; committed: number; files: string[] }[];
   more: boolean;
   /** A link was unknown, could not be measured, or the chain hit its bound. */
   incomplete: boolean;
@@ -725,7 +725,7 @@ export class PageStack {
               const [sha = '', parents = '', authored = '0', committed = '0', ...subject] = head.split('\x1f');
               const files = paths.map((path) => path.replace(/^\n/, '')).filter((path) => path !== '');
 
-              return { sha, parent: parents.split(' ')[0] || null, subject: subject.join('\x1f'), authored: Number(authored), committed: Number(committed), time: Number(committed), files: files.slice(0, MAX_INFO_FILES) };
+              return { sha, parent: parents.split(' ')[0] || null, subject: subject.join('\x1f'), authored: Number(authored), committed: Number(committed), files: files.slice(0, MAX_INFO_FILES) };
             });
     const [behindMain, fetched] = await Promise.all([
       repo.baseRef === null ? null : git(['rev-list', '--count', `HEAD..${repo.baseRef}`, '--'], repo.root),

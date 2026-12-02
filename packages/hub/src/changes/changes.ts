@@ -59,8 +59,6 @@ export interface CommitInfo {
   subject: string;
   authored: number;
   committed: number;
-  /** The committer date again, which a page of an earlier build reads until it reloads. */
-  time: number;
 }
 
 /** The most commits since the base a list names; the oldest past it cannot be chosen. */
@@ -372,7 +370,7 @@ async function readCommits(root: string, base: string, git: Git): Promise<{ comm
   const commits = fields(log.stdout).map((entry) => {
     const [sha = '', parents = '', authored = '0', committed = '0', ...subject] = entry.replace(/^\n/, '').split('\x1f');
 
-    return { sha, parent: parents.split(' ')[0] || null, subject: subject.join('\x1f'), authored: Number(authored), committed: Number(committed), time: Number(committed) };
+    return { sha, parent: parents.split(' ')[0] || null, subject: subject.join('\x1f'), authored: Number(authored), committed: Number(committed) };
   });
 
   return { commits: commits.slice(0, MAX_COMMITS), more: commits.length > MAX_COMMITS };

@@ -20,8 +20,8 @@ describe('readChanges with a range', gitTimeout, () => {
     const date = (format: string, sha: string) => Number(repo.git('log', '-1', `--format=${format}`, sha).trim());
 
     expect(view.commits).toEqual([
-      { sha: second, parent: first, subject: 'second: more lines', authored: date('%at', second), committed: date('%ct', second), time: date('%ct', second) },
-      { sha: first, parent: base, subject: 'work', authored: date('%at', first), committed: date('%ct', first), time: date('%ct', first) },
+      { sha: second, parent: first, subject: 'second: more lines', authored: date('%at', second), committed: date('%ct', second) },
+      { sha: first, parent: base, subject: 'work', authored: date('%at', first), committed: date('%ct', first) },
     ]);
     expect(view.commitsMore).toBe(false);
   });
@@ -37,7 +37,7 @@ describe('readChanges with a range', gitTimeout, () => {
 
     const view = ((await readChanges(repo.root)) as WorktreeChanges).view;
 
-    expect(view.commits).toEqual([{ sha: repo.git('rev-parse', 'HEAD').trim(), parent: repo.git('rev-parse', 'origin/main').trim(), subject: 'work: amended', authored: 1_800_000_000, committed: 1_800_005_400, time: 1_800_005_400 }]);
+    expect(view.commits).toEqual([{ sha: repo.git('rev-parse', 'HEAD').trim(), parent: repo.git('rev-parse', 'origin/main').trim(), subject: 'work: amended', authored: 1_800_000_000, committed: 1_800_005_400 }]);
   });
 
   it('ReadChanges_OneCommit_ListsOnlyItsFilesHashedInTheCommitAndReadsItsSides', async () => {

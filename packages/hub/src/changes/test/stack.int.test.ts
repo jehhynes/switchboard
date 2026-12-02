@@ -123,8 +123,6 @@ describe('PageStack from the reflog', gitTimeout, () => {
 
     expect(after.infos.map((one) => [one.subject, one.authored])).toEqual(before.infos.map((one) => [one.subject, one.authored]));
     expect(after.infos.every((one) => one.committed > one.authored)).toBe(true);
-    // A page of an earlier build reads `time`, the committer date, until it reloads.
-    expect(after.infos.every((one) => one.time === one.committed)).toBe(true);
     expect(after.infos.map((one) => one.committed)).toEqual([Number(repo.git('log', '-1', '--format=%ct', 'HEAD').trim()), Number(repo.git('log', '-1', '--format=%ct', 'HEAD~1').trim())]);
   });
 

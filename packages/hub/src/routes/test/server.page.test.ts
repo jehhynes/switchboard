@@ -112,7 +112,7 @@ const CHANGED: ChangesList = {
   head: 'c'.repeat(40),
   from: 'base',
   to: 'worktree',
-  commits: [{ sha: 'c'.repeat(40), parent: 'b'.repeat(40), subject: 'Add the files', authored: 1_700_000_000, committed: 1_700_000_000, time: 1_700_000_000 }],
+  commits: [{ sha: 'c'.repeat(40), parent: 'b'.repeat(40), subject: 'Add the files', authored: 1_700_000_000, committed: 1_700_000_000 }],
   commitsMore: false,
   rows: Array.from({ length: 12 }, (_, index) => ({ path: `src/file-${index}.ts`, status: 'M' as const, stages: ['working' as const], additions: 2, deletions: 1, binary: false, hash: 'd'.repeat(40), viewed: false })),
   stages: { committed: 0, staged: 0, working: 12, untracked: 0 },

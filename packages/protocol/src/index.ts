@@ -399,8 +399,6 @@ export interface CommitInfo {
   authored: number;
   /** git's committer date (`%ct`), which those rewrite. */
   committed: number;
-  /** The committer date again, for a page of an earlier build until it reloads; read nothing from it. */
-  time?: number;
 }
 
 /** The `changes` answer. */
