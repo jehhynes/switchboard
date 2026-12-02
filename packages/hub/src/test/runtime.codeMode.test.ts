@@ -11,7 +11,7 @@ import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
-import type { ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, PullRequestStatus, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
+import type { ContextResult, CopyRelation, MarkerReading, Playbook, PolledTicket, PollResult, PullRequestStatus, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
@@ -390,6 +390,41 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     expect(sleeps).toEqual([]);
     expect(busyWith(activity)).toEqual([]);
     expect(store.session(session.id)?.state).toBe('running');
+    runtime.stop();
+    await service.stop();
+  });
+
+  it('settles a turn end the paused hub dropped at the next marker scan once the handover fails, so the work item leaves running (PRD R116)', async () => {
+    let marker: MarkerReading | null = null;
+    const { runtime, activity, store, service, session, lines, append } = await transcriptSession({ markers: () => new Map(marker === null ? [] : [[session.nativeSessionId!, marker]]) });
+    const logs: string[] = [];
+    const restart = new HubRestart({
+      build: 'b1',
+      installed: () => 'b2',
+      pause: () => activity.pause(),
+      successor: async () => ({ pid: 42, cancel: () => undefined, exited: Promise.resolve() }),
+      // The Stop hook writes the idle marker while the hub is paused for the handover, before the transcript holds the turn's end, and the
+      // handover then fails before this hub let go of anything.
+      handOver: async () => {
+        append(JSON.stringify({ type: 'assistant', uuid: 'a1', timestamp: new Date(T0).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] } }));
+        marker = { at: T0, observed: { state: 'idle', detail: null }, recheck: false };
+        runtime.readMarkers();
+        return { error: 'the handover file could not be written' };
+      },
+      log: (line) => logs.push(line),
+    });
+
+    await restart.check();
+    await activity.settled();
+    expect(logs).toContain('hub: restart failed: the handover file could not be written; this hub keeps running');
+    // The paused hub dropped the turn end.
+    expect(store.session(session.id)?.state).toBe('running');
+
+    append(lines.hooks, lines.duration);
+    runtime.readMarkers();
+    await activity.settled();
+    expect(store.session(session.id)?.state).toBe('idle');
+    expect(store.workItem(session.workItemId)?.status).not.toBe('running');
     runtime.stop();
     await service.stop();
   });

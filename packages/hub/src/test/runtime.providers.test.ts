@@ -7,7 +7,7 @@ import type { RosterEntry } from '@switchboard/claude';
 import { AppServer, AppServerRunner, CODEX_INSTRUCTIONS, CODEX_SETTINGS, RetiredExecRunner } from '@switchboard/codex';
 import type { Json } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
-import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store, UNCONFIRMED_DONE } from '@switchboard/core';
+import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, sessionViewOf, Store, UNCONFIRMED_DONE } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
@@ -18,12 +18,15 @@ import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { ATTACH_RESERVATION_MS, INPUT_SETTLE_MS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, repoKeysOf, Runtime, SESSION_ENDED, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { ATTACH_RESERVATION_MS, BUILT_IN_PROVIDERS, INPUT_SETTLE_MS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, repoKeysOf, Runtime, SESSION_ENDED, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
 import { T0, home, playbook, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup } from './runtimeFixtures.js';
+import { PROVIDERS } from './helpers.js';
+import { CodexConversationAdapter } from '../conversation/codexConversation.js';
+import { HubRestart } from '../lifecycle/restart.js';
 
 describe('focus (PRD R79)', () => {
   const ISSUE = 'https://github.com/o/r/issues/7';
@@ -694,6 +697,91 @@ describe('Codex sessions with a release pending (architecture.md § Codex runner
     await h.activity.settled();
     expect(h.store.session('s1')).toMatchObject({ state: 'ended', releasing: false, released: true });
     h.runtime.stop(); h.store.close(); server.close();
+  });
+});
+
+describe('Codex turn ends during a failed restart onto a new build (PRD R116)', () => {
+  it('settles a turn end the paused hub dropped at the next roster read once the handover fails, so the work item leaves running', async () => {
+    let status = 'active';
+    let store: Store | null = null;
+    let runtime: Runtime | null = null;
+    let deliver = (_message: Json): void => undefined;
+    const unexpected: string[] = [];
+    // The requests a start and a roster read make, answered as Codex answers them; any other request is refused and recorded.
+    const answers: Record<string, () => Json> = {
+      initialize: () => ({}),
+      'thread/start': () => ({ thread: { id: 's1-thread' } }),
+      'thread/name/set': () => ({}),
+      'turn/start': () => ({ turn: { id: 't1', status: 'inProgress' } }),
+      'thread/read': () => ({ thread: { id: 's1-thread', status: { type: status } } }),
+    };
+    const server = new AppServer({ codexPath: () => 'unused', codexHome: '/test', env: {}, log: () => {}, timeoutMs: 1_000, connect: async (receive) => {
+      deliver = receive;
+      return {
+        close: () => {},
+        send(message) {
+          if (message['id'] === undefined || message['method'] === undefined) return;
+          const method = String(message['method']);
+          const answer = answers[method];
+          if (answer === undefined) unexpected.push(method);
+          void Promise.resolve().then(() => receive(answer === undefined ? { id: message['id'], error: { code: -32601, message: `unexpected ${method}` } } : { id: message['id'], result: answer() }));
+        },
+      };
+    } });
+    // The runtime's own Codex runner sends each thread state as a marker, as this one does.
+    const codexAppServer = new AppServerRunner({ server, session: (id) => store!.session(id), sessions: () => store!.startedSessions(), sessionByNative: (id) => store!.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: (sessionId, state, detail) => { runtime!.send({ type: 'marker', sessionId, state, detail }); }, now: () => T0 });
+    const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
+    store = h.store;
+    runtime = h.runtime;
+    const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
+      activity: h.activity,
+      store: h.store,
+      pageScopes: new PageScopes({ store: h.store, windows: join(home, 'windows'), newKey: () => 'k' }),
+      projectsDir: join(home, 'projects'),
+      claudeConfig: join(home, '.claude.json'),
+      screen: async () => null,
+      input: { reserve: async () => ({ refused: 'unused' }), write: async () => ({ rev: 0 }), cannotType: () => null },
+      hooks: () => true,
+      now: () => T0,
+      newId: () => 'n',
+      log: () => {},
+      adapters: (changed) => [new CodexConversationAdapter({ server, runner: codexAppServer, store: h.store, now: () => T0, newId: () => 'n', log: () => {}, requestsChanged: () => service.sessionsChanged() }, changed)],
+    });
+    h.runtime.setConversationReader({ read: (ids) => service.readNow(ids), catchUp: (id) => service.catchUp(id) });
+    h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });
+    await h.activity.settled();
+    deliver({ method: 'turn/started', params: { threadId: 's1-thread', turn: { id: 't1', status: 'inProgress' } } });
+    const item = h.store.session('s1')!.workItemId;
+    expect(h.store.session('s1')).toMatchObject({ execution: 'app-server', state: 'running' });
+    expect(h.store.workItem(item)?.status).toBe('running');
+
+    const logs: string[] = [];
+    const restart = new HubRestart({
+      build: 'b1',
+      installed: () => 'b2',
+      pause: () => h.activity.pause(),
+      successor: async () => ({ pid: 42, cancel: () => undefined, exited: Promise.resolve() }),
+      // The turn ends while the hub is paused for the handover, which then fails before this hub let go of anything.
+      handOver: async () => {
+        status = 'idle';
+        deliver({ method: 'turn/completed', params: { threadId: 's1-thread', turn: { id: 't1', status: 'completed' } } });
+        return { error: 'the handover file could not be written' };
+      },
+      log: (line) => logs.push(line),
+    });
+    await restart.check();
+    await h.activity.settled();
+    expect(logs).toContain('hub: restart failed: the handover file could not be written; this hub keeps running');
+    // The paused hub dropped the turn end.
+    expect(h.store.session('s1')?.state).toBe('running');
+
+    // The roster read the hub runs every ROSTER_MS reads the thread's state again.
+    await h.runtime.readRoster();
+    await h.activity.settled();
+    expect(h.store.session('s1')?.state).toBe('idle');
+    expect(h.store.workItem(item)?.status).not.toBe('running');
+    expect(unexpected).toEqual([]);
+    h.runtime.stop(); await service.stop(); h.store.close(); server.close();
   });
 });
 

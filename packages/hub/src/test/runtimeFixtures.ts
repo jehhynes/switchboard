@@ -441,9 +441,9 @@ export async function twoSessions(codeMode: SessionRunner) {
   return { ...context, claude };
 }
 
-/** A held session whose transcript the real Claude conversation adapter reads, with each wait between its reads counted. */
-export async function transcriptSession() {
-  const context = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner() });
+/** A held session whose transcript the real Claude conversation adapter reads, with each wait between its reads counted; `codeMode` sets its runner's answers. */
+export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
+  const context = setup(config({ codeMode: true }), () => T0, { codeMode: fakeRunner(codeMode) });
   const { runtime, activity, store } = context;
   const sleeps: number[] = [];
   const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
