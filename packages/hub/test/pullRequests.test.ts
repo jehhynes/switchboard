@@ -5,6 +5,7 @@ import type { Gh } from '@switchboard/github';
 import { describe, expect, it, vi } from 'vitest';
 import { Activity } from '../src/activity.js';
 import { dockView } from '../src/dock.js';
+import { STATUS_WORDS } from '../src/history.js';
 import { PULL_REQUESTS_FOCUS_MS, PullRequestStatuses } from '../src/pullRequests.js';
 import { busyWith } from './helpers.js';
 import { config, FakeSource, setup, T0 } from './runtimeFixtures.js';
@@ -66,6 +67,21 @@ describe('PullRequestStatuses', () => {
     expect(asked).toEqual([[mr(5), mr(6)]]);
     expect(statuses.view()).toEqual({ [mr(5)]: OPEN, [mr(6)]: OPEN });
     expect(changes()).toBe(1);
+  });
+
+  it('reads the links of work items in every status but done', async () => {
+    const all = Object.keys(STATUS_WORDS) as WorkItemStatus[];
+    const { host, asked } = acmeHost(async () => ({ statuses: {} }));
+    const { service: statuses, activity } = service(
+      [host],
+      Object.fromEntries(all.map((_, index) => [index, [mr(index)]])),
+      Object.fromEntries(all.map((status, index) => [index, status])),
+    );
+
+    statuses.read();
+    await activity.settled();
+
+    expect(asked.map((urls) => [...urls].sort())).toEqual([all.flatMap((status, index) => (status === 'done' ? [] : [mr(index)])).sort()]);
   });
 
   it('skips a pull request last read as merged, keeps what was read when a read fails or throws, and logs why', async () => {

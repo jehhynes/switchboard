@@ -301,6 +301,8 @@ export class SourcesService {
       result = { error: error instanceof Error ? error.message : String(error) };
     }
     const assignments: NonNullable<Extract<SourceEvent, { type: 'poll' }>['assignments']> = [];
+    // A copy, so the source's result is not changed.
+    let tickets = 'error' in result ? [] : [...result.tickets];
     if (!('error' in result)) {
       for (const ticket of store.work.handledTickets(name)) {
         const assignment = await this.assignmentRead(source, ticket.url, true);
@@ -312,9 +314,9 @@ export class SourcesService {
           return null;
         }
         assignments.push({ ticketId: ticket.id, expectedKey: ticket.handledAssignmentKey!, key: assignment.assignmentKey });
-        const polled = result.tickets.find((entry) => entry.sourceKey === ticket.sourceKey);
-        if (polled !== undefined) polled.assigned = assignment.assigned;
-        else result.tickets.push({ sourceKey: ticket.sourceKey, ref: assignment.ticket.ref, repo: assignment.ticket.repo, title: assignment.ticket.title, url: assignment.ticket.url, sourceId: ticket.sourceId, assigned: assignment.assigned, pool: false, sortAt: ticket.sortAt, enteredAt: null });
+        const at = tickets.findIndex((entry) => entry.sourceKey === ticket.sourceKey);
+        if (at !== -1) tickets[at] = { ...tickets[at]!, assigned: assignment.assigned };
+        else tickets.push({ sourceKey: ticket.sourceKey, ref: assignment.ticket.ref, repo: assignment.ticket.repo, title: assignment.ticket.title, url: assignment.ticket.url, sourceId: ticket.sourceId, assigned: assignment.assigned, pool: false, sortAt: ticket.sortAt, enteredAt: null });
       }
     }
 
@@ -330,7 +332,7 @@ export class SourcesService {
 
     // An issue on two boards belongs to the source that stored it first (PRD R44). Checked after the last await, so another source's poll
     // cannot store the issue between this check and this poll's event. It is logged once per issue, not shown, since nothing needs doing.
-    result.tickets = result.tickets.filter((entry) => {
+    tickets = tickets.filter((entry) => {
       const owner = entry.url === '' ? null : store.work.ticketByUrl(entry.url);
 
       if (owner !== null && owner.source !== name) {
@@ -347,11 +349,11 @@ export class SourcesService {
 
     delete this.errors[name];
     delete this.failures[name];
-    this.deps.send({ type: 'poll', source: name, tickets: result.tickets, assignments });
+    this.deps.send({ type: 'poll', source: name, tickets, assignments });
     await this.linkWorktrees(name, source);
     this.deps.polled();
 
-    return result.tickets;
+    return tickets;
   }
 
   /**

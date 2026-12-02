@@ -6,8 +6,19 @@ import type { Activity } from './activity.js';
 /** How often a window coming to the front reads the pull requests again at most (PRD R92). */
 export const PULL_REQUESTS_FOCUS_MS = 30_000;
 
-/** The work item statuses that are not done. */
-const OPEN_STATUSES: WorkItemStatus[] = ['triaging', 'unstarted', 'queued', 'setup', 'running', 'awaiting-approval', 'finished', 'blocked', 'failed'];
+/** The work item statuses that are not done; a record, so a new status fails the build until it is listed here. */
+const OPEN: Record<Exclude<WorkItemStatus, 'done'>, true> = {
+  triaging: true,
+  unstarted: true,
+  queued: true,
+  setup: true,
+  running: true,
+  'awaiting-approval': true,
+  finished: true,
+  blocked: true,
+  failed: true,
+};
+const OPEN_STATUSES = Object.keys(OPEN) as WorkItemStatus[];
 
 export interface PullRequestStatusDeps {
   /** The registered code hosts; each pull request is read from the first that recognises it. */

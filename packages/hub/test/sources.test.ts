@@ -180,6 +180,23 @@ describe('SourcesService', () => {
     expect(events).toEqual([{ type: 'poll-failed', source: 'github', error: 'offline' }]);
   });
 
+  it("applies handled assignments and leaves out another source's issue without changing the source's result", async () => {
+    const cfg = config();
+    cfg.settings.sources['personal'] = { ...cfg.settings.sources['github']! };
+    const { store, source, service, events } = setup(cfg, { personal: new FakeSource() });
+    store.work.insertTicket(ticket('github', '7', { handledAssignmentKey: 'I:A' }));
+    store.work.insertTicket(ticket('github', '8', { handledAssignmentKey: 'I:A' }));
+    store.work.insertTicket(ticket('personal', '9'));
+    source.result = { tickets: [issue('7'), issue('9')] };
+    const before = structuredClone(source.result);
+    source.assignmentAt = async (url) => ({ ticket: { sourceKey: url.slice(2), ref: `#${url.slice(2)}`, repo: '', title: `Issue ${url.slice(2)}`, url, open: true }, assignmentKey: 'I:A', assigned: false });
+
+    await service.poll('github');
+
+    expect(events[0]).toMatchObject({ type: 'poll', tickets: [{ ...issue('7'), assigned: false }, { ...issue('8'), assigned: false }] });
+    expect(source.result).toEqual(before);
+  });
+
   it('reads one source at a time and applies its reads in order, and skips a poll while a read is in flight', async () => {
     const { source, service, events } = setup();
     const slow = deferred();
