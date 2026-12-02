@@ -53,7 +53,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     expect(answer).toMatchObject({ status: 200, body: { message: { type: 'message', id: 'm-1', origin: 'typed', text: 'Fix the build', delivery: 'open', error: null } } });
     expect((answer.body as { message: object }).message).not.toHaveProperty('opId');
-    await settled(() => expect(store.message('m-1')?.delivery).toBe('sent'));
+    await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
 
     expect(held.writes).toEqual(['\u001b[200~Fix the build\u001b[201~', '\r']);
     expect(held.reservations).toEqual([{ sessionId: 's2', launch: 'launch-1' }]);
@@ -63,12 +63,12 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     // The transcript's entry confirms the message in place, with no second copy.
     await service.poll();
-    expect(store.conversation('s2', null, 10).items).toMatchObject([{ id: 'm-1', delivery: 'sent', transcriptUuid: 'typed-2' }]);
+    expect(store.conversations.conversation('s2', null, 10).items).toMatchObject([{ id: 'm-1', delivery: 'sent', transcriptUuid: 'typed-2' }]);
 
     // A retried command returns the first message and types nothing again; the stored message keeps when it was pasted, which the view never gets.
     expect(await sendVia(service, body(mine.key, { text: 'other words' }))).toMatchObject({ status: 200, body: { message: { id: 'm-1', text: 'Fix the build' } } });
     expect(held.writes).toHaveLength(2);
-    expect(store.message('m-1')?.pastedAt).toEqual(expect.any(Number));
+    expect(store.conversations.message('m-1')?.pastedAt).toEqual(expect.any(Number));
     expect(JSON.stringify(mine.frames)).not.toContain('pastedAt');
   });
 
@@ -78,13 +78,13 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     await sendVia(service, body(mine.key));
     expect(busyWith(activity)).toEqual(['a message is being sent']);
-    await settled(() => expect(store.message('m-1')?.delivery).toBe('sent'));
+    await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
     expect(busyWith(activity)).toEqual([]);
 
     const paused = activity.pause();
 
     expect(await sendVia(service, body(mine.key, { opId: 'op-2', text: 'Later' }))).toMatchObject({ status: 200, body: { message: { id: 'm-2', delivery: 'open' } } });
-    await settled(() => expect(store.message('m-2')).toBeNull());
+    await settled(() => expect(store.conversations.message('m-2')).toBeNull());
     paused.resume();
 
     expect(held.writes).toEqual(['\u001b[200~Fix the build\u001b[201~', '\r']);
@@ -175,11 +175,11 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const { service, held, store } = setupSend();
 
     expect(service.continueAfterLimit('s2', 'Continue.')).toBeNull();
-    await settled(() => expect(store.conversation('s2', null, 10).items.at(-1)).toMatchObject({ origin: 'typed', text: 'Continue.', delivery: 'sent' }));
+    await settled(() => expect(store.conversations.conversation('s2', null, 10).items.at(-1)).toMatchObject({ origin: 'typed', text: 'Continue.', delivery: 'sent' }));
     expect(held.writes).toEqual(['\u001b[200~Continue.\u001b[201~', '\r']);
     expect(held.reservations).toEqual([{ sessionId: 's2', launch: 'launch-1' }]);
 
-    store.updateSession('s2', { state: 'ended' });
+    store.sessions.updateSession('s2', { state: 'ended' });
     expect(service.continueAfterLimit('s2', 'Continue.')).toBe('The session has ended. Resume it to send a message.');
     expect(service.continueAfterLimit('nope', 'Continue.')).toBe('The session has ended.');
     expect(held.writes).toHaveLength(2);
@@ -193,14 +193,14 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(mine.frames[0]).toMatchObject({ type: 'hello', settings: { briefReplies: true } });
     expect(mine.frames[0]).not.toHaveProperty('voice');
     expect(await sendVia(service, body(mine.key, { text: '/x why' }))).toMatchObject({ status: 200, body: { message: { id: 'm-1', text: '/x why', origin: 'typed' } } });
-    await settled(() => expect(store.message('m-1')?.delivery).toBe('sent'));
+    await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
     // A typed message's leading slash is escaped, as it is not a command; nothing is put before it.
     expect(held.writes[0]).toBe('\u001b[200~\\/x why\u001b[201~');
     await service.poll();
-    expect(store.conversation('s2', null, 10).items).toMatchObject([{ id: 'm-1', text: '/x why', transcriptUuid: 'typed-2' }]);
+    expect(store.conversations.conversation('s2', null, 10).items).toMatchObject([{ id: 'm-1', text: '/x why', transcriptUuid: 'typed-2' }]);
 
     expect(await sendVia(service, body(mine.key, { opId: 'op-2', text: '/compact', command: true }))).toMatchObject({ status: 200, body: { message: { origin: 'typed' } } });
-    await settled(() => expect(store.message('m-2')?.delivery).toBe('sent'));
+    await settled(() => expect(store.conversations.message('m-2')?.delivery).toBe('sent'));
     expect(held.writes[2]).toBe('\u001b[200~/compact\u001b[201~');
   });
 
@@ -219,18 +219,18 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const mine = open(2);
 
     expect(await sendVia(service, body(mine.key, { text: 'Fix the build, please', dictated: true }))).toMatchObject({ status: 200, body: { message: { id: 'm-1', origin: 'voice' } } });
-    await settled(() => expect(store.message('m-1')?.delivery).toBe('sent'));
+    await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
     expect(held.writes[0]).toBe('\u001b[200~[voice] Fix the build, please\u001b[201~');
 
     // A slash command chosen after dictating goes untagged.
     expect(await sendVia(service, body(mine.key, { opId: 'op-2', text: '/compact', command: true, dictated: true }))).toMatchObject({ status: 200, body: { message: { origin: 'typed' } } });
-    await settled(() => expect(store.message('m-2')?.delivery).toBe('sent'));
+    await settled(() => expect(store.conversations.message('m-2')?.delivery).toBe('sent'));
     expect(held.writes).toContain('\u001b[200~/compact\u001b[201~');
 
     // dictated is true or false, or left out.
     expect((await sendVia(service, body(mine.key, { opId: 'op-3', text: 'x', dictated: 'yes' }))).status).toBe(400);
     expect(await sendVia(service, body(mine.key, { opId: 'op-4', text: 'Typed', dictated: false }))).toMatchObject({ status: 200, body: { message: { origin: 'typed' } } });
-    await settled(() => expect(store.message('m-3')?.delivery).toBe('sent'));
+    await settled(() => expect(store.conversations.message('m-3')?.delivery).toBe('sent'));
   });
 
   it('ReplyAdded_PrimaryResponse_SentToWindows', async () => {
@@ -256,7 +256,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     service.open(key, (frame) => frames.push({ name: /^event: (.*)$/m.exec(frame)![1]!, data: /^data: (.*)$/m.exec(frame)![1]! }));
     await sendVia(service, body(key));
-    await settled(() => expect(store.message('m-1')?.delivery).toBe('sent'));
+    await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
     writeFileSync(join(dir, 'projects', projectSlug('D:/w12'), 'n2.jsonl'), `${JSON.stringify({ type: 'assistant', uuid: 'a1', timestamp: new Date(NOW).toISOString(), message: { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] } })}\n`);
     await service.poll();
     service.notify(key, SETTINGS, { settings: { briefReplies: true } });
@@ -287,10 +287,10 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     setHooks(false);
     expect(await refused({})).toEqual({ status: 409, body: { error: 'Switchboard cannot track this session while Install hooks is off.' } });
     setHooks(true);
-    store.updateSession('s2', { state: 'ended' });
+    store.sessions.updateSession('s2', { state: 'ended' });
     expect(await refused({})).toEqual({ status: 409, body: { error: 'The session has ended. Resume it to send a message.' } });
 
-    expect(store.conversation('s2', null, 10).items).toEqual([]);
+    expect(store.conversations.conversation('s2', null, 10).items).toEqual([]);
     expect(held.writes).toEqual([]);
   });
 
@@ -304,9 +304,9 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     expect(held.writes).toEqual([]);
 
     expect(await sendVia(service, body(key, { opId: 'op-c3', text: '/compact keep the plan', command: true }))).toMatchObject({ status: 200, body: { message: { id: 'm-1', text: '/compact keep the plan' } } });
-    await settled(() => expect(store.message('m-1')?.delivery).toBe('sent'));
+    await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
     expect(await sendVia(service, body(key, { opId: 'op-c4', text: '/compact keep the plan', command: false }))).toMatchObject({ status: 200 });
-    await settled(() => expect(store.message('m-2')?.delivery).toBe('sent'));
+    await settled(() => expect(store.conversations.message('m-2')?.delivery).toBe('sent'));
 
     expect(held.writes).toEqual(['\u001b[200~/compact keep the plan\u001b[201~', '\r', '\u001b[200~\\/compact keep the plan\u001b[201~', '\r']);
   });
@@ -318,14 +318,14 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     held.menu = true;
     await sendVia(service, body(key));
     await settled(() => expect(logs).toContain('session s2: your message waits: a menu is open'));
-    store.updateSession('s2', { state: 'ended' });
-    await settled(() => expect(store.message('m-1')).toBeNull());
+    store.sessions.updateSession('s2', { state: 'ended' });
+    await settled(() => expect(store.conversations.message('m-1')).toBeNull());
 
     // It leaves the conversation; its last event tells the window why, with its text, so the composer can take it back.
     expect(frames.at(-1)).toMatchObject({ type: 'message', message: { id: 'm-1', text: 'Fix the build', delivery: 'not-sent', error: 'The session has ended.' } });
-    expect(store.conversation('s2', null, 10).items).toEqual([]);
+    expect(store.conversations.conversation('s2', null, 10).items).toEqual([]);
     // The same command again is refused with why, and types nothing.
-    store.updateSession('s2', { state: 'idle' });
+    store.sessions.updateSession('s2', { state: 'idle' });
     expect(await sendVia(service, body(key))).toEqual({ status: 409, body: { error: 'The session has ended.' } });
     expect(held.writes).toEqual([]);
     expect(held.reservations).toEqual([]);
@@ -338,16 +338,16 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     held.refuse = 'The session has ended. Open it in the terminal to resume it.';
     await sendVia(service, body(key));
-    await settled(() => expect(store.message('m-1')).toBeNull());
+    await settled(() => expect(store.conversations.message('m-1')).toBeNull());
     held.refuse = null;
 
     held.menu = true;
     await sendVia(service, body(key, { opId: 'op-2' }));
-    store.insertSession({ ...(store.session('s2') as StoredSession), id: 's2b', nativeSessionId: 'n2b', startedAt: NOW + 1 });
+    store.sessions.insertSession({ ...(store.sessions.session('s2') as StoredSession), id: 's2b', nativeSessionId: 'n2b', startedAt: NOW + 1 });
     // The window has moved on to the newer session, yet it still hears that its message was not sent.
     vi.spyOn(scopes, 'showing').mockReturnValue([]);
     held.menu = false;
-    await settled(() => expect(store.message('m-2')).toBeNull());
+    await settled(() => expect(store.conversations.message('m-2')).toBeNull());
     expect(frames.at(-1)).toMatchObject({ type: 'message', message: { id: 'm-2', delivery: 'not-sent', text: 'Fix the build' } });
     expect(logs).toContain('session s2: message m-2 not-sent: A newer session of this work item started; the message was not sent.');
     expect(held.writes).toEqual([]);
@@ -358,12 +358,12 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const { key } = open(2);
 
     // A message an earlier session of the work item got with this opId.
-    store.addMessage({ id: 'm-earlier', sessionId: 's1', workItemId: 2, at: NOW, origin: 'typed', text: 'old', transcriptUuid: null, provisional: false, withdrawn: false, delivery: 'sent', error: null, opId: 'op-1', pastedAt: NOW });
+    store.conversations.addMessage({ id: 'm-earlier', sessionId: 's1', workItemId: 2, at: NOW, origin: 'typed', text: 'old', transcriptUuid: null, provisional: false, withdrawn: false, delivery: 'sent', error: null, opId: 'op-1', pastedAt: NOW });
     expect(await sendVia(service, body(key, { scopeGen: 0 }))).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
     expect(await sendVia(service, body(key))).toMatchObject({ status: 200, body: { message: { id: 'm-1', text: 'Fix the build' } } });
     // The same command again answers the current session's message, not the earlier session's, and adds none.
     expect(await sendVia(service, body(key))).toMatchObject({ status: 200, body: { message: { id: 'm-1' } } });
-    expect(store.conversation('s2', null, 10).items).toHaveLength(1);
+    expect(store.conversations.conversation('s2', null, 10).items).toHaveLength(1);
   });
 
   it('fails a message whose screen read or write the holder client gave up on at its deadline, releasing its reservation', async () => {
@@ -375,15 +375,15 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     // The paste's answer did not come, and the input box does not hold it, so it counts as sent; its transcript line places it if it lands.
     held.write = () => Promise.reject(new HolderError('The terminal holder did not answer write within 5 seconds; it may have acted on it.'));
     await sendVia(service, body(key));
-    await settled(() => expect(store.message('m-1')?.delivery).toBe('sent'));
-    expect(store.message('m-1')?.error).toBeNull();
+    await settled(() => expect(store.conversations.message('m-1')?.delivery).toBe('sent'));
+    expect(store.conversations.message('m-1')?.error).toBeNull();
     expect(held.released).toBe(1);
 
     // A screen read that was not answered: nothing was typed.
     held.write = write;
     held.screen = () => Promise.reject(new HolderError('The terminal holder did not answer snapshot within 5 seconds; it may have acted on it.'));
     await sendVia(service, body(key, { opId: 'op-2' }));
-    await settled(() => expect(store.message('m-2')).toBeNull());
+    await settled(() => expect(store.conversations.message('m-2')).toBeNull());
     expect(logs).toContain('session s2: message m-2 not-sent: The terminal holder did not answer snapshot within 5 seconds; it may have acted on it.');
   });
 
@@ -394,15 +394,15 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     held.menu = true;
     await sendVia(service, body(key));
     // The session is still starting, which the transcript poll leaves out.
-    store.updateSession('s2', { state: 'starting' });
+    store.sessions.updateSession('s2', { state: 'starting' });
     await service.poll();
     await sendVia(service, body(key, { opId: 'op-2', text: 'Second' }));
-    store.updateSession('s2', { state: 'running' });
+    store.sessions.updateSession('s2', { state: 'running' });
     held.menu = false;
-    await settled(() => expect(store.message('m-2')?.delivery).toBe('sent'));
+    await settled(() => expect(store.conversations.message('m-2')?.delivery).toBe('sent'));
     // The second joined the first in the queue it was kept in, so both went as one paste.
     expect(held.writes).toEqual(['\u001b[200~Fix the build\n\nSecond\u001b[201~', '\r']);
-    expect(store.message('m-1')?.delivery).toBe('sent');
+    expect(store.conversations.message('m-1')?.delivery).toBe('sent');
   });
 
   it("types messages for the same launch that queue behind one another as one, keeps the continue text apart, and confirms each by the joined line", async () => {
@@ -415,13 +415,13 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     await sendVia(service, body(key, { opId: 'op-2', text: 'Second' }));
     await sendVia(service, body(key, { opId: 'op-3', text: '/third' }));
     held.menu = false;
-    const items = () => store.conversation('s2', null, 10).items as Array<{ id: string; text: string; delivery: string; transcriptUuid: string | null }>;
+    const items = () => store.conversations.conversation('s2', null, 10).items as Array<{ id: string; text: string; delivery: string; transcriptUuid: string | null }>;
 
     await settled(() => expect(items().map((item) => [item.text, item.delivery])).toEqual([['Fix the build', 'sent'], ['Continue.', 'sent'], ['Second', 'sent'], ['/third', 'sent']]));
     expect(held.writes.filter((write) => write !== '\r')).toEqual(['\u001b[200~Fix the build\u001b[201~', '\u001b[200~Continue.\u001b[201~', '\u001b[200~Second\n\n\\/third\u001b[201~']);
     expect(logs).toContain('session s2: a new message joins the message waiting to be typed, to go as one');
 
-    const [second, third] = items().slice(2).map((item) => store.message(item.id)!);
+    const [second, third] = items().slice(2).map((item) => store.conversations.message(item.id)!);
 
     expect(second!.pastedAt).toBe(third!.pastedAt);
 
@@ -438,13 +438,13 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   it('settles a dictated message a stopped hub left open by the text it typed, tags included', async () => {
     const { store, make, held, scopes, view } = setupSend();
 
-    store.addMessage({ id: 'm-spoken', sessionId: 's2', workItemId: 2, at: NOW, origin: 'voice', text: 'half typed', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'op-s', pastedAt: NOW, launch: 'launch-1' });
+    store.conversations.addMessage({ id: 'm-spoken', sessionId: 's2', workItemId: 2, at: NOW, origin: 'voice', text: 'half typed', transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open', error: null, opId: 'op-s', pastedAt: NOW, launch: 'launch-1' });
     held.box = '[voice] half typed';
 
     const service = make();
 
     service.open(pageOn(scopes, view.view, 2), () => undefined);
-    await settled(() => expect(store.message('m-spoken')).toBeNull());
+    await settled(() => expect(store.conversations.message('m-spoken')).toBeNull());
     service.stop();
     // The box held exactly what was typed, so it was cleared.
     expect(held.writes).toEqual(['\u0015']);
@@ -464,8 +464,8 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const given = (frames: Array<{ type: string; [field: string]: unknown }>) =>
       frames.filter((frame) => frame.type === 'message').map((frame) => ({ ...(frame['message'] as { id: string; delivery: string; error: string }), giveBack: frame['giveBack'] }));
 
-    store.addMessage({ ...typed, id: 'm-untyped', text: 'never pasted', opId: 'op-a', pastedAt: null, launch: 'launch-1' });
-    store.addMessage({ ...typed, id: 'm-held', text: 'half typed', opId: 'op-b', pastedAt: NOW, launch: 'launch-1' });
+    store.conversations.addMessage({ ...typed, id: 'm-untyped', text: 'never pasted', opId: 'op-a', pastedAt: null, launch: 'launch-1' });
+    store.conversations.addMessage({ ...typed, id: 'm-held', text: 'half typed', opId: 'op-b', pastedAt: NOW, launch: 'launch-1' });
     held.box = 'half typed';
 
     const service = make();
@@ -473,7 +473,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     // Nothing is settled before a window that can take the text back connects.
     service.start();
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(store.message('m-held')?.delivery).toBe('open');
+    expect(store.conversations.message('m-held')?.delivery).toBe('open');
 
     // Messages a stopped hub left wait for a window, not for this hub, so they do not hold off a hub restart.
     expect(busyWith(activity)).toEqual([]);
@@ -482,10 +482,10 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     // Settling them can clear the input box, so a restart waits for it.
     expect(busyWith(activity)).toEqual(['a message is being sent']);
-    await settled(() => expect(store.message('m-held')).toBeNull());
+    await settled(() => expect(store.conversations.message('m-held')).toBeNull());
     expect(busyWith(activity)).toEqual([]);
     service.stop();
-    expect(store.message('m-untyped')).toBeNull();
+    expect(store.conversations.message('m-untyped')).toBeNull();
     expect(held.writes).toEqual(['\u0015']);
     expect(held.box).toBe('');
     expect(held.reservations.at(-1)).toEqual({ sessionId: 's2', launch: 'launch-1' });
@@ -497,13 +497,13 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     // One typed into an earlier launch of the session, or by a hub that kept no launch, is never cleared.
     held.box = 'other launch';
-    store.addMessage({ ...typed, id: 'm-resumed', text: 'other launch', opId: 'op-c', pastedAt: NOW, launch: 'launch-0' });
-    store.addMessage({ ...typed, id: 'm-old', text: 'other launch', opId: 'op-d', pastedAt: NOW });
+    store.conversations.addMessage({ ...typed, id: 'm-resumed', text: 'other launch', opId: 'op-c', pastedAt: NOW, launch: 'launch-0' });
+    store.conversations.addMessage({ ...typed, id: 'm-old', text: 'other launch', opId: 'op-d', pastedAt: NOW });
 
     const next = make();
     const later = stream(next);
 
-    await settled(() => expect([store.message('m-resumed'), store.message('m-old')]).toEqual([null, null]));
+    await settled(() => expect([store.conversations.message('m-resumed'), store.conversations.message('m-old')]).toEqual([null, null]));
     next.stop();
     expect(held.box).toBe('other launch');
     expect(held.writes).toEqual(['\u0015']);
@@ -514,14 +514,14 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     // A window that closed while its message was settled gets it back when a window shows the session again.
     held.box = 'closed early';
-    store.addMessage({ ...typed, id: 'm-closed', text: 'closed early', opId: 'op-f', pastedAt: NOW, launch: 'launch-1' });
+    store.conversations.addMessage({ ...typed, id: 'm-closed', text: 'closed early', opId: 'op-f', pastedAt: NOW, launch: 'launch-1' });
 
     const fourth = make();
     const shortFrames: Array<{ type: string; [field: string]: unknown }> = [];
     const short = fourth.open(pageOn(scopes, view.view, 2), (frame) => shortFrames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!) as { type: string }));
 
     short!.close();
-    await settled(() => expect(store.message('m-closed')).toBeNull());
+    await settled(() => expect(store.conversations.message('m-closed')).toBeNull());
     expect(held.box).toBe('');
     expect(given(shortFrames)).toEqual([]);
     expect(given(stream(fourth)).map((one) => [one.id, one.delivery, one.giveBack])).toEqual([['m-closed', 'not-sent', true]]);
@@ -529,12 +529,12 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
     // One the box no longer holds was sent.
     held.box = '';
-    store.addMessage({ ...typed, id: 'm-gone', text: 'went through', opId: 'op-e', pastedAt: NOW, launch: 'launch-1' });
+    store.conversations.addMessage({ ...typed, id: 'm-gone', text: 'went through', opId: 'op-e', pastedAt: NOW, launch: 'launch-1' });
 
     const third = make();
 
     stream(third);
-    await settled(() => expect(store.message('m-gone')?.delivery).toBe('sent'));
+    await settled(() => expect(store.conversations.message('m-gone')?.delivery).toBe('sent'));
     third.stop();
   });
 
@@ -542,15 +542,15 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const { store, make, held, logs, scopes, view, activity } = setupSend();
     const typed = { sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null, pastedAt: NOW, launch: 'launch-1' };
 
-    store.addMessage({ ...typed, id: 'm-first', text: 'first half', opId: 'op-a' });
-    store.addMessage({ ...typed, id: 'm-second', text: 'second half', opId: 'op-b' });
+    store.conversations.addMessage({ ...typed, id: 'm-first', text: 'first half', opId: 'op-a' });
+    store.conversations.addMessage({ ...typed, id: 'm-second', text: 'second half', opId: 'op-b' });
     // The box wraps the joined text, so it holds exactly what was typed.
     held.box = 'first half second half';
 
     const service = make();
 
     service.open(pageOn(scopes, view.view, 2), () => undefined);
-    await settled(() => expect([store.message('m-first'), store.message('m-second')]).toEqual([null, null]));
+    await settled(() => expect([store.conversations.message('m-first'), store.conversations.message('m-second')]).toEqual([null, null]));
     service.stop();
     expect(held.writes).toEqual(['\u0015']);
     expect(held.box).toBe('');
@@ -576,17 +576,17 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
     const { store, make, scopes, view } = setupSend(new FakeHeld(), { adapters: () => [adapter] });
     const typed = { sessionId: 's2', workItemId: 2, at: NOW, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, delivery: 'open' as const, error: null, pastedAt: NOW, launch: 'launch-1' };
 
-    store.updateSession('s2', { codeMode: false });
-    store.addMessage({ ...typed, id: 'm-first', text: 'first', opId: 'op-a' });
-    store.addMessage({ ...typed, id: 'm-second', text: 'second', opId: 'op-b' });
+    store.sessions.updateSession('s2', { codeMode: false });
+    store.conversations.addMessage({ ...typed, id: 'm-first', text: 'first', opId: 'op-a' });
+    store.conversations.addMessage({ ...typed, id: 'm-second', text: 'second', opId: 'op-b' });
 
     const service = make();
 
     service.open(pageOn(scopes, view.view, 2), () => undefined);
-    await settled(() => expect(store.message('m-second')).toBeNull());
+    await settled(() => expect(store.conversations.message('m-second')).toBeNull());
     service.stop();
     expect(resolved).toEqual([['m-first', 'first'], ['m-second', 'second']]);
-    expect(store.message('m-first')?.delivery).toBe('sent');
+    expect(store.conversations.message('m-first')?.delivery).toBe('sent');
   });
 
 });

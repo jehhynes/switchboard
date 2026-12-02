@@ -29,8 +29,8 @@ function tick(h: Harness, time: number) {
   return h.act({ type: 'tick' });
 }
 
-const ticket = (h: Harness, name = 'cleanup') => h.store.findTicket('schedule', name)!;
-const items = (h: Harness, name = 'cleanup') => h.store.workItemsForTicket(ticket(h, name).id);
+const ticket = (h: Harness, name = 'cleanup') => h.store.work.findTicket('schedule', name)!;
+const items = (h: Harness, name = 'cleanup') => h.store.work.workItemsForTicket(ticket(h, name).id);
 
 describe('schedules (PRD R82)', () => {
   it('makes a ticket for each schedule, titled by its playbook, and no run for a time before it first saw the schedule', () => {

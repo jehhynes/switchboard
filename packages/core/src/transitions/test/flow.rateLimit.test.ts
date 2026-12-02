@@ -16,7 +16,7 @@ function held(h: Harness, action: FlowAction | undefined, launchId = 'launch-1')
     throw new Error(`Expected a start-session action, got ${JSON.stringify(action)}`);
   }
 
-  h.store.updateSession(action.sessionId, { codeMode: true });
+  h.store.sessions.updateSession(action.sessionId, { codeMode: true });
   h.act({ type: 'session-started', sessionId: action.sessionId, nativeSessionId: `${action.sessionId}-native`, shortId: `${action.sessionId}-short`, launchId });
 
   return action.sessionId;
@@ -27,7 +27,7 @@ function heldTask(h: Harness, key = '7'): string {
 
   h.triaged(triage, 'dev:question');
 
-  return held(h, h.act({ type: 'start', workItemId: h.store.workItemsForTicket(h.store.findTicket('github', key)!.id)[0]!.id })[0]);
+  return held(h, h.act({ type: 'start', workItemId: h.store.work.workItemsForTicket(h.store.work.findTicket('github', key)!.id)[0]!.id })[0]);
 }
 
 function heldSetup(h: Harness, key = '15619'): string {
@@ -36,7 +36,7 @@ function heldSetup(h: Harness, key = '15619'): string {
   return held(h, h.triaged(triage, 'dev:develop')[0]);
 }
 
-const mark = (h: Harness, id: number) => markOf({ ...h.item(id), sessions: h.store.sessionsFor(id), triage: null, approvalSends: false });
+const mark = (h: Harness, id: number) => markOf({ ...h.item(id), sessions: h.store.sessions.sessionsFor(id), triage: null, approvalSends: false });
 
 describe('the limit policy (architecture.md § Rate limits)', () => {
   it('waits for the reset plus a margin: longer while Claude Code waits itself, and a minute more for a time read from text', () => {
@@ -75,7 +75,7 @@ describe('a held session at a limit', () => {
     const id = heldTask(h);
 
     expect(h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE })).toEqual([]);
-    expect(h.store.session(id)).toMatchObject({ state: 'failed', released: false, releasing: false, rateLimit: { resetsAt: RESET, cli: true, attempts: 0, launchId: 'launch-1', nextAt: RESET + CLI_MARGIN_MS } });
+    expect(h.store.sessions.session(id)).toMatchObject({ state: 'failed', released: false, releasing: false, rateLimit: { resetsAt: RESET, cli: true, attempts: 0, launchId: 'launch-1', nextAt: RESET + CLI_MARGIN_MS } });
     expect(h.item(1)).toMatchObject({ status: 'running', error: null });
     expect(mark(h, 1)).toBe('limited');
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'marker', detail: { state: 'failed', detail: 'rate_limit', limit: { kind: 'usage', window: 'five_hour', resetsAt: RESET, cli: true } } });
@@ -86,7 +86,7 @@ describe('a held session at a limit', () => {
     const id = heldTask(h);
 
     h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit' });
-    expect(h.store.session(id)!.rateLimit).toMatchObject({ kind: 'usage', resetsAt: null, nextAt: T0 + BACKOFF_MS[0]! });
+    expect(h.store.sessions.session(id)!.rateLimit).toMatchObject({ kind: 'usage', resetsAt: null, nextAt: T0 + BACKOFF_MS[0]! });
     expect(h.item(1).status).toBe('running');
   });
 
@@ -101,13 +101,13 @@ describe('a held session at a limit', () => {
 
     h.report(setup, { kind: 'worktree', path: 'D:/git/widgets-wt/15619', branch: '15619-fix' });
     h.act({ type: 'marker', sessionId: setup, state: 'running', detail: null });
-    expect(h.store.session(setup)!.rateLimit).not.toBeNull();
-    expect(waitsOnLimit(h.store.session(setup))).toBe(false);
+    expect(h.store.sessions.session(setup)!.rateLimit).not.toBeNull();
+    expect(waitsOnLimit(h.store.sessions.session(setup))).toBe(false);
 
     const actions = h.act({ type: 'marker', sessionId: setup, state: 'idle', detail: null });
 
     expect(actions).toEqual([expect.objectContaining({ type: 'start-session', kind: 'task' })]);
-    expect(h.store.session(setup)!.rateLimit).toBeNull();
+    expect(h.store.sessions.session(setup)!.rateLimit).toBeNull();
   });
 
   it('does not finish a setup that stopped at a limit with its worktree already linked', () => {
@@ -137,11 +137,11 @@ describe('a held session at a limit', () => {
     h.now += 1000;
     h.act({ type: 'limit-found', sessionId: id, limit: USAGE });
     expect(h.item(1)).toMatchObject({ status: 'running', error: null });
-    expect(h.store.session(id)!.rateLimit).toMatchObject({ resetsAt: RESET });
+    expect(h.store.sessions.session(id)!.rateLimit).toMatchObject({ resetsAt: RESET });
 
     // A later reading only updates the limit.
     h.act({ type: 'limit-found', sessionId: id, limit: { ...USAGE, resetsAt: RESET + MINUTE } });
-    expect(h.store.session(id)!.rateLimit).toMatchObject({ resetsAt: RESET + MINUTE });
+    expect(h.store.sessions.session(id)!.rateLimit).toMatchObject({ resetsAt: RESET + MINUTE });
   });
 
   it('ignores a limit read for a session in a turn', () => {
@@ -149,7 +149,7 @@ describe('a held session at a limit', () => {
     const id = heldTask(h);
 
     h.act({ type: 'limit-found', sessionId: id, limit: USAGE });
-    expect(h.store.session(id)!.rateLimit ?? null).toBeNull();
+    expect(h.store.sessions.session(id)!.rateLimit ?? null).toBeNull();
   });
 
   it('counts attempts across a limit hit again, clears the limit when a turn ends without one, and backs off after each attempt', () => {
@@ -159,17 +159,17 @@ describe('a held session at a limit', () => {
     h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
     h.now = RESET + CLI_MARGIN_MS;
     h.act({ type: 'limit-attempt', sessionId: id, error: null });
-    expect(h.store.session(id)!.rateLimit).toMatchObject({ attempts: 1, nextAt: h.now + BACKOFF_MS[0]! });
+    expect(h.store.sessions.session(id)!.rateLimit).toMatchObject({ attempts: 1, nextAt: h.now + BACKOFF_MS[0]! });
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'limit-attempt', detail: { attempt: 1 } });
 
     h.act({ type: 'marker', sessionId: id, state: 'running', detail: null });
     expect(h.item(1).status).toBe('running');
     h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: { ...USAGE, resetsAt: RESET + HOUR } });
-    expect(h.store.session(id)!.rateLimit).toMatchObject({ attempts: 1, resetsAt: RESET + HOUR, since: T0 });
+    expect(h.store.sessions.session(id)!.rateLimit).toMatchObject({ attempts: 1, resetsAt: RESET + HOUR, since: T0 });
 
     h.act({ type: 'marker', sessionId: id, state: 'running', detail: null });
     h.act({ type: 'marker', sessionId: id, state: 'idle', detail: null });
-    expect(h.store.session(id)!.rateLimit).toBeNull();
+    expect(h.store.sessions.session(id)!.rateLimit).toBeNull();
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutApproval });
   });
 
@@ -178,7 +178,7 @@ describe('a held session at a limit', () => {
     const id = heldTask(h);
 
     h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
-    h.store.updateSession(id, { rateLimit: { ...h.store.session(id)!.rateLimit!, attempts: MAX_ATTEMPTS, nextAt: RESET + HOUR } });
+    h.store.sessions.updateSession(id, { rateLimit: { ...h.store.sessions.session(id)!.rateLimit!, attempts: MAX_ATTEMPTS, nextAt: RESET + HOUR } });
     h.now = RESET + HOUR - 1;
     h.act({ type: 'tick' });
     expect(h.item(1).status).toBe('running');
@@ -186,7 +186,7 @@ describe('a held session at a limit', () => {
     h.now = RESET + HOUR;
     h.act({ type: 'tick' });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitGaveUp });
-    expect(h.store.session(id)!.rateLimit).toBeNull();
+    expect(h.store.sessions.session(id)!.rateLimit).toBeNull();
   });
 
   it('leaves the session to the operator when they acted in its terminal, and a resumed setup returns to setup', () => {
@@ -196,7 +196,7 @@ describe('a held session at a limit', () => {
     h.act({ type: 'marker', sessionId: setup, state: 'failed', detail: 'rate_limit', limit: USAGE });
     h.act({ type: 'limit-skipped', sessionId: setup, reason: 'input' });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitSkipped });
-    expect(h.store.session(setup)!.rateLimit).toBeNull();
+    expect(h.store.sessions.session(setup)!.rateLimit).toBeNull();
 
     h.act({ type: 'marker', sessionId: setup, state: 'running', detail: null });
     expect(h.item(1)).toMatchObject({ status: 'setup', error: null });
@@ -209,7 +209,7 @@ describe('a held session at a limit', () => {
     h.act({ type: 'limit-attempt', sessionId: id, error: null });
     h.act({ type: 'limit-skipped', sessionId: id, reason: 'input' });
     expect(h.item(1).status).toBe('running');
-    expect(h.store.session(id)!.rateLimit ?? null).toBeNull();
+    expect(h.store.sessions.session(id)!.rateLimit ?? null).toBeNull();
   });
 });
 
@@ -221,14 +221,14 @@ describe('the end of a wait nothing will continue', () => {
     h.act({ type: 'session-started', sessionId: action.sessionId, nativeSessionId: 'thread-1', shortId: 'thread-1' });
     h.act({ type: 'marker', sessionId: action.sessionId, state: 'failed', detail: 'rate_limit', limit: USAGE });
     expect(h.act({ type: 'mark-done', workItemId: 1 })).toEqual([expect.objectContaining({ type: 'stop-session', reason: 'release', execution: 'app-server' })]);
-    expect(h.store.session(action.sessionId)?.rateLimit).toBeNull();
+    expect(h.store.sessions.session(action.sessionId)?.rateLimit).toBeNull();
 
     const held = new Harness();
     const id = heldTask(held);
 
     held.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
     expect(held.act({ type: 'mark-done', workItemId: 1 })).toEqual([]);
-    expect(held.store.session(id)?.rateLimit).toBeNull();
+    expect(held.store.sessions.session(id)?.rateLimit).toBeNull();
     expect(held.act({ type: 'held-idle', sessionId: id })).toEqual([expect.objectContaining({ type: 'stop-session', reason: 'release', codeMode: true })]);
   });
 });
@@ -238,12 +238,12 @@ describe('a session outside the terminal holder at a limit (display only)', () =
     const h = new Harness();
 
     h.act({ type: 'register', nativeSessionId: 'native-7', shortId: 'native-7', cwd: 'D:/git/widgets', title: 'Mine' });
-    const id = h.store.sessionByNativeId('native-7')!.id;
+    const id = h.store.sessions.sessionByNativeId('native-7')!.id;
     const actions = h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
 
     expect(actions).toEqual([]);
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnAtLimit });
-    expect(h.store.session(id)!.rateLimit).toMatchObject({ resetsAt: RESET });
+    expect(h.store.sessions.session(id)!.rateLimit).toMatchObject({ resetsAt: RESET });
   });
 
   it('blocks, not fails, a setup whose process ended at a limit, and Retry runs setup again', () => {
@@ -281,7 +281,7 @@ describe('a session outside the terminal holder at a limit (display only)', () =
 
       h.act({ type: 'marker', sessionId: id, state: 'failed', detail: 'rate_limit', limit: USAGE });
       h.act({ type: 'roster', sessions: [] });
-      h.store.updateWorkItem(1, { status: 'failed' });
+      h.store.work.updateWorkItem(1, { status: 'failed' });
 
       if (resume) {
         h.act({ type: 'roster', sessions: [{ sessionId: id, state: 'running', detail: null, interactive: true }] });

@@ -17,7 +17,7 @@ function held(h: Harness, action: FlowAction | undefined, launchId = 'launch-1')
     throw new Error(`Expected a start-session action, got ${JSON.stringify(action)}`);
   }
 
-  h.store.updateSession(action.sessionId, { codeMode: true });
+  h.store.sessions.updateSession(action.sessionId, { codeMode: true });
   h.act({ type: 'session-started', sessionId: action.sessionId, nativeSessionId: `${action.sessionId}-native-uuid`, shortId: `${action.sessionId}-short`, launchId });
 
   return action.sessionId;
@@ -49,7 +49,7 @@ describe('sessions.codeMode (PRD R93)', () => {
     const start = adhoc(h);
 
     expect(start).toMatchObject({ provider: 'claude', codeMode: true, withoutCodeMode: true, nativeSessionId: 'uuid-1', launchId: 'uuid-2' });
-    expect(h.store.session(start.sessionId)).toMatchObject({ codeMode: true, withoutCodeMode: true, nativeSessionId: 'uuid-1', launchId: 'uuid-2', state: 'starting' });
+    expect(h.store.sessions.session(start.sessionId)).toMatchObject({ codeMode: true, withoutCodeMode: true, nativeSessionId: 'uuid-1', launchId: 'uuid-2', state: 'starting' });
   });
 
   it('starts a Code Mode session with its Claude session ID and launch stored before the start while it is on', () => {
@@ -57,7 +57,7 @@ describe('sessions.codeMode (PRD R93)', () => {
     const start = adhoc(h);
 
     expect(start).toMatchObject({ provider: 'claude', codeMode: true, nativeSessionId: 'uuid-1', launchId: 'uuid-2' });
-    expect(h.store.session(start.sessionId)).toMatchObject({ codeMode: true, nativeSessionId: 'uuid-1', launchId: 'uuid-2', shortId: null, state: 'starting' });
+    expect(h.store.sessions.session(start.sessionId)).toMatchObject({ codeMode: true, nativeSessionId: 'uuid-1', launchId: 'uuid-2', shortId: null, state: 'starting' });
   });
 
   it('starts setup and task sessions of a playbook in Code Mode', () => {
@@ -74,7 +74,7 @@ describe('sessions.codeMode (PRD R93)', () => {
 
     h.act({ type: 'session-start-failed', sessionId: start.sessionId, message: 'Code Mode sessions need sessions.installHooks.' });
 
-    expect(h.store.session(start.sessionId)).toMatchObject({ state: 'ended', outcome: 'failed', codeMode: true, nativeSessionId: null, launchId: null, shortId: null });
+    expect(h.store.sessions.session(start.sessionId)).toMatchObject({ state: 'ended', outcome: 'failed', codeMode: true, nativeSessionId: null, launchId: null, shortId: null });
     expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Code Mode sessions need sessions.installHooks.' });
   });
 
@@ -84,7 +84,7 @@ describe('sessions.codeMode (PRD R93)', () => {
 
     expect(start.provider).toBe('codex');
     expect(start.codeMode).toBeUndefined();
-    expect(h.store.session(start.sessionId)).toMatchObject({ codeMode: false, execution: 'app-server', nativeSessionId: null, launchId: 'uuid-1' });
+    expect(h.store.sessions.session(start.sessionId)).toMatchObject({ codeMode: false, execution: 'app-server', nativeSessionId: null, launchId: 'uuid-1' });
   });
 
   it('changes only later starts, so a session keeps the mode it started in', () => {
@@ -95,8 +95,8 @@ describe('sessions.codeMode (PRD R93)', () => {
     const second = adhoc(h, 'Second');
 
     expect(second).toMatchObject({ codeMode: true, withoutCodeMode: true });
-    expect(h.store.session(first)).toMatchObject({ codeMode: true, withoutCodeMode: false, launchId: 'uuid-2' });
-    expect(h.store.session(second.sessionId)).toMatchObject({ codeMode: true, withoutCodeMode: true });
+    expect(h.store.sessions.session(first)).toMatchObject({ codeMode: true, withoutCodeMode: false, launchId: 'uuid-2' });
+    expect(h.store.sessions.session(second.sessionId)).toMatchObject({ codeMode: true, withoutCodeMode: true });
   });
 });
 
@@ -105,7 +105,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
     const h = new Harness();
     const id = heldTask(h);
 
-    expect(h.store.session(id)).toMatchObject({ codeMode: true, launchId: 'launch-1', nativeSessionId: `${id}-native-uuid`, state: 'running' });
+    expect(h.store.sessions.session(id)).toMatchObject({ codeMode: true, launchId: 'launch-1', nativeSessionId: `${id}-native-uuid`, state: 'running' });
   });
 
   it('keeps a held task session running after its turn, unlike a Claude background session', () => {
@@ -113,7 +113,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
     const id = heldTask(h);
 
     expect(h.act({ type: 'marker', sessionId: id, state: 'idle', detail: null })).toEqual([]);
-    expect(h.store.session(id)).toMatchObject({ state: 'idle', released: false, releasing: false });
+    expect(h.store.sessions.session(id)).toMatchObject({ state: 'idle', released: false, releasing: false });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutApproval });
   });
 
@@ -127,7 +127,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
 
     expect(actions).toHaveLength(1);
     expect(actions[0]).toMatchObject({ type: 'start-session', kind: 'task', cwd: 'D:/git/widgets-wt/15619' });
-    expect(h.store.session(setup)).toMatchObject({ state: 'idle', released: false, releasing: false, outcome: 'done' });
+    expect(h.store.sessions.session(setup)).toMatchObject({ state: 'idle', released: false, releasing: false, outcome: 'done' });
     expect(h.status(1)).toBe('running');
   });
 
@@ -149,7 +149,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
 
     h.act({ type: 'marker', sessionId: idle, state: 'idle', detail: null });
     expect(h.act({ type: 'mark-done', workItemId: 1 })).toEqual([]);
-    expect(h.store.session(idle)).toMatchObject({ state: 'idle', releasing: false, released: false });
+    expect(h.store.sessions.session(idle)).toMatchObject({ state: 'idle', releasing: false, released: false });
 
     const other = new Harness();
     const running = heldTask(other);
@@ -169,7 +169,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
 
     expect(actions).toHaveLength(1);
     expect(actions[0]).toMatchObject({ type: 'start-session', kind: 'task', prompt: expect.stringContaining('/publish 7') });
-    expect(h.store.session(first)).toMatchObject({ state: 'idle', releasing: false });
+    expect(h.store.sessions.session(first)).toMatchObject({ state: 'idle', releasing: false });
   });
 
   it('cancels an idle-limit end that waits for a terminal when a new turn starts, and does not end the session at its next turn end', () => {
@@ -178,10 +178,10 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
 
     h.act({ type: 'marker', sessionId: id, state: 'idle', detail: null });
     h.act({ type: 'held-idle', sessionId: id });
-    expect(h.store.session(id)).toMatchObject({ releasing: true, released: false });
+    expect(h.store.sessions.session(id)).toMatchObject({ releasing: true, released: false });
 
     h.act({ type: 'marker', sessionId: id, state: 'running', detail: null });
-    expect(h.store.session(id)).toMatchObject({ releasing: false, released: false });
+    expect(h.store.sessions.session(id)).toMatchObject({ releasing: false, released: false });
     expect(h.act({ type: 'marker', sessionId: id, state: 'idle', detail: null })).toEqual([]);
   });
 
@@ -192,7 +192,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
     h.act({ type: 'marker', sessionId: id, state: 'idle', detail: null });
     h.act({ type: 'held-idle', sessionId: id });
     h.act({ type: 'stop-failed', sessionId: id, reason: 'release', message: 'The terminal holder did not answer.', shortId: `${id}-short` });
-    expect(h.store.session(id)).toMatchObject({ state: 'idle', releasing: false, released: false });
+    expect(h.store.sessions.session(id)).toMatchObject({ state: 'idle', releasing: false, released: false });
     expect(h.act({ type: 'held-idle', sessionId: id })).toEqual([release(id)]);
   });
 
@@ -204,7 +204,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
     h.act({ type: 'held-idle', sessionId: id });
     h.act({ type: 'stop-succeeded', sessionId: id, reason: 'release', shortId: `${id}-short` });
     h.act({ type: 'stop-failed', sessionId: id, reason: 'release', message: 'The terminal holder did not answer.', shortId: `${id}-short` });
-    expect(h.store.session(id)).toMatchObject({ state: 'ended', released: true, releasing: false });
+    expect(h.store.sessions.session(id)).toMatchObject({ state: 'ended', released: true, releasing: false });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEndedWithoutApproval });
   });
 
@@ -229,7 +229,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
       const id = heldTask(h);
 
       expect(h.act({ type: 'holder-lost', sessionId: id })).toEqual([]);
-      expect(h.store.session(id)).toMatchObject({ state: 'ended', released: true, outcome: 'failed', outcomeDetail: MESSAGES.holderStopped });
+      expect(h.store.sessions.session(id)).toMatchObject({ state: 'ended', released: true, outcome: 'failed', outcomeDetail: MESSAGES.holderStopped });
       expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.holderStopped });
     });
 
@@ -248,7 +248,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
       h.report(id, { kind: 'approval', prompt: '/publish 7', summary: 'Post the answer', report: null });
       h.act({ type: 'marker', sessionId: id, state: 'idle', detail: null });
       h.act({ type: 'holder-lost', sessionId: id });
-      expect(h.store.session(id)).toMatchObject({ state: 'ended', released: true, outcome: null });
+      expect(h.store.sessions.session(id)).toMatchObject({ state: 'ended', released: true, outcome: null });
       expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', error: null });
     });
 
@@ -259,9 +259,9 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
       h.triaged(triage, 'dev:question');
       const start = only(h.act({ type: 'start', workItemId: 1 }), 'start-session');
 
-      h.store.updateSession(start.sessionId, { codeMode: true });
+      h.store.sessions.updateSession(start.sessionId, { codeMode: true });
       h.act({ type: 'holder-lost', sessionId: start.sessionId });
-      expect(h.store.session(start.sessionId)).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: MESSAGES.holderStopped });
+      expect(h.store.sessions.session(start.sessionId)).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: MESSAGES.holderStopped });
       expect(h.item(1)).toMatchObject({ status: 'failed', error: MESSAGES.holderStopped });
 
       const other = new Harness();
@@ -271,7 +271,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
       const background = other.legacy(other.started(other.act({ type: 'start', workItemId: 1 })[0]));
 
       other.act({ type: 'holder-lost', sessionId: background });
-      expect(other.store.session(background)).toMatchObject({ state: 'running' });
+      expect(other.store.sessions.session(background)).toMatchObject({ state: 'running' });
     });
   });
 
@@ -283,9 +283,9 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
       h.triaged(triage, 'dev:question');
       const start = only(h.act({ type: 'start', workItemId: 1 }), 'start-session');
 
-      h.store.updateSession(start.sessionId, { codeMode: true });
+      h.store.sessions.updateSession(start.sessionId, { codeMode: true });
       expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: start.sessionId, provider: 'claude', shortId: null, reason: 'operator', codeMode: true }]);
-      expect(h.store.workItem(1)).toBeNull();
+      expect(h.store.work.workItem(1)).toBeNull();
     });
 
     it('stops every held session of the work item, after its turn too, but not an ended one', () => {
@@ -334,8 +334,8 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
 
     expect(h.act({ type: 'stop', workItemId: 1, sessionId: first })).toEqual([{ type: 'stop-session', sessionId: first, provider: 'claude', shortId: `${first}-short`, reason: 'operator', codeMode: true }]);
     h.act({ type: 'stop-succeeded', sessionId: first, reason: 'operator', shortId: `${first}-short` });
-    expect(h.store.session(first)).toMatchObject({ state: 'ended', released: true, outcome: 'stopped', outcomeDetail: MESSAGES.stopped });
-    expect(h.store.session(second)).toMatchObject({ state: 'running' });
+    expect(h.store.sessions.session(first)).toMatchObject({ state: 'ended', released: true, outcome: 'stopped', outcomeDetail: MESSAGES.stopped });
+    expect(h.store.sessions.session(second)).toMatchObject({ state: 'running' });
     expect(h.status(1)).toBe('running');
 
     expect(h.send({ type: 'stop', workItemId: 1, sessionId: first }).refused).toBe(`Session ${first} is not a running held session of the work item.`);
@@ -348,7 +348,7 @@ describe('Code Mode sessions in the flow (PRD R93-R95)', () => {
     const id = heldTask(h);
 
     h.act({ type: 'roster', sessions: [{ sessionId: id, state: 'running', detail: null, interactive: false }], forks: [{ sessionId: id, nativeSessionId: 'new-native-uuid', shortId: 'new-nati', state: 'idle', detail: null }] });
-    expect(h.store.session(id)).toMatchObject({ nativeSessionId: 'new-native-uuid', shortId: 'new-nati', retiredIds: [`${id}-native-uuid`], released: false, state: 'idle' });
+    expect(h.store.sessions.session(id)).toMatchObject({ nativeSessionId: 'new-native-uuid', shortId: 'new-nati', retiredIds: [`${id}-native-uuid`], released: false, state: 'idle' });
   });
 });
 
@@ -362,7 +362,7 @@ describe('Code Mode fixes from the step 8 confirming review', () => {
     expect(h.item(1).status).toBe('running');
 
     h.act({ type: 'holder-lost', sessionId: id });
-    const token = h.store.session(id)!.outcomeDetail ?? '';
+    const token = h.store.sessions.session(id)!.outcomeDetail ?? '';
 
     h.act({ type: 'done-checked', sessionId: id, token, assigned: false });
     expect(h.item(1).status).toBe('done');
@@ -371,15 +371,15 @@ describe('Code Mode fixes from the step 8 confirming review', () => {
   it('follows a held process back to an ID it retired, as /resume after /clear does', () => {
     const h = new Harness();
     const id = heldTask(h);
-    const native = h.store.session(id)!.nativeSessionId!;
+    const native = h.store.sessions.session(id)!.nativeSessionId!;
     const move = (to: string) =>
       h.act({ type: 'roster', checked: [id], sessions: [{ sessionId: id, state: 'idle', detail: null, interactive: false }], forks: [{ sessionId: id, nativeSessionId: to, shortId: to.slice(0, 8), state: 'idle', detail: null }] });
 
     move('native-b');
-    expect(h.store.session(id)).toMatchObject({ nativeSessionId: 'native-b', retiredIds: [native] });
+    expect(h.store.sessions.session(id)).toMatchObject({ nativeSessionId: 'native-b', retiredIds: [native] });
 
     move(native);
-    expect(h.store.session(id)).toMatchObject({ nativeSessionId: native, retiredIds: ['native-b'] });
+    expect(h.store.sessions.session(id)).toMatchObject({ nativeSessionId: native, retiredIds: ['native-b'] });
   });
 });
 
@@ -400,9 +400,9 @@ describe('Code Mode attach and the resume guard (PRD R95)', () => {
     const h = new Harness();
     const id = heldTask(h);
 
-    expect(h.store.session(id)!.lastTree).toBeNull();
-    h.store.updateSession(id, { lastTree: TREE });
-    expect(h.store.session(id)!.lastTree).toEqual(TREE);
+    expect(h.store.sessions.session(id)!.lastTree).toBeNull();
+    h.store.sessions.updateSession(id, { lastTree: TREE });
+    expect(h.store.sessions.session(id)!.lastTree).toEqual(TREE);
   });
 
   it('stores the process tree a roster read gives a held session, without logging it', () => {
@@ -410,10 +410,10 @@ describe('Code Mode attach and the resume guard (PRD R95)', () => {
     const id = heldTask(h);
 
     expect(h.act({ type: 'roster', checked: [id], sessions: [{ sessionId: id, state: 'running', detail: null, interactive: false, tree: TREE }] })).toEqual([]);
-    expect(h.store.session(id)!.lastTree).toEqual(TREE);
+    expect(h.store.sessions.session(id)!.lastTree).toEqual(TREE);
 
     h.act({ type: 'roster', checked: [id], sessions: [{ sessionId: id, state: 'running', detail: null, interactive: false, tree: [] }] });
-    expect(h.store.session(id)!.lastTree).toEqual(TREE);
+    expect(h.store.sessions.session(id)!.lastTree).toEqual(TREE);
 
     const changes = h.store.ticketHistory(1)!.events.flatMap((event) => event.changes);
 
@@ -428,7 +428,7 @@ describe('Code Mode attach and the resume guard (PRD R95)', () => {
     const id = h.legacy(h.started(h.act({ type: 'start', workItemId: 1 })[0]));
 
     h.act({ type: 'roster', checked: [id], sessions: [{ sessionId: id, state: 'running', detail: null, interactive: false, tree: TREE }] });
-    expect(h.store.session(id)!.lastTree).toBeNull();
+    expect(h.store.sessions.session(id)!.lastTree).toBeNull();
   });
 
   it('holds an ended session again on a resume, leaving its outcome and work item as they were', () => {
@@ -436,7 +436,7 @@ describe('Code Mode attach and the resume guard (PRD R95)', () => {
     const id = ended(h);
 
     expect(h.act({ type: 'held-resumed', sessionId: id, launchId: 'launch-2' })).toEqual([]);
-    expect(h.store.session(id)).toMatchObject({ state: 'idle', stateDetail: null, endedAt: null, released: false, releasing: false, launchId: 'launch-2', lastTree: null, outcome: 'failed' });
+    expect(h.store.sessions.session(id)).toMatchObject({ state: 'idle', stateDetail: null, endedAt: null, released: false, releasing: false, launchId: 'launch-2', lastTree: null, outcome: 'failed' });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.holderStopped });
 
     h.act({ type: 'marker', sessionId: id, state: 'running', detail: null });
@@ -448,13 +448,13 @@ describe('Code Mode attach and the resume guard (PRD R95)', () => {
     const id = ended(h);
 
     expect(h.act({ type: 'held-resuming', sessionId: id, launchId: 'launch-2' })).toEqual([]);
-    expect(h.store.session(id)).toMatchObject({ state: 'ended', launchId: 'launch-2', released: true });
+    expect(h.store.sessions.session(id)).toMatchObject({ state: 'ended', launchId: 'launch-2', released: true });
 
     const live = new Harness();
     const running = heldTask(live);
 
     live.act({ type: 'held-resuming', sessionId: running, launchId: 'launch-2' });
-    expect(live.store.session(running)).toMatchObject({ state: 'running', launchId: 'launch-1' });
+    expect(live.store.sessions.session(running)).toMatchObject({ state: 'running', launchId: 'launch-1' });
   });
 
   it('ignores a resume of a live session or a Claude background session', () => {
@@ -462,7 +462,7 @@ describe('Code Mode attach and the resume guard (PRD R95)', () => {
     const id = heldTask(h);
 
     h.act({ type: 'held-resumed', sessionId: id, launchId: 'launch-2' });
-    expect(h.store.session(id)).toMatchObject({ state: 'running', launchId: 'launch-1' });
+    expect(h.store.sessions.session(id)).toMatchObject({ state: 'running', launchId: 'launch-1' });
 
     const other = new Harness();
     const [triage] = other.poll(issue('7'));
@@ -473,7 +473,7 @@ describe('Code Mode attach and the resume guard (PRD R95)', () => {
     other.act({ type: 'stop', workItemId: 1 });
     other.act({ type: 'stop-succeeded', sessionId: background, reason: 'operator', shortId: 'abc12345' });
     other.act({ type: 'held-resumed', sessionId: background, launchId: 'launch-2' });
-    expect(other.store.session(background)).toMatchObject({ state: 'ended', launchId: null });
+    expect(other.store.sessions.session(background)).toMatchObject({ state: 'ended', launchId: null });
   });
 
   it("stops the processes an ended session's last run left, and clears its tree once they have ended", () => {
@@ -482,7 +482,7 @@ describe('Code Mode attach and the resume guard (PRD R95)', () => {
 
     expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: id, provider: 'claude', shortId: `${id}-short`, reason: 'operator', codeMode: true, leftovers: true }]);
     h.act({ type: 'stop-succeeded', sessionId: id, reason: 'operator', shortId: `${id}-short`, leftovers: true });
-    expect(h.store.session(id)).toMatchObject({ state: 'ended', lastTree: null, outcome: 'failed' });
+    expect(h.store.sessions.session(id)).toMatchObject({ state: 'ended', lastTree: null, outcome: 'failed' });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.holderStopped });
     expect(h.send({ type: 'stop', workItemId: 1 }).refused).toBe('The work item has no active session.');
   });
@@ -494,7 +494,7 @@ describe('Code Mode attach and the resume guard (PRD R95)', () => {
     h.act({ type: 'stop', workItemId: 1 });
     h.act({ type: 'stop-failed', sessionId: id, reason: 'operator', message: 'Process 100 could not be ended: Access is denied.', shortId: `${id}-short`, leftovers: true });
     expect(h.item(1).error).toBe('Stop failed: Process 100 could not be ended: Access is denied.');
-    expect(h.store.session(id)!.lastTree).toEqual(TREE);
+    expect(h.store.sessions.session(id)!.lastTree).toEqual(TREE);
   });
 
   it('refuses Stop of an ended session that left no process tree', () => {
@@ -539,11 +539,11 @@ describe('sessions an earlier hub ran in the background (PRD R93)', () => {
 
     // Its background process may still run, so it is stopped.
     expect(h.act({ type: 'end-legacy' })).toEqual([{ type: 'stop-session', sessionId: id, provider: 'claude', shortId: 'abc12345', reason: 'operator' }]);
-    expect(h.store.session(id)).toMatchObject({ state: 'ended', released: true, releasing: false, outcome: 'stopped', outcomeDetail: MESSAGES.legacyEnded });
+    expect(h.store.sessions.session(id)).toMatchObject({ state: 'ended', released: true, releasing: false, outcome: 'stopped', outcomeDetail: MESSAGES.legacyEnded });
     h.act({ type: 'stop-succeeded', sessionId: id, reason: 'operator', shortId: 'abc12345' });
-    expect(h.store.session(id)).toMatchObject({ outcome: 'stopped', outcomeDetail: MESSAGES.legacyEnded });
+    expect(h.store.sessions.session(id)).toMatchObject({ outcome: 'stopped', outcomeDetail: MESSAGES.legacyEnded });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.legacyEnded });
-    expect(resumesHeld(h.store.session(id)!)).toBe(true);
+    expect(resumesHeld(h.store.sessions.session(id)!)).toBe(true);
 
     // A second startup finds nothing more to end.
     expect(h.act({ type: 'end-legacy' })).toEqual([]);
@@ -571,9 +571,9 @@ describe('sessions an earlier hub ran in the background (PRD R93)', () => {
     h.act({ type: 'end-legacy' });
     expect(h.item(1)).toMatchObject({ status: 'awaiting-approval', error: MESSAGES.legacyEnded });
     expect(h.approval(1)).toMatchObject({ prompt: '/publish 7' });
-    expect(h.store.session(starting)).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: MESSAGES.legacyEnded });
+    expect(h.store.sessions.session(starting)).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: MESSAGES.legacyEnded });
     expect(h.item(2)).toMatchObject({ status: 'failed', error: MESSAGES.legacyEnded });
-    expect(h.store.session(idle)).toMatchObject({ state: 'ended', outcome: null });
+    expect(h.store.sessions.session(idle)).toMatchObject({ state: 'ended', outcome: null });
     expect(h.item(3)).toMatchObject({ status: 'awaiting-approval', error: null });
   });
 
@@ -584,7 +584,7 @@ describe('sessions an earlier hub ran in the background (PRD R93)', () => {
 
     h.report(setup, { kind: 'worktree', path: 'D:/git/widgets-wt/15619', branch: '15619-fix' });
     h.act({ type: 'marker', sessionId: setup, state: 'idle', detail: null });
-    h.store.updateSession(setup, { released: false, releasing: true });
+    h.store.sessions.updateSession(setup, { released: false, releasing: true });
     const actions = h.act({ type: 'end-legacy' });
 
     expect(actions.map((action) => action.type)).toEqual(['stop-session', 'start-session']);
@@ -595,7 +595,7 @@ describe('sessions an earlier hub ran in the background (PRD R93)', () => {
     const lone = failed.legacy(failed.started(failed.triaged(other, 'dev:develop')[0]));
 
     failed.act({ type: 'marker', sessionId: lone, state: 'idle', detail: null });
-    failed.store.updateSession(lone, { released: false, releasing: true });
+    failed.store.sessions.updateSession(lone, { released: false, releasing: true });
     failed.act({ type: 'end-legacy' });
     expect(failed.item(1)).toMatchObject({ status: 'failed', error: MESSAGES.setupWithoutWorktree });
   });
@@ -607,9 +607,9 @@ describe('sessions an earlier hub ran in the background (PRD R93)', () => {
     h.triaged(triage, 'dev:question');
     const run = h.started(h.act({ type: 'start', workItemId: 1 })[0], 'thread-1');
 
-    h.store.updateSession(run, { execution: null });
+    h.store.sessions.updateSession(run, { execution: null });
     h.act({ type: 'end-legacy' });
-    expect(h.store.session(run)).toMatchObject({ state: 'ended', outcome: 'stopped', outcomeDetail: MESSAGES.legacyCodexEnded });
+    expect(h.store.sessions.session(run)).toMatchObject({ state: 'ended', outcome: 'stopped', outcomeDetail: MESSAGES.legacyCodexEnded });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.legacyCodexEnded });
   });
 
@@ -620,8 +620,8 @@ describe('sessions an earlier hub ran in the background (PRD R93)', () => {
     h.act({ type: 'register', nativeSessionId: 'operator-native', shortId: 'operator', cwd: 'D:/git/widgets', title: 'Mine' });
     // A registered session that ended and runs again in the operator's window, which no longer counts as external.
     h.act({ type: 'register', nativeSessionId: 'again-native', shortId: 'again', cwd: 'D:/git/widgets', title: 'Again' });
-    const again = h.store.sessionByNativeId('again-native')!.id;
-    h.store.updateSession(again, { external: false });
+    const again = h.store.sessions.sessionByNativeId('again-native')!.id;
+    h.store.sessions.updateSession(again, { external: false });
 
     const codex = new Harness({ settings: settings({ sessions: { provider: 'codex' } }) });
     const [triage] = codex.poll(issue('7'));
@@ -630,9 +630,9 @@ describe('sessions an earlier hub ran in the background (PRD R93)', () => {
 
     h.act({ type: 'end-legacy' });
     codex.act({ type: 'end-legacy' });
-    expect(h.store.session(id)).toMatchObject({ state: 'running' });
-    expect(h.store.sessionByNativeId('operator-native')).toMatchObject({ state: 'running', external: true });
-    expect(h.store.session(again)).toMatchObject({ state: 'running', outcome: null });
-    expect(codex.store.session(thread)).toMatchObject({ state: 'running' });
+    expect(h.store.sessions.session(id)).toMatchObject({ state: 'running' });
+    expect(h.store.sessions.sessionByNativeId('operator-native')).toMatchObject({ state: 'running', external: true });
+    expect(h.store.sessions.session(again)).toMatchObject({ state: 'running', outcome: null });
+    expect(codex.store.sessions.session(thread)).toMatchObject({ state: 'running' });
   });
 });

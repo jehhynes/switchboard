@@ -50,7 +50,7 @@ describe('Start with prompt… (PRD R77)', () => {
 
     // A repeated report, such as one whose reply was lost, still matches the open work item it made (PRD R68).
     h.report(session, { kind: 'task', prompt: 'Fix the flaky test', repo: null, title: null });
-    expect(h.store.workItemsWithParent(1).map((item) => item.id)).toEqual([2]);
+    expect(h.store.work.workItemsWithParent(1).map((item) => item.id)).toEqual([2]);
   });
 
   it("refuses a prompt for a work item that runs its playbook's, and neither starts nor changes it", () => {

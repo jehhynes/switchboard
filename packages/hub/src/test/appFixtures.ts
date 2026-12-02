@@ -98,7 +98,7 @@ export const needingIn = (app: Awaited<ReturnType<typeof start>>) => async (titl
   const id = (app.runtime.snapshot() as { workItems: { id: number; ticket: { title: string } }[] }).workItems.find((one) => one.ticket.title === title)!.id;
   const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
-  writer.updateWorkItem(id, { status: 'awaiting-approval' });
+  writer.work.updateWorkItem(id, { status: 'awaiting-approval' });
   writer.close();
   app.runtime.send({ type: 'adhoc', prompt: `${title} (rebuild)`, repoRoot: 'D:/scratch', start: false });
   await app.activity.settled();

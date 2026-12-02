@@ -142,7 +142,7 @@ export class Harness {
 
   /** Makes a started Claude session one an earlier hub ran in Claude's background service, which no hub starts now (PRD R93). */
   legacy(sessionId: string): string {
-    this.store.updateSession(sessionId, { codeMode: false, withoutCodeMode: false, launchId: null });
+    this.store.sessions.updateSession(sessionId, { codeMode: false, withoutCodeMode: false, launchId: null });
 
     return sessionId;
   }
@@ -152,7 +152,7 @@ export class Harness {
   }
 
   item(id: number) {
-    return this.store.workItem(id)!;
+    return this.store.work.workItem(id)!;
   }
 
   /** The work item's approval, or null. */

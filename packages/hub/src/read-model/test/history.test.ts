@@ -52,7 +52,7 @@ function approvedRun(): Run {
   run.now += 2 * MINUTE;
   run.send({ type: 'start', workItemId: 1 });
   // A session an earlier hub ran in Claude's background service, whose history these tests read (PRD R93).
-  run.store.updateSession('s1', { codeMode: false, withoutCodeMode: false, launchId: null });
+  run.store.sessions.updateSession('s1', { codeMode: false, withoutCodeMode: false, launchId: null });
   run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
   run.now += MINUTE;
   run.send({ type: 'report', sessionId: 's1', report: { kind: 'stage', stage: 'researching' } });
@@ -193,7 +193,7 @@ describe('History model', () => {
     run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
     run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:question', immediacy: null, severity: null, model: 'claude-sonnet-5' });
     run.send({ type: 'start', workItemId: 1 });
-    run.store.updateSession('s1', { codeMode: false, withoutCodeMode: false, launchId: null });
+    run.store.sessions.updateSession('s1', { codeMode: false, withoutCodeMode: false, launchId: null });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
     run.now += MINUTE;
     run.send({ type: 'roster', sessions: [{ sessionId: 's1', state: 'idle', detail: null, interactive: false }] });
@@ -325,7 +325,7 @@ describe('History model', () => {
     run.send({ type: 'poll', source: 'github', tickets: [ISSUE] });
     run.send({ type: 'triage-succeeded', triageId: 1, context: 'ctx', playbook: 'dev:question', immediacy: null, severity: null, model: 'claude-sonnet-5' });
     run.send({ type: 'start', workItemId: 1 });
-    run.store.updateSession('s1', { codeMode: true, withoutCodeMode: false });
+    run.store.sessions.updateSession('s1', { codeMode: true, withoutCodeMode: false });
     run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
     run.now += MINUTE;
     run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: 'Which branch?' });
@@ -341,7 +341,7 @@ describe('History model', () => {
     expect(entries.filter((entry) => entry.links.length > 0).map((entry) => entry.links)).toEqual([[link], [link]]);
     // A Claude background session's start keeps its wording, and so does one held without Code Mode, whose link names no Code Mode.
     expect(texts(historyView(approvedRun().history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries)).toContain('Session abc12345 started');
-    run.store.updateSession('s1', { withoutCodeMode: true });
+    run.store.sessions.updateSession('s1', { withoutCodeMode: true });
     const plain = historyView(run.history(), run.now, HISTORY_PROVIDERS).sections[0]!.entries;
     expect(plain.find((entry) => entry.text.startsWith('Session abc12345 started'))).toMatchObject({ text: 'Session abc12345 started', links: [{ ...link, title: 'Attach to session abc12345 in a terminal' }] });
 
@@ -616,8 +616,8 @@ describe('History model', () => {
     const stageAt = T0 + 4 * MINUTE;
     const reply = { sessionId: 's1', workItemId: 1, at: stageAt, headline: 'Reading the code', body: 'Found **two** callers.' };
 
-    run.store.setState({ id: 'r-1', replyId: 'reply-1', ...reply });
-    run.store.setState({ id: 'r-2', replyId: 'reply-2', ...reply, at: stageAt + MINUTE, headline: 'Headline only', body: null });
+    run.store.conversations.setState({ id: 'r-1', replyId: 'reply-1', ...reply });
+    run.store.conversations.setState({ id: 'r-2', replyId: 'reply-2', ...reply, at: stageAt + MINUTE, headline: 'Headline only', body: null });
     // A refused stage report stored no state.
     run.send({ type: 'report', sessionId: 'missing', report: { kind: 'stage', stage: 'refused stage' } });
 

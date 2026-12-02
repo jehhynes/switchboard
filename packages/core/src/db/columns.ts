@@ -13,11 +13,12 @@ export type Columns<T> = { readonly [K in keyof T]-?: Column<Exclude<T[K], undef
 /** A stored row as SQLite returns it. */
 export type StoredRow = Record<string, unknown>;
 
-function refuse(table: string, column: string, what: string): never {
-  throw new Error(`${/^[aeiou]/i.test(table) ? 'An' : 'A'} ${table} row's ${column} is not ${what}.`);
+/** Throws naming the table and column, and the stored text when there is one. */
+function refuse(table: string, column: string, what: string, stored?: string): never {
+  throw new Error(`${/^[aeiou]/i.test(table) ? 'An' : 'A'} ${table} row's ${column}${stored === undefined ? '' : ` ${JSON.stringify(stored)}`} is not ${what}.`);
 }
 
-/** A text column whose values the type names; the values are not checked against it. */
+/** A text column whose values the type names; the values are not checked against it, so it suits only a type whose stored values outgrew it. */
 export function textAs<T extends string>(): Column<T> {
   return {
     read: (value, table, column) => (typeof value === 'string' ? (value as T) : refuse(table, column, 'text')),
@@ -26,6 +27,20 @@ export function textAs<T extends string>(): Column<T> {
 }
 
 export const text: Column<string> = textAs<string>();
+
+/** A text column of a closed type, whose every value `values` names, so the compiler finds one left out; any other stored value fails the read. */
+export function oneOf<T extends string>(values: { readonly [K in T]: true }): Column<T> {
+  const allowed: readonly string[] = Object.keys(values);
+
+  return {
+    read: (value, table, column) => {
+      const stored = text.read(value, table, column);
+
+      return allowed.includes(stored) ? (stored as T) : refuse(table, column, `one of ${allowed.join(', ')}`, stored);
+    },
+    write: (value) => value,
+  };
+}
 
 /** A number column; a time the schema stores as a real number reads as stored. */
 export const number: Column<number> = {

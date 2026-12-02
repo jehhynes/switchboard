@@ -9,7 +9,7 @@ const QUESTION = { 'dev:question': { description: 'Answer a question', reports: 
 
 /** Polls, triages and starts issue `key` as work item `id` with dev:question, returning its session. */
 function running(h: Harness, key: string, id: number): string {
-  const [triage] = h.poll(...[...h.store.tickets('github').filter((ticket) => ticket.assigned).map((ticket) => issue(ticket.sourceKey)), issue(key)]);
+  const [triage] = h.poll(...[...h.store.work.tickets('github').filter((ticket) => ticket.assigned).map((ticket) => issue(ticket.sourceKey)), issue(key)]);
   h.triaged(triage, 'dev:question');
 
   return h.started(h.act({ type: 'start', workItemId: id })[0]);
@@ -27,11 +27,11 @@ function ready(h: Harness, key: string, id: number): string {
 }
 
 function groupOfItem(h: Harness, id: number) {
-  return groupOf({ ...h.item(id), sessions: h.store.sessionsFor(id), triage: h.store.triagesFor(id).at(-1) ?? null });
+  return groupOf({ ...h.item(id), sessions: h.store.sessions.sessionsFor(id), triage: h.store.work.triagesFor(id).at(-1) ?? null });
 }
 
 function order(h: Harness): number[] {
-  return h.store.readyWorkItems().map((item) => item.id);
+  return h.store.work.readyWorkItems().map((item) => item.id);
 }
 
 describe('readyAt (PRD R27)', () => {
@@ -83,10 +83,10 @@ describe('readyAt (PRD R27)', () => {
 
     h.act({ type: 'roster', sessions: [] });
     expect(h.item(2).status).toBe('blocked');
-    expect(h.store.session(first)?.state).toBe('ended');
-    expect(h.store.sessionsFor(1)).toHaveLength(2);
+    expect(h.store.sessions.session(first)?.state).toBe('ended');
+    expect(h.store.sessions.sessionsFor(1)).toHaveLength(2);
     expect(h.item(1).status).toBe('running');
-    expect(h.store.session(other)?.state).toBe('ended');
+    expect(h.store.sessions.session(other)?.state).toBe('ended');
   });
 
   it('starts empty on a new work item for a returned ticket (PRD R51)', () => {
@@ -96,7 +96,7 @@ describe('readyAt (PRD R27)', () => {
     h.poll(issue('1', false));
     h.poll(issue('1'));
 
-    expect(h.store.workItem(2)).toMatchObject({ ticketId: 1, readyAt: null, orderAt: null });
+    expect(h.store.work.workItem(2)).toMatchObject({ ticketId: 1, readyAt: null, orderAt: null });
   });
 });
 
@@ -148,8 +148,8 @@ describe('move (PRD R73)', () => {
   it('moves a blocked or failed ready work item, and moves another after one (PRD R27, R73)', () => {
     const h = four();
 
-    h.store.updateWorkItem(2, { status: 'blocked' });
-    h.store.updateWorkItem(3, { status: 'failed' });
+    h.store.work.updateWorkItem(2, { status: 'blocked' });
+    h.store.work.updateWorkItem(3, { status: 'failed' });
     h.act({ type: 'move', workItemId: 4, after: 2 });
     expect(order(h)).toEqual([1, 2, 4, 3]);
     h.act({ type: 'move', workItemId: 3, after: null });
@@ -166,8 +166,8 @@ describe('move (PRD R73)', () => {
     }
 
     expect(order(h)).toEqual([1, 4, 3, 2]);
-    expect(h.store.readyWorkItems().every((item) => (item.orderAt ?? item.readyAt!) < h.now)).toBe(true);
-    const keys = h.store.readyWorkItems().map((item) => item.orderAt ?? item.readyAt!);
+    expect(h.store.work.readyWorkItems().every((item) => (item.orderAt ?? item.readyAt!) < h.now)).toBe(true);
+    const keys = h.store.work.readyWorkItems().map((item) => item.orderAt ?? item.readyAt!);
     expect(new Set(keys).size).toBe(4);
   });
 

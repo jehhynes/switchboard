@@ -63,7 +63,7 @@ describe('focus (PRD R79)', () => {
     cli.classifyResult = focused('c1');
     runtime.send({ type: 'retry', workItemId: 1 });
     await activity.settled();
-    expect(store.triage(2)?.focus).toBe(COMMENT);
+    expect(store.work.triage(2)?.focus).toBe(COMMENT);
     expect(runtime.snapshot().workItems[0]).toMatchObject({ status: 'unstarted', focus: COMMENT });
   });
 
@@ -92,7 +92,7 @@ describe('focus (PRD R79)', () => {
     await activity.settled();
 
     expect(JSON.parse(cli.calls.find((call) => call[1] === '-p')![5]!).properties).not.toHaveProperty('focus');
-    expect(store.triage(1)?.focus).toBeNull();
+    expect(store.work.triage(1)?.focus).toBeNull();
     expect(runtime.snapshot().workItems[0]?.focus).toBe(ISSUE);
   });
 });
@@ -128,8 +128,8 @@ describe('activity since the earlier work item (PRD R80)', () => {
     for (const activityAt of [T0 - 60_000, T0, null]) {
       const { store } = await reassigned(activityAt);
 
-      expect(store.triage(2)?.context).toBe(`Current time: 2026-10-03 13:00 UTC\n\n${NOTE} Nothing from anyone else in the activity below is newer, so nothing new asks for an action.\n\nIssue 7 text`);
-      expect({ activityAt, ...store.workItem(2) }).toMatchObject({ activityAt, status: 'unstarted', playbook: 'dev:develop' });
+      expect(store.work.triage(2)?.context).toBe(`Current time: 2026-10-03 13:00 UTC\n\n${NOTE} Nothing from anyone else in the activity below is newer, so nothing new asks for an action.\n\nIssue 7 text`);
+      expect({ activityAt, ...store.work.workItem(2) }).toMatchObject({ activityAt, status: 'unstarted', playbook: 'dev:develop' });
       expect(store.ticketHistory(1)?.events.find((event) => event.type === 'triage-succeeded' && event.workItemId === 2)?.detail).toMatchObject({ playbook: 'dev:develop', stale: true });
     }
   });
@@ -138,8 +138,8 @@ describe('activity since the earlier work item (PRD R80)', () => {
     for (const activityAt of [T0 + 1, undefined]) {
       const { store } = await reassigned(activityAt);
 
-      expect(store.triage(2)?.context).toBe(`Current time: 2026-10-03 13:00 UTC\n\n${NOTE}\n\nIssue 7 text`);
-      expect({ activityAt, status: store.workItem(2)?.status }).toEqual({ activityAt, status: 'running' });
+      expect(store.work.triage(2)?.context).toBe(`Current time: 2026-10-03 13:00 UTC\n\n${NOTE}\n\nIssue 7 text`);
+      expect({ activityAt, status: store.work.workItem(2)?.status }).toEqual({ activityAt, status: 'running' });
       expect(store.ticketHistory(1)?.events.find((event) => event.type === 'triage-succeeded' && event.workItemId === 2)?.detail).not.toHaveProperty('stale');
     }
   });
@@ -183,12 +183,12 @@ describe('forks (PRD R78)', () => {
     setUp.runtime.send({ type: 'adhoc', prompt: 'test', repoRoot: 'D:/git/widgets', start: true });
     await setUp.activity.settled();
     // Registered, so its process is the operator's and already released (PRD R81).
-    setUp.store.updateSession('s1', { codeMode: false, launchId: null, released: true });
+    setUp.store.sessions.updateSession('s1', { codeMode: false, launchId: null, released: true });
     // The turn ends.
     await setUp.runtime.readRoster();
     await setUp.activity.settled();
     fake.state.listed = false;
-    expect(setUp.store.session('s1')).toMatchObject({ nativeSessionId: 'native-1', released: true, releasing: false });
+    expect(setUp.store.sessions.session('s1')).toMatchObject({ nativeSessionId: 'native-1', released: true, releasing: false });
 
     return { ...setUp, ...fake };
   }
@@ -198,7 +198,7 @@ describe('forks (PRD R78)', () => {
 
     state.forks = [{ sessionId: 's1', ...FORK, state: 'running', detail: null }];
     await runtime.readRoster();
-    expect(store.session('s1')).toMatchObject({ ...FORK, retiredIds: ['native-1'], state: 'running' });
+    expect(store.sessions.session('s1')).toMatchObject({ ...FORK, retiredIds: ['native-1'], state: 'running' });
     runtime.stop();
   });
 
@@ -228,7 +228,7 @@ describe('forks (PRD R78)', () => {
 
     state.relation = 'older';
     expect(await runtime.report({ sessionId: 's1', kind: 'stage', stage: 'Planning' }, 'old-copy')).toEqual({ refused: 'Session old-copy was replaced by fork abc12345, so the report was not recorded.' });
-    expect(store.workItemState(1)).toBeNull();
+    expect(store.conversations.workItemState(1)).toBeNull();
 
     state.relation = 'newer';
     expect(await runtime.report({ sessionId: 's1', kind: 'stage', stage: 'Planning' }, 'new-copy')).toEqual({ refused: null });
@@ -258,7 +258,7 @@ describe('forks (PRD R78)', () => {
     gate.resolve();
 
     expect(await report).toEqual({ refused: 'Session native-1 was replaced by fork 9e8d7c6b, so the report was not recorded.' });
-    expect(store.worktreeFor(1)).toBeNull();
+    expect(store.work.worktreeFor(1)).toBeNull();
     runtime.stop();
   });
 
@@ -268,7 +268,7 @@ describe('forks (PRD R78)', () => {
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
     await activity.settled();
-    store.updateSession('s1', { codeMode: false, launchId: null });
+    store.sessions.updateSession('s1', { codeMode: false, launchId: null });
     await runtime.readRoster();
     await activity.settled();
     fake.state.listed = false;
@@ -283,15 +283,15 @@ describe('forks (PRD R78)', () => {
     gate.resolve();
 
     expect(await report).toEqual({ refused: 'Session native-1 was replaced by fork 9e8d7c6b, so the report was not recorded.' });
-    expect(store.session('s1')).toMatchObject({ ...FORK, outcome: null });
-    expect(store.workItem(1)?.status).toBe('running');
+    expect(store.sessions.session('s1')).toMatchObject({ ...FORK, outcome: null });
+    expect(store.work.workItem(1)?.status).toBe('running');
     runtime.stop();
   });
 
   it("ignores the Claude copy a Codex session's report names, which it inherited", async () => {
     const { runtime, store, state } = await released();
 
-    store.updateSession('s1', { provider: 'codex' });
+    store.sessions.updateSession('s1', { provider: 'codex' });
     state.relation = 'older';
     expect(await runtime.report({ sessionId: 's1', kind: 'stage', stage: 'Planning' }, 'inherited')).toEqual({ refused: null });
     runtime.stop();
@@ -301,7 +301,7 @@ describe('forks (PRD R78)', () => {
     const { runtime, store, state } = await released();
 
     expect(runtime.contract(FORK.nativeSessionId)).toBeNull();
-    state.forkOf = store.session('s1');
+    state.forkOf = store.sessions.session('s1');
     expect(runtime.contract(FORK.nativeSessionId)).toContain('report stage s1');
     runtime.stop();
   });
@@ -310,7 +310,7 @@ describe('forks (PRD R78)', () => {
     const { runtime, activity, store } = await released();
     const send = vi.spyOn(runtime, 'send');
 
-    store.updateSession('s1', { state: 'idle', released: false });
+    store.sessions.updateSession('s1', { state: 'idle', released: false });
     runtime.send({ type: 'stop', workItemId: 1 });
     await activity.settled();
     expect(send).toHaveBeenCalledWith({ type: 'stop-succeeded', sessionId: 's1', reason: 'operator', shortId: 'abc12345' });
@@ -335,7 +335,7 @@ describe('registered sessions (PRD R81)', () => {
 
     expect(result).toEqual({ key: 'adhoc 1', already: false, contract: expect.stringMatching(/^Report to Switchboard with these commands:\n- node ".*hub\.js" report stage s1 /) });
     expect(runtime.contract(NATIVE)).toBe((result as { contract: string }).contract);
-    expect(store.session('s1')).toMatchObject({ nativeSessionId: NATIVE, shortId: '9273f594', cwd: 'D:/git/widgets', released: true, external: true });
+    expect(store.sessions.session('s1')).toMatchObject({ nativeSessionId: NATIVE, shortId: '9273f594', cwd: 'D:/git/widgets', released: true, external: true });
     expect(runtime.snapshot().workItems).toMatchObject([{ status: 'running', ticket: { title: 'Fix the badge', repoRoot: 'D:/git/widgets' } }]);
   });
 
@@ -356,10 +356,10 @@ describe('registered sessions (PRD R81)', () => {
       expect(await runtime.register(copy, 'Copy')).toEqual({ refused: 'This session is a copy of adhoc 1, which Switchboard continues in its latest copy.' });
     }
 
-    store.updateSession('s1', { retiredIds: ['retired-copy'] });
+    store.sessions.updateSession('s1', { retiredIds: ['retired-copy'] });
     expect(await runtime.register('retired-copy', 'Copy')).toEqual({ refused: 'This session is a copy of adhoc 1, which Switchboard continues in its latest copy.' });
-    expect(store.tickets('adhoc')).toHaveLength(1);
-    expect(unlisted.store.tickets('adhoc')).toEqual([]);
+    expect(store.work.tickets('adhoc')).toHaveLength(1);
+    expect(unlisted.store.work.tickets('adhoc')).toEqual([]);
   });
 
   it('answers the same key and contract to a retry sent while the first registration still reads the roster', async () => {
@@ -378,7 +378,7 @@ describe('registered sessions (PRD R81)', () => {
 
     expect(answered).toMatchObject({ key: 'adhoc 1', already: false });
     expect(await retry).toEqual({ ...answered, already: true });
-    expect(store.tickets('adhoc')).toHaveLength(1);
+    expect(store.work.tickets('adhoc')).toHaveLength(1);
   });
 
   it("answers a retry whose own roster read fails once the first registered, and refuses a copy related to a session registered during its read", async () => {
@@ -401,7 +401,7 @@ describe('registered sessions (PRD R81)', () => {
 
     expect(await retry).toEqual({ ...answered, already: true });
     expect(await copy).toEqual({ refused: 'This session is a copy of adhoc 1, which Switchboard continues in its latest copy.' });
-    expect(store.tickets('adhoc')).toHaveLength(1);
+    expect(store.work.tickets('adhoc')).toHaveLength(1);
   });
 });
 
@@ -438,7 +438,7 @@ describe('ticket reports (PRD R83)', () => {
 
     expect(await runtime.ticket('s1', URL, null, NATIVE)).toMatchObject({ key: 'personal o/r#115' });
     expect(asked).toEqual(['github', 'personal']);
-    expect(store.ticket(1)).toMatchObject({ source: 'personal', sourceKey: 'o/r#115', repo: 'o/r' });
+    expect(store.work.ticket(1)).toMatchObject({ source: 'personal', sourceKey: 'o/r#115', repo: 'o/r' });
 
     personal.ticketAt = async () => null;
     expect(await runtime.ticket('s1', 'https://github.com/o/r/issues/9', null, NATIVE)).toEqual({ refused: 'No enabled source has https://github.com/o/r/issues/9 on its board.' });
@@ -469,7 +469,7 @@ describe('ticket reports (PRD R83)', () => {
     expect(contract).not.toContain('report paste s1 ');
     expect(runtime.contract(NATIVE)).toBe(contract);
     expect(urls).toEqual([URL]);
-    expect(store.ticket(1)).toMatchObject({ source: 'github', sourceKey: '115', number: '115', title: 'Snapshot wrapper', url: URL, assigned: false, adhocKey: '1' });
+    expect(store.work.ticket(1)).toMatchObject({ source: 'github', sourceKey: '115', number: '115', title: 'Snapshot wrapper', url: URL, assigned: false, adhocKey: '1' });
     expect(runtime.snapshot().workItems).toMatchObject([{ playbook: 'dev:develop', status: 'running', moved: true, ticket: { source: 'github', sourceKey: '115' } }]);
     expect(await runtime.ticket('s1', URL, 'dev:develop', NATIVE)).toEqual(result);
 
@@ -511,11 +511,11 @@ describe('ticket reports (PRD R83)', () => {
     expect(await refused(URL, 'old-copy')).toBe('Session old-copy was replaced by fork 9273f594, so the report was not recorded.');
     // A roster read continues the session as a fork while the lookup runs.
     source.ticketAt = async () => {
-      store.updateSession('s1', { nativeSessionId: 'fork-copy', shortId: 'f0f0f0f0' });
+      store.sessions.updateSession('s1', { nativeSessionId: 'fork-copy', shortId: 'f0f0f0f0' });
       return found();
     };
     expect(await refused()).toBe('Session 9273f594 was replaced by fork f0f0f0f0, so the report was not recorded.');
-    store.updateSession('s1', { nativeSessionId: NATIVE, shortId: '9273f594' });
+    store.sessions.updateSession('s1', { nativeSessionId: NATIVE, shortId: '9273f594' });
     // The operator turns the source off while the lookup runs.
     source.ticketAt = async () => {
       runtime.setSourceEnabled('github', false);
@@ -523,7 +523,7 @@ describe('ticket reports (PRD R83)', () => {
     };
     expect(await refused()).toBe('The github source changed during the lookup. Send the report again.');
 
-    expect(store.ticket(1)).toMatchObject({ source: 'adhoc', sourceKey: '1', adhocKey: null });
+    expect(store.work.ticket(1)).toMatchObject({ source: 'adhoc', sourceKey: '1', adhocKey: null });
     expect(store.ticketHistory(1)!.events.filter((event) => event.refused !== null).map((event) => [event.detail, event.refused])).toEqual([
       [{ kind: 'ticket', url: URL }, `No enabled source has ${URL} on its board.`],
       [{ kind: 'ticket', url: URL }, `No enabled source has ${URL} on its board.`],
@@ -544,10 +544,10 @@ describe('Codex app-server resume (PRD R107)', () => {
     const h = setup(config({ provider: 'codex' }));
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
-    const started = h.store.session('s1')!;
+    const started = h.store.sessions.session('s1')!;
     expect(started).toMatchObject({ execution: 'app-server' });
     h.runtime.send({ type: 'stop-succeeded', sessionId: 's1', reason: 'operator' });
-    expect(h.store.session('s1')).toMatchObject({ state: 'ended' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
     return { ...h, started };
   }
 
@@ -555,7 +555,7 @@ describe('Codex app-server resume (PRD R107)', () => {
     const h = setup(config({ provider: 'codex' }));
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
-    const session = h.store.session('s1')!;
+    const session = h.store.sessions.session('s1')!;
     const contract = h.runtime.contract(session.nativeSessionId!, 'resume')!;
 
     expect(session.reports).toContain('question');
@@ -573,10 +573,10 @@ describe('Codex app-server resume (PRD R107)', () => {
     const configure = vi.spyOn(h.runtime.codexAppServer, 'configure').mockResolvedValue();
     expect(await Promise.all([h.runtime.resumeThread('s1'), h.runtime.resumeThread('s1')])).toEqual([null, null]);
     expect(configure).toHaveBeenCalledTimes(1);
-    expect(h.store.session('s1')).toMatchObject({ state: 'idle', released: false, endedAt: null });
-    expect(h.store.session('s1')!.launchId).not.toBe(h.started.launchId);
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, endedAt: null });
+    expect(h.store.sessions.session('s1')!.launchId).not.toBe(h.started.launchId);
     expect(h.logs).toContain('session s1 resumed in the Codex daemon');
-    expect(h.runtime.codexAppServer.deps.resumeOptions?.(h.store.session('s1')!)).toEqual(launchOptions(config({ provider: 'codex' }).settings, null, 'task', CODEX_SETTINGS));
+    expect(h.runtime.codexAppServer.deps.resumeOptions?.(h.store.sessions.session('s1')!)).toEqual(launchOptions(config({ provider: 'codex' }).settings, null, 'task', CODEX_SETTINGS));
     // A live session is not resumed again.
     expect(await h.runtime.resumeThread('s1')).toBeNull();
     expect(configure).toHaveBeenCalledTimes(1);
@@ -588,13 +588,13 @@ describe('Codex app-server resume (PRD R107)', () => {
     const h = await stopped();
     const configure = vi.spyOn(h.runtime.codexAppServer, 'configure').mockRejectedValueOnce(new Error('thread not found'));
     expect(await h.runtime.resumeThread('s1')).toContain('thread not found');
-    expect(h.store.session('s1')).toMatchObject({ state: 'ended' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
     configure.mockResolvedValue();
     h.runtime.threadResumedElsewhere('unknown-thread');
     h.runtime.threadResumedElsewhere(h.started.nativeSessionId!);
     await h.activity.settled();
     expect(configure).toHaveBeenCalledTimes(2);
-    expect(h.store.session('s1')).toMatchObject({ state: 'idle' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle' });
     h.runtime.stop(); h.store.close();
   });
 
@@ -616,7 +616,7 @@ describe('Codex app-server resume (PRD R107)', () => {
     expect(await resumed).toContain('A newer session');
     expect(configure).toHaveBeenCalledTimes(1);
     expect(stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: h.started.nativeSessionId }, 'release');
-    expect(h.store.session('s1')).toMatchObject({ state: 'ended' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
     h.runtime.stop(); h.store.close();
   });
 });
@@ -642,12 +642,12 @@ describe('Codex sessions a roster read could not observe', () => {
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
     await h.runtime.readRoster();
-    expect(h.store.session('s1')).toMatchObject({ execution: 'app-server', state: 'idle' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ execution: 'app-server', state: 'idle' });
 
     unknown = true;
-    during = () => h.store.updateSession('s1', { state: 'running', stateDetail: null });
+    during = () => h.store.sessions.updateSession('s1', { state: 'running', stateDetail: null });
     await h.runtime.readRoster();
-    expect(h.store.session('s1')).toMatchObject({ state: 'running', endedAt: null });
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'running', endedAt: null });
     h.runtime.stop(); h.store.close();
   });
 });
@@ -671,31 +671,31 @@ describe('Codex sessions with a release pending (architecture.md § Codex runner
         void (method === 'initialize' ? Promise.resolve({}) : answer(method)).then((result) => receive({ id: message['id'], result: result as Json }));
       },
     }) });
-    const codexAppServer = new AppServerRunner({ server, session: (id) => store!.session(id), sessions: () => store!.startedSessions(), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: () => {}, now: () => T0 });
+    const codexAppServer = new AppServerRunner({ server, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: () => {}, now: () => T0 });
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
     vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
     h.runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
-    expect(h.store.session('s1')).toMatchObject({ execution: 'app-server', nativeSessionId: 's1-thread', state: 'idle' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ execution: 'app-server', nativeSessionId: 's1-thread', state: 'idle' });
 
     // The release waits on its thread read while the roster read runs; the thread then started a turn, so the release is cancelled.
     const held = deferred();
     gate = held.promise;
     status = 'active';
     h.runtime.send({ type: 'held-idle', sessionId: 's1' });
-    await vi.waitFor(() => expect(h.store.session('s1')).toMatchObject({ releasing: true }), { interval: 1 });
+    await vi.waitFor(() => expect(h.store.sessions.session('s1')).toMatchObject({ releasing: true }), { interval: 1 });
     await h.runtime.readRoster();
-    expect(h.store.session('s1')).toMatchObject({ state: 'idle', endedAt: null });
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', endedAt: null });
     gate = null; held.resolve();
     await h.activity.settled();
-    expect(h.store.session('s1')).toMatchObject({ state: 'idle', releasing: false, released: false, endedAt: null });
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', releasing: false, released: false, endedAt: null });
 
     status = 'idle';
     h.runtime.send({ type: 'held-idle', sessionId: 's1' });
     await h.activity.settled();
-    expect(h.store.session('s1')).toMatchObject({ state: 'ended', releasing: false, released: true });
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', releasing: false, released: true });
     h.runtime.stop(); h.store.close(); server.close();
   });
 });
@@ -729,14 +729,14 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
       };
     } });
     // The runtime's own Codex runner sends each thread state as a marker, as this one does.
-    const codexAppServer = new AppServerRunner({ server, session: (id) => store!.session(id), sessions: () => store!.startedSessions(), sessionByNative: (id) => store!.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: (sessionId, state, detail) => { runtime!.send({ type: 'marker', sessionId, state, detail }); }, now: () => T0 });
+    const codexAppServer = new AppServerRunner({ server, session: (id) => store!.sessions.session(id), sessions: () => store!.sessions.startedSessions(), sessionByNative: (id) => store!.sessions.sessionByNativeId(id), canRevive: () => true, created: () => {}, instructions: () => 'contract', state: (sessionId, state, detail) => { runtime!.send({ type: 'marker', sessionId, state, detail }); }, now: () => T0 });
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
     runtime = h.runtime;
     const service = new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: h.activity,
       store: h.store,
-      pageScopes: new PageScopes({ store: h.store, windows: join(home, 'windows'), newKey: () => 'k' }),
+      pageScopes: new PageScopes({ store: { workItem: (id) => h.store.work.workItem(id), ticket: (id) => h.store.work.ticket(id), sessionsFor: (workItemId) => h.store.sessions.sessionsFor(workItemId) }, windows: join(home, 'windows'), newKey: () => 'k' }),
       projectsDir: join(home, 'projects'),
       claudeConfig: join(home, '.claude.json'),
       screen: async () => null,
@@ -751,9 +751,9 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });
     await h.activity.settled();
     deliver({ method: 'turn/started', params: { threadId: 's1-thread', turn: { id: 't1', status: 'inProgress' } } });
-    const item = h.store.session('s1')!.workItemId;
-    expect(h.store.session('s1')).toMatchObject({ execution: 'app-server', state: 'running' });
-    expect(h.store.workItem(item)?.status).toBe('running');
+    const item = h.store.sessions.session('s1')!.workItemId;
+    expect(h.store.sessions.session('s1')).toMatchObject({ execution: 'app-server', state: 'running' });
+    expect(h.store.work.workItem(item)?.status).toBe('running');
 
     const logs: string[] = [];
     const restart = new HubRestart({
@@ -773,13 +773,13 @@ describe('Codex turn ends during a failed restart onto a new build (PRD R116)', 
     await h.activity.settled();
     expect(logs).toContain('hub: restart failed: the handover file could not be written; this hub keeps running');
     // The paused hub dropped the turn end.
-    expect(h.store.session('s1')?.state).toBe('running');
+    expect(h.store.sessions.session('s1')?.state).toBe('running');
 
     // The roster read the hub runs every ROSTER_MS reads the thread's state again.
     await h.runtime.readRoster();
     await h.activity.settled();
-    expect(h.store.session('s1')?.state).toBe('idle');
-    expect(h.store.workItem(item)?.status).not.toBe('running');
+    expect(h.store.sessions.session('s1')?.state).toBe('idle');
+    expect(h.store.work.workItem(item)?.status).not.toBe('running');
     expect(unexpected).toEqual([]);
     h.runtime.stop(); await service.stop(); h.store.close(); server.close();
   });
@@ -800,7 +800,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
 
     h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
     await h.activity.settled();
-    expect(h.store.session('s1')).toMatchObject({ execution: 'app-server', nativeSessionId: 's1-thread' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ execution: 'app-server', nativeSessionId: 's1-thread' });
 
     const ends = vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
     const ensures = vi.spyOn(h.runtime.codexTerminals, 'ensure').mockResolvedValue();
@@ -812,15 +812,15 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     let failure: { error: string } | null = { error: 'Codex has not identified its running turn; try Stop session again.' };
     const h = await codexSession(async () => failure);
 
-    h.store.updateSession('s1', { state: 'running' });
-    h.runtime.send({ type: 'stop', workItemId: h.store.session('s1')!.workItemId, sessionId: 's1' });
+    h.store.sessions.updateSession('s1', { state: 'running' });
+    h.runtime.send({ type: 'stop', workItemId: h.store.sessions.session('s1')!.workItemId, sessionId: 's1' });
     await h.activity.settled();
     expect(h.ends).not.toHaveBeenCalled();
 
     failure = null;
-    h.runtime.send({ type: 'stop', workItemId: h.store.session('s1')!.workItemId, sessionId: 's1' });
+    h.runtime.send({ type: 'stop', workItemId: h.store.sessions.session('s1')!.workItemId, sessionId: 's1' });
     await h.activity.settled();
-    expect(h.store.session('s1')).toMatchObject({ state: 'ended' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
     expect(h.ends).toHaveBeenCalledWith('s1');
     h.runtime.stop(); h.store.close();
   });
@@ -832,14 +832,14 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     h.runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
     h.runtime.send({ type: 'held-idle', sessionId: 's1' });
     await h.activity.settled();
-    expect(h.store.session('s1')).toMatchObject({ releasing: false, released: false });
+    expect(h.store.sessions.session('s1')).toMatchObject({ releasing: false, released: false });
     expect(h.ends).not.toHaveBeenCalled();
 
     cancel = false;
     h.runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
     h.runtime.send({ type: 'held-idle', sessionId: 's1' });
     await h.activity.settled();
-    expect(h.store.session('s1')).toMatchObject({ state: 'ended', released: true });
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', released: true });
     expect(h.ends).toHaveBeenCalledWith('s1');
     h.runtime.stop(); h.store.close();
   });
@@ -847,9 +847,9 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
   it('ends it when its work item is deleted, even when the thread could not be left', async () => {
     const h = await codexSession(async () => ({ error: 'Codex operator failed: closed' }));
 
-    h.runtime.send({ type: 'delete', workItemId: h.store.session('s1')!.workItemId });
+    h.runtime.send({ type: 'delete', workItemId: h.store.sessions.session('s1')!.workItemId });
     await h.activity.settled();
-    expect(h.store.session('s1')).toBeNull();
+    expect(h.store.sessions.session('s1')).toBeNull();
     expect(h.ends).toHaveBeenCalledWith('s1');
     h.runtime.stop(); h.store.close();
   });
@@ -860,7 +860,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     await expect(h.runtime.viewHeld('s1', { onSize: () => {}, onData: () => {}, onReplayed: () => {}, onExit: () => {}, onClose: () => {} })).rejects.toThrow();
     expect(h.ensures).toHaveBeenCalledWith('s1');
 
-    const reservation = await h.runtime.reserveInput('s1', h.store.session('s1')!.launchId ?? null);
+    const reservation = await h.runtime.reserveInput('s1', h.store.sessions.session('s1')!.launchId ?? null);
 
     expect('release' in reservation).toBe(true);
     h.runtime.stop(); h.store.close();
@@ -902,7 +902,7 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     expect(await h.runtime.stopHeld('s1')).toEqual({ stopped: 's1' });
     expect(ends).toHaveBeenCalledWith('s1');
     expect(codexAppServer.stop).not.toHaveBeenCalled();
-    expect(h.store.session('s1')?.state).not.toBe('ended');
+    expect(h.store.sessions.session('s1')?.state).not.toBe('ended');
     h.runtime.stop(); h.store.close();
   });
 
@@ -938,12 +938,12 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
     h.runtime.wake();
     await h.activity.settled();
     expect(reads.count).toBe(1);
-    expect(h.store.session('s1')).toMatchObject({ state: 'idle', released: false });
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false });
 
     now = T0 + 90 * 60_000;
     h.runtime.wake();
     await h.activity.settled();
-    expect(h.store.session('s1')).toMatchObject({ state: 'ended', released: true });
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', released: true });
     h.runtime.stop(); h.store.close();
   });
 
@@ -981,18 +981,18 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
 
     const ends = vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
 
-    h.store.updateSession('s1', { state: 'ended', released: true });
+    h.store.sessions.updateSession('s1', { state: 'ended', released: true });
     // A release still running, as one a stopped hub left, is left to the release, which a new turn can cancel.
-    h.store.updateSession('s2', { releasing: true });
+    h.store.sessions.updateSession('s2', { releasing: true });
     await h.runtime.listHeld();
     await h.activity.settled();
     expect(ends.mock.calls).toEqual([['s1']]);
 
     // A terminal whose end failed after Delete removed its session is ended again; another held entry with no session is not.
-    h.store.deleteWorkItem(h.store.session('s2')!.workItemId);
+    h.store.deleteWorkItem(h.store.sessions.session('s2')!.workItemId);
     vi.spyOn(h.runtime.codexTerminals, 'unended').mockImplementation((id) => id === 's2');
     ends.mockClear();
-    h.store.updateSession('s1', { state: 'idle', released: false });
+    h.store.sessions.updateSession('s1', { state: 'idle', released: false });
     await h.runtime.listHeld();
     await h.activity.settled();
     expect(ends.mock.calls).toEqual([['s2']]);
@@ -1043,7 +1043,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
     await context.activity.settled();
 
-    const session = context.store.activeSessions()[0]!;
+    const session = context.store.sessions.activeSessions()[0]!;
     const dir = join(home, '.claude', 'projects', projectSlug(session.cwd));
     const path = join(dir, `${session.nativeSessionId}.jsonl`);
 
@@ -1068,8 +1068,8 @@ describe('rate limits (architecture.md § Rate limits)', () => {
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
     t.runtime.readMarkers();
-    expect(t.store.session(t.id)).toMatchObject({ state: 'failed', rateLimit: { kind: 'usage', resetsAt: RESET, exact: true, cli: false } });
-    expect(t.store.workItem(1)?.status).toBe('running');
+    expect(t.store.sessions.session(t.id)).toMatchObject({ state: 'failed', rateLimit: { kind: 'usage', resetsAt: RESET, exact: true, cli: false } });
+    expect(t.store.work.workItem(1)?.status).toBe('running');
     t.runtime.stop();
   });
 
@@ -1078,21 +1078,21 @@ describe('rate limits (architecture.md § Rate limits)', () => {
 
     t.observe({ state: 'idle', detail: null });
     t.runtime.readMarkers();
-    expect(t.store.session(t.id)?.rateLimit).toMatchObject({ resetsAt: null, cli: false });
-    expect(t.store.workItem(1)?.status).toBe('running');
+    expect(t.store.sessions.session(t.id)?.rateLimit).toMatchObject({ resetsAt: null, cli: false });
+    expect(t.store.work.workItem(1)?.status).toBe('running');
 
     t.append(wait);
     t.at(T0 + 5_000);
     t.runtime.readMarkers();
-    expect(t.store.session(t.id)?.rateLimit).toMatchObject({ cli: true });
-    expect(t.store.session(t.id)?.rateLimit?.resetsAt).not.toBeNull();
+    expect(t.store.sessions.session(t.id)?.rateLimit).toMatchObject({ cli: true });
+    expect(t.store.sessions.session(t.id)?.rateLimit?.resetsAt).not.toBeNull();
 
-    const before = t.store.session(t.id)?.rateLimit;
+    const before = t.store.sessions.session(t.id)?.rateLimit;
 
     t.append(usage);
     t.at(T0 + 121_000);
     t.runtime.readMarkers();
-    expect(t.store.session(t.id)?.rateLimit).toEqual(before);
+    expect(t.store.sessions.session(t.id)?.rateLimit).toEqual(before);
     t.runtime.stop();
   });
 
@@ -1101,7 +1101,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
     t.runtime.readMarkers();
-    expect(t.store.session(t.id)?.rateLimit?.nextAt).toBe(RESET + CLI_MARGIN_MS);
+    expect(t.store.sessions.session(t.id)?.rateLimit?.nextAt).toBe(RESET + CLI_MARGIN_MS);
 
     t.at(RESET + CLI_MARGIN_MS - 1);
     await t.runtime.continueLimited();
@@ -1110,7 +1110,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     t.at(RESET + CLI_MARGIN_MS);
     await t.runtime.continueLimited();
     expect(t.typed).toEqual([`${t.id}: ${CONTINUE_TEXT}`]);
-    expect(t.store.session(t.id)?.rateLimit).toMatchObject({ attempts: 1, attemptedAt: RESET + CLI_MARGIN_MS, nextAt: RESET + CLI_MARGIN_MS + 5 * 60_000 });
+    expect(t.store.sessions.session(t.id)?.rateLimit).toMatchObject({ attempts: 1, attemptedAt: RESET + CLI_MARGIN_MS, nextAt: RESET + CLI_MARGIN_MS + 5 * 60_000 });
     expect(t.logs.filter((line) => line.includes('usage limit'))).toEqual([`session ${t.id} continued after its usage limit, attempt 1`]);
 
     await t.runtime.continueLimited();
@@ -1126,8 +1126,8 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     t.at(RESET + 3_600_000);
     await t.runtime.continueLimited();
     expect(t.typed).toEqual([]);
-    expect(t.store.session(t.id)?.rateLimit ?? null).toBeNull();
-    expect(t.store.workItem(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitSkipped });
+    expect(t.store.sessions.session(t.id)?.rateLimit ?? null).toBeNull();
+    expect(t.store.work.workItem(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitSkipped });
     t.runtime.stop();
   });
 
@@ -1145,13 +1145,13 @@ describe('rate limits (architecture.md § Rate limits)', () => {
     now = T0 + 3_600_000 - 1;
     context.runtime.wake();
     await context.activity.settled();
-    expect(context.store.session('s1')?.state).toBe('idle');
+    expect(context.store.sessions.session('s1')?.state).toBe('idle');
 
     now = T0 + 3_600_000;
     context.runtime.wake();
     await context.activity.settled();
-    expect(context.store.session('s1')).toMatchObject({ state: 'ended', released: true });
-    expect(context.store.session('s2')).toMatchObject({ state: 'failed', released: false, releasing: false });
+    expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended', released: true });
+    expect(context.store.sessions.session('s2')).toMatchObject({ state: 'failed', released: false, releasing: false });
     context.runtime.stop();
   });
 
@@ -1167,7 +1167,7 @@ describe('rate limits (architecture.md § Rate limits)', () => {
 
     // The attempt itself moved nextAt, so the queued typing's guard now refuses; so does a new turn.
     expect(guard!()).toBe('The session no longer waits on that usage limit.');
-    t.store.updateSession(t.id, { state: 'running' });
+    t.store.sessions.updateSession(t.id, { state: 'running' });
     expect(guard!()).toBe('The session no longer waits on that usage limit.');
     t.runtime.stop();
   });
@@ -1177,18 +1177,18 @@ describe('rate limits (architecture.md § Rate limits)', () => {
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
     t.runtime.readMarkers();
-    t.store.updateWorkItem(1, { status: 'blocked' });
+    t.store.work.updateWorkItem(1, { status: 'blocked' });
     t.at(RESET + 3_600_000);
     await t.runtime.continueLimited();
     expect(t.typed).toEqual([]);
 
-    t.store.updateWorkItem(1, { status: 'running' });
+    t.store.work.updateWorkItem(1, { status: 'running' });
     t.runtime.send({ type: 'limit-attempt', sessionId: t.id, error: 'The session is busy.' });
     t.key(RESET + 3_600_000 + 30_000);
     t.at(RESET + 3_600_000 + BACKOFF_MS[0]!);
     await t.runtime.continueLimited();
     expect(t.typed).toEqual([]);
-    expect(t.store.workItem(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitSkipped });
+    expect(t.store.work.workItem(1)).toMatchObject({ status: 'blocked', error: MESSAGES.limitSkipped });
     t.runtime.stop();
   });
 
@@ -1197,18 +1197,18 @@ describe('rate limits (architecture.md § Rate limits)', () => {
 
     t.codeMode.observe = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })) });
     await (t.runtime as unknown as { readRoster(): Promise<void> }).readRoster();
-    expect(t.store.session(t.id)).toMatchObject({ state: 'idle', rateLimit: { kind: 'usage' } });
-    expect(t.store.workItem(1)?.status).toBe('running');
+    expect(t.store.sessions.session(t.id)).toMatchObject({ state: 'idle', rateLimit: { kind: 'usage' } });
+    expect(t.store.work.workItem(1)?.status).toBe('running');
     t.runtime.stop();
   });
 
   it('reads once after a hub start a turn end older than two minutes that has no limit yet', async () => {
     const t = await heldWith([prompt, grace]);
 
-    t.store.updateSession(t.id, { state: 'idle', stateAt: T0 - 10 * 60_000, rateLimit: null });
+    t.store.sessions.updateSession(t.id, { state: 'idle', stateAt: T0 - 10 * 60_000, rateLimit: null });
     t.observe({ state: 'idle', detail: null });
     t.runtime.readMarkers();
-    expect(t.store.session(t.id)?.rateLimit).toMatchObject({ kind: 'usage' });
+    expect(t.store.sessions.session(t.id)?.rateLimit).toMatchObject({ kind: 'usage' });
     t.runtime.stop();
   });
 
@@ -1217,12 +1217,12 @@ describe('rate limits (architecture.md § Rate limits)', () => {
 
     t.observe({ state: 'failed', detail: 'rate_limit' });
     t.runtime.readMarkers();
-    t.store.updateSession(t.id, { launchId: 'another' });
+    t.store.sessions.updateSession(t.id, { launchId: 'another' });
     t.at(RESET + 3_600_000);
     await t.runtime.continueLimited();
     expect(t.typed).toEqual([]);
 
-    t.store.updateSession(t.id, { launchId: t.store.session(t.id)!.rateLimit!.launchId, codeMode: false });
+    t.store.sessions.updateSession(t.id, { launchId: t.store.sessions.session(t.id)!.rateLimit!.launchId, codeMode: false });
     await t.runtime.continueLimited();
     expect(t.typed).toEqual([]);
     t.runtime.stop();

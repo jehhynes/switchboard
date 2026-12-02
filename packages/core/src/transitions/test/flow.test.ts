@@ -28,8 +28,8 @@ describe('assigned-state transitions', () => {
       handled: null,
     });
     expect([1, 2, 3].map((id) => h.status(id))).toEqual(['triaging', 'triaging', 'triaging']);
-    expect(h.store.workItem(4)).toBeNull();
-    expect(h.store.findTicket('github', '4')?.assigned).toBe(false);
+    expect(h.store.work.workItem(4)).toBeNull();
+    expect(h.store.work.findTicket('github', '4')?.assigned).toBe(false);
 
     const next = h.triaged(actions[0], 'dev:question');
 
@@ -41,7 +41,7 @@ describe('assigned-state transitions', () => {
     h.poll(issue('1'));
 
     expect(h.send({ type: 'poll-failed', source: 'github', error: 'timeout' })).toEqual({ actions: [], refused: null });
-    expect(h.store.findTicket('github', '1')?.assigned).toBe(true);
+    expect(h.store.work.findTicket('github', '1')?.assigned).toBe(true);
     expect(h.status(1)).toBe('triaging');
   });
 
@@ -52,12 +52,12 @@ describe('assigned-state transitions', () => {
     expect(h.status(1)).toBe('unstarted');
     h.poll();
 
-    expect(h.store.workItem(1)).toBeNull();
-    expect(h.store.triage(1)).toBeNull();
-    expect(h.store.findTicket('github', '1')?.assigned).toBe(false);
+    expect(h.store.work.workItem(1)).toBeNull();
+    expect(h.store.work.triage(1)).toBeNull();
+    expect(h.store.work.findTicket('github', '1')?.assigned).toBe(false);
 
     h.poll(issue('1', false));
-    expect(h.store.workItem(2)).toBeNull();
+    expect(h.store.work.workItem(2)).toBeNull();
 
     const actions = h.poll(issue('1'));
 
@@ -77,8 +77,8 @@ describe('assigned-state transitions', () => {
     h.act({ type: 'triage-cancelled', triageId: 3 });
 
     for (const id of [1, 2, 3]) {
-      expect(h.store.workItem(id)).toBeNull();
-      expect(h.store.triage(id)).toBeNull();
+      expect(h.store.work.workItem(id)).toBeNull();
+      expect(h.store.work.triage(id)).toBeNull();
     }
     expect(h.status(4)).toBe('triaging');
   });
@@ -100,11 +100,11 @@ describe('assigned-state transitions', () => {
     h.act({ type: 'triage-failed', triageId: 1, error: 'first', context: null });
     expect(h.status(1)).toBe('failed');
     h.poll();
-    expect(h.store.workItem(1)).toBeNull();
+    expect(h.store.work.workItem(1)).toBeNull();
 
     expect(h.triaged(triage, 'dev:question')).toEqual([]);
     expect(h.act({ type: 'triage-failed', triageId: 1, error: 'late', context: null })).toEqual([]);
-    expect(h.store.triage(1)).toBeNull();
+    expect(h.store.work.triage(1)).toBeNull();
   });
 
   it('treats a ticket the poll reports as not assigned like one missing from the poll', () => {
@@ -112,7 +112,7 @@ describe('assigned-state transitions', () => {
     h.triaged(h.poll(issue('1'))[0], 'dev:question');
     h.poll(issue('1', false));
 
-    expect(h.store.workItem(1)).toBeNull();
+    expect(h.store.work.workItem(1)).toBeNull();
   });
 
   it('records a late triage result for a work item that is already done without changing it, and ignores a repeated result', () => {
@@ -123,14 +123,14 @@ describe('assigned-state transitions', () => {
 
     expect(h.triaged(first, 'dev:question')).toEqual([]);
     expect(h.item(1)).toMatchObject({ status: 'done', playbook: null });
-    expect(h.store.triage(1)).toMatchObject({ playbook: 'dev:question' });
+    expect(h.store.work.triage(1)).toMatchObject({ playbook: 'dev:question' });
 
     h.act({ type: 'triage-failed', triageId: 2, error: 'late', context: null });
     expect(h.item(2)).toMatchObject({ status: 'done', error: null });
 
     expect(h.triaged(first, 'support:defect')).toEqual([]);
     expect(h.act({ type: 'triage-failed', triageId: 1, error: 'x', context: null })).toEqual([]);
-    expect(h.store.triage(1)).toMatchObject({ playbook: 'dev:question', error: null });
+    expect(h.store.work.triage(1)).toMatchObject({ playbook: 'dev:question', error: null });
     expect(second).toBeDefined();
   });
 
@@ -139,8 +139,8 @@ describe('assigned-state transitions', () => {
     h.poll(issue('1'));
     h.poll({ ...issue('1'), title: 'Renamed', sourceId: 'z-9' });
 
-    expect(h.store.findTicket('github', '1')).toMatchObject({ title: 'Renamed', sourceId: 'z-9' });
-    expect(h.store.workItem(2)).toBeNull();
+    expect(h.store.work.findTicket('github', '1')).toMatchObject({ title: 'Renamed', sourceId: 'z-9' });
+    expect(h.store.work.workItem(2)).toBeNull();
   });
 });
 
@@ -173,7 +173,7 @@ describe('triage', () => {
       launchId: 'uuid-2',
     });
     expect(h.item(1)).toMatchObject({ status: 'running', taskPrompt: start.prompt });
-    expect(h.store.session('s1')).toMatchObject({ kind: 'task', state: 'starting', cwd: 'D:/git/widgets', provider: 'claude' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ kind: 'task', state: 'starting', cwd: 'D:/git/widgets', provider: 'claude' });
   });
 
   it('fails on a classifier error and triages again on Retry', () => {
@@ -182,9 +182,9 @@ describe('triage', () => {
 
     h.act({ type: 'triage-failed', triageId: (triage as Extract<FlowAction, { type: 'triage' }>).triageId, error: 'Timed out after 180 seconds.', context: 'ctx' });
     expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Timed out after 180 seconds.' });
-    expect(h.store.triage(1)).toMatchObject({ endedAt: T0, error: 'Timed out after 180 seconds.', context: 'ctx' });
+    expect(h.store.work.triage(1)).toMatchObject({ endedAt: T0, error: 'Timed out after 180 seconds.', context: 'ctx' });
 
-    expect(failedAtTriage({ ...h.item(1), triage: h.store.triagesFor(1).at(-1)! })).toBe(true);
+    expect(failedAtTriage({ ...h.item(1), triage: h.store.work.triagesFor(1).at(-1)! })).toBe(true);
     const again = only(h.act({ type: 'retry', workItemId: 1 }), 'triage');
     expect(again).toMatchObject({ triageId: 2, workItemId: 1 });
     expect(h.item(1)).toMatchObject({ status: 'triaging', error: null });
@@ -195,7 +195,7 @@ describe('triage', () => {
     h.poll(issue('1'));
 
     expect(only(h.act({ type: 'triage-cancelled', triageId: 1 }), 'triage').triageId).toBe(2);
-    expect(h.store.triage(1)).toMatchObject({ endedAt: T0, error: 'Cancelled.' });
+    expect(h.store.work.triage(1)).toMatchObject({ endedAt: T0, error: 'Cancelled.' });
     expect(h.act({ type: 'triage-cancelled', triageId: 1 })).toEqual([]);
   });
 
@@ -206,7 +206,7 @@ describe('triage', () => {
     h.triaged(triage, 'triage:github');
 
     expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Triage chose an unknown playbook: triage:github.' });
-    expect(h.store.triage(1)).toMatchObject({ endedAt: T0, playbook: null, error: 'Triage chose an unknown playbook: triage:github.', context: 'Context 1' });
+    expect(h.store.work.triage(1)).toMatchObject({ endedAt: T0, playbook: null, error: 'Triage chose an unknown playbook: triage:github.', context: 'Context 1' });
   });
 
   it('renders {{playbooks}} into the classifier instructions in place of the appended list', () => {
@@ -219,8 +219,8 @@ describe('triage', () => {
   it('fails on configuration errors with a failed triage, so the work item failed at triage', () => {
     const failedTriage = (h: Harness, error: string) => {
       expect(h.item(1)).toMatchObject({ status: 'failed', error });
-      expect(h.store.triagesFor(1)).toMatchObject([{ workItemId: 1, startedAt: T0, endedAt: T0, playbook: null, error }]);
-      expect(failedAtTriage({ ...h.item(1), triage: h.store.triagesFor(1).at(-1)! })).toBe(true);
+      expect(h.store.work.triagesFor(1)).toMatchObject([{ workItemId: 1, startedAt: T0, endedAt: T0, playbook: null, error }]);
+      expect(failedAtTriage({ ...h.item(1), triage: h.store.work.triagesFor(1).at(-1)! })).toBe(true);
     };
 
     const variable = new Harness({ playbooks: playbooks(undefined, { 'triage:github': { description: 'Triage', kind: 'triage', template: '{{ticket.title}}\n' } }) });
@@ -279,7 +279,7 @@ describe('triage', () => {
     h.act({ type: 'stop-succeeded', sessionId: first, reason: 'release' });
     h.now = T0 + 10 * MINUTE;
     h.started(only(h.act({ type: 'approve', workItemId: 1 }), 'start-session'));
-    expect(h.store.sessionsFor(1).filter((session) => session.kind === 'task').map((session) => session.startedAt)).toEqual([T0, T0 + 10 * MINUTE]);
+    expect(h.store.sessions.sessionsFor(1).filter((session) => session.kind === 'task').map((session) => session.startedAt)).toEqual([T0, T0 + 10 * MINUTE]);
 
     h.act({ type: 'mark-done', workItemId: 1 });
     h.poll();
@@ -343,7 +343,7 @@ describe('stop', () => {
 
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' });
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
-    expect(h.store.session(session)).toMatchObject({ state: 'ended', outcome: 'stopped', outcomeDetail: 'Stopped by you.' });
+    expect(h.store.sessions.session(session)).toMatchObject({ state: 'ended', outcome: 'stopped', outcomeDetail: 'Stopped by you.' });
     expect(h.send({ type: 'stop', workItemId: 1 }).refused).toBe('The work item has no active session.');
     expect(h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' })).toEqual([]);
   });
@@ -383,7 +383,7 @@ describe('setup', () => {
     expect(h.item(1)).toMatchObject({ status: 'setup', unassignedAt: T0 });
 
     h.poll(issue('15619'));
-    expect(h.store.workItemsForTicket(1)).toHaveLength(1);
+    expect(h.store.work.workItemsForTicket(1)).toHaveLength(1);
     expect(h.item(1)).toMatchObject({ status: 'setup', unassignedAt: null });
   });
 
@@ -408,10 +408,10 @@ describe('setup', () => {
 
     h.act({ type: 'worktree-found', source: 'github', sourceKey: '15619', path: 'D:/wt/conv', branch: '15619-x' });
     h.act({ type: 'worktree-found', source: 'github', sourceKey: '15619', path: 'D:/wt/other', branch: '15619-y' });
-    expect(h.store.worktreeFor(1)).toMatchObject({ path: 'D:/wt/conv', linkedBy: 'convention' });
+    expect(h.store.work.worktreeFor(1)).toMatchObject({ path: 'D:/wt/conv', linkedBy: 'convention' });
 
     h.report(setup, { kind: 'worktree', path: 'D:/wt/new', branch: null });
-    expect(h.store.worktreeFor(1)).toMatchObject({ path: 'D:/wt/new', linkedBy: 'report' });
+    expect(h.store.work.worktreeFor(1)).toMatchObject({ path: 'D:/wt/new', linkedBy: 'report' });
 
     const task = only(h.act({ type: 'roster', sessions: [] }), 'start-session');
     expect(task.cwd).toBe('D:/wt/new');
@@ -447,7 +447,7 @@ describe('setup', () => {
 
     const task = only(tab('idle'), 'start-session');
     expect(task).toMatchObject({ kind: 'task', cwd: 'D:/wt/1', prompt: '/sb-plan 15619' });
-    expect(h.store.session(setup)).toMatchObject({ state: 'idle', outcome: 'done' });
+    expect(h.store.sessions.session(setup)).toMatchObject({ state: 'idle', outcome: 'done' });
 
     expect(h.act({ type: 'roster', sessions: [] })).toEqual([]);
     expect(h.status(1)).toBe('running');
@@ -478,10 +478,10 @@ describe('setup', () => {
     const h = new Harness();
     const setup = toSetup(h);
     h.act({ type: 'roster', sessions: [] });
-    h.store.updateWorkItem(1, { error: 'The start failed.' });
+    h.store.work.updateWorkItem(1, { error: 'The start failed.' });
 
     h.act({ type: 'roster', sessions: [{ sessionId: setup, state: 'running', detail: null, interactive: true }] });
-    expect(h.store.session(setup)?.state).toBe('running');
+    expect(h.store.sessions.session(setup)?.state).toBe('running');
     expect(h.item(1)).toMatchObject({ status: 'failed', error: 'The start failed.' });
   });
 
@@ -515,7 +515,7 @@ describe('setup', () => {
 
     h.settings.sources['github']!.setupPrompt = '/init-worktree {{ticket.sourceKey}}';
     expect(only(h.act({ type: 'retry', workItemId: 1 }), 'start-session')).toMatchObject({ kind: 'setup', prompt: '/init-worktree 1' });
-    expect(h.store.triagesFor(1)).toHaveLength(1);
+    expect(h.store.work.triagesFor(1)).toHaveLength(1);
   });
 
   it('skips setup when the ticket already has a worktree, and workdir repoRoot ignores the worktree', () => {
@@ -525,8 +525,8 @@ describe('setup', () => {
     h.act({ type: 'worktree-found', source: 'github', sourceKey: '2', path: 'D:/wt/2', branch: '2-x' });
     h.act({ type: 'worktree-found', source: 'github', sourceKey: 'unknown', path: 'D:/wt/3', branch: '3-x' });
 
-    const develop = only(h.triaged({ type: 'triage', triageId: 1, workItemId: 1, ticket: h.store.ticket(1)! } as FlowAction, 'dev:develop'), 'start-session');
-    const defect = only(h.triaged({ type: 'triage', triageId: 2, workItemId: 2, ticket: h.store.ticket(2)! } as FlowAction, 'support:defect'), 'start-session');
+    const develop = only(h.triaged({ type: 'triage', triageId: 1, workItemId: 1, ticket: h.store.work.ticket(1)! } as FlowAction, 'dev:develop'), 'start-session');
+    const defect = only(h.triaged({ type: 'triage', triageId: 2, workItemId: 2, ticket: h.store.work.ticket(2)! } as FlowAction, 'support:defect'), 'start-session');
 
     expect(develop).toMatchObject({ kind: 'task', cwd: 'D:/wt/1' });
     expect(defect).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets', prompt: 'Research 2 in https://github.com/acme/widgets/issues/2.', contract: CONTRACT(defect.sessionId, ['stage', 'done', 'link', 'task']) });

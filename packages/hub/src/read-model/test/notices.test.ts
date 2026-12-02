@@ -124,7 +124,7 @@ describe('Notices dismiss', () => {
 describe('keptDismissals', () => {
   it('keeps a dismissal in the store, so a hub that opens it again hides the notice, and reads anything else there as none', () => {
     const path = join(mkdtempSync(join(tmpdir(), 'switchboard-notices-')), 'switchboard.db');
-    const deps = (store: Store) => ({ now: () => 0, ...keptDismissals(store), pages: () => [], signIn: () => null, send: () => {} });
+    const deps = (store: Store) => ({ now: () => 0, ...keptDismissals(store.pageState), pages: () => [], signIn: () => null, send: () => {} });
     const first = Store.open(path);
 
     expect(new Notices(deps(first)).dismiss([older], 'holder-older:b1')).toBeNull();
@@ -133,9 +133,9 @@ describe('keptDismissals', () => {
     const second = Store.open(path);
 
     expect(new Notices(deps(second)).header([older, error]).map((one) => one.id)).toEqual(['settings']);
-    second.setPagePref(DISMISSED_PREF, '{not json');
-    expect(keptDismissals(second).load()).toEqual([]);
-    second.setPagePref(DISMISSED_PREF, '{"id": "holder-older:b1"}');
+    second.pageState.setPagePref(DISMISSED_PREF, '{not json');
+    expect(keptDismissals(second.pageState).load()).toEqual([]);
+    second.pageState.setPagePref(DISMISSED_PREF, '{"id": "holder-older:b1"}');
     expect(new Notices(deps(second)).header([older]).map((one) => one.id)).toEqual(['holder-older:b1']);
     second.close();
   });

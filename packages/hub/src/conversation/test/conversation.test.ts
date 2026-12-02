@@ -23,7 +23,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     const store = Store.open(':memory:');
     const view = world();
     let keys = 0;
-    const scopes = new PageScopes({ store, windows: WINDOWS, newKey: () => `k${++keys}` });
+    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => `k${++keys}` });
     const projects = join(dir, 'projects');
     const held = new FakeHeld();
     let id = 0;
@@ -49,11 +49,11 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
 
     /** A standalone session with a Code Mode session. */
     const standalone = (sessionId: string, status = 'running') => {
-      const ticket = store.insertTicket({ source: 'adhoc', sourceKey: sessionId, ref: `#${sessionId}`, sourceId: null, title: 'New session', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' });
-      const workItem = store.insertWorkItem({ ticketId: ticket.id, playbook: null, status, createdAt: NOW, interactive: true } as never);
+      const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: sessionId, ref: `#${sessionId}`, sourceId: null, title: 'New session', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' });
+      const workItem = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status, createdAt: NOW, interactive: true } as never);
       const one = session({ id: sessionId, workItemId: workItem.id, cwd: 'D:/w12', codeMode: true, nativeSessionId: `n-${sessionId}`, state: 'idle' });
 
-      store.insertSession(one as StoredSession);
+      store.sessions.insertSession(one as StoredSession);
       standaloneItems.push(item(workItem.id, { ticketId: ticket.id, status: status as WorkItemView['status'], ticket: { ...view.current.ticket, ...ticket }, worktree: null, focus: null, sessions: [one] }));
 
       return workItem.id;
@@ -200,7 +200,7 @@ describe('ConversationService', () => {
     const store = Store.open(':memory:');
     const view = world();
     let keys = 0;
-    const scopes = new PageScopes({ store, windows: WINDOWS, newKey: () => `k${++keys}` });
+    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => `k${++keys}` });
     const projects = join(dir, 'projects');
     const logs: string[] = [];
     let id = 0;
@@ -260,17 +260,17 @@ describe('ConversationService', () => {
     expect(mine.frames.filter((frame) => frame.type === 'unread').at(-1)).toMatchObject({ count: 3 });
     expect(theirs.frames.filter((frame) => frame.type === 'unread').at(-1)).toMatchObject({ count: 1 });
 
-    const [one, two] = store.conversation('s2', null, 10).items.map((item) => item.id) as [string, string];
-    const statusId = store.latestState('s2')!.id;
+    const [one, two] = store.conversations.conversation('s2', null, 10).items.map((item) => item.id) as [string, string];
+    const statusId = store.conversations.latestState('s2')!.id;
     const before = { mine: mine.frames.length, theirs: theirs.frames.length };
 
     // Another window's item, an unknown ID, another session and a stale scope mark nothing.
-    expect(service.seen(mine.key, { scopeGen: 1, sessionId: 's2', ids: [two, store.conversation('s3', null, 10).items[0]!.id] })).toEqual({ status: 403, body: { error: 'That reply or status is not in the session this page shows.', code: 'out-of-scope' } });
+    expect(service.seen(mine.key, { scopeGen: 1, sessionId: 's2', ids: [two, store.conversations.conversation('s3', null, 10).items[0]!.id] })).toEqual({ status: 403, body: { error: 'That reply or status is not in the session this page shows.', code: 'out-of-scope' } });
     expect(service.seen(mine.key, { scopeGen: 1, sessionId: 's2', ids: ['forged'] })).toEqual({ status: 403, body: { error: 'That reply or status is not in the session this page shows.', code: 'out-of-scope' } });
     expect(service.seen(mine.key, { scopeGen: 1, sessionId: 's3', ids: [] })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(service.seen(theirs.key, { scopeGen: 1, sessionId: 's2', ids: [two] })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(service.seen(mine.key, { scopeGen: 0, sessionId: 's2', ids: [two] })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
-    expect(store.unreadCount('s2')).toBe(3);
+    expect(store.conversations.unreadCount('s2')).toBe(3);
     expect(mine.frames.length).toBe(before.mine);
 
     // The second reply and the state are seen; the first stays unread.
@@ -281,7 +281,7 @@ describe('ConversationService', () => {
     expect(after.filter((frame) => frame.type === 'state')).toMatchObject([{ state: { id: statusId, unread: false } }]);
     expect(after.filter((frame) => frame.type === 'unread')).toMatchObject([{ count: 1 }]);
     expect(theirs.frames.length).toBe(before.theirs);
-    expect(store.reply(one!)?.seenAt).toBeNull();
+    expect(store.conversations.reply(one!)?.seenAt).toBeNull();
 
     // Marking again sends nothing new.
     const again = mine.frames.length;
@@ -290,11 +290,11 @@ describe('ConversationService', () => {
     expect(mine.frames.length).toBe(again);
 
     // Any change counts again, as a message that pushes an unread reply past the retention limit.
-    store.markSeen('s2', [one!], NOW);
+    store.conversations.markSeen('s2', [one!], NOW);
     transcript('D:/w12', 'n2', [reply('a1', 'One.'), reply('a2', 'Two.\n[state]\nDone\nAll green.'), JSON.stringify({ type: 'user', uuid: 'u3', timestamp: new Date(NOW).toISOString(), message: { role: 'user', content: 'Next?' } })]);
     await service.poll();
     expect(mine.frames.filter((frame) => frame.type === 'unread').at(-1)).toMatchObject({ count: 0 });
-    store.updateReply(one!, { seenAt: null });
+    store.conversations.updateReply(one!, { seenAt: null });
 
     // A reconnect's hello carries the count and each item's state.
     mine.stream.close();
@@ -307,8 +307,8 @@ describe('ConversationService', () => {
     transcript('D:/w12', 'n2', [reply('a1', 'Which one?\n\n- A) This\n- B) That')]);
     service.readNow(['s2', 'forged']);
 
-    expect(store.conversation('s2', null, 10).items).toMatchObject([{ type: 'reply', opening: 'Which one?\n\n- A) This\n- B) That' }]);
-    expect(store.conversation('s3', null, 10).items).toEqual([]);
+    expect(store.conversations.conversation('s2', null, 10).items).toMatchObject([{ type: 'reply', opening: 'Which one?\n\n- A) This\n- B) That' }]);
+    expect(store.conversations.conversation('s3', null, 10).items).toEqual([]);
   });
 
   it("says hello with the window's scope, its current session and its items, and sends each window only its own session's replies", async () => {
@@ -352,13 +352,13 @@ describe('ConversationService', () => {
     const page = service.history(key, { scopeGen: 1, sessionId: 's2', before: null, limit: 1 });
 
     expect(page).toMatchObject({ status: 200, body: { items: [{ opening: 'Two.' }], more: true } });
-    expect(store.conversation('s2', null, 10).items).toHaveLength(2);
+    expect(store.conversations.conversation('s2', null, 10).items).toHaveLength(2);
   });
 
   it("says hello with the stage before the session's first status, then each window its own session's latest status, once", async () => {
     const { view, service, transcript, reply, open, store } = setup();
 
-    store.setState({ id: 'stage-s2-1', sessionId: 's2', workItemId: 2, replyId: null, at: NOW - 60_000, headline: 'Reading the inbox code', body: null });
+    store.conversations.setState({ id: 'stage-s2-1', sessionId: 's2', workItemId: 2, replyId: null, at: NOW - 60_000, headline: 'Reading the inbox code', body: null });
 
     const mine = open(2);
     const theirs = open(3);
@@ -368,7 +368,7 @@ describe('ConversationService', () => {
     expect(theirs.frames[0]).toMatchObject({ type: 'hello', state: null });
 
     // A new stage reaches the window with the next snapshot, once.
-    store.setState({ id: 'stage-s2-2', sessionId: 's2', workItemId: 2, replyId: null, at: NOW, headline: 'Writing the fix', body: null });
+    store.conversations.setState({ id: 'stage-s2-2', sessionId: 's2', workItemId: 2, replyId: null, at: NOW, headline: 'Writing the fix', body: null });
     service.sessionsChanged();
     service.sessionsChanged();
     expect(mine.frames.filter((frame) => frame.type === 'state')).toMatchObject([{ state: { headline: 'Writing the fix' } }]);
@@ -395,25 +395,25 @@ describe('ConversationService', () => {
     expect(open(2).frames[0]).toMatchObject({ state: { headline: 'Done', body: '- the badge' } });
 
     // A state of another session of the work item, or one the migration carried over, stands in for a session with none, never unread.
-    store.setState({ id: 'other', sessionId: 's9', workItemId: 3, replyId: 'r9', at: NOW, headline: 'Earlier session', body: 'Unread there.' });
-    expect(store.state('other')?.seenAt).toBeNull();
+    store.conversations.setState({ id: 'other', sessionId: 's9', workItemId: 3, replyId: 'r9', at: NOW, headline: 'Earlier session', body: 'Unread there.' });
+    expect(store.conversations.state('other')?.seenAt).toBeNull();
     expect(service.state({ workItemId: 3, sessionId: 's-new' } as never)).toMatchObject({ id: 'other', headline: 'Earlier session', stale: 'session', unread: false });
   });
 
   it("sends a window its state again when its session's turn ends, dimmed", async () => {
     const { service, transcript, reply, open, store } = setup();
 
-    store.updateSession('s2', { state: 'running' });
+    store.sessions.updateSession('s2', { state: 'running' });
     transcript('D:/w12', 'n2', [reply('a1', 'Working.\n[state]\nfixing tests')]);
     await service.poll();
 
     const mine = open(2);
 
     expect(mine.frames[0]).toMatchObject({ state: { headline: 'fixing tests', stale: null } });
-    store.updateSession('s2', { state: 'idle' });
+    store.sessions.updateSession('s2', { state: 'idle' });
     service.sessionsChanged();
     expect(mine.frames.filter((frame) => frame.type === 'state').at(-1)).toMatchObject({ state: { headline: 'fixing tests', stale: 'turn' } });
-    store.updateSession('s2', { state: 'ended' });
+    store.sessions.updateSession('s2', { state: 'ended' });
     service.sessionsChanged();
     expect(mine.frames.filter((frame) => frame.type === 'state').at(-1)).toMatchObject({ state: { headline: 'fixing tests', stale: 'session' } });
   });
@@ -427,7 +427,7 @@ describe('ConversationService', () => {
       transcript('D:/w12', 'n2', [...replies(reply, 20), reply('q', 'Which one?\n\n- A) This\n- B) That')]);
       service.readNow(['s2']);
 
-      const items = store.conversation('s2', null, 50).items;
+      const items = store.conversations.conversation('s2', null, 50).items;
       expect(items).toHaveLength(21);
       expect(items.at(-1)).toMatchObject({ type: 'reply', opening: 'Which one?\n\n- A) This\n- B) That' });
     });
@@ -438,10 +438,10 @@ describe('ConversationService', () => {
       transcript('D:/w12', 'n2', [reply('first', 'First.')]);
       await service.poll();
       transcript('D:/w12', 'n2', [reply('first', 'First.'), ...replies(reply, 20), reply('last', 'Last.')]);
-      store.updateSession('s2', { state: 'ended' });
+      store.sessions.updateSession('s2', { state: 'ended' });
       await service.poll();
 
-      const items = store.conversation('s2', null, 50).items;
+      const items = store.conversations.conversation('s2', null, 50).items;
       expect(items).toHaveLength(22);
       expect(items.at(-1)).toMatchObject({ type: 'reply', opening: 'Last.' });
     });
@@ -474,7 +474,7 @@ describe('ConversationService', () => {
       expect(claudeUsage).toHaveBeenCalledTimes(1);
 
       // The limit the session is stopped at comes with the details; a usage read that fails fails them with its reason.
-      store.updateSession('s2', { rateLimit: { kind: 'usage', window: null, resetsAt: 1_800_000_600_000, exact: true, cli: true, message: null, since: NOW, at: NOW, launchId: null, attempts: 0, nextAt: NOW } });
+      store.sessions.updateSession('s2', { rateLimit: { kind: 'usage', window: null, resetsAt: 1_800_000_600_000, exact: true, cli: true, message: null, since: NOW, at: NOW, launchId: null, attempts: 0, nextAt: NOW } });
       expect(await contextDetailsVia(service, body)).toMatchObject({ status: 200, body: { details: { limit: { kind: 'usage', resetsAt: 1_800_000_600_000 } } } });
       usage = { error: 'Claude Code did not answer the usage request; this version may not offer it.' };
       expect(await contextDetailsVia(service, body)).toEqual({ status: 409, body: { error: 'Claude Code did not answer the usage request; this version may not offer it.' } });
@@ -579,7 +579,7 @@ it("sends a window its session's context size from the transcript, again only wh
 
     service.sessionsChanged();
     service.sessionsChanged();
-    store.updateSession('s2', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
+    store.sessions.updateSession('s2', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
     service.sessionsChanged();
     expect(frames.filter((frame) => frame.type === 'session')).toMatchObject([{ session: { state: 'running' } }, { session: { state: 'waiting', waitingFor: 'permission' } }]);
   });
@@ -636,13 +636,13 @@ describe('the Claude conversation poll (mechanics M165)', () => {
         waiting.push({ session, answer: () => { open--; resolve({ data: '', cols: 40, rows: 5, rev: 1, keyAt: null }); } });
       });
     };
-    const scopes = new PageScopes({ store, windows: WINDOWS, newKey: () => 'k1' });
+    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => 'k1' });
     const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session), activity: new Activity(), store, pageScopes: scopes, projectsDir: join(dir, 'projects'), claudeConfig: join(dir, '.claude.json'), screen: screen as never, input: new FakeHeld(), hooks: () => true, now: () => NOW, newId: () => '1', log: () => {} }));
-    const ticket = store.insertTicket({ source: 'adhoc', sourceKey: 'busy', ref: '#busy', sourceId: null, title: 'Busy', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' } as never);
-    const workItem = store.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: NOW } as never);
+    const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: 'busy', ref: '#busy', sourceId: null, title: 'Busy', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: NOW, lastPolledAt: null, repoRoot: 'D:/w12' } as never);
+    const workItem = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: NOW } as never);
 
     for (let n = 1; n <= 6; n++) {
-      store.insertSession(session({ id: `b${n}`, workItemId: workItem.id, cwd: 'D:/w12', codeMode: true, nativeSessionId: `n-b${n}`, state: 'running', startedAt: NOW + n }) as StoredSession);
+      store.sessions.insertSession(session({ id: `b${n}`, workItemId: workItem.id, cwd: 'D:/w12', codeMode: true, nativeSessionId: `n-b${n}`, state: 'running', startedAt: NOW + n }) as StoredSession);
     }
 
     return { service, waiting, asked, most: () => most };

@@ -173,4 +173,17 @@ describe('ConversationQueries', () => {
     expect(() => conversations.replyOfApiMessage('s1', 'api-1')).toThrow("A replies row's blocks is not a JSON list of reply lines.");
     expect(() => conversations.questionCarry('s1')).toThrow("A questionCarry row's records is not a JSON list.");
   });
+
+  it.each([
+    ['messages', 'origin'],
+    ['messages', 'delivery'],
+    ['replies', 'kind'],
+    ['replies', 'source'],
+  ])('fails reading a %s row whose %s holds a value outside its type, naming the value', (table, column) => {
+    conversations.addMessage(message('m1', 10));
+    conversations.addReply(reply('r1', 11));
+
+    db.exec(`UPDATE ${table} SET ${column} = 'paused'`);
+    expect(() => (table === 'messages' ? conversations.message('m1') : conversations.reply('r1'))).toThrow(`A ${table} row's ${column} "paused" is not one of `);
+  });
 });

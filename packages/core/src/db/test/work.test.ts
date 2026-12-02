@@ -528,4 +528,33 @@ describe('WorkQueries', () => {
     expect(() => work.ticket(ticket.id)).toThrow("A tickets row's assigned is not 0 or 1.");
     expect(() => work.tickets('acme')).toThrow("A tickets row's assigned is not 0 or 1.");
   });
+
+  it.each([
+    ['workItems', 'status'],
+    ['workItems', 'doneReason'],
+    ['workItems', 'titleOrigin'],
+    ['triages', 'immediacy'],
+    ['triages', 'severity'],
+    ['worktrees', 'linkedBy'],
+    ['approvals', 'state'],
+  ])('fails reading a %s row whose %s holds a value outside its type, naming the value', (table, column) => {
+    const work = new WorkQueries(db, recordingLog());
+    const ticket = work.insertTicket(NEW_TICKET);
+    const item = work.insertWorkItem({ ...NEW_WORK_ITEM, ticketId: ticket.id });
+    const triage = work.insertTriage({ ticketId: ticket.id, workItemId: item.id, context: null, playbook: null, model: null, startedAt: 3, endedAt: null, error: null, immediacy: null, severity: null, focus: null });
+
+    work.linkWorktree({ ticketId: ticket.id, path: 'D:/acme/app-7', branch: null, linkedBy: 'report' });
+    work.setApproval({ workItemId: item.id, prompt: '/publish', summary: null, draft: null, state: 'none' });
+    // The approvals table's CHECK constraint refuses the value, as it would not in a database written another way.
+    db.exec(`PRAGMA ignore_check_constraints = ON; UPDATE ${table} SET ${column} = 'paused'`);
+
+    const reads = {
+      workItems: () => work.workItem(item.id),
+      triages: () => work.triage(triage.id),
+      worktrees: () => work.worktreeFor(ticket.id),
+      approvals: () => work.approval(item.id),
+    } as Record<string, () => unknown>;
+
+    expect(reads[table]!).toThrow(`row's ${column} "paused" is not one of `);
+  });
 });

@@ -64,9 +64,9 @@ describe('Runtime', () => {
     const contract = appended.slice(0, appended.indexOf(`\n\n${PANEL_PROMPT}`));
     expect(contract).toMatch(/^Report to Switchboard with these commands:\n- .* stage s1 /);
     expect(args.at(-1)).toBe('Build 8.');
-    expect(store.session('s1')).toMatchObject({ kind: 'task', state: 'running' });
+    expect(store.sessions.session('s1')).toMatchObject({ kind: 'task', state: 'running' });
     // After a compaction, the hook gets the contract the session started with, then the conversation rules (mechanics M30).
-    expect(runtime.contract(store.session('s1')!.nativeSessionId!)?.startsWith(`${contract}\n\n`)).toBe(true);
+    expect(runtime.contract(store.sessions.session('s1')!.nativeSessionId!)?.startsWith(`${contract}\n\n`)).toBe(true);
     expect(runtime.contract('not-a-switchboard-session')).toBeNull();
     expect(runtime.snapshot().pool.map((entry) => entry.ticket.sourceKey)).toEqual(['9']);
     expect(runtime.snapshot().workItems).toMatchObject([{ status: 'running', playbook: 'dev:develop', triage: { playbook: 'dev:develop' } }]);
@@ -87,7 +87,7 @@ describe('Runtime', () => {
       const sessionId = `s${run}`;
       const reads = source.polls;
 
-      expect(store.session(sessionId)).toMatchObject({ cwd: 'D:/git/widgets', state: 'running' });
+      expect(store.sessions.session(sessionId)).toMatchObject({ cwd: 'D:/git/widgets', state: 'running' });
       expect(await runtime.report({ sessionId, kind: 'done' })).toEqual({ refused: null });
       expect(source.polls).toBe(reads);
       expect(runtime.snapshot().workItems.find((item) => item.sessions[0]?.id === sessionId)).toMatchObject({ status: 'done', returned: 0, ticket: { source: 'schedule', sourceKey: 'cleanup' } });
@@ -121,16 +121,16 @@ describe('Runtime', () => {
     ]);
 
     // Of four done work items, only the started one with the triaged playbook counts: one never ran a session, one's launch failed, one ran another playbook.
-    const ticket = store.findTicket('github', '1')!;
+    const ticket = store.work.findTicket('github', '1')!;
     const done = { ticketId: ticket.id, playbook: 'dev:develop', status: 'done', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: T0, statusAt: T0, runStartedAt: null, readyAt: null, orderAt: null, scopeAt: null, doneAt: T0, doneReason: 'operator', parentId: null } as const;
-    const ran = store.insertWorkItem(done);
-    store.insertWorkItem(done);
-    const refused = store.insertWorkItem(done);
-    const review = store.insertWorkItem({ ...done, playbook: 'dev:review' });
+    const ran = store.work.insertWorkItem(done);
+    store.work.insertWorkItem(done);
+    const refused = store.work.insertWorkItem(done);
+    const review = store.work.insertWorkItem({ ...done, playbook: 'dev:review' });
     const session = { kind: 'task', provider: 'claude', nativeSessionId: null, cwd: 'C:/repo', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: false, releasing: false, question: null, external: false } as const;
-    store.insertSession({ ...session, id: 'ran', workItemId: ran.id, shortId: 'abc123', reports: [], retiredIds: [] });
-    store.insertSession({ ...session, id: 'refused', workItemId: refused.id, shortId: null, reports: [], retiredIds: [] });
-    store.insertSession({ ...session, id: 'review', workItemId: review.id, shortId: 'def456', reports: [], retiredIds: [] });
+    store.sessions.insertSession({ ...session, id: 'ran', workItemId: ran.id, shortId: 'abc123', reports: [], retiredIds: [] });
+    store.sessions.insertSession({ ...session, id: 'refused', workItemId: refused.id, shortId: null, reports: [], retiredIds: [] });
+    store.sessions.insertSession({ ...session, id: 'review', workItemId: review.id, shortId: 'def456', reports: [], retiredIds: [] });
 
     expect(runtime.snapshot().pool.map((entry) => [entry.ticket.sourceKey, entry.returned])).toEqual([['5', 0], ['1', 1], ['2', 0], ['4', 0], ['3', 0]]);
 
@@ -170,7 +170,7 @@ describe('Runtime', () => {
     expect(runtime.snapshot().workItems.map((item) => item.approvalSends)).toEqual([true]);
 
     // A work item with no playbook, or one whose playbook is gone, has no approval that sends.
-    store.updateWorkItem(1, { playbook: 'dev:gone' });
+    store.work.updateWorkItem(1, { playbook: 'dev:gone' });
     expect(runtime.snapshot().workItems.map((item) => item.approvalSends)).toEqual([false]);
   });
 
@@ -182,7 +182,7 @@ describe('Runtime', () => {
     // The task started, so its live session keeps the work item from starting again once it is queued.
     expect(runtime.snapshot().workItems.map((item) => [item.status, item.waits])).toEqual([['running', []]]);
 
-    store.updateWorkItem(1, { status: 'queued', queuedAt: T0 });
+    store.work.updateWorkItem(1, { status: 'queued', queuedAt: T0 });
     expect(runtime.snapshot().workItems[0]!.waits).toMatchObject([{ kind: 'session', sessionId: 's1', ownItem: true, playbook: null }]);
   });
 
@@ -200,7 +200,7 @@ describe('Runtime', () => {
     expect(await runtime.report({ sessionId: 's1', kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' })).toEqual({ refused: 'Pull request #13 does not close #8.' });
     expect(await runtime.report({ sessionId: 's1', kind: 'link', label: 'PR #12', target: 'https://github.com/o/r/pull/12' })).toEqual({ refused: null });
     expect(checked).toEqual([['8', 'https://github.com/o/r/pull/13'], ['8', 'https://github.com/o/r/pull/12']]);
-    expect(store.linksFor(1).map((link) => link.target)).toEqual(['https://github.com/o/r/pull/12']);
+    expect(store.work.linksFor(1).map((link) => link.target)).toEqual(['https://github.com/o/r/pull/12']);
     expect(store.ticketHistory(1)!.events.find((event) => event.refused !== null && event.type === 'report')).toMatchObject({ sessionId: 's1', detail: { kind: 'link', label: 'PR #13', target: 'https://github.com/o/r/pull/13' }, refused: 'Pull request #13 does not close #8.' });
   });
 
@@ -221,7 +221,7 @@ describe('Runtime', () => {
     late.resolve();
 
     expect(await report).toEqual({ refused: null });
-    expect(store.linksFor(1).map((link) => link.label)).toEqual(['PR #12', 'PR #13', 'PR #14']);
+    expect(store.work.linksFor(1).map((link) => link.label)).toEqual(['PR #12', 'PR #13', 'PR #14']);
     expect(logs).toEqual(
       expect.arrayContaining([
         'link report for #8 accepted unchecked: GitHub is down.',
@@ -237,10 +237,10 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await activity.settled();
 
-    store.updateWorkItem(1, { status: 'done', doneAt: doneSince(T0), doneReason: 'operator' });
+    store.work.updateWorkItem(1, { status: 'done', doneAt: doneSince(T0), doneReason: 'operator' });
     expect(runtime.snapshot().workItems.map((item) => item.id)).toEqual([1]);
 
-    store.updateWorkItem(1, { doneAt: doneSince(T0) - 1 });
+    store.work.updateWorkItem(1, { doneAt: doneSince(T0) - 1 });
     expect(runtime.snapshot().workItems).toEqual([]);
   });
 
@@ -256,11 +256,11 @@ describe('Runtime', () => {
 
     // The started earlier work item is counted after it leaves the Done list; work item 2 started no session, so it is not.
     // Work item 4 has another playbook, so the earlier started work item does not count for it.
-    const { id: _id, ...first } = store.workItem(1)!;
-    store.updateWorkItem(1, { status: 'done', doneAt: T0 - 30 * 86_400_000, doneReason: 'operator' });
-    store.insertWorkItem({ ...first, status: 'triaging', createdAt: T0 });
-    store.insertWorkItem({ ...first, status: 'triaging', createdAt: T0 });
-    store.insertWorkItem({ ...first, playbook: 'dev:review', status: 'triaging', createdAt: T0 });
+    const { id: _id, ...first } = store.work.workItem(1)!;
+    store.work.updateWorkItem(1, { status: 'done', doneAt: T0 - 30 * 86_400_000, doneReason: 'operator' });
+    store.work.insertWorkItem({ ...first, status: 'triaging', createdAt: T0 });
+    store.work.insertWorkItem({ ...first, status: 'triaging', createdAt: T0 });
+    store.work.insertWorkItem({ ...first, playbook: 'dev:review', status: 'triaging', createdAt: T0 });
 
     expect(runtime.snapshot().workItems.map((item) => [item.id, item.playbook, item.returned, item.links.length])).toEqual([
       [4, 'dev:review', 0, 1],
@@ -276,8 +276,8 @@ describe('Runtime', () => {
     expect(runtime.snapshot().workItems.map((item) => [item.id, item.returned])).toEqual([[4, 1], [3, 1], [2, 1]]);
 
     // Counting runs one way: a later dev:develop work item does not count the started dev:review one.
-    store.insertSession({ id: 'review', workItemId: 4, shortId: 'def456', kind: 'task', provider: 'claude', nativeSessionId: null, cwd: 'C:/repo', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: false, releasing: false, question: null, reports: [], retiredIds: [], external: false });
-    const later = store.insertWorkItem({ ...first, status: 'triaging', createdAt: T0 });
+    store.sessions.insertSession({ id: 'review', workItemId: 4, shortId: 'def456', kind: 'task', provider: 'claude', nativeSessionId: null, cwd: 'C:/repo', state: 'ended', stateAt: T0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: T0, endedAt: T0, released: false, releasing: false, question: null, reports: [], retiredIds: [], external: false });
+    const later = store.work.insertWorkItem({ ...first, status: 'triaging', createdAt: T0 });
 
     expect(runtime.snapshot().workItems.find((item) => item.id === later.id)?.returned).toBe(1);
   });
@@ -321,8 +321,8 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await runtime.pollSource('widgets-dashboard');
 
-    expect(store.findTicket('github', '63')).toMatchObject({ title: 'Issue 63' });
-    expect(store.findTicket('widgets-dashboard', '63')).toMatchObject({ title: 'Dashboard 63' });
+    expect(store.work.findTicket('github', '63')).toMatchObject({ title: 'Issue 63' });
+    expect(store.work.findTicket('widgets-dashboard', '63')).toMatchObject({ title: 'Dashboard 63' });
 
     expect(runtime.setSourceEnabled('widgets-dashboard', false)).toBeNull();
     expect(runtime.snapshot().sources).toEqual(['github']);
@@ -342,13 +342,13 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await runtime.pollSource('personal');
 
-    expect(store.tickets('personal').map((ticket) => ticket.sourceKey)).toEqual(['4']);
+    expect(store.work.tickets('personal').map((ticket) => ticket.sourceKey)).toEqual(['4']);
     expect(logs.filter(owned)).toEqual(['personal: https://github.com/Acme/Widgets/issues/63 belongs to github, so personal leaves it out.']);
     expect(runtime.snapshot().errors.sources).toEqual({});
 
     expect(runtime.setSourceEnabled('github', false)).toBeNull();
     await runtime.pollSource('personal');
-    expect(store.tickets('personal').map((ticket) => ticket.sourceKey)).toEqual(['4']);
+    expect(store.work.tickets('personal').map((ticket) => ticket.sourceKey)).toEqual(['4']);
     // Logged once per issue, not on every poll.
     expect(logs.filter(owned)).toHaveLength(1);
   });
@@ -370,7 +370,7 @@ describe('Runtime', () => {
     slow.resolve();
     await first;
 
-    expect([...store.tickets('github'), ...store.tickets('personal')].map((ticket) => `${ticket.source} ${ticket.sourceKey}`)).toEqual(['personal acme/widgets#63']);
+    expect([...store.work.tickets('github'), ...store.work.tickets('personal')].map((ticket) => `${ticket.source} ${ticket.sourceKey}`)).toEqual(['personal acme/widgets#63']);
     expect(logs.filter((line) => line.includes('belongs to'))).toEqual(['github: https://github.com/acme/widgets/issues/63 belongs to personal, so github leaves it out.']);
   });
 
@@ -388,12 +388,12 @@ describe('Runtime', () => {
       runtime.send({ type: 'triage-succeeded', triageId: 1, context: 'c', playbook: 'dev:develop', immediacy: null, severity: null, model: null });
       await activity.settled();
 
-      expect(store.workItem(1)).toMatchObject({ status: 'failed', error: `No clone of acme/widgets at ${forward}/widgets.` });
+      expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: `No clone of acme/widgets at ${forward}/widgets.` });
 
       mkdirSync(join(root, 'widgets', '.git'));
       runtime.send({ type: 'retry', workItemId: 1 });
       await activity.settled();
-      expect(store.workItem(1)?.status).not.toBe('failed');
+      expect(store.work.workItem(1)?.status).not.toBe('failed');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -410,8 +410,8 @@ describe('Runtime', () => {
     expect(cli.gitCwds.slice(0, 2)).toEqual(['D:/git/widgets', 'D:/git/widgets-dashboard']);
     expect(source.branchRepos).toContain('acme/widgets-dashboard');
     // The fake clone's branch 7-fix is the dashboard's 7, not the home repository's.
-    expect(store.findTicket('github', '7')).toBeNull();
-    expect(store.worktreeFor(store.findTicket('github', 'acme/widgets-dashboard#7')!.id)).toMatchObject({ branch: '7-fix' });
+    expect(store.work.findTicket('github', '7')).toBeNull();
+    expect(store.work.worktreeFor(store.work.findTicket('github', 'acme/widgets-dashboard#7')!.id)).toMatchObject({ branch: '7-fix' });
   });
 
   it('gives rows short keys for other repositories: a label, else a unique name, else owner/name#n (PRD R27)', () => {

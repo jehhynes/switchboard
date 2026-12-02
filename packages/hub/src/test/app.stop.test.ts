@@ -167,8 +167,8 @@ describe('stopping the hub', () => {
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     try {
-      expect(store.workItem(1)?.status).toBe('triaging');
-      expect(store.triage(1)).toMatchObject({ endedAt: null, error: null });
+      expect(store.work.workItem(1)?.status).toBe('triaging');
+      expect(store.work.triage(1)).toMatchObject({ endedAt: null, error: null });
     } finally {
       store.close();
     }
@@ -201,7 +201,7 @@ describe('stopping the hub', () => {
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
     try {
-      expect(store.sessionsFor(1).map((session) => [session.state, session.nativeSessionId])).toEqual([['running', expect.stringMatching(/-native$/)]]);
+      expect(store.sessions.sessionsFor(1).map((session) => [session.state, session.nativeSessionId])).toEqual([['running', expect.stringMatching(/-native$/)]]);
     } finally {
       store.close();
     }

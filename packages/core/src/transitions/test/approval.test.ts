@@ -267,7 +267,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     h.report(session, { kind: 'done', assigned: true });
     expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ state: 'held', ...APPROVAL });
-    h.act({ type: 'done-checked', sessionId: session, token: h.store.session(session)?.outcomeDetail ?? '', assigned: true });
+    h.act({ type: 'done-checked', sessionId: session, token: h.store.sessions.session(session)?.outcomeDetail ?? '', assigned: true });
     expect(h.item(item)).toMatchObject({ status: 'blocked' });
     expect(h.approval(item)).toMatchObject({ state: 'none', ...APPROVAL });
     expect(h.send({ type: 'approve', workItemId: item }).refused).toBe('The work item is not awaiting approval.');
@@ -288,7 +288,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
 
     resume(h, session);
-    expect(h.store.session(session)?.outcome).toBeNull();
+    expect(h.store.sessions.session(session)?.outcome).toBeNull();
     h.act({ type: 'roster', sessions: [] });
     expect(h.item(item)).toMatchObject({ status: 'awaiting-approval' });
     expect(h.approval(item)).toMatchObject({ ...APPROVAL });
@@ -343,7 +343,7 @@ describe('paste reports (PRD R60)', () => {
     h.report(session, { kind: 'paste', label: 'Customer reply', file: 'D:\\case\\draft-reply-2.md' });
     h.report(session, { kind: 'approval', prompt: '/release-case #1', summary: 'Release the case', report: 'D:\\case\\draft-reply-2.md' });
 
-    expect(h.store.pastesFor(1).map(({ label, file }) => [label, file])).toEqual([
+    expect(h.store.work.pastesFor(1).map(({ label, file }) => [label, file])).toEqual([
       ['Customer reply', 'D:\\case\\draft-reply-2.md'],
       ['Private note', 'D:\\case\\private-note.md'],
     ]);
@@ -356,7 +356,7 @@ describe('paste reports (PRD R60)', () => {
 
     // An earlier session's paste is not applied, as for its other reports (PRD R45).
     expect(h.report(session, { kind: 'paste', label: 'Customer reply', file: 'D:\\case\\stale.md' }).refused).toBeNull();
-    expect(h.store.pastesFor(1)[0]?.file).toBe('D:\\case\\draft-reply-2.md');
+    expect(h.store.work.pastesFor(1)[0]?.file).toBe('D:\\case\\draft-reply-2.md');
   });
 
   it('refuses paste from a playbook that does not list it', () => {
@@ -364,7 +364,7 @@ describe('paste reports (PRD R60)', () => {
     const { session } = running(h);
 
     expect(h.report(session, { kind: 'paste', label: 'Customer reply', file: 'D:\\case\\draft-reply.md' }).refused).toBe("This session's report contract does not offer the paste report.");
-    expect(h.store.pastesFor(1)).toEqual([]);
+    expect(h.store.work.pastesFor(1)).toEqual([]);
   });
 });
 
@@ -395,16 +395,16 @@ describe('Snoozed (PRD R49)', () => {
     expect(h.act({ type: 'poll', source: 'zoho', tickets: [pool('500')] })).toHaveLength(1);
 
     const h2 = new Harness();
-    h2.store.insertTicket(snoozedTicket({ source: 'zoho', sourceKey: '501', pool: true }));
+    h2.store.work.insertTicket(snoozedTicket({ source: 'zoho', sourceKey: '501', pool: true }));
 
     expect(h2.act({ type: 'tick' })).toEqual([]);
     expect(only(h2.act({ type: 'restore', ticketId: 1 }), 'triage').ticket.sourceKey).toBe('501');
-    expect(h2.store.ticket(1)).toMatchObject({ snoozed: false, snoozedUntil: null });
+    expect(h2.store.work.ticket(1)).toMatchObject({ snoozed: false, snoozedUntil: null });
   });
 
   it('holds a snoozed work item from triage and start until restored', () => {
     const h = new Harness();
-    h.store.insertTicket(snoozedTicket({ title: 'Issue 1', url: 'u' }));
+    h.store.work.insertTicket(snoozedTicket({ title: 'Issue 1', url: 'u' }));
 
     expect(h.poll(issue('1'))).toEqual([]);
     expect(h.item(1).status).toBe('triaging');
@@ -414,20 +414,20 @@ describe('Snoozed (PRD R49)', () => {
     expect(h.item(1).status).toBe('running');
 
     h.act({ type: 'snooze', ticketId: 1, until: null });
-    expect(h.store.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: null });
+    expect(h.store.work.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: null });
   });
 
   it('wakes a snoozed pool ticket when its wake time passes, on any event', () => {
     const h = new Harness();
-    h.store.insertTicket(snoozedTicket({ source: 'zoho', sourceKey: '501', pool: true, snoozedUntil: T0 + HOUR }));
+    h.store.work.insertTicket(snoozedTicket({ source: 'zoho', sourceKey: '501', pool: true, snoozedUntil: T0 + HOUR }));
 
     h.now = T0 + HOUR - 1;
     expect(h.act({ type: 'tick' })).toEqual([]);
-    expect(h.store.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: T0 + HOUR });
+    expect(h.store.work.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: T0 + HOUR });
 
     h.now = T0 + HOUR;
     expect(only(h.act({ type: 'tick' }), 'triage').ticket.sourceKey).toBe('501');
-    expect(h.store.ticket(1)).toMatchObject({ snoozed: false, snoozedUntil: null });
+    expect(h.store.work.ticket(1)).toMatchObject({ snoozed: false, snoozedUntil: null });
   });
 
   it('wakes a snoozed work item into its queued start when its wake time passes; a second snooze replaces the wake time', () => {
@@ -436,14 +436,14 @@ describe('Snoozed (PRD R49)', () => {
     h.triaged(triage, 'dev:question');
     h.act({ type: 'snooze', ticketId: 1, until: T0 + 2 * HOUR });
     h.act({ type: 'snooze', ticketId: 1, until: T0 + HOUR });
-    expect(h.store.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: T0 + HOUR });
+    expect(h.store.work.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: T0 + HOUR });
 
     expect(h.act({ type: 'start', workItemId: 1 })).toEqual([]);
     expect(h.item(1).status).toBe('queued');
 
     h.now = T0 + HOUR;
     expect(only(h.poll(issue('1')), 'start-session').workItemId).toBe(1);
-    expect(h.store.ticket(1)).toMatchObject({ snoozed: false, snoozedUntil: null });
+    expect(h.store.work.ticket(1)).toMatchObject({ snoozed: false, snoozedUntil: null });
   });
 
   it('refuses a wake time that has passed and leaves the ticket as it was', () => {
@@ -452,9 +452,9 @@ describe('Snoozed (PRD R49)', () => {
 
     expect(h.send({ type: 'snooze', ticketId: 1, until: T0 }).refused).toBe('The snooze time has passed.');
     expect(h.send({ type: 'snooze', ticketId: 1, until: T0 - 1 }).refused).toBe('The snooze time has passed.');
-    expect(h.store.ticket(1)).toMatchObject({ snoozed: false, snoozedUntil: null });
+    expect(h.store.work.ticket(1)).toMatchObject({ snoozed: false, snoozedUntil: null });
     expect(h.send({ type: 'snooze', ticketId: 1, until: T0 + 1 }).refused).toBeNull();
-    expect(h.store.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: T0 + 1 });
+    expect(h.store.work.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: T0 + 1 });
   });
 
   it('queues the task after setup when the ticket was snoozed meanwhile', () => {
@@ -488,7 +488,7 @@ describe('Snoozed (PRD R49)', () => {
     h.act({ type: 'mark-done', workItemId: 2 });
     h.act({ type: 'snooze', ticketId: 1, until: null });
 
-    expect(h.store.workItems(h.now + 1).map((item) => item.id)).toEqual([1]);
+    expect(h.store.work.workItems(h.now + 1).map((item) => item.id)).toEqual([1]);
   });
 
   it('ends the snooze when the ticket leaves the assigned state or the pool, and keeps it while the ticket stays in scope', () => {
@@ -502,13 +502,13 @@ describe('Snoozed (PRD R49)', () => {
     h.poll(issue('1'), issue('2', false));
     h.act({ type: 'poll', source: 'zoho', tickets: [] });
 
-    expect(h.store.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: T0 + HOUR });
+    expect(h.store.work.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: T0 + HOUR });
     for (const ticketId of [2, 3, 4]) {
-      expect(h.store.ticket(ticketId)).toMatchObject({ snoozed: false, snoozedUntil: null });
+      expect(h.store.work.ticket(ticketId)).toMatchObject({ snoozed: false, snoozedUntil: null });
     }
     // Item 2's triage is still running, so its deletion waits for the triage to end; item 3 waited for a triage slot (PRD R10).
     expect(h.item(2)).toMatchObject({ status: 'triaging', unassignedAt: T0 });
-    expect(h.store.workItem(3)).toBeNull();
+    expect(h.store.work.workItem(3)).toBeNull();
   });
 
   it('does not start a queued work item of a snoozed ticket', () => {
@@ -547,7 +547,7 @@ describe("a work item's earlier sessions (architecture.md § Web page)", () => {
     h.act({ type: 'reopen', workItemId: item });
     expect(h.item(item).status).not.toBe('done');
 
-    expect(h.store.sessionsFor(item).map((one) => [one.id, one.kind, one.state])).toEqual([
+    expect(h.store.sessions.sessionsFor(item).map((one) => [one.id, one.kind, one.state])).toEqual([
       [session, 'task', 'ended'],
       [approved.sessionId, 'task', 'ended'],
       [retried, 'task', 'ended'],
@@ -562,7 +562,7 @@ describe('approvals on a database migrated from before approvals were records (P
   /** Starts ticket `key`'s work item and has its session report an approval, end its turn and release. */
   function awaiting(h: Harness, key: string, keys: string[]): { item: number; session: string } {
     const [triage] = h.poll(...keys.map((one) => issue(one))).filter((action) => action.type === 'triage' && action.ticket.sourceKey === key);
-    const item = h.store.findTicket('github', key)!.id;
+    const item = h.store.work.findTicket('github', key)!.id;
     h.triaged(triage, 'dev:question');
     const session = h.started(h.act({ type: 'start', workItemId: item })[0]);
 
@@ -673,7 +673,7 @@ describe('approvals on a database migrated from an earlier approval state (PRD R
   /** Starts ticket `key`'s work item and has its session report an approval, end its turn and release. */
   function awaiting(h: Harness, key: string): { item: number; session: string } {
     const [triage] = h.poll(...KEYS.slice(0, KEYS.indexOf(key) + 1).map((one) => issue(one))).filter((action) => action.type === 'triage' && action.ticket.sourceKey === key);
-    const item = h.store.findTicket('github', key)!.id;
+    const item = h.store.work.findTicket('github', key)!.id;
     h.triaged(triage, 'dev:question');
     const session = h.started(h.act({ type: 'start', workItemId: item })[0]);
 

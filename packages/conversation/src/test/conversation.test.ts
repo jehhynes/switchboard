@@ -50,7 +50,7 @@ function setup() {
   const logs: string[] = [];
   let id = 0;
   const conversation = new SessionConversation('s1', 7, {
-    store,
+    store: store.conversations,
     now: () => clock.t,
     newId: () => String(++id),
     onChange: (change) => changes.push(change),
@@ -77,7 +77,7 @@ function setup() {
   };
   const path = join(dir, 'native-1.jsonl');
   const append = (...lines: string[]): void => appendFileSync(path, lines.map((line) => `${line}\n`).join(''));
-  const items = () => store.conversation('s1', null, 50).items;
+  const items = () => store.conversations.conversation('s1', null, 50).items;
 
   return { store, clock, conversation, changes, logs, advance, path, append, items };
 }
@@ -89,8 +89,8 @@ describe('SessionConversation', () => {
     const { store, conversation, path, append, items, changes } = setup();
     const typed = { sessionId: 's1', workItemId: 7, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, error: null, pastedAt: T0 };
 
-    store.addMessage({ ...typed, id: 'm-typed', at: T0, text: '/compact now', delivery: 'open', opId: 'op1' });
-    store.addMessage({ ...typed, id: 'm-failed', at: T0, text: 'Same words', delivery: 'not-sent', opId: 'op2', provisional: false });
+    store.conversations.addMessage({ ...typed, id: 'm-typed', at: T0, text: '/compact now', delivery: 'open', opId: 'op1' });
+    store.conversations.addMessage({ ...typed, id: 'm-failed', at: T0, text: 'Same words', delivery: 'not-sent', opId: 'op2', provisional: false });
     // Pasted with a backslash, so it is a message and not a command; the same words typed in the terminal earlier are their own message.
     append(user('u0', T0 - 60_000, 'Same words'), user('u1', T0 + 500, '\\/compact now'), assistant('a1', T0 + 1000, 'Compacting is yours to run.'));
     conversation.readTranscript(path);
@@ -110,8 +110,8 @@ describe('SessionConversation', () => {
     const { store, conversation, path, append, items, changes } = setup();
     const voice = { sessionId: 's1', workItemId: 7, origin: 'voice' as const, transcriptUuid: null, provisional: true, withdrawn: false, error: null, delivery: 'open' as const };
 
-    store.addMessage({ ...voice, id: 'm-part', at: T0, text: 'fix the', opId: 'op1', pastedAt: T0 });
-    store.addMessage({ ...voice, id: 'm-rest', at: T0 + 100, text: 'login flow on a llama', opId: 'op2', pastedAt: T0 + 100 });
+    store.conversations.addMessage({ ...voice, id: 'm-part', at: T0, text: 'fix the', opId: 'op1', pastedAt: T0 });
+    store.conversations.addMessage({ ...voice, id: 'm-rest', at: T0 + 100, text: 'login flow on a llama', opId: 'op2', pastedAt: T0 + 100 });
     append(user('u1', T0 + 500, '[voice] [partial] fix the'), user('u2', T0 + 600, '[voice] login flow on a llama'), assistant('a1', T0 + 1000, 'Fixed on Ollama.\n<!--heard:a llama=Ollama-->'));
     conversation.readTranscript(path);
     conversation.readTranscript(path);
@@ -128,14 +128,14 @@ it('confirms messages typed as one by their shared line, each in order with its 
     const { store, conversation, path, append, items, changes } = setup();
     const open = { sessionId: 's1', workItemId: 7, transcriptUuid: null, provisional: true, withdrawn: false, error: null, delivery: 'open' as const, pastedAt: T0 };
 
-    store.addMessage({ ...open, id: 'm-first', at: T0 - 300, origin: 'typed', text: '/x first', opId: 'op1' });
-    store.addMessage({ ...open, id: 'm-said', at: T0 - 200, origin: 'voice', text: 'then this', opId: 'op2' });
-    store.addMessage({ ...open, id: 'm-answers', at: T0 - 100, origin: 'typed', text: '[answers]\n- keep-route: Keep it? → A) Yes', opId: 'op3' });
+    store.conversations.addMessage({ ...open, id: 'm-first', at: T0 - 300, origin: 'typed', text: '/x first', opId: 'op1' });
+    store.conversations.addMessage({ ...open, id: 'm-said', at: T0 - 200, origin: 'voice', text: 'then this', opId: 'op2' });
+    store.conversations.addMessage({ ...open, id: 'm-answers', at: T0 - 100, origin: 'typed', text: '[answers]\n- keep-route: Keep it? → A) Yes', opId: 'op3' });
     // Pasted at another time, so not one of them.
-    store.addMessage({ ...open, id: 'm-alone', at: T0, origin: 'typed', text: 'then this', opId: 'op4', pastedAt: T0 + 5_000 });
+    store.conversations.addMessage({ ...open, id: 'm-alone', at: T0, origin: 'typed', text: 'then this', opId: 'op4', pastedAt: T0 + 5_000 });
     append(enqueue(T0 + 400, '\\/x first\n\n[voice] then this\n\n[answers]\n- keep-route: Keep it? → A) Yes'));
     conversation.readTranscript(path);
-    expect(['m-first', 'm-said', 'm-answers', 'm-alone'].map((id) => store.message(id)?.delivery)).toEqual(['sent', 'sent', 'sent', 'open']);
+    expect(['m-first', 'm-said', 'm-answers', 'm-alone'].map((id) => store.conversations.message(id)?.delivery)).toEqual(['sent', 'sent', 'sent', 'open']);
 
     append(
       user('u1', T0 + 500, '<pasted_content id="1">\n\\/x first\n\n[voice] then this\n\n[answers]\n- keep-route: Keep it? → A) Yes\n</pasted_content id="1">'),
@@ -152,27 +152,27 @@ it('confirms messages typed as one by their shared line, each in order with its 
     ]);
     expect(items()).toHaveLength(5);
     expect(changes.filter((change) => change.type === 'message').map((change) => (change as { message: { id: string } }).message.id)).toEqual(['m-first', 'm-said', 'm-answers', 'm-first', 'm-said', 'm-answers']);
-    expect(store.messageByTranscriptUuid('s1', 'u1')?.id).toBe('m-answers');
+    expect(store.conversations.messageByTranscriptUuid('s1', 'u1')?.id).toBe('m-answers');
   });
 
   it('gives a line to the latest paste it matches, whether a message alone or messages typed as one', () => {
     const { store, conversation, path, append } = setup();
     const open = { sessionId: 's1', workItemId: 7, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, error: null, delivery: 'open' as const };
 
-    store.addMessage({ ...open, id: 'm-alone', at: T0, text: 'one\n\ntwo', opId: 'op1', pastedAt: T0 });
-    store.addMessage({ ...open, id: 'm-one', at: T0 + 10, text: 'one', opId: 'op2', pastedAt: T0 + 1000 });
-    store.addMessage({ ...open, id: 'm-two', at: T0 + 20, text: 'two', opId: 'op3', pastedAt: T0 + 1000 });
+    store.conversations.addMessage({ ...open, id: 'm-alone', at: T0, text: 'one\n\ntwo', opId: 'op1', pastedAt: T0 });
+    store.conversations.addMessage({ ...open, id: 'm-one', at: T0 + 10, text: 'one', opId: 'op2', pastedAt: T0 + 1000 });
+    store.conversations.addMessage({ ...open, id: 'm-two', at: T0 + 20, text: 'two', opId: 'op3', pastedAt: T0 + 1000 });
     append(user('u1', T0 + 1500, 'one\n\ntwo'));
     conversation.readTranscript(path);
-    expect(['m-alone', 'm-one', 'm-two'].map((id) => store.message(id)?.transcriptUuid)).toEqual([null, 'u1', 'u1']);
+    expect(['m-alone', 'm-one', 'm-two'].map((id) => store.conversations.message(id)?.transcriptUuid)).toEqual([null, 'u1', 'u1']);
 
     // A message alone pasted after the group takes the next such line.
-    store.addMessage({ ...open, id: 'm-later', at: T0 + 30, text: 'one\n\ntwo', opId: 'op4', pastedAt: T0 + 2000 });
-    store.addMessage({ ...open, id: 'm-three', at: T0 + 40, text: 'one', opId: 'op5', pastedAt: T0 + 1900 });
-    store.addMessage({ ...open, id: 'm-four', at: T0 + 50, text: 'two', opId: 'op6', pastedAt: T0 + 1900 });
+    store.conversations.addMessage({ ...open, id: 'm-later', at: T0 + 30, text: 'one\n\ntwo', opId: 'op4', pastedAt: T0 + 2000 });
+    store.conversations.addMessage({ ...open, id: 'm-three', at: T0 + 40, text: 'one', opId: 'op5', pastedAt: T0 + 1900 });
+    store.conversations.addMessage({ ...open, id: 'm-four', at: T0 + 50, text: 'two', opId: 'op6', pastedAt: T0 + 1900 });
     append(user('u2', T0 + 2500, 'one\n\ntwo'));
     conversation.readTranscript(path);
-    expect(['m-later', 'm-three', 'm-four'].map((id) => store.message(id)?.transcriptUuid)).toEqual(['u2', null, null]);
+    expect(['m-later', 'm-three', 'm-four'].map((id) => store.conversations.message(id)?.transcriptUuid)).toEqual(['u2', null, null]);
   });
 
   it('reads a line as messages typed as one only when it holds each of them, in order, with nothing else', () => {
@@ -190,8 +190,8 @@ it('confirms messages typed as one by their shared line, each in order with its 
     const { store, conversation, path, append, items } = setup();
     const typed = { sessionId: 's1', workItemId: 7, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, error: null, delivery: 'open' as const };
 
-    store.addMessage({ ...typed, id: 'm-command', at: T0, text: '/hello7', opId: 'op1', pastedAt: T0 });
-    store.addMessage({ ...typed, id: 'm-message', at: T0 + 3000, text: '/hello7', opId: 'op2', pastedAt: T0 + 3000 });
+    store.conversations.addMessage({ ...typed, id: 'm-command', at: T0, text: '/hello7', opId: 'op1', pastedAt: T0 });
+    store.conversations.addMessage({ ...typed, id: 'm-message', at: T0 + 3000, text: '/hello7', opId: 'op2', pastedAt: T0 + 3000 });
     append(
       user('u1', T0 + 500, '<command-message>hello7</command-message>\n<command-name>/hello7</command-name>'),
       user('u2', T0 + 600, 'Base directory for this skill: D:/x', { isMeta: true }),
@@ -212,8 +212,8 @@ it('confirms messages typed as one by their shared line, each in order with its 
     const { store, conversation, path, append, items } = setup();
     const typed = { sessionId: 's1', workItemId: 7, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, error: null };
 
-    store.addMessage({ ...typed, id: 'm-waiting', at: T0, text: 'Yes', delivery: 'open', opId: 'op1', pastedAt: null });
-    store.addMessage({ ...typed, id: 'm-queued', at: T0, text: 'Later', delivery: 'sent', opId: 'op3', pastedAt: T0 });
+    store.conversations.addMessage({ ...typed, id: 'm-waiting', at: T0, text: 'Yes', delivery: 'open', opId: 'op1', pastedAt: null });
+    store.conversations.addMessage({ ...typed, id: 'm-queued', at: T0, text: 'Later', delivery: 'sent', opId: 'op3', pastedAt: T0 });
     // An hour later: a "Yes" typed in the terminal, and the queued message Claude took only now.
     append(user('u1', T0 + 3_600_000, 'Yes'), user('u2', T0 + 3_600_001, 'Later'));
     conversation.readTranscript(path);
@@ -224,27 +224,27 @@ it('confirms messages typed as one by their shared line, each in order with its 
       // Still waiting to be pasted, so after everything in the transcript.
       ['m-waiting', 'open'],
     ]);
-    expect(store.message('m-queued')?.transcriptUuid).toBe('u2');
+    expect(store.conversations.message('m-queued')?.transcriptUuid).toBe('u2');
   });
 
   it('gives an entry to the latest attempt pasted before it, and none to a message typed into an earlier transcript', () => {
     const { store, conversation, path, append, items } = setup();
     const typed = { sessionId: 's1', workItemId: 7, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, error: null };
 
-    store.addMessage({ ...typed, id: 'm-first', at: T0, text: 'Yes', delivery: 'sent', opId: 'op1', pastedAt: T0, provisional: false });
-    store.addMessage({ ...typed, id: 'm-second', at: T0 + 30_000, text: 'Yes', delivery: 'sent', opId: 'op2', pastedAt: T0 + 30_000 });
+    store.conversations.addMessage({ ...typed, id: 'm-first', at: T0, text: 'Yes', delivery: 'sent', opId: 'op1', pastedAt: T0, provisional: false });
+    store.conversations.addMessage({ ...typed, id: 'm-second', at: T0 + 30_000, text: 'Yes', delivery: 'sent', opId: 'op2', pastedAt: T0 + 30_000 });
     append(user('u1', T0 + 30_100, 'Yes'));
     conversation.readTranscript(path);
-    expect(store.message('m-second')?.transcriptUuid).toBe('u1');
+    expect(store.conversations.message('m-second')?.transcriptUuid).toBe('u1');
     // Claude Code takes messages in order, so the earlier attempt no line showed is unconfirmed.
-    expect(store.message('m-first')).toMatchObject({ delivery: 'unconfirmed', transcriptUuid: null });
+    expect(store.conversations.message('m-first')).toMatchObject({ delivery: 'unconfirmed', transcriptUuid: null });
 
     // After /clear the session writes a new transcript; the earlier "Yes" it never placed is never confirmed by it.
     const cleared = join(dir, 'native-2.jsonl');
 
     writeFileSync(cleared, `${user('u2', T0 + 40_000, 'Yes')}\n`);
     conversation.readTranscript(cleared);
-    expect(store.message('m-first')).toMatchObject({ delivery: 'unconfirmed', transcriptUuid: null });
+    expect(store.conversations.message('m-first')).toMatchObject({ delivery: 'unconfirmed', transcriptUuid: null });
     expect(items().filter((item) => item.type === 'message')).toHaveLength(3);
   });
 
@@ -254,30 +254,30 @@ it('confirms messages typed as one by their shared line, each in order with its 
 
     append(user('u0', T0 - 1000, 'Start the build'));
     conversation.readTranscript(path);
-    store.addMessage({ ...typed, id: 'm-typed', at: T0, text: 'Line one\nLine two', delivery: 'open', opId: 'op1', pastedAt: T0 });
+    store.conversations.addMessage({ ...typed, id: 'm-typed', at: T0, text: 'Line one\nLine two', delivery: 'open', opId: 'op1', pastedAt: T0 });
     // A paste of several lines is queued inside its tags; Claude Code's own queue lines also start with "<", and this is not one.
     append(enqueue(T0 + 100, '<pasted_content id="a1">\nLine one\nLine two\n</pasted_content id="a1">'));
     conversation.readTranscript(path);
-    expect(store.message('m-typed')).toMatchObject({ delivery: 'sent', provisional: true, transcriptUuid: null });
+    expect(store.conversations.message('m-typed')).toMatchObject({ delivery: 'sent', provisional: true, transcriptUuid: null });
     expect(items()).toHaveLength(2);
 
     append(assistant('a1', T0 + 500, 'Building.'), queued('q1', T0 + 600, '<pasted_content id="a1">\nLine one\nLine two\n</pasted_content id="a1">'), assistant('a2', T0 + 700, 'Two lines read.'));
     conversation.readTranscript(path);
     expect(items().map((item) => item.id)).toEqual(['m-1', items()[1]!.id, 'm-typed', items()[3]!.id]);
     expect(items()[3]).toMatchObject({ type: 'reply', opening: 'Two lines read.' });
-    expect(store.message('m-typed')).toMatchObject({ delivery: 'sent', provisional: false, transcriptUuid: 'q1' });
+    expect(store.conversations.message('m-typed')).toMatchObject({ delivery: 'sent', provisional: false, transcriptUuid: 'q1' });
 
     // The session's end withdraws terminal messages Claude never received, never a typed one.
-    store.addMessage({ ...typed, id: 'm-late', at: T0 + 800, text: 'Never read', delivery: 'sent', opId: 'op2', pastedAt: T0 + 800 });
+    store.conversations.addMessage({ ...typed, id: 'm-late', at: T0 + 800, text: 'Never read', delivery: 'sent', opId: 'op2', pastedAt: T0 + 800 });
     conversation.end();
-    expect(store.message('m-late')).toMatchObject({ withdrawn: false });
+    expect(store.conversations.message('m-late')).toMatchObject({ withdrawn: false });
     expect(changes.filter((change) => change.type === 'message' && change.message.id === 'm-typed')).toHaveLength(2);
   });
 
   it('shows a pasted block of several lines without the tags Claude Code records it in, and confirms a typed one by it', () => {
     const { store, conversation, path, append, items } = setup();
 
-    store.addMessage({ id: 'm-typed', sessionId: 's1', workItemId: 7, at: T0, origin: 'typed', text: 'One\nTwo', transcriptUuid: null, provisional: false, withdrawn: false, delivery: 'sent', error: null, opId: 'op1', pastedAt: T0 });
+    store.conversations.addMessage({ id: 'm-typed', sessionId: 's1', workItemId: 7, at: T0, origin: 'typed', text: 'One\nTwo', transcriptUuid: null, provisional: false, withdrawn: false, delivery: 'sent', error: null, opId: 'op1', pastedAt: T0 });
     append(user('u1', T0 + 100, '<pasted_content id="914d">\nOne\nTwo\n</pasted_content id="914d">'), user('u2', T0 + 200, 'See <pasted_content id="a1">\nx\ny\n</pasted_content id="a1"> please'));
     conversation.readTranscript(path);
 
@@ -748,10 +748,10 @@ it('confirms messages typed as one by their shared line, each in order with its 
     // A message typed from the view passes over a terminal message queued before its paste, not one queued after it.
     const typed = { sessionId: 's1', workItemId: 7, origin: 'typed' as const, transcriptUuid: null, provisional: true, withdrawn: false, error: null, delivery: 'open' as const, opId: 'op1' };
 
-    store.addMessage({ ...typed, id: 'm-typed', at: T0 + 86_410_000, text: 'From the view', pastedAt: T0 + 86_410_000 });
+    store.conversations.addMessage({ ...typed, id: 'm-typed', at: T0 + 86_410_000, text: 'From the view', pastedAt: T0 + 86_410_000 });
     append(enqueue(T0 + 86_411_000, 'Typed after'), user('u3', T0 + 86_412_000, 'From the view'));
     conversation.readTranscript(path);
-    expect(store.message('m-typed')).toMatchObject({ provisional: false, withdrawn: false });
+    expect(store.conversations.message('m-typed')).toMatchObject({ provisional: false, withdrawn: false });
     expect(shown().filter((line) => line.startsWith('Later') || line.startsWith('Typed after'))).toEqual(['Later (sent) (withdrawn)', 'Typed after (sent)']);
   });
 
@@ -849,7 +849,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     append(lines[0]!, lines[1]!);
     conversation.readTranscript(path);
 
-    const restarted = new SessionConversation('s1', 7, { store, now: () => T0, newId: (() => { let n = 0; return () => `x${++n}`; })(), onChange: () => {}, log: () => {} });
+    const restarted = new SessionConversation('s1', 7, { store: store.conversations, now: () => T0, newId: (() => { let n = 0; return () => `x${++n}`; })(), onChange: () => {}, log: () => {} });
 
     append(lines[2]!);
     restarted.readTranscript(path);
@@ -868,7 +868,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     let clock = T0;
     const timers: Array<() => void> = [];
     const again = new SessionConversation('s1', 7, {
-      store,
+      store: store.conversations,
       now: () => clock,
       newId: (() => { let n = 0; return () => `y${++n}`; })(),
       onChange: () => {},
@@ -885,7 +885,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     // A line recorded as joined whose text was not written, as after a crash between the two writes, is written when it is read again.
     const id = items().find((item) => item.type === 'reply')!.id;
 
-    store.updateReply(id, { opening: 'First part.' });
+    store.conversations.updateReply(id, { opening: 'First part.' });
     writeFileSync(path, 'x');
     again.readTranscript(path);
     writeFileSync(path, `${lines.join('\n')}\n`);
@@ -917,13 +917,13 @@ it('confirms messages typed as one by their shared line, each in order with its 
     append(chained(user('m1', T0, 'First?'), null), enqueue(T0 + 1, 'Second?'));
     conversation.readTranscript(path);
 
-    const deps = (prefix: string): ConversationDeps => ({ store, now: () => T0, newId: (() => { let n = 0; return () => `${prefix}${++n}`; })(), onChange: () => {}, log: () => {} });
+    const deps = (prefix: string): ConversationDeps => ({ store: store.conversations, now: () => T0, newId: (() => { let n = 0; return () => `${prefix}${++n}`; })(), onChange: () => {}, log: () => {} });
     const other = new SessionConversation('s2', 8, deps('o'));
     const otherPath = join(dir, 'native-2.jsonl');
 
     writeFileSync(otherPath, `${enqueue(T0 + 1, 'Second?')}\n`);
     other.readTranscript(otherPath);
-    expect(store.provisionalMessages('s2')).toHaveLength(1);
+    expect(store.conversations.provisionalMessages('s2')).toHaveLength(1);
 
     // A new reader after a restart: m1 was read before it, and its reply's chain reaches it.
     const restarted = new SessionConversation('s1', 7, deps('x'));
@@ -996,7 +996,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     advance(300);
     // The screen copy shows the reply's text alone.
     expect(items()).toMatchObject([{ opening: 'Fixed.', source: 'screen' }]);
-    expect(store.latestState('s1')).toBeNull();
+    expect(store.conversations.latestState('s1')).toBeNull();
 
     append(user('u1', T0, 'Status?'), assistant('a1', T0 + 100, 'Fixed.\n\n[state]\n## Where it stands\n- All green.'));
     conversation.readTranscript(path);
@@ -1004,7 +1004,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     const [, reply] = items() as Array<{ id: string; opening: string }>;
 
     expect(reply).toMatchObject({ opening: 'Fixed.', source: 'transcript' });
-    expect(store.latestState('s1')).toMatchObject({ id: `st-${reply!.id}`, sessionId: 's1', workItemId: 7, replyId: reply!.id, at: T0 + 100, headline: 'Where it stands', body: '- All green.', seenAt: null });
+    expect(store.conversations.latestState('s1')).toMatchObject({ id: `st-${reply!.id}`, sessionId: 's1', workItemId: 7, replyId: reply!.id, at: T0 + 100, headline: 'Where it stands', body: '- All green.', seenAt: null });
     expect(changes.filter((change) => change.type === 'state')).toHaveLength(1);
 
     // A reply that is only a state has no text, and as a rewrite replaces nothing.
@@ -1012,7 +1012,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     conversation.readTranscript(path);
     expect(items().at(-1)).toMatchObject({ opening: '', replaces: null });
     expect(items()[1]).toMatchObject({ rewrittenBy: null });
-    expect(store.latestState('s1')?.headline).toBe('Next: ship it.');
+    expect(store.conversations.latestState('s1')?.headline).toBe('Next: ship it.');
   });
 
   it('updates a status in place when a later line of its reply adds to it', () => {
@@ -1028,7 +1028,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
 
     expect(states.map((state) => [state!.headline, state!.body])).toEqual([['First part.', null], ['First part.', 'Second part.']]);
     expect(new Set(states.map((state) => state!.id)).size).toBe(1);
-    expect(store.states('s1', null, 10).states).toHaveLength(1);
+    expect(store.conversations.workItemStates(7)).toHaveLength(1);
   });
 
   it('resumes at its checkpoint after a hub restart and imports nothing twice', () => {
@@ -1038,7 +1038,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     first.conversation.readTranscript(first.path);
 
     let id = 100;
-    const again = new SessionConversation('s1', 7, { store: first.store, now: () => T0, newId: () => String(++id), onChange: () => undefined, log: () => undefined });
+    const again = new SessionConversation('s1', 7, { store: first.store.conversations, now: () => T0, newId: () => String(++id), onChange: () => undefined, log: () => undefined });
 
     first.append(assistant('a2', T0 + 1, 'Two.'));
     again.readTranscript(first.path);
@@ -1051,7 +1051,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     const { store, conversation, path, append, items, changes } = setup();
 
     append(user('u0', T0 - 60_000, 'Old question'), assistant('a0', T0 - 59_000, 'Old answer.'));
-    store.setCheckpoint({ sessionId: 's1', transcript: path, offset: transcriptEnd(path), lastUuid: null, lastAt: T0 });
+    store.conversations.setCheckpoint({ sessionId: 's1', transcript: path, offset: transcriptEnd(path), lastUuid: null, lastAt: T0 });
     append(chained(user('u1', T0 + 1000, 'New question'), 'a0'), chained(assistant('a1', T0 + 2000, 'New answer.'), 'u1'));
     conversation.readTranscript(path);
 
@@ -1064,7 +1064,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     const { store, conversation, path, append, items } = setup();
 
     append(user('u0', T0 - 60_000, 'Old question'));
-    store.setCheckpoint({ sessionId: 's1', transcript: path.replaceAll('\\', '/'), offset: transcriptEnd(path), lastUuid: null, lastAt: T0 });
+    store.conversations.setCheckpoint({ sessionId: 's1', transcript: path.replaceAll('\\', '/'), offset: transcriptEnd(path), lastUuid: null, lastAt: T0 });
     append(user('u1', T0 + 1000, 'New question'));
     conversation.readTranscript(path.replaceAll('/', '\\'));
 
@@ -1078,7 +1078,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     first.conversation.readTranscript(first.path);
 
     let id = 100;
-    const again = new SessionConversation('s1', 7, { store: first.store, now: () => T0, newId: () => String(++id), onChange: () => undefined, log: () => undefined });
+    const again = new SessionConversation('s1', 7, { store: first.store.conversations, now: () => T0, newId: () => String(++id), onChange: () => undefined, log: () => undefined });
 
     writeFileSync(first.path, `${assistant('a1', T0 + 1, 'One.')}\n${assistant('a2', T0 + 2, 'Two.')}\n`);
     again.readTranscript(first.path);
@@ -1095,7 +1095,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
 
     const [never, later] = items().map((item) => (item as { id: string }).id);
     // The hub restarts: a new process reads the same store.
-    const restarted = new SessionConversation('s1', 7, { store, now: () => clock.t, newId: () => 'n', onChange: () => {}, log: (line) => logs.push(line) });
+    const restarted = new SessionConversation('s1', 7, { store: store.conversations, now: () => clock.t, newId: () => 'n', onChange: () => {}, log: (line) => logs.push(line) });
 
     append(assistant('a1', clock.t + 100, 'Confirmed later, in full.'));
     restarted.readTranscript(path);
@@ -1117,7 +1117,7 @@ it('confirms messages typed as one by their shared line, each in order with its 
     advance(300);
 
     const [done, drawing] = items().map((item) => (item as { id: string }).id);
-    const restarted = new SessionConversation('s1', 7, { store, now: () => clock.t, newId: () => 'n', onChange: () => {}, log: () => {} });
+    const restarted = new SessionConversation('s1', 7, { store: store.conversations, now: () => clock.t, newId: () => 'n', onChange: () => {}, log: () => {} });
 
     restarted.readScreen(screen('● Done.', '  [status]', '  All good', '', '● Still drawing, and done'));
     expect(items()).toMatchObject([{ id: done }, { id: drawing, source: 'screen', opening: 'Still drawing, and done' }]);
@@ -1179,8 +1179,8 @@ it('confirms messages typed as one by their shared line, each in order with its 
 
     append(assistant('a1', T0, 'Before.'));
     conversation.readTranscript(path);
-    store.addMessage({ ...typed, id: 'm-clear', at: T0 + 1000, text: '/clear', opId: 'op1', pastedAt: T0 + 1000 });
-    store.addMessage({ ...typed, id: 'm-other', at: T0 + 900, text: 'Lost words', opId: 'op2', pastedAt: T0 + 900 });
+    store.conversations.addMessage({ ...typed, id: 'm-clear', at: T0 + 1000, text: '/clear', opId: 'op1', pastedAt: T0 + 1000 });
+    store.conversations.addMessage({ ...typed, id: 'm-other', at: T0 + 900, text: 'Lost words', opId: 'op2', pastedAt: T0 + 900 });
 
     const cleared = join(dir, 'native-2.jsonl');
 
@@ -1220,7 +1220,7 @@ describe('a typed message no transcript line confirms', () => {
   it('is confirmed by the line Claude Code wrote after taking its image path lines as images (M159), with no terminal copy', () => {
     const { store, conversation, path, items } = setup();
 
-    store.addMessage({ ...typed, id: 'm-shots', at: pasted(0), text: `make the notices bigger. ${shots[0]}\n${shots[1]}\n${shots[2]}`, opId: 'op1', pastedAt: pasted(0) });
+    store.conversations.addMessage({ ...typed, id: 'm-shots', at: pasted(0), text: `make the notices bigger. ${shots[0]}\n${shots[1]}\n${shots[2]}`, opId: 'op1', pastedAt: pasted(0) });
     copyFileSync(fixture('image-paste.jsonl'), path);
     conversation.readTranscript(path);
 
@@ -1234,38 +1234,38 @@ describe('a typed message no transcript line confirms', () => {
   it('takes no message for a line of images when messages with its words name other images, and the latest of the same paste', () => {
     const { store, conversation, path, append, items } = setup();
 
-    store.addMessage({ ...typed, id: 'm-one', at: T0, text: `Look\n${shots[0]}`, opId: 'op1', pastedAt: T0 });
-    store.addMessage({ ...typed, id: 'm-two', at: T0 + 1000, text: `Look\n${shots[1]}`, opId: 'op2', pastedAt: T0 + 1000 });
+    store.conversations.addMessage({ ...typed, id: 'm-one', at: T0, text: `Look\n${shots[0]}`, opId: 'op1', pastedAt: T0 });
+    store.conversations.addMessage({ ...typed, id: 'm-two', at: T0 + 1000, text: `Look\n${shots[1]}`, opId: 'op2', pastedAt: T0 + 1000 });
     append(user('u1', T0 + 1200, '[Image #1]Look', { origin: { kind: 'human' } }));
     conversation.readTranscript(path);
-    expect(store.message('m-one')?.transcriptUuid).toBeNull();
-    expect(store.message('m-two')?.transcriptUuid).toBeNull();
+    expect(store.conversations.message('m-one')?.transcriptUuid).toBeNull();
+    expect(store.conversations.message('m-two')?.transcriptUuid).toBeNull();
     expect(items().filter((item) => item.type === 'message' && item.origin === 'terminal')).toHaveLength(1);
 
     // Sent again with the same image, the latest attempt takes the line.
-    store.addMessage({ ...typed, id: 'm-again', at: T0 + 2000, text: `Again\n${shots[2]}`, opId: 'op3', pastedAt: T0 + 2000 });
-    store.addMessage({ ...typed, id: 'm-again-2', at: T0 + 3000, text: `Again\n${shots[2]}`, opId: 'op4', pastedAt: T0 + 3000 });
+    store.conversations.addMessage({ ...typed, id: 'm-again', at: T0 + 2000, text: `Again\n${shots[2]}`, opId: 'op3', pastedAt: T0 + 2000 });
+    store.conversations.addMessage({ ...typed, id: 'm-again-2', at: T0 + 3000, text: `Again\n${shots[2]}`, opId: 'op4', pastedAt: T0 + 3000 });
     append(user('u2', T0 + 3200, '[Image #2]Again', { origin: { kind: 'human' } }));
     conversation.readTranscript(path);
-    expect(store.message('m-again-2')).toMatchObject({ delivery: 'sent', transcriptUuid: 'u2' });
-    expect(store.message('m-again')).toMatchObject({ delivery: 'unconfirmed', transcriptUuid: null });
+    expect(store.conversations.message('m-again-2')).toMatchObject({ delivery: 'sent', transcriptUuid: 'u2' });
+    expect(store.conversations.message('m-again')).toMatchObject({ delivery: 'unconfirmed', transcriptUuid: null });
   });
 
   it('is unconfirmed, not sent and not last, once TYPED_LATE_MS pass with no line, and a line in another form never confirms it', () => {
     const { store, clock, conversation, path, append, items, changes, logs } = setup();
 
     // The same words with one of its two image lines: Claude Code left a path it could not read as text, so this is not the paste.
-    store.addMessage({ ...typed, id: 'm-shots', at: T0, text: `look ${shots[0]}\n${shots[1]}\n${shots[2]}`, opId: 'op1', pastedAt: T0 });
+    store.conversations.addMessage({ ...typed, id: 'm-shots', at: T0, text: `look ${shots[0]}\n${shots[1]}\n${shots[2]}`, opId: 'op1', pastedAt: T0 });
     append(user('u1', T0 + 200, `[Image #1]look ${shots[0]}\n${shots[2]}`, { origin: { kind: 'human' } }), assistant('a1', T0 + 900, 'One image.'));
     conversation.readTranscript(path);
     clock.t = T0 + TYPED_LATE_MS - 1;
     conversation.tick(false);
-    expect(store.message('m-shots')).toMatchObject({ delivery: 'sent', provisional: true });
+    expect(store.conversations.message('m-shots')).toMatchObject({ delivery: 'sent', provisional: true });
     expect(items().map((item) => item.id).at(-1)).toBe('m-shots');
 
     clock.t = T0 + TYPED_LATE_MS + 1;
     conversation.tick(false);
-    expect(store.message('m-shots')).toMatchObject({ delivery: 'unconfirmed', error: UNCONFIRMED, provisional: false, transcriptUuid: null });
+    expect(store.conversations.message('m-shots')).toMatchObject({ delivery: 'unconfirmed', error: UNCONFIRMED, provisional: false, transcriptUuid: null });
     // It keeps the place where it was sent, before the terminal message and the reply that came after it.
     expect(items().map((item) => [item.type, item.type === 'message' ? item.origin : null])).toEqual([['message', 'typed'], ['message', 'terminal'], ['reply', null]]);
     expect(changes.filter((change) => change.type === 'message' && change.message.id === 'm-shots').at(-1)).toMatchObject({ message: { delivery: 'unconfirmed' } });
@@ -1275,39 +1275,39 @@ describe('a typed message no transcript line confirms', () => {
   it('waits however long once its queue line is read, also after a hub restart, and is unconfirmed when the session ends without it', () => {
     const { store, clock, conversation, path, append, changes } = setup();
 
-    store.addMessage({ ...typed, id: 'm-queued', at: T0, text: 'After the agents', opId: 'op1', pastedAt: T0 });
+    store.conversations.addMessage({ ...typed, id: 'm-queued', at: T0, text: 'After the agents', opId: 'op1', pastedAt: T0 });
     append(user('u0', T0 - 1000, 'Start the agents'), enqueue(T0 + 100, 'After the agents'));
     conversation.readTranscript(path);
     clock.t = T0 + 3_600_000;
     conversation.tick(true);
-    expect(store.message('m-queued')).toMatchObject({ delivery: 'sent', provisional: true });
+    expect(store.conversations.message('m-queued')).toMatchObject({ delivery: 'sent', provisional: true });
 
     // A new hub indexes the lines read before it and finds the queue line.
-    const again = new SessionConversation('s1', 7, { store, now: () => clock.t, newId: () => 'x', onChange: (change) => changes.push(change), log: () => {} });
+    const again = new SessionConversation('s1', 7, { store: store.conversations, now: () => clock.t, newId: () => 'x', onChange: (change) => changes.push(change), log: () => {} });
 
     again.readTranscript(path);
     again.tick(true);
-    expect(store.message('m-queued')).toMatchObject({ delivery: 'sent', provisional: true });
+    expect(store.conversations.message('m-queued')).toMatchObject({ delivery: 'sent', provisional: true });
 
     again.end();
-    expect(store.message('m-queued')).toMatchObject({ delivery: 'unconfirmed', provisional: false });
+    expect(store.conversations.message('m-queued')).toMatchObject({ delivery: 'unconfirmed', provisional: false });
   });
 
   it('is unconfirmed at once when a message typed after it reaches the transcript, and still confirmed by its own line if that comes later', () => {
     const { store, conversation, path, append, items } = setup();
 
-    store.addMessage({ ...typed, id: 'm-lost', at: T0, text: 'First words', opId: 'op1', pastedAt: T0 });
-    store.addMessage({ ...typed, id: 'm-next', at: T0 + 5_000, text: 'Second words', opId: 'op2', pastedAt: T0 + 5_000 });
+    store.conversations.addMessage({ ...typed, id: 'm-lost', at: T0, text: 'First words', opId: 'op1', pastedAt: T0 });
+    store.conversations.addMessage({ ...typed, id: 'm-next', at: T0 + 5_000, text: 'Second words', opId: 'op2', pastedAt: T0 + 5_000 });
     append(user('u2', T0 + 5_200, 'Second words'));
     conversation.readTranscript(path);
 
-    expect(store.message('m-next')).toMatchObject({ delivery: 'sent', provisional: false, transcriptUuid: 'u2' });
-    expect(store.message('m-lost')).toMatchObject({ delivery: 'unconfirmed', provisional: false, transcriptUuid: null });
+    expect(store.conversations.message('m-next')).toMatchObject({ delivery: 'sent', provisional: false, transcriptUuid: 'u2' });
+    expect(store.conversations.message('m-lost')).toMatchObject({ delivery: 'unconfirmed', provisional: false, transcriptUuid: null });
 
     // Its line after all, however late: it is sent and takes that line's place.
     append(user('u3', T0 + 600_000, 'First words'));
     conversation.readTranscript(path);
-    expect(store.message('m-lost')).toMatchObject({ delivery: 'sent', error: null, transcriptUuid: 'u3' });
+    expect(store.conversations.message('m-lost')).toMatchObject({ delivery: 'sent', error: null, transcriptUuid: 'u3' });
     expect(items().map((item) => item.id)).toEqual(['m-next', 'm-lost']);
   });
 
@@ -1316,31 +1316,31 @@ describe('a typed message no transcript line confirms', () => {
 
     append(user('u0', T0 - 1000, 'Start'));
     conversation.readTranscript(path);
-    store.addMessage({ ...typed, id: 'm-late', at: T0, text: 'Slow one', opId: 'op1', pastedAt: T0 });
+    store.conversations.addMessage({ ...typed, id: 'm-late', at: T0, text: 'Slow one', opId: 'op1', pastedAt: T0 });
     clock.t = T0 + TYPED_LATE_MS + 1;
     conversation.tick(true);
-    expect(store.message('m-late')).toMatchObject({ delivery: 'unconfirmed', provisional: false });
+    expect(store.conversations.message('m-late')).toMatchObject({ delivery: 'unconfirmed', provisional: false });
 
     append(enqueue(T0 + 200_000, 'Slow one'), assistant('a1', T0 + 200_100, 'Still busy.'));
     conversation.readTranscript(path);
-    expect(store.message('m-late')).toMatchObject({ delivery: 'sent', error: null, provisional: true });
+    expect(store.conversations.message('m-late')).toMatchObject({ delivery: 'sent', error: null, provisional: true });
     expect(items().map((item) => item.id).at(-1)).toBe('m-late');
 
     append(queued('q1', T0 + 300_000, 'Slow one'));
     conversation.readTranscript(path);
-    expect(store.message('m-late')).toMatchObject({ delivery: 'sent', provisional: false, transcriptUuid: 'q1' });
+    expect(store.conversations.message('m-late')).toMatchObject({ delivery: 'sent', provisional: false, transcriptUuid: 'q1' });
   });
 
   it("is never confirmed by Claude Code's meta line or a line from another origin with its words", () => {
     const { store, clock, conversation, path, append } = setup();
 
-    store.addMessage({ ...typed, id: 'm-words', at: T0, text: 'Same words', opId: 'op1', pastedAt: T0 });
+    store.conversations.addMessage({ ...typed, id: 'm-words', at: T0, text: 'Same words', opId: 'op1', pastedAt: T0 });
     append(user('u1', T0 + 100, 'Same words', { isMeta: true }), user('u2', T0 + 200, 'Same words', { origin: { kind: 'task-notification' } }));
     conversation.readTranscript(path);
-    expect(store.message('m-words')).toMatchObject({ delivery: 'sent', transcriptUuid: null });
+    expect(store.conversations.message('m-words')).toMatchObject({ delivery: 'sent', transcriptUuid: null });
     clock.t = T0 + TYPED_LATE_MS + 1;
     conversation.tick(false);
-    expect(store.message('m-words')).toMatchObject({ delivery: 'unconfirmed', transcriptUuid: null });
+    expect(store.conversations.message('m-words')).toMatchObject({ delivery: 'unconfirmed', transcriptUuid: null });
   });
 
   it('is unconfirmed when the session moves to another transcript before a line shows it', () => {
@@ -1348,20 +1348,20 @@ describe('a typed message no transcript line confirms', () => {
 
     append(user('u0', T0 - 1000, 'Hello'));
     conversation.readTranscript(path);
-    store.addMessage({ ...typed, id: 'm-gone', at: T0, text: 'Never shown', opId: 'op1', pastedAt: T0 });
-    store.addMessage({ ...typed, id: 'm-open', at: T0, text: 'Still typing', delivery: 'open', opId: 'op2', pastedAt: T0 });
+    store.conversations.addMessage({ ...typed, id: 'm-gone', at: T0, text: 'Never shown', opId: 'op1', pastedAt: T0 });
+    store.conversations.addMessage({ ...typed, id: 'm-open', at: T0, text: 'Still typing', delivery: 'open', opId: 'op2', pastedAt: T0 });
 
     const next = join(dir, 'native-2.jsonl');
 
     writeFileSync(next, `${user('u1', T0 + 1000, 'Something else')}\n`);
     conversation.readTranscript(next);
-    expect(store.message('m-gone')).toMatchObject({ delivery: 'unconfirmed', error: UNCONFIRMED, pastedAt: null });
+    expect(store.conversations.message('m-gone')).toMatchObject({ delivery: 'unconfirmed', error: UNCONFIRMED, pastedAt: null });
     expect(changes.some((change) => change.type === 'message' && change.message.id === 'm-gone' && change.message.delivery === 'unconfirmed')).toBe(true);
     // One still being typed keeps its paste time: its typing counts it sent, and with no line it is unconfirmed in time.
-    expect(store.message('m-open')).toMatchObject({ delivery: 'open', pastedAt: T0 });
-    store.updateMessage('m-open', { delivery: 'sent' });
+    expect(store.conversations.message('m-open')).toMatchObject({ delivery: 'open', pastedAt: T0 });
+    store.conversations.updateMessage('m-open', { delivery: 'sent' });
     clock.t = T0 + TYPED_LATE_MS + 1;
     conversation.tick(false);
-    expect(store.message('m-open')).toMatchObject({ delivery: 'unconfirmed', error: UNCONFIRMED });
+    expect(store.conversations.message('m-open')).toMatchObject({ delivery: 'unconfirmed', error: UNCONFIRMED });
   });
 });

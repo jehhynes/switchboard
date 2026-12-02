@@ -32,13 +32,13 @@ describe('Runtime', () => {
     await activity.settled();
 
     expect(await runtime.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
-    expect(store.workItem(1)).toMatchObject({ status: 'running', error: null });
-    expect(store.session('s1')?.outcome).toBe('done');
+    expect(store.work.workItem(1)).toMatchObject({ status: 'running', error: null });
+    expect(store.sessions.session('s1')?.outcome).toBe('done');
 
     recheck.resolve();
-    await vi.waitFor(() => expect(store.workItem(1)?.status).toBe('blocked'));
+    await vi.waitFor(() => expect(store.work.workItem(1)?.status).toBe('blocked'));
     expect(source.polls).toBe(3);
-    expect(store.workItem(1)?.error).toBe('The session reported done, but the ticket is still assigned to you.');
+    expect(store.work.workItem(1)?.error).toBe('The session reported done, but the ticket is still assigned to you.');
   });
 
   it('finishes a done report once the recheck lists the ticket unassigned, or fails to read (mechanics M34)', async () => {
@@ -51,7 +51,7 @@ describe('Runtime', () => {
     expect(source.polls).toBe(2);
     source.result = { tickets: [] };
     recheck.resolve();
-    await vi.waitFor(() => expect(store.workItem(1)?.status).toBe('done'));
+    await vi.waitFor(() => expect(store.work.workItem(1)?.status).toBe('done'));
     expect(source.polls).toBe(3);
 
     const failed = setup();
@@ -61,7 +61,7 @@ describe('Runtime', () => {
     await failed.runtime.report({ sessionId: 's1', kind: 'done' });
     failed.source.result = { error: 'GitHub is down.' };
     failed.recheck.resolve();
-    await vi.waitFor(() => expect(failed.store.workItem(1)).toMatchObject({ status: 'done', doneReason: 'session' }));
+    await vi.waitFor(() => expect(failed.store.work.workItem(1)).toMatchObject({ status: 'done', doneReason: 'session' }));
   });
 
   it('rechecks at startup a done report the hub stopped before checking again', async () => {
@@ -69,12 +69,12 @@ describe('Runtime', () => {
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
     await activity.settled();
-    store.updateSession('s1', { outcome: 'done', outcomeDetail: `${UNCONFIRMED_DONE}; it was still assigned at 2026-10-13T16:25:13.183Z.` });
+    store.sessions.updateSession('s1', { outcome: 'done', outcomeDetail: `${UNCONFIRMED_DONE}; it was still assigned at 2026-10-13T16:25:13.183Z.` });
 
     await runtime.startup();
-    expect(store.workItem(1)?.status).toBe('running');
+    expect(store.work.workItem(1)?.status).toBe('running');
     recheck.resolve();
-    await vi.waitFor(() => expect(store.workItem(1)?.status).toBe('blocked'));
+    await vi.waitFor(() => expect(store.work.workItem(1)?.status).toBe('blocked'));
     expect(source.polls).toBe(2);
   });
 
@@ -84,11 +84,11 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await activity.settled();
     await runtime.report({ sessionId: 's1', kind: 'done' });
-    expect(store.session('s1')?.outcomeDetail).toMatch(new RegExp(`^${UNCONFIRMED_DONE}`));
+    expect(store.sessions.session('s1')?.outcomeDetail).toMatch(new RegExp(`^${UNCONFIRMED_DONE}`));
 
     await runtime.startup();
     recheck.resolve();
-    await vi.waitFor(() => expect(store.workItem(1)?.status).toBe('blocked'));
+    await vi.waitFor(() => expect(store.work.workItem(1)?.status).toBe('blocked'));
     await activity.settled();
     await new Promise((done) => setTimeout(done, 0));
     expect(source.polls).toBe(3);
@@ -102,13 +102,13 @@ describe('Runtime', () => {
     await activity.settled();
 
     await runtime.report({ sessionId: 's1', kind: 'done' });
-    const first = store.session('s1')?.outcomeDetail;
+    const first = store.sessions.session('s1')?.outcomeDetail;
     now += 1_000;
     await runtime.report({ sessionId: 's1', kind: 'done' });
-    expect(store.session('s1')?.outcomeDetail).not.toBe(first);
+    expect(store.sessions.session('s1')?.outcomeDetail).not.toBe(first);
 
     recheck.resolve();
-    await vi.waitFor(() => expect(store.workItem(1)?.status).toBe('blocked'));
+    await vi.waitFor(() => expect(store.work.workItem(1)?.status).toBe('blocked'));
   });
 
   it('accepts a done report when the second read outlasts REPORT_CHECK_MS', async () => {
@@ -122,7 +122,7 @@ describe('Runtime', () => {
     recheck.resolve();
     await vi.waitFor(() => expect(source.polls).toBe(3));
     late.resolve();
-    await vi.waitFor(() => expect(store.workItem(1)).toMatchObject({ status: 'done', doneReason: 'session' }));
+    await vi.waitFor(() => expect(store.work.workItem(1)).toMatchObject({ status: 'done', doneReason: 'session' }));
     expect(logs).toContain('session s1: accepted its done report for #8 without a second check of github, which took over 6 s to answer');
     expect(source.polls).toBe(3);
   });
@@ -142,7 +142,7 @@ describe('Runtime', () => {
     recheck.resolve();
     slow.resolve();
     await scheduled;
-    await vi.waitFor(() => expect(store.workItem(1)).toMatchObject({ status: 'done', doneReason: 'unassigned' }));
+    await vi.waitFor(() => expect(store.work.workItem(1)).toMatchObject({ status: 'done', doneReason: 'unassigned' }));
     expect(source.polls).toBe(4);
 
     const stopped = setup();
@@ -196,8 +196,8 @@ describe('Runtime', () => {
 
     source.result = { tickets: [{ ...issue('8'), assigned: false }] };
     expect(await runtime.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
-    expect(store.workItem(1)).toMatchObject({ status: 'done', doneReason: 'session' });
-    expect(store.ticket(1)?.assigned).toBe(false);
+    expect(store.work.workItem(1)).toMatchObject({ status: 'done', doneReason: 'session' });
+    expect(store.work.ticket(1)?.assigned).toBe(false);
   });
 
   it('accepts a done report when the source read fails', async () => {
@@ -208,7 +208,7 @@ describe('Runtime', () => {
 
     source.result = { error: 'GitHub is down.' };
     expect(await runtime.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
-    expect(store.workItem(1)?.status).toBe('done');
+    expect(store.work.workItem(1)?.status).toBe('done');
     // One failed read is not yet shown (POLL_FAILURES_SHOWN); the next poll that fails shows it.
     expect(runtime.snapshot().errors.sources).toEqual({});
     await runtime.pollSource('github');
@@ -229,14 +229,14 @@ describe('Runtime', () => {
     late.resolve();
 
     expect(await report).toEqual({ refused: null });
-    expect(store.workItem(1)).toMatchObject({ status: 'done', doneReason: 'session' });
+    expect(store.work.workItem(1)).toMatchObject({ status: 'done', doneReason: 'session' });
     expect(logs).toContain('session s1: accepted its done report for #8 without checking github, which took over 6 s to answer');
 
     // The scheduled poll, read before the ticket left, applies before the done check's read, so the ticket ends unassigned.
     slow.resolve();
     await scheduled;
-    await vi.waitFor(() => expect(store.ticket(1)?.assigned).toBe(false));
+    await vi.waitFor(() => expect(store.work.ticket(1)?.assigned).toBe(false));
     await activity.settled();
-    expect(store.workItemsForTicket(1)).toHaveLength(1);
+    expect(store.work.workItemsForTicket(1)).toHaveLength(1);
   });
 });

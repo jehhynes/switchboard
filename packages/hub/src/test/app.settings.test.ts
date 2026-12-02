@@ -175,7 +175,7 @@ describe('createHubApp', () => {
     writeSettings({ sessions: { installHooks: false } });
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
     const ticket = (sourceKey: string, url: string, snoozed: boolean, snoozedUntil: number | null) =>
-      store.insertTicket({ source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: 't', url, assigned: true, pool: false, snoozed, snoozedUntil, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+      store.work.insertTicket({ source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: 't', url, assigned: true, pool: false, snoozed, snoozedUntil, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
 
     ticket('1', 'https://github.com/o/r/issues/1', true, null);
     ticket('2', 'https://github.com/o/r/issues/2', true, 2000);
@@ -194,7 +194,7 @@ describe('createHubApp', () => {
     writeSettings({ sessions: { installHooks: false } });
     const store = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
     const ticket = (sourceKey: string, assigned: boolean, pool: boolean) =>
-      store.insertTicket({ source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: 't', url: `https://github.com/O/r/issues/${sourceKey}`, assigned, pool, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+      store.work.insertTicket({ source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: 't', url: `https://github.com/O/r/issues/${sourceKey}`, assigned, pool, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
 
     ticket('1', true, false);
     ticket('2', false, true);

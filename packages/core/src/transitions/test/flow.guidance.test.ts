@@ -39,7 +39,7 @@ describe('Start with guidance (PRD R77)', () => {
     expect(h.item(1)).toMatchObject({ status: 'failed', guidance: 'Check the 2024 thread first.\nKeep it short.' });
 
     const again = h.started(only(h.act({ type: 'retry', workItemId: 1 }), 'start-session'));
-    expect(h.store.session(again)).toMatchObject({ kind: 'task' });
+    expect(h.store.sessions.session(again)).toMatchObject({ kind: 'task' });
     expect(h.item(1)).toMatchObject({ status: 'running', taskPrompt: GUIDED, guidance: null });
   });
 

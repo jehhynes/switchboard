@@ -51,12 +51,12 @@ export function world() {
 
 export function stored(store: Store, view: ReturnType<typeof world>): void {
   for (const one of [view.done, view.current, view.other]) {
-    const ticket = store.ticket(one.ticketId) ?? store.insertTicket({ ...one.ticket, adhocKey: null } as never);
+    const ticket = store.work.ticket(one.ticketId) ?? store.work.insertTicket({ ...one.ticket, adhocKey: null } as never);
 
-    store.insertWorkItem({ ticketId: ticket.id, playbook: null, status: one.status, createdAt: NOW } as never);
+    store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: one.status, createdAt: NOW } as never);
 
     for (const held of one.sessions) {
-      store.insertSession(held as StoredSession);
+      store.sessions.insertSession(held as StoredSession);
     }
   }
 }
@@ -145,7 +145,7 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ConversationServ
   const store = Store.open(':memory:');
   const view = world();
   let keys = 0;
-  const scopes = new PageScopes({ store, windows: WINDOWS, newKey: () => `k${++keys}` });
+  const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => `k${++keys}` });
   const projects = join(dir, 'projects');
   const logs: string[] = [];
   let id = 0;
@@ -173,8 +173,8 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ConversationServ
   const service = make();
 
   stored(store, view);
-  store.updateSession('s2', { launchId: 'launch-1' });
-  store.updateSession('s3', { launchId: 'launch-3' });
+  store.sessions.updateSession('s2', { launchId: 'launch-1' });
+  store.sessions.updateSession('s3', { launchId: 'launch-3' });
   mkdirSync(join(projects, projectSlug('D:/w12')), { recursive: true });
   writeFileSync(join(projects, projectSlug('D:/w12'), 'n2.jsonl'), '');
   held.transcript = (session) => (session === 's2' ? join(projects, projectSlug('D:/w12'), 'n2.jsonl') : null);

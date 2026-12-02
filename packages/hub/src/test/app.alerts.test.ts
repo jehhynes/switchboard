@@ -186,7 +186,7 @@ describe('createHubApp', () => {
     const record = { protocol: 1, version: 't', build: 'b', configDir: 'C:/cfg', execPath: '', port: server.port, token: server.token, pid: 1, startedAt: '' };
 
     app.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: false });
-    app.runtime['deps'].store.insertSession({
+    app.runtime['deps'].store.sessions.insertSession({
       id: 'held-1', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false,
       question: null, reports: [], retiredIds: [], external: false, nativeSessionId: 'n', shortId: 'n', codeMode: true, launchId: 'l',
     });
@@ -325,7 +325,7 @@ describe('createHubApp', () => {
     const app = await createHubApp({ home: temp.home, log: (line) => logs.push(line), launch: { openCode: () => { throw new Error('must not open VS Code'); }, openUrl: () => { throw new Error('must not open a URL'); }, openTerminal: (terminal) => { if (terminalError !== null) throw new Error(terminalError); terminals.push(terminal); } }, deps: { exec: node, holder: { connect: async () => connection, lockHeld: async () => true } } });
     closers.push(() => app.close());
     app.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/scratch', start: false });
-    app.runtime['deps'].store.insertSession({
+    app.runtime['deps'].store.sessions.insertSession({
       id: 'held-1', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/scratch', state: 'idle', stateAt: 0, stateDetail: null, outcome: null, outcomeDetail: null, startedAt: 0, endedAt: null, released: false, releasing: false,
       question: null, reports: [], retiredIds: [], external: false, nativeSessionId: 'n-native', shortId: 'n-native', codeMode: true, launchId: 'l',
     });

@@ -1,9 +1,9 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import type { Session, SessionKind, SessionLimit, SessionOutcome, SessionQuestionReport, SessionState } from '../model.js';
-import type { Provider } from '../settings/settings.js';
 import { TURN_STATES } from '../conversation/conversation.js';
-import { flag, json, number, optional, optionalNumber, optionalText, readRow, Statements, text, textAs, writeRow } from './columns.js';
+import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text, textAs } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
+import { insertLogged, updateLogged } from './work.js';
 import type { ChangeLog } from './work.js';
 
 /** A list stored as comma-separated text; empty text is an empty list. */
@@ -36,15 +36,18 @@ function isLimit(value: unknown): value is SessionLimit {
 const SESSION: Columns<Session> = {
   id: text,
   workItemId: number,
+  // Not checked: hubs before pick sessions were removed stored `pick`.
   kind: textAs<SessionKind>(),
-  provider: textAs<Provider>(),
+  // A provider ID, which the provider registry resolves; an unregistered one still reads, so it is not checked here.
+  provider: text,
   nativeSessionId: optionalText,
   shortId: optionalText,
   cwd: text,
-  state: textAs<SessionState>(),
+  state: oneOf<SessionState>({ starting: true, running: true, waiting: true, idle: true, failed: true, ended: true }),
   stateAt: number,
   turnAt: optionalNumber,
   stateDetail: optionalText,
+  // Not checked: the first hubs stored `blocked`.
   outcome: optional(textAs<SessionOutcome>()),
   outcomeDetail: optionalText,
   startedAt: number,
@@ -58,7 +61,7 @@ const SESSION: Columns<Session> = {
   codeMode: flag,
   withoutCodeMode: flag,
   registered: flag,
-  execution: optional(textAs<'app-server'>()),
+  execution: optional(oneOf<'app-server'>({ 'app-server': true })),
   instructionsHash: optionalText,
   instructionsCompactionId: optionalText,
   launchId: optionalText,
@@ -100,27 +103,12 @@ export class SessionQueries {
   }
 
   insertSession(session: Session): void {
-    const params = writeRow('sessions', SESSION, session);
-
-    this.#statements.insert('sessions', params);
-    this.#log.write('sessions', SESSION, 'insert', null, params);
+    insertLogged(this.#statements, this.#log, 'sessions', SESSION, session);
   }
 
   /** Updates the given fields and logs those that changed; throws when no session has the ID. A session that leaves its turn, by a turn end or its end, ends its states' turn (architecture.md § States). */
   updateSession(id: string, patch: Partial<Omit<Session, 'id'>>): void {
-    const params = writeRow('sessions', SESSION, patch);
-
-    if (Object.keys(params).length > 0) {
-      const before = this.#log.logging() ? ((this.#session.get(id) as StoredRow | undefined) ?? null) : null;
-
-      if (this.#statements.update('sessions', params, id) !== 1) {
-        throw new Error(`No sessions row with id ${id}.`);
-      }
-
-      if (before !== null) {
-        this.#log.write('sessions', SESSION, 'update', before, { ...before, ...params });
-      }
-    }
+    updateLogged(this.#statements, this.#log, 'sessions', SESSION, id, patch);
 
     if (patch.state !== undefined && !TURN_STATES.includes(patch.state)) {
       this.#endStateTurns.run(id);

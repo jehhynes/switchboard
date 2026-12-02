@@ -14,7 +14,7 @@ describe('link reports (PRD R52)', () => {
     h.report(session, { kind: 'link', label: 'Issue #1', target: 'https://github.com/o/r/issues/1' });
     h.report(session, { kind: 'done' });
 
-    expect(h.store.linksFor(1)).toMatchObject([
+    expect(h.store.work.linksFor(1)).toMatchObject([
       { ticketId: 1, label: 'Issue #1', target: 'https://github.com/o/r/issues/1' },
       { ticketId: 1, label: 'PR 2', target: 'https://github.com/o/r/pull/2' },
     ]);
@@ -23,7 +23,7 @@ describe('link reports (PRD R52)', () => {
     const [again] = h.poll(issue('1'));
 
     expect(again).toMatchObject({ type: 'triage', workItemId: 2 });
-    expect(h.store.linksFor(1)).toHaveLength(2);
+    expect(h.store.work.linksFor(1)).toHaveLength(2);
   });
 
   it('stores the links a source found when triage succeeds, and none from a late result', () => {
@@ -40,7 +40,7 @@ describe('link reports (PRD R52)', () => {
     h.act({ ...succeeded, links: [pr] });
     h.act({ ...succeeded, links: [{ label: 'Late', target: 'https://github.com/o/r/pull/3' }] });
 
-    expect(h.store.linksFor(1)).toMatchObject([{ ticketId: 1, ...pr, mentioned: false }]);
+    expect(h.store.work.linksFor(1)).toMatchObject([{ ticketId: 1, ...pr, mentioned: false }]);
   });
 
   it('keeps a mentioned link mentioned until a session reports it, and a later triage does not mention it again (PRD R61)', () => {
@@ -54,7 +54,7 @@ describe('link reports (PRD R52)', () => {
     }
 
     h.act({ type: 'triage-succeeded', triageId: triage.triageId, context: 'c', playbook: 'dev:finish', immediacy: null, severity: null, model: null, links: [named, other] });
-    expect(h.store.linksFor(1).map((link) => link.mentioned)).toEqual([true, true]);
+    expect(h.store.work.linksFor(1).map((link) => link.mentioned)).toEqual([true, true]);
 
     const session = h.started(h.act({ type: 'start', workItemId: 1 })[0]);
     h.report(session, { kind: 'link', label: 'Issue #5', target: named.target });
@@ -67,7 +67,7 @@ describe('link reports (PRD R52)', () => {
     }
 
     h.act({ type: 'triage-succeeded', triageId: again.triageId, context: 'c', playbook: 'dev:finish', immediacy: null, severity: null, model: null, links: [named, other] });
-    expect(h.store.linksFor(1).map((link) => [link.target, link.mentioned])).toEqual([
+    expect(h.store.work.linksFor(1).map((link) => [link.target, link.mentioned])).toEqual([
       [named.target, false],
       [other.target, true],
     ]);

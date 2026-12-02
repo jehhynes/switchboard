@@ -28,13 +28,13 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
   describe('question cards (PRD R103)', () => {
     const ASK = 'Two decisions:\n\n1. **Port.** Which port? {#port-choice}\n   - A) 8765 (recommended) — the default.\n   - B) 8799 — free on this machine.\n2. Keep the old route? {#keep-route}\n   - A) Keep it\n   - B) Remove it';
     const ask = (store: Store, id = 'q1', opening = ASK) =>
-      store.addReply({ id, sessionId: 's2', workItemId: store.session('s2')!.workItemId, at: NOW, kind: 'reply', answers: null, opening, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: id });
+      store.conversations.addReply({ id, sessionId: 's2', workItemId: store.sessions.session('s2')!.workItemId, at: NOW, kind: 'reply', answers: null, opening, source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: id });
     const card = (patch: Record<string, unknown> = {}) => ({ card: 'reply:q1', slug: 'port-choice', letters: ['B'], other: '', ...patch });
     const setupCards = () => {
       const context = setupSend();
 
       // Every reply here follows the rules after the cutover.
-      context.store.setPagePref('questionsLedgerSince', '1');
+      context.store.pageState.setPagePref('questionsLedgerSince', '1');
       ask(context.store);
       return context;
     };
@@ -49,7 +49,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const { service, store, open, body } = context;
 
       counter = service;
-      store.setPagePref('questionsLedgerSince', '1');
+      store.pageState.setPagePref('questionsLedgerSince', '1');
       ask(store);
 
       // A page that connects while a card waits is listed with its count; the dismissal of a question then lists the new count.
@@ -103,9 +103,9 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect(service.waitingQuestions({ status: 'running', sessions: [] })).toBe(0);
 
       // An ended Code Mode session is read-only until Resume; an ended app-server thread takes a message, which resumes it.
-      store.updateSession('s2', { state: 'ended' });
+      store.sessions.updateSession('s2', { state: 'ended' });
       expect(service.waitingQuestions(running)).toBe(0);
-      store.updateSession('s2', { codeMode: false, execution: 'app-server', provider: 'codex' });
+      store.sessions.updateSession('s2', { codeMode: false, execution: 'app-server', provider: 'codex' });
       expect(service.waitingQuestions(running)).toBe(2);
     });
 
@@ -125,7 +125,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       reads.mockClear();
       expect(service.waitingQuestions(running)).toBe(2);
       expect(reads.mock.calls.filter(([id]) => id === 's2')).toHaveLength(0);
-      store.addDismissal('s2', 'q1', 'keep-route', NOW);
+      store.conversations.addDismissal('s2', 'q1', 'keep-route', NOW);
       expect(service.waitingQuestions(running)).toBe(1);
     });
 
@@ -137,11 +137,11 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect(service.waitingQuestions(running)).toBe(2);
       const answer = messageOf(await sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
 
-      store.updateMessage(answer.id, { delivery: 'sent' });
+      store.conversations.updateMessage(answer.id, { delivery: 'sent' });
       expect(service.waitingQuestions(running)).toBe(1);
-      store.updateMessage(answer.id, { delivery: 'unconfirmed', error: 'Not in the transcript.' });
+      store.conversations.updateMessage(answer.id, { delivery: 'unconfirmed', error: 'Not in the transcript.' });
       expect(service.waitingQuestions(running)).toBe(2);
-      store.updateMessage(answer.id, { delivery: 'sent', error: null });
+      store.conversations.updateMessage(answer.id, { delivery: 'sent', error: null });
       expect(service.waitingQuestions(running)).toBe(1);
     });
 
@@ -167,7 +167,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect(service.ledger('s2').open).toContain('reply:q2#another-one');
       const asked = service.ledger('s2');
 
-      store.addDismissal('s2', 'q2', 'another-one', NOW);
+      store.conversations.addDismissal('s2', 'q2', 'another-one', NOW);
       expect(service.ledger('s2')).not.toBe(asked);
       expect(service.ledger('s2').questions.get('reply:q2#another-one')?.state).toBe('dismissed');
     });
@@ -180,10 +180,10 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect(service.questionsView('s2').carried).toEqual([]);
 
       for (let index = 0; index < CONVERSATION_RETENTION + 5; index++) {
-        store.addReply({ id: `a${index}`, sessionId: 's2', workItemId: store.session('s2')!.workItemId, at: NOW, kind: 'aside', answers: null, opening: 'Step.', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: `a${index}` });
+        store.conversations.addReply({ id: `a${index}`, sessionId: 's2', workItemId: store.sessions.session('s2')!.workItemId, at: NOW, kind: 'aside', answers: null, opening: 'Step.', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: `a${index}` });
       }
 
-      expect(store.reply('q1')).toBeNull();
+      expect(store.conversations.reply('q1')).toBeNull();
       const view2 = service.questionsView('s2');
 
       expect(view2.carried!.map((one) => [one.card, one.replyId, one.question.slug, one.question.options.map((option) => option.label), one.state])).toEqual([
@@ -203,12 +203,12 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       ]);
       // With none open, it stays only while an answer is still being sent.
       expect((await cardDismissVia(service, { window: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).status).toBe(200);
-      expect(store.message(sent.id)?.delivery).toBe('open');
+      expect(store.conversations.message(sent.id)?.delivery).toBe('open');
       expect(carried()).toEqual([
         ['reply:q1#port-choice', 'answered'],
         ['reply:q1#keep-route', 'dismissed'],
       ]);
-      store.updateMessage(sent.id, { delivery: 'sent' });
+      store.conversations.updateMessage(sent.id, { delivery: 'sent' });
       expect(carried()).toEqual([]);
     });
 
@@ -219,19 +219,19 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect((await cardDismissVia(service, { window: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).status).toBe(200);
 
       for (let index = 0; index < CONVERSATION_RETENTION + 5; index++) {
-        store.addReply({ id: `a${index}`, sessionId: 's2', workItemId: store.session('s2')!.workItemId, at: NOW, kind: 'aside', answers: null, opening: 'Step.', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: `a${index}` });
+        store.conversations.addReply({ id: `a${index}`, sessionId: 's2', workItemId: store.sessions.session('s2')!.workItemId, at: NOW, kind: 'aside', answers: null, opening: 'Step.', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: `a${index}` });
       }
 
-      expect(store.reply('q1')).toBeNull();
+      expect(store.conversations.reply('q1')).toBeNull();
       expect(service.questionsView('s2')).toMatchObject({ open: 1, oldest: 'reply:q1' });
 
       const sent = messageOf(await sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
 
-      expect(store.message(sent.id)?.answers).toEqual([
+      expect(store.conversations.message(sent.id)?.answers).toEqual([
         { replyId: 'q1', slug: 'port-choice', letters: ['B'], other: '', via: 'card' },
         { replyId: 'q1', slug: 'keep-route', letters: [], other: '', via: 'card', dismissed: true },
       ]);
-      expect(store.dismissals('s2')[0]?.reportedIn).toBe(sent.id);
+      expect(store.conversations.dismissals('s2')[0]?.reportedIn).toBe(sent.id);
     });
 
     it('tells a dismissal again with the next answer when the answer message that told it is unconfirmed', async () => {
@@ -241,13 +241,13 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       await cardDismissVia(service, { window: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' });
       const first = messageOf(await sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
 
-      expect(store.dismissals('s2')[0]?.reportedIn).toBe(first.id);
-      store.updateMessage(first.id, { delivery: 'unconfirmed', error: 'Not in the transcript.' });
+      expect(store.conversations.dismissals('s2')[0]?.reportedIn).toBe(first.id);
+      store.conversations.updateMessage(first.id, { delivery: 'unconfirmed', error: 'Not in the transcript.' });
 
       const second = messageOf(await sendVia(service, body(mine.key, { text: undefined, answers: [card()], opId: 'op-second' })));
 
-      expect(store.message(second.id)?.answers).toContainEqual({ replyId: 'q1', slug: 'keep-route', letters: [], other: '', via: 'card', dismissed: true });
-      expect(store.dismissals('s2')[0]?.reportedIn).toBe(second.id);
+      expect(store.conversations.message(second.id)?.answers).toContainEqual({ replyId: 'q1', slug: 'keep-route', letters: [], other: '', via: 'card', dismissed: true });
+      expect(store.conversations.dismissals('s2')[0]?.reportedIn).toBe(second.id);
     });
 
     it('tells a dismissal again after retention when the answer message that told it comes back not sent', async () => {
@@ -257,21 +257,21 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       await cardDismissVia(service, { window: mine.key, scopeGen: 1, opId: 'x1', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' });
       const first = messageOf(await sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
 
-      expect(store.dismissals('s2')[0]?.reportedIn).toBe(first.id);
-      expect(store.message(first.id)?.delivery).toBe('open');
+      expect(store.conversations.dismissals('s2')[0]?.reportedIn).toBe(first.id);
+      expect(store.conversations.message(first.id)?.delivery).toBe('open');
 
       for (let index = 0; index < CONVERSATION_RETENTION + 5; index++) {
-        store.addReply({ id: `a${index}`, sessionId: 's2', workItemId: store.session('s2')!.workItemId, at: NOW, kind: 'aside', answers: null, opening: 'Step.', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: `a${index}` });
+        store.conversations.addReply({ id: `a${index}`, sessionId: 's2', workItemId: store.sessions.session('s2')!.workItemId, at: NOW, kind: 'aside', answers: null, opening: 'Step.', source: 'transcript', replaces: null, rewrittenBy: null, withdrawn: false, transcriptUuid: `a${index}` });
       }
 
-      expect(store.reply('q1')).toBeNull();
-      store.updateMessage(first.id, { delivery: 'not-sent' });
-      store.unreportDismissals('s2', first.id);
+      expect(store.conversations.reply('q1')).toBeNull();
+      store.conversations.updateMessage(first.id, { delivery: 'not-sent' });
+      store.conversations.unreportDismissals('s2', first.id);
       expect(service.questionsView('s2').open).toBe(1);
 
       const again = messageOf(await sendVia(service, body(mine.key, { opId: 'op-2', text: undefined, answers: [card()] })));
 
-      expect(store.message(again.id)?.answers?.map((one) => [one.slug, one.dismissed === true])).toEqual([
+      expect(store.conversations.message(again.id)?.answers?.map((one) => [one.slug, one.dismissed === true])).toEqual([
         ['port-choice', false],
         ['keep-route', true],
       ]);
@@ -284,7 +284,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
 
       expect(answer.status).toBe(200);
       expect(messageOf(answer).text).toBe('[answers]\n- port-choice: Which port? → B) 8799; Comment: unless it is taken\n- keep-route: Keep the old route? → Comment: keep it, for now');
-      expect(store.message(messageOf(answer).id)?.answers).toEqual([
+      expect(store.conversations.message(messageOf(answer).id)?.answers).toEqual([
         { replyId: 'q1', slug: 'port-choice', letters: ['B'], other: 'unless it is taken', via: 'card' },
         { replyId: 'q1', slug: 'keep-route', letters: [], other: 'keep it, for now', via: 'card' },
       ]);
@@ -319,7 +319,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const mine = open(2);
       const typed = messageOf(await sendVia(service, body(mine.key, { text: 'port-choice A, keep-route: B' })));
 
-      expect(store.message(typed.id)?.answers).toEqual([
+      expect(store.conversations.message(typed.id)?.answers).toEqual([
         { replyId: 'q1', slug: 'port-choice', letters: ['A'], other: '', via: 'typed' },
         { replyId: 'q1', slug: 'keep-route', letters: ['B'], other: '', via: 'typed' },
       ]);
@@ -331,13 +331,13 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       // A message that answers nothing is stored with no links and leaves the question open.
       const other = messageOf(await sendVia(service, body(mine.key, { opId: 'op-2', text: 'Hold off on the route for now.' })));
 
-      expect(store.message(other.id)?.answers).toEqual([]);
+      expect(store.conversations.message(other.id)?.answers).toEqual([]);
       expect(service.ledger('s2').open).toEqual(['reply:q2#port-choice']);
       // A lone letter answers the current question of the card the operator works in.
       expect((await cardDraftVia(service, { window: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q2', draft: { step: 'port-choice', picks: {} } })).status).toBe(200);
       const lone = messageOf(await sendVia(service, body(mine.key, { opId: 'op-3', text: 'b' })));
 
-      expect(store.message(lone.id)?.answers).toEqual([{ replyId: 'q2', slug: 'port-choice', letters: ['B'], other: '', via: 'typed' }]);
+      expect(store.conversations.message(lone.id)?.answers).toEqual([{ replyId: 'q2', slug: 'port-choice', letters: ['B'], other: '', via: 'typed' }]);
     });
 
     it('keeps each card\'s draft for every window, sends it in hello and as questions events, and refuses a malformed one', async () => {
@@ -370,7 +370,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const context = setupSend(new FakeHeld(), { questionsSettled: (id) => settledFor.push(id) });
       const { service, store, open, body, view } = context;
 
-      store.setPagePref('questionsLedgerSince', '1');
+      store.pageState.setPagePref('questionsLedgerSince', '1');
       ask(store);
       const mine = open(2);
       const dismiss = (slug: string) => cardDismissVia(service, { window: mine.key, scopeGen: 1, opId: `x-${slug}`, sessionId: 's2', card: 'reply:q1', slug });
@@ -379,7 +379,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       // A stale generation, or another session than the page shows, dismisses nothing.
       expect(await cardDismissVia(service, { window: mine.key, scopeGen: 9, opId: 'x-stale', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
       expect((await cardDismissVia(service, { window: mine.key, scopeGen: 1, opId: 'x-other', sessionId: 's1', card: 'reply:q1', slug: 'keep-route' })).status).toBe(403);
-      expect(store.dismissals('s2')).toEqual([]);
+      expect(store.conversations.dismissals('s2')).toEqual([]);
       expect(await dismiss('keep-route')).toEqual({ status: 200, body: { done: true } });
       expect(await dismiss('keep-route')).toEqual({ status: 409, body: { error: 'That question was dismissed.' } });
       expect(await dismiss('no-such-one')).toEqual({ status: 409, body: { error: 'That question is not on this card.' } });
@@ -389,7 +389,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const sent = messageOf(await sendVia(service, body(mine.key, { text: undefined, answers: [card()] })));
 
       expect(sent.text).toBe('[answers]\n- port-choice: Which port? → B) 8799\n- keep-route: Keep the old route? → No answer (dismissed)');
-      expect(store.dismissals('s2')).toEqual([{ replyId: 'q1', slug: 'keep-route', at: expect.any(Number), afterId: 'q1', reportedIn: sent.id }]);
+      expect(store.conversations.dismissals('s2')).toEqual([{ replyId: 'q1', slug: 'keep-route', at: expect.any(Number), afterId: 'q1', reportedIn: sent.id }]);
       // A told dismissal is not told again.
       ask(store, 'q2', '1. Another? {#another-one}\n   - A) x\n   - B) y');
       expect(messageOf(await sendVia(service, body(mine.key, { opId: 'op-2', text: undefined, answers: [card({ card: 'reply:q2', slug: 'another-one', letters: ['A'] })] }))).text).toBe('[answers]\n- another-one: Another? → A) x');
@@ -424,10 +424,10 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       await cardDraftVia(service, { window: mine.key, scopeGen: 1, opId: 'd1', sessionId: 's2', card: 'reply:q1', draft });
       const sent = messageOf(await sendVia(service, body(mine.key, { text: undefined, answers: [card(), card({ slug: 'keep-route', letters: ['A'] })] })));
 
-      expect(store.message(sent.id)?.delivery).toBe('open');
+      expect(store.conversations.message(sent.id)?.delivery).toBe('open');
       expect(service.questionsView('s2').drafts['reply:q1']).toEqual(draft);
       // Once it is sent, the draft of a card with nothing open goes.
-      store.updateMessage(sent.id, { delivery: 'sent' });
+      store.conversations.updateMessage(sent.id, { delivery: 'sent' });
       expect(service.questionsView('s2').drafts['reply:q1']).toBeUndefined();
     });
   });

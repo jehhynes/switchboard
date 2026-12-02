@@ -157,7 +157,7 @@ describe('the web page routes', () => {
 
     const browserPosts: unknown[] = [];
     const page: PageRoutes = {
-      access: new PageAccess(store),
+      access: new PageAccess(store.access),
       remote: () => remoteAccess,
       hubLog,
       browser: {
@@ -505,13 +505,13 @@ describe('the web page routes', () => {
     const hashOf = (cookie: string) => createHash('sha256').update(cookie).digest('hex');
     const labels = async () => (JSON.parse((await send(server.port, 'POST', '/page/devices', { Authorization: `Bearer ${server.token}` })).body) as { devices: Array<{ id: string; label: string }> }).devices.map((one) => [one.id, one.label]);
 
-    store.savePageSession(hashOf(old), Date.now());
-    store.savePageSession(hashOf(named), Date.now(), { label: 'Mac · Safari', host: null, login: null });
+    store.access.savePageSession(hashOf(old), Date.now());
+    store.access.savePageSession(hashOf(named), Date.now(), { label: 'Mac · Safari', host: null, login: null });
     // A request without a User-Agent leaves it unnamed; a refused one names nothing.
     expect((await send(server.port, 'GET', '/v1/page/list', { Cookie: `sb_page=${old}` })).status).toBe(200);
-    expect(store.pageSession(hashOf(old))?.label).toBe('');
+    expect(store.access.pageSession(hashOf(old))?.label).toBe('');
     expect((await send(server.port, 'GET', '/v1/page/list', { Cookie: `sb_page=${'ef'.repeat(32)}`, 'User-Agent': edge })).status).toBe(401);
-    expect(store.pageSessions()).toHaveLength(2);
+    expect(store.access.pageSessions()).toHaveLength(2);
 
     for (const cookie of [old, named]) {
       expect((await send(server.port, 'GET', '/v1/page/list', { Cookie: `sb_page=${cookie}`, 'User-Agent': edge })).status).toBe(200);

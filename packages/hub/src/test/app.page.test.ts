@@ -52,7 +52,7 @@ describe('createHubApp', () => {
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
     const old = Date.now() - 90 * 86_400_000;
 
-    writer.updateWorkItem(1, { status: 'done', doneAt: old, doneReason: 'operator' });
+    writer.work.updateWorkItem(1, { status: 'done', doneAt: old, doneReason: 'operator' });
     writer.close();
     // Another work item builds a snapshot without the old one.
     app.runtime.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
@@ -99,9 +99,9 @@ describe('createHubApp', () => {
     const places = (await routeOf(app, FOLDERS.path)({ window: page })).body as { recent: string[] };
     expect(places.recent).toEqual([realpathSync.native(other), realpathSync.native(temp.home)]);
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
-    expect(writer.workItem(1)).toMatchObject({ interactive: true, model: 'gpt-6.2-sol' });
-    expect(writer.workItem(2)).toMatchObject({ interactive: true, taskPrompt: 'Find the bug' });
-    expect(writer.workItem(3)).toMatchObject({ interactive: false, model: 'gpt-6.2-sol', taskPrompt: 'Sweep the logs' });
+    expect(writer.work.workItem(1)).toMatchObject({ interactive: true, model: 'gpt-6.2-sol' });
+    expect(writer.work.workItem(2)).toMatchObject({ interactive: true, taskPrompt: 'Find the bug' });
+    expect(writer.work.workItem(3)).toMatchObject({ interactive: false, model: 'gpt-6.2-sol', taskPrompt: 'Sweep the logs' });
     writer.close();
   });
 
@@ -121,9 +121,9 @@ describe('createHubApp', () => {
 
     // One ad-hoc ticket with one work item, the one both answered.
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
-    const keys = writer.adhocKeys();
+    const keys = writer.work.adhocKeys();
     expect(keys).toHaveLength(1);
-    expect(writer.workItemsForTicket(writer.findTicket('adhoc', keys[0]!)!.id).map((item) => item.id)).toEqual([(first.body as { workItemId: number }).workItemId]);
+    expect(writer.work.workItemsForTicket(writer.work.findTicket('adhoc', keys[0]!)!.id).map((item) => item.id)).toEqual([(first.body as { workItemId: number }).workItemId]);
     writer.close();
   });
 
@@ -159,8 +159,8 @@ describe('createHubApp', () => {
     await restarted.activity.settled();
 
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
-    expect(writer.workItem(3)).toMatchObject({ taskPrompt: 'Sweep the logs' });
-    expect(writer.workItem(4)).toBeNull();
+    expect(writer.work.workItem(3)).toMatchObject({ taskPrompt: 'Sweep the logs' });
+    expect(writer.work.workItem(4)).toBeNull();
     writer.close();
   });
 
@@ -174,7 +174,7 @@ describe('createHubApp', () => {
 
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
-    writer.updateSession(writer.sessionsFor(1)[0]!.id, { state: 'idle' });
+    writer.sessions.updateSession(writer.sessions.sessionsFor(1)[0]!.id, { state: 'idle' });
 
     /** Shows work item 1 on `key` and posts New conversation… with `text`, as a page that shows it does. */
     const send = async (hub: HubApp, key: string, text: string) => {
@@ -194,7 +194,7 @@ describe('createHubApp', () => {
 
     expect(await send(restarted, restarted.page!.opened(false, false, 'sign-in-a'), 'Start over')).toEqual(made);
     await restarted.activity.settled();
-    expect(writer.sessionsFor(1)).toHaveLength(2);
+    expect(writer.sessions.sessionsFor(1)).toHaveLength(2);
     writer.close();
   });
 
@@ -208,18 +208,18 @@ describe('createHubApp', () => {
     await app.activity.settled();
 
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
-    const first = writer.sessionsFor(1)[0]!;
+    const first = writer.sessions.sessionsFor(1)[0]!;
 
-    writer.updateSession(first.id, { state: 'idle' });
+    writer.sessions.updateSession(first.id, { state: 'idle' });
 
     const scopeGen = (await routeOf(app, SELECT.path)({ window: page, opId: 's', workItemId: 1 })).body as { scopeGen: number };
     expect(await app.post['/v1/conversation/page-conversation']!({ window: page, scopeGen: scopeGen.scopeGen, opId: 'u', text: 'Start over', provider: 'gemini' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
     const made = await app.post['/v1/conversation/page-conversation']!({ window: page, scopeGen: scopeGen.scopeGen, opId: 'n', text: 'Start over', provider: 'codex' });
 
     expect(made).toMatchObject({ status: 200, body: { workItemId: 1 } });
-    expect(writer.sessionsFor(1).map((one) => one.id)).toEqual([first.id, (made.body as { sessionId: string }).sessionId]);
+    expect(writer.sessions.sessionsFor(1).map((one) => one.id)).toEqual([first.id, (made.body as { sessionId: string }).sessionId]);
     // No new work item: the conversation stays the one the operator had selected.
-    expect(writer.workItem(2)).toBeNull();
+    expect(writer.work.workItem(2)).toBeNull();
     writer.close();
   });
 
@@ -235,7 +235,7 @@ describe('createHubApp', () => {
     const ticketId = (app.runtime.snapshot() as { workItems: { ticket: { id: number } }[] }).workItems[0]!.ticket.id;
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
-    writer.addLink({ ticketId, label: 'PR #5', target: 'https://github.com/o/r/pull/5', reportedAt: 1, mentioned: false });
+    writer.work.addLink({ ticketId, label: 'PR #5', target: 'https://github.com/o/r/pull/5', reportedAt: 1, mentioned: false });
     writer.close();
     // Another work item builds a snapshot with the link.
     app.runtime.send({ type: 'adhoc', prompt: 'Something else', repoRoot: 'D:/scratch', start: false });
@@ -288,8 +288,8 @@ describe('createHubApp', () => {
     const ticketId = (app.runtime.snapshot() as { workItems: { ticket: { id: number } }[] }).workItems[0]!.ticket.id;
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
-    writer.linkWorktree({ ticketId, path: worktree, branch: '101', linkedBy: 'report' });
-    writer.updateWorkItem(1, { status: 'awaiting-approval' });
+    writer.work.linkWorktree({ ticketId, path: worktree, branch: '101', linkedBy: 'report' });
+    writer.work.updateWorkItem(1, { status: 'awaiting-approval' });
     writer.work.setApproval({ workItemId: 1, prompt: '/publish', summary: null, draft: report, state: 'none' });
     writer.close();
     // Another work item builds a snapshot with the worktree and the report.
@@ -381,7 +381,7 @@ describe('createHubApp', () => {
 
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
 
-    [1, 2, 3].forEach((id) => writer.updateWorkItem(id, { status: 'awaiting-approval', readyAt: id * 1000 }));
+    [1, 2, 3].forEach((id) => writer.work.updateWorkItem(id, { status: 'awaiting-approval', readyAt: id * 1000 }));
     writer.close();
     // Another work item builds a snapshot with the three ready.
     app.runtime.send({ type: 'adhoc', prompt: 'Rebuild', repoRoot: 'D:/scratch', start: false });
@@ -390,7 +390,7 @@ describe('createHubApp', () => {
     const page = app.page!.opened();
     const order = () => {
       const reader = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
-      const ids = reader.readyWorkItems().map((item) => item.id);
+      const ids = reader.work.readyWorkItems().map((item) => item.id);
 
       reader.close();
       return ids;

@@ -223,13 +223,13 @@ describe('pull request status for any source', () => {
     await runtime.pollSource('desk');
     await activity.settled();
     // The case names the pull request in two spellings; it shows once, with its status.
-    store.addLink({ ticketId: 1, label: 'Fix', target: 'https://github.com/Acme/App/pull/12/files', reportedAt: T0, mentioned: false });
-    store.addLink({ ticketId: 1, label: 'Pull request #12', target: 'https://github.com/acme/app/pull/12', reportedAt: T0, mentioned: true });
+    store.work.addLink({ ticketId: 1, label: 'Fix', target: 'https://github.com/Acme/App/pull/12/files', reportedAt: T0, mentioned: false });
+    store.work.addLink({ ticketId: 1, label: 'Pull request #12', target: 'https://github.com/acme/app/pull/12', reportedAt: T0, mentioned: true });
     await runtime.pollSource('desk');
     await activity.settled();
 
     expect(source.polls).toBe(0);
-    expect(store.ticket(1)?.source).toBe('desk');
+    expect(store.work.ticket(1)?.source).toBe('desk');
     expect(paths).toEqual(['/opt/gh']);
     expect(gh.mock.calls[0]![0]).toContain('repository(owner: "acme", name: "app") { pullRequest(number: 12)');
     const row = listView(runtime.snapshot(), T0, 'W').groups.flatMap((group) => group.rows).find((one) => one.key === 'item:1');

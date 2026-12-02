@@ -75,8 +75,8 @@ describe('applyPoll (PRD R7, R10, R85)', () => {
     });
     const [ended, active, bare] = ['1', '2', '3'].map((key) => itemsOf(store, key)[0]!);
 
-    store.insertSession(session('s1', ended!.id, 'ended'));
-    store.insertSession(session('s2', active!.id, 'running'));
+    store.sessions.insertSession(session('s1', ended!.id, 'ended'));
+    store.sessions.insertSession(session('s2', active!.id, 'running'));
 
     const done: { id: number; assigned: boolean }[] = [];
 

@@ -21,9 +21,9 @@ function setup(resume?: (sessionId: string) => Promise<string | null>) {
   const first = item(1,{sessions:[session({provider:'codex',execution:'app-server',nativeSessionId:'thread-1',shortId:'thread-1',launchId:'launch-1'})]});
   const second = item(2,{sessions:[session({id:'s2',workItemId:2,provider:'codex',execution:'app-server',nativeSessionId:'thread-2',shortId:'thread-2',launchId:'launch-2',cwd:'D:/other'})]});
   for (const one of [first,second]) {
-    store.insertTicket(one.ticket as never); store.insertWorkItem({ticketId:one.ticketId,playbook:null,status:'running',createdAt:1_000} as never); store.insertSession(one.sessions[0]!);
+    store.work.insertTicket(one.ticket as never); store.work.insertWorkItem({ticketId:one.ticketId,playbook:null,status:'running',createdAt:1_000} as never); store.sessions.insertSession(one.sessions[0]!);
   }
-  const scopes=new PageScopes({store,windows:'C:/sb/windows',newKey:()=>`key-${++keys}`});
+  const scopes=new PageScopes({store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) },windows:'C:/sb/windows',newKey:()=>`key-${++keys}`});
   scopes.update(snapshot([first,second]));
   const key=scopes.openPage();
   const other=scopes.openPage();
@@ -52,32 +52,32 @@ describe('Codex conversation adapter and shared service',()=>{
   });
   it('resumes an ended thread before sending a message typed to it, under its new launch, and gives the message back when it cannot',async()=>{
     let refuse:string|null=null;
-    const resume=vi.fn(async(sessionId:string)=>{if(refuse===null)p.store.updateSession(sessionId,{state:'idle',endedAt:null,released:false,launchId:'launch-2'});return refuse;});
+    const resume=vi.fn(async(sessionId:string)=>{if(refuse===null)p.store.sessions.updateSession(sessionId,{state:'idle',endedAt:null,released:false,launchId:'launch-2'});return refuse;});
     const p=setup(resume);await p.service.poll();
-    p.store.updateSession('s1',{state:'ended',endedAt:1_000,released:true});
-    expect(sessionView(p.store.session('s1')!, sessionViewOf(BUILT_IN_PROVIDERS, p.store.session('s1')!),true,false)).toMatchObject({conversation:'full',reason:null,state:'ended'});
+    p.store.sessions.updateSession('s1',{state:'ended',endedAt:1_000,released:true});
+    expect(sessionView(p.store.sessions.session('s1')!, sessionViewOf(BUILT_IN_PROVIDERS, p.store.sessions.session('s1')!),true,false)).toMatchObject({conversation:'full',reason:null,state:'ended'});
     const result=await sendVia(p.service, p.body);expect(result.status).toBe(200);
     const id=(result.body as {message:{id:string}}).message.id;
     await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',id,'hello',[],undefined,expect.any(Function)));
     expect(resume).toHaveBeenCalledWith('s1');
-    expect(p.store.message(id)?.delivery).toBe('sent');
+    expect(p.store.conversations.message(id)?.delivery).toBe('sent');
 
-    p.store.updateSession('s1',{state:'ended',endedAt:2_000,released:true});refuse='A newer session of this work item started; this one cannot resume.';
+    p.store.sessions.updateSession('s1',{state:'ended',endedAt:2_000,released:true});refuse='A newer session of this work item started; this one cannot resume.';
     const refused=await sendVia(p.service, {...p.body,launch:'launch-2',opId:'op-2'});
     const gone=(refused.body as {message:{id:string}}).message.id;
-    await vi.waitFor(()=>expect(p.store.message(gone)).toBeNull());
+    await vi.waitFor(()=>expect(p.store.conversations.message(gone)).toBeNull());
     expect(p.frames.some(f=>f['type']==='message'&&(f['message'] as Json)['id']===gone&&(f['message'] as Json)['delivery']==='not-sent'&&(f['message'] as Json)['error']===refuse)).toBe(true);
     expect(p.runner.send).toHaveBeenCalledTimes(1);
     // A session that never got a thread ID has nothing to resume.
-    expect(sessionView({...p.store.session('s1')!,nativeSessionId:null}, sessionViewOf(BUILT_IN_PROVIDERS, {...p.store.session('s1')!,nativeSessionId:null}),true,false)).toMatchObject({conversation:'read-only',reason:'The session has ended.'});
+    expect(sessionView({...p.store.sessions.session('s1')!,nativeSessionId:null}, sessionViewOf(BUILT_IN_PROVIDERS, {...p.store.sessions.session('s1')!,nativeSessionId:null}),true,false)).toMatchObject({conversation:'read-only',reason:'The session has ended.'});
   });
   it('resumes an ended thread whose last follow failed, rather than refusing with that failure',async()=>{
-    const resume=vi.fn(async(sessionId:string)=>{p.store.updateSession(sessionId,{state:'idle',endedAt:null,released:false,launchId:'launch-2'});return null;});
+    const resume=vi.fn(async(sessionId:string)=>{p.store.sessions.updateSession(sessionId,{state:'idle',endedAt:null,released:false,launchId:'launch-2'});return null;});
     const p=setup(resume);
     p.runner.follow.mockRejectedValueOnce(new Error('daemon gone'));
     await p.service.poll();
-    expect(p.adapter().cannotSend(p.store.session('s1')!)).toContain('daemon gone');
-    p.store.updateSession('s1',{state:'ended',endedAt:1_000,released:true});
+    expect(p.adapter().cannotSend(p.store.sessions.session('s1')!)).toContain('daemon gone');
+    p.store.sessions.updateSession('s1',{state:'ended',endedAt:1_000,released:true});
     expect((await sendVia(p.service, p.body)).status).toBe(200);
     await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledTimes(1));
     expect(resume).toHaveBeenCalledWith('s1');
@@ -87,36 +87,36 @@ describe('Codex conversation adapter and shared service',()=>{
     // A thread started elsewhere cannot be resumed before its first turn (mechanics M108).
     p.runner.follow.mockRejectedValueOnce(new AppServerError('thread/resume failed: no rollout found for thread id thread-1',true));
     await p.service.poll();
-    expect(p.adapter().cannotSend(p.store.session('s1')!)).toBeNull();
-    expect(p.store.conversation('s1',null,10).items).toEqual([]);
+    expect(p.adapter().cannotSend(p.store.sessions.session('s1')!)).toBeNull();
+    expect(p.store.conversations.conversation('s1',null,10).items).toEqual([]);
     expect(JSON.stringify(p.frames)).not.toContain('Codex conversation unavailable');
     // Polling goes on, and the thread's first turn shows once it is there.
     p.turns([{items:[(recorded.user['params'] as Json)['item'],(recorded.reply['params'] as Json)['item']]}]);
     p.advance();await p.service.poll();
-    expect(p.store.conversation('s1',null,10).items.map(i=>i.type)).toEqual(['message','reply']);
+    expect(p.store.conversations.conversation('s1',null,10).items.map(i=>i.type)).toEqual(['message','reply']);
     // Any other failure still says the conversation is unavailable.
     p.runner.follow.mockRejectedValueOnce(new AppServerError('Codex refused the request.',true));
     ++p.server.generation;p.advance();await p.service.poll();
-    expect(p.adapter().cannotSend(p.store.session('s1')!)).toContain('Codex conversation unavailable');
+    expect(p.adapter().cannotSend(p.store.sessions.session('s1')!)).toContain('Codex conversation unavailable');
   });
   it('refuses a message to an ended thread when the hub cannot resume it',async()=>{
     const p=setup();await p.service.poll();
-    p.store.updateSession('s1',{state:'ended',endedAt:1_000,released:true});
+    p.store.sessions.updateSession('s1',{state:'ended',endedAt:1_000,released:true});
     const id=((await sendVia(p.service, p.body)).body as {message:{id:string}}).message.id;
-    await vi.waitFor(()=>expect(p.store.message(id)).toBeNull());
+    await vi.waitFor(()=>expect(p.store.conversations.message(id)).toBeNull());
     expect(p.runner.send).not.toHaveBeenCalled();
   });
   it('buffers a live reply until older history is imported, so it answers the right message',async()=>{
     const p=setup();
     p.runner.history.mockImplementationOnce(async()=>{p.emit(recorded.reply);return [{items:[(recorded.user['params'] as Json)['item']]}];});
     await p.service.poll();
-    const ordered=p.store.conversation('s1',null,100).items;
+    const ordered=p.store.conversations.conversation('s1',null,100).items;
     expect(ordered.map(i=>i.type)).toEqual(['message','reply']);
-    expect(p.store.latestReplies('s1',10)[0]?.answers).toBe(ordered[0]!.id);
+    expect(p.store.conversations.latestReplies('s1',10)[0]?.answers).toBe(ordered[0]!.id);
   });
   it('holds back a turn end while a thread is not followed or live items wait, and catches up on request (PRD R103)',async()=>{
     const p=setup();
-    const s1=()=>p.store.session('s1')!;
+    const s1=()=>p.store.sessions.session('s1')!;
     expect(p.adapter().pending(s1())).toBe(true);
     expect(p.service.catchUp('s1')).not.toBeNull();
     await p.service.catchUp('s1');
@@ -128,17 +128,17 @@ describe('Codex conversation adapter and shared service',()=>{
     p.turns([{items:[(recorded.reply['params'] as Json)['item']]}]);
     expect(p.adapter().pending(s1())).toBe(true);
     await p.service.catchUp('s1');
-    expect(p.store.conversation('s1',null,10).items.map(i=>i.type)).toEqual(['reply']);
+    expect(p.store.conversations.conversation('s1',null,10).items.map(i=>i.type)).toEqual(['reply']);
     expect(p.adapter().pending(s1())).toBe(false);
   });
   it('reads recorded native entries once, filters tool output, and scopes every event without Claude hooks or screens',async()=>{
     const p=setup();
-    expect(sessionView(p.store.session('s1')!, sessionViewOf(BUILT_IN_PROVIDERS, p.store.session('s1')!),true,false).conversation).toBe('full');
+    expect(sessionView(p.store.sessions.session('s1')!, sessionViewOf(BUILT_IN_PROVIDERS, p.store.sessions.session('s1')!),true,false).conversation).toBe('full');
     p.turns([{items:[(recorded.user['params'] as Json)['item'],(recorded.reply['params'] as Json)['item'],{type:'commandExecution',id:'tool-1',aggregatedOutput:'secret tool output'}]}]);
     await p.service.poll(); await p.service.poll();
     p.emit(recorded.reply);p.emit(recorded.reply);
-    expect(p.store.conversation('s1',null,100).items.map(i=>i.type)).toEqual(['message','reply']);
-    expect(p.store.latestReplies('s1',10)[0]?.opening).toBe('OSPREY HERON');
+    expect(p.store.conversations.conversation('s1',null,100).items.map(i=>i.type)).toEqual(['message','reply']);
+    expect(p.store.conversations.latestReplies('s1',10)[0]?.opening).toBe('OSPREY HERON');
     expect(p.others.some(e=>e['type']==='reply'||e['type']==='message')).toBe(false);
     expect(p.frames.filter(e=>e['type']==='reply')).toHaveLength(1);
   });
@@ -150,7 +150,7 @@ describe('Codex conversation adapter and shared service',()=>{
     await vi.waitFor(()=>expect(p.runner.send).toHaveBeenCalledWith('thread-1',message.id,'hello',[],undefined,expect.any(Function)));
     const event=structuredClone(recorded.user);const raw=(event['params'] as Json)['item'] as Json;raw['clientId']=message.id;raw['content']=[{type:'text',text:'hello'}];
     p.emit(event);p.emit(event);
-    expect(p.store.message(message.id)).toMatchObject({delivery:'sent',provisional:false,transcriptUuid:'native-message'});
+    expect(p.store.conversations.message(message.id)).toMatchObject({delivery:'sent',provisional:false,transcriptUuid:'native-message'});
     expect((await sendVia(p.service, p.body)).status).toBe(200);expect(p.runner.send).toHaveBeenCalledTimes(1);
     expect((await sendVia(p.service, {...p.body,window:p.other,opId:'op-other'})).status).toBe(403);
     expect((await sendVia(p.service, {...p.body,scopeGen:99,opId:'op-stale'})).status).toBe(409);
@@ -160,18 +160,18 @@ describe('Codex conversation adapter and shared service',()=>{
   it('retains uncertain delivery after a lost response and reconciles it from history without resending',async()=>{
     const p=setup();await p.service.poll();p.runner.send.mockRejectedValueOnce(new Error('lost connection'));
     const result=await sendVia(p.service, p.body);const id=(result.body as {message:{id:string}}).message.id;
-    await vi.waitFor(()=>expect(p.store.message(id)?.delivery).toBe('uncertain'));
-    expect(p.store.message(id)?.error).toContain('before resending');
+    await vi.waitFor(()=>expect(p.store.conversations.message(id)?.delivery).toBe('uncertain'));
+    expect(p.store.conversations.message(id)?.error).toContain('before resending');
     const user=structuredClone((recorded.user['params'] as Json)['item']) as Json;user['clientId']=id;
     p.turns([{items:[user]}]);p.advance();++p.server.generation;await p.service.poll();
-    expect(p.store.message(id)).toMatchObject({delivery:'sent',error:null,provisional:false});
+    expect(p.store.conversations.message(id)).toMatchObject({delivery:'sent',error:null,provisional:false});
     expect(p.runner.send).toHaveBeenCalledTimes(1);
   });
 
   it.each([new AppServerError('refused',true),new AppServerError('socket closing',false,true)])('gives a refused or unsent message back and runs compact through the API: %s',async(error)=>{
     const p=setup();await p.service.poll();p.runner.send.mockRejectedValueOnce(error);
     const result=await sendVia(p.service, p.body);const id=(result.body as {message:{id:string}}).message.id;
-    await vi.waitFor(()=>expect(p.store.message(id)).toBeNull());
+    await vi.waitFor(()=>expect(p.store.conversations.message(id)).toBeNull());
     expect((await sendVia(p.service, p.body)).status).toBe(409);
     expect(await commandsVia(p.service, p.body)).toEqual({status:200,body:{commands:[{name:'compact',description:'Compact the conversation'}]}});
     expect((await sendVia(p.service, {...p.body,opId:'compact',text:'/compact',command:true})).status).toBe(200);
@@ -188,14 +188,14 @@ describe('Codex conversation adapter and shared service',()=>{
     p.server.request.mockImplementation((async(method:string,_params:Json,check?:()=>string|null)=>dispatch(method,check)) as never);
     const result=await sendVia(p.service, {...p.body,text,command:text.startsWith('/')});expect(result.status).toBe(200);
     const id=(result.body as {message:{id:string}}).message.id;
-    p.store.updateSession('s1',{state:'ended',endedAt:1_000});connected();
-    await vi.waitFor(()=>expect(p.store.message(id)).toBeNull());
+    p.store.sessions.updateSession('s1',{state:'ended',endedAt:1_000});connected();
+    await vi.waitFor(()=>expect(p.store.conversations.message(id)).toBeNull());
     expect(written).toEqual([]);
   });
 
   it('replays native question cards and answers only a pending request in the current window and connection',async()=>{
     const p=setup();await p.service.poll();p.emit(recorded.question);
-    const requests=p.adapter().requests(p.store.session('s1')!);
+    const requests=p.adapter().requests(p.store.sessions.session('s1')!);
     expect(requests).toEqual([{id:'1:0',kind:'question',title:'Codex has a question',questions:[{id:'color',question:'Which color do you choose?',options:['Red','Blue']}],decisions:['accept','decline','cancel']}]);
     const answer={...p.body,requestId:'1:0',answer:{color:'Red'}};
     expect((await answerVia(p.service, {...answer,window:p.other})).status).toBe(403);
@@ -215,21 +215,21 @@ describe('Codex conversation adapter and shared service',()=>{
     expect((await answerVia(p.service, {...p.body,requestId:'1:4',answer:'decline'})).status).toBe(200);
     expect(p.server.respond).toHaveBeenCalledWith(4,{decision:'decline'});
     p.emit({method:'mcpServer/elicitation/request',id:5,params:{threadId:'thread-1',reason:'Choose in terminal'}});
-    expect(p.adapter().requests(p.store.session('s1')!)[0]?.kind).toBe('unsupported');
+    expect(p.adapter().requests(p.store.sessions.session('s1')!)[0]?.kind).toBe('unsupported');
     expect((await answerVia(p.service, {...p.body,requestId:'1:5',answer:'accept'})).status).toBe(409);
     p.emit({method:'serverRequest/resolved',params:{threadId:'thread-1',requestId:5}});
-    expect(p.adapter().requests(p.store.session('s1')!)).toEqual([]);
+    expect(p.adapter().requests(p.store.sessions.session('s1')!)).toEqual([]);
   });
 
   it('bounds automatic checks for unknown delivery and refuses sends during release',async()=>{
     const p=setup();await p.service.poll();p.runner.send.mockRejectedValueOnce(new Error('lost'));
-    await sendVia(p.service, p.body);await vi.waitFor(()=>expect(p.store.openMessages()[0]?.delivery).toBe('uncertain'));
+    await sendVia(p.service, p.body);await vi.waitFor(()=>expect(p.store.conversations.openMessages()[0]?.delivery).toBe('uncertain'));
     for(let n=0;n<5;n++){p.advance();await p.service.poll();}
     const calls=p.runner.history.mock.calls.length;
     p.advance();await p.service.poll();expect(p.runner.history).toHaveBeenCalledTimes(calls);
-    p.store.updateSession('s1',{releasing:true});
+    p.store.sessions.updateSession('s1',{releasing:true});
     const result=await sendVia(p.service, {...p.body,opId:'while-releasing'});const id=(result.body as {message:{id:string}}).message.id;
-    await vi.waitFor(()=>expect(p.store.message(id)).toBeNull());
+    await vi.waitFor(()=>expect(p.store.conversations.message(id)).toBeNull());
     expect(p.runner.send).toHaveBeenCalledTimes(1);
   });
   it('sends the window its thread\'s context size from Codex\'s token usage, and nothing to another window (architecture.md § Context meter)',async()=>{
@@ -259,7 +259,7 @@ describe('Codex context details (architecture.md § Context meter)',()=>{
     p.emit({method:'thread/settings/updated',params:{threadId:'thread-1',threadSettings:{model:'gpt-b',effort:'high',approvalPolicy:'never',approvalsReviewer:'user',sandboxPolicy:{type:'dangerFullAccess'},collaborationMode:{mode:'default'}}}});
     p.emit({method:'item/completed',params:{threadId:'thread-1',item:{id:'c1',type:'contextCompaction',completedAtMs:5_000}}});
     p.windows([{minutes:300,limit:null,usedPercent:40,resetsAt:7_200_000}]);
-    p.store.updateSession('s1',{rateLimit:{kind:'throttle',window:null,resetsAt:null,exact:false,cli:false,message:null,since:1_000,at:1_000,launchId:null,attempts:0,nextAt:2_000}});
+    p.store.sessions.updateSession('s1',{rateLimit:{kind:'throttle',window:null,resetsAt:null,exact:false,cli:false,message:null,since:1_000,at:1_000,launchId:null,attempts:0,nextAt:2_000}});
     expect(await contextDetailsVia(p.service, body)).toEqual({status:200,body:{details:{
       provider:'codex',model:'gpt-b',effort:'high',
       // The cached input is part of Codex's input, and the reasoning part of its output.
@@ -278,7 +278,7 @@ describe('Codex context details (architecture.md § Context meter)',()=>{
 
 describe("Codex settings changed outside Switchboard (mechanics M108)",()=>{
   const update=(patch:Json={}):Json=>({method:'thread/settings/updated',params:{threadId:'thread-1',threadSettings:{model:'gpt-a',approvalPolicy:'never',approvalsReviewer:'user',sandboxPolicy:{type:'dangerFullAccess'},collaborationMode:{mode:'default',settings:{developer_instructions:'# Collaboration Mode: Default'}},serviceTier:'default',...patch}}});
-  const notes=(p:ReturnType<typeof setup>)=>p.store.latestReplies('s1',50).filter(r=>r.kind==='note').map(r=>r.opening).reverse();
+  const notes=(p:ReturnType<typeof setup>)=>p.store.conversations.latestReplies('s1',50).filter(r=>r.kind==='note').map(r=>r.opening).reverse();
 
   it("notes a model, sandbox, approvals or Plan mode change once, and their return, but not a terminal turn's own instructions",async()=>{
     const p=setup();await p.service.poll();
@@ -295,12 +295,12 @@ describe("Codex settings changed outside Switchboard (mechanics M108)",()=>{
     expect(notes(p).at(-1)).toBe("The session's Codex settings are back to those Switchboard started it with.");
     // Another session's thread is noted in its own conversation only; an ended session and a runner that cannot tell the start's settings note nothing.
     p.emit({method:'thread/settings/updated',params:{threadId:'thread-2',threadSettings:{model:'gpt-z',approvalPolicy:'untrusted',sandboxPolicy:{type:'dangerFullAccess'}}}});
-    expect(p.store.latestReplies('s2',50).filter(r=>r.kind==='note').map(r=>r.opening)).toEqual(["The session's Codex settings changed outside Switchboard: approvals untrusted, reviewed by user (started with never, reviewed by user). Every later turn uses them, messages sent from here included."]);
+    expect(p.store.conversations.latestReplies('s2',50).filter(r=>r.kind==='note').map(r=>r.opening)).toEqual(["The session's Codex settings changed outside Switchboard: approvals untrusted, reviewed by user (started with never, reviewed by user). Every later turn uses them, messages sent from here included."]);
     expect(notes(p)).toHaveLength(3);
     p.start(null);
     p.emit(update({sandboxPolicy:{type:'readOnly'}}));
     p.start({model:'gpt-a',approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'});
-    p.store.updateSession('s1',{state:'ended'});
+    p.store.sessions.updateSession('s1',{state:'ended'});
     p.emit(update({sandboxPolicy:{type:'readOnly'}}));
     expect(notes(p)).toHaveLength(3);
   });

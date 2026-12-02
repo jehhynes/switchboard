@@ -166,7 +166,7 @@ describe('activity log', () => {
     // No session slot, so the picked work item stays queued without a session.
     const h = new Harness({ settings: settings({ sessions: { concurrency: 0 } }) });
     h.poll({ ...issue('1', false), pool: true });
-    const [triage] = h.store.runningTriages();
+    const [triage] = h.store.work.runningTriages();
     h.act({ type: 'triage-succeeded', triageId: triage!.id, context: 'c', playbook: 'dev:question', immediacy: null, severity: null, model: null });
     h.act({ type: 'pick', ticketId: 1 });
     // The claim makes the ticket assigned; it then leaves before a session starts.
@@ -192,7 +192,7 @@ describe('activity log', () => {
 
     h.triaged(triage, 'dev:question');
 
-    expect(h.store.workItem(1)).toBeNull();
+    expect(h.store.work.workItem(1)).toBeNull();
     expect(history(h).revision).not.toBe(before);
     expect(history(h).events.flatMap((event) => event.changes.map((change) => change.entity))).toEqual(['ticket', 'ticket']);
   });

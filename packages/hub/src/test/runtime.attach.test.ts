@@ -57,7 +57,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
       context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
-      context.store.updateSession('s1', { codeMode: true, launchId: 'launch-1' });
+      context.store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1' });
 
       return { ...context, clock, entries };
     }
@@ -65,7 +65,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
     /** The session's process has exited and the flow has ended it. */
     function endIt(context: { store: Store; entries: SessionEntry[] }): void {
       context.entries.splice(0, context.entries.length, held('s1', true));
-      context.store.updateSession('s1', { state: 'ended', endedAt: T0, released: true });
+      context.store.sessions.updateSession('s1', { state: 'ended', endedAt: T0, released: true });
     }
 
     const idleObservation: SessionRunner['observe'] = async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })) });
@@ -99,7 +99,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       const { runtime, store } = await attaching(resumer());
 
       expect(await runtime.attach('nope')).toEqual({ refused: 'No session nope.', status: 404 });
-      store.updateSession('s1', { codeMode: false });
+      store.sessions.updateSession('s1', { codeMode: false });
       expect(await runtime.attach('s1')).toEqual({ refused: 'Session s1-short is not held in the terminal holder.', status: 409 });
       runtime.stop();
     });
@@ -131,7 +131,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         const context = await attaching(codeMode, config({ installHooks: true, permissionMode: 'auto', model: 'haiku' }), fakeRunner({ live: async () => live }));
 
         endIt(context);
-        context.store.updateSession('s1', { codeMode: false, launchId: null, registered: true });
+        context.store.sessions.updateSession('s1', { codeMode: false, launchId: null, registered: true });
 
         return { ...context, calls };
       }
@@ -145,7 +145,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
         expect(await context.runtime.attach('s1')).toEqual(HOLDER);
         expect(context.calls).toEqual([{ withoutCodeMode: true, permissionMode: 'bypassPermissions', model: 'claude-sonnet-5', contract: expect.stringMatching(/^Report to Switchboard with these commands:\n/) }]);
-        expect(context.store.session('s1')).toMatchObject({ state: 'idle', codeMode: true, withoutCodeMode: true, released: false });
+        expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', codeMode: true, withoutCodeMode: true, released: false });
         context.runtime.stop();
       });
 
@@ -159,7 +159,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
         expect(await context.runtime.attach('s1')).toEqual(HOLDER);
         // The path as the conversation's transcript lookup names it, so its first read starts at the checkpoint.
-        expect(context.store.checkpoint('s1')).toEqual({ sessionId: 's1', transcript: `${join(home, '.claude', 'projects')}/D--git-widgets/s1-native.jsonl`, offset: statSync(path).size, lastUuid: null, lastAt: expect.any(Number) });
+        expect(context.store.conversations.checkpoint('s1')).toEqual({ sessionId: 's1', transcript: `${join(home, '.claude', 'projects')}/D--git-widgets/s1-native.jsonl`, offset: statSync(path).size, lastUuid: null, lastAt: expect.any(Number) });
         context.runtime.stop();
       });
 
@@ -169,7 +169,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
         expect(await context.runtime.attach('s1')).toEqual(HOLDER);
         expect(context.calls).toEqual([{ withoutCodeMode: false, permissionMode: 'auto', model: 'haiku', contract: expect.any(String) }]);
-        expect(context.store.session('s1')).toMatchObject({ codeMode: true, withoutCodeMode: false });
+        expect(context.store.sessions.session('s1')).toMatchObject({ codeMode: true, withoutCodeMode: false });
         context.runtime.stop();
       });
 
@@ -187,7 +187,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         const missing = await registeredEnded(null);
         expect(await missing.runtime.attach('s1')).toEqual({ refused: 'Claude keeps no transcript of session s1-short, so it cannot be resumed.', status: 409 });
         expect(missing.calls).toEqual([]);
-        expect(missing.store.session('s1')).toMatchObject({ state: 'ended', codeMode: false });
+        expect(missing.store.sessions.session('s1')).toMatchObject({ state: 'ended', codeMode: false });
         missing.runtime.stop();
       });
 
@@ -196,38 +196,38 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         let context: Awaited<ReturnType<typeof attaching>> | undefined;
         const claude = fakeRunner({
           live: async () => {
-            context!.store.updateSession('s1', { state: 'running', endedAt: null });
+            context!.store.sessions.updateSession('s1', { state: 'running', endedAt: null });
             return null;
           },
         });
 
         context = await attaching(codeMode, config({ installHooks: true }), claude);
         endIt(context);
-        context.store.updateSession('s1', { codeMode: false, launchId: null, registered: true });
+        context.store.sessions.updateSession('s1', { codeMode: false, launchId: null, registered: true });
         transcript([assistant('claude-sonnet-5')]);
 
         expect(await context.runtime.attach('s1')).toEqual({ refused: 'Session s1-short changed while it resumed; try again.', status: 409 });
         expect(calls).toEqual([]);
-        expect(context.store.session('s1')).toMatchObject({ codeMode: false });
+        expect(context.store.sessions.session('s1')).toMatchObject({ codeMode: false });
         context.runtime.stop();
 
         const { codeMode: second, calls: secondCalls } = capturing();
         let racing: Awaited<ReturnType<typeof attaching>> | undefined;
         racing = await attaching(second, config({ installHooks: true }), fakeRunner({
           live: async () => {
-            racing!.store.insertSession({ ...racing!.store.session('s1')!, id: 's3', startedAt: T0 + 1, registered: false, nativeSessionId: 's3-native' });
+            racing!.store.sessions.insertSession({ ...racing!.store.sessions.session('s1')!, id: 's3', startedAt: T0 + 1, registered: false, nativeSessionId: 's3-native' });
             return null;
           },
         }));
         endIt(racing);
-        racing.store.updateSession('s1', { codeMode: false, launchId: null, registered: true });
+        racing.store.sessions.updateSession('s1', { codeMode: false, launchId: null, registered: true });
         expect(await racing.runtime.attach('s1')).toEqual({ refused: 'A newer session of this work item started; this one cannot resume.', status: 409 });
         expect(secondCalls).toEqual([]);
-        expect(racing.store.session('s1')).toMatchObject({ codeMode: false });
+        expect(racing.store.sessions.session('s1')).toMatchObject({ codeMode: false });
         racing.runtime.stop();
 
         const older = await registeredEnded(null);
-        older.store.insertSession({ ...older.store.session('s1')!, id: 's2', startedAt: T0 + 1, registered: false, nativeSessionId: 's2-native' });
+        older.store.sessions.insertSession({ ...older.store.sessions.session('s1')!, id: 's2', startedAt: T0 + 1, registered: false, nativeSessionId: 's2-native' });
         expect(await older.runtime.attach('s1')).toEqual({ refused: 'A newer session of this work item started; this one cannot resume.', status: 409 });
         older.runtime.stop();
       });
@@ -235,7 +235,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       it('refuses a registered session that still runs in the operator window, as any session that is not held', async () => {
         const context = await registeredEnded(null);
 
-        context.store.updateSession('s1', { state: 'idle', endedAt: null, external: true });
+        context.store.sessions.updateSession('s1', { state: 'idle', endedAt: null, external: true });
         expect(await context.runtime.attach('s1')).toEqual({ refused: 'Session s1-short is not held in the terminal holder.', status: 409 });
         expect(context.runtime.snapshot().workItems[0]!.sessions[0]).toMatchObject({ codeMode: false });
         context.runtime.stop();
@@ -247,7 +247,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
       runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
       await activity.settled();
-      store.updateSession('s1', { codeMode: true, launchId: 'launch-1' });
+      store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1' });
       mkdirSync(join(home, '.switchboard'), { recursive: true });
       writeFileSync(recordPath(join(home, '.switchboard')), JSON.stringify({ protocol: 1, build: 'b', port: 4100, token: 'holder-token', pid: 4243, startedAt: '2026-11-18T00:00:00.000Z' }));
 
@@ -262,7 +262,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       endIt(context);
       expect(await context.runtime.attach('s1')).toEqual(HOLDER);
       expect(codeMode.resumes).toEqual([{ id: 's1', permissionMode: 'auto', model: 'haiku', label: 'switchboard · ad-hoc · adhoc 1 s1-native' }]);
-      expect(context.store.session('s1')).toMatchObject({ state: 'idle', released: false, launchId: 'launch-2' });
+      expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, launchId: 'launch-2' });
       expect(context.logs).toContain('session s1 resumed in the terminal holder');
       context.runtime.stop();
     });
@@ -318,12 +318,12 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       const tree = [{ pid: 100, created: '1' }];
 
       endIt(context);
-      context.store.updateSession('s1', { lastTree: tree });
+      context.store.sessions.updateSession('s1', { lastTree: tree });
       expect(context.runtime.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
       await context.activity.settled();
 
       expect(targets).toEqual([{ type: 'stop-session', sessionId: 's1', provider: 'claude', shortId: 's1-short', reason: 'operator', codeMode: true, lastTree: tree }]);
-      expect(context.store.session('s1')!.lastTree).toBeNull();
+      expect(context.store.sessions.session('s1')!.lastTree).toBeNull();
       context.runtime.stop();
     });
 
@@ -365,7 +365,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       endIt(context);
       context.runtime.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
-      context.store.updateSession('s2', { codeMode: true, launchId: 'launch-s2' });
+      context.store.sessions.updateSession('s2', { codeMode: true, launchId: 'launch-s2' });
       context.entries.push(held('s2'));
       codeMode.observe = async (sessions) => {
         const live = sessions.filter((session) => context.entries.some((entry) => entry.session === session.id && entry.exitedAt === null));
@@ -382,7 +382,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       release.resolve();
       await read;
 
-      expect(context.store.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2', released: false });
+      expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2', released: false });
       context.runtime.stop();
     });
 
@@ -415,7 +415,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       expect(await attach).toEqual(HOLDER);
       await context.activity.settled();
       expect(codeMode.resumes.map((resume) => resume.id)).toEqual(['s1']);
-      expect(context.store.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2', released: false });
+      expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2', released: false });
       context.runtime.stop();
     });
 
@@ -461,7 +461,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       expect(await attach).toEqual(HOLDER);
       await context.activity.settled();
       expect(codeMode.resumes.map((resume) => resume.id)).toEqual(['s1']);
-      expect(context.store.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2', released: false });
+      expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2', released: false });
       context.runtime.stop();
     });
 
@@ -473,7 +473,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       endIt(context);
       context.runtime.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
-      context.store.updateSession('s2', { codeMode: true, launchId: 'launch-s2' });
+      context.store.sessions.updateSession('s2', { codeMode: true, launchId: 'launch-s2' });
       context.entries.push(held('s2'));
       codeMode.observe = async (sessions) => ({
         sessions: sessions.filter((session) => context.entries.some((entry) => entry.session === session.id && entry.exitedAt === null)).map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })),
@@ -486,7 +486,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
       expect(await context.runtime.attach('s1')).toEqual(HOLDER);
       expect(codeMode.stops).toEqual([]);
-      expect(context.store.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2', released: false });
+      expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2', released: false });
       context.runtime.stop();
     });
 
@@ -508,7 +508,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       endIt(context);
       void context.runtime.attach('s1');
       await spawned.promise;
-      expect(context.store.session('s1')).toMatchObject({ state: 'ended', launchId: 'launch-stored' });
+      expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended', launchId: 'launch-stored' });
       context.runtime.stop();
 
       const restarted = new Runtime(context.runtime['deps'], context.runtime['config']);
@@ -516,7 +516,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       try {
         expect(await restarted.attach('s1')).toEqual(HOLDER);
         expect(launches).toEqual(['launch-stored']);
-        expect(context.store.session('s1')).toMatchObject({ state: 'idle', released: false, launchId: 'launch-stored' });
+        expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, launchId: 'launch-stored' });
         expect(context.logs).toContain('session s1 is live in the terminal holder under launch launch-stored; holding it again');
       } finally {
         restarted.stop();
@@ -528,14 +528,14 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       const context = await attaching(codeMode);
 
       endIt(context);
-      context.store.updateSession('s1', { launchId: 'launch-stored' });
+      context.store.sessions.updateSession('s1', { launchId: 'launch-stored' });
       context.runtime.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
       await context.activity.settled();
-      context.store.updateSession('s2', { codeMode: true, launchId: 'launch-s2' });
+      context.store.sessions.updateSession('s2', { codeMode: true, launchId: 'launch-s2' });
       context.entries.splice(0, 1, held('s1'), held('s2'));
       await context.runtime.readRoster();
 
-      expect(context.store.session('s1')).toMatchObject({ state: 'idle', released: false, launchId: 'launch-stored' });
+      expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, launchId: 'launch-stored' });
       context.runtime.stop();
     });
 
@@ -557,12 +557,12 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       expect(context.runtime.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
       // The held roster read is the only operation left once the stop is done.
       await until(() => (busyWith(context.activity).join() === 'the session roster is being read' ? true : null));
-      expect(context.store.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
+      expect(context.store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
       release.resolve();
       await read;
 
-      expect(context.store.session('s1')).toMatchObject({ state: 'ended', released: true });
-      expect(context.store.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
+      expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended', released: true });
+      expect(context.store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
       expect(context.logs.some((line) => line.includes('holding it again'))).toBe(false);
       context.runtime.stop();
     });
@@ -589,7 +589,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       const context = await attaching(codeMode);
 
       endIt(context);
-      context.store.updateSession('s1', { lastTree: [{ pid: 100, created: '1' }, { pid: 101, created: '2' }, { pid: 102, created: '3' }] });
+      context.store.sessions.updateSession('s1', { lastTree: [{ pid: 100, created: '1' }, { pid: 101, created: '2' }, { pid: 102, created: '3' }] });
       expect(await context.runtime.attach('s1')).toEqual({ refused: 'Session s1-short still has 2 processes from its previous run (pids 100, 101). Stop them or wait for them to end.', status: 409 });
       expect(trees).toEqual([[{ pid: 100, created: '1' }, { pid: 101, created: '2' }, { pid: 102, created: '3' }]]);
 
@@ -613,7 +613,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       const tree = [{ pid: 100, created: '1' }];
 
       endIt(context);
-      context.store.updateSession('s1', { lastTree: tree });
+      context.store.sessions.updateSession('s1', { lastTree: tree });
       expect(shown().leftovers).toBeUndefined();
       expect(controlsOf(shown()).map((control) => control.label)).not.toContain('Stop session');
 
@@ -623,10 +623,10 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
       expect(context.runtime.send({ type: 'stop', workItemId: 1 }).refused).toBeNull();
       await context.activity.settled();
-      expect(context.store.session('s1')?.lastTree ?? null).toBeNull();
+      expect(context.store.sessions.session('s1')?.lastTree ?? null).toBeNull();
       expect(shown().leftovers).toBeUndefined();
 
-      context.store.updateSession('s1', { lastTree: tree });
+      context.store.sessions.updateSession('s1', { lastTree: tree });
       await context.runtime.attach('s1');
       expect(shown().leftovers).toEqual([100]);
       left = [];
@@ -641,7 +641,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
       endIt(context);
       expect(await context.runtime.attach('s1')).toEqual({ refused: 'The terminal holder did not start.', status: 409 });
-      expect(context.store.session('s1')).toMatchObject({ state: 'ended' });
+      expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
       context.runtime.stop();
     });
 
@@ -651,7 +651,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
       endIt(context);
       expect(await context.runtime.attach('s1')).toEqual(HOLDER);
-      expect(context.store.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2' });
+      expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2' });
       expect(context.logs).toContain('session s1 resumed, but the terminal holder did not confirm it, so the next roster read decides whether it runs: The terminal holder did not answer spawn within 20 seconds; it may have acted on it.');
       context.runtime.stop();
     });
@@ -682,7 +682,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       const codeMode = resumer({ heldActivity: () => new Promise((done) => (answer = () => done({ clients: 0, lastInputAt: null }))), observe: idleObservation });
       const context = await attaching(codeMode);
 
-      context.store.updateSession('s1', { state: 'idle', releasing: true });
+      context.store.sessions.updateSession('s1', { state: 'idle', releasing: true });
       await context.runtime.readRoster();
 
       const attach = context.runtime.attach('s1');
@@ -722,7 +722,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         order.push(`resume ${args[0].id}`);
         return resumeHeld(...args);
       };
-      context.store.updateSession('s1', { state: 'idle', releasing: true });
+      context.store.sessions.updateSession('s1', { state: 'idle', releasing: true });
       await context.runtime.readRoster();
 
       const attach = context.runtime.attach('s1');
@@ -732,7 +732,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
       expect(await attach).toEqual(HOLDER);
       expect(order).toEqual(['stop s1', 'resume s1']);
-      expect(context.store.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2' });
+      expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', launchId: 'launch-2' });
       context.runtime.stop();
     });
 
@@ -748,7 +748,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         throw new Error('expected a reservation');
       }
 
-      context.store.updateSession('s1', { state: 'idle', releasing: true });
+      context.store.sessions.updateSession('s1', { state: 'idle', releasing: true });
       await context.runtime.readRoster();
       await context.activity.settled();
 
@@ -781,7 +781,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
             done(null);
           };
         });
-      context.store.updateSession('s1', { state: 'idle', releasing: true });
+      context.store.sessions.updateSession('s1', { state: 'idle', releasing: true });
       await context.runtime.readRoster();
 
       const reserving = context.runtime.reserveInput('s1', 'launch-1').then((result) => {
@@ -913,7 +913,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
       it('lists the holder\'s sessions joined with the store, orphans first, and logs each orphan once', async () => {
         const context = await attaching(resumer());
 
-        context.store.updateSession('s1', { nativeSessionId: CLAUDE });
+        context.store.sessions.updateSession('s1', { nativeSessionId: CLAUDE });
         context.entries.splice(0, 1, { ...held('s1'), label: label('adhoc 1', 'old-native'), lastInputAt: T0 + 5, lastOutputAt: T0 + 9, clients: 2, memoryBytes: 300 * 1024 * 1024 }, { ...held('gone-1'), label: label('gh 7', 'aaaabbbb-0000') });
         await context.runtime.readRoster();
         await context.runtime.readRoster();
@@ -942,8 +942,8 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
         context.runtime.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
         await context.activity.settled();
-        context.store.updateSession('s2', { codeMode: true, state: 'ended', endedAt: T0, released: true });
-        context.store.updateSession('s1', { state: 'idle', releasing: true });
+        context.store.sessions.updateSession('s2', { codeMode: true, state: 'ended', endedAt: T0, released: true });
+        context.store.sessions.updateSession('s1', { state: 'idle', releasing: true });
         context.entries.splice(0, 1, held('s1'), held('s2'), held('s3', true));
 
         expect((await context.runtime.listHeld()).map((one) => [one.session, one.orphan, one.state])).toEqual([
@@ -1020,7 +1020,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
 
           context.runtime.send({ type: 'adhoc', prompt: 'other', repoRoot: 'D:/git/widgets', start: true });
           await context.activity.settled();
-          context.store.updateSession('s2', { codeMode: true, launchId: 'launch-2' });
+          context.store.sessions.updateSession('s2', { codeMode: true, launchId: 'launch-2' });
           context.entries.splice(0, 1, held('s1'), held('s2'), held('o1'));
           codeMode.stop = async (target) => {
             order.push(`stop ${target.sessionId}`);
@@ -1048,10 +1048,10 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
           await context.activity.settled();
 
           expect(order).toEqual(['stop o1', 'stop s1', 'stop s2', 'restart']);
-          expect(context.store.session('s1')).toMatchObject({ state: 'idle', launchId: 's1-new' });
+          expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle', launchId: 's1-new' });
           // No terminal attaches, so nothing defers the resumed session's end.
           expect(context.runtime['reservations'].has('s1')).toBe(false);
-          expect(context.store.session('s2')).toMatchObject({ state: 'ended', outcome: 'stopped' });
+          expect(context.store.sessions.session('s2')).toMatchObject({ state: 'ended', outcome: 'stopped' });
           expect(context.runtime.snapshot().holder?.restart).toEqual({ state: 'done', at: T0, resumed: 1, failed: [{ session: 's2', key: 'adhoc 2', error: 'Claude Code did not start.' }], error: null });
           expect(context.logs).toContain('holder restart: session s2 did not resume: Claude Code did not start.');
           context.runtime.stop();
@@ -1081,7 +1081,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
           await context.activity.settled();
 
           expect(restarts).toBe(3);
-          expect(context.store.session('s1')).toMatchObject({ state: 'idle' });
+          expect(context.store.sessions.session('s1')).toMatchObject({ state: 'idle' });
           expect(context.runtime.snapshot().holder?.restart).toMatchObject({ state: 'done', resumed: 1, failed: [], error: 'The terminal holder still holds 1 live session (late-1), so it was not ended.' });
           context.runtime.stop();
         });
@@ -1113,12 +1113,12 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
           const codeMode = resumer();
           const context = await attaching(codeMode);
 
-          context.store.updateSession('s1', { nativeSessionId: CLAUDE, retiredIds: ['retired-claude-id'] });
+          context.store.sessions.updateSession('s1', { nativeSessionId: CLAUDE, retiredIds: ['retired-claude-id'] });
 
           expect(await context.runtime.stopHeld(id)).toEqual({ stopped: 's1' });
           expect(codeMode.stops).toEqual(['s1']);
-          expect(context.store.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped', outcomeDetail: 'Stopped by you.' });
-          expect(context.store.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
+          expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped', outcomeDetail: 'Stopped by you.' });
+          expect(context.store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
           context.runtime.stop();
         }
       });
@@ -1127,7 +1127,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         const codeMode = resumer({ stop: async () => ({ error: 'The process did not exit.' }) });
         const context = await attaching(codeMode);
 
-        context.store.updateSession('s1', { nativeSessionId: CLAUDE });
+        context.store.sessions.updateSession('s1', { nativeSessionId: CLAUDE });
         context.entries.push({ ...held('o1'), label: label('gh 7', `${CLAUDE.slice(0, 8)}-other`) }, held('x1', true));
 
         expect(await context.runtime.stopHeld('nope')).toEqual({ refused: 'No held session nope.', status: 404 });
@@ -1135,7 +1135,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         expect(await context.runtime.stopHeld('x1')).toEqual({ refused: 'Held session x1 has exited.', status: 409 });
         expect(await context.runtime.stopHeld('s1')).toEqual({ refused: 'Stop failed: The process did not exit.', status: 409 });
         expect(await context.runtime.stopHeld('o1')).toEqual({ refused: 'Stop failed: The process did not exit.', status: 409 });
-        expect(context.store.session('s1')).toMatchObject({ state: 'running' });
+        expect(context.store.sessions.session('s1')).toMatchObject({ state: 'running' });
         context.runtime.stop();
       });
 
@@ -1148,7 +1148,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         expect(await context.runtime.stopHeld('o1')).toEqual({ stopped: 'o1' });
         expect(codeMode.stops).toEqual(['o1']);
         expect(context.logs).toContain(`stopped orphaned held session o1: ${label('gh 7', 'n')}`);
-        expect(context.store.session('s1')).toMatchObject({ state: 'running' });
+        expect(context.store.sessions.session('s1')).toMatchObject({ state: 'running' });
         context.runtime.stop();
       });
 
@@ -1165,7 +1165,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         expect((await context.runtime.listHeld()).filter((one) => one.orphan).map((one) => [one.session, one.key, one.nativeSessionId, one.workItemId])).toEqual([['o1', 'gh 7', 'aaaabbbb-0000', null]]);
         expect(await context.runtime.stopHeld('aaaabbbb')).toEqual({ stopped: 'o1' });
         expect(codeMode.stops).toEqual(['o1']);
-        expect(context.store.session('s1')).toMatchObject({ state: 'running' });
+        expect(context.store.sessions.session('s1')).toMatchObject({ state: 'running' });
         context.runtime.stop();
       });
 
@@ -1210,7 +1210,7 @@ describe('Code Mode sessions (PRD R93-R95)', () => {
         expect(await attach).toEqual(HOLDER);
         expect(await stop).toEqual({ stopped: 's1' });
         expect(codeMode.stops).toEqual(['s1']);
-        expect(context.store.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped', outcomeDetail: 'Stopped by you.' });
+        expect(context.store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'stopped', outcomeDetail: 'Stopped by you.' });
         expect(context.logs.some((line) => line.startsWith('stopped orphaned held session'))).toBe(false);
         context.runtime.stop();
       });

@@ -5,7 +5,7 @@ import { Harness, issue, settings } from './flowHarness.js';
 
 /** A dev:question task session for ticket `key`, started and waiting on a question in the terminal holder. */
 function waiting(h: Harness, key = '1'): { item: number; session: string } {
-  const [triage] = h.poll(...[...h.store.tickets('github').filter((t) => t.assigned).map((t) => issue(t.sourceKey)), issue(key)]);
+  const [triage] = h.poll(...[...h.store.work.tickets('github').filter((t) => t.assigned).map((t) => issue(t.sourceKey)), issue(key)]);
   const item = (triage as Extract<FlowAction, { type: 'triage' }>).workItemId!;
   h.triaged(triage, 'dev:question');
   const start = h.act({ type: 'start', workItemId: item })[0] as Extract<FlowAction, { type: 'start-session' }>;
@@ -20,7 +20,7 @@ function waiting(h: Harness, key = '1'): { item: number; session: string } {
 
 /** The work item's group and mark, as the list shows them. */
 function shown(h: Harness, item: number): { group: string; mark: string | null; holdsSlot: boolean } {
-  const view = { ...h.item(item), sessions: h.store.sessionsFor(item), triage: h.store.triagesFor(item).at(-1) ?? null, approvalSends: false };
+  const view = { ...h.item(item), sessions: h.store.sessions.sessionsFor(item), triage: h.store.work.triagesFor(item).at(-1) ?? null, approvalSends: false };
 
   return { group: groupOf(view), mark: markOf(view), holdsSlot: holdsSlot(view) };
 }
@@ -36,7 +36,7 @@ describe('Codex questions (PRD R70)', () => {
 
     expect(start.provider).toBe('codex');
     // A persisted exec session keeps the original question handoff.
-    h.store.updateSession(start.sessionId, { execution: null });
+    h.store.sessions.updateSession(start.sessionId, { execution: null });
     h.act({ type: 'session-started', sessionId: start.sessionId, nativeSessionId: 'thread-1', shortId: 'thread-1' });
 
     return { item, session: start.sessionId };
@@ -49,11 +49,11 @@ describe('Codex questions (PRD R70)', () => {
     const { session } = codexRunning(h);
 
     h.act({ type: 'report', sessionId: session, report: { kind: 'question', text: 'Which tree?' } });
-    const asked = h.store.session(session)!.question!;
+    const asked = h.store.sessions.session(session)!.question!;
 
     expect(asked).toMatchObject({ text: 'Which tree?' });
     h.act({ type: 'report', sessionId: session, report: { kind: 'question', text: 'Which tree?' } });
-    expect(h.store.session(session)!.question!.id).not.toBe(asked.id);
+    expect(h.store.sessions.session(session)!.question!.id).not.toBe(asked.id);
   });
 
   it('takes no question from a session the operator resumed, and drops one when the operator is seen running the session', () => {
@@ -62,10 +62,10 @@ describe('Codex questions (PRD R70)', () => {
 
     h.act({ type: 'report', sessionId: session, report: { kind: 'question', text: 'Which tree?' } });
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'running', detail: null, interactive: true }] });
-    expect(h.store.session(session)).toMatchObject({ released: true, question: null });
+    expect(h.store.sessions.session(session)).toMatchObject({ released: true, question: null });
 
     h.act({ type: 'report', sessionId: session, report: { kind: 'question', text: 'Again?' } });
-    expect(h.store.session(session)!.question).toBeNull();
+    expect(h.store.sessions.session(session)!.question).toBeNull();
   });
 
 
@@ -86,15 +86,15 @@ describe('a session waiting on a prompt before it starts (PRD R41)', () => {
     const session = (h.act({ type: 'start', workItemId: item })[0] as Extract<FlowAction, { type: 'start-session' }>).sessionId;
 
     h.act({ type: 'session-started', sessionId: session, nativeSessionId: 'native-1', shortId: 'abc12341', startPrompt: true });
-    expect(h.store.session(session)).toMatchObject({ state: 'waiting', stateDetail: START_PROMPT, shortId: 'abc12341' });
+    expect(h.store.sessions.session(session)).toMatchObject({ state: 'waiting', stateDetail: START_PROMPT, shortId: 'abc12341' });
     expect(shown(h, item)).toEqual({ group: 'blocked', mark: 'question', holdsSlot: false });
 
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'waiting', detail: START_PROMPT, interactive: false }] });
     h.act({ type: 'marker', sessionId: session, state: 'waiting', detail: null });
-    expect(h.store.session(session)).toMatchObject({ state: 'waiting', stateDetail: START_PROMPT });
+    expect(h.store.sessions.session(session)).toMatchObject({ state: 'waiting', stateDetail: START_PROMPT });
 
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'running', detail: null, interactive: false }] });
-    expect(h.store.session(session)).toMatchObject({ state: 'running', stateDetail: null });
+    expect(h.store.sessions.session(session)).toMatchObject({ state: 'running', stateDetail: null });
     expect(h.item(item).status).toBe('running');
   });
 
@@ -108,7 +108,7 @@ describe('a session waiting on a prompt before it starts (PRD R41)', () => {
 
     expect(h.act({ type: 'stop', workItemId: item })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12341', reason: 'operator', codeMode: true }]);
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' });
-    expect(h.store.session(session)?.state).toBe('ended');
+    expect(h.store.sessions.session(session)?.state).toBe('ended');
   });
 });
 
@@ -118,7 +118,7 @@ describe('a session waiting on a permission prompt (PRD R70)', () => {
     const { item, session } = waiting(h);
 
     h.act({ type: 'marker', sessionId: session, state: 'waiting', detail: PERMISSION_PROMPT });
-    expect(h.store.session(session)).toMatchObject({ state: 'waiting', stateDetail: PERMISSION_PROMPT });
+    expect(h.store.sessions.session(session)).toMatchObject({ state: 'waiting', stateDetail: PERMISSION_PROMPT });
     expect(shown(h, item)).toEqual({ group: 'blocked', mark: 'permission', holdsSlot: false });
     expect(MARK_TITLES.permission).toBe('Approve a permission');
 

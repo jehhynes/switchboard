@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { legacyDb } from './legacyDb.js';
-import { MIGRATIONS, RECENT_FOLDER_COUNT, Store } from '../store.js';
+import { MIGRATIONS, Store } from '../store.js';
+import { RECENT_FOLDER_COUNT } from '../pageState.js';
 
 describe('Store', () => {
   let dir: string;
@@ -44,12 +45,12 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect(store.triagesFor(1)).toMatchObject([{ ticketId: 1, startedAt: 5, endedAt: 5, playbook: null, error: 'sources.github.triagePlaybook is not set.' }]);
-    expect(store.triagesFor(3)).toMatchObject([{ error: 'Timed out.' }]);
+    expect(store.work.triagesFor(1)).toMatchObject([{ ticketId: 1, startedAt: 5, endedAt: 5, playbook: null, error: 'sources.github.triagePlaybook is not set.' }]);
+    expect(store.work.triagesFor(3)).toMatchObject([{ error: 'Timed out.' }]);
     // A failed re-triage of a work item that kept its earlier playbook, which the log shows.
-    expect(store.triagesFor(6)).toMatchObject([{ playbook: 'dev:question', error: null }, { startedAt: 12, endedAt: 12, playbook: null, error: 'Triage playbook triage:github is not loaded.' }]);
-    expect(store.triagesFor(7)).toHaveLength(1);
-    expect([2, 4, 5].map((id) => store.triagesFor(id))).toEqual([[], [], []]);
+    expect(store.work.triagesFor(6)).toMatchObject([{ playbook: 'dev:question', error: null }, { startedAt: 12, endedAt: 12, playbook: null, error: 'Triage playbook triage:github is not loaded.' }]);
+    expect(store.work.triagesFor(7)).toHaveLength(1);
+    expect([2, 4, 5].map((id) => store.work.triagesFor(id))).toEqual([[], [], []]);
     store.close();
   });
 
@@ -63,31 +64,31 @@ describe('Store', () => {
     raw.close();
     const store = Store.open(path);
 
-    expect([store.findTicket('github', '18941'), store.findTicket('zoho', '5')].map((ticket) => [ticket?.id, ticket?.repo])).toEqual([
+    expect([store.work.findTicket('github', '18941'), store.work.findTicket('zoho', '5')].map((ticket) => [ticket?.id, ticket?.repo])).toEqual([
       [7, ''],
       [8, ''],
     ]);
-    expect(store.reposBySource()).toEqual({});
+    expect(store.work.reposBySource()).toEqual({});
 
-    store.updateTicket(7, { repo: 'acme/widgets' });
-    const { id: _seven, ...seven } = store.ticket(7)!;
-    const { id: _eight, ...eight } = store.ticket(8)!;
-    store.insertTicket({ ...seven, sourceKey: 'acme/widgets-dashboard#63', repo: 'acme/widgets-dashboard', url: 'u63' });
-    store.insertTicket({ ...eight, source: 'personal', sourceKey: '4', repo: 'work-login/switchboard', url: 'u4' });
-    expect(store.reposBySource()).toEqual({ github: ['acme/widgets', 'acme/widgets-dashboard'], personal: ['work-login/switchboard'] });
+    store.work.updateTicket(7, { repo: 'acme/widgets' });
+    const { id: _seven, ...seven } = store.work.ticket(7)!;
+    const { id: _eight, ...eight } = store.work.ticket(8)!;
+    store.work.insertTicket({ ...seven, sourceKey: 'acme/widgets-dashboard#63', repo: 'acme/widgets-dashboard', url: 'u63' });
+    store.work.insertTicket({ ...eight, source: 'personal', sourceKey: '4', repo: 'work-login/switchboard', url: 'u4' });
+    expect(store.work.reposBySource()).toEqual({ github: ['acme/widgets', 'acme/widgets-dashboard'], personal: ['work-login/switchboard'] });
     // The home repository is the one a bare key records; filling records it for bare keys that record none, and nothing else.
-    expect(store.homeRepos()).toEqual({ github: 'acme/widgets', personal: 'work-login/switchboard' });
-    store.updateTicket(7, { repo: '' });
-    expect(store.homeRepos()).toEqual({ personal: 'work-login/switchboard' });
-    store.fillHomeRepo('github', 'acme/widgets');
-    store.fillHomeRepo('github', 'bob/widgets');
-    store.fillHomeRepo('nothing', 'bob/widgets');
+    expect(store.work.homeRepos()).toEqual({ github: 'acme/widgets', personal: 'work-login/switchboard' });
+    store.work.updateTicket(7, { repo: '' });
+    expect(store.work.homeRepos()).toEqual({ personal: 'work-login/switchboard' });
+    store.work.fillHomeRepo('github', 'acme/widgets');
+    store.work.fillHomeRepo('github', 'bob/widgets');
+    store.work.fillHomeRepo('nothing', 'bob/widgets');
     // Recorded, it holds even when the source keeps only qualified keys.
-    store.updateTicket(7, { sourceKey: 'acme/widgets#18941' });
-    expect(store.homeRepos()).toEqual({ github: 'acme/widgets', personal: 'work-login/switchboard' });
-    store.updateTicket(7, { sourceKey: '18941' });
-    expect([store.ticket(7)?.repo, store.findTicket('github', 'acme/widgets-dashboard#63')?.repo, store.ticket(8)?.repo]).toEqual(['acme/widgets', 'acme/widgets-dashboard', '']);
-    expect(store.ticketByUrl('U63')?.sourceKey).toBe('acme/widgets-dashboard#63');
+    store.work.updateTicket(7, { sourceKey: 'acme/widgets#18941' });
+    expect(store.work.homeRepos()).toEqual({ github: 'acme/widgets', personal: 'work-login/switchboard' });
+    store.work.updateTicket(7, { sourceKey: '18941' });
+    expect([store.work.ticket(7)?.repo, store.work.findTicket('github', 'acme/widgets-dashboard#63')?.repo, store.work.ticket(8)?.repo]).toEqual(['acme/widgets', 'acme/widgets-dashboard', '']);
+    expect(store.work.ticketByUrl('U63')?.sourceKey).toBe('acme/widgets-dashboard#63');
     store.close();
   });
 
@@ -110,8 +111,8 @@ describe('Store', () => {
     raw.close();
 
     const store = Store.open(path);
-    expect([store.ticket(1)?.title, store.ticket(2)?.pool]).toEqual(['Other', true]);
-    expect([store.poolTriages(1), store.poolTriages(2).length, store.poolTriages(3).length]).toEqual([[], 1, 1]);
+    expect([store.work.ticket(1)?.title, store.work.ticket(2)?.pool]).toEqual(['Other', true]);
+    expect([store.work.poolTriages(1), store.work.poolTriages(2).length, store.work.poolTriages(3).length]).toEqual([[], 1, 1]);
     expect(store.enabledSources().has('community')).toBe(true);
     // An open History tab that read the old changes reads them again.
     expect([store.historyRevision(1), store.historyRevision(2), store.historyRevision(3)]).toEqual(['5', '1', '0']);
@@ -154,7 +155,7 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect([...store.linksFor(1), ...store.linksFor(2)].map((link) => [link.id, link.mentioned])).toEqual([[1, true], [2, false], [3, false], [5, true], [4, false]]);
+    expect([...store.work.linksFor(1), ...store.work.linksFor(2)].map((link) => [link.id, link.mentioned])).toEqual([[1, true], [2, false], [3, false], [5, true], [4, false]]);
     store.close();
   });
 
@@ -177,7 +178,7 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect([1, 2, 3, 4, 5, 6, 7].map((id) => store.ticket(id)?.number)).toEqual(['18941', '63', '17', '4', '', '', '']);
+    expect([1, 2, 3, 4, 5, 6, 7].map((id) => store.work.ticket(id)?.number)).toEqual(['18941', '63', '17', '4', '', '', '']);
     store.close();
   });
 
@@ -191,9 +192,9 @@ describe('Store', () => {
     raw.close();
     const store = Store.open(path);
 
-    expect([store.ticket(1)?.number, store.ticket(2)?.number]).toEqual(['', '']);
-    store.fillHomeRepo('github', 'acme/widgets');
-    expect([store.ticket(1)?.number, store.ticket(2)?.number]).toEqual(['17', '']);
+    expect([store.work.ticket(1)?.number, store.work.ticket(2)?.number]).toEqual(['', '']);
+    store.work.fillHomeRepo('github', 'acme/widgets');
+    expect([store.work.ticket(1)?.number, store.work.ticket(2)?.number]).toEqual(['17', '']);
     store.close();
   });
 
@@ -213,7 +214,7 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect([store.session('s1'), store.session('s2')].map((session) => [session!.registered, session!.withoutCodeMode])).toEqual([[true, false], [false, false]]);
+    expect([store.sessions.session('s1'), store.sessions.session('s2')].map((session) => [session!.registered, session!.withoutCodeMode])).toEqual([[true, false], [false, false]]);
     store.close();
   });
 
@@ -231,7 +232,7 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect([store.workItem(1)!.reportedPrompt, store.workItem(2)!.reportedPrompt]).toEqual([null, 'Fix the flaky test']);
+    expect([store.work.workItem(1)!.reportedPrompt, store.work.workItem(2)!.reportedPrompt]).toEqual([null, 'Fix the flaky test']);
     store.close();
   });
 
@@ -251,14 +252,14 @@ describe('Store', () => {
     expect(version).toBeGreaterThan(0);
     const store = Store.open(path);
 
-    expect(store.session('s1')).not.toHaveProperty('personaId');
-    expect(store.session('s1')).not.toHaveProperty('personaVersion');
-    expect(store.reply('r1')).toMatchObject({ primaryResponse: 'Done.' });
+    expect(store.sessions.session('s1')).not.toHaveProperty('personaId');
+    expect(store.sessions.session('s1')).not.toHaveProperty('personaVersion');
+    expect(store.conversations.reply('r1')).toMatchObject({ primaryResponse: 'Done.' });
     for (const key of ['speak', 'tone', 'spokenState', 'spokenAtMs', 'saidChars']) {
-      expect(store.reply('r1')).not.toHaveProperty(key);
+      expect(store.conversations.reply('r1')).not.toHaveProperty(key);
     }
     for (const key of ['spokenRequested', 'interrupted', 'interruptedReplyId']) {
-      expect(store.message('m1')).not.toHaveProperty(key);
+      expect(store.conversations.message('m1')).not.toHaveProperty(key);
     }
     store.close();
   });
@@ -276,10 +277,10 @@ describe('Store', () => {
     expect(version).toBeGreaterThan(0);
     const store = Store.open(path);
 
-    expect(store.message('m1')).toMatchObject({ origin: 'voice', text: 'fix it' });
-    expect(store.message('m1')).not.toHaveProperty('pieces');
-    expect(store.message('m1')).not.toHaveProperty('partial');
-    expect(store.pageSession('p')).toEqual({ hash: 'p', createdAt: 1, usedAt: 2, label: '', host: null, login: null });
+    expect(store.conversations.message('m1')).toMatchObject({ origin: 'voice', text: 'fix it' });
+    expect(store.conversations.message('m1')).not.toHaveProperty('pieces');
+    expect(store.conversations.message('m1')).not.toHaveProperty('partial');
+    expect(store.access.pageSession('p')).toEqual({ hash: 'p', createdAt: 1, usedAt: 2, label: '', host: null, login: null });
     store.close();
   });
 
@@ -305,11 +306,11 @@ describe('Store', () => {
     expect(version).toBeGreaterThan(0);
     const store = Store.open(path);
 
-    expect(store.session('s1')).toMatchObject({ nativeSessionId: 'n1', state: 'running', released: true, retiredIds: ['n0'] });
+    expect(store.sessions.session('s1')).toMatchObject({ nativeSessionId: 'n1', state: 'running', released: true, retiredIds: ['n0'] });
     for (const key of ['move', 'movedAt', 'pendingFork']) {
-      expect(store.session('s1')).not.toHaveProperty(key);
+      expect(store.sessions.session('s1')).not.toHaveProperty(key);
     }
-    expect(store.session('s2')).toMatchObject({ nativeSessionId: 'n3', state: 'idle' });
+    expect(store.sessions.session('s2')).toMatchObject({ nativeSessionId: 'n3', state: 'idle' });
     // A page holding ticket 1's History reads it again; ticket 2's did not change.
     expect([store.historyRevision(1), store.historyRevision(2)]).toEqual(['4', '1']);
     store.close();
@@ -328,7 +329,7 @@ describe('Store', () => {
     const path = join(dir, 'switchboard.db');
     const store = Store.open(path);
 
-    store.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: 5, repoRoot: '' });
+    store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: 5, repoRoot: '' });
     store.close();
 
     const raw = new DatabaseSync(path);
@@ -337,26 +338,26 @@ describe('Store', () => {
     raw.close();
 
     const reopened = Store.open(path);
-    expect(reopened.findTicket('github', '1')).toEqual({ id: 1, source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: 5, repoRoot: '', adhocKey: null, handledAssignmentKey: null, snoozeComment: null, blockers: [] });
+    expect(reopened.work.findTicket('github', '1')).toEqual({ id: 1, source: 'github', sourceKey: '1', ref: '#1', number: '1', repo: '', sourceId: null, title: 'One', url: 'u', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: 5, repoRoot: '', adhocKey: null, handledAssignmentKey: null, snoozeComment: null, blockers: [] });
     reopened.close();
   });
 
   it('lists ad-hoc keys with the moved ones, and deletes a ticket only when nothing is on it (PRD R83)', () => {
     const store = Store.open(':memory:');
     const ticket = { ref: '', sourceId: null, title: 'T', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' };
-    const bare = store.insertTicket({ ...ticket, source: 'github', sourceKey: '115' });
-    const held = store.insertTicket({ ...ticket, source: 'github', sourceKey: '116' });
+    const bare = store.work.insertTicket({ ...ticket, source: 'github', sourceKey: '115' });
+    const held = store.work.insertTicket({ ...ticket, source: 'github', sourceKey: '116' });
 
-    store.insertTicket({ ...ticket, source: 'adhoc', sourceKey: '2' });
-    store.insertTicket({ ...ticket, source: 'github', sourceKey: '117', adhocKey: '5' });
-    store.addLink({ ticketId: held.id, label: 'Issue', target: 'https://github.com/o/r/issues/1', reportedAt: 1, mentioned: false });
+    store.work.insertTicket({ ...ticket, source: 'adhoc', sourceKey: '2' });
+    store.work.insertTicket({ ...ticket, source: 'github', sourceKey: '117', adhocKey: '5' });
+    store.work.addLink({ ticketId: held.id, label: 'Issue', target: 'https://github.com/o/r/issues/1', reportedAt: 1, mentioned: false });
 
-    expect(store.adhocKeys().sort()).toEqual(['2', '5']);
+    expect(store.work.adhocKeys().sort()).toEqual(['2', '5']);
     expect(() => store.deleteBareTicket(held.id)).toThrow('Ticket 2 has work items, triages, a worktree or links.');
-    expect(store.ticket(held.id)).not.toBeNull();
+    expect(store.work.ticket(held.id)).not.toBeNull();
 
     store.deleteBareTicket(bare.id);
-    expect(store.ticket(bare.id)).toBeNull();
+    expect(store.work.ticket(bare.id)).toBeNull();
     store.close();
   });
 
@@ -372,13 +373,13 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect(store.ticket(7)).toMatchObject({ pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null });
-    expect(store.ticket(7)).not.toHaveProperty('iceboxed');
+    expect(store.work.ticket(7)).toMatchObject({ pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null });
+    expect(store.work.ticket(7)).not.toHaveProperty('iceboxed');
     // A work item waiting to be started is unstarted from migration 4 on (PRD R34).
-    expect(store.workItem(3)).toMatchObject({ status: 'unstarted' });
+    expect(store.work.workItem(3)).toMatchObject({ status: 'unstarted' });
     expect(store.work.approval(3)).toBeNull();
-    expect(store.workItem(3)).not.toHaveProperty('needsPick');
-    expect(store.triagesFor(3)).toEqual([{ id: 5, ticketId: 7, workItemId: 3, context: null, playbook: null, immediacy: null, severity: null, focus: null, model: null, startedAt: 1, endedAt: 2, error: null }]);
+    expect(store.work.workItem(3)).not.toHaveProperty('needsPick');
+    expect(store.work.triagesFor(3)).toEqual([{ id: 5, ticketId: 7, workItemId: 3, context: null, playbook: null, immediacy: null, severity: null, focus: null, model: null, startedAt: 1, endedAt: 2, error: null }]);
     store.close();
   });
 
@@ -392,15 +393,15 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect(store.ticket(7)).toMatchObject({ snoozed: true, snoozedUntil: null });
-    expect(store.ticket(8)).toMatchObject({ snoozed: false, snoozedUntil: null });
-    expect(store.dueSnoozes(Number.MAX_SAFE_INTEGER)).toEqual([]);
+    expect(store.work.ticket(7)).toMatchObject({ snoozed: true, snoozedUntil: null });
+    expect(store.work.ticket(8)).toMatchObject({ snoozed: false, snoozedUntil: null });
+    expect(store.work.dueSnoozes(Number.MAX_SAFE_INTEGER)).toEqual([]);
 
-    store.updateTicket(8, { snoozed: true, snoozedUntil: 100 });
-    expect(store.dueSnoozes(99)).toEqual([]);
-    expect(store.dueSnoozes(100).map((ticket) => ticket.id)).toEqual([8]);
-    expect(store.snoozedTickets(99).map((ticket) => ticket.id)).toEqual([7, 8]);
-    expect(store.snoozedTickets(100).map((ticket) => ticket.id)).toEqual([7]);
+    store.work.updateTicket(8, { snoozed: true, snoozedUntil: 100 });
+    expect(store.work.dueSnoozes(99)).toEqual([]);
+    expect(store.work.dueSnoozes(100).map((ticket) => ticket.id)).toEqual([8]);
+    expect(store.work.snoozedTickets(99).map((ticket) => ticket.id)).toEqual([7, 8]);
+    expect(store.work.snoozedTickets(100).map((ticket) => ticket.id)).toEqual([7]);
     store.close();
   });
 
@@ -416,7 +417,7 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect([1, 2, 3].map((id) => [store.ticket(id)?.snoozed, store.ticket(id)?.snoozedUntil])).toEqual([
+    expect([1, 2, 3].map((id) => [store.work.ticket(id)?.snoozed, store.work.ticket(id)?.snoozedUntil])).toEqual([
       [true, 50],
       [true, null],
       [false, null],
@@ -437,14 +438,14 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect([1, 2, 3, 4].map((id) => store.workItem(id))).toMatchObject([
+    expect([1, 2, 3, 4].map((id) => store.work.workItem(id))).toMatchObject([
       { status: 'blocked', error: 'Stopped by you.' },
       { status: 'blocked', error: 'Pick sessions were removed. Triage again triages the ticket, and its task claims it.' },
       { status: 'done' },
       { status: 'running' },
     ]);
-    expect(store.workItem(1)).not.toHaveProperty('needsPick');
-    expect(store.workItem(1)).not.toHaveProperty('failedStep');
+    expect(store.work.workItem(1)).not.toHaveProperty('needsPick');
+    expect(store.work.workItem(1)).not.toHaveProperty('failedStep');
     store.close();
   });
 
@@ -460,7 +461,7 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect([1, 2, 3].map((id) => store.workItem(id)?.status)).toEqual(['unstarted', 'awaiting-approval', 'running']);
+    expect([1, 2, 3].map((id) => store.work.workItem(id)?.status)).toEqual(['unstarted', 'awaiting-approval', 'running']);
     expect([1, 2, 3].map((id) => store.work.approval(id)?.prompt ?? null)).toEqual([null, '/publish', null]);
     store.close();
   });
@@ -475,7 +476,7 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect([store.ticket(1)?.ref, store.ticket(2)?.ref]).toEqual(['#3', '']);
+    expect([store.work.ticket(1)?.ref, store.work.ticket(2)?.ref]).toEqual(['#3', '']);
     store.close();
   });
 
@@ -497,8 +498,8 @@ describe('Store', () => {
 
     // An ad-hoc ticket entered scope with its first work item; a polled ticket waits for the next poll. A done item counts from its creation,
     // and a queued retry from its queue time, not from its earlier session.
-    expect([store.ticket(1)?.scopeAt, store.ticket(2)?.scopeAt]).toEqual([10, null]);
-    expect([1, 2, 3, 4].map((id) => [store.workItem(id)?.statusAt, store.workItem(id)?.runStartedAt, store.workItem(id)?.scopeAt])).toEqual([
+    expect([store.work.ticket(1)?.scopeAt, store.work.ticket(2)?.scopeAt]).toEqual([10, null]);
+    expect([1, 2, 3, 4].map((id) => [store.work.workItem(id)?.statusAt, store.work.workItem(id)?.runStartedAt, store.work.workItem(id)?.scopeAt])).toEqual([
       [12, 12, null],
       [25, 21, null],
       [9, 5, 5],
@@ -522,7 +523,7 @@ describe('Store', () => {
     const store = Store.open(path);
 
     expect([store.work.approval(1)?.draft, store.work.approval(2)]).toEqual(['D:\\wt\\round-2.md', null]);
-    expect([...store.linksFor(1), ...store.linksFor(2)].map((link) => link.target)).toEqual(['https://github.com/o/r/pull/3']);
+    expect([...store.work.linksFor(1), ...store.work.linksFor(2)].map((link) => link.target)).toEqual(['https://github.com/o/r/pull/3']);
     store.close();
   });
 
@@ -538,11 +539,11 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect(store.session('s1')?.reports).toEqual(['stage', 'worktree', 'done', 'approval', 'link']);
-    store.updateSession('s1', { reports: ['stage', 'link'] });
-    expect(store.session('s1')?.reports).toEqual(['stage', 'link']);
-    store.updateSession('s1', { reports: [] });
-    expect(store.session('s1')?.reports).toEqual([]);
+    expect(store.sessions.session('s1')?.reports).toEqual(['stage', 'worktree', 'done', 'approval', 'link']);
+    store.sessions.updateSession('s1', { reports: ['stage', 'link'] });
+    expect(store.sessions.session('s1')?.reports).toEqual(['stage', 'link']);
+    store.sessions.updateSession('s1', { reports: [] });
+    expect(store.sessions.session('s1')?.reports).toEqual([]);
     store.close();
   });
 
@@ -558,27 +559,27 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect(store.session('s1')).toMatchObject({ retiredIds: [], external: false });
-    store.updateSession('s1', { nativeSessionId: 'n3', shortId: 'n3', retiredIds: ['n1', 'n2'], external: true });
+    expect(store.sessions.session('s1')).toMatchObject({ retiredIds: [], external: false });
+    store.sessions.updateSession('s1', { nativeSessionId: 'n3', shortId: 'n3', retiredIds: ['n1', 'n2'], external: true });
     store.close();
 
     const reopened = Store.open(path);
-    expect(reopened.session('s1')).toMatchObject({ nativeSessionId: 'n3', retiredIds: ['n1', 'n2'], external: true });
+    expect(reopened.sessions.session('s1')).toMatchObject({ nativeSessionId: 'n3', retiredIds: ['n1', 'n2'], external: true });
     reopened.close();
   });
 
   it('lists every native and retired ID of every session, ended ones too', () => {
     const store = Store.open(':memory:');
-    const ticket = store.insertTicket({ source: 'adhoc', sourceKey: 'k', ref: '#k', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: 1, lastPolledAt: null, repoRoot: '' } as never);
-    const item = store.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: 1 } as never);
+    const ticket = store.work.insertTicket({ source: 'adhoc', sourceKey: 'k', ref: '#k', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: 1, lastPolledAt: null, repoRoot: '' } as never);
+    const item = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'running', createdAt: 1 } as never);
     const session = { workItemId: item.id, kind: 'task', provider: 'claude', shortId: null, cwd: 'C:/r', stateAt: 1, startedAt: 1, released: false } as const;
 
-    expect(store.nativeSessionIds()).toEqual(new Set());
-    store.insertSession({ ...session, id: 's1', nativeSessionId: 'n3', state: 'ended', retiredIds: ['n1', 'n2'] } as never);
-    store.insertSession({ ...session, id: 's2', nativeSessionId: null, state: 'starting', retiredIds: [] } as never);
-    store.insertSession({ ...session, id: 's3', nativeSessionId: 't1', state: 'idle', retiredIds: [] } as never);
+    expect(store.sessions.nativeSessionIds()).toEqual(new Set());
+    store.sessions.insertSession({ ...session, id: 's1', nativeSessionId: 'n3', state: 'ended', retiredIds: ['n1', 'n2'] } as never);
+    store.sessions.insertSession({ ...session, id: 's2', nativeSessionId: null, state: 'starting', retiredIds: [] } as never);
+    store.sessions.insertSession({ ...session, id: 's3', nativeSessionId: 't1', state: 'idle', retiredIds: [] } as never);
 
-    expect(store.nativeSessionIds()).toEqual(new Set(['n1', 'n2', 'n3', 't1']));
+    expect(store.sessions.nativeSessionIds()).toEqual(new Set(['n1', 'n2', 'n3', 't1']));
     store.close();
   });
 
@@ -622,7 +623,7 @@ describe('Store', () => {
     expect(titles.map((_, index) => store.work.ticket(index + 1)?.title)).toEqual(titles);
     expect(store.work.workItems(0)).toEqual([]);
     const ticket = store.work.ticket(1)!;
-    const work = store.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'unstarted', createdAt: 1 } as never);
+    const work = store.work.insertWorkItem({ ticketId: ticket.id, playbook: null, status: 'unstarted', createdAt: 1 } as never);
     expect(store.ticketHistory(ticket.id)?.ticket.title).toBe(titles[0]);
     expect(store.work.workItem(work.id)?.ticketId).toBe(ticket.id);
     store.close();
@@ -650,9 +651,9 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect(store.session('s1')).toMatchObject({ codeMode: false, launchId: null });
+    expect(store.sessions.session('s1')).toMatchObject({ codeMode: false, launchId: null });
     store.beginEvent({ at: 2, type: 'marker', actor: 'session', ticketId: 1, workItemId: 1, sessionId: 's1', detail: null });
-    store.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle' });
+    store.sessions.updateSession('s1', { codeMode: true, launchId: 'launch-1', state: 'idle' });
     store.endEvent();
 
     const changes = store.ticketHistory(1)!.events.flatMap((event) => event.changes);
@@ -661,7 +662,7 @@ describe('Store', () => {
     store.close();
 
     const reopened = Store.open(path);
-    expect(reopened.session('s1')).toMatchObject({ codeMode: true, launchId: 'launch-1' });
+    expect(reopened.sessions.session('s1')).toMatchObject({ codeMode: true, launchId: 'launch-1' });
     reopened.close();
   });
 
@@ -680,7 +681,7 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect([1, 2, 3].map((id) => store.workItem(id)?.warning)).toEqual([null, 'Kept.', 'Kept.']);
+    expect([1, 2, 3].map((id) => store.work.workItem(id)?.warning)).toEqual([null, 'Kept.', 'Kept.']);
     store.close();
   });
 
@@ -703,13 +704,13 @@ describe('Store', () => {
     raw.close();
 
     const store = Store.open(path);
-    const { id: _, ...base } = store.workItem(1)!;
-    const child = store.insertWorkItem({ ...base, status: 'unstarted', parentId: 1 });
-    store.insertWorkItem({ ...base, status: 'unstarted', parentId: null });
+    const { id: _, ...base } = store.work.workItem(1)!;
+    const child = store.work.insertWorkItem({ ...base, status: 'unstarted', parentId: 1 });
+    store.work.insertWorkItem({ ...base, status: 'unstarted', parentId: null });
 
-    expect(store.workItem(1)?.parentId).toBeNull();
-    expect(store.workItemsWithParent(1).map((item) => item.id)).toEqual([child.id]);
-    expect(store.workItemsWithParent(child.id)).toEqual([]);
+    expect(store.work.workItem(1)?.parentId).toBeNull();
+    expect(store.work.workItemsWithParent(1).map((item) => item.id)).toEqual([child.id]);
+    expect(store.work.workItemsWithParent(child.id)).toEqual([]);
     store.close();
   });
 
@@ -724,7 +725,7 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect(store.workItem(1)?.status).toBe('awaiting-approval');
+    expect(store.work.workItem(1)?.status).toBe('awaiting-approval');
     expect(store.work.approval(1)?.state).toBe('none');
     store.work.setApprovalState(1, 'held');
     expect(store.work.approval(1)?.state).toBe('held');
@@ -747,7 +748,7 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect([1, 2, 3, 4, 5, 6].map((id) => [store.workItem(id)?.status, store.workItem(id)?.error, store.workItem(id)?.readyAt, store.workItem(id)?.orderAt])).toEqual([
+    expect([1, 2, 3, 4, 5, 6].map((id) => [store.work.workItem(id)?.status, store.work.workItem(id)?.error, store.work.workItem(id)?.readyAt, store.work.workItem(id)?.orderAt])).toEqual([
       ['finished', null, 10, null],
       ['finished', null, 20, null],
       ['blocked', 'Stopped by you.', null, null],
@@ -776,26 +777,26 @@ describe('Store', () => {
     const store = Store.open(path);
 
     // Item 1 has a session and item 6 a child, so only item 5 is deleted, with its triage and paste.
-    expect(store.workItemsForTicket(1).map((item) => item.id)).toEqual([1, 2, 3, 4, 6, 7]);
-    expect(store.pastesFor(5)).toEqual([]);
-    expect(store.triagesFor(5)).toEqual([]);
-    expect(store.workItem(2)).toMatchObject({ status: 'unstarted', createdAt: 3, statusAt: 4, parentId: 1 });
-    expect(store.sessionsFor(1).map((session) => session.id)).toEqual(['s1']);
-    expect(store.triagesFor(1)).toHaveLength(1);
-    expect(store.pastesFor(1)).toHaveLength(1);
+    expect(store.work.workItemsForTicket(1).map((item) => item.id)).toEqual([1, 2, 3, 4, 6, 7]);
+    expect(store.work.pastesFor(5)).toEqual([]);
+    expect(store.work.triagesFor(5)).toEqual([]);
+    expect(store.work.workItem(2)).toMatchObject({ status: 'unstarted', createdAt: 3, statusAt: 4, parentId: 1 });
+    expect(store.sessions.sessionsFor(1).map((session) => session.id)).toEqual(['s1']);
+    expect(store.work.triagesFor(1)).toHaveLength(1);
+    expect(store.work.pastesFor(1)).toHaveLength(1);
 
     store.deleteWorkItem(3);
-    expect(store.workItem(3)).toBeNull();
-    expect(store.triagesFor(3)).toEqual([]);
-    const { id: _, ...base } = store.workItem(2)!;
-    expect(store.insertWorkItem({ ...base, parentId: null }).id).toBe(8);
-    const kept = store.sessionsFor(1)[0]!;
+    expect(store.work.workItem(3)).toBeNull();
+    expect(store.work.triagesFor(3)).toEqual([]);
+    const { id: _, ...base } = store.work.workItem(2)!;
+    expect(store.work.insertWorkItem({ ...base, parentId: null }).id).toBe(8);
+    const kept = store.sessions.sessionsFor(1)[0]!;
     store.deleteWorkItem(1);
-    expect(store.workItem(1)).toBeNull();
-    expect(store.session('s1')).toBeNull();
-    expect(store.pastesFor(1)).toEqual([]);
-    expect(store.workItem(2)?.parentId).toBeNull();
-    expect(() => store.insertSession({ ...kept, id: 's2', workItemId: 99 })).toThrow(/FOREIGN KEY/);
+    expect(store.work.workItem(1)).toBeNull();
+    expect(store.sessions.session('s1')).toBeNull();
+    expect(store.work.pastesFor(1)).toEqual([]);
+    expect(store.work.workItem(2)?.parentId).toBeNull();
+    expect(() => store.sessions.insertSession({ ...kept, id: 's2', workItemId: 99 })).toThrow(/FOREIGN KEY/);
     store.close();
   });
 
@@ -835,9 +836,9 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect(store.sessionByNativeId('n1')?.id).toBe('s2');
-    expect(store.sessionByNativeId('n2')?.id).toBe('s3');
-    expect(store.sessionByNativeId('n3')).toBeNull();
+    expect(store.sessions.sessionByNativeId('n1')?.id).toBe('s2');
+    expect(store.sessions.sessionByNativeId('n2')?.id).toBe('s3');
+    expect(store.sessions.sessionByNativeId('n3')).toBeNull();
     store.close();
   });
 
@@ -846,38 +847,38 @@ describe('Store', () => {
 
     expect(() =>
       store.transaction(() => {
-        store.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+        store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
         throw new Error('boom');
       }),
     ).toThrow('boom');
-    expect(store.tickets('github')).toEqual([]);
+    expect(store.work.tickets('github')).toEqual([]);
 
-    expect(store.transaction(() => store.insertTicket({ source: 'github', sourceKey: '2', ref: '#2', repo: '', sourceId: null, title: 'Two', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' }).id)).toBe(1);
-    expect(store.tickets('github')).toHaveLength(1);
+    expect(store.transaction(() => store.work.insertTicket({ source: 'github', sourceKey: '2', ref: '#2', repo: '', sourceId: null, title: 'Two', url: '', assigned: false, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' }).id)).toBe(1);
+    expect(store.work.tickets('github')).toHaveLength(1);
   });
 
   it('finds an assigned or pool ticket by URL ignoring case, and no ticket out of scope or without a URL', () => {
     const store = Store.open(':memory:');
     const add = (sourceKey: string, url: string, assigned: boolean, pool: boolean) =>
-      store.insertTicket({ source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: sourceKey, url, assigned, pool, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' }).id;
+      store.work.insertTicket({ source: 'github', sourceKey, ref: `#${sourceKey}`, repo: '', sourceId: null, title: sourceKey, url, assigned, pool, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' }).id;
 
     add('1', 'https://github.com/o/r/issues/1', false, false);
     const assigned = add('2', 'https://github.com/O/R/issues/2', true, false);
     const pool = add('3', 'https://github.com/o/r/issues/3', false, true);
     add('4', '', true, false);
 
-    expect(store.ticketInScopeByUrl('https://github.com/o/r/issues/2')?.id).toBe(assigned);
-    expect(store.ticketInScopeByUrl('https://github.com/o/r/issues/3')?.id).toBe(pool);
-    expect(store.ticketInScopeByUrl('https://github.com/o/r/issues/1')).toBeNull();
-    expect(store.ticketInScopeByUrl('')).toBeNull();
-    expect(store.ticketInScopeByUrl('https://github.com/o/r/issues/9')).toBeNull();
+    expect(store.work.ticketInScopeByUrl('https://github.com/o/r/issues/2')?.id).toBe(assigned);
+    expect(store.work.ticketInScopeByUrl('https://github.com/o/r/issues/3')?.id).toBe(pool);
+    expect(store.work.ticketInScopeByUrl('https://github.com/o/r/issues/1')).toBeNull();
+    expect(store.work.ticketInScopeByUrl('')).toBeNull();
+    expect(store.work.ticketInScopeByUrl('https://github.com/o/r/issues/9')).toBeNull();
   });
 
   it('throws when an update matches no row', () => {
     const store = Store.open(':memory:');
 
-    expect(() => store.updateTicket(9, { title: 'x' })).toThrow('No tickets row with id 9.');
-    expect(() => store.updateSession('nope', { released: true })).toThrow('No sessions row with id nope.');
+    expect(() => store.work.updateTicket(9, { title: 'x' })).toThrow('No tickets row with id 9.');
+    expect(() => store.sessions.updateSession('nope', { released: true })).toThrow('No sessions row with id nope.');
   });
 
   it('reads a ticket\'s history: work items newest first, each with its sessions and triages, and pool triages, without contexts or prompts (PRD R59)', () => {
@@ -915,85 +916,85 @@ describe('Store', () => {
 
   it('replaces a ticket worktree link', () => {
     const store = Store.open(':memory:');
-    const ticket = store.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+    const ticket = store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
 
-    store.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/a', branch: '1-a', linkedBy: 'convention' });
-    store.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/b', branch: null, linkedBy: 'report' });
+    store.work.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/a', branch: '1-a', linkedBy: 'convention' });
+    store.work.linkWorktree({ ticketId: ticket.id, path: 'D:/wt/b', branch: null, linkedBy: 'report' });
 
-    expect(store.worktreeFor(ticket.id)).toEqual({ id: 1, ticketId: 1, path: 'D:/wt/b', branch: null, linkedBy: 'report' });
+    expect(store.work.worktreeFor(ticket.id)).toEqual({ id: 1, ticketId: 1, path: 'D:/wt/b', branch: null, linkedBy: 'report' });
   });
 
   it("finds the newest work item at a linked worktree's path", () => {
     const store = Store.open(':memory:');
-    const ticket = store.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+    const ticket = store.work.insertTicket({ source: 'github', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
     const item = (id: number) => ({ ticketId: ticket.id, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
 
-    store.insertWorkItem(item(1));
+    store.work.insertWorkItem(item(1));
 
-    const newer = store.insertWorkItem(item(2));
+    const newer = store.work.insertWorkItem(item(2));
 
-    store.linkWorktree({ ticketId: ticket.id, path: '/wt/a', branch: '1-a', linkedBy: 'report' });
-    expect(store.workItemAtWorktree('/wt/a')).toEqual({ id: newer.id, title: 'One' });
-    expect(store.workItemAtWorktree('/wt/b')).toBeNull();
+    store.work.linkWorktree({ ticketId: ticket.id, path: '/wt/a', branch: '1-a', linkedBy: 'report' });
+    expect(store.work.workItemAtWorktree('/wt/a')).toEqual({ id: newer.id, title: 'One' });
+    expect(store.work.workItemAtWorktree('/wt/b')).toBeNull();
     // On Windows a path stored with backslashes matches git's forward-slash spelling in any case, non-ASCII letters included.
-    store.linkWorktree({ ticketId: ticket.id, path: 'D:\\Wörk\\wt-c\\', branch: '1-c', linkedBy: 'report' });
-    expect(store.workItemAtWorktree('d:/wÖrk/WT-C', 'win32')).toEqual({ id: newer.id, title: 'One' });
-    expect(store.workItemAtWorktree('d:/wörk/wt', 'win32')).toBeNull();
+    store.work.linkWorktree({ ticketId: ticket.id, path: 'D:\\Wörk\\wt-c\\', branch: '1-c', linkedBy: 'report' });
+    expect(store.work.workItemAtWorktree('d:/wÖrk/WT-C', 'win32')).toEqual({ id: newer.id, title: 'One' });
+    expect(store.work.workItemAtWorktree('d:/wörk/wt', 'win32')).toBeNull();
     // Elsewhere case and backslashes count; only a trailing slash does not.
-    store.linkWorktree({ ticketId: ticket.id, path: '/work/Wt-d/', branch: '1-d', linkedBy: 'report' });
-    expect(store.workItemAtWorktree('/work/Wt-d', 'linux')).toEqual({ id: newer.id, title: 'One' });
-    expect(store.workItemAtWorktree('/work/wt-d', 'linux')).toBeNull();
+    store.work.linkWorktree({ ticketId: ticket.id, path: '/work/Wt-d/', branch: '1-d', linkedBy: 'report' });
+    expect(store.work.workItemAtWorktree('/work/Wt-d', 'linux')).toEqual({ id: newer.id, title: 'One' });
+    expect(store.work.workItemAtWorktree('/work/wt-d', 'linux')).toBeNull();
   });
 
   it.skipIf(process.platform === 'win32')('tells apart worktree paths that differ only in case off Windows', () => {
     const store = Store.open(':memory:');
-    const ticket = (key: string, title: string) => store.insertTicket({ source: 'github', sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+    const ticket = (key: string, title: string) => store.work.insertTicket({ source: 'github', sourceKey: key, ref: `#${key}`, repo: '', sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
     const item = (ticketId: number, id: number) => ({ ticketId, playbook: 'dev', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
     const upper = ticket('1', 'Upper');
     const lower = ticket('2', 'Lower');
-    const upperItem = store.insertWorkItem(item(upper.id, 1));
+    const upperItem = store.work.insertWorkItem(item(upper.id, 1));
     // The newer work item is at the other path, so a case-insensitive match would find it first.
-    store.insertWorkItem(item(lower.id, 2));
-    store.linkWorktree({ ticketId: upper.id, path: '/work/Feature', branch: null, linkedBy: 'report' });
-    store.linkWorktree({ ticketId: lower.id, path: '/work/feature', branch: null, linkedBy: 'report' });
+    store.work.insertWorkItem(item(lower.id, 2));
+    store.work.linkWorktree({ ticketId: upper.id, path: '/work/Feature', branch: null, linkedBy: 'report' });
+    store.work.linkWorktree({ ticketId: lower.id, path: '/work/feature', branch: null, linkedBy: 'report' });
 
-    expect(store.workItemAtWorktree('/work/Feature')).toEqual({ id: upperItem.id, title: 'Upper' });
+    expect(store.work.workItemAtWorktree('/work/Feature')).toEqual({ id: upperItem.id, title: 'Upper' });
   });
 
   it('keeps one paste per label per work item, replacing its file in place (R60)', () => {
     const store = Store.open(':memory:');
-    const ticket = store.insertTicket({ source: 'zoho', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+    const ticket = store.work.insertTicket({ source: 'zoho', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'One', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
     const item = (id: number) => ({ ticketId: ticket.id, playbook: 'support:defect', status: 'running', taskPrompt: null, guidance: null, reportedPrompt: null, warning: null, error: null, unassignedAt: null, queuedAt: null, createdAt: id, statusAt: id, runStartedAt: null, readyAt: null, orderAt: null, scopeAt: null, doneAt: null, doneReason: null, parentId: null }) as const;
-    const first = store.insertWorkItem(item(1));
-    const second = store.insertWorkItem(item(2));
+    const first = store.work.insertWorkItem(item(1));
+    const second = store.work.insertWorkItem(item(2));
 
-    store.setPaste({ workItemId: first.id, label: 'Customer reply', file: 'D:/case/draft-reply.md', reportedAt: 1 });
-    store.setPaste({ workItemId: first.id, label: 'Private note', file: 'D:/case/private-note.md', reportedAt: 2 });
-    store.setPaste({ workItemId: second.id, label: 'Customer reply', file: 'D:/case/other.md', reportedAt: 3 });
-    store.setPaste({ workItemId: first.id, label: 'Customer reply', file: 'D:/case/draft-reply-2.md', reportedAt: 4 });
+    store.work.setPaste({ workItemId: first.id, label: 'Customer reply', file: 'D:/case/draft-reply.md', reportedAt: 1 });
+    store.work.setPaste({ workItemId: first.id, label: 'Private note', file: 'D:/case/private-note.md', reportedAt: 2 });
+    store.work.setPaste({ workItemId: second.id, label: 'Customer reply', file: 'D:/case/other.md', reportedAt: 3 });
+    store.work.setPaste({ workItemId: first.id, label: 'Customer reply', file: 'D:/case/draft-reply-2.md', reportedAt: 4 });
 
-    expect(store.pastesFor(first.id)).toEqual([
+    expect(store.work.pastesFor(first.id)).toEqual([
       { id: 1, workItemId: first.id, label: 'Customer reply', file: 'D:/case/draft-reply-2.md', reportedAt: 4 },
       { id: 2, workItemId: first.id, label: 'Private note', file: 'D:/case/private-note.md', reportedAt: 2 },
     ]);
-    expect(store.pastesFor(second.id).map((paste) => paste.file)).toEqual(['D:/case/other.md']);
+    expect(store.work.pastesFor(second.id).map((paste) => paste.file)).toEqual(['D:/case/other.md']);
   });
 
   it("keeps a work item's web page tabs, replaces them whole, reads a malformed closed list as none, and drops them with the work item", () => {
     const path = join(dir, 'tabs.db');
     const store = Store.open(path);
 
-    expect(store.pageTabs(7)).toBeNull();
-    store.setPageTabs(7, { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
-    expect(store.pageTabs(7)).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
-    store.setPageTabs(7, { tab: null, closed: [] });
-    expect(store.pageTabs(7)).toEqual({ tab: null, closed: [] });
-    expect(store.pageTabs(8)).toBeNull();
+    expect(store.pageState.pageTabs(7)).toBeNull();
+    store.pageState.setPageTabs(7, { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
+    expect(store.pageState.pageTabs(7)).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
+    store.pageState.setPageTabs(7, { tab: null, closed: [] });
+    expect(store.pageState.pageTabs(7)).toEqual({ tab: null, closed: [] });
+    expect(store.pageState.pageTabs(8)).toBeNull();
     // A choice for every work item.
-    expect(store.pagePref('openOn')).toBeNull();
-    store.setPagePref('openOn', 'browser');
-    store.setPagePref('openOn', 'status');
-    expect(store.pagePref('openOn')).toBe('status');
+    expect(store.pageState.pagePref('openOn')).toBeNull();
+    store.pageState.setPagePref('openOn', 'browser');
+    store.pageState.setPagePref('openOn', 'status');
+    expect(store.pageState.pagePref('openOn')).toBe('status');
     store.close();
 
     const raw = new DatabaseSync(path);
@@ -1003,41 +1004,41 @@ describe('Store', () => {
 
     const again = Store.open(path);
 
-    expect(again.pageTabs(7)).toEqual({ tab: 'status', closed: [] });
+    expect(again.pageState.pageTabs(7)).toEqual({ tab: 'status', closed: [] });
     again.deleteWorkItem(7);
-    expect(again.pageTabs(7)).toBeNull();
+    expect(again.pageState.pageTabs(7)).toBeNull();
     again.close();
   });
 
   it('ExternalArtifacts_NamedAgain_KeepFirstIdAndTimeWithLatestTitleAndGoWithTheWorkItem', () => {
     const store = Store.open(':memory:');
 
-    expect(store.externalArtifacts(7)).toEqual([]);
-    expect(store.addExternalArtifact(7, 'D:\\r\\report.md', null, null, 10)).toBe(true);
-    expect(store.addExternalArtifact(7, 'D:\\r\\plan.md', 'Plan', 'plan', 11)).toBe(true);
-    expect(store.addExternalArtifact(7, 'D:\\r\\report.md', null, null, 12)).toBe(false);
-    expect(store.addExternalArtifact(7, 'D:\\r\\report.md', 'Report', 'research', 13)).toBe(true);
-    expect(store.addExternalArtifact(8, 'D:\\r\\report.md', null, null, 14)).toBe(true);
-    expect(store.externalArtifacts(7)).toEqual([
+    expect(store.conversations.externalArtifacts(7)).toEqual([]);
+    expect(store.conversations.addExternalArtifact(7, 'D:\\r\\report.md', null, null, 10)).toBe(true);
+    expect(store.conversations.addExternalArtifact(7, 'D:\\r\\plan.md', 'Plan', 'plan', 11)).toBe(true);
+    expect(store.conversations.addExternalArtifact(7, 'D:\\r\\report.md', null, null, 12)).toBe(false);
+    expect(store.conversations.addExternalArtifact(7, 'D:\\r\\report.md', 'Report', 'research', 13)).toBe(true);
+    expect(store.conversations.addExternalArtifact(8, 'D:\\r\\report.md', null, null, 14)).toBe(true);
+    expect(store.conversations.externalArtifacts(7)).toEqual([
       { id: 1, path: 'D:\\r\\report.md', title: 'Report', kind: 'research', at: 10 },
       { id: 2, path: 'D:\\r\\plan.md', title: 'Plan', kind: 'plan', at: 11 },
     ]);
     store.deleteWorkItem(7);
-    expect(store.externalArtifacts(7)).toEqual([]);
-    expect(store.externalArtifacts(8)).toHaveLength(1);
+    expect(store.conversations.externalArtifacts(7)).toEqual([]);
+    expect(store.conversations.externalArtifacts(8)).toHaveLength(1);
     store.close();
   });
 
   it('ExplorerFolders_LearnedTwice_KeptOncePerWorktreeAndSorted', () => {
     const store = Store.open(':memory:');
 
-    expect(store.explorerFolders('D:\\wt\\a')).toEqual([]);
-    expect(store.addExplorerFolder('D:\\wt\\a', 'out/reports', 10)).toBe(true);
-    expect(store.addExplorerFolder('D:\\wt\\a', 'build/notes', 11)).toBe(true);
-    expect(store.addExplorerFolder('D:\\wt\\a', 'out/reports', 12)).toBe(false);
-    expect(store.addExplorerFolder('D:\\wt\\b', 'tmp', 13)).toBe(true);
-    expect(store.explorerFolders('D:\\wt\\a')).toEqual(['build/notes', 'out/reports']);
-    expect(store.explorerFolders('D:\\wt\\b')).toEqual(['tmp']);
+    expect(store.pageState.explorerFolders('D:\\wt\\a')).toEqual([]);
+    expect(store.pageState.addExplorerFolder('D:\\wt\\a', 'out/reports', 10)).toBe(true);
+    expect(store.pageState.addExplorerFolder('D:\\wt\\a', 'build/notes', 11)).toBe(true);
+    expect(store.pageState.addExplorerFolder('D:\\wt\\a', 'out/reports', 12)).toBe(false);
+    expect(store.pageState.addExplorerFolder('D:\\wt\\b', 'tmp', 13)).toBe(true);
+    expect(store.pageState.explorerFolders('D:\\wt\\a')).toEqual(['build/notes', 'out/reports']);
+    expect(store.pageState.explorerFolders('D:\\wt\\b')).toEqual(['tmp']);
     store.close();
   });
 
@@ -1053,9 +1054,9 @@ describe('Store', () => {
 
     const store = Store.open(path);
 
-    expect(store.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h1']]));
-    expect(store.viewedFiles(8)).toEqual(new Map([['b.md', 'h2']]));
-    expect(store.viewedFiles(7, 'b..c')).toEqual(new Map());
+    expect(store.pageState.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h1']]));
+    expect(store.pageState.viewedFiles(8)).toEqual(new Map([['b.md', 'h2']]));
+    expect(store.pageState.viewedFiles(7, 'b..c')).toEqual(new Map());
     store.close();
   });
 
@@ -1063,88 +1064,88 @@ describe('Store', () => {
     const store = Store.open(':memory:');
     const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-    expect(store.recentFolders()).toEqual([]);
-    store.rememberFolders(['D:/a', 'D:/b'], same);
-    store.rememberFolders(['d:/B'], same);
-    expect(store.recentFolders()).toEqual(['d:/B', 'D:/a']);
-    store.rememberFolders(Array.from({ length: 12 }, (_, i) => `D:/f${i}`), same);
-    expect(store.recentFolders()).toHaveLength(RECENT_FOLDER_COUNT);
-    expect(store.recentFolders()[0]).toBe('D:/f0');
-    store.setPagePref('recentFolders', '{broken');
-    expect(store.recentFolders()).toEqual([]);
+    expect(store.pageState.recentFolders()).toEqual([]);
+    store.pageState.rememberFolders(['D:/a', 'D:/b'], same);
+    store.pageState.rememberFolders(['d:/B'], same);
+    expect(store.pageState.recentFolders()).toEqual(['d:/B', 'D:/a']);
+    store.pageState.rememberFolders(Array.from({ length: 12 }, (_, i) => `D:/f${i}`), same);
+    expect(store.pageState.recentFolders()).toHaveLength(RECENT_FOLDER_COUNT);
+    expect(store.pageState.recentFolders()[0]).toBe('D:/f0');
+    store.pageState.setPagePref('recentFolders', '{broken');
+    expect(store.pageState.recentFolders()).toEqual([]);
     store.close();
   });
 
   it("keeps a work item's viewed ticks by path at a content hash, clears one, and drops them with the work item", () => {
     const store = Store.open(join(dir, 'viewed.db'));
 
-    expect(store.viewedFiles(7)).toEqual(new Map());
-    store.setViewedFile(7, 'src/a.ts', 'h1', 10);
-    store.setViewedFile(7, 'src/b.ts', 'h2', 11);
-    store.setViewedFile(7, 'src/a.ts', 'h3', 12);
-    store.setViewedFile(8, 'src/a.ts', 'other', 13);
-    expect(store.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h3'], ['src/b.ts', 'h2']]));
-    store.setViewedFile(7, 'src/b.ts', null, 14);
-    expect(store.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h3']]));
+    expect(store.pageState.viewedFiles(7)).toEqual(new Map());
+    store.pageState.setViewedFile(7, 'src/a.ts', 'h1', 10);
+    store.pageState.setViewedFile(7, 'src/b.ts', 'h2', 11);
+    store.pageState.setViewedFile(7, 'src/a.ts', 'h3', 12);
+    store.pageState.setViewedFile(8, 'src/a.ts', 'other', 13);
+    expect(store.pageState.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h3'], ['src/b.ts', 'h2']]));
+    store.pageState.setViewedFile(7, 'src/b.ts', null, 14);
+    expect(store.pageState.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h3']]));
     // A commit range's ticks are kept apart from the changes to disk, cleared on their own, and dropped with the work item too.
-    store.setViewedFile(7, 'src/a.ts', 'c1', 15, 'b..c');
-    store.setViewedFile(7, 'src/b.ts', 'c2', 15, 'b..c');
-    expect(store.viewedFiles(7, 'b..c')).toEqual(new Map([['src/a.ts', 'c1'], ['src/b.ts', 'c2']]));
-    expect(store.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h3']]));
-    store.setViewedFile(7, 'src/a.ts', null, 16, 'b..c');
-    expect(store.viewedFiles(7, 'b..c')).toEqual(new Map([['src/b.ts', 'c2']]));
-    expect(store.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h3']]));
+    store.pageState.setViewedFile(7, 'src/a.ts', 'c1', 15, 'b..c');
+    store.pageState.setViewedFile(7, 'src/b.ts', 'c2', 15, 'b..c');
+    expect(store.pageState.viewedFiles(7, 'b..c')).toEqual(new Map([['src/a.ts', 'c1'], ['src/b.ts', 'c2']]));
+    expect(store.pageState.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h3']]));
+    store.pageState.setViewedFile(7, 'src/a.ts', null, 16, 'b..c');
+    expect(store.pageState.viewedFiles(7, 'b..c')).toEqual(new Map([['src/b.ts', 'c2']]));
+    expect(store.pageState.viewedFiles(7)).toEqual(new Map([['src/a.ts', 'h3']]));
     store.deleteWorkItem(7);
-    expect(store.viewedFiles(7, 'b..c')).toEqual(new Map());
-    expect(store.viewedFiles(7)).toEqual(new Map());
-    expect(store.viewedFiles(8)).toEqual(new Map([['src/a.ts', 'other']]));
+    expect(store.pageState.viewedFiles(7, 'b..c')).toEqual(new Map());
+    expect(store.pageState.viewedFiles(7)).toEqual(new Map());
+    expect(store.pageState.viewedFiles(8)).toEqual(new Map([['src/a.ts', 'other']]));
     store.close();
   });
 
   it('keeps web page sign-ins by hash, records their use, forgets one or all, and trims the stale and the oldest past the limit', () => {
     const store = Store.open(join(dir, 'pages.db'));
 
-    store.savePageSession('a', 100);
-    store.savePageSession('b', 200);
-    store.savePageSession('c', 300);
-    store.savePageSession('a', 400);
-    expect(store.pageSession('a')).toEqual({ hash: 'a', createdAt: 100, usedAt: 400, label: '', host: null, login: null });
-    expect(store.pageSession('missing')).toBeNull();
-    expect(store.pageSessions().map((one) => one.hash)).toEqual(['a', 'c', 'b']);
+    store.access.savePageSession('a', 100);
+    store.access.savePageSession('b', 200);
+    store.access.savePageSession('c', 300);
+    store.access.savePageSession('a', 400);
+    expect(store.access.pageSession('a')).toEqual({ hash: 'a', createdAt: 100, usedAt: 400, label: '', host: null, login: null });
+    expect(store.access.pageSession('missing')).toBeNull();
+    expect(store.access.pageSessions().map((one) => one.hash)).toEqual(['a', 'c', 'b']);
     // Used before 250, or not among the 2 used last.
-    store.trimPageSessions(250, 2);
-    expect([store.pageSession('a'), store.pageSession('b'), store.pageSession('c')]).toEqual([{ hash: 'a', createdAt: 100, usedAt: 400, label: '', host: null, login: null }, null, { hash: 'c', createdAt: 300, usedAt: 300, label: '', host: null, login: null }]);
-    store.trimPageSessions(0, 1);
-    expect(store.pageSession('c')).toBeNull();
-    store.savePageSession('d', 500);
-    expect(store.deletePageSessions('a')).toBe(1);
-    expect(store.deletePageSessions('a')).toBe(0);
-    store.savePageSession('e', 600);
-    expect(store.deletePageSessions()).toBe(2);
-    expect(store.pageSession('e')).toBeNull();
+    store.access.trimPageSessions(250, 2);
+    expect([store.access.pageSession('a'), store.access.pageSession('b'), store.access.pageSession('c')]).toEqual([{ hash: 'a', createdAt: 100, usedAt: 400, label: '', host: null, login: null }, null, { hash: 'c', createdAt: 300, usedAt: 300, label: '', host: null, login: null }]);
+    store.access.trimPageSessions(0, 1);
+    expect(store.access.pageSession('c')).toBeNull();
+    store.access.savePageSession('d', 500);
+    expect(store.access.deletePageSessions('a')).toBe(1);
+    expect(store.access.deletePageSessions('a')).toBe(0);
+    store.access.savePageSession('e', 600);
+    expect(store.access.deletePageSessions()).toBe(2);
+    expect(store.access.pageSession('e')).toBeNull();
     store.close();
   });
 
   it('keeps a paired device with its name, host and login, and a later use changes only when it was used', () => {
     const store = Store.open(join(dir, 'devices.db'));
 
-    store.savePageSession('p', 100, { label: 'Android · Chrome', host: 'pc.tailnet.ts.net', login: 'alex@example.com' });
-    store.savePageSession('p', 900, { label: 'other', host: 'other.ts.net', login: 'mallory@example.com' });
-    expect(store.pageSession('p')).toEqual({ hash: 'p', createdAt: 100, usedAt: 900, label: 'Android · Chrome', host: 'pc.tailnet.ts.net', login: 'alex@example.com' });
-    expect(store.pageSessions()).toEqual([store.pageSession('p')]);
+    store.access.savePageSession('p', 100, { label: 'Android · Chrome', host: 'pc.tailnet.ts.net', login: 'alex@example.com' });
+    store.access.savePageSession('p', 900, { label: 'other', host: 'other.ts.net', login: 'mallory@example.com' });
+    expect(store.access.pageSession('p')).toEqual({ hash: 'p', createdAt: 100, usedAt: 900, label: 'Android · Chrome', host: 'pc.tailnet.ts.net', login: 'alex@example.com' });
+    expect(store.access.pageSessions()).toEqual([store.access.pageSession('p')]);
     store.close();
   });
 
   it('RenamePageSession_FromItsCurrentName_RenamesOnlyThen', () => {
     const store = Store.open(join(dir, 'rename.db'));
 
-    store.savePageSession('p', 100);
-    expect(store.renamePageSession('p', 'Windows · Edge', 'Mac · Safari')).toBe(false);
-    expect(store.renamePageSession('p', '', 'Windows · Edge')).toBe(true);
+    store.access.savePageSession('p', 100);
+    expect(store.access.renamePageSession('p', 'Windows · Edge', 'Mac · Safari')).toBe(false);
+    expect(store.access.renamePageSession('p', '', 'Windows · Edge')).toBe(true);
     // A second rename from the name it had loses to the first.
-    expect(store.renamePageSession('p', '', 'Linux · Firefox')).toBe(false);
-    expect(store.renamePageSession('missing', '', 'Windows · Edge')).toBe(false);
-    expect(store.pageSession('p')).toMatchObject({ label: 'Windows · Edge', usedAt: 100 });
+    expect(store.access.renamePageSession('p', '', 'Linux · Firefox')).toBe(false);
+    expect(store.access.renamePageSession('missing', '', 'Windows · Edge')).toBe(false);
+    expect(store.access.pageSession('p')).toMatchObject({ label: 'Windows · Edge', usedAt: 100 });
     store.close();
   });
 

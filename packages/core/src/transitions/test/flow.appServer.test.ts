@@ -14,22 +14,22 @@ describe('Codex app-server sessions', () => {
     const h=new Harness({settings:settings({sessions:{provider:'codex'}})});start(h);
     h.act({type:'marker',sessionId:'s1',state:'idle',detail:null});
     h.act({type:'mark-done',workItemId:1});
-    expect(h.store.session('s1')).toMatchObject({releasing:true,released:false});
+    expect(h.store.sessions.session('s1')).toMatchObject({releasing:true,released:false});
     const error = h.item(1).error;
     h.act({type:'release-cancelled',sessionId:'s1'});
-    expect(h.store.session('s1')).toMatchObject({releasing:false,released:false});
+    expect(h.store.sessions.session('s1')).toMatchObject({releasing:false,released:false});
     expect(h.item(1).error).toBe(error);h.store.close();
   });
   it('keeps an idle task available for follow-ups and releases it when its work item is done', () => {
     const h = new Harness({settings:settings({sessions:{provider:'codex',installHooks:false}})});
     const action = start(h);
     expect(action).toMatchObject({provider:'codex',execution:'app-server'});
-    expect(h.store.session('s1')).toMatchObject({execution:'app-server',launchId:'uuid-1',codeMode:false});
+    expect(h.store.sessions.session('s1')).toMatchObject({execution:'app-server',launchId:'uuid-1',codeMode:false});
     expect(h.act({type:'marker',sessionId:'s1',state:'idle',detail:null})).toEqual([]);
-    expect(h.store.session('s1')).toMatchObject({state:'idle',released:false});
+    expect(h.store.sessions.session('s1')).toMatchObject({state:'idle',released:false});
     expect(h.act({type:'mark-done',workItemId:1})).toContainEqual({type:'stop-session',sessionId:'s1',shortId:'thread-1',provider:'codex',execution:'app-server',reason:'release'});
     h.act({type:'stop-succeeded',sessionId:'s1',shortId:'thread-1',reason:'release'});
-    expect(h.store.session('s1')).toMatchObject({state:'ended',released:true});
+    expect(h.store.sessions.session('s1')).toMatchObject({state:'ended',released:true});
     h.store.close();
   });
   it('releases an idle thread at the idle limit after its turn, never during one or while it waits on a usage limit (PRD R107, R111)', () => {
@@ -40,7 +40,7 @@ describe('Codex app-server sessions', () => {
     h.act({type:'marker',sessionId:'s1',state:'running',detail:null});
     h.act({type:'marker',sessionId:'s1',state:'idle',detail:null});
     expect(h.act({type:'held-idle',sessionId:'s1'})).toEqual([{type:'stop-session',sessionId:'s1',shortId:'thread-1',provider:'codex',execution:'app-server',reason:'release'}]);
-    expect(h.store.session('s1')).toMatchObject({releasing:true});
+    expect(h.store.sessions.session('s1')).toMatchObject({releasing:true});
     h.store.close();
   });
   it('starts standalone Codex sessions without Code Mode or hooks, and counts slots only during a turn', () => {
@@ -58,23 +58,23 @@ describe('Codex app-server sessions', () => {
     const h = new Harness({settings:settings({sessions:{provider:'codex'}})}); start(h);
     h.act({type:'stop-succeeded',sessionId:'s1',reason:'operator'});
     const stopped = h.item(1).status;
-    expect(h.store.session('s1')).toMatchObject({state:'ended',released:true});
+    expect(h.store.sessions.session('s1')).toMatchObject({state:'ended',released:true});
     h.act({type:'held-resumed',sessionId:'s1',launchId:'launch-2'});
-    expect(h.store.session('s1')).toMatchObject({state:'idle',released:false,releasing:false,endedAt:null,launchId:'launch-2',outcome:'stopped'});
+    expect(h.store.sessions.session('s1')).toMatchObject({state:'idle',released:false,releasing:false,endedAt:null,launchId:'launch-2',outcome:'stopped'});
     expect(h.item(1).status).toBe(stopped);
     h.act({type:'marker',sessionId:'s1',state:'running',detail:null});
     expect(h.item(1).status).toBe('running');
     // A live session is not resumed again.
     h.act({type:'held-resumed',sessionId:'s1',launchId:'launch-3'});
-    expect(h.store.session('s1')?.launchId).toBe('launch-2');
+    expect(h.store.sessions.session('s1')?.launchId).toBe('launch-2');
     h.store.close();
   });
   it('carries the execution method through Delete and revives a stopped thread only when observed active', () => {
     const h = new Harness({settings:settings({sessions:{provider:'codex'}})}); start(h);
     h.act({type:'stop-succeeded',sessionId:'s1',reason:'operator'});
     h.act({type:'roster',checked:['s1'],sessions:[{sessionId:'s1',state:'running',detail:null}]});
-    expect(h.store.session('s1')).toMatchObject({state:'running',released:false,launchId:'uuid-2'});
+    expect(h.store.sessions.session('s1')).toMatchObject({state:'running',released:false,launchId:'uuid-2'});
     expect(h.act({type:'delete',workItemId:1})).toEqual([{type:'stop-session',sessionId:'s1',provider:'codex',shortId:'thread-1',reason:'operator',execution:'app-server'}]);
-    expect(h.store.session('s1')).toBeNull();h.store.close();
+    expect(h.store.sessions.session('s1')).toBeNull();h.store.close();
   });
 });

@@ -41,7 +41,7 @@ describe('ConversationService artifacts', () => {
     const view = { done, current, other, file: windowOf(current, WINDOWS)!.file!, otherFile: windowOf(other, WINDOWS)!.file!, view: snapshot([done, current, other]) };
     const store = Store.open(':memory:');
     let keys = 0;
-    const scopes = new PageScopes({ store, windows: WINDOWS, newKey: () => `k${++keys}` });
+    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => `k${++keys}` });
     const held = new FakeHeld();
     const logged: string[] = [];
     const tagged: Array<[string, string]> = [];
@@ -120,7 +120,7 @@ describe('ConversationService artifacts', () => {
 
     tag('s2', [{ path: report.replaceAll('\\', '/') }, { path: 'plans/page.html', title: 'The page', kind: 'demo' }, { path: 'plans/missing.md' }, { path: '.git/config' }, { path: join(real, 'home', 'hub.json') }, { path: '.wip/artifacts/w2/chat/copy.md' }, { path: 'plans' }]);
 
-    expect(store.externalArtifacts(2).map((one) => one.path)).toEqual([report, page]);
+    expect(store.conversations.externalArtifacts(2).map((one) => one.path)).toEqual([report, page]);
     // Each file a tag named is offered to Explore with its session's folder, which learns its folder when git ignores it; refused tags are not.
     expect(tagged).toEqual([
       [w12, report],
@@ -163,7 +163,7 @@ describe('ConversationService artifacts', () => {
     expect(service.artifactFile(mine.key, '@2/../.git/config')).toBeNull();
     writeFileSync(join(real, 'top.md'), '# Top');
     tag('s2', [{ path: join(real, 'top.md') }]);
-    expect(store.externalArtifacts(2).map((one) => one.path)).toEqual([report, page, join(real, 'top.md')]);
+    expect(store.conversations.externalArtifacts(2).map((one) => one.path)).toEqual([report, page, join(real, 'top.md')]);
     expect(served('@3/w12/plans/secret.txt')).toMatchObject({ path: join(real, 'w12', 'plans', 'secret.txt') });
     expect(service.artifactFile(mine.key, '@3/home/hub.json')).toBeNull();
     expect(service.artifactFile(mine.key, '@3/w12/.git/config')).toBeNull();
@@ -299,7 +299,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const store = Store.open(':memory:');
     const view = world();
     let keys = 0;
-    const scopes = new PageScopes({ store, windows: WINDOWS, newKey: () => `k${++keys}` });
+    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => `k${++keys}` });
     const held = new FakeHeld();
     const focus: Array<[string, boolean]> = [];
     let id = 0;
@@ -408,7 +408,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
   it("keeps a page's tabs for its work item in the store, sends them in hello and to the other pages showing it, and refuses another work item", () => {
     const { service, openPage, scopes, view, store } = setup();
-    const workItemId = store.workItems(0)[0]!.id;
+    const workItemId = store.work.workItems(0)[0]!.id;
     const page = openPage();
     const phone = openPage();
     const elsewhere = openPage();
@@ -422,7 +422,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     // One artifact at a time: a second device closing another keeps the first, and reopening drops only its own.
     expect(service.pageTabs(phone.key, { workItemId, close: { path: 'chat/b.md', updatedAt: 6 } }).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }, { path: 'chat/b.md', updatedAt: 6 }] } });
     expect(service.pageTabs(phone.key, { workItemId, reopen: 'chat/b.md' }).body).toEqual({ tabs: { tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] } });
-    expect(store.pageTabs(workItemId)).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
+    expect(store.pageState.pageTabs(workItemId)).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
     expect(service.hello(phone.key)['tabs']).toEqual({ tab: 'artifact:chat/plan.md', closed: [{ path: 'chat/old.md', updatedAt: 5 }] });
     // Every page showing the work item hears each change, the sender too, in the order the hub took them; a page elsewhere does not.
     expect(phone.frames.filter((frame) => frame.type === 'tabs')).toHaveLength(4);
@@ -446,7 +446,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const answer = service.pageHistory(page.key, { ticketId });
 
     expect(answer.status).toBe(200);
-    expect(answer.body).toMatchObject({ view: { key: expect.any(String), title: store.ticket(ticketId)!.title, sections: expect.any(Array) }, categories: expect.arrayContaining([{ key: 'you', label: 'You', icon: 'account' }]) });
+    expect(answer.body).toMatchObject({ view: { key: expect.any(String), title: store.work.ticket(ticketId)!.title, sections: expect.any(Array) }, categories: expect.arrayContaining([{ key: 'you', label: 'You', icon: 'account' }]) });
     expect(service.pageHistory(page.key, { ticketId: 999 })).toEqual({ status: 409, body: { error: 'Unknown ticket 999.' } });
     expect(service.pageHistory(window, { ticketId }).status).toBe(403);
   });
@@ -577,7 +577,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     expect(service.pageUpload(page.key, 1, 'notes.png', Buffer.from('hello'))).toEqual({ status: 400, body: { error: 'notes.png is not a PNG, JPEG, GIF or WebP image.' } });
 
     // A session the page cannot talk to takes no file.
-    store.updateSession('s3', { codeMode: false });
+    store.sessions.updateSession('s3', { codeMode: false });
     expect(service.pageUpload(page.key, 1, 'b.txt', Buffer.from('b'))).toMatchObject({ status: 409 });
   });
 
@@ -651,7 +651,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     service.select(page.key, { workItemId: 3 });
     expect((await resumeVia(service, { window: page.key, scopeGen: 1, opId: 'r', sessionId: 's3' })).body).toEqual({ error: 'The session has not ended.' });
-    store.updateSession('s3', { state: 'ended' });
+    store.sessions.updateSession('s3', { state: 'ended' });
     expect((await resumeVia(service, { window: page.key, scopeGen: 1, opId: 'r', sessionId: 's2' })).status).toBe(403);
     expect((await resumeVia(service, { window: page.key, scopeGen: 0, opId: 'r', sessionId: 's3' })).status).toBe(409);
     expect((await resumeVia(service, { window, scopeGen: 1, opId: 'r', sessionId: 's3' })).status).toBe(403);
@@ -667,11 +667,11 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const { store, scopes, service, openPage, view } = setup();
     const page = openPage();
     const window = 'forged';
-    const later = (id: string, kind: 'setup' | 'task', at: number) => store.insertSession(session({ id, workItemId: 3, kind, shortId: id, cwd: 'D:/w3', codeMode: true, nativeSessionId: `n-${id}`, state: 'idle', startedAt: at }) as StoredSession);
+    const later = (id: string, kind: 'setup' | 'task', at: number) => store.sessions.insertSession(session({ id, workItemId: 3, kind, shortId: id, cwd: 'D:/w3', codeMode: true, nativeSessionId: `n-${id}`, state: 'idle', startedAt: at }) as StoredSession);
     const entry = () => service.scopeView(scopes.scope(page.key))!.conversations[0]!;
 
     // s3 was the setup run, in the repository's root; Approve, a retry or a reopen starts another session of the same work item.
-    store.updateSession('s3', { kind: 'setup', shortId: 's3', state: 'ended', startedAt: NOW - 3_000, cwd: 'D:/repo' });
+    store.sessions.updateSession('s3', { kind: 'setup', shortId: 's3', state: 'ended', startedAt: NOW - 3_000, cwd: 'D:/repo' });
     later('s4', 'task', NOW - 2_000);
     later('s5', 'task', NOW - 1_000);
     // s5's transcript has names: Claude Code's latest /rename (custom-title) wins over its latest ai-title, earlier or later.
@@ -680,7 +680,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     mkdirSync(join(dir, 'projects', 'D--w3'), { recursive: true });
     writeFileSync(transcript, [{ type: 'ai-title', aiTitle: 'Badge count work' }, { type: 'custom-title', customTitle: 'Badge fix' }, { type: 'ai-title', aiTitle: 'Later automatic title' }].map((line) => JSON.stringify(line) + '\n').join(''));
     // A session is named by its first message that stands, cut to a sentence, never by its ID; one with none by its kind.
-    const message = (id: string, sessionId: string, text: string, withdrawn = false) => store.addMessage({ id, sessionId, workItemId: 3, at: NOW, origin: 'typed', text, transcriptUuid: null, provisional: false, withdrawn, delivery: 'sent', error: null, opId: id, pastedAt: NOW });
+    const message = (id: string, sessionId: string, text: string, withdrawn = false) => store.conversations.addMessage({ id, sessionId, workItemId: 3, at: NOW, origin: 'typed', text, transcriptUuid: null, provisional: false, withdrawn, delivery: 'sent', error: null, opId: id, pastedAt: NOW });
     message('m4a', 's4', 'Dropped draft', true);
     message('m4b', 's4', 'Please fix the badge count. Then run the tests.');
     message('m4c', 's4', 'And the dock too');
@@ -702,7 +702,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const named = () => page.frames.filter((frame) => frame.type === 'conversations').length;
 
     mkdirSync(join(dir, 'codex'), { recursive: true });
-    store.updateSession('s4', { provider: 'codex', codeMode: false, execution: 'app-server' });
+    store.sessions.updateSession('s4', { provider: 'codex', codeMode: false, execution: 'app-server' });
     writeFileSync(codexIndex, JSON.stringify({ id: 'n-s4', thread_name: 'Fix the badge', updated_at: '' }) + '\n');
     const before = named();
 
@@ -765,7 +765,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     service.select(page.key, { workItemId: 3 });
     held.shown = prompt;
     expect((await ask()).body).toEqual({ error: 'The session is not waiting on a prompt.' });
-    store.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
+    store.sessions.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
 
     const shown = ((await ask()).body as { prompt: { id: string; options: Array<{ key: string }> } }).prompt;
 
@@ -828,7 +828,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       };
       held.write = (session, data, ifRev?: number) => client.write(session, data, false, ifRev);
       service.select(page.key, { workItemId: 3 });
-      store.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
+      store.sessions.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
 
       const shown = ((await promptVia(service, { window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' })).body as { prompt: { id: string } }).prompt;
 
@@ -855,7 +855,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     service.select(page.key, { workItemId: 3 });
     held.shown = trust;
-    store.updateSession('s3', { state: 'waiting', stateDetail: START_PROMPT });
+    store.sessions.updateSession('s3', { state: 'waiting', stateDetail: START_PROMPT });
 
     const shown = ((await ask()).body as { prompt: { id: string; options: Array<{ key: string; label: string }> } }).prompt;
 
@@ -916,7 +916,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     let signIn: string | null = 'sign-in';
     const store = Store.open(':memory:');
     const view = world();
-    const scopes = new PageScopes({ store, windows: WINDOWS, newKey: () => 'pk' });
+    const scopes = new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: WINDOWS, newKey: () => 'pk' });
     const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
       activity: new Activity(),
       store,
@@ -1009,7 +1009,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     writeFileSync(join(folder, '.wip', 'artifacts', 'w3', 'chat', 'plan.md'), '# Plan');
     writeFileSync(join(folder, '.wip', 'artifacts', 'w2', 'chat', 'other.md'), '# Other');
     writeFileSync(join(folder, 'readme.md'), '');
-    store.insertSession(session({ id: 's3b', workItemId: 3, cwd: folder, codeMode: true }) as StoredSession);
+    store.sessions.insertSession(session({ id: 's3b', workItemId: 3, cwd: folder, codeMode: true }) as StoredSession);
 
     expect(service.artifactFile(page.key, 'chat/plan.md')).toBeNull();
     expect(await service.files(page.key, '')).toBeNull();

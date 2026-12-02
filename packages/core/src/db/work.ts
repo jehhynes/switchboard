@@ -1,9 +1,8 @@
 import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
 import type { Approval, ApprovalState, Comment, DoneReason, Immediacy, Link, Paste, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '../model.js';
-import type { Provider } from '../settings/settings.js';
 import type { NewTicket, NewTriage, NewWorkItem } from '../transitions/domain.js';
 import { pathKey } from '../git/repo.js';
-import { flag, json, number, optional, optionalNumber, optionalText, readRow, Statements, text, textAs, writeRow } from './columns.js';
+import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text, writeRow } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
 
 /** A table's columns as the activity log reads them. */
@@ -18,6 +17,35 @@ export interface ChangeLog {
 }
 
 export type NewWorktree = Omit<Worktree, 'id'>;
+
+/** Inserts a row of the given fields and logs it; its rowid. */
+export function insertLogged<T>(statements: Statements, log: ChangeLog, table: string, columns: Columns<T>, values: Partial<T>): number {
+  const params = writeRow(table, columns, values);
+  const id = statements.insert(table, params);
+
+  log.write(table, columns, 'insert', null, { ...params, id: params['id'] ?? id });
+
+  return id;
+}
+
+/** Updates the given fields of a row and logs the fields that changed; throws when no row has the ID. */
+export function updateLogged<T>(statements: Statements, log: ChangeLog, table: string, columns: Columns<T>, id: SQLInputValue, patch: Partial<T>): void {
+  const params = writeRow(table, columns, patch);
+
+  if (Object.keys(params).length === 0) {
+    return;
+  }
+
+  const before = log.logging() ? ((statements.prepared(`SELECT * FROM ${table} WHERE id = ?`).get(id) as StoredRow | undefined) ?? null) : null;
+
+  if (statements.update(table, params, id) !== 1) {
+    throw new Error(`No ${table} row with id ${id}.`);
+  }
+
+  if (before !== null) {
+    log.write(table, columns, 'update', before, { ...before, ...params });
+  }
+}
 
 /** A done work item as the list's search reads it (PRD R63). */
 export interface DoneSearchEntry {
@@ -68,7 +96,7 @@ const WORK_ITEM: Columns<WorkItem> = {
   id: number,
   ticketId: number,
   playbook: optionalText,
-  status: textAs<WorkItemStatus>(),
+  status: oneOf<WorkItemStatus>({ triaging: true, unstarted: true, queued: true, setup: true, running: true, 'awaiting-approval': true, finished: true, blocked: true, failed: true, done: true }),
   taskPrompt: optionalText,
   warning: optionalText,
   error: optionalText,
@@ -76,7 +104,7 @@ const WORK_ITEM: Columns<WorkItem> = {
   queuedAt: optionalNumber,
   createdAt: number,
   doneAt: optionalNumber,
-  doneReason: optional(textAs<DoneReason>()),
+  doneReason: optional(oneOf<DoneReason>({ session: true, operator: true, unassigned: true })),
   statusAt: number,
   runStartedAt: optionalNumber,
   scopeAt: optionalNumber,
@@ -85,9 +113,10 @@ const WORK_ITEM: Columns<WorkItem> = {
   orderAt: optionalNumber,
   guidance: optionalText,
   reportedPrompt: optionalText,
-  provider: optional(textAs<Provider>()),
+  // A provider ID, which the provider registry resolves; an unregistered one still reads, so it is not checked here.
+  provider: optionalText,
   interactive: flag,
-  titleOrigin: optional(textAs<NonNullable<WorkItem['titleOrigin']>>()),
+  titleOrigin: optional(oneOf<NonNullable<WorkItem['titleOrigin']>>({ 'provider-manual': true, 'provider-auto': true, generated: true })),
   lastProviderName: optionalText,
   model: optionalText,
 };
@@ -107,8 +136,8 @@ const TRIAGE: Columns<Triage> = {
   startedAt: number,
   endedAt: optionalNumber,
   error: optionalText,
-  immediacy: optional(textAs<Immediacy>()),
-  severity: optional(textAs<Severity>()),
+  immediacy: optional(oneOf<Immediacy>({ URGENT: true, BLOCKING: true, 'NON-BLOCKING': true })),
+  severity: optional(oneOf<Severity>({ HIGH: true, MED: true, LOW: true })),
   focus: optionalText,
 };
 
@@ -122,7 +151,7 @@ const WORKTREE: Columns<Worktree> = {
   ticketId: number,
   path: text,
   branch: optionalText,
-  linkedBy: textAs<Worktree['linkedBy']>(),
+  linkedBy: oneOf<Worktree['linkedBy']>({ report: true, convention: true }),
 };
 
 /** Reads a `worktrees` row; throws naming the column when the row does not hold a linked worktree. */
@@ -162,7 +191,7 @@ const APPROVAL: Columns<Approval> = {
   prompt: text,
   summary: optionalText,
   draft: optionalText,
-  state: textAs<ApprovalState>(),
+  state: oneOf<ApprovalState>({ held: true, kept: true, none: true }),
 };
 
 /** Reads an `approvals` row; throws naming the column when the row does not hold an approval. */
@@ -371,35 +400,6 @@ export class WorkQueries {
     );
   }
 
-  /** Inserts a row of the given fields and logs it; its ID. */
-  #insert<T>(table: string, columns: Columns<T>, values: Partial<T>): number {
-    const params = writeRow(table, columns, values);
-    const id = this.#statements.insert(table, params);
-
-    this.#log.write(table, columns, 'insert', null, { ...params, id: params['id'] ?? id });
-
-    return id;
-  }
-
-  /** Updates the given fields of a row and logs the fields that changed; throws when no row has the ID. */
-  #update<T>(table: string, columns: Columns<T>, id: number, patch: Partial<T>): void {
-    const params = writeRow(table, columns, patch);
-
-    if (Object.keys(params).length === 0) {
-      return;
-    }
-
-    const before = this.#log.logging() ? ((this.#statements.prepared(`SELECT * FROM ${table} WHERE id = ?`).get(id) as StoredRow | undefined) ?? null) : null;
-
-    if (this.#statements.update(table, params, id) !== 1) {
-      throw new Error(`No ${table} row with id ${id}.`);
-    }
-
-    if (before !== null) {
-      this.#log.write(table, columns, 'update', before, { ...before, ...params });
-    }
-  }
-
   /** Runs an upsert of a row found by the `find` statement's `key` fields, and logs it as an insert or an update. */
   #upsert<T>(table: string, columns: Columns<T>, upsert: StatementSync, find: StatementSync, values: Partial<T>, key: Array<keyof T & string>): void {
     const params = writeRow(table, columns, values);
@@ -413,11 +413,11 @@ export class WorkQueries {
   insertTicket(ticket: NewTicket): Ticket {
     const row = { adhocKey: null, repo: '', number: '', handledAssignmentKey: null, snoozeComment: null, blockers: [], ...ticket };
 
-    return { id: this.#insert('tickets', TICKET, row), ...row };
+    return { id: insertLogged(this.#statements, this.#log, 'tickets', TICKET, row), ...row };
   }
 
   updateTicket(id: number, patch: Partial<NewTicket>): void {
-    this.#update('tickets', TICKET, id, patch);
+    updateLogged(this.#statements, this.#log, 'tickets', TICKET, id, patch);
   }
 
   ticket(id: number): Ticket | null {
@@ -506,11 +506,11 @@ export class WorkQueries {
   }
 
   insertWorkItem(item: NewWorkItem): WorkItem {
-    return { id: this.#insert('workItems', WORK_ITEM, item), ...item };
+    return { id: insertLogged(this.#statements, this.#log, 'workItems', WORK_ITEM, item), ...item };
   }
 
   updateWorkItem(id: number, patch: Partial<NewWorkItem>): void {
-    this.#update('workItems', WORK_ITEM, id, patch);
+    updateLogged(this.#statements, this.#log, 'workItems', WORK_ITEM, id, patch);
   }
 
   workItem(id: number): WorkItem | null {
@@ -552,11 +552,11 @@ export class WorkQueries {
   }
 
   insertTriage(triage: NewTriage): Triage {
-    return { id: this.#insert('triages', TRIAGE, triage), ...triage };
+    return { id: insertLogged(this.#statements, this.#log, 'triages', TRIAGE, triage), ...triage };
   }
 
   updateTriage(id: number, patch: Partial<NewTriage>): void {
-    this.#update('triages', TRIAGE, id, patch);
+    updateLogged(this.#statements, this.#log, 'triages', TRIAGE, id, patch);
   }
 
   triage(id: number): Triage | null {

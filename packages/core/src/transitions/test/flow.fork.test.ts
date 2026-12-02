@@ -10,7 +10,7 @@ const FORK = { nativeSessionId: '9e8d7c6b-0000-4000-8000-000000000002', shortId:
 function registered(h: Harness): { item: number; session: string } {
   h.act({ type: 'register', nativeSessionId: ORIGINAL, shortId: ORIGINAL.slice(0, 8), cwd: 'D:/git/widgets', title: 'Fix the dock' });
 
-  const session = h.store.sessionByNativeId(ORIGINAL)!;
+  const session = h.store.sessions.sessionByNativeId(ORIGINAL)!;
 
   return { item: session.workItemId, session: session.id };
 }
@@ -24,13 +24,13 @@ describe('forks (PRD R78)', () => {
 
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'idle', detail: null, interactive: true }] });
     expect(h.act({ type: 'roster', sessions: [], forks: [fork(session)] })).toEqual([]);
-    expect(h.store.session(session)).toMatchObject({ ...FORK, retiredIds: [ORIGINAL], external: true, state: 'running', released: true, endedAt: null });
-    expect(h.store.sessionByNativeId(FORK.nativeSessionId)?.id).toBe(session);
+    expect(h.store.sessions.session(session)).toMatchObject({ ...FORK, retiredIds: [ORIGINAL], external: true, state: 'running', released: true, endedAt: null });
+    expect(h.store.sessions.sessionByNativeId(FORK.nativeSessionId)?.id).toBe(session);
     expect(h.item(item)).toMatchObject({ status: 'running', error: null });
 
     // Later reads keep the fork, which the runner lists by its own short ID now.
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'idle', detail: null, interactive: true }] });
-    expect(h.store.session(session)).toMatchObject({ ...FORK, retiredIds: [ORIGINAL], state: 'idle' });
+    expect(h.store.sessions.session(session)).toMatchObject({ ...FORK, retiredIds: [ORIGINAL], state: 'idle' });
   });
 
   it('ignores a fork of a retired copy, and of a session that is not its work item’s latest', () => {
@@ -39,16 +39,16 @@ describe('forks (PRD R78)', () => {
 
     h.act({ type: 'roster', sessions: [], forks: [fork(session)] });
     h.act({ type: 'roster', sessions: [], forks: [fork(session, { nativeSessionId: ORIGINAL, shortId: ORIGINAL.slice(0, 8) })] });
-    expect(h.store.session(session)).toMatchObject({ ...FORK, retiredIds: [ORIGINAL] });
+    expect(h.store.sessions.session(session)).toMatchObject({ ...FORK, retiredIds: [ORIGINAL] });
 
-    const later = { ...h.store.session(session)!, id: 'later', startedAt: h.now + MINUTE, state: 'starting' as const, nativeSessionId: null, shortId: null, retiredIds: [] };
-    h.store.insertSession(later);
+    const later = { ...h.store.sessions.session(session)!, id: 'later', startedAt: h.now + MINUTE, state: 'starting' as const, nativeSessionId: null, shortId: null, retiredIds: [] };
+    h.store.sessions.insertSession(later);
     h.act({ type: 'roster', sessions: [], forks: [fork(session, { nativeSessionId: 'aaaaaaaa-0000-4000-8000-000000000003', shortId: 'aaaaaaaa' })] });
-    expect(h.store.session(session)).toMatchObject({ ...FORK, retiredIds: [ORIGINAL] });
+    expect(h.store.sessions.session(session)).toMatchObject({ ...FORK, retiredIds: [ORIGINAL] });
 
-    h.store.updateSession('later', { state: 'ended', provider: 'codex', nativeSessionId: 'thread', shortId: 'thread' });
+    h.store.sessions.updateSession('later', { state: 'ended', provider: 'codex', nativeSessionId: 'thread', shortId: 'thread' });
     h.act({ type: 'roster', sessions: [], forks: [fork(session, { nativeSessionId: 'aaaaaaaa-0000-4000-8000-000000000003', shortId: 'aaaaaaaa' })] });
-    expect(h.store.session(session)).toMatchObject({ ...FORK, retiredIds: [ORIGINAL] });
+    expect(h.store.sessions.session(session)).toMatchObject({ ...FORK, retiredIds: [ORIGINAL] });
   });
 
   it('ignores a stop result for the copy a fork retired', () => {
@@ -59,7 +59,7 @@ describe('forks (PRD R78)', () => {
 
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator', shortId: ORIGINAL.slice(0, 8) });
     h.act({ type: 'stop-failed', sessionId: session, reason: 'operator', message: 'gone', shortId: ORIGINAL.slice(0, 8) });
-    expect(h.store.session(session)).toMatchObject({ ...FORK, state: 'running', outcome: null });
+    expect(h.store.sessions.session(session)).toMatchObject({ ...FORK, state: 'running', outcome: null });
     expect(h.item(item)).toMatchObject({ status: 'running', error: null });
 
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator', shortId: FORK.shortId });

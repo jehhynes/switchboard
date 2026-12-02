@@ -72,10 +72,10 @@ describe('Start with guidance… chooses the playbook (PRD R35)', () => {
     h.act({ type: 'triage-succeeded', triageId: action.triageId, context: 'Context 1', playbook: 'dev:question', immediacy: null, severity: null, model: null });
 
     expect(h.send({ type: 'pick', ticketId: 1, playbook: 'support:defect' }).refused).toBe('support:defect is not a task playbook in the dev namespace.');
-    expect(h.store.workItemsForTicket(1)).toEqual([]);
+    expect(h.store.work.workItemsForTicket(1)).toEqual([]);
 
     h.act({ type: 'pick', ticketId: 1, playbook: 'dev:develop' });
-    expect(h.store.workItemsForTicket(1)).toMatchObject([{ playbook: 'dev:develop' }]);
+    expect(h.store.work.workItemsForTicket(1)).toMatchObject([{ playbook: 'dev:develop' }]);
   });
 
   it("offers the namespace's task playbooks in settings order, and none without a playbook or for a scheduled run", () => {
@@ -101,7 +101,7 @@ describe('Start with guidance… chooses the playbook (PRD R35)', () => {
     scheduled.act({ type: 'tick' });
     scheduled.now = new Date(2026, 9, 15, 9, 1).getTime();
     scheduled.act({ type: 'tick' });
-    const run = scheduled.store.workItemsForTicket(scheduled.store.findTicket('schedule', 'review')!.id)[0]!;
+    const run = scheduled.store.work.workItemsForTicket(scheduled.store.work.findTicket('schedule', 'review')!.id)[0]!;
     expect(run.status).toBe('unstarted');
 
     expect(scheduled.send({ type: 'start', workItemId: run.id, playbook: 'ops:other' }).refused).toBe('The playbook of this work item cannot change.');

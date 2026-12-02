@@ -29,7 +29,7 @@ describe('SnapshotBuilder', () => {
     const built: Built[] = [];
     const logs: string[] = [];
 
-    store.addLink({ ticketId: 1, label: 'Fix', target: 'https://github.com/acme/app/pull/12', reportedAt: T0, mentioned: false });
+    store.work.addLink({ ticketId: 1, label: 'Fix', target: 'https://github.com/acme/app/pull/12', reportedAt: T0, mentioned: false });
 
     const builder = new SnapshotBuilder({
       inputs,

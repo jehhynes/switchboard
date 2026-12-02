@@ -435,8 +435,8 @@ export async function twoSessions(codeMode: SessionRunner) {
   context.runtime.send({ type: 'adhoc', prompt: 'background', repoRoot: 'D:/git/widgets', start: true });
   context.runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
   await context.activity.settled();
-  context.store.updateSession('s1', { codeMode: false, launchId: null });
-  context.store.updateSession('s2', { codeMode: true, launchId: 'launch-2' });
+  context.store.sessions.updateSession('s1', { codeMode: false, launchId: null });
+  context.store.sessions.updateSession('s2', { codeMode: true, launchId: 'launch-2' });
 
   return { ...context, claude };
 }
@@ -449,7 +449,7 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
   const service = declaredAnswers(new ConversationService({ providers: () => PROVIDERS, providerView: (session) => sessionViewOf(BUILT_IN_PROVIDERS, session),
     activity: context.activity,
     store,
-    pageScopes: new PageScopes({ store, windows: join(home, 'windows'), newKey: () => 'k' }),
+    pageScopes: new PageScopes({ store: { workItem: (id) => store.work.workItem(id), ticket: (id) => store.work.ticket(id), sessionsFor: (workItemId) => store.sessions.sessionsFor(workItemId) }, windows: join(home, 'windows'), newKey: () => 'k' }),
     projectsDir: join(home, 'projects'),
     claudeConfig: join(home, '.claude.json'),
     screen: async () => null,
@@ -464,7 +464,7 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
   runtime.send({ type: 'adhoc', prompt: 'held', repoRoot: 'D:/git/widgets', start: true });
   await activity.settled();
   runtime.setConversationReader({ read: (ids) => service.readNow(ids), catchUp: (id) => service.catchUp(id) });
-  const session = store.activeSessions()[0]!;
+  const session = store.sessions.activeSessions()[0]!;
   const folder = join(home, 'projects', projectSlug(session.cwd));
   const path = join(folder, `${session.nativeSessionId}.jsonl`);
   const at = new Date(T0).toISOString();

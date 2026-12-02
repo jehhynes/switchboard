@@ -41,11 +41,11 @@ const inputs = (now = T0): SnapshotInputs => ({
 
 /** A GitHub ticket with one work item, done at `doneAt` or open when null. */
 function ticket(key: string, title: string, doneAt: number | null, extra: { snoozed?: boolean; playbook?: string } = {}): number {
-  const made = store.insertTicket({ source: 'github', sourceKey: key, ref: `#${key}`, sourceId: null, title, url: `https://github.com/o/r/issues/${key}`, assigned: false, pool: false, snoozed: extra.snoozed ?? false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' } as never);
-  const item = store.insertWorkItem({ ticketId: made.id, playbook: extra.playbook ?? 'dev:develop', status: doneAt === null ? 'unstarted' : 'done', createdAt: (doneAt ?? T0) - DAY } as never);
+  const made = store.work.insertTicket({ source: 'github', sourceKey: key, ref: `#${key}`, sourceId: null, title, url: `https://github.com/o/r/issues/${key}`, assigned: false, pool: false, snoozed: extra.snoozed ?? false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' } as never);
+  const item = store.work.insertWorkItem({ ticketId: made.id, playbook: extra.playbook ?? 'dev:develop', status: doneAt === null ? 'unstarted' : 'done', createdAt: (doneAt ?? T0) - DAY } as never);
 
   if (doneAt !== null) {
-    store.updateWorkItem(item.id, { doneAt, doneReason: 'operator' });
+    store.work.updateWorkItem(item.id, { doneAt, doneReason: 'operator' });
   }
 
   return made.id;
@@ -86,8 +86,8 @@ describe('DoneSearch (PRD R63)', () => {
     const old = doneSince(T0) - DAY;
     const id = ticket('18941', 'Inbox badge', old, { playbook: 'dev:review-pr' });
 
-    store.addLink({ ticketId: id, label: 'PR', target: 'https://github.com/o/r/pull/19002', reportedAt: old, mentioned: false });
-    store.linkWorktree({ ticketId: id, path: 'D:/wt/18941', branch: '18941-inbox-badge', linkedBy: 'report' } as never);
+    store.work.addLink({ ticketId: id, label: 'PR', target: 'https://github.com/o/r/pull/19002', reportedAt: old, mentioned: false });
+    store.work.linkWorktree({ ticketId: id, path: 'D:/wt/18941', branch: '18941-inbox-badge', linkedBy: 'report' } as never);
     ticket('200', 'Other work', old);
     const snapshot = buildSnapshot(store, inputs(), BUILT_IN_PROVIDERS);
     const titles = (text: string) => new DoneSearch(BUILT_IN_PROVIDERS).search(store, snapshot, inputs(), text, 0, 'C:/w').rows.map((row) => row.title);

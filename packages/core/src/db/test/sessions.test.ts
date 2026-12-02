@@ -205,4 +205,12 @@ describe('SessionQueries', () => {
     expect(() => sessions.session('s1')).toThrow("A sessions row's question is not a JSON question.");
     expect(() => sessions.sessionsFor(1)).toThrow("A sessions row's question is not a JSON question.");
   });
+
+  it.each(['state', 'execution'])('fails reading a stored session whose %s holds a value outside its type, naming the value', (column) => {
+    const sessions = new SessionQueries(db, recordingLog());
+
+    sessions.insertSession(NEW_SESSION);
+    db.exec(`UPDATE sessions SET ${column} = 'paused'`);
+    expect(() => sessions.session('s1')).toThrow(`A sessions row's ${column} "paused" is not one of `);
+  });
 });

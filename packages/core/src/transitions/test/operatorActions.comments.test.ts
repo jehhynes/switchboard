@@ -11,7 +11,7 @@ describe('Comments (PRD R87)', () => {
     h.now = T0 + HOUR;
     expect(h.send({ type: 'comment', workItemId: 1, text: 'Shipped.' }).refused).toBeNull();
 
-    expect(h.store.commentsFor(1)).toEqual([
+    expect(h.store.work.commentsFor(1)).toEqual([
       { id: 1, workItemId: 1, at: T0, text: 'Waiting on Dana.\nAsk again Monday.' },
       { id: 2, workItemId: 1, at: T0 + HOUR, text: 'Shipped.' },
     ]);
@@ -27,7 +27,7 @@ describe('Comments (PRD R87)', () => {
 
     expect(h.send({ type: 'comment', workItemId: 1, text: ' \n\t' }).refused).toBe('The comment is empty.');
     expect(h.send({ type: 'comment', workItemId: 9, text: 'Hello' }).refused).toBe('Unknown work item 9.');
-    expect(h.store.commentsFor(1)).toEqual([]);
+    expect(h.store.work.commentsFor(1)).toEqual([]);
   });
 
   it('deletes the comments with their work item (PRD R120)', () => {
@@ -36,7 +36,7 @@ describe('Comments (PRD R87)', () => {
     h.act({ type: 'comment', workItemId: 1, text: 'Note' });
     h.act({ type: 'delete', workItemId: 1 });
 
-    expect(h.store.commentsFor(1)).toEqual([]);
+    expect(h.store.work.commentsFor(1)).toEqual([]);
   });
 });
 
@@ -46,11 +46,11 @@ describe('Snooze comment (PRD R49)', () => {
     h.poll(issue('1'));
 
     h.act({ type: 'snooze', ticketId: 1, until: T0 + 2 * HOUR, comment: '  Waiting for the release.  ' });
-    expect(h.store.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: T0 + 2 * HOUR, snoozeComment: 'Waiting for the release.' });
+    expect(h.store.work.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: T0 + 2 * HOUR, snoozeComment: 'Waiting for the release.' });
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'snooze', detail: { until: T0 + 2 * HOUR, comment: 'Waiting for the release.' } });
 
     h.act({ type: 'snooze', ticketId: 1, until: T0 + HOUR, comment: ' ' });
-    expect(h.store.ticket(1)).toMatchObject({ snoozedUntil: T0 + HOUR, snoozeComment: null });
+    expect(h.store.work.ticket(1)).toMatchObject({ snoozedUntil: T0 + HOUR, snoozeComment: null });
     expect(h.store.ticketHistory(1)!.events.at(-1)).toMatchObject({ type: 'snooze', detail: { until: T0 + HOUR } });
     expect(h.store.ticketHistory(1)!.events.at(-1)!.detail).not.toHaveProperty('comment');
   });
@@ -67,7 +67,7 @@ describe('Snooze comment (PRD R49)', () => {
     h.poll(issue('1'), issue('2'));
 
     for (const ticketId of [1, 2, 3]) {
-      expect(h.store.ticket(ticketId)).toMatchObject({ snoozed: false, snoozeComment: null });
+      expect(h.store.work.ticket(ticketId)).toMatchObject({ snoozed: false, snoozeComment: null });
     }
   });
 
@@ -77,6 +77,6 @@ describe('Snooze comment (PRD R49)', () => {
     h.act({ type: 'snooze', ticketId: 1, until: null, comment: 'First' });
 
     expect(h.send({ type: 'snooze', ticketId: 1, until: T0, comment: 'Second' }).refused).toBe('The snooze time has passed.');
-    expect(h.store.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: null, snoozeComment: 'First' });
+    expect(h.store.work.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: null, snoozeComment: 'First' });
   });
 });

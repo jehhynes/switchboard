@@ -24,13 +24,13 @@ describe('pool triage (PRD R47, R50)', () => {
     const triage = only(pollZoho(h, zoho('500', 'pool'), zoho('501', 'neither')), 'triage');
 
     expect(triage).toMatchObject({ workItemId: null, systemPrompt: 'Triage the support case.\n\nChoose one playbook:\n- support:defect: Research a defect\n- support:case: A support case', choices: [{ name: 'support:defect', description: 'Research a defect' }, { name: 'support:case', description: 'A support case' }], rates: true });
-    expect(h.store.workItem(1)).toBeNull();
+    expect(h.store.work.workItem(1)).toBeNull();
 
     h.act({ type: 'triage-succeeded', triageId: triage.triageId, context: 'ctx', playbook: 'support:case', immediacy: 'BLOCKING', severity: 'MED', model: null, links: [{ label: 'PR', target: 'https://github.com/o/r/pull/2' }] });
 
-    expect(h.store.linksFor(1)).toMatchObject([{ ticketId: 1, label: 'PR', target: 'https://github.com/o/r/pull/2' }]);
-    expect(h.store.poolTriages(1)).toMatchObject([{ ticketId: 1, workItemId: null, playbook: 'support:case', immediacy: 'BLOCKING', severity: 'MED' }]);
-    expect(h.store.workItem(1)).toBeNull();
+    expect(h.store.work.linksFor(1)).toMatchObject([{ ticketId: 1, label: 'PR', target: 'https://github.com/o/r/pull/2' }]);
+    expect(h.store.work.poolTriages(1)).toMatchObject([{ ticketId: 1, workItemId: null, playbook: 'support:case', immediacy: 'BLOCKING', severity: 'MED' }]);
+    expect(h.store.work.workItem(1)).toBeNull();
     expect(pollZoho(h, zoho('500', 'pool'))).toEqual([]);
   });
 
@@ -39,7 +39,7 @@ describe('pool triage (PRD R47, R50)', () => {
     const first = only(pollZoho(h, zoho('500', 'pool')), 'triage');
 
     h.act({ type: 'triage-failed', triageId: first.triageId, error: 'Timed out.', context: null });
-    expect(h.store.poolTriages(1)).toMatchObject([{ error: 'Timed out.' }]);
+    expect(h.store.work.poolTriages(1)).toMatchObject([{ error: 'Timed out.' }]);
     expect(h.act({ type: 'tick' })).toEqual([]);
 
     const again = only(h.act({ type: 'retriage-pool', ticketId: 1 }), 'triage');
@@ -53,14 +53,14 @@ describe('pool triage (PRD R47, R50)', () => {
     const h = new Harness({ playbooks: playbooks(['triage:zoho', 'dev:question']) });
 
     expect(pollZoho(h, zoho('500', 'pool'))).toEqual([]);
-    expect(h.store.poolTriages(1)).toMatchObject([{ error: 'No task playbooks in the support namespace.', endedAt: T0 }]);
+    expect(h.store.work.poolTriages(1)).toMatchObject([{ error: 'No task playbooks in the support namespace.', endedAt: T0 }]);
   });
 
   it('fails a pool triage at once when the triage playbook uses a variable other than {{playbooks}}', () => {
     const h = new Harness({ playbooks: playbooks(undefined, { 'triage:zoho': { description: 'Zoho triage', kind: 'triage', template: '{{ticket.title}}\n{{playbooks}}' } }) });
 
     expect(pollZoho(h, zoho('500', 'pool'))).toEqual([]);
-    expect(h.store.poolTriages(1)).toMatchObject([{ error: 'Triage playbook triage:zoho: Unknown template variable: ticket.title.', endedAt: T0 }]);
+    expect(h.store.work.poolTriages(1)).toMatchObject([{ error: 'Triage playbook triage:zoho: Unknown template variable: ticket.title.', endedAt: T0 }]);
   });
 
   it('drops the pool triage of a ticket that leaves the pool, and triages it again if it returns', () => {
@@ -69,8 +69,8 @@ describe('pool triage (PRD R47, R50)', () => {
     h.act({ type: 'triage-succeeded', triageId: triage.triageId, context: 'ctx', playbook: 'support:case', immediacy: null, severity: null, model: null });
 
     pollZoho(h);
-    expect(h.store.ticket(1)).toMatchObject({ pool: false, assigned: false });
-    expect(h.store.poolTriages(1)).toEqual([]);
+    expect(h.store.work.ticket(1)).toMatchObject({ pool: false, assigned: false });
+    expect(h.store.work.poolTriages(1)).toEqual([]);
 
     expect(only(pollZoho(h, zoho('500', 'pool')), 'triage').ticket.sourceKey).toBe('500');
   });
@@ -80,12 +80,12 @@ describe('pool triage (PRD R47, R50)', () => {
     const pool = only(pollZoho(h, zoho('500', 'pool')), 'triage');
 
     expect(pollZoho(h, zoho('500', 'assigned'))).toEqual([]);
-    expect(h.store.runningTriages()).toMatchObject([{ id: pool.triageId, workItemId: null }]);
-    expect(h.store.workItemsForTicket(1)).toMatchObject([{ status: 'triaging' }]);
+    expect(h.store.work.runningTriages()).toMatchObject([{ id: pool.triageId, workItemId: null }]);
+    expect(h.store.work.workItemsForTicket(1)).toMatchObject([{ status: 'triaging' }]);
 
     const local = only(h.act({ type: 'triage-succeeded', triageId: pool.triageId, context: 'ctx', playbook: 'support:case', immediacy: null, severity: null, model: null }), 'triage');
     expect(local).toMatchObject({ workItemId: 1 });
-    expect(h.store.poolTriages(1)).toEqual([]);
+    expect(h.store.work.poolTriages(1)).toEqual([]);
   });
 
   it('ignores a pool triage that ends after another engineer claimed the ticket, adding none of its links', () => {
@@ -94,7 +94,7 @@ describe('pool triage (PRD R47, R50)', () => {
 
     pollZoho(h);
     expect(h.act({ type: 'triage-succeeded', triageId: pool.triageId, context: 'ctx', playbook: 'support:case', immediacy: null, severity: null, model: null, links: [{ label: 'PR', target: 'https://github.com/o/r/pull/2' }] })).toEqual([]);
-    expect([h.store.poolTriages(1), h.store.linksFor(1)]).toEqual([[], []]);
+    expect([h.store.work.poolTriages(1), h.store.work.linksFor(1)]).toEqual([[], []]);
   });
 
   it('triages a ticket afresh when it returns to the pool while a triage from before it left still runs', () => {
@@ -106,7 +106,7 @@ describe('pool triage (PRD R47, R50)', () => {
     expect(fresh.triageId).not.toBe(old.triageId);
 
     expect(h.act({ type: 'triage-succeeded', triageId: old.triageId, context: 'ctx', playbook: 'support:case', immediacy: null, severity: null, model: null })).toEqual([]);
-    expect(h.store.poolTriages(1)).toMatchObject([{ id: fresh.triageId, endedAt: null }]);
+    expect(h.store.work.poolTriages(1)).toMatchObject([{ id: fresh.triageId, endedAt: null }]);
   });
 
   it('triages work items before pool tickets within the shared concurrency limit, and never a ticket neither assigned nor in the pool', () => {
@@ -119,14 +119,14 @@ describe('pool triage (PRD R47, R50)', () => {
 
     h.act({ type: 'triage-succeeded', triageId: second.triageId, context: 'ctx', playbook: 'support:case', immediacy: null, severity: null, model: null });
     expect(h.act({ type: 'tick' }).filter((a) => a.type === 'triage')).toEqual([]);
-    expect([h.store.poolTriages(1), h.store.workItemsForTicket(1)]).toEqual([[], []]);
+    expect([h.store.work.poolTriages(1), h.store.work.workItemsForTicket(1)]).toEqual([[], []]);
   });
 
   it('lists pool tickets oldest first', () => {
     const h = new Harness({ playbooks: ZOHO_PLAYBOOKS });
     pollZoho(h, zoho('502', 'pool', 3), zoho('500', 'pool', 1), zoho('501', 'pool', 2), zoho('503', 'neither'));
 
-    expect(h.store.poolTickets().map((ticket) => ticket.sourceKey)).toEqual(['500', '501', '502']);
+    expect(h.store.work.poolTickets().map((ticket) => ticket.sourceKey)).toEqual(['500', '501', '502']);
   });
 });
 
@@ -142,7 +142,7 @@ describe('pick (PRD R48)', () => {
       h.act({ type: 'triage-failed', triageId: triage.triageId, error: 'x', context: null });
     }
 
-    return h.store.findTicket('zoho', key)!.id;
+    return h.store.work.findTicket('zoho', key)!.id;
   }
 
   it('starts the pool triage playbook in the repo root without Approve, even when the playbook does not auto-start', () => {
@@ -153,7 +153,7 @@ describe('pick (PRD R48)', () => {
     expect(start).toMatchObject({ kind: 'task', cwd: 'D:/git/support', name: 'switchboard · support:case · zoho 500', permissionMode: 'auto', model: null });
     expect(start.prompt).toBe('/process-case R500');
     expect(h.item(1)).toMatchObject({ ticketId, status: 'running', playbook: 'support:case' });
-    expect(h.store.triagesFor(1)).toMatchObject([{ ticketId, workItemId: 1, playbook: 'support:case' }]);
+    expect(h.store.work.triagesFor(1)).toMatchObject([{ ticketId, workItemId: 1, playbook: 'support:case' }]);
     expect(h.send({ type: 'pick', ticketId }).refused).toBe('The ticket already has a work item.');
   });
 
@@ -162,7 +162,7 @@ describe('pick (PRD R48)', () => {
     h.started(only(h.act({ type: 'pick', ticketId: pooled(h) }), 'start-session'));
 
     expect(pollZoho(h, zoho('500', 'assigned'))).toEqual([]);
-    expect(h.store.workItem(2)).toBeNull();
+    expect(h.store.work.workItem(2)).toBeNull();
     expect(h.item(1).status).toBe('running');
 
     const reopened = only(pollZoho(h, zoho('500', 'assigned'), zoho('600', 'assigned')), 'triage');
@@ -186,11 +186,11 @@ describe('pick (PRD R48)', () => {
     expect(h.send({ type: 'pick', ticketId: 99 }).refused).toBe('The ticket is not in the pool.');
 
     const running = only(pollZoho(h, zoho('501', 'neither'), zoho('502', 'pool')), 'triage');
-    const ticketId = h.store.findTicket('zoho', '502')!.id;
+    const ticketId = h.store.work.findTicket('zoho', '502')!.id;
     expect(h.send({ type: 'pick', ticketId }).refused).toBe('The ticket has no triage result yet.');
 
     h.act({ type: 'triage-failed', triageId: running.triageId, error: 'x', context: null });
     expect(h.send({ type: 'pick', ticketId }).refused).toBe('The ticket has no triage result yet.');
-    expect(h.store.workItem(1)).toBeNull();
+    expect(h.store.work.workItem(1)).toBeNull();
   });
 });

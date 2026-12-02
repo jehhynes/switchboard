@@ -34,12 +34,12 @@ describe('Runtime', () => {
     holder.endFails = 'Access is denied.';
     runtime.send({ type: 'stop', workItemId: 1 });
     await activity.settled();
-    expect(store.workItem(1)).toMatchObject({ status: 'running', error: 'Stop failed: Session s1 could not be ended: Access is denied.' });
+    expect(store.work.workItem(1)).toMatchObject({ status: 'running', error: 'Stop failed: Session s1 could not be ended: Access is denied.' });
 
     holder.endFails = null;
     runtime.send({ type: 'stop', workItemId: 1 });
     await activity.settled();
-    expect(store.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
+    expect(store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'Stopped by you.' });
     expect(holder.entries.find((one) => one.session === 's1')?.exitedAt).not.toBeNull();
   });
 
@@ -48,36 +48,36 @@ describe('Runtime', () => {
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
     await activity.settled();
-    const [session] = store.sessionsFor(1);
+    const [session] = store.sessions.sessionsFor(1);
 
     holder.endFails = 'Access is denied.';
     runtime.send({ type: 'delete', workItemId: 1 });
     await activity.settled();
 
-    expect(store.workItem(1)).toBeNull();
+    expect(store.work.workItem(1)).toBeNull();
     expect(logs).toContain(`stop of deleted session ${session!.id} (${session!.shortId}) failed; it may still be running: Session s1 could not be ended: Access is denied.`);
   });
 
   it('reconciles at startup and installs hooks when enabled', async () => {
     let now = T0;
     const { store, runtime, activity, holder } = setup(config({ installHooks: true }), () => now);
-    store.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'x', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: 'D:/x' });
+    store.work.insertTicket({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', sourceId: null, title: 'x', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: 'D:/x' });
     runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/scratch', start: true });
     await activity.settled();
-    const native = store.session('s1')!.nativeSessionId!;
-    store.updateSession('s1', { state: 'starting', shortId: null });
+    const native = store.sessions.session('s1')!.nativeSessionId!;
+    store.sessions.updateSession('s1', { state: 'starting', shortId: null });
 
     await runtime.startup();
 
-    expect(store.session('s1')).toMatchObject({ state: 'running', nativeSessionId: native, shortId: native.slice(0, 8), stateDetail: null, outcome: null });
-    expect(store.workItem(1)).toMatchObject({ status: 'running', error: null, warning: null });
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'running', nativeSessionId: native, shortId: native.slice(0, 8), stateDetail: null, outcome: null });
+    expect(store.work.workItem(1)).toMatchObject({ status: 'running', error: null, warning: null });
 
     // One the holder no longer holds failed to start.
-    store.updateSession('s1', { state: 'starting', shortId: null });
+    store.sessions.updateSession('s1', { state: 'starting', shortId: null });
     holder.entries.length = 0;
     now += 1_000;
     await runtime.startup();
-    expect(store.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: 'Switchboard stopped while the session was starting.' });
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: 'Switchboard stopped while the session was starting.' });
     expect(Object.keys(JSON.parse(readFileSync(join(home, '.claude', 'settings.json'), 'utf8')).hooks)).toHaveLength(13);
     expect(runtime.snapshot().errors.hooks).toBeNull();
   });

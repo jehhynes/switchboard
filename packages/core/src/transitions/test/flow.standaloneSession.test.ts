@@ -25,8 +25,8 @@ describe('standalone interactive sessions', () => {
     expect(action).toMatchObject({ provider: 'codex', model: 'gpt-6.2-sol', cwd: 'D:/git/switchboard', prompt: '' });
     expect(action.contract).not.toContain(' done ');
     expect(item).toMatchObject({ interactive: true, status: 'running', taskPrompt: null, model: 'gpt-6.2-sol' });
-    expect(h.store.ticket(item.ticketId)).toMatchObject({ title: 'New session' });
-    expect(h.store.session(action.sessionId)).toMatchObject({ promptless: true });
+    expect(h.store.work.ticket(item.ticketId)).toMatchObject({ title: 'New session' });
+    expect(h.store.sessions.session(action.sessionId)).toMatchObject({ promptless: true });
   });
 
   it('starts with a first message as its first turn, titled from the message until the provider names it', () => {
@@ -37,13 +37,13 @@ describe('standalone interactive sessions', () => {
     expect(action).toMatchObject({ provider: 'codex', prompt: 'Please find why the inbox badge counts archived threads. Then fix it.' });
     expect(action.contract).not.toContain(' done ');
     expect(item).toMatchObject({ interactive: true, status: 'running', taskPrompt: 'Please find why the inbox badge counts archived threads. Then fix it.', titleOrigin: 'generated' });
-    expect(h.store.ticket(item.ticketId)?.title).toBe('find why the inbox badge counts archived threads');
-    expect(h.store.session(action.sessionId)).toMatchObject({ promptless: false });
+    expect(h.store.work.ticket(item.ticketId)?.title).toBe('find why the inbox badge counts archived threads');
+    expect(h.store.sessions.session(action.sessionId)).toMatchObject({ promptless: false });
     // The first send's summary does not replace it; the provider's name does.
     h.act({ type: 'conversation-title', workItemId: 1, text: 'Something else entirely' });
-    expect(h.store.ticket(item.ticketId)?.title).toBe('find why the inbox badge counts archived threads');
+    expect(h.store.work.ticket(item.ticketId)?.title).toBe('find why the inbox badge counts archived threads');
     h.act({ type: 'conversation-title', workItemId: 1, text: 'Inbox badge fix', origin: 'provider-auto' });
-    expect(h.store.ticket(item.ticketId)?.title).toBe('Inbox badge fix');
+    expect(h.store.work.ticket(item.ticketId)?.title).toBe('Inbox badge fix');
   });
 
   it('sends the first message again after a failed start, even one refused after its thread started, and not after a session ran', () => {
@@ -57,21 +57,21 @@ describe('standalone interactive sessions', () => {
     h.act({ type: 'session-start-failed', sessionId: second.sessionId, message: 'The first turn was refused.' });
     const third = only(h.act({ type: 'retry', workItemId: 1 }));
     expect(third).toMatchObject({ prompt: 'Look around' });
-    expect(h.store.session(third.sessionId)).toMatchObject({ promptless: false });
+    expect(h.store.sessions.session(third.sessionId)).toMatchObject({ promptless: false });
     // Once a session ran and ended, Retry opens an empty conversation.
     h.act({ type: 'session-started', sessionId: third.sessionId, nativeSessionId: 'thread-3', shortId: 'thread-3' });
-    h.store.updateSession(third.sessionId, { state: 'ended', outcome: 'stopped' });
-    h.store.updateWorkItem(1, { status: 'failed' });
+    h.store.sessions.updateSession(third.sessionId, { state: 'ended', outcome: 'stopped' });
+    h.store.work.updateWorkItem(1, { status: 'failed' });
     const fourth = only(h.act({ type: 'retry', workItemId: 1 }));
     expect(fourth).toMatchObject({ prompt: '' });
-    expect(h.store.session(fourth.sessionId)).toMatchObject({ promptless: true });
+    expect(h.store.sessions.session(fourth.sessionId)).toMatchObject({ promptless: true });
   });
 
   it('refuses a blank or overlong model before creating an item', () => {
     const h = new Harness();
     expect(h.send({ type: 'new-session', repoRoot: 'D:/git/switchboard', provider: 'codex', model: ' ' }).refused).toBe('Choose a model name under 200 characters.');
     expect(h.send({ type: 'adhoc', prompt: 'x', repoRoot: 'D:/git/switchboard', provider: 'codex', model: 'm'.repeat(201) }).refused).toBe('Choose a model name under 200 characters.');
-    expect(h.store.adhocKeys()).toHaveLength(0);
+    expect(h.store.work.adhocKeys()).toHaveLength(0);
   });
 
   it('holds Claude without Code Mode while it is off, and refuses it without hooks before creating an item', () => {
@@ -79,7 +79,7 @@ describe('standalone interactive sessions', () => {
     expect(h.act({ type: 'new-session', repoRoot: 'D:/git/switchboard', provider: 'claude' })).toMatchObject([{ type: 'start-session', codeMode: true, withoutCodeMode: true }]);
     const hooks = new Harness({ settings: settings({ sessions: { codeMode: true, installHooks: false } }) });
     expect(hooks.send({ type: 'new-session', repoRoot: 'D:/git/switchboard', provider: 'claude' }).refused).toContain('Install hooks');
-    expect(hooks.store.workItemsWithStatus('running')).toHaveLength(0);
+    expect(hooks.store.work.workItemsWithStatus('running')).toHaveLength(0);
   });
 
   it('stays in progress while idle and after the process ends, releasing its slot', () => {
@@ -129,7 +129,7 @@ describe('standalone interactive sessions', () => {
     h.act({ type: 'session-started', sessionId: action.sessionId, nativeSessionId: 'thread-1', shortId: 'thread-1' });
     h.act({ type: 'mark-done', workItemId: 1 });
     h.act({ type: 'delete', workItemId: 1 });
-    expect(h.store.workItem(1)).toBeNull();
-    expect(h.store.ticket(1)?.source).toBe('adhoc');
+    expect(h.store.work.workItem(1)).toBeNull();
+    expect(h.store.work.ticket(1)?.source).toBe('adhoc');
   });
 });

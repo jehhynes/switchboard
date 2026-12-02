@@ -7,7 +7,7 @@ describe('session provider choice', () => {
     const h = new Harness({ settings: settings({ sessions: { provider: provider === 'claude' ? 'codex' : 'claude', codeMode: true } }) });
     const actions = h.act({ type: 'new-session', repoRoot: 'D:/folder', provider });
     expect(actions).toMatchObject([{ type: 'start-session', provider }]);
-    expect(h.store.session('s1')?.provider).toBe(provider);
+    expect(h.store.sessions.session('s1')?.provider).toBe(provider);
     expect(h.item(1).provider).toBe(provider);
     expect(h.settings.sessions.provider).toBe(provider === 'claude' ? 'codex' : 'claude');
     h.store.close();
@@ -18,7 +18,7 @@ describe('session provider choice', () => {
     const event = { type: 'new-session', repoRoot: 'D:/folder' } as const;
     expect(h.send({ ...event, provider: 'claude' }).refused).toBe('Claude sessions need Install hooks turned on in Settings › Advanced.');
     expect(h.send({ ...event, provider: 'other' } as unknown as FlowEvent).refused).toBe('Choose Claude or Codex.');
-    expect(h.store.activeSessions()).toHaveLength(0);
+    expect(h.store.sessions.activeSessions()).toHaveLength(0);
     expect(h.act({ ...event, provider: 'codex' })).toMatchObject([{ provider: 'codex', execution: 'app-server' }]);
     expect(h.item(1).id).toBe(1);
     h.store.close();
@@ -42,7 +42,7 @@ describe('session provider choice', () => {
       playbooks: playbooks([], { 'dev:review': { description: 'Review', template: 'Review.', permissionMode: 'acceptEdits', model: 'claude-sonnet-5' } }),
     });
     h.started(h.act({ type: 'adhoc', prompt: 'Implement', repoRoot: 'D:/git/widgets', start: true, provider: 'codex' })[0]);
-    expect(h.store.session('s1')?.provider).toBe('codex');
+    expect(h.store.sessions.session('s1')?.provider).toBe('codex');
     h.act({ type: 'ticket', sessionId: 's1', source: 'github', sourceKey: '1', ref: '#1', repo: '', title: 'Issue', url: 'https://github.com/acme/widgets/issues/1', playbook: 'dev:review' });
     h.act({ type: 'report', sessionId: 's1', report: { kind: 'approval', prompt: 'Publish', summary: 'Ready', report: null } });
     h.act({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });

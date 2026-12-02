@@ -109,7 +109,7 @@ describe('PageAccess', () => {
 
   it('exchanges a token once, before it expires, for a cookie it then recognises', () => {
     let now = 1_000;
-    const access = new PageAccess(store, () => now);
+    const access = new PageAccess(store.access, () => now);
     const token = access.token();
     const cookie = access.exchange(token);
 
@@ -128,24 +128,24 @@ describe('PageAccess', () => {
 
   it('remembers a sign-in across a hub restart by its hash only, until it goes unused for 30 days, renewing it with use', () => {
     let now = 1_000;
-    const first = new PageAccess(store, () => now);
+    const first = new PageAccess(store.access, () => now);
     const cookie = first.exchange(first.token())!;
     const hash = createHash('sha256').update(cookie).digest('hex');
 
-    expect(store.pageSession(hash)).toMatchObject({ createdAt: 1_000, usedAt: 1_000, host: null, login: null });
-    expect(store.pageSession(cookie)).toBeNull();
+    expect(store.access.pageSession(hash)).toMatchObject({ createdAt: 1_000, usedAt: 1_000, host: null, login: null });
+    expect(store.access.pageSession(cookie)).toBeNull();
 
     // A new hub reads the same store; its tokens are its own.
-    const second = new PageAccess(store, () => now);
+    const second = new PageAccess(store.access, () => now);
 
     now += PAGE_SESSION_MS - 1;
     expect(second.allows(`sb_page=${cookie}`)).toBe(true);
-    expect(store.pageSession(hash)?.usedAt).toBe(now);
+    expect(store.access.pageSession(hash)?.usedAt).toBe(now);
     now += PAGE_SESSION_MS;
     expect(second.allows(`sb_page=${cookie}`)).toBe(true);
     now += PAGE_SESSION_MS + 1;
     expect(second.allows(`sb_page=${cookie}`)).toBe(false);
-    expect(store.pageSession(hash)).toBeNull();
+    expect(store.access.pageSession(hash)).toBeNull();
     // A hash itself, sent as the cookie, is not a sign-in.
     const other = second.exchange(second.token())!;
 
@@ -154,7 +154,7 @@ describe('PageAccess', () => {
 
   it('replaces the sign-in a browser already holds when it signs in again, keeps the 20 used last, and revokes them all', () => {
     let now = 1_000;
-    const access = new PageAccess(store, () => now);
+    const access = new PageAccess(store.access, () => now);
     const old = access.exchange(access.token())!;
     const renewed = access.exchange(access.token(), `x=1; sb_page=${old}`)!;
 
@@ -175,39 +175,39 @@ describe('PageAccess', () => {
 
   it('Allows_SignInWithoutFullName_TakesAFullNameOnceAndKeepsIt', () => {
     let now = 1_000;
-    const access = new PageAccess(store, () => now);
+    const access = new PageAccess(store.access, () => now);
     const hashOf = (cookie: string) => createHash('sha256').update(cookie).digest('hex');
     // A sign-in made before names were kept has none; one made without a User-Agent has the fallback.
     const unnamed = access.exchange(access.token())!;
     const fallback = access.exchange(access.token(), undefined, undefined, deviceLabel(undefined))!;
     const named = access.exchange(access.token(), undefined, undefined, 'Mac · Safari')!;
 
-    expect([unnamed, fallback, named].map((one) => store.pageSession(hashOf(one))?.label)).toEqual(['', 'Unknown device · browser', 'Mac · Safari']);
+    expect([unnamed, fallback, named].map((one) => store.access.pageSession(hashOf(one))?.label)).toEqual(['', 'Unknown device · browser', 'Mac · Safari']);
     // A name that is not full names nothing.
     for (const label of [undefined, '', 'Unknown device · browser', 'Windows · browser', 'Unknown device · Edge']) {
       expect(access.allows(`sb_page=${unnamed}`, undefined, label)).toBe(true);
     }
 
-    expect(store.pageSession(hashOf(unnamed))?.label).toBe('');
+    expect(store.access.pageSession(hashOf(unnamed))?.label).toBe('');
 
     for (const one of [unnamed, fallback, named]) {
       expect(access.allows(`sb_page=${one}`, undefined, 'Windows · Edge')).toBe(true);
     }
 
-    expect([unnamed, fallback, named].map((one) => store.pageSession(hashOf(one))?.label)).toEqual(['Windows · Edge', 'Windows · Edge', 'Mac · Safari']);
+    expect([unnamed, fallback, named].map((one) => store.access.pageSession(hashOf(one))?.label)).toEqual(['Windows · Edge', 'Windows · Edge', 'Mac · Safari']);
     // Once named, it keeps the name.
     expect(access.allows(`sb_page=${unnamed}`, undefined, 'Linux · Firefox')).toBe(true);
-    expect(store.pageSession(hashOf(unnamed))?.label).toBe('Windows · Edge');
+    expect(store.access.pageSession(hashOf(unnamed))?.label).toBe('Windows · Edge');
 
     // A refused request names nothing: from another origin, or after the sign-in expired.
     const remote = access.exchange(access.token(), undefined, undefined, '')!;
     const elsewhere = { host: 'pc.tail.ts.net', login: 'alex@example.com', origin: 'https://pc.tail.ts.net' };
 
     expect(access.allows(`sb_page=${remote}`, elsewhere, 'Windows · Edge')).toBe(false);
-    expect(store.pageSession(hashOf(remote))?.label).toBe('');
+    expect(store.access.pageSession(hashOf(remote))?.label).toBe('');
     now += PAGE_SESSION_MS + 1;
     expect(access.allows(`sb_page=${remote}`, undefined, 'Windows · Edge')).toBe(false);
-    expect(store.pageSession(hashOf(remote))).toBeNull();
+    expect(store.access.pageSession(hashOf(remote))).toBeNull();
   });
 
   it('KnownDevice_FallbackOrEmptyName_IsFalse', () => {
@@ -265,7 +265,7 @@ describe('remote access', () => {
 
   it('gives a pairing link for its remote host only, uses its token or its code once, and binds the sign-in to that host and login', () => {
     let now = 1_000;
-    const access = new PageAccess(store, () => now);
+    const access = new PageAccess(store.access, () => now);
     const at = { host: 'pc.tail.ts.net', login: 'alex@example.com', origin: 'https://pc.tail.ts.net' } as const;
     const local = { host: null, login: null, origin: 'http://127.0.0.1:1' } as const;
     const pairing = access.pair('pc.tail.ts.net');
@@ -321,7 +321,7 @@ describe('remote access', () => {
   });
 
   it(`drops every code given out after ${PAIR_CODE_TRIES} wrong ones`, () => {
-    const access = new PageAccess(store);
+    const access = new PageAccess(store.access);
     const at = { host: 'pc.tail.ts.net', login: 'alex@example.com', origin: 'https://pc.tail.ts.net' } as const;
     const pairing = access.pair('pc.tail.ts.net');
 

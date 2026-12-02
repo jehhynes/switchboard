@@ -12,10 +12,10 @@ describe('limits and the one-session-in-a-turn rule', () => {
     const session = h.started(only(h.triaged(triage, 'support:defect'), 'start-session'));
 
     expect(h.act({ type: 'roster', sessions: [], checked: [] })).toEqual([]);
-    expect(h.store.session(session)!.state).toBe('running');
+    expect(h.store.sessions.session(session)!.state).toBe('running');
 
     h.act({ type: 'roster', sessions: [], checked: [session] });
-    expect(h.store.session(session)!.state).toBe('ended');
+    expect(h.store.sessions.session(session)!.state).toBe('ended');
   });
 
   it('queues starts beyond the concurrency limit and starts them in order as slots free', () => {
@@ -85,10 +85,10 @@ describe('limits and the one-session-in-a-turn rule', () => {
 
     const second = h.started(only(h.report(first, { kind: 'done' }).actions, 'start-session'));
     expect(h.status(1)).toBe('done');
-    expect(h.store.session(first)!.state).not.toBe('ended');
+    expect(h.store.sessions.session(first)!.state).not.toBe('ended');
 
     expect(only(h.act({ type: 'snooze', ticketId: 2, until: null }), 'start-session').workItemId).toBe(3);
-    expect(h.store.session(second)!.state).not.toBe('ended');
+    expect(h.store.sessions.session(second)!.state).not.toBe('ended');
   });
 
   it('frees the slot when an approval report moves the work item to Ready for review while its session stays live', () => {
@@ -126,7 +126,7 @@ describe('limits and the one-session-in-a-turn rule', () => {
     expect(h.item(1)).toMatchObject({ status: 'running', unassignedAt: T0 });
 
     expect(h.poll(issue('1'))).toEqual([]);
-    expect(h.store.workItem(2)).toBeNull();
+    expect(h.store.work.workItem(2)).toBeNull();
     expect(h.item(1).unassignedAt).toBeNull();
 
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
@@ -218,13 +218,13 @@ describe('operator actions', () => {
     h.triaged(first, 'dev:question');
     h.triaged(second, 'dev:question');
     h.started(h.act({ type: 'start', workItemId: 1 })[0]);
-    h.store.updateWorkItem(2, { readyAt: T0 });
+    h.store.work.updateWorkItem(2, { readyAt: T0 });
     h.act({ type: 'start', workItemId: 2, guidance: 'Check the logs.' });
-    h.store.updateWorkItem(2, { status: 'failed', error: 'The start failed.' });
+    h.store.work.updateWorkItem(2, { status: 'failed', error: 'The start failed.' });
 
     expect(h.act({ type: 'retry', workItemId: 2 })).toEqual([]);
     expect(h.item(2)).toMatchObject({ status: 'queued', queuedAt: T0, error: null, playbook: 'dev:question', guidance: 'Check the logs.', readyAt: T0 });
-    expect(h.store.triagesFor(2)).toHaveLength(1);
+    expect(h.store.work.triagesFor(2)).toHaveLength(1);
   });
 
   it('refuses actions that do not apply', () => {
@@ -273,11 +273,11 @@ describe('ad-hoc', () => {
       nativeSessionId: 'uuid-1',
       launchId: 'uuid-2',
     });
-    expect(h.store.ticket(1)).toMatchObject({ source: 'adhoc', sourceKey: '1', title: 'Write hello.txt', repoRoot: 'D:/scratch' });
+    expect(h.store.work.ticket(1)).toMatchObject({ source: 'adhoc', sourceKey: '1', title: 'Write hello.txt', repoRoot: 'D:/scratch' });
     expect(h.item(1)).toMatchObject({ playbook: null, taskPrompt: '  Write hello.txt\nthen report done', status: 'running' });
 
     h.act({ type: 'adhoc', prompt: 'Second', repoRoot: 'D:/scratch', start: true });
-    expect(h.store.ticket(2)).toMatchObject({ sourceKey: '2', ref: '#2' });
+    expect(h.store.work.ticket(2)).toMatchObject({ sourceKey: '2', ref: '#2' });
     expect(h.status(2)).toBe('queued');
 
     expect(h.send({ type: 'retry', workItemId: 1 }).refused).toBe('The work item has not failed.');
@@ -301,7 +301,7 @@ describe('ad-hoc', () => {
 
     expect(h.send({ type: 'adhoc', prompt: ' \n', repoRoot: 'D:/x' }).refused).toBe('The prompt is empty.');
     expect(h.send({ type: 'adhoc', prompt: 'Hi', repoRoot: '' }).refused).toBe('Choose a repo for the prompt.');
-    expect(h.store.tickets('adhoc')).toEqual([]);
+    expect(h.store.work.tickets('adhoc')).toEqual([]);
   });
 
   it('fails a start with no repo root configured', () => {
@@ -326,7 +326,7 @@ describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
     const [triage] = h.poll({ ...issue('18941'), number: '18941', repo: 'acme/widgets' });
     const [start] = h.triaged(triage, 'dev:repo');
 
-    expect(h.store.ticket(1)?.repo).toBe('acme/widgets');
+    expect(h.store.work.ticket(1)?.repo).toBe('acme/widgets');
     expect(start).toMatchObject({ type: 'start-session', cwd: 'D:/git/widgets', prompt: expect.stringContaining('acme/widgets 18941 #18941 18941') });
   });
 
@@ -335,7 +335,7 @@ describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
     const [triage] = h.poll({ ...issue('18941'), number: '18941' });
     const [start] = h.triaged(triage, 'dev:repo');
 
-    expect(h.store.ticket(1)?.repo).toBe('');
+    expect(h.store.work.ticket(1)?.repo).toBe('');
     expect(start).toMatchObject({ cwd: 'D:/git/widgets', prompt: expect.stringContaining('acme/widgets 18941 ') });
   });
 
@@ -402,7 +402,7 @@ describe("a ticket's repository and repo root (PRD R16, R21, R44)", () => {
 
     expect(h.report(session, { kind: 'task', prompt: 'Follow up', repo: 'D:/git/{name}', title: null }).refused).toBe('D:/git/{name} is not a configured repo root. Repo roots: D:/git/widgets, D:/git/support.');
     expect(h.report(session, { kind: 'task', prompt: 'Follow up', repo: null, title: null }).refused).toBeNull();
-    expect(h.store.ticket(2)).toMatchObject({ source: 'adhoc', repoRoot: 'D:/git/widgets' });
+    expect(h.store.work.ticket(2)).toMatchObject({ source: 'adhoc', repoRoot: 'D:/git/widgets' });
   });
 });
 
@@ -423,7 +423,7 @@ describe('task reports (PRD R68)', () => {
 
     h.now += MINUTE;
     expect(h.report(session, { kind: 'task', prompt, repo: null, title: null })).toEqual({ actions: [], refused: null });
-    expect(h.store.ticket(2)).toMatchObject({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', title: 'Fix the flaky CartTests', url: '', assigned: true, repoRoot: 'D:/git/widgets', scopeAt: T0 + MINUTE });
+    expect(h.store.work.ticket(2)).toMatchObject({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', title: 'Fix the flaky CartTests', url: '', assigned: true, repoRoot: 'D:/git/widgets', scopeAt: T0 + MINUTE });
     expect(h.item(2)).toMatchObject({ ticketId: 2, playbook: null, status: 'unstarted', taskPrompt: prompt, parentId: item, queuedAt: null, runStartedAt: null, statusAt: T0 + MINUTE });
     expect(h.item(item)).toMatchObject({ status: 'running', parentId: null });
 
@@ -455,15 +455,15 @@ describe('task reports (PRD R68)', () => {
     const report = { kind: 'task', prompt: 'Write the support runbook', repo: 'd:\\GIT\\support\\', title: ' Runbook ' } as const;
 
     h.report(session, report);
-    expect(h.store.ticket(2)).toMatchObject({ title: 'Runbook', repoRoot: 'D:/git/support' });
+    expect(h.store.work.ticket(2)).toMatchObject({ title: 'Runbook', repoRoot: 'D:/git/support' });
 
     h.report(session, report);
-    expect(h.store.tickets('adhoc')).toHaveLength(1);
+    expect(h.store.work.tickets('adhoc')).toHaveLength(1);
 
     h.act({ type: 'mark-done', workItemId: 2 });
     h.act({ type: 'mark-done', workItemId: item });
     h.report(session, { ...report, title: '' });
-    expect(h.store.ticket(3)).toMatchObject({ title: 'Write the support runbook', repoRoot: 'D:/git/support' });
+    expect(h.store.work.ticket(3)).toMatchObject({ title: 'Write the support runbook', repoRoot: 'D:/git/support' });
     expect(h.item(3)).toMatchObject({ status: 'unstarted', parentId: item });
   });
 
@@ -476,7 +476,7 @@ describe('task reports (PRD R68)', () => {
 
     h.settings.sources['github']!.repoRoot = '';
     expect(h.report(session, { kind: 'task', prompt: 'Do it', repo: null, title: null }).refused).toBe('Name a repo with --repo. Repo roots: D:/git/support.');
-    expect(h.store.tickets('adhoc')).toEqual([]);
+    expect(h.store.work.tickets('adhoc')).toEqual([]);
   });
 });
 
@@ -488,9 +488,9 @@ describe('registered sessions (PRD R81)', () => {
     const h = new Harness();
 
     expect(register(h)).toEqual({ actions: [], refused: null });
-    expect(h.store.ticket(1)).toMatchObject({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', title: 'Fix the badge', url: '', assigned: true, repoRoot: 'D:/git/widgets.worktrees/18941', scopeAt: T0 });
+    expect(h.store.work.ticket(1)).toMatchObject({ source: 'adhoc', sourceKey: '1', ref: '#1', repo: '', title: 'Fix the badge', url: '', assigned: true, repoRoot: 'D:/git/widgets.worktrees/18941', scopeAt: T0 });
     expect(h.item(1)).toMatchObject({ ticketId: 1, playbook: null, status: 'running', taskPrompt: null, queuedAt: null, runStartedAt: T0, statusAt: T0, parentId: null });
-    expect(h.store.sessionsFor(1)).toEqual([
+    expect(h.store.sessions.sessionsFor(1)).toEqual([
       expect.objectContaining({ id: 's1', kind: 'task', provider: 'claude', nativeSessionId: NATIVE, shortId: '9273f594', cwd: 'D:/git/widgets.worktrees/18941', state: 'running', released: true, releasing: false, external: true, reports: ['stage', 'worktree', 'done', 'approval', 'link', 'paste', 'task'] }),
     ]);
     expect(h.store.ticketHistory(1)!.events.map((event) => [event.type, event.actor, event.detail])).toEqual([['register', 'operator', { cwd: 'D:/git/widgets.worktrees/18941' }]]);
@@ -502,32 +502,32 @@ describe('registered sessions (PRD R81)', () => {
 
     expect(h.act({ type: 'roster', sessions: [{ sessionId: 's1', state: 'idle', detail: null, interactive: true }] })).toEqual([]);
     expect(h.item(1)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEnded });
-    expect(h.store.session('s1')).toMatchObject({ state: 'idle', external: true });
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', external: true });
 
     h.act({ type: 'roster', sessions: [] });
-    expect(h.store.session('s1')).toMatchObject({ state: 'ended', external: false });
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', external: false });
   });
 
   it('becomes a held session, without Code Mode when it ran without it, once its resume in the holder starts (PRD R81, R95)', () => {
     const h = new Harness();
     register(h);
-    expect(h.store.session('s1')).toMatchObject({ registered: true, codeMode: false });
+    expect(h.store.sessions.session('s1')).toMatchObject({ registered: true, codeMode: false });
 
     // While it runs in the operator's window, or without an adopting resume, nothing changes.
     h.act({ type: 'held-resuming', sessionId: 's1', launchId: 'l1', adopt: { codeMode: false } });
-    expect(h.store.session('s1')).toMatchObject({ codeMode: false, launchId: null });
+    expect(h.store.sessions.session('s1')).toMatchObject({ codeMode: false, launchId: null });
 
     h.act({ type: 'roster', sessions: [] });
-    expect(resumesHeld(h.store.session('s1')!)).toBe(true);
+    expect(resumesHeld(h.store.sessions.session('s1')!)).toBe(true);
     h.act({ type: 'held-resuming', sessionId: 's1', launchId: 'l1' });
-    expect(h.store.session('s1')).toMatchObject({ codeMode: false, launchId: null });
+    expect(h.store.sessions.session('s1')).toMatchObject({ codeMode: false, launchId: null });
 
     h.act({ type: 'held-resuming', sessionId: 's1', launchId: 'l2', adopt: { codeMode: false } });
-    expect(h.store.session('s1')).toMatchObject({ state: 'ended', codeMode: true, withoutCodeMode: true, launchId: 'l2' });
-    expect(resumesHeld(h.store.session('s1')!)).toBe(false);
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended', codeMode: true, withoutCodeMode: true, launchId: 'l2' });
+    expect(resumesHeld(h.store.sessions.session('s1')!)).toBe(false);
 
     h.act({ type: 'held-resumed', sessionId: 's1', launchId: 'l2' });
-    expect(h.store.session('s1')).toMatchObject({ state: 'idle', released: false, endedAt: null, launchId: 'l2' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, endedAt: null, launchId: 'l2' });
   });
 
   it('becomes a Code Mode held session when it ran in Code Mode, a Claude background session from an earlier hub adopts too, and a Codex session never does', () => {
@@ -536,15 +536,15 @@ describe('registered sessions (PRD R81)', () => {
     h.act({ type: 'roster', sessions: [] });
 
     h.act({ type: 'held-resuming', sessionId: 's1', launchId: 'l1', adopt: { codeMode: true } });
-    expect(h.store.session('s1')).toMatchObject({ codeMode: true, withoutCodeMode: false, launchId: 'l1' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ codeMode: true, withoutCodeMode: false, launchId: 'l1' });
 
-    h.store.updateSession('s1', { registered: false, codeMode: false });
+    h.store.sessions.updateSession('s1', { registered: false, codeMode: false });
     h.act({ type: 'held-resuming', sessionId: 's1', launchId: 'l2', adopt: { codeMode: false } });
-    expect(h.store.session('s1')).toMatchObject({ codeMode: true, withoutCodeMode: true, launchId: 'l2' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ codeMode: true, withoutCodeMode: true, launchId: 'l2' });
 
-    h.store.updateSession('s1', { codeMode: false, provider: 'codex' });
+    h.store.sessions.updateSession('s1', { codeMode: false, provider: 'codex' });
     h.act({ type: 'held-resuming', sessionId: 's1', launchId: 'l3', adopt: { codeMode: true } });
-    expect(h.store.session('s1')).toMatchObject({ codeMode: false, launchId: 'l2' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ codeMode: false, launchId: 'l2' });
   });
 
   it('refuses Stop, because the session runs in the operator window', () => {
@@ -566,14 +566,14 @@ describe('registered sessions (PRD R81)', () => {
     const h = new Harness();
 
     expect(register(h, ' ').refused).toBe('The title is empty.');
-    expect(h.store.tickets('adhoc')).toEqual([]);
+    expect(h.store.work.tickets('adhoc')).toEqual([]);
 
     register(h);
     expect(register(h).refused).toBe('This session is already in Switchboard as adhoc 1.');
 
-    h.store.updateSession('s1', { nativeSessionId: 'aa2285b2-0000-4000-8000-000000000000', retiredIds: [NATIVE] });
+    h.store.sessions.updateSession('s1', { nativeSessionId: 'aa2285b2-0000-4000-8000-000000000000', retiredIds: [NATIVE] });
     expect(register(h).refused).toBe('This session is already in Switchboard as adhoc 1.');
-    expect(h.store.tickets('adhoc')).toHaveLength(1);
+    expect(h.store.work.tickets('adhoc')).toHaveLength(1);
   });
 });
 
@@ -596,10 +596,10 @@ describe('ticket reports (PRD R83)', () => {
     register(h);
 
     expect(move(h)).toEqual({ actions: [], refused: null });
-    expect(h.store.ticket(1)).toMatchObject({ source: 'github', sourceKey: '115', ref: '#115', repo: '', sourceId: null, title: 'Issue 115', url: URL, assigned: false, pool: false, repoRoot: 'D:/git/widgets.worktrees/115', adhocKey: '1', scopeAt: T0 });
-    expect(h.store.findTicket('adhoc', '1')).toBeNull();
+    expect(h.store.work.ticket(1)).toMatchObject({ source: 'github', sourceKey: '115', ref: '#115', repo: '', sourceId: null, title: 'Issue 115', url: URL, assigned: false, pool: false, repoRoot: 'D:/git/widgets.worktrees/115', adhocKey: '1', scopeAt: T0 });
+    expect(h.store.work.findTicket('adhoc', '1')).toBeNull();
     expect(h.item(1)).toMatchObject({ ticketId: 1, playbook: 'dev:develop', status: 'running' });
-    expect(h.store.session('s1')!.reports).toEqual(FINISHING_REPORTS);
+    expect(h.store.sessions.session('s1')!.reports).toEqual(FINISHING_REPORTS);
     expect(h.store.ticketHistory(1)!.events.map((event) => [event.type, event.actor, event.detail])).toEqual([
       ['register', 'operator', { cwd: 'D:/git/widgets.worktrees/115' }],
       ['ticket', 'session', { source: 'github', sourceKey: '115', playbook: 'dev:develop', adhocKey: '1' }],
@@ -612,13 +612,13 @@ describe('ticket reports (PRD R83)', () => {
     move(h);
 
     expect(h.poll(issue('115'))).toEqual([]);
-    expect(h.store.ticket(1)).toMatchObject({ assigned: true, adhocKey: '1' });
-    expect(h.store.workItemsForTicket(1)).toHaveLength(1);
+    expect(h.store.work.ticket(1)).toMatchObject({ assigned: true, adhocKey: '1' });
+    expect(h.store.work.workItemsForTicket(1)).toHaveLength(1);
     expect(move(h, 'dev:question')).toEqual({ actions: [], refused: null });
-    expect(h.store.workItemsForTicket(1)).toHaveLength(1);
-    expect(h.store.ticket(1)).toMatchObject({ source: 'github', sourceKey: '115', assigned: true, adhocKey: '1' });
+    expect(h.store.work.workItemsForTicket(1)).toHaveLength(1);
+    expect(h.store.work.ticket(1)).toMatchObject({ source: 'github', sourceKey: '115', assigned: true, adhocKey: '1' });
     expect(h.item(1)).toMatchObject({ playbook: 'dev:develop' });
-    expect(h.store.session('s1')!.reports).toEqual(FINISHING_REPORTS);
+    expect(h.store.sessions.session('s1')!.reports).toEqual(FINISHING_REPORTS);
   });
 
   it("keeps a started session's reports, because its contract is in its system prompt, and keeps the ad-hoc work item unplaybooked without --playbook", () => {
@@ -627,13 +627,13 @@ describe('ticket reports (PRD R83)', () => {
 
     expect(move(h).refused).toBeNull();
     expect(h.item(1)).toMatchObject({ playbook: 'dev:develop', taskPrompt: 'Explore snapshots' });
-    expect(h.store.session('s1')!.reports).toEqual(AD_HOC_REPORTS);
+    expect(h.store.sessions.session('s1')!.reports).toEqual(AD_HOC_REPORTS);
 
     const g = harness();
     register(g);
     expect(move(g, null).refused).toBeNull();
     expect(g.item(1)).toMatchObject({ playbook: null });
-    expect(g.store.session('s1')!.reports).toEqual(AD_HOC_REPORTS);
+    expect(g.store.sessions.session('s1')!.reports).toEqual(AD_HOC_REPORTS);
   });
 
   it('takes the place of a ticket a poll stored with nothing on it, and refuses one with a work item', () => {
@@ -643,14 +643,14 @@ describe('ticket reports (PRD R83)', () => {
     register(h);
 
     expect(move(h).refused).toBeNull();
-    expect(h.store.findTicket('github', '115')).toMatchObject({ id: 2, adhocKey: '1' });
-    expect(h.store.ticket(1)).toBeNull();
+    expect(h.store.work.findTicket('github', '115')).toMatchObject({ id: 2, adhocKey: '1' });
+    expect(h.store.work.ticket(1)).toBeNull();
 
     const g = harness();
     g.poll(issue('115'));
     register(g);
     expect(move(g).refused).toBe('Switchboard already has github 115.');
-    expect(g.store.ticket(2)).toMatchObject(unmoved);
+    expect(g.store.work.ticket(2)).toMatchObject(unmoved);
   });
 
   it('refuses an unknown playbook, one outside the namespace, a work item that is not ad-hoc, a done one, and an earlier session, changing nothing', () => {
@@ -660,8 +660,8 @@ describe('ticket reports (PRD R83)', () => {
     expect(move(h, 'dev:gone').refused).toBe('dev:gone is not a task playbook in the dev namespace.');
     expect(move(h, 'support:defect').refused).toBe('support:defect is not a task playbook in the dev namespace.');
     expect(move(h, 'triage:github').refused).toBe('triage:github is not a task playbook in the dev namespace.');
-    expect(h.store.ticket(1)).toMatchObject(unmoved);
-    expect(h.store.session('s1')!.reports).toEqual(AD_HOC_REPORTS);
+    expect(h.store.work.ticket(1)).toMatchObject(unmoved);
+    expect(h.store.sessions.session('s1')!.reports).toEqual(AD_HOC_REPORTS);
 
     h.report('s1', { kind: 'done' });
     expect(move(h).refused).toBe('The work item is done.');
@@ -679,7 +679,7 @@ describe('ticket reports (PRD R83)', () => {
     k.act({ type: 'marker', sessionId: first, state: 'idle', detail: null });
     k.act({ type: 'stop-succeeded', sessionId: first, reason: 'release' });
     k.started(only(k.act({ type: 'approve', workItemId: 1 }), 'start-session'));
-    expect(k.store.sessionsFor(1)).toHaveLength(2);
+    expect(k.store.sessions.sessionsFor(1)).toHaveLength(2);
     expect(move(k, null, first).refused).toBe("Only the work item's latest session can move it to a ticket.");
   });
 
@@ -689,7 +689,7 @@ describe('ticket reports (PRD R83)', () => {
     move(h);
     h.act({ type: 'adhoc', prompt: 'Second', repoRoot: 'D:/git/widgets' });
 
-    expect(h.store.ticket(2)).toMatchObject({ source: 'adhoc', sourceKey: '2' });
+    expect(h.store.work.ticket(2)).toMatchObject({ source: 'adhoc', sourceKey: '2' });
   });
 });
 
@@ -699,31 +699,31 @@ describe('in-queue times (PRD R27)', () => {
   it("takes the source's scope entry whenever it has one, even across a status outside the assigned ones", () => {
     const h = new Harness();
     h.poll(entered('1', T0 - 5_000), entered('2', T0 - 1_000, false));
-    expect(['1', '2'].map((key) => h.store.findTicket('github', key)?.scopeAt)).toEqual([T0 - 5_000, T0 - 1_000]);
+    expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.scopeAt)).toEqual([T0 - 5_000, T0 - 1_000]);
 
     // Out of the assigned statuses and back with the same assignment: the clock does not restart.
     h.now = T0 + 1_000;
     h.poll(entered('1', T0 - 5_000, false), entered('2', T0 - 1_000));
     h.now = T0 + 2_000;
     h.poll(entered('1', T0 - 5_000), entered('2', T0 - 1_000));
-    expect(['1', '2'].map((key) => h.store.findTicket('github', key)?.scopeAt)).toEqual([T0 - 5_000, T0 - 1_000]);
+    expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.scopeAt)).toEqual([T0 - 5_000, T0 - 1_000]);
 
     // A new assignment moves it.
     h.now = T0 + 3_000;
     h.poll(entered('1', T0 + 2_500), entered('2', T0 - 1_000));
-    expect(h.store.findTicket('github', '1')?.scopeAt).toBe(T0 + 2_500);
+    expect(h.store.work.findTicket('github', '1')?.scopeAt).toBe(T0 + 2_500);
   });
 
   it("without a source time, takes the poll's time once and keeps it, also across a status outside the assigned ones", () => {
     const h = new Harness();
     h.poll(entered('1', null), entered('2', null, false));
-    expect(['1', '2'].map((key) => h.store.findTicket('github', key)?.scopeAt)).toEqual([T0, null]);
+    expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.scopeAt)).toEqual([T0, null]);
 
     h.now = T0 + 1_000;
     h.poll(entered('1', null, false), entered('2', null));
     h.now = T0 + 2_000;
     h.poll(entered('1', null), entered('2', null));
-    expect(['1', '2'].map((key) => h.store.findTicket('github', key)?.scopeAt)).toEqual([T0, T0 + 1_000]);
+    expect(['1', '2'].map((key) => h.store.work.findTicket('github', key)?.scopeAt)).toEqual([T0, T0 + 1_000]);
   });
 
   it('keeps the scope entry on a work item when it is done, so a later return does not move it', () => {
@@ -736,13 +736,13 @@ describe('in-queue times (PRD R27)', () => {
 
     h.now = T0 + 2_000;
     h.poll(entered('1', T0 + 1_500));
-    expect(h.store.findTicket('github', '1')?.scopeAt).toBe(T0 + 1_500);
+    expect(h.store.work.findTicket('github', '1')?.scopeAt).toBe(T0 + 1_500);
     expect(h.item(1).scopeAt).toBe(T0 - 5_000);
 
     // A ticket with no scope entry, such as one done before migration 6 polled it, keeps the work item's creation.
     const g = new Harness();
-    g.store.insertTicket({ source: 'github', sourceKey: '9', ref: '#9', repo: '', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
-    g.store.insertWorkItem({ ...h.item(1), ticketId: 1, status: 'unstarted', createdAt: T0 - 7_000, scopeAt: null, doneAt: null, doneReason: null });
+    g.store.work.insertTicket({ source: 'github', sourceKey: '9', ref: '#9', repo: '', sourceId: null, title: 't', url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+    g.store.work.insertWorkItem({ ...h.item(1), ticketId: 1, status: 'unstarted', createdAt: T0 - 7_000, scopeAt: null, doneAt: null, doneReason: null });
     g.now = T0 + 9_000;
     g.act({ type: 'mark-done', workItemId: 1 });
     expect(g.item(1)).toMatchObject({ status: 'done', scopeAt: T0 - 7_000 });
@@ -772,7 +772,7 @@ describe('in-queue times (PRD R27)', () => {
 
     h.now = T0 + 5_000;
     h.act({ type: 'roster', sessions: [] });
-    h.store.updateWorkItem(1, { status: 'failed', error: 'The start failed.' });
+    h.store.work.updateWorkItem(1, { status: 'failed', error: 'The start failed.' });
     h.act({ type: 'retry', workItemId: 1 });
     expect(h.item(1)).toMatchObject({ status: 'running', statusAt: T0 + 5_000, runStartedAt: T0 + 5_000 });
   });
@@ -801,7 +801,7 @@ describe('agents (PRD R22)', () => {
     expect(start).toMatchObject({ provider: 'codex', permissionMode: 'dontAsk', model: 'gpt-6', prompt: '/sb-plan 1' });
     expect(start.contract).toContain('report question s1 --text <question>');
     expect(start.contract).not.toContain('AskUserQuestion');
-    expect(h.store.session('s1')).toMatchObject({ provider: 'codex' });
+    expect(h.store.sessions.session('s1')).toMatchObject({ provider: 'codex' });
 
     h.started(start);
     expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: 's1', provider: 'codex', shortId: 'abc12345', reason: 'operator', execution: 'app-server' }]);
@@ -846,12 +846,12 @@ describe('release in progress (PRD R39)', () => {
       h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
       h.act({ type: 'held-idle', sessionId: session });
       h.act({ type: 'stop-failed', sessionId: session, reason: 'release', message: 'busy' });
-      expect(h.store.session(session)).toMatchObject({ state: 'idle', released: false, releasing: false });
+      expect(h.store.sessions.session(session)).toMatchObject({ state: 'idle', released: false, releasing: false });
     }
 
     expect(h.act({ type: 'stop', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: one, provider: 'claude', shortId: 'abc00001', reason: 'operator', codeMode: true }]);
     h.act({ type: 'stop-succeeded', sessionId: one, reason: 'operator' });
-    expect(h.store.session(one)).toMatchObject({ state: 'ended', releasing: false });
+    expect(h.store.sessions.session(one)).toMatchObject({ state: 'ended', releasing: false });
     expect(h.act({ type: 'delete', workItemId: 2 })).toEqual([{ type: 'stop-session', sessionId: two, provider: 'claude', shortId: 'abc00002', reason: 'operator', codeMode: true }]);
   });
 
@@ -862,6 +862,6 @@ describe('release in progress (PRD R39)', () => {
 
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
-    expect(h.store.session(session)).toMatchObject({ state: 'ended', releasing: false });
+    expect(h.store.sessions.session(session)).toMatchObject({ state: 'ended', releasing: false });
   });
 });

@@ -18,9 +18,9 @@ describe('delete (PRD R120)', () => {
 
     expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'operator', codeMode: true }]);
 
-    expect(h.store.workItem(1)).toBeNull();
-    expect(h.store.session(session)).toBeNull();
-    expect(h.store.triagesFor(1)).toEqual([]);
+    expect(h.store.work.workItem(1)).toBeNull();
+    expect(h.store.sessions.session(session)).toBeNull();
+    expect(h.store.work.triagesFor(1)).toEqual([]);
     expect(h.send({ type: 'stop-succeeded', sessionId: session, reason: 'operator' }).refused).toBe(`Unknown session ${session}.`);
     expect(h.report(session, { kind: 'stage', stage: 'fixing tests' }).refused).toBe(`Unknown session ${session}.`);
     expect(h.send({ type: 'delete', workItemId: 1 }).refused).toBe('Unknown work item 1.');
@@ -32,11 +32,11 @@ describe('delete (PRD R120)', () => {
     h.act({ type: 'delete', workItemId: 1 });
 
     h.poll(issue('1'));
-    expect(h.store.workItemsForTicket(1)).toEqual([]);
+    expect(h.store.work.workItemsForTicket(1)).toEqual([]);
 
     h.poll();
     h.poll(issue('1'));
-    expect(h.store.workItemsForTicket(1)).toMatchObject([{ id: 2, status: 'triaging' }]);
+    expect(h.store.work.workItemsForTicket(1)).toMatchObject([{ id: 2, status: 'triaging' }]);
   });
 
   it("does not stop a registered session in the operator's window, because it is theirs", () => {
@@ -44,7 +44,7 @@ describe('delete (PRD R120)', () => {
     h.act({ type: 'register', nativeSessionId: 'native-1', shortId: 'native-1', cwd: 'D:/git/widgets', title: 'Mine' });
 
     expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([]);
-    expect(h.store.workItem(1)).toBeNull();
+    expect(h.store.work.workItem(1)).toBeNull();
   });
 
   it('refuses while a session Switchboard does not hold starts, because it has no short ID to stop yet', () => {
@@ -64,7 +64,7 @@ describe('delete (PRD R120)', () => {
 
     h.act({ type: 'delete', workItemId: 1 });
 
-    expect(h.store.ticket(1)).toMatchObject({ snoozed: false, snoozedUntil: null });
+    expect(h.store.work.ticket(1)).toMatchObject({ snoozed: false, snoozedUntil: null });
 
     const g = new Harness();
     running(g);
@@ -75,8 +75,8 @@ describe('delete (PRD R120)', () => {
 
     g.act({ type: 'delete', workItemId: 1 });
 
-    expect(g.store.workItemsForTicket(1).map((item) => item.id)).toEqual([2]);
-    expect(g.store.ticket(1)?.snoozed).toBe(true);
+    expect(g.store.work.workItemsForTicket(1).map((item) => item.id)).toEqual([2]);
+    expect(g.store.work.ticket(1)?.snoozed).toBe(true);
   });
 
   it('deletes a done work item without any action', () => {
@@ -87,7 +87,7 @@ describe('delete (PRD R120)', () => {
     h.act({ type: 'mark-done', workItemId: 1 });
 
     expect(h.act({ type: 'delete', workItemId: 1 })).toEqual([]);
-    expect(h.store.workItem(1)).toBeNull();
+    expect(h.store.work.workItem(1)).toBeNull();
   });
 
   it('frees the session slot, so a queued start runs', () => {
@@ -111,7 +111,7 @@ describe('delete (PRD R120)', () => {
     h.act({ type: 'delete', workItemId: 1 });
 
     expect(h.triaged(triage, 'dev:develop')).toEqual([]);
-    expect(h.store.workItemsForTicket(1)).toEqual([]);
+    expect(h.store.work.workItemsForTicket(1)).toEqual([]);
   });
 
   it("keeps a task report's work item, without its deleted parent", () => {
@@ -120,13 +120,13 @@ describe('delete (PRD R120)', () => {
     h.report(session, { kind: 'task', prompt: 'Fix the flaky test', repo: null, title: null });
     expect(h.item(2).parentId).toBe(1);
     // A follow-up made before its ticket stored the origin.
-    h.store.updateTicket(h.item(2).ticketId, { sourceId: null });
+    h.store.work.updateTicket(h.item(2).ticketId, { sourceId: null });
 
     h.act({ type: 'delete', workItemId: 1 });
 
     expect(h.item(2)).toMatchObject({ parentId: null, status: 'unstarted' });
     // The row keeps naming it a task (PRD R27).
-    expect(adhocLabel({ parentId: null, prompted: true }, h.store.ticket(h.item(2).ticketId)!)).toBe('task');
+    expect(adhocLabel({ parentId: null, prompted: true }, h.store.work.ticket(h.item(2).ticketId)!)).toBe('task');
   });
 
   it("removes the work item's activity and logs the delete on the ticket", () => {

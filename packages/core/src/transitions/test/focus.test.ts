@@ -95,7 +95,7 @@ describe('triage focus in the flow (PRD R79)', () => {
 
     h.act({ type: 'triage-succeeded', triageId: action.triageId, context: 'ctx', playbook: 'dev:review-pr', immediacy: null, severity: null, model: null, focus: 'c1', anchors: ANCHORS });
 
-    expect(h.store.triage(action.triageId)?.focus).toBe(PR);
+    expect(h.store.work.triage(action.triageId)?.focus).toBe(PR);
   });
 
   it('stores no focus when the source gave no anchors or triage failed', () => {
@@ -105,7 +105,7 @@ describe('triage focus in the flow (PRD R79)', () => {
     h.act({ type: 'triage-succeeded', triageId: a!.triageId, context: 'ctx', playbook: 'dev:question', immediacy: null, severity: null, model: null, focus: 'c1' });
     h.act({ type: 'triage-failed', triageId: b!.triageId, error: 'Timed out.', context: null });
 
-    expect([h.store.triage(a!.triageId)?.focus, h.store.triage(b!.triageId)?.focus]).toEqual([null, null]);
+    expect([h.store.work.triage(a!.triageId)?.focus, h.store.work.triage(b!.triageId)?.focus]).toEqual([null, null]);
   });
 
   it('keeps a pool triage focus, which the pick carries to the new work item', () => {
@@ -116,8 +116,8 @@ describe('triage focus in the flow (PRD R79)', () => {
     h.act({ type: 'triage-succeeded', triageId: action.triageId, context: 'ctx', playbook: 'support:case', immediacy: null, severity: null, model: null, focus: 'ticket', anchors: [{ id: 'ticket', url, page: 'ticket' }] });
     h.act({ type: 'pick', ticketId: action.ticket.id });
 
-    const item = h.store.workItemsForTicket(action.ticket.id)[0]!;
+    const item = h.store.work.workItemsForTicket(action.ticket.id)[0]!;
 
-    expect(effectiveFocus(h.store.triagesFor(item.id), '')).toBe(url);
+    expect(effectiveFocus(h.store.work.triagesFor(item.id), '')).toBe(url);
   });
 });

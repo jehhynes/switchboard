@@ -47,7 +47,7 @@ describe('queueWaits', () => {
     expect(next).toMatchObject({ workItemId: 1, prompt: expect.stringContaining('/publish') });
     h.started(next, 'b7e2c4d1');
 
-    expect(h.store.session(first)?.state).toBe('idle');
+    expect(h.store.sessions.session(first)?.state).toBe('idle');
     expect(h.status(1)).toBe('running');
     expect(usedSlots(liveSessions(h.store))).toBe(1);
   });
@@ -125,10 +125,10 @@ describe('queueWaits', () => {
     // A poll that lists it again, or does not read blockers, as GitHub's read of an issue missing from the search, starts nothing.
     expect(h.poll({ ...issue('1'), blockers: [blocker] })).toEqual([]);
     expect(h.poll(issue('1'))).toEqual([]);
-    expect(h.store.ticket(1)!.blockers).toEqual([blocker]);
+    expect(h.store.work.ticket(1)!.blockers).toEqual([blocker]);
 
     only(h.poll({ ...issue('1'), blockers: [] }), 'start-session');
-    expect(h.store.ticket(1)!.blockers).toEqual([]);
+    expect(h.store.work.ticket(1)!.blockers).toEqual([]);
   });
 
   it('holds Start with guidance, Approve and Retry of a ticket with an open blocker, with free slots, and runs each once it closes', () => {

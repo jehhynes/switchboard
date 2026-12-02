@@ -13,19 +13,19 @@ describe('sessions', () => {
     const h = new Harness();
     const start = only(h.act({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/scratch', start: true }), 'start-session');
     h.act({ type: 'session-start-pending', sessionId: start.sessionId, message: 'Unconfirmed start' });
-    expect(h.store.session(start.sessionId)?.stateDetail).toBe('Unconfirmed start');
+    expect(h.store.sessions.session(start.sessionId)?.stateDetail).toBe('Unconfirmed start');
     expect(h.item(start.workItemId).warning).toBe('Unconfirmed start');
-    if (!matching) h.store.updateWorkItem(start.workItemId, { warning: 'Keep this warning' });
+    if (!matching) h.store.work.updateWorkItem(start.workItemId, { warning: 'Keep this warning' });
     h.act({ type: 'session-start-failed', sessionId: start.sessionId, message: 'Cleared by operator' });
     expect(h.item(start.workItemId).warning).toBe(matching ? null : 'Keep this warning');
-    expect(h.store.session(start.sessionId)?.stateDetail).toBeNull();
+    expect(h.store.sessions.session(start.sessionId)?.stateDetail).toBeNull();
     h.act({ type: 'session-start-pending', sessionId: start.sessionId, message: 'Stale warning' });
-    expect(h.store.session(start.sessionId)?.stateDetail).toBeNull();
+    expect(h.store.sessions.session(start.sessionId)?.stateDetail).toBeNull();
     expect(h.item(start.workItemId).warning).toBe(matching ? null : 'Keep this warning');
   });
 
   function running(h: Harness, key = '1', playbook = 'dev:question'): { item: number; session: string } {
-    const [triage] = h.poll(...[...h.store.tickets('github').filter((t) => t.assigned).map((t) => issue(t.sourceKey)), issue(key)]);
+    const [triage] = h.poll(...[...h.store.work.tickets('github').filter((t) => t.assigned).map((t) => issue(t.sourceKey)), issue(key)]);
     const item = (triage as Extract<FlowAction, { type: 'triage' }>).workItemId!;
     h.triaged(triage, playbook);
     const session = h.started(h.act({ type: 'start', workItemId: item })[0]);
@@ -47,7 +47,7 @@ describe('sessions', () => {
     expect(h.act({ type: 'held-idle', sessionId: session })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'release', codeMode: true }]);
 
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
-    expect(h.store.session(session)).toMatchObject({ state: 'ended', outcome: 'done', outcomeDetail: null, endedAt: T0 });
+    expect(h.store.sessions.session(session)).toMatchObject({ state: 'ended', outcome: 'done', outcomeDetail: null, endedAt: T0 });
     expect(h.item(item).status).toBe('done');
   });
 
@@ -57,12 +57,12 @@ describe('sessions', () => {
 
     expect(h.report(session, { kind: 'done', assigned: true })).toEqual({ actions: [], refused: null });
     expect(h.item(item)).toMatchObject({ status: 'running', error: null, doneAt: null });
-    expect(h.store.session(session)?.outcome).toBe('done');
+    expect(h.store.sessions.session(session)?.outcome).toBe('done');
 
     expect(h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null })).toEqual([]);
     expect(h.item(item).status).toBe('running');
 
-    h.act({ type: 'done-checked', sessionId: session, token: h.store.session(session)?.outcomeDetail ?? '', assigned: true });
+    h.act({ type: 'done-checked', sessionId: session, token: h.store.sessions.session(session)?.outcomeDetail ?? '', assigned: true });
     expect(h.item(item)).toMatchObject({ status: 'blocked', error: MESSAGES.doneStillAssigned, doneAt: null });
 
     h.poll();
@@ -75,7 +75,7 @@ describe('sessions', () => {
 
     h.report(session, { kind: 'done', assigned: true });
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
-    h.act({ type: 'done-checked', sessionId: session, token: h.store.session(session)?.outcomeDetail ?? '', assigned: false });
+    h.act({ type: 'done-checked', sessionId: session, token: h.store.sessions.session(session)?.outcomeDetail ?? '', assigned: false });
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'session', error: null });
   });
 
@@ -84,11 +84,11 @@ describe('sessions', () => {
     const a = running(h, '1', 'dev:finish');
     h.report(a.session, { kind: 'done', assigned: true });
     h.act({ type: 'marker', sessionId: a.session, state: 'idle', detail: null });
-    expect(h.store.session(a.session)?.state).toBe('idle');
+    expect(h.store.sessions.session(a.session)?.state).toBe('idle');
 
     const b = running(h, '2', 'dev:finish');
     h.report(b.session, { kind: 'done', assigned: true });
-    h.act({ type: 'done-checked', sessionId: b.session, token: h.store.session(b.session)?.outcomeDetail ?? '', assigned: true });
+    h.act({ type: 'done-checked', sessionId: b.session, token: h.store.sessions.session(b.session)?.outcomeDetail ?? '', assigned: true });
     expect(h.item(b.item).status).toBe('blocked');
 
     h.poll();
@@ -96,7 +96,7 @@ describe('sessions', () => {
     expect(h.item(b.item)).toMatchObject({ status: 'done', doneReason: 'unassigned' });
 
     // The recheck arriving after the ticket left changes nothing.
-    h.act({ type: 'done-checked', sessionId: a.session, token: h.store.session(a.session)?.outcomeDetail ?? '', assigned: true });
+    h.act({ type: 'done-checked', sessionId: a.session, token: h.store.sessions.session(a.session)?.outcomeDetail ?? '', assigned: true });
     expect(h.item(a.item)).toMatchObject({ status: 'done', doneReason: 'unassigned' });
   });
 
@@ -105,7 +105,7 @@ describe('sessions', () => {
     const { item, session } = running(h, '1', 'dev:both');
 
     h.report(session, { kind: 'done', assigned: true });
-    const token = h.store.session(session)!.outcomeDetail!;
+    const token = h.store.sessions.session(session)!.outcomeDetail!;
     h.report(session, { kind: 'approval', prompt: '/review-pr pr:1 publish', summary: 'post the review', report: null });
     expect(h.item(item).status).toBe('awaiting-approval');
 
@@ -121,11 +121,11 @@ describe('sessions', () => {
     const { item, session } = running(h, '1', 'dev:finish');
 
     h.report(session, { kind: 'done', assigned: true });
-    const first = h.store.session(session)!.outcomeDetail!;
+    const first = h.store.sessions.session(session)!.outcomeDetail!;
     expect(first).toBe(`${UNCONFIRMED_DONE}; it was still assigned at ${new Date(T0).toISOString()}.`);
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
-    expect(h.store.session(session)).toMatchObject({ outcome: null, outcomeDetail: null });
+    expect(h.store.sessions.session(session)).toMatchObject({ outcome: null, outcomeDetail: null });
 
     h.act({ type: 'done-checked', sessionId: session, token: first, assigned: false });
     expect(h.item(item).status).toBe('running');
@@ -135,9 +135,9 @@ describe('sessions', () => {
     h.act({ type: 'done-checked', sessionId: session, token: first, assigned: true });
     expect(h.item(item).status).toBe('running');
 
-    h.act({ type: 'done-checked', sessionId: session, token: h.store.session(session)!.outcomeDetail!, assigned: true });
+    h.act({ type: 'done-checked', sessionId: session, token: h.store.sessions.session(session)!.outcomeDetail!, assigned: true });
     expect(h.item(item)).toMatchObject({ status: 'blocked', error: MESSAGES.doneStillAssigned });
-    expect(h.store.session(session)?.outcomeDetail).toBeNull();
+    expect(h.store.sessions.session(session)?.outcomeDetail).toBeNull();
   });
 
   it('ignores a recheck after the operator resumes an ended session into a question, after an approval and a done report', () => {
@@ -147,12 +147,12 @@ describe('sessions', () => {
 
     h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
     h.report(session, { kind: 'done', assigned: true });
-    const token = h.store.session(session)!.outcomeDetail!;
+    const token = h.store.sessions.session(session)!.outcomeDetail!;
     h.act({ type: 'roster', sessions: [] });
-    expect(h.store.session(session)?.state).toBe('ended');
+    expect(h.store.sessions.session(session)?.state).toBe('ended');
 
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'waiting', detail: null }] });
-    expect(h.store.session(session)).toMatchObject({ state: 'waiting', outcome: null, outcomeDetail: null });
+    expect(h.store.sessions.session(session)).toMatchObject({ state: 'waiting', outcome: null, outcomeDetail: null });
 
     h.act({ type: 'done-checked', sessionId: session, token, assigned: false });
     expect(h.item(item).status).toBe('awaiting-approval');
@@ -163,7 +163,7 @@ describe('sessions', () => {
     const { item, session } = running(h, '1', 'dev:finish');
 
     h.report(session, { kind: 'done', assigned: true });
-    const token = h.store.session(session)!.outcomeDetail!;
+    const token = h.store.sessions.session(session)!.outcomeDetail!;
     h.act({ type: 'roster', sessions: [] });
     expect(h.send({ type: 'retry', workItemId: item }).refused).toBe('The work item has not failed.');
     h.act({ type: 'mark-done', workItemId: item });
@@ -184,10 +184,10 @@ describe('sessions', () => {
     }
 
     expect(h.item(a.item).status).toBe('awaiting-approval');
-    h.act({ type: 'done-checked', sessionId: a.session, token: h.store.session(a.session)!.outcomeDetail!, assigned: false });
+    h.act({ type: 'done-checked', sessionId: a.session, token: h.store.sessions.session(a.session)!.outcomeDetail!, assigned: false });
     expect(h.item(a.item)).toMatchObject({ status: 'done', doneReason: 'session' });
 
-    h.act({ type: 'done-checked', sessionId: b.session, token: h.store.session(b.session)!.outcomeDetail!, assigned: true });
+    h.act({ type: 'done-checked', sessionId: b.session, token: h.store.sessions.session(b.session)!.outcomeDetail!, assigned: true });
     expect(h.item(b.item)).toMatchObject({ status: 'blocked' });
     expect(h.approval(b.item)).toMatchObject({ prompt: '/publish' });
   });
@@ -211,7 +211,7 @@ describe('sessions', () => {
     const d = running(c, '3', 'dev:finish');
     c.act({ type: 'roster', sessions: [] });
     expect(c.item(d.item)).toMatchObject({ status: 'blocked', error: 'The session ended without reporting done.' });
-    expect(c.store.session(d.session)).toMatchObject({ state: 'ended', endedAt: T0 });
+    expect(c.store.sessions.session(d.session)).toMatchObject({ state: 'ended', endedAt: T0 });
   });
 
   it('takes liveness from the roster: markers never revive an ended session, the roster does', () => {
@@ -219,16 +219,16 @@ describe('sessions', () => {
     const { item, session } = running(h);
 
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'waiting', detail: null }] });
-    expect(h.store.session(session)?.state).toBe('waiting');
+    expect(h.store.sessions.session(session)?.state).toBe('waiting');
 
     h.act({ type: 'roster', sessions: [] });
-    expect(h.store.session(session)?.state).toBe('ended');
+    expect(h.store.sessions.session(session)?.state).toBe('ended');
 
     h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
-    expect(h.store.session(session)?.state).toBe('ended');
+    expect(h.store.sessions.session(session)?.state).toBe('ended');
 
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'running', detail: null }] });
-    expect(h.store.session(session)).toMatchObject({ state: 'running', endedAt: null });
+    expect(h.store.sessions.session(session)).toMatchObject({ state: 'running', endedAt: null });
     expect(h.item(item).status).toBe('running');
   });
 
@@ -242,7 +242,7 @@ describe('sessions', () => {
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'running', detail: null }] });
 
     expect(h.item(item)).toMatchObject({ status: 'running', error: null });
-    expect(h.store.session(session)).toMatchObject({ outcome: null, outcomeDetail: null });
+    expect(h.store.sessions.session(session)).toMatchObject({ outcome: null, outcomeDetail: null });
   });
 
   it('never releases a session resumed after its process ended, such as in a VS Code tab', () => {
@@ -251,11 +251,11 @@ describe('sessions', () => {
 
     h.act({ type: 'stop', workItemId: item });
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' });
-    expect(h.store.session(session)?.released).toBe(true);
+    expect(h.store.sessions.session(session)?.released).toBe(true);
 
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'running', detail: null }] });
     expect(h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'idle', detail: null }] })).toEqual([]);
-    expect(h.store.session(session)?.state).toBe('idle');
+    expect(h.store.sessions.session(session)?.state).toBe('idle');
   });
 
   it('leaves a starting session alone until its start is confirmed', () => {
@@ -267,7 +267,7 @@ describe('sessions', () => {
     h.act({ type: 'roster', sessions: [] });
     h.act({ type: 'marker', sessionId: start.sessionId, state: 'idle', detail: null });
 
-    expect(h.store.session(start.sessionId)?.state).toBe('starting');
+    expect(h.store.sessions.session(start.sessionId)?.state).toBe('starting');
   });
 
   it("fails a start with Claude's message, and Retry starts a new session with the prompt rendered for it", () => {
@@ -279,11 +279,11 @@ describe('sessions', () => {
     h.act({ type: 'session-start-failed', sessionId: first.sessionId, message: 'Workspace not trusted' });
 
     expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Workspace not trusted' });
-    expect(h.store.session(first.sessionId)).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: 'Workspace not trusted' });
+    expect(h.store.sessions.session(first.sessionId)).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: 'Workspace not trusted' });
     expect(h.report(first.sessionId, { kind: 'done' }).refused).toBe('The session failed to start; retry the work item before reporting.');
     expect(h.item(1)).toMatchObject({ status: 'failed', error: 'Workspace not trusted' });
 
-    expect(failedAtTriage({ ...h.item(1), triage: h.store.triagesFor(1).at(-1)! })).toBe(false);
+    expect(failedAtTriage({ ...h.item(1), triage: h.store.work.triagesFor(1).at(-1)! })).toBe(false);
     const second = only(h.act({ type: 'retry', workItemId: 1 }), 'start-session');
 
     expect(second.sessionId).toBe('s2');
@@ -298,26 +298,26 @@ describe('sessions', () => {
     h.now += 10;
     h.report(session, { kind: 'stage', stage: ' Planning ' });
     // A stage report is a headline-only state of the session, seen, and current while its turn runs.
-    expect(h.store.workItemState(item)).toMatchObject({ sessionId: session, workItemId: item, replyId: null, headline: 'Planning', body: null, at: T0 + 10, seenAt: T0 + 10, turnEnded: false });
-    expect(h.store.session(session)?.turnAt).toBe(h.store.session(session)?.startedAt);
+    expect(h.store.conversations.workItemState(item)).toMatchObject({ sessionId: session, workItemId: item, replyId: null, headline: 'Planning', body: null, at: T0 + 10, seenAt: T0 + 10, turnEnded: false });
+    expect(h.store.sessions.session(session)?.turnAt).toBe(h.store.sessions.session(session)?.startedAt);
     // An empty one sets nothing.
     h.report(session, { kind: 'stage', stage: '  ' });
-    expect(h.store.workItemState(item)?.headline).toBe('Planning');
+    expect(h.store.conversations.workItemState(item)?.headline).toBe('Planning');
 
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'roster', sessions: [] });
     // A failed start that Retry retries gives the work item a new latest session.
-    h.store.updateWorkItem(item, { status: 'failed', error: 'The start failed.' });
+    h.store.work.updateWorkItem(item, { status: 'failed', error: 'The start failed.' });
     const retry = h.started(only(h.act({ type: 'retry', workItemId: item }), 'start-session'));
 
     h.report(session, { kind: 'done' });
     expect(h.item(item).status).toBe('running');
-    expect(h.store.session(session)?.outcome).toBe('done');
+    expect(h.store.sessions.session(session)?.outcome).toBe('done');
 
     h.report(session, { kind: 'stage', stage: 'Old session' });
-    expect(h.store.workItemState(item)?.headline).toBe('Planning');
+    expect(h.store.conversations.workItemState(item)?.headline).toBe('Planning');
     // Its turn ended when the session went idle.
-    expect(h.store.workItemState(item)?.turnEnded).toBe(true);
+    expect(h.store.conversations.workItemState(item)?.turnEnded).toBe(true);
 
     h.report(retry, { kind: 'done' });
     expect(h.item(item).status).toBe('done');
@@ -326,17 +326,17 @@ describe('sessions', () => {
   it("starts a session's turn when it runs again after a turn ended, not when it waits mid-turn", () => {
     const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
     const { session } = running(h, '1', 'dev:finish');
-    const started = h.store.session(session)!.turnAt;
+    const started = h.store.sessions.session(session)!.turnAt;
 
     h.now += 10;
     h.act({ type: 'marker', sessionId: session, state: 'waiting', detail: null });
     h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
-    expect(h.store.session(session)?.turnAt).toBe(started);
+    expect(h.store.sessions.session(session)?.turnAt).toBe(started);
 
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
     h.now += 10;
     h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
-    expect(h.store.session(session)?.turnAt).toBe(h.now);
+    expect(h.store.sessions.session(session)?.turnAt).toBe(h.now);
   });
 
   it('hands a work item to another task playbook in its namespace, and refuses any other', () => {
@@ -345,7 +345,7 @@ describe('sessions', () => {
     });
     const { item, session } = running(h, '1', 'dev:other');
 
-    expect(h.store.session(session)?.reports).toEqual(['stage', 'done', 'link', 'playbook', 'task']);
+    expect(h.store.sessions.session(session)?.reports).toEqual(['stage', 'done', 'link', 'playbook', 'task']);
     expect(h.item(item).taskPrompt).toBe('Route 1.');
 
     for (const name of ['dev:missing', 'support:defect', 'triage:github', 'dev:triage']) {
@@ -355,7 +355,7 @@ describe('sessions', () => {
     expect(h.item(item).playbook).toBe('dev:other');
     expect(h.report(session, { kind: 'playbook', playbook: 'dev:question' }).refused).toBeNull();
     expect(h.item(item)).toMatchObject({ playbook: 'dev:question', status: 'running' });
-    expect(h.store.session(session)?.reports).toEqual(['stage', 'done', 'link', 'playbook', 'task']);
+    expect(h.store.sessions.session(session)?.reports).toEqual(['stage', 'done', 'link', 'playbook', 'task']);
 
     // A session whose playbook does not list it, and an ad-hoc prompt, cannot change the playbook.
     const other = running(h, '2');
@@ -366,12 +366,12 @@ describe('sessions', () => {
     const h = new Harness();
     const a = running(h, '1');
 
-    expect(h.store.session(a.session)?.reports).toEqual(QUESTION_REPORTS);
+    expect(h.store.sessions.session(a.session)?.reports).toEqual(QUESTION_REPORTS);
     expect(h.report(a.session, { kind: 'done' })).toEqual({ actions: [], refused: "This session's report contract does not offer the done report." });
     expect(h.report(a.session, { kind: 'worktree', path: 'D:/wt/1', branch: null }).refused).toBe("This session's report contract does not offer the worktree report.");
     expect(h.item(a.item)).toMatchObject({ status: 'running', doneAt: null });
-    expect(h.store.session(a.session)?.outcome).toBeNull();
-    expect(h.store.worktreeFor(h.item(a.item).ticketId)).toBeNull();
+    expect(h.store.sessions.session(a.session)?.outcome).toBeNull();
+    expect(h.store.work.worktreeFor(h.item(a.item).ticketId)).toBeNull();
 
     h.act({ type: 'marker', sessionId: a.session, state: 'idle', detail: null });
     expect(h.item(a.item)).toMatchObject({ status: 'blocked', error: 'The session finished its turn without asking for approval.' });
@@ -383,7 +383,7 @@ describe('sessions', () => {
     const g = read();
     const b = running(g, '2', 'dev:read');
 
-    expect(g.store.session(b.session)?.reports).toEqual(['stage', 'link', 'task']);
+    expect(g.store.sessions.session(b.session)?.reports).toEqual(['stage', 'link', 'task']);
     g.now += 1000;
     g.act({ type: 'marker', sessionId: b.session, state: 'idle', detail: null });
     expect(g.item(b.item)).toMatchObject({ status: 'finished', error: null, readyAt: g.now });
@@ -428,7 +428,7 @@ describe('sessions', () => {
     expect(h.act({ type: 'stop', workItemId: item })).toEqual([{ type: 'stop-session', sessionId: session, provider: 'claude', shortId: 'abc12345', reason: 'operator', codeMode: true }]);
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'operator' });
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'operator', error: null });
-    expect(h.store.session(session)?.state).toBe('ended');
+    expect(h.store.sessions.session(session)?.state).toBe('ended');
   });
 
   it('reopens a work item whose session reported done mid-turn as running, so the turn end without a done report blocks it', () => {
@@ -440,10 +440,10 @@ describe('sessions', () => {
     h.now += 1000;
     expect(h.send({ type: 'reopen', workItemId: item })).toEqual({ actions: [], refused: null });
     expect(h.item(item)).toMatchObject({ status: 'running', doneAt: null, doneReason: null, scopeAt: null, statusAt: h.now });
-    expect(h.store.session(session)).toMatchObject({ outcome: null, outcomeDetail: null });
+    expect(h.store.sessions.session(session)).toMatchObject({ outcome: null, outcomeDetail: null });
 
     h.report(session, { kind: 'stage', stage: 'fixing the rest' });
-    expect(h.store.workItemState(item)?.headline).toBe('fixing the rest');
+    expect(h.store.conversations.workItemState(item)?.headline).toBe('fixing the rest');
 
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
     expect(h.item(item)).toMatchObject({ status: 'blocked', error: MESSAGES.turnEnded });
@@ -465,7 +465,7 @@ describe('sessions', () => {
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'session' });
 
     h.act({ type: 'stop-succeeded', sessionId: session, reason: 'release' });
-    expect(h.store.session(session)).toMatchObject({ state: 'ended', outcome: 'done' });
+    expect(h.store.sessions.session(session)).toMatchObject({ state: 'ended', outcome: 'done' });
     h.act({ type: 'reopen', workItemId: item });
     expect(h.item(item).status).toBe('finished');
   });
@@ -490,7 +490,7 @@ describe('sessions', () => {
 
     h.act({ type: 'reopen', workItemId: item });
     expect(h.item(item).status).toBe('running');
-    expect(h.store.session(session)?.outcome).toBeNull();
+    expect(h.store.sessions.session(session)?.outcome).toBeNull();
 
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
     expect(h.item(item).status).toBe('blocked');

@@ -24,7 +24,7 @@ describe('empty standalone sessions (PRD R122)', () => {
     const h = new Harness({ settings: settings({ sessions: { codeMode: true } }) });
     const sessionId = conversation(h);
 
-    expect(h.store.session(sessionId)).toMatchObject({ state: 'idle' });
+    expect(h.store.sessions.session(sessionId)).toMatchObject({ state: 'idle' });
     expect(usedSlots(liveSessions(h.store))).toBe(0);
 
     h.act({ type: 'marker', sessionId, state: 'running', detail: null });
@@ -35,7 +35,7 @@ describe('empty standalone sessions (PRD R122)', () => {
     expect(usedSlots(liveSessions(h.store))).toBe(0);
 
     h.act({ type: 'roster', sessions: [], checked: [sessionId] } as never);
-    expect(h.store.session(sessionId)?.state).toBe('ended');
+    expect(h.store.sessions.session(sessionId)?.state).toBe('ended');
     expect(h.item(1)).toMatchObject({ status: 'running', error: null });
   });
 
@@ -45,22 +45,22 @@ describe('empty standalone sessions (PRD R122)', () => {
     conversation(h);
     h.act({ type: 'conversation-title', workItemId: 1, text: '\n  Why does the build fail?\nIt says…' });
     h.act({ type: 'conversation-title', workItemId: 1, text: 'Second message' });
-    expect(h.store.ticket(h.item(1).ticketId)?.title).toBe('Why does the build fail?');
+    expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Why does the build fail?');
     h.act({ type: 'conversation-title', workItemId: 1, text: 'switchboard · ad-hoc · adhoc 1', origin: 'provider-manual' });
-    expect(h.store.ticket(h.item(1).ticketId)?.title).toBe('Why does the build fail?');
+    expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Why does the build fail?');
     h.act({ type: 'conversation-title', workItemId: 1, text: 'Build failure in test setup', origin: 'provider-auto' });
-    expect(h.store.ticket(h.item(1).ticketId)?.title).toBe('Build failure in test setup');
+    expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Build failure in test setup');
     h.act({ type: 'conversation-title', workItemId: 1, text: 'Build failure in test setup', origin: 'provider-manual' });
     h.act({ type: 'conversation-title', workItemId: 1, text: 'Unwanted later title', origin: 'provider-auto' });
-    expect(h.store.ticket(h.item(1).ticketId)?.title).toBe('Build failure in test setup');
+    expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Build failure in test setup');
     h.act({ type: 'conversation-title', workItemId: 1, text: 'Test setup fails', origin: 'provider-manual' });
     h.act({ type: 'conversation-title', workItemId: 1, text: 'Later automatic title', origin: 'provider-auto' });
-    expect(h.store.ticket(h.item(1).ticketId)?.title).toBe('Test setup fails');
+    expect(h.store.work.ticket(h.item(1).ticketId)?.title).toBe('Test setup fails');
 
     const other = new Harness();
 
     other.act({ type: 'adhoc', prompt: 'New session', repoRoot: 'D:/scratch' });
     other.act({ type: 'conversation-title', workItemId: 1, text: 'Renamed' });
-    expect(other.store.ticket(other.item(1).ticketId)?.title).toBe('New session');
+    expect(other.store.work.ticket(other.item(1).ticketId)?.title).toBe('New session');
   });
 });

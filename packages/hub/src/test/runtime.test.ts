@@ -39,16 +39,16 @@ describe('handled assignment reports', () => {
   it('registers, reads targets absent from search, and admits a reassignment between polls', async () => {
     const { runtime, activity, store, source } = await ready();
     expect(await runtime.handled('s1', url, null)).toEqual({ assignmentKey: 'I:A' });
-    const ticket = store.findTicket('github', '7')!;
+    const ticket = store.work.findTicket('github', '7')!;
     expect(ticket.number).toBe('7');
     await runtime.pollSource('github');
-    expect(store.ticket(ticket.id)).toMatchObject({ number: '7', assigned: true, handledAssignmentKey: 'I:A' });
-    expect(store.workItemsForTicket(ticket.id)).toHaveLength(0);
+    expect(store.work.ticket(ticket.id)).toMatchObject({ number: '7', assigned: true, handledAssignmentKey: 'I:A' });
+    expect(store.work.workItemsForTicket(ticket.id)).toHaveLength(0);
     source.assignmentAt = async () => lookup('I:B');
     await runtime.pollSource('github');
     await activity.settled();
-    expect(store.ticket(ticket.id)?.handledAssignmentKey).toBeNull();
-    expect(store.workItemsForTicket(ticket.id)).toHaveLength(1);
+    expect(store.work.ticket(ticket.id)?.handledAssignmentKey).toBeNull();
+    expect(store.work.workItemsForTicket(ticket.id)).toHaveLength(1);
     runtime.stop(); store.close();
   });
 
@@ -61,11 +61,11 @@ describe('handled assignment reports', () => {
 
     expect(source.assignmentAt).toHaveBeenCalledWith(url, true);
     expect(runtime.snapshot().errors.sources).toEqual({});
-    expect(store.findTicket('github', '7')).toMatchObject({ assigned: false, handledAssignmentKey: 'I:A' });
+    expect(store.work.findTicket('github', '7')).toMatchObject({ assigned: false, handledAssignmentKey: 'I:A' });
 
     // The owning source releases it off the board, too.
     expect(await runtime.handled('s1', url, 'I:A')).toEqual({ assignmentKey: null });
-    expect(store.findTicket('github', '7')).toMatchObject({ handledAssignmentKey: null });
+    expect(store.work.findTicket('github', '7')).toMatchObject({ handledAssignmentKey: null });
     runtime.stop(); store.close();
   });
 
@@ -75,9 +75,9 @@ describe('handled assignment reports', () => {
     await runtime.pollSource('github');
     source.assignmentAt = async () => lookup(null, false);
     expect(await runtime.handled('s1', url, 'I:A')).toEqual({ assignmentKey: null });
-    const ticket = store.findTicket('github', '7')!;
-    expect(store.ticket(ticket.id)).toMatchObject({ assigned: false, handledAssignmentKey: null });
-    expect(store.workItemsForTicket(ticket.id)).toHaveLength(0);
+    const ticket = store.work.findTicket('github', '7')!;
+    expect(store.work.ticket(ticket.id)).toMatchObject({ assigned: false, handledAssignmentKey: null });
+    expect(store.work.workItemsForTicket(ticket.id)).toHaveLength(0);
     runtime.stop(); store.close();
   });
 
@@ -85,12 +85,12 @@ describe('handled assignment reports', () => {
     const { runtime, store, source } = await ready();
     await runtime.handled('s1', url, null);
     await runtime.pollSource('github');
-    const ticket = store.findTicket('github', '7')!;
+    const ticket = store.work.findTicket('github', '7')!;
     source.result = { tickets: [issue('9')] };
     source.assignmentAt = async () => ({ error: 'offline' });
     await runtime.pollSource('github');
-    expect(store.ticket(ticket.id)).toMatchObject({ assigned: true, handledAssignmentKey: 'I:A' });
-    expect(store.findTicket('github', '9')).toBeNull();
+    expect(store.work.ticket(ticket.id)).toMatchObject({ assigned: true, handledAssignmentKey: 'I:A' });
+    expect(store.work.findTicket('github', '9')).toBeNull();
     expect(await runtime.handled('s1', url, null)).toEqual({ refused: 'offline' });
     runtime.stop(); store.close();
   });
@@ -104,7 +104,7 @@ describe('handled assignment reports', () => {
     expect(await report).toHaveProperty('refused');
     gate.resolve();
     await activity.settled();
-    expect(store.findTicket('github', '7')).toBeNull();
+    expect(store.work.findTicket('github', '7')).toBeNull();
     runtime.stop(); store.close();
   });
 
@@ -120,7 +120,7 @@ describe('handled assignment reports', () => {
     gate.resolve();
     expect(await report).toEqual({ assignmentKey: 'I:A' });
     await runtime.pollSource('github');
-    expect(store.workItemsForTicket(store.findTicket('github', '7')!.id)).toHaveLength(0);
+    expect(store.work.workItemsForTicket(store.work.findTicket('github', '7')!.id)).toHaveLength(0);
     runtime.stop(); store.close();
   });
 
@@ -132,7 +132,7 @@ describe('handled assignment reports', () => {
     expect(await runtime.handled('s1', url, null)).toHaveProperty('refused');
     source.assignmentAt = async () => ({ ...lookup(), ticket: { ...lookup().ticket, open: false } });
     expect(await runtime.handled('s1', url, null)).toHaveProperty('refused');
-    expect(store.findTicket('github', '7')).toBeNull();
+    expect(store.work.findTicket('github', '7')).toBeNull();
     runtime.stop(); store.close();
   });
 });
@@ -149,7 +149,7 @@ describe('Runtime', () => {
     expect(codexCall?.[0]).toBe('codex');
     expect(codexCall).not.toContain('--model');
     expect(cli.calls.some((call) => call.includes('-p'))).toBe(false);
-    expect(store.triage(1)).toMatchObject({ playbook: 'dev:develop', model: null, error: null });
+    expect(store.work.triage(1)).toMatchObject({ playbook: 'dev:develop', model: null, error: null });
     expect(logs).toContain("triage: the model claude-sonnet-5-5 is not a Codex model, so triage uses Codex's default. Change Settings › Triage › Model.");
 
     runtime.reload({ ...cfg, settings: { ...cfg.settings, sessions: { ...cfg.settings.sessions, provider: 'claude' } } });
@@ -157,7 +157,7 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await activity.settled();
     expect(cli.calls.find((call) => call.includes('-p'))?.slice(-2)).toEqual(['--model', 'claude-sonnet-5-5']);
-    expect(store.triage(2)).toMatchObject({ playbook: 'dev:develop', model: 'claude-sonnet-5-5', error: null });
+    expect(store.work.triage(2)).toMatchObject({ playbook: 'dev:develop', model: 'claude-sonnet-5-5', error: null });
   });
 
   it('records Codex triage failures without invoking Claude', async () => {
@@ -166,8 +166,8 @@ describe('Runtime', () => {
     source.result = { tickets: [issue('7')] };
     await runtime.pollSource('github');
     await activity.settled();
-    expect(store.triage(1)?.error).toBe('Codex quota exhausted');
-    expect(store.workItem(1)?.status).toBe('failed');
+    expect(store.work.triage(1)?.error).toBe('Codex quota exhausted');
+    expect(store.work.workItem(1)?.status).toBe('failed');
     expect(cli.calls.some((call) => call.includes('-p'))).toBe(false);
   });
   it('wakes a due snooze on its minute tick, without any other event', async () => {
@@ -176,18 +176,18 @@ describe('Runtime', () => {
       let now = T0;
       const { store, source, runtime } = setup(config(), () => now);
       source.result = { tickets: [issue('5')] };
-      store.insertTicket({ source: 'github', sourceKey: '5', ref: '#5', repo: '', sourceId: null, title: 'Issue 5', url: 'u', assigned: true, pool: false, snoozed: true, snoozedUntil: T0 + WAKE_MS, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
+      store.work.insertTicket({ source: 'github', sourceKey: '5', ref: '#5', repo: '', sourceId: null, title: 'Issue 5', url: 'u', assigned: true, pool: false, snoozed: true, snoozedUntil: T0 + WAKE_MS, sortAt: null, scopeAt: null, lastPolledAt: null, repoRoot: '' });
       let changes = 0;
       runtime.onChange(() => changes++);
       runtime.start();
 
       now = T0 + WAKE_MS - 1;
       await vi.advanceTimersByTimeAsync(WAKE_MS - 1);
-      expect(store.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: T0 + WAKE_MS });
+      expect(store.work.ticket(1)).toMatchObject({ snoozed: true, snoozedUntil: T0 + WAKE_MS });
 
       now = T0 + WAKE_MS;
       await vi.advanceTimersByTimeAsync(1);
-      expect(store.ticket(1)).toMatchObject({ snoozed: false, snoozedUntil: null });
+      expect(store.work.ticket(1)).toMatchObject({ snoozed: false, snoozedUntil: null });
       expect(changes).toBeGreaterThan(0);
       runtime.stop();
     } finally {
@@ -213,8 +213,8 @@ describe('Runtime', () => {
     await activity.settled();
     // No pull request linked yet: nothing to read.
     expect(asked).toEqual([]);
-    store.addLink({ ticketId: 1, label: 'PR', target: 'https://github.com/acme/widgets/pull/12', reportedAt: T0, mentioned: false });
-    store.addLink({ ticketId: 1, label: 'Issue', target: 'https://github.com/acme/widgets/issues/3', reportedAt: T0, mentioned: false });
+    store.work.addLink({ ticketId: 1, label: 'PR', target: 'https://github.com/acme/widgets/pull/12', reportedAt: T0, mentioned: false });
+    store.work.addLink({ ticketId: 1, label: 'Issue', target: 'https://github.com/acme/widgets/issues/3', reportedAt: T0, mentioned: false });
     await runtime.pollSource('github');
     await activity.settled();
     expect(asked).toEqual([['https://github.com/acme/widgets/pull/12']]);
@@ -234,15 +234,15 @@ describe('Runtime', () => {
     await activity.settled();
     expect(asked).toHaveLength(2);
     // A ticket that left the poll keeps its open work item's pull request read.
-    store.addLink({ ticketId: 1, label: 'PR 3', target: 'https://github.com/acme/widgets/pull/14', reportedAt: T0, mentioned: false });
+    store.work.addLink({ ticketId: 1, label: 'PR 3', target: 'https://github.com/acme/widgets/pull/14', reportedAt: T0, mentioned: false });
     source.result = { tickets: [] };
     await runtime.pollSource('github');
     await activity.settled();
-    expect(store.workItem(1)?.status).not.toBe('done');
+    expect(store.work.workItem(1)?.status).not.toBe('done');
     expect(asked.at(-1)).toEqual(['https://github.com/acme/widgets/pull/14']);
     source.result = { tickets: [issue('7')] };
     // A failed read keeps what was read.
-    store.addLink({ ticketId: 1, label: 'PR 2', target: 'https://github.com/acme/widgets/pull/13', reportedAt: T0, mentioned: false });
+    store.work.addLink({ ticketId: 1, label: 'PR 2', target: 'https://github.com/acme/widgets/pull/13', reportedAt: T0, mentioned: false });
     read = async () => ({ error: 'GitHub did not answer within 30 seconds.' });
     await runtime.pollSource('github');
     await activity.settled();
@@ -258,7 +258,7 @@ describe('Runtime', () => {
     await activity.settled();
 
     expect(cli.gitCwds[0]).toBe('D:/git/widgets');
-    expect(store.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', linkedBy: 'convention' });
+    expect(store.work.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', linkedBy: 'convention' });
     expect(runtime.snapshot().repoRoots).toEqual(['D:/git/widgets']);
   });
   it('polls, triages through the source and classifier, and starts the chosen playbook', async () => {
@@ -271,16 +271,16 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await activity.settled();
 
-    expect(store.linksFor(1)).toMatchObject([{ label: 'Pull request #70', target: 'https://github.com/o/r/pull/70' }]);
+    expect(store.work.linksFor(1)).toMatchObject([{ label: 'Pull request #70', target: 'https://github.com/o/r/pull/70' }]);
     const classifyCall = cli.calls.find((call) => call[1] === '-p');
     expect(classifyCall?.at(-1)).toContain('Classify.');
-    expect(store.triage(1)?.context).toBe('Current time: 2026-10-03 12:00 UTC\n\nIssue 7 text');
-    expect(store.triage(1)).toMatchObject({ playbook: 'dev:develop' });
+    expect(store.work.triage(1)?.context).toBe('Current time: 2026-10-03 12:00 UTC\n\nIssue 7 text');
+    expect(store.work.triage(1)).toMatchObject({ playbook: 'dev:develop' });
     const { args } = holder.spawns[0]!;
     const native = args[args.indexOf('--session-id') + 1]!;
-    expect(store.session('s1')).toMatchObject({ shortId: native.slice(0, 8), nativeSessionId: native, state: 'running', cwd: 'D:/git/widgets-wt/7-fix' });
-    expect(store.workItem(1)?.status).toBe('running');
-    expect(store.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', branch: '7-fix', linkedBy: 'convention' });
+    expect(store.sessions.session('s1')).toMatchObject({ shortId: native.slice(0, 8), nativeSessionId: native, state: 'running', cwd: 'D:/git/widgets-wt/7-fix' });
+    expect(store.work.workItem(1)?.status).toBe('running');
+    expect(store.work.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', branch: '7-fix', linkedBy: 'convention' });
     expect(cli.calls.find((call) => call[0] === 'git')).toEqual(['git', 'worktree', 'list', '--porcelain']);
     expect(changes).toBeGreaterThan(3);
 
@@ -300,7 +300,7 @@ describe('Runtime', () => {
     await activity.settled();
 
     expect(logs).toContain('triage context for #7: Roles file r.json is not JSON.');
-    expect(store.triage(1)).toMatchObject({ playbook: 'dev:develop', error: null });
+    expect(store.work.triage(1)).toMatchObject({ playbook: 'dev:develop', error: null });
   });
 
   it('records a failed poll from the second in a row, and a failed triage', async () => {
@@ -331,13 +331,13 @@ describe('Runtime', () => {
     await activity.settled();
 
     expect(runtime.snapshot().errors.sources).toEqual({});
-    expect(store.workItem(1)).toMatchObject({ status: 'failed', error: 'API Error: 529' });
-    expect(store.linksFor(1)).toEqual([]);
+    expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: 'API Error: 529' });
+    expect(store.work.linksFor(1)).toEqual([]);
 
     source.context = async () => ({ error: 'Issue 7 was not found in acme/widgets.' });
     runtime.send({ type: 'retry', workItemId: 1 });
     await activity.settled();
-    expect(store.workItem(1)).toMatchObject({ status: 'failed', error: 'Issue 7 was not found in acme/widgets.' });
+    expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: 'Issue 7 was not found in acme/widgets.' });
   });
 
   it('runs source and roster reads as operations a restart waits for, and skips each the paused hub refuses', async () => {
@@ -378,12 +378,12 @@ describe('Runtime', () => {
     expect(busyWith(activity)).toEqual(['a triage is running']);
 
     read.resolve();
-    await until(() => (store.session('s1') !== null ? true : null));
+    await until(() => (store.sessions.session('s1') !== null ? true : null));
     expect(busyWith(activity)).toEqual(['a session is starting']);
 
     started.resolve();
     await activity.settled();
-    expect(store.session('s1')?.state).not.toBe('starting');
+    expect(store.sessions.session('s1')?.state).not.toBe('starting');
     expect(busyWith(activity)).toEqual([]);
   });
 
@@ -396,8 +396,8 @@ describe('Runtime', () => {
     await activity.settled();
     paused.resume();
 
-    expect(store.workItem(1)?.status).toBe('triaging');
-    expect(store.runningTriages()).toHaveLength(1);
+    expect(store.work.workItem(1)?.status).toBe('triaging');
+    expect(store.work.runningTriages()).toHaveLength(1);
     expect(logs.filter((line) => line.startsWith('action failed'))).toEqual([]);
   });
 
@@ -411,7 +411,7 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await activity.settled();
 
-    expect(store.workItem(1)).toMatchObject({ status: 'failed', error: off });
+    expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: off });
     expect(holder.entries).toMatchObject([{ session: 's1', exitedAt: T0 }]);
   });
 
@@ -423,8 +423,8 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await activity.settled();
 
-    expect(store.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: 'The session could not start: The holder record is unreadable.' });
-    expect(store.workItem(1)).toMatchObject({ status: 'failed', error: 'The session could not start: The holder record is unreadable.' });
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed', outcomeDetail: 'The session could not start: The holder record is unreadable.' });
+    expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: 'The session could not start: The holder record is unreadable.' });
     expect(busyWith(activity)).toEqual([]);
   });
 
@@ -443,8 +443,8 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await activity.settled();
 
-    expect(store.session('s1')?.state).toBe('starting');
-    expect(store.workItem(1)).toMatchObject({ status: 'running', error: 'The terminal holder did not confirm the start: The connection closed.' });
+    expect(store.sessions.session('s1')?.state).toBe('starting');
+    expect(store.work.workItem(1)).toMatchObject({ status: 'running', error: 'The terminal holder did not confirm the start: The connection closed.' });
     // A restart does not wait for it: the next hub settles it when it starts, as this one does at its next check.
     expect(busyWith(activity)).toEqual([]);
 
@@ -452,7 +452,7 @@ describe('Runtime', () => {
     await activity.settled();
 
     expect(reconciled).toEqual([['s1']]);
-    expect(store.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed' });
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', outcome: 'failed' });
   });
 
   it('fails a triage whose context read throws, so it does not stay running and block a restart', async () => {
@@ -463,9 +463,9 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await activity.settled();
 
-    expect(store.triage(1)).toMatchObject({ error: 'Reading #7 failed: socket hang up', context: null });
-    expect(store.triage(1)?.endedAt).not.toBeNull();
-    expect(store.workItem(1)).toMatchObject({ status: 'failed', error: 'Reading #7 failed: socket hang up' });
+    expect(store.work.triage(1)).toMatchObject({ error: 'Reading #7 failed: socket hang up', context: null });
+    expect(store.work.triage(1)?.endedAt).not.toBeNull();
+    expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: 'Reading #7 failed: socket hang up' });
     expect(cli.calls.filter((call) => call[1] === '-p')).toEqual([]);
     expect(busyWith(activity)).toEqual([]);
   });
@@ -481,7 +481,7 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await activity.settled();
 
-    expect(store.workItem(1)).toMatchObject({ status: 'failed', error: 'Triage failed: spawn EPERM' });
+    expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: 'Triage failed: spawn EPERM' });
     expect(busyWith(activity)).toEqual([]);
   });
 
@@ -496,12 +496,12 @@ describe('Runtime', () => {
 
       await runtime.pollSource('github');
       await vi.advanceTimersByTimeAsync(4_999);
-      expect(store.workItem(1)?.status).toBe('triaging');
+      expect(store.work.workItem(1)?.status).toBe('triaging');
 
       await vi.advanceTimersByTimeAsync(1);
       await activity.settled();
 
-      expect(store.workItem(1)).toMatchObject({ status: 'failed', error: 'The github source did not return #7 within 5 seconds.' });
+      expect(store.work.workItem(1)).toMatchObject({ status: 'failed', error: 'The github source did not return #7 within 5 seconds.' });
       expect(cli.calls.filter((call) => call[1] === '-p')).toEqual([]);
       expect(busyWith(activity)).toEqual([]);
     } finally {
@@ -521,8 +521,8 @@ describe('Runtime', () => {
       await vi.advanceTimersByTimeAsync(180_000);
       await activity.settled();
 
-      expect(store.workItem(1)?.status).toBe('triaging');
-      expect(store.triage(1)).toMatchObject({ endedAt: null, error: null });
+      expect(store.work.workItem(1)?.status).toBe('triaging');
+      expect(store.work.triage(1)).toMatchObject({ endedAt: null, error: null });
     } finally {
       vi.useRealTimers();
     }
@@ -551,8 +551,8 @@ describe('Runtime', () => {
     await activity.settled();
 
     expect(timeouts).toEqual([120_000]);
-    expect(store.triage(1)).toMatchObject({ playbook: 'dev:develop', error: null });
-    expect(store.workItem(2)).toMatchObject({ status: 'failed', error: 'Triage did not finish within 180 seconds: reading #8 took all of it.' });
+    expect(store.work.triage(1)).toMatchObject({ playbook: 'dev:develop', error: null });
+    expect(store.work.workItem(2)).toMatchObject({ status: 'failed', error: 'Triage did not finish within 180 seconds: reading #8 took all of it.' });
   });
 
   it("observes markers and the holder's list, keeps a held session after its turn, and ends a session whose process exits", async () => {
@@ -561,21 +561,21 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await activity.settled();
 
-    writeMarker(store.session('s1')!, { event: 'PermissionRequest' });
+    writeMarker(store.sessions.session('s1')!, { event: 'PermissionRequest' });
     runtime.readMarkers();
-    expect(store.session('s1')?.state).toBe('waiting');
+    expect(store.sessions.session('s1')?.state).toBe('waiting');
 
-    writeMarker(store.session('s1')!, { event: 'Stop', backgroundTasks: 0 });
+    writeMarker(store.sessions.session('s1')!, { event: 'Stop', backgroundTasks: 0 });
     await runtime.readRoster();
     await activity.settled();
 
     expect(holder.entries).toMatchObject([{ session: 's1', exitedAt: null }]);
-    expect(store.session('s1')).toMatchObject({ state: 'idle', released: false });
-    expect(store.workItem(1)).toMatchObject({ status: 'blocked', error: 'The session finished its turn without reporting done.' });
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false });
+    expect(store.work.workItem(1)).toMatchObject({ status: 'blocked', error: 'The session finished its turn without reporting done.' });
 
     holder.exit('s1', 0);
     await runtime.readRoster();
-    expect(store.session('s1')).toMatchObject({ state: 'ended', released: true });
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', released: true });
     expect(runtime.hasActiveSessions()).toBe(false);
   });
 
@@ -604,7 +604,7 @@ describe('Runtime', () => {
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
     await activity.settled();
-    const native = store.session('s1')!.nativeSessionId!;
+    const native = store.sessions.session('s1')!.nativeSessionId!;
     const dir = join(home, '.switchboard', 'activity');
     mkdirSync(dir, { recursive: true });
     const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
@@ -664,11 +664,11 @@ describe('Runtime', () => {
     runtime.start();
 
     try {
-      writeMarker(store.session('s1')!, { event: 'PermissionRequest' });
-      await vi.waitFor(() => expect(store.session('s1')?.state).toBe('waiting'), { timeout: MARKER_MS / 2 });
+      writeMarker(store.sessions.session('s1')!, { event: 'PermissionRequest' });
+      await vi.waitFor(() => expect(store.sessions.session('s1')?.state).toBe('waiting'), { timeout: MARKER_MS / 2 });
 
-      writeMarker(store.session('s1')!, { event: 'PostToolUse', toolName: 'AskUserQuestion' });
-      await vi.waitFor(() => expect(store.session('s1')?.state).toBe('running'), { timeout: MARKER_MS / 2 });
+      writeMarker(store.sessions.session('s1')!, { event: 'PostToolUse', toolName: 'AskUserQuestion' });
+      await vi.waitFor(() => expect(store.sessions.session('s1')?.state).toBe('running'), { timeout: MARKER_MS / 2 });
     } finally {
       runtime.stop();
     }
@@ -691,8 +691,8 @@ describe('Runtime', () => {
       // The retry, MARKER_WATCH_RETRY_MS later, watches the new folder.
       await vi.waitFor(() => expect([runtime['markerWatchRetry'], runtime['markerWatcher'] !== null]).toEqual([null, true]), { timeout: MARKER_WATCH_RETRY_MS * 4 });
 
-      writeMarker(store.session('s1')!, { event: 'PermissionRequest' });
-      await vi.waitFor(() => expect(store.session('s1')?.state).toBe('waiting'), { timeout: MARKER_MS / 2 });
+      writeMarker(store.sessions.session('s1')!, { event: 'PermissionRequest' });
+      await vi.waitFor(() => expect(store.sessions.session('s1')?.state).toBe('waiting'), { timeout: MARKER_MS / 2 });
     } finally {
       runtime.stop();
     }
@@ -721,16 +721,16 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await activity.settled();
     // A session Switchboard does not hold, which Claude's roster follows, as an earlier hub's Claude background session (PRD R93).
-    store.updateSession('s1', { codeMode: false, launchId: null, released: true });
-    const native = store.session('s1')!.nativeSessionId!;
+    store.sessions.updateSession('s1', { codeMode: false, launchId: null, released: true });
+    const native = store.sessions.session('s1')!.nativeSessionId!;
 
     const dir = join(home, '.switchboard', 'activity');
     // A process Switchboard does not hold has no launch, so its hook writes none.
     writeFileSync(join(dir, `${native}.json`), JSON.stringify({ sessionId: native, event: 'Stop', backgroundTasks: 0, at: T0 }));
     await runtime.readRoster();
     await activity.settled();
-    expect(store.session('s1')?.state).toBe('ended');
-    expect(store.workItem(1)?.status).toBe('blocked');
+    expect(store.sessions.session('s1')?.state).toBe('ended');
+    expect(store.work.workItem(1)?.status).toBe('blocked');
 
     // Each marker reads the roster once, so a marker left by a process that is gone reads it once only.
     const reads = () => rosterReads;
@@ -743,15 +743,15 @@ describe('Runtime', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     await activity.settled();
     expect(reads()).toBe(before + 1);
-    expect(store.session('s1')?.state).toBe('ended');
+    expect(store.sessions.session('s1')?.state).toBe('ended');
 
     // The marker time is the hook's clock, so a resume counts even when it is earlier than the hub's end time.
     now = T0 + 60_000;
     roster = [{ sessionId: native, pid: 200, kind: 'interactive', cwd: 'D:/w', status: 'busy' }];
     writeFileSync(join(dir, `${native}.json`), JSON.stringify({ sessionId: native, event: 'UserPromptSubmit', at: T0 - 1 }));
     runtime.readMarkers();
-    await vi.waitFor(() => expect(store.workItem(1)?.status).toBe('running'));
-    expect(store.session('s1')?.state).toBe('running');
+    await vi.waitFor(() => expect(store.work.workItem(1)?.status).toBe('running'));
+    expect(store.sessions.session('s1')?.state).toBe('running');
   });
 
   it('takes in the hook markers after worktree discovery, so a marker written during it is not overwritten', async () => {
@@ -764,7 +764,7 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await activity.settled();
 
-    const write = (event: string, at: number) => writeMarker(store.session('s1')!, { event, at, backgroundTasks: 0 });
+    const write = (event: string, at: number) => writeMarker(store.sessions.session('s1')!, { event, at, backgroundTasks: 0 });
 
     write('Stop', 1);
     const entered = deferred();
@@ -775,12 +775,12 @@ describe('Runtime', () => {
     await entered.promise;
     write('UserPromptSubmit', 2);
     runtime.readMarkers();
-    expect(store.session('s1')?.state).toBe('running');
+    expect(store.sessions.session('s1')?.state).toBe('running');
 
     gate.resolve();
     await read;
     await activity.settled();
-    expect(store.session('s1')).toMatchObject({ state: 'running', released: false, releasing: false, question: null });
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'running', released: false, releasing: false, question: null });
     runtime.stop();
   });
 
@@ -805,11 +805,11 @@ describe('Runtime', () => {
     await new Promise((done) => setImmediate(done));
 
     expect(reads).toBe(1);
-    expect(store.session('s1')).toMatchObject({ state: 'running', released: false, releasing: false, question: null });
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'running', released: false, releasing: false, question: null });
 
     roster.resolve();
     await runtime.readRoster();
-    expect(store.session('s1')).toMatchObject({ state: 'running', released: false, releasing: false, question: null });
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'running', released: false, releasing: false, question: null });
     runtime.stop();
   });
 
@@ -830,7 +830,7 @@ describe('Runtime', () => {
     gate.resolve();
     await first;
 
-    expect(store.session('s1')).toMatchObject({ state: 'ended', released: true });
+    expect(store.sessions.session('s1')).toMatchObject({ state: 'ended', released: true });
   });
 
   it('keeps a session whose start is confirmed during a roster read that did not look for it', async () => {
@@ -848,11 +848,11 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     // The held roster read is the only operation left once the start is done.
     await until(() => (busyWith(activity).join() === 'the session roster is being read' ? true : null));
-    expect(store.session('s2')).toMatchObject({ state: 'running' });
+    expect(store.sessions.session('s2')).toMatchObject({ state: 'running' });
 
     gate.resolve();
     await read;
-    expect(store.session('s2')).toMatchObject({ state: 'running', released: false, releasing: false, question: null });
+    expect(store.sessions.session('s2')).toMatchObject({ state: 'running', released: false, releasing: false, question: null });
   });
 
   it('ignores markers when hooks are off', async () => {
@@ -863,11 +863,11 @@ describe('Runtime', () => {
 
     runtime.reload(config({ installHooks: false }));
     await activity.settled();
-    writeMarker(store.session('s1')!, { event: 'PermissionRequest' });
+    writeMarker(store.sessions.session('s1')!, { event: 'PermissionRequest' });
     runtime.readMarkers();
     await runtime.readRoster();
 
-    expect(store.session('s1')?.state).toBe('running');
+    expect(store.sessions.session('s1')?.state).toBe('running');
   });
 
   it('links a setup worktree by branch name before the setup session ends', async () => {
@@ -879,15 +879,15 @@ describe('Runtime', () => {
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
     await activity.settled();
-    expect(store.session('s1')).toMatchObject({ kind: 'setup', state: 'running' });
+    expect(store.sessions.session('s1')).toMatchObject({ kind: 'setup', state: 'running' });
 
     cli.worktrees += '\nworktree D:/git/widgets-wt/8-new\nHEAD def\nbranch refs/heads/8-new\n';
     holder.exit('s1', 0);
     await runtime.readRoster();
     await activity.settled();
 
-    expect(store.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/8-new', linkedBy: 'convention' });
-    expect(store.session('s2')).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets-wt/8-new', state: 'running' });
+    expect(store.work.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/8-new', linkedBy: 'convention' });
+    expect(store.sessions.session('s2')).toMatchObject({ kind: 'task', cwd: 'D:/git/widgets-wt/8-new', state: 'running' });
   });
 
   it('skips a failed roster read', async () => {
@@ -899,7 +899,7 @@ describe('Runtime', () => {
     holder.listFails = true;
     await runtime.readRoster();
 
-    expect(store.session('s1')?.state).toBe('running');
+    expect(store.sessions.session('s1')?.state).toBe('running');
     expect(logs).toEqual([
       'sessions: could not list running Code Mode sessions: The terminal holder did not answer list within 5 seconds; it may have acted on it; trying again',
       'held session list failed: The terminal holder did not answer list within 5 seconds; it may have acted on it.',
@@ -913,10 +913,10 @@ describe('Runtime', () => {
     await activity.settled();
 
     expect(await runtime.report({ sessionId: 's1', kind: 'stage', stage: 'Planning' })).toEqual({ refused: null });
-    expect(store.workItemState(1)?.headline).toBe('Planning');
+    expect(store.conversations.workItemState(1)?.headline).toBe('Planning');
 
     expect(await runtime.report({ sessionId: 's1', kind: 'worktree', path: 'D:\\git\\widgets-wt\\7-fix\\' })).toEqual({ refused: null });
-    expect(store.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', branch: '7-fix', linkedBy: 'report' });
+    expect(store.work.worktreeFor(1)).toMatchObject({ path: 'D:/git/widgets-wt/7-fix', branch: '7-fix', linkedBy: 'report' });
     expect(cli.calls.at(-1)).toEqual(['git', 'worktree', 'list', '--porcelain']);
 
     expect(await runtime.report({ sessionId: 's1', kind: 'worktree', path: 'D:/elsewhere' })).toEqual({ refused: 'D:/elsewhere is not a git worktree.' });
@@ -928,18 +928,18 @@ describe('Runtime', () => {
     expect(JSON.stringify(store.ticketHistory(1)!.events.at(-1))).not.toContain('secret plan');
     expect(await runtime.report({ sessionId: 's9', kind: 'done' })).toEqual({ refused: 'Unknown session s9.' });
     expect(await runtime.report({ sessionId: 's1', kind: 'approval', prompt: '/publish', summary: 'Ready.', report: 'D:/wt/review.md' })).toEqual({ refused: null });
-    expect(store.workItem(1)?.status).toBe('awaiting-approval');
+    expect(store.work.workItem(1)?.status).toBe('awaiting-approval');
     expect(store.work.approval(1)).toEqual({ workItemId: 1, prompt: '/publish', summary: 'Ready.', draft: 'D:/wt/review.md', state: 'none' });
     source.result = { tickets: [] };
     expect(await runtime.report({ sessionId: 's1', kind: 'done' })).toEqual({ refused: null });
-    expect(store.workItem(1)?.status).toBe('done');
+    expect(store.work.workItem(1)?.status).toBe('done');
 
     source.result = { tickets: [issue('9')] };
     await runtime.pollSource('github');
     await activity.settled();
-    store.updateSession('s2', { reports: ['stage', 'link'] });
+    store.sessions.updateSession('s2', { reports: ['stage', 'link'] });
     expect(await runtime.report({ sessionId: 's2', kind: 'done' })).toEqual({ refused: "This session's report contract does not offer the done report." });
-    expect(store.workItem(2)?.status).toBe('running');
+    expect(store.work.workItem(2)?.status).toBe('running');
   });
 
   it('records a paste only from a session offered it, and puts the pastes in the snapshot (R60)', async () => {
@@ -948,11 +948,11 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await activity.settled();
 
-    store.updateSession('s1', { reports: ['stage', 'link'] });
+    store.sessions.updateSession('s1', { reports: ['stage', 'link'] });
     expect(await runtime.report({ sessionId: 's1', kind: 'paste', label: 'Customer reply', file: 'D:/case/draft-reply.md' })).toEqual({ refused: "This session's report contract does not offer the paste report." });
     expect(runtime.snapshot().workItems[0]?.pastes).toEqual([]);
 
-    store.updateSession('s1', { reports: ['stage', 'link', 'paste'] });
+    store.sessions.updateSession('s1', { reports: ['stage', 'link', 'paste'] });
     expect(await runtime.report({ sessionId: 's1', kind: 'paste', label: 'Customer reply', file: 'D:/case/draft-reply.md' })).toEqual({ refused: null });
     expect(runtime.snapshot().workItems[0]?.pastes).toMatchObject([{ workItemId: 1, label: 'Customer reply', file: 'D:/case/draft-reply.md' }]);
   });
@@ -985,7 +985,7 @@ describe('Runtime', () => {
     runtime.send({ type: 'start', workItemId: child!.id });
     await activity.settled();
 
-    expect(store.sessionsFor(child!.id)).toMatchObject([{ cwd: 'D:/git/widgets', state: 'running' }]);
+    expect(store.sessions.sessionsFor(child!.id)).toMatchObject([{ cwd: 'D:/git/widgets', state: 'running' }]);
     const { args } = holder.spawns.at(-1)!;
     expect(args.at(-1)).toBe('Fix the flaky CartTests');
     expect(args[args.indexOf('--append-system-prompt') + 1]).toMatch(/^Report to Switchboard/);

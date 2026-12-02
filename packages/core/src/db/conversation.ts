@@ -1,7 +1,7 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { CONVERSATION_RETENTION, TURN_SLACK_MS, TURN_STATES } from '../conversation/conversation.js';
 import type { ConversationMessage, ConversationReply, ConversationState, MessageAnswer, MessageDelivery, TranscriptCheckpoint } from '../conversation/conversation.js';
-import { flag, json, number, optional, optionalNumber, optionalText, readRow, Statements, text, textAs, writeRow } from './columns.js';
+import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text, writeRow } from './columns.js';
 import type { Columns, StoredRow } from './columns.js';
 import type { SessionQueries } from './sessions.js';
 
@@ -67,12 +67,12 @@ const MESSAGE: Columns<StoredMessage> = {
   sessionId: text,
   workItemId: optionalNumber,
   at: number,
-  origin: textAs<ConversationMessage['origin']>(),
+  origin: oneOf<ConversationMessage['origin']>({ terminal: true, typed: true, voice: true }),
   text,
   transcriptUuid: optionalText,
   provisional: flag,
   withdrawn: flag,
-  delivery: optional(textAs<MessageDelivery>()),
+  delivery: optional(oneOf<MessageDelivery>({ open: true, sent: true, 'not-sent': true, uncertain: true, unconfirmed: true, refused: true })),
   error: optionalText,
   opId: optionalText,
   pastedAt: optionalNumber,
@@ -94,10 +94,10 @@ const REPLY: Columns<ConversationReply> = {
   sessionId: text,
   workItemId: optionalNumber,
   at: number,
-  kind: textAs<ConversationReply['kind']>(),
+  kind: oneOf<ConversationReply['kind']>({ reply: true, aside: true, note: true }),
   answers: optionalText,
   opening: text,
-  source: textAs<ConversationReply['source']>(),
+  source: oneOf<ConversationReply['source']>({ transcript: true, screen: true }),
   replaces: optionalText,
   rewrittenBy: optionalText,
   withdrawn: flag,
@@ -538,23 +538,6 @@ export class ConversationQueries {
   /** A work item's kept states, oldest first (architecture.md § States). */
   workItemStates(workItemId: number): ConversationState[] {
     return this.#states('SELECT * FROM states WHERE workItemId = ? ORDER BY seq', workItemId);
-  }
-
-  /**
-   * A session's states, newest first, at most `limit` of those before the state `before` (its ID, or null for the newest), and whether there are
-   * older ones; a state that is gone, or another session's, has none before it.
-   */
-  states(sessionId: string, before: string | null, limit: number): { states: ConversationState[]; more: boolean } {
-    const found = before === null ? null : this.#get('SELECT seq FROM states WHERE id = ? AND sessionId = ?', before, sessionId);
-
-    if (found === undefined) {
-      return { states: [], more: false };
-    }
-
-    const cursor = found === null ? Number.MAX_SAFE_INTEGER : number.read(found['seq'], 'states', 'seq');
-    const rows = this.#states('SELECT * FROM states WHERE sessionId = ? AND seq < ? ORDER BY seq DESC LIMIT ?', sessionId, cursor, limit + 1);
-
-    return { states: rows.slice(0, limit), more: rows.length > limit };
   }
 
   /**
