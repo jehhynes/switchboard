@@ -5,7 +5,6 @@ import type { ReportRecords, ReportTool } from '../reports.js';
 import { applyReport } from '../reportsStore.js';
 import type { ReportStore } from '../reportsStore.js';
 import type { Session } from '../../model.js';
-import { UNCONFIRMED_DONE } from '../../list/group.js';
 import { sessionContract } from '../../settings/template.js';
 import { Harness, issue, playbooks } from '../../transitions/test/flowHarness.js';
 
@@ -19,13 +18,14 @@ function transition(kind: string): NonNullable<ReportTool['apply']> {
 }
 
 const RECORDS: ReportRecords = {
-  session: { id: 's1', workItemId: 3, kind: 'task', state: 'running', released: false, releasing: false, outcome: null, outcomeDetail: null },
+  session: { id: 's1', workItemId: 3, kind: 'task', state: 'running', released: false, releasing: false, outcome: null },
   ticketId: 7,
   latest: { id: 3, playbook: 'dev:fix', status: 'running', readyAt: null },
   repoRoots: { own: 'D:/acme/app', all: ['D:/acme/app', 'D:/acme/tools'] },
   followUps: [],
   playbooks: new Map([['dev:fix', { kind: 'task' }], ['dev:review-pr', { kind: 'task' }], ['dev:triage', { kind: 'triage' }], ['ops:deploy', { kind: 'task' }]]),
   freshId: 'q1',
+  doneCheck: null,
 };
 const SUPERSEDED: ReportRecords = { ...RECORDS, latest: null };
 
@@ -104,8 +104,10 @@ describe('the report tools (target-architecture.md § 5.4)', () => {
     // Ready for review keeps its first time; an approval while already awaiting one changes no status time.
     expect(approval({ ...RECORDS, latest: { ...RECORDS.latest!, readyAt: 500 } }, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'awaiting-approval', error: null, statusAt: 1000 } } } });
     expect(approval({ ...RECORDS, latest: { ...RECORDS.latest!, status: 'awaiting-approval', readyAt: 500 } }, input, 1000)).toEqual({ changes: { ...asked, workItem: { id: 3, patch: { status: 'awaiting-approval', error: null } } } });
-    const unconfirmed = { ...RECORDS, session: { ...RECORDS.session, outcome: 'done' as const, outcomeDetail: `${UNCONFIRMED_DONE}; it was still assigned.` } };
+    const unconfirmed = { ...RECORDS, session: { ...RECORDS.session, outcome: 'done' as const }, doneCheck: { sessionId: 's1', attempt: 4 } };
     expect(approval(unconfirmed, input, 1000)).toMatchObject({ changes: { ...asked, doneCheckDropped: 's1' } });
+    // A check left from before the session was resumed, whose outcome no longer says done, is not the session's report.
+    expect(approval({ ...unconfirmed, session: RECORDS.session }, input, 1000)).not.toHaveProperty('changes.doneCheckDropped');
     expect(approval(SUPERSEDED, input, 1000)).toEqual({ changes: {} });
     expect(approval({ ...RECORDS, session: { ...RECORDS.session, kind: 'setup' } }, input, 1000)).toEqual({ changes: {} });
   });
@@ -120,8 +122,13 @@ describe('the report tools (target-architecture.md § 5.4)', () => {
     expect(question({ ...RECORDS, session: { ...session, state: 'ended' } }, { text: 'Which branch?' }, 1000)).toEqual({ changes: {} });
   });
 
-  it('mark only the done report as one whose waiting second read the hub starts (PRD R10)', () => {
-    expect(tools.all().filter(([, entry]) => entry.rechecks === true).map(([kind]) => kind)).toEqual(['done']);
+  it("set a done report's outcome and make its work item done, or start a done check while a fresh read still lists the ticket; a superseded or setup session's report sets only its outcome (PRD R10)", () => {
+    const done = transition('done');
+
+    expect(done(RECORDS, { assigned: false }, 1000)).toEqual({ changes: { reportedDone: 's1', done: 3 } });
+    expect(done(RECORDS, { assigned: true }, 1000)).toEqual({ changes: { reportedDone: 's1', doneCheck: 's1' } });
+    expect(done(SUPERSEDED, { assigned: true }, 1000)).toEqual({ changes: { reportedDone: 's1' } });
+    expect(done({ ...RECORDS, session: { ...RECORDS.session, kind: 'setup' } }, { assigned: false }, 1000)).toEqual({ changes: { reportedDone: 's1' } });
   });
 
   it("refuse a worktree that git does not list and a link the ticket's source refuses, and complete a done report with the second read", async () => {
@@ -147,7 +154,7 @@ describe("loading a report transition's records", () => {
     } as unknown as ReportStore;
     const session = { ...RECORDS.session, workItemId: 3 } as Session;
 
-    expect(applyReport(store, { settings: {} as never, playbooks: new Map(), newId: () => 'q9' }, 'question', tools.get('question')!, session, { text: 'Which branch?' }, 1000)).toBeNull();
+    expect(applyReport(store, { settings: {} as never, playbooks: new Map(), newId: () => 'q9' }, 'question', tools.get('question')!, session, { text: 'Which branch?' }, 1000, unread)).toBeNull();
     expect(written).toEqual([
       ['s1', { question: { id: 'q9', text: 'Which branch?' } }],
       { type: 'report', report: { kind: 'question', text: 'Which branch?' } },

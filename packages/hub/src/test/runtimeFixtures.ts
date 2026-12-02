@@ -6,7 +6,7 @@ import { CODE_MODE_ON, ExternalSessionRunner, conversationRules, markerState, pr
 import { RetiredExecRunner } from '@switchboard/codex';
 import { describeGithub, GithubSource, parseGithubConfig } from '@switchboard/github';
 import type { Exec, ExecResult } from '@switchboard/claude';
-import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, reportTools, sessionViewOf, Store, UNCONFIRMED_DONE } from '@switchboard/core';
+import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, reportTools, sessionViewOf, Store } from '@switchboard/core';
 import { HolderError, PROTOCOL, recordPath } from '@switchboard/holder';
 import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';

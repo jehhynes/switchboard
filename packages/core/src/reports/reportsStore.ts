@@ -14,7 +14,7 @@ import type { WorkQueries } from '../db/work.js';
 /** The queries a report transition reads and writes, and History's facts. */
 export interface ReportStore extends FactLog<ReportFact> {
   work: Pick<WorkQueries, 'workItem' | 'ticket' | 'reposBySource' | 'workItemsWithParent' | 'linkWorktree' | 'addLink' | 'setPaste' | 'updateWorkItem' | 'adhocKeys' | 'insertTicket' | 'insertWorkItem' | 'setApproval'>;
-  sessions: Pick<SessionQueries, 'sessionsFor' | 'updateSession'>;
+  sessions: Pick<SessionQueries, 'sessionsFor' | 'updateSession' | 'doneCheck' | 'startDoneCheck' | 'endDoneCheck'>;
   conversations: Pick<ConversationQueries, 'setState'>;
   noteEvent: Store['noteEvent'];
 }
@@ -32,9 +32,10 @@ export interface ReportConfig {
 
 /**
  * Loads the records a report transition declares, runs it, and writes the changes it returns with the report's History fact; returns the
- * refusal, or null. The caller has authorized the session's report (target-architecture.md § 5.4).
+ * refusal, or null. The caller has authorized the session's report (target-architecture.md § 5.4). `done` makes a work item done by its
+ * session's report, which the flow owns because it ends the work item's held sessions too.
  */
-export function applyReport(store: ReportStore, config: ReportConfig, kind: string, tool: ReportTool, session: Session, input: Record<string, unknown>, now: number): string | null {
+export function applyReport(store: ReportStore, config: ReportConfig, kind: string, tool: ReportTool, session: Session, input: Record<string, unknown>, now: number, done: (workItemId: number) => void): string | null {
   const reads = tool.reads ?? [];
   const records: { session: Session } & Partial<ReportReads> = { session };
 
@@ -69,6 +70,10 @@ export function applyReport(store: ReportStore, config: ReportConfig, kind: stri
     records.freshId = config.newId();
   }
 
+  if (reads.includes('doneCheck')) {
+    records.doneCheck = store.sessions.doneCheck(session.id);
+  }
+
   // Each transition reads only the records it declares, which are loaded above.
   const outcome = tool.apply!(records as Parameters<NonNullable<ReportTool['apply']>>[0], input, now);
 
@@ -77,6 +82,12 @@ export function applyReport(store: ReportStore, config: ReportConfig, kind: stri
   }
 
   const added = write(store, outcome.changes, now);
+
+  // Another area's status change, written after the report's own changes (target-architecture.md § 4.2).
+  if (outcome.changes.done !== undefined) {
+    done(outcome.changes.done);
+  }
+
   store.recordFact({ type: 'report', report: keptReport({ kind, ...input, ...added }) });
   return null;
 }
@@ -99,8 +110,16 @@ function write(store: ReportStore, changes: ReportChanges, now: number): Record<
     store.work.setPaste(changes.paste);
   }
 
+  if (changes.reportedDone !== undefined) {
+    store.sessions.updateSession(changes.reportedDone, { outcome: 'done', outcomeDetail: null });
+  }
+
+  if (changes.doneCheck !== undefined) {
+    store.sessions.startDoneCheck(changes.doneCheck);
+  }
+
   if (changes.doneCheckDropped !== undefined) {
-    store.sessions.updateSession(changes.doneCheckDropped, { outcomeDetail: null });
+    store.sessions.endDoneCheck(changes.doneCheckDropped);
   }
 
   if (changes.approval !== undefined) {

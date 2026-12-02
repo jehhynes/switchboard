@@ -1,4 +1,4 @@
-import type { DoneReason, Session, Triage, WorkItem } from '../model.js';
+import type { DoneCheck, DoneReason, Session, Triage, WorkItem } from '../model.js';
 import { SETUP_AT_LIMIT, waitsOnLimit } from '../transitions/limit.js';
 
 // Imports only types and `limit.ts`, which imports only types, so the web page and the Chrome extension can bundle it for a browser through `@switchboard/core/group`.
@@ -126,12 +126,9 @@ export function activeSession<S extends Pick<Session, 'state'>>(item: { sessions
   return latest !== undefined && latest.state !== 'ended' ? latest : null;
 }
 
-/** Starts a task session's `outcomeDetail` while its done report waits for the hub's second read of the ticket (PRD R10). */
-export const UNCONFIRMED_DONE = 'Waiting to read the ticket again';
-
-/** A task session's done report whose first read still listed the ticket, on a work item the second read can still settle. */
-export function awaitsRecheck(item: Pick<WorkItem, 'status'>, session: Pick<Session, 'kind' | 'outcome' | 'outcomeDetail'>): boolean {
-  return session.kind === 'task' && session.outcome === 'done' && !!session.outcomeDetail?.startsWith(UNCONFIRMED_DONE) && (item.status === 'running' || item.status === 'awaiting-approval');
+/** A task session's done report whose first read still listed the ticket, on a work item the second read can still settle; `check` is the session's pending done check (PRD R10). */
+export function awaitsRecheck(item: Pick<WorkItem, 'status'>, session: Pick<Session, 'kind' | 'outcome'>, check: DoneCheck | null): boolean {
+  return check !== null && session.kind === 'task' && session.outcome === 'done' && (item.status === 'running' || item.status === 'awaiting-approval');
 }
 
 /** A work item's sessions as the question rules read them; without `stateDetail`, a question card's wait is not seen. */

@@ -1,5 +1,5 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
-import type { Session, SessionKind, SessionLimit, SessionOutcome, SessionQuestionReport, SessionState } from '../model.js';
+import type { DoneCheck, Session, SessionKind, SessionLimit, SessionOutcome, SessionQuestionReport, SessionState } from '../model.js';
 import { TURN_STATES } from '../conversation/conversation.js';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text, textAs } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
@@ -89,6 +89,10 @@ export class SessionQueries {
   readonly #startedSessions: StatementSync;
   readonly #nativeSessionIds: StatementSync;
   readonly #endStateTurns: StatementSync;
+  readonly #doneCheck: StatementSync;
+  readonly #doneChecks: StatementSync;
+  readonly #startDoneCheck: StatementSync;
+  readonly #endDoneCheck: StatementSync;
 
   constructor(db: DatabaseSync, log: ChangeLog) {
     this.#statements = new Statements(db);
@@ -100,6 +104,11 @@ export class SessionQueries {
     this.#startedSessions = db.prepare('SELECT * FROM sessions WHERE shortId IS NOT NULL ORDER BY startedAt, rowid');
     this.#nativeSessionIds = db.prepare('SELECT nativeSessionId, retiredIds FROM sessions');
     this.#endStateTurns = db.prepare('UPDATE states SET turnEnded = 1 WHERE sessionId = ? AND turnEnded = 0');
+    this.#doneCheck = db.prepare('SELECT sessionId, attempt FROM doneChecks WHERE sessionId = ?');
+    this.#doneChecks = db.prepare('SELECT sessionId, attempt FROM doneChecks ORDER BY attempt');
+    // REPLACE deletes the earlier attempt's row, and AUTOINCREMENT gives the new one an attempt above every attempt before it.
+    this.#startDoneCheck = db.prepare('INSERT OR REPLACE INTO doneChecks (sessionId) VALUES (?) RETURNING attempt');
+    this.#endDoneCheck = db.prepare('DELETE FROM doneChecks WHERE sessionId = ?');
   }
 
   insertSession(session: Session): void {
@@ -153,4 +162,32 @@ export class SessionQueries {
       }),
     );
   }
+
+  /** The session's pending done check, or null (PRD R10). Kept apart from the session's row, so the activity log and History do not show it. */
+  doneCheck(sessionId: string): DoneCheck | null {
+    const row = this.#doneCheck.get(sessionId);
+
+    return row === undefined ? null : decodeDoneCheck(row);
+  }
+
+  /** Every pending done check, oldest attempt first. */
+  doneChecks(): DoneCheck[] {
+    return this.#doneChecks.all().map(decodeDoneCheck);
+  }
+
+  /** Starts a new attempt of the session's done check, replacing any earlier one, and returns it. */
+  startDoneCheck(sessionId: string): DoneCheck {
+    const row = this.#startDoneCheck.get(sessionId) as { attempt: number };
+
+    return { sessionId, attempt: row.attempt };
+  }
+
+  /** Ends the session's done check, if it has one: the second read settled it, or the session's later work replaced it. */
+  endDoneCheck(sessionId: string): void {
+    this.#endDoneCheck.run(sessionId);
+  }
+}
+
+function decodeDoneCheck(row: StoredRow): DoneCheck {
+  return { sessionId: text.read(row['sessionId'], 'doneChecks', 'sessionId'), attempt: number.read(row['attempt'], 'doneChecks', 'attempt') };
 }

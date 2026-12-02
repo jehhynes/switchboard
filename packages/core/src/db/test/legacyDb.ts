@@ -13,9 +13,20 @@ export function legacyDb(path: string): DatabaseSync {
 }
 
 /**
- * Restores the retired host relation before reversing earlier migrations, newest first.
+ * Returns a database the current schema wrote to the schema before a done check was a record: a pending check is the start of its session's
+ * outcome detail, as the flow wrote it.
+ */
+export function withoutDoneChecks(db: DatabaseSync): void {
+  db.exec(`UPDATE sessions SET outcomeDetail = 'Waiting to read the ticket again; it was still assigned at ' || strftime('%Y-%m-%dT%H:%M:%fZ', startedAt / 1000.0, 'unixepoch') || '.'
+      WHERE id IN (SELECT sessionId FROM doneChecks);
+    DROP TABLE doneChecks;`);
+}
+
+/**
+ * Restores the retired host relation before reversing earlier migrations, newest first, after reversing the later done checks.
  */
 export function withHostedConversations(db: DatabaseSync): void {
+  withoutDoneChecks(db);
   db.exec(`CREATE TABLE hostedConversations (
     ticketId INTEGER PRIMARY KEY REFERENCES tickets(id) ON DELETE CASCADE,
     host TEXT NOT NULL

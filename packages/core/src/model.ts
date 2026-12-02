@@ -180,6 +180,16 @@ export interface Approval {
  */
 export type ApprovalState = 'held' | 'kept' | 'none';
 
+/**
+ * A task session's done report that waits for the hub's second read of its ticket, because the first read still listed the ticket as assigned
+ * (PRD R10). A later done report starts a new attempt; a second read settles only the attempt it was scheduled for.
+ */
+export interface DoneCheck {
+  sessionId: string;
+  /** Never reused, even after the check is settled or dropped. */
+  attempt: number;
+}
+
 /** A drafted text the operator pastes into the source by hand, such as a customer reply; Copy puts the file's text on the clipboard (PRD R60). */
 export interface Paste {
   id: number;

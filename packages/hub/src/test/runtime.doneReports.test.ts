@@ -6,7 +6,7 @@ import { ExternalSessionRunner, conversationRules, markerState, projectSlug, rea
 import type { RosterEntry } from '@switchboard/claude';
 import { RetiredExecRunner } from '@switchboard/codex';
 import type { Exec, ExecResult } from '@switchboard/claude';
-import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store, UNCONFIRMED_DONE } from '@switchboard/core';
+import { BACKOFF_MS, CLI_MARGIN_MS, CONTINUE_TEXT, CONVERSATION_RETENTION, DEFAULT_SETTINGS, launchOptions, MESSAGES, parsePlaybook, QUESTION_CARD, Store } from '@switchboard/core';
 import { recordPath } from '@switchboard/holder';
 import type { SessionEntry } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
@@ -69,7 +69,8 @@ describe('Runtime', () => {
     source.result = { tickets: [issue('8')] };
     await runtime.pollSource('github');
     await activity.settled();
-    store.sessions.updateSession('s1', { outcome: 'done', outcomeDetail: `${UNCONFIRMED_DONE}; it was still assigned at 2026-10-13T16:25:13.183Z.` });
+    store.sessions.updateSession('s1', { outcome: 'done' });
+    store.sessions.startDoneCheck('s1');
 
     await runtime.startup();
     expect(store.work.workItem(1)?.status).toBe('running');
@@ -84,7 +85,7 @@ describe('Runtime', () => {
     await runtime.pollSource('github');
     await activity.settled();
     await runtime.report({ sessionId: 's1', kind: 'done' });
-    expect(store.sessions.session('s1')?.outcomeDetail).toMatch(new RegExp(`^${UNCONFIRMED_DONE}`));
+    expect(store.sessions.doneCheck('s1')).not.toBeNull();
 
     await runtime.startup();
     recheck.resolve();
@@ -102,10 +103,10 @@ describe('Runtime', () => {
     await activity.settled();
 
     await runtime.report({ sessionId: 's1', kind: 'done' });
-    const first = store.sessions.session('s1')?.outcomeDetail;
+    const first = store.sessions.doneCheck('s1')?.attempt;
     now += 1_000;
     await runtime.report({ sessionId: 's1', kind: 'done' });
-    expect(store.sessions.session('s1')?.outcomeDetail).not.toBe(first);
+    expect(store.sessions.doneCheck('s1')?.attempt).not.toBe(first);
 
     recheck.resolve();
     await vi.waitFor(() => expect(store.work.workItem(1)?.status).toBe('blocked'));

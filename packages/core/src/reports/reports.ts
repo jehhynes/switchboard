@@ -6,7 +6,7 @@ import { statusChangePatch } from '../transitions/domain.js';
 import type { NewWorkItem, Outcome } from '../transitions/domain.js';
 import { awaitsRecheck } from '../list/group.js';
 import type { HistoryLine } from '../transitions/historyLine.js';
-import type { Approval, Link, Paste, Session, SessionQuestionReport, WorkItem, Worktree } from '../model.js';
+import type { Approval, DoneCheck, Link, Paste, Session, SessionQuestionReport, WorkItem, Worktree } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
 import { registry } from '../registry.js';
 import { samePath } from '../git/repo.js';
@@ -97,11 +97,13 @@ export interface ReportReads {
   playbooks: ReadonlyMap<string, Pick<Playbook, 'kind'>>;
   /** A new ID for a record the report adds. */
   freshId: string;
+  /** The session's pending done check, or null (PRD R10). */
+  doneCheck: DoneCheck | null;
 }
 
 /** What a report transition reads: its session and the records it declares. */
 export type ReportRecords<R extends keyof ReportReads = keyof ReportReads> = {
-  session: Pick<Session, 'id' | 'workItemId' | 'kind' | 'state' | 'released' | 'releasing' | 'outcome' | 'outcomeDetail'>;
+  session: Pick<Session, 'id' | 'workItemId' | 'kind' | 'state' | 'released' | 'releasing' | 'outcome'>;
 } & Pick<ReportReads, R>;
 
 /** What a report transition writes. */
@@ -116,8 +118,14 @@ export interface ReportChanges {
   playbook?: { workItemId: number; playbook: string };
   /** An unstarted ad-hoc work item that follows up `parentId` (PRD R68). */
   followUp?: { parentId: number; prompt: string; title: string; repoRoot: string };
+  /** The session whose outcome a done report sets (PRD R10). */
+  reportedDone?: string;
+  /** The session whose done report waits for the hub's second read of its ticket, as a new attempt that replaces any earlier one (PRD R10). */
+  doneCheck?: string;
   /** The session whose done report, awaiting its recheck, the report replaces, so the recheck settles nothing (PRD R10). */
   doneCheckDropped?: string;
+  /** The work item a done report makes done, which the flow writes because it also ends the work item's held sessions. */
+  done?: number;
   /** The work item's approval, which replaces an earlier one (PRD R23). */
   approval?: Approval;
   /** The work item's writes, such as a new status with the times that change with it. */
@@ -154,10 +162,8 @@ export interface ReportTool<I = Record<string, unknown>, R extends keyof ReportR
   check?(input: I, sessionId: string, read: ReportReaders): Promise<{ refused: string } | { input: I }>;
   /** The records its transition reads, which the hub loads and no others. */
   reads?: readonly R[];
-  /** The transition; the done report has none yet, and is applied by the flow. */
+  /** The transition; a report a skill runs through its own command and route has none. */
   apply?(records: ReportRecords<R>, input: I, now: number): Outcome<ReportChanges>;
-  /** After the report is applied, the hub starts the second reads of done reports that wait for one (PRD R10). */
-  rechecks?: true;
   /** Its History line, from the event's logged detail; History says `Reported <kind>` without one. */
   history?(detail: Readonly<Record<string, unknown>>, ticketId: number): ReportLine;
 }
@@ -325,9 +331,17 @@ const done = reportTool({
   usage: true,
   contract: '- {{report}} done {{session.id}}, when the entire work item is done: every part of the task is complete, and this session has nothing left to do and can be retired.',
   option: { order: 1, label: 'Done', help: 'The session closes the work item. When off, the work item moves to Ready for review when its turn ends.' },
-  rechecks: true,
-  // A read that still lists the ticket makes the flow wait for the hub's recheck, because issue search lags an unassignment (PRD R10).
   check: async (_input, sessionId, read) => ({ input: { assigned: await read.stillAssigned(sessionId) } }),
+  reads: ['latest'],
+  // A read that still lists the ticket waits for the hub's second read, because issue search lags an unassignment (PRD R10). A superseded or
+  // setup session's report sets only its outcome.
+  apply: ({ session, latest }, input) => {
+    if (latest === null || session.kind !== 'task') {
+      return { changes: { reportedDone: session.id } };
+    }
+
+    return { changes: input.assigned === true ? { reportedDone: session.id, doneCheck: session.id } : { reportedDone: session.id, done: latest.id } };
+  },
   history: (detail) =>
     detail['assigned'] === true
       ? { icon: 'warning', text: 'Reported done, but the ticket is still assigned to you', tone: 'warning', says: ['outcome'] }
@@ -347,17 +361,17 @@ const approval = reportTool({
   - The summary is one phrase of at most 8 words saying what Approve publishes, without counts.
   - The report is the file holding the text Approve publishes, such as a drafted comment; leave out --report when nothing is drafted.`,
   option: { order: 2, label: 'Approval', help: 'The session can leave a prompt for you to approve, such as one that posts its draft.' },
-  reads: ['latest'],
+  reads: ['latest', 'doneCheck'],
   // The work is ready; Approve starts a new task session with the prompt that publishes it (PRD R23, R31). An approval after a done report the
   // hub has not confirmed replaces it; a superseded or setup session changes nothing.
-  apply: ({ session, latest }, input, now) => {
+  apply: ({ session, latest, doneCheck }, input, now) => {
     if (latest === null || session.kind !== 'task') {
       return { changes: {} };
     }
 
     return {
       changes: {
-        ...(awaitsRecheck(latest, session) ? { doneCheckDropped: session.id } : {}),
+        ...(awaitsRecheck(latest, session, doneCheck) ? { doneCheckDropped: session.id } : {}),
         approval: { workItemId: latest.id, prompt: input.prompt, summary: input.summary, draft: input.report, state: 'none' },
         workItem: { id: latest.id, patch: statusChangePatch(latest, { status: 'awaiting-approval', error: null }, now) },
       },

@@ -362,9 +362,9 @@ describe('Code Mode fixes from the step 8 confirming review', () => {
     expect(h.item(1).status).toBe('running');
 
     h.act({ type: 'holder-lost', sessionId: id });
-    const token = h.store.sessions.session(id)!.outcomeDetail ?? '';
+    const attempt = h.store.sessions.doneCheck(id)!.attempt;
 
-    h.act({ type: 'done-checked', sessionId: id, token, assigned: false });
+    h.act({ type: 'done-checked', sessionId: id, attempt, assigned: false });
     expect(h.item(1).status).toBe('done');
   });
 

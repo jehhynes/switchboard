@@ -35,6 +35,7 @@ function playbooks(): Map<string, Playbook> {
     'dev:question': { description: 'Answer a question', reports: ['approval', 'worktree', 'paste'], template: 'Answer {{ticket.title}}.' },
     'dev:fix': { description: 'Fix a bug', autoStart: false, template: 'Fix {{ticket.title}}.' },
     'dev:handoff': { description: 'Hand off', reports: ['playbook'], template: 'Hand off {{ticket.title}}.' },
+    'dev:close': { description: 'Close an issue', reports: ['done', 'approval'], template: 'Close {{ticket.title}}.' },
   };
 
   return new Map(Object.entries(entries).map(([name, entry]) => [name, (parsePlaybook(name, entry, BUILT_IN_PROVIDERS) as { playbook: Playbook }).playbook]));
@@ -156,6 +157,43 @@ function approvalRun(): Run {
   return run;
 }
 
+/** The session's pending done check, as the hub reads it to schedule the second read (PRD R10). */
+const pendingCheck = (run: Run, sessionId: string) => run.store.sessions.doneCheck(sessionId)!.attempt;
+/** A done check the hub scheduled for an earlier report. */
+const STALE_CHECK = 0;
+
+/**
+ * Done reports whose ticket a fresh read still lists (PRD R10): one the second read blocks after a stale read changed nothing, one an
+ * approval replaces, and one the second read settles as done.
+ */
+function doneCheckRun(): Run {
+  const run = new Run();
+
+  run.send({ type: 'poll', source: 'github', tickets: [ticket('1'), ticket('2'), ticket('3')] });
+
+  for (const triageId of [1, 2, 3]) {
+    run.send({ type: 'triage-succeeded', triageId, context: 'ctx', playbook: 'dev:close', immediacy: null, severity: null, model: null });
+  }
+
+  run.send({ type: 'start', workItemId: 1 });
+  run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
+  run.send({ type: 'report', sessionId: 's1', report: { kind: 'done', assigned: true } });
+  run.send({ type: 'done-checked', sessionId: 's1', attempt: STALE_CHECK, assigned: false });
+  run.send({ type: 'done-checked', sessionId: 's1', attempt: pendingCheck(run, 's1'), assigned: true });
+  run.send({ type: 'start', workItemId: 2 });
+  run.send({ type: 'session-started', sessionId: 's2', nativeSessionId: 'native-2', shortId: 'def67890' });
+  run.send({ type: 'report', sessionId: 's2', report: { kind: 'done', assigned: true } });
+  const replaced = pendingCheck(run, 's2');
+  run.send({ type: 'report', sessionId: 's2', report: { kind: 'approval', prompt: '/publish', summary: 'Close the issue', report: null } });
+  run.send({ type: 'done-checked', sessionId: 's2', attempt: replaced, assigned: false });
+  run.send({ type: 'start', workItemId: 3 });
+  run.send({ type: 'session-started', sessionId: 's3', nativeSessionId: 'native-3', shortId: 'aaa11111' });
+  run.send({ type: 'report', sessionId: 's3', report: { kind: 'done', assigned: true } });
+  run.send({ type: 'done-checked', sessionId: 's3', attempt: pendingCheck(run, 's3'), assigned: false });
+
+  return run;
+}
+
 /** Triage results, failures and cancellations for work items. */
 function triageRun(): Run {
   const run = new Run();
@@ -219,8 +257,8 @@ describe('History of recorded runs', () => {
     vi.useRealTimers();
   });
 
-  it('reads the same for notes, triage, the pool, reports, approvals and handled assignments', async () => {
-    const views = { work: workRun().views(), approval: approvalRun().views(), handoff: handoffRun().views(), triage: triageRun().views(), pool: poolRun().views(), handled: handledRun().views() };
+  it('reads the same for notes, triage, the pool, reports, approvals, done checks and handled assignments', async () => {
+    const views = { work: workRun().views(), approval: approvalRun().views(), handoff: handoffRun().views(), triage: triageRun().views(), pool: poolRun().views(), handled: handledRun().views(), doneCheck: doneCheckRun().views() };
 
     await expect(`${JSON.stringify(views, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-runs.json');
   });
@@ -253,7 +291,7 @@ describe('History of recorded runs', () => {
       'report: report',
       'report: report',
     ]);
-    // Approve records its fact; a refused one, and the session observations and the stop that hold and restore the approval, are worded from their events.
+    // Approve and the done report record their facts; a refused Approve, and the session observations and the stop that hold and restore the approval, are worded from their events.
     expect(facts(approvalRun(), 1)).toEqual([
       'poll: -',
       'triage-succeeded: triaged',
@@ -269,8 +307,11 @@ describe('History of recorded runs', () => {
       'stop-succeeded: -',
       'approve: approved',
       'session-started: -',
-      'report: -',
+      'report: report',
     ]);
+    // A done report records its fact; a done check's second read, stale or not, is worded from its changes.
+    expect(facts(doneCheckRun(), 1).slice(-3)).toEqual(['session-started: -', 'report: report', 'done-checked: -']);
+    expect(facts(doneCheckRun(), 2).slice(-2)).toEqual(['report: report', 'report: report']);
     expect(facts(approvalRun(), 2).slice(-5)).toEqual(['session-started: -', 'report: report', 'marker: -', 'mark-done: -', 'reopen: -']);
     // A refused handoff and a refused follow-up are worded from their events.
     expect(facts(handoffRun(), 1).slice(-7)).toEqual(['report: -', 'report: report', 'report: report', 'report: report', 'report: -', 'report: report', 'report: report']);

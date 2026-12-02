@@ -734,6 +734,17 @@ export const MIGRATIONS = [
   UPDATE tickets SET sourceId = NULL, lastPolledAt = NULL WHERE source = 'schedule';`,
   // Retired hosted conversations leave their tickets as ordinary ad hoc tickets (PRD R102).
   `DROP TABLE hostedConversations;`,
+  // A done report waiting for the second read of its ticket (PRD R10) is a record with an attempt AUTOINCREMENT never reuses, replacing the
+  // `Waiting to read the ticket again` start of its session's outcomeDetail. Sessions whose work item has moved on keep no check.
+  `CREATE TABLE doneChecks (
+    attempt INTEGER PRIMARY KEY AUTOINCREMENT,
+    sessionId TEXT NOT NULL UNIQUE REFERENCES sessions(id) ON DELETE CASCADE
+  );
+  INSERT INTO doneChecks (sessionId)
+    SELECT s.id FROM sessions s JOIN workItems w ON w.id = s.workItemId
+      WHERE s.kind = 'task' AND s.outcome = 'done' AND instr(s.outcomeDetail, 'Waiting to read the ticket again') = 1 AND w.status IN ('running', 'awaiting-approval')
+      ORDER BY s.startedAt, s.rowid;
+  UPDATE sessions SET outcomeDetail = NULL WHERE instr(outcomeDetail, 'Waiting to read the ticket again') = 1;`,
 ];
 
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */

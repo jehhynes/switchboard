@@ -10,7 +10,7 @@ import type { ReportTool } from '@switchboard/core/reports';
 import { timeAt } from '@switchboard/core/time';
 import { shownKey, ticketKey } from './rows.js';
 
-/** The stored start of a done report waiting for the second read (`UNCONFIRMED_DONE` in core's group.ts, which the flow matches), and its words. */
+/** The start of the outcome detail a done report waiting for the second read logged before its done check was a record (PRD R10), and its words. */
 const UNCONFIRMED_STORED = 'Waiting to read the ticket again';
 
 /** A session's outcome detail in History's words. */

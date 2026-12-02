@@ -5,7 +5,6 @@ import { assignmentLine } from '../assignmentHistory.js';
 import type { AssignmentFact } from '../assignmentHistory.js';
 import type { Playbook } from '../../settings/playbook.js';
 import type { PolledTicket, PollResult } from '../../sources/source.js';
-import { UNCONFIRMED_DONE } from '../../list/group.js';
 import { UNSNOOZED } from '../domain.js';
 
 // The transitions run on records built here: no store, no settings, no harness.
@@ -32,7 +31,7 @@ function moves(records: KnownTicket[], event: PollEvent) {
 }
 
 function departing(id: number, change: Partial<DepartingItem> = {}): DepartingItem {
-  return { id, status: 'running', unassignedAt: null, latest: null, triaging: false, ...change };
+  return { id, status: 'running', unassignedAt: null, latest: null, doneCheck: null, triaging: false, ...change };
 }
 
 const PLAYBOOKS = new Map<string, Pick<Playbook, 'kind' | 'name'>>([
@@ -203,10 +202,10 @@ describe('departure (PRD R10)', () => {
   });
 
   it('makes a work item done whose active session reported done, while blocked or awaiting the second read', () => {
-    const reported = { kind: 'task', state: 'idle', outcome: 'done', outcomeDetail: null } as const;
-    const rechecking = { ...reported, outcomeDetail: `${UNCONFIRMED_DONE}; it was still assigned.` };
+    const reported = { kind: 'task', state: 'idle', outcome: 'done' } as const;
+    const check = { sessionId: 's2', attempt: 1 };
 
-    expect(departure([departing(1, { status: 'blocked', latest: reported }), departing(2, { status: 'running', latest: rechecking }), departing(3, { status: 'running', latest: reported })])).toEqual([
+    expect(departure([departing(1, { status: 'blocked', latest: reported }), departing(2, { status: 'running', latest: reported, doneCheck: check }), departing(3, { status: 'running', latest: reported })])).toEqual([
       { id: 1, change: 'done' },
       { id: 2, change: 'done' },
       { id: 3, change: 'unassign' },

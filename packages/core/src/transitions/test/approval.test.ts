@@ -267,7 +267,7 @@ describe('a resumed session after an approval report (PRD R34)', () => {
     h.report(session, { kind: 'done', assigned: true });
     expect(h.item(item)).toMatchObject({ status: 'running' });
     expect(h.approval(item)).toMatchObject({ state: 'held', ...APPROVAL });
-    h.act({ type: 'done-checked', sessionId: session, token: h.store.sessions.session(session)?.outcomeDetail ?? '', assigned: true });
+    h.act({ type: 'done-checked', sessionId: session, attempt: h.store.sessions.doneCheck(session)?.attempt ?? 0, assigned: true });
     expect(h.item(item)).toMatchObject({ status: 'blocked' });
     expect(h.approval(item)).toMatchObject({ state: 'none', ...APPROVAL });
     expect(h.send({ type: 'approve', workItemId: item }).refused).toBe('The work item is not awaiting approval.');

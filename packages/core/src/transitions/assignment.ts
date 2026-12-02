@@ -2,7 +2,7 @@ import { awaitsRecheck } from '../list/group.js';
 import type { AssignmentFact } from './assignmentHistory.js';
 import type { Playbook } from '../settings/playbook.js';
 import { playbookRefusal } from '../settings/playbook.js';
-import type { Session, Ticket, Triage, WorkItem } from '../model.js';
+import type { DoneCheck, Session, Ticket, Triage, WorkItem } from '../model.js';
 import { UNSNOOZED } from './domain.js';
 import type { NewTicket, NewWorkItem, Outcome } from './domain.js';
 import type { PolledTicket } from '../sources/source.js';
@@ -67,7 +67,9 @@ export interface ArrivalChanges {
 /** An open work item of a ticket that left the assigned state. */
 export type DepartingItem = Pick<WorkItem, 'id' | 'status' | 'unassignedAt'> & {
   /** Its latest session, or null when it never had one. */
-  latest: Pick<Session, 'kind' | 'state' | 'outcome' | 'outcomeDetail'> | null;
+  latest: Pick<Session, 'kind' | 'state' | 'outcome'> | null;
+  /** Its latest session's pending done check, or null (PRD R10). */
+  doneCheck: DoneCheck | null;
   /** A triage of it is running. */
   triaging: boolean;
 };
@@ -231,7 +233,7 @@ export function departure(items: readonly DepartingItem[]): DepartureChange[] {
       } else if (item.unassignedAt === null) {
         changes.push({ id: item.id, change: 'unassign' });
       }
-    } else if (active === null || (active.kind === 'task' && active.outcome === 'done' && item.status === 'blocked') || awaitsRecheck(item, active)) {
+    } else if (active === null || (active.kind === 'task' && active.outcome === 'done' && item.status === 'blocked') || awaitsRecheck(item, active, item.doneCheck)) {
       changes.push({ id: item.id, change: 'done' });
     } else if (item.unassignedAt === null) {
       changes.push({ id: item.id, change: 'unassign' });

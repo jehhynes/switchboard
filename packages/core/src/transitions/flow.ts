@@ -2,7 +2,7 @@ import type { Playbook } from '../settings/playbook.js';
 import { playbookRefusal } from '../settings/playbook.js';
 import type { AssignmentEvent } from './assignment.js';
 import { applyArrival, applyPick, applyPoll, applyRetriagePool } from './assignmentStore.js';
-import { activeSession, awaitsRecheck, failedAtTriage, retries, ownPrompt, QUESTION_CARD, resumesHeld, START_PROMPT, UNCONFIRMED_DONE, waitsOnCard, waitsOnPermission, waitsToStart } from '../list/group.js';
+import { activeSession, awaitsRecheck, failedAtTriage, retries, ownPrompt, QUESTION_CARD, resumesHeld, START_PROMPT, waitsOnCard, waitsOnPermission, waitsToStart } from '../list/group.js';
 import { nextStart } from './starts.js';
 import { startRecords } from './startsStore.js';
 import { backoff, givesUp, limitFor, MAX_ATTEMPTS, providerLimitUntil, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
@@ -78,11 +78,6 @@ export function reopenRefusal(item: Pick<WorkItem, 'id' | 'status'>, ticketItems
 /** A report tool's input with its kind, as the hub parsed and checked it (reports.ts). */
 export type ReportInput = { kind: string } & Record<string, unknown>;
 
-/** A report the flow applies itself; the other report tools' transitions are their descriptors' (reports.ts). */
-export type Report =
-  /** `assigned`: a fresh read still lists the task's ticket as assigned, so the work item waits for `done-checked` (PRD R10). */
-  { kind: 'done'; assigned?: boolean };
-
 export type StopReason = 'operator' | 'release';
 
 export type LiveState = Exclude<SessionState, 'starting' | 'ended'>;
@@ -146,9 +141,11 @@ export type FlowEvent =
   | { type: 'held-resumed'; sessionId: string; launchId: string }
   /** A report tool's input, by its kind (reports.ts). */
   | { type: 'report'; sessionId: string; report: ReportInput }
-  /** The hub's recheck of a done report whose first read still listed the ticket as assigned (PRD R10). */
-  /** 	oken is the session's outcomeDetail when the hub scheduled the read, so a check of a superseded report changes nothing. */
-  | { type: 'done-checked'; sessionId: string; token: string; assigned: boolean }
+  /**
+   * The hub's recheck of a done report whose first read still listed the ticket as assigned (PRD R10). `attempt` is the session's done check
+   * when the hub scheduled the read, so a check of a superseded report changes nothing.
+   */
+  | { type: 'done-checked'; sessionId: string; attempt: number; assigned: boolean }
   /**
    * `shortId` is the copy the stop targeted; a result for a copy a fork retired changes nothing (PRD R78). `leftovers`: the stop ended the processes an
    * ended Code Mode session's last run left (PRD R95).
@@ -627,7 +624,7 @@ class Flow {
       case 'report':
         return this.report(event.sessionId, event.report);
       case 'done-checked':
-        return this.doneChecked(event.sessionId, event.token, event.assigned);
+        return this.doneChecked(event.sessionId, event.attempt, event.assigned);
       case 'stop-succeeded':
         return this.stopSucceeded(event.sessionId, event.reason, event.shortId, event.leftovers === true);
       case 'stop-failed':
@@ -1290,8 +1287,9 @@ class Flow {
     }
 
     // Resumed before the recheck of its done report, so that report no longer ends the work item.
-    if (resumed && awaitsRecheck(item, current)) {
+    if (resumed && awaitsRecheck(item, current, this.store.sessions.doneCheck(session.id))) {
       this.store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
+      this.store.sessions.endDoneCheck(session.id);
     }
 
     if (TURN_ENDED.includes(state) && current.outcome === null && item.status === 'running' && atLimit) {
@@ -1323,6 +1321,7 @@ class Flow {
       }
     } else if (resumed && (item.status === 'blocked' || item.status === 'finished')) {
       this.store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
+      this.store.sessions.endDoneCheck(session.id);
       this.setStatus(item.id, { status: 'running', error: null });
     } else if (state === 'running' && detail === null && item.status === 'awaiting-approval' && this.store.work.approval(item.id) !== null) {
       // The operator gave the session more work after its approval report; the report waits until the run ends (PRD R34).
@@ -1333,16 +1332,17 @@ class Flow {
   }
 
   /** Settles a done report the first read could not confirm: blocked when the ticket is still assigned, else done (PRD R10). */
-  private doneChecked(sessionId: string, token: string, assigned: boolean): void {
+  private doneChecked(sessionId: string, attempt: number, assigned: boolean): void {
     const session = this.store.sessions.session(sessionId);
     const item = session === null ? null : this.latest(session);
+    const check = this.store.sessions.doneCheck(sessionId);
 
-    // A resume, an approval report or a later done report replaced the token, or the status changed.
-    if (item === null || session!.outcomeDetail !== token || !awaitsRecheck(item, session!)) {
+    // A resume, an approval report or a later done report replaced the attempt, or the status changed.
+    if (item === null || check?.attempt !== attempt || !awaitsRecheck(item, session!, check)) {
       return;
     }
 
-    this.store.sessions.updateSession(sessionId, { outcomeDetail: null });
+    this.store.sessions.endDoneCheck(sessionId);
 
     if (assigned) {
       this.block(item, MESSAGES.doneStillAssigned);
@@ -1651,32 +1651,19 @@ class Flow {
       this.store.sessions.updateSession(sessionId, { outcome: null, outcomeDetail: null });
     }
 
-    const tool = this.context.reports.get(reported.kind);
+    const tool = this.context.reports.get(reported.kind)!;
 
-    if (tool?.apply !== undefined) {
-      const { kind: _kind, ...input } = reported;
-      const refused = applyReport(this.store, { settings: this.context.settings, playbooks: this.context.playbooks, newId: () => this.context.newSessionId() }, reported.kind, tool, session, input, this.now);
-
-      if (refused !== null) {
-        throw new Refusal(refused);
-      }
-
-      return;
+    // A report a skill runs has its own command and route, and no contract offers it.
+    if (tool.apply === undefined) {
+      throw new Refusal(`The ${reported.kind} report has its own command.`);
     }
 
-    // Stays until done moves to its descriptor's transition.
-    const item = this.latest(session);
-    const report = reported as Report;
+    const { kind: _kind, ...input } = reported;
+    const done = (workItemId: number) => this.done(this.storedItem(workItemId), 'session', null);
+    const refused = applyReport(this.store, { settings: this.context.settings, playbooks: this.context.playbooks, newId: () => this.context.newSessionId() }, reported.kind, tool, session, input, this.now, done);
 
-    this.store.sessions.updateSession(sessionId, { outcome: 'done', outcomeDetail: null });
-
-    if (item !== null && session.kind === 'task') {
-      // A read that still lists the ticket waits for the hub's recheck (`done-checked`), because issue search lags an unassignment.
-      if (report.assigned === true) {
-        this.store.sessions.updateSession(sessionId, { outcomeDetail: `${UNCONFIRMED_DONE}; it was still assigned at ${new Date(this.now).toISOString()}.` });
-      } else {
-        this.done(item, 'session', null);
-      }
+    if (refused !== null) {
+      throw new Refusal(refused);
     }
   }
 
@@ -2019,10 +2006,16 @@ class Flow {
     const scopeAt = this.store.work.ticket(item.ticketId)!.scopeAt ?? item.createdAt;
     const current = this.store.work.workItem(item.id)!;
     const latest = this.store.sessions.sessionsFor(item.id).at(-1);
+    const check = latest === undefined ? null : this.store.sessions.doneCheck(latest.id);
     // A done report, settled now or awaiting its recheck, covers the publication; any other ending keeps a waiting or approved-but-unstarted
     // approval for Reopen (PRD R86).
-    const reported = reason === 'session' || (latest !== undefined && awaitsRecheck(current, latest));
+    const reported = reason === 'session' || (latest !== undefined && awaitsRecheck(current, latest, check));
     const kept = keptWhenDone(current, this.store.work.approval(item.id), reported);
+
+    // A done work item has no done check left to settle.
+    if (check !== null) {
+      this.store.sessions.endDoneCheck(check.sessionId);
+    }
 
     this.setStatus(item.id, { status: 'done', doneAt: this.now, doneReason: reason, warning, queuedAt: null, scopeAt }, kept ? 'kept' : undefined);
     this.endHeldSessions(item.id);

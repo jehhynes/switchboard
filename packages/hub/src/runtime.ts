@@ -187,7 +187,7 @@ export class Runtime {
   /** Set by `stop`, so a pending recheck does not read a source after the store closes. */
   private stopped = false;
   /** Session ID and token of each done report with a second read scheduled, so a startup scan and a report do not schedule two. */
-  private readonly rechecks = new Set<string>();
+  private readonly rechecks = new Set<number>();
   /** Repeated warnings, such as a roster that cannot be read on each poll, logged at most once an hour. */
   private readonly repeated = new RepeatedLog((line, level) => this.deps.log(line, level), () => this.deps.now());
   /** Triage model mismatches already logged since this hub started. */
@@ -933,19 +933,17 @@ export class Runtime {
     return tickets?.some((entry) => entry.sourceKey === ticket.sourceKey && entry.assigned) ?? false;
   }
 
-  /** Starts the second read of each done report that waits for one, as the flow marks it (PRD R10). */
+  /** Starts the second read of each done report that waits for one, by its pending done check, once per attempt (PRD R10). */
   private recheckDoneReports(): void {
     const store = this.deps.store;
 
-    for (const item of store.work.workItems(Number.MAX_SAFE_INTEGER)) {
-      const session = store.sessions.sessionsFor(item.id).at(-1);
+    for (const check of store.sessions.doneChecks()) {
+      const session = store.sessions.session(check.sessionId)!;
+      const item = store.work.workItem(session.workItemId)!;
 
-      const token = session?.outcomeDetail ?? null;
-      const key = `${session?.id} ${token}`;
-
-      if (session !== undefined && token !== null && awaitsRecheck(item, session) && !this.rechecks.has(key)) {
-        this.rechecks.add(key);
-        void this.recheck(session.id, token, store.work.ticket(item.ticketId)!).finally(() => this.rechecks.delete(key));
+      if (store.sessions.sessionsFor(item.id).at(-1)?.id === session.id && awaitsRecheck(item, session, check) && !this.rechecks.has(check.attempt)) {
+        this.rechecks.add(check.attempt);
+        void this.recheck(session.id, check.attempt, store.work.ticket(item.ticketId)!).finally(() => this.rechecks.delete(check.attempt));
       }
     }
   }
@@ -954,7 +952,7 @@ export class Runtime {
    * After RECHECK_MS, reads the ticket's source again, behind any read in flight, and sends whether it still lists the ticket as assigned. A
    * failed read, one over REPORT_CHECK_MS or a source turned off accepts the done report; a stop leaves it for `startup`.
    */
-  private async recheck(sessionId: string, token: string, ticket: Ticket): Promise<void> {
+  private async recheck(sessionId: string, attempt: number, ticket: Ticket): Promise<void> {
     await this.deps.sleep(RECHECK_MS);
 
     if (this.stopped) {
@@ -971,7 +969,7 @@ export class Runtime {
     if (!this.stopped) {
       const assigned = tickets !== 'late' && (tickets?.some((entry) => entry.sourceKey === ticket.sourceKey && entry.assigned) ?? false);
 
-      this.send({ type: 'done-checked', sessionId, token, assigned });
+      this.send({ type: 'done-checked', sessionId, attempt, assigned });
     }
   }
   /**
@@ -1661,9 +1659,8 @@ export class Runtime {
 
     const refused = this.send({ type: 'report', sessionId, report: { kind, ...checked.input } }).refused;
 
-    if (this.deps.reports.get(kind)?.rechecks === true) {
-      this.recheckDoneReports();
-    }
+    // A done report can leave a done check waiting for the second read.
+    this.recheckDoneReports();
 
     return { refused };
   }

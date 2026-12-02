@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, MESSAGES, PERMISSION_PROMPT, Store, UNCONFIRMED_DONE, handle, parsePlaybook, reportTools } from '@switchboard/core';
+import { DEFAULT_SETTINGS, MESSAGES, PERMISSION_PROMPT, Store, handle, parsePlaybook, reportTools } from '@switchboard/core';
 import type { FlowEvent, HistoryChange, HistoryEvent, Playbook, Settings, TicketHistory } from '@switchboard/core';
 import { CLAUDE_INSTRUCTIONS, CLAUDE_SETTINGS, claudeLaunch } from '@switchboard/claude';
 import { describe, expect, it } from 'vitest';
@@ -657,8 +657,8 @@ describe('History model', () => {
 });
 
 describe('outcomeText', () => {
-  it("words a done report waiting for the second read as a check that the ticket left you, keeping its time, and leaves other details as stored", () => {
-    expect(outcomeText(`${UNCONFIRMED_DONE}; it was still assigned at 2026-10-13T16:25:13.183Z.`)).toBe('Checking that the ticket left you; it was still assigned at 2026-10-13T16:25:13.183Z.');
+  it("words a done report a log holds as waiting for the second read as a check that the ticket left you, keeping its time, and leaves other details as stored", () => {
+    expect(outcomeText('Waiting to read the ticket again; it was still assigned at 2026-10-13T16:25:13.183Z.')).toBe('Checking that the ticket left you; it was still assigned at 2026-10-13T16:25:13.183Z.');
     expect(outcomeText('Stopped by you.')).toBe('Stopped by you.');
   });
 });

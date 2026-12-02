@@ -1,7 +1,11 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { MIGRATIONS, Store } from '../../db/store.js';
+import { legacyDb } from '../../db/test/legacyDb.js';
 import type { FlowAction } from '../flow.js';
 import { MESSAGES } from '../flow.js';
-import { UNCONFIRMED_DONE } from '../../list/group.js';
 import { failedAtTriage } from '../../list/group.js';
 import { usedSlots } from '../starts.js';
 import { liveSessions } from '../startsStore.js';
@@ -62,7 +66,7 @@ describe('sessions', () => {
     expect(h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null })).toEqual([]);
     expect(h.item(item).status).toBe('running');
 
-    h.act({ type: 'done-checked', sessionId: session, token: h.store.sessions.session(session)?.outcomeDetail ?? '', assigned: true });
+    h.act({ type: 'done-checked', sessionId: session, attempt: h.store.sessions.doneCheck(session)?.attempt ?? 0, assigned: true });
     expect(h.item(item)).toMatchObject({ status: 'blocked', error: MESSAGES.doneStillAssigned, doneAt: null });
 
     h.poll();
@@ -75,7 +79,7 @@ describe('sessions', () => {
 
     h.report(session, { kind: 'done', assigned: true });
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
-    h.act({ type: 'done-checked', sessionId: session, token: h.store.sessions.session(session)?.outcomeDetail ?? '', assigned: false });
+    h.act({ type: 'done-checked', sessionId: session, attempt: h.store.sessions.doneCheck(session)?.attempt ?? 0, assigned: false });
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'session', error: null });
   });
 
@@ -88,7 +92,7 @@ describe('sessions', () => {
 
     const b = running(h, '2', 'dev:finish');
     h.report(b.session, { kind: 'done', assigned: true });
-    h.act({ type: 'done-checked', sessionId: b.session, token: h.store.sessions.session(b.session)?.outcomeDetail ?? '', assigned: true });
+    h.act({ type: 'done-checked', sessionId: b.session, attempt: h.store.sessions.doneCheck(b.session)?.attempt ?? 0, assigned: true });
     expect(h.item(b.item).status).toBe('blocked');
 
     h.poll();
@@ -96,7 +100,7 @@ describe('sessions', () => {
     expect(h.item(b.item)).toMatchObject({ status: 'done', doneReason: 'unassigned' });
 
     // The recheck arriving after the ticket left changes nothing.
-    h.act({ type: 'done-checked', sessionId: a.session, token: h.store.sessions.session(a.session)?.outcomeDetail ?? '', assigned: true });
+    h.act({ type: 'done-checked', sessionId: a.session, attempt: h.store.sessions.doneCheck(a.session)?.attempt ?? 0, assigned: true });
     expect(h.item(a.item)).toMatchObject({ status: 'done', doneReason: 'unassigned' });
   });
 
@@ -105,11 +109,11 @@ describe('sessions', () => {
     const { item, session } = running(h, '1', 'dev:both');
 
     h.report(session, { kind: 'done', assigned: true });
-    const token = h.store.sessions.session(session)!.outcomeDetail!;
+    const attempt = h.store.sessions.doneCheck(session)!.attempt;
     h.report(session, { kind: 'approval', prompt: '/review-pr pr:1 publish', summary: 'post the review', report: null });
     expect(h.item(item).status).toBe('awaiting-approval');
 
-    h.act({ type: 'done-checked', sessionId: session, token, assigned: false });
+    h.act({ type: 'done-checked', sessionId: session, attempt, assigned: false });
     expect(h.item(item).status).toBe('awaiting-approval');
 
     h.poll();
@@ -121,23 +125,111 @@ describe('sessions', () => {
     const { item, session } = running(h, '1', 'dev:finish');
 
     h.report(session, { kind: 'done', assigned: true });
-    const first = h.store.sessions.session(session)!.outcomeDetail!;
-    expect(first).toBe(`${UNCONFIRMED_DONE}; it was still assigned at ${new Date(T0).toISOString()}.`);
+    const first = h.store.sessions.doneCheck(session)!.attempt;
+    expect(h.store.sessions.session(session)).toMatchObject({ outcome: 'done', outcomeDetail: null });
     h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
     h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
     expect(h.store.sessions.session(session)).toMatchObject({ outcome: null, outcomeDetail: null });
+    expect(h.store.sessions.doneCheck(session)).toBeNull();
 
-    h.act({ type: 'done-checked', sessionId: session, token: first, assigned: false });
+    h.act({ type: 'done-checked', sessionId: session, attempt: first, assigned: false });
     expect(h.item(item).status).toBe('running');
 
-    h.now += 1_000;
     h.report(session, { kind: 'done', assigned: true });
-    h.act({ type: 'done-checked', sessionId: session, token: first, assigned: true });
+    const second = h.store.sessions.doneCheck(session)!.attempt;
+    expect(second).not.toBe(first);
+    h.act({ type: 'done-checked', sessionId: session, attempt: first, assigned: true });
     expect(h.item(item).status).toBe('running');
 
-    h.act({ type: 'done-checked', sessionId: session, token: h.store.sessions.session(session)!.outcomeDetail!, assigned: true });
+    h.act({ type: 'done-checked', sessionId: session, attempt: second, assigned: true });
     expect(h.item(item)).toMatchObject({ status: 'blocked', error: MESSAGES.doneStillAssigned });
-    expect(h.store.sessions.session(session)?.outcomeDetail).toBeNull();
+    expect(h.store.sessions.doneCheck(session)).toBeNull();
+  });
+
+  it('restores and settles the done checks a database held in outcome details before they were records, and keeps History (PRD R10)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'switchboard-done-checks-'));
+    const stores: Store[] = [];
+    const open = (path: string) => {
+      const store = Store.open(path);
+      stores.push(store);
+      return store;
+    };
+
+    try {
+      const path = join(dir, 'old.db');
+      const options = { settings: settings({ sessions: { concurrency: 4 } }), playbooks: playbooks(undefined, { ...FINISH, ...BOTH }) };
+      const before = new Harness({ ...options, store: open(path) });
+      const waiting = running(before, '1', 'dev:finish');
+      const approval = running(before, '2', 'dev:both');
+      const marked = running(before, '3', 'dev:finish');
+      const stopped = running(before, '4', 'dev:finish');
+
+      for (const { session } of [waiting, approval, marked]) {
+        if (session === approval.session) {
+          before.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
+        }
+
+        before.report(session, { kind: 'done', assigned: true });
+      }
+
+      before.act({ type: 'mark-done', workItemId: marked.item });
+      before.act({ type: 'stop', workItemId: stopped.item });
+      before.act({ type: 'stop-succeeded', sessionId: stopped.session, reason: 'operator' });
+      const history = [1, 2, 3, 4].map((id) => before.store.ticketHistory(id));
+      before.store.close();
+
+      // The schema before the table: each done report the hub had not confirmed, a settled one included, started its outcome detail.
+      const raw = legacyDb(path);
+      raw.exec(`DROP TABLE doneChecks;
+        UPDATE sessions SET outcomeDetail = 'Waiting to read the ticket again; it was still assigned at 2026-10-13T16:25:13.183Z.' WHERE id IN ('${waiting.session}', '${approval.session}', '${marked.session}');
+        PRAGMA user_version = ${MIGRATIONS.findIndex((migration) => migration.includes('CREATE TABLE doneChecks'))}`);
+      raw.close();
+
+      const after = new Harness({ ...options, store: open(path), sessions: 4 });
+
+      expect([1, 2, 3, 4].map((id) => after.store.ticketHistory(id))).toEqual(history);
+      expect(after.store.sessions.doneChecks().map((check) => check.sessionId)).toEqual([waiting.session, approval.session]);
+      expect([waiting, approval, marked, stopped].map(({ session }) => after.store.sessions.session(session)!.outcomeDetail)).toEqual([null, null, null, MESSAGES.stopped]);
+
+      const [first, second] = after.store.sessions.doneChecks().map((check) => check.attempt);
+      // Each check settles only by its own attempt.
+      after.act({ type: 'done-checked', sessionId: waiting.session, attempt: second!, assigned: false });
+      expect(after.item(waiting.item).status).toBe('running');
+      after.act({ type: 'done-checked', sessionId: waiting.session, attempt: first!, assigned: true });
+      expect(after.item(waiting.item)).toMatchObject({ status: 'blocked', error: MESSAGES.doneStillAssigned });
+      after.act({ type: 'done-checked', sessionId: approval.session, attempt: second!, assigned: false });
+      expect(after.item(approval.item)).toMatchObject({ status: 'done', doneReason: 'session' });
+      expect(after.store.sessions.doneChecks()).toEqual([]);
+
+      // A new check takes an attempt no earlier check had, though both earlier ones are gone.
+      after.report(waiting.session, { kind: 'done', assigned: true });
+      expect(after.store.sessions.doneCheck(waiting.session)!.attempt).toBeGreaterThan(second!);
+    } finally {
+      for (const store of stores) {
+        try {
+          store.close();
+        } catch {
+          // Already closed.
+        }
+      }
+
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('drops the done check of a blocked work item whose session the operator resumes', () => {
+    const h = new Harness({ playbooks: playbooks(undefined, FINISH) });
+    const { item, session } = running(h, '1', 'dev:finish');
+
+    h.act({ type: 'marker', sessionId: session, state: 'idle', detail: null });
+    expect(h.item(item).status).toBe('blocked');
+    h.report(session, { kind: 'done', assigned: true });
+    expect(h.store.sessions.doneCheck(session)).not.toBeNull();
+
+    h.act({ type: 'marker', sessionId: session, state: 'running', detail: null });
+    expect(h.item(item).status).toBe('running');
+    expect(h.store.sessions.session(session)?.outcome).toBeNull();
+    expect(h.store.sessions.doneCheck(session)).toBeNull();
   });
 
   it('ignores a recheck after the operator resumes an ended session into a question, after an approval and a done report', () => {
@@ -147,14 +239,14 @@ describe('sessions', () => {
 
     h.report(session, { kind: 'approval', prompt: '/publish', summary: 'Ready.', report: null });
     h.report(session, { kind: 'done', assigned: true });
-    const token = h.store.sessions.session(session)!.outcomeDetail!;
+    const attempt = h.store.sessions.doneCheck(session)!.attempt;
     h.act({ type: 'roster', sessions: [] });
     expect(h.store.sessions.session(session)?.state).toBe('ended');
 
     h.act({ type: 'roster', sessions: [{ sessionId: session, state: 'waiting', detail: null }] });
     expect(h.store.sessions.session(session)).toMatchObject({ state: 'waiting', outcome: null, outcomeDetail: null });
 
-    h.act({ type: 'done-checked', sessionId: session, token, assigned: false });
+    h.act({ type: 'done-checked', sessionId: session, attempt, assigned: false });
     expect(h.item(item).status).toBe('awaiting-approval');
   });
 
@@ -163,12 +255,12 @@ describe('sessions', () => {
     const { item, session } = running(h, '1', 'dev:finish');
 
     h.report(session, { kind: 'done', assigned: true });
-    const token = h.store.sessions.session(session)!.outcomeDetail!;
+    const attempt = h.store.sessions.doneCheck(session)!.attempt;
     h.act({ type: 'roster', sessions: [] });
     expect(h.send({ type: 'retry', workItemId: item }).refused).toBe('The work item has not failed.');
     h.act({ type: 'mark-done', workItemId: item });
 
-    h.act({ type: 'done-checked', sessionId: session, token, assigned: true });
+    h.act({ type: 'done-checked', sessionId: session, attempt, assigned: true });
     expect(h.item(item)).toMatchObject({ status: 'done', doneReason: 'operator', error: null });
   });
 
@@ -184,10 +276,10 @@ describe('sessions', () => {
     }
 
     expect(h.item(a.item).status).toBe('awaiting-approval');
-    h.act({ type: 'done-checked', sessionId: a.session, token: h.store.sessions.session(a.session)!.outcomeDetail!, assigned: false });
+    h.act({ type: 'done-checked', sessionId: a.session, attempt: h.store.sessions.doneCheck(a.session)!.attempt, assigned: false });
     expect(h.item(a.item)).toMatchObject({ status: 'done', doneReason: 'session' });
 
-    h.act({ type: 'done-checked', sessionId: b.session, token: h.store.sessions.session(b.session)!.outcomeDetail!, assigned: true });
+    h.act({ type: 'done-checked', sessionId: b.session, attempt: h.store.sessions.doneCheck(b.session)!.attempt, assigned: true });
     expect(h.item(b.item)).toMatchObject({ status: 'blocked' });
     expect(h.approval(b.item)).toMatchObject({ prompt: '/publish' });
   });

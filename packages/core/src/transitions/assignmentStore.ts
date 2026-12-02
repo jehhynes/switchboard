@@ -12,7 +12,7 @@ export interface AssignmentStore extends FactLog<AssignmentFact> {
     WorkQueries,
     'ticket' | 'findTicket' | 'currentTickets' | 'insertTicket' | 'updateTicket' | 'workItemsForTicket' | 'insertWorkItem' | 'updateWorkItem' | 'poolTriages' | 'runningTriages' | 'updateTriage' | 'deleteTriage'
   >;
-  sessions: Pick<SessionQueries, 'sessionsFor'>;
+  sessions: Pick<SessionQueries, 'sessionsFor' | 'doneCheck'>;
   /** Deletes a work item with its sessions and activity, so History does not show it (PRD R10). */
   deleteWorkItem(id: number): void;
 }
@@ -108,7 +108,11 @@ function applyDeparture(store: AssignmentStore, ticketId: number, now: number, d
   const items: DepartingItem[] = store.work
     .workItemsForTicket(ticketId)
     .filter((item) => item.status !== 'done')
-    .map((item) => ({ id: item.id, status: item.status, unassignedAt: item.unassignedAt, latest: store.sessions.sessionsFor(item.id).at(-1) ?? null, triaging: running.has(item.id) }));
+    .map((item) => {
+      const latest = store.sessions.sessionsFor(item.id).at(-1) ?? null;
+
+      return { id: item.id, status: item.status, unassignedAt: item.unassignedAt, latest, doneCheck: latest === null ? null : store.sessions.doneCheck(latest.id), triaging: running.has(item.id) };
+    });
 
   for (const { id, change } of departure(items)) {
     if (change === 'delete') {
