@@ -77,7 +77,7 @@ describe('pageAsset', () => {
 
   it("serves the page's own files and Mermaid from the home, and nothing else", () => {
     expect(pageAsset('index.html', dir)?.mime).toBe('text/html; charset=utf-8');
-    expect(Buffer.isBuffer(pageAsset('codicon.ttf', dir)?.body)).toBe(true);
+    expect(Buffer.isBuffer(pageAsset(PAGE_ASSETS['codicon.ttf']!.hashed!, dir)?.body)).toBe(true);
     // VS Code's Seti file icons, with their licence in the mapping.
     expect(pageAsset('seti.woff', dir)?.mime).toBe('font/woff');
     expect((pageAsset('seti.woff', dir)?.body as Buffer).subarray(0, 4).toString()).toBe('wOFF');
@@ -103,8 +103,8 @@ describe('pageAsset', () => {
       expect(hashed).toMatch(new RegExp(`^${name.replace(/\.(\w+)$/, '')}-[0-9a-f]{16}\\.${name.split('.').pop()}$`));
       expect(shell.immutable).toBe(true);
       expect(gunzipSync(shell.gzip!).equals(Buffer.from(shell.body as string | Buffer))).toBe(true);
-      // Its plain name stays, served as any page file, never kept for good.
-      expect(pageAsset(name, dir)?.immutable).toBeUndefined();
+      // Hashed assets have no plain-name alias.
+      expect(pageAsset(name, dir)).toBeNull();
 
       if (name !== 'codicon.ttf') {
         expect(page).toContain(`"${hashed}"`);

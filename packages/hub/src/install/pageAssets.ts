@@ -152,9 +152,9 @@ export function pageAsset(name: string, home: string): PageFileAsset | null {
     return { mime: shell.mime, body, immutable: true, gzip };
   }
 
-  const asset = name !== 'xterm.css' && Object.hasOwn(PAGE_ASSETS, name) ? PAGE_ASSETS[name] : undefined;
+  const asset = Object.hasOwn(PAGE_ASSETS, name) ? PAGE_ASSETS[name] : undefined;
 
-  return asset === undefined ? null : { mime: asset.mime, body: asset.base64 ? Buffer.from(asset.body, 'base64') : asset.body, ...(asset.immutable === true ? { immutable: true } : {}) };
+  return asset === undefined || asset.hashed !== undefined ? null : { mime: asset.mime, body: asset.base64 ? Buffer.from(asset.body, 'base64') : asset.body, ...(asset.immutable === true ? { immutable: true } : {}) };
 }
 
 /** Each shell file's hashed name (`page-<hash>.js`, packages/web/build.mjs), by which the page loads it, and the plain name it is kept under. */

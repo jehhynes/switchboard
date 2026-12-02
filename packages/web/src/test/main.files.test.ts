@@ -1,5 +1,6 @@
 import { afterEach, onTestFinished, beforeEach, describe, expect, it, vi } from 'vitest';
 import { html } from './html.js';
+import { PAGE_ASSETS } from '@switchboard/web';
 import { loadMermaid, startPage } from '../main.js';
 import { drawAtOnce } from './drawAtOnce.js';
 import { message, reply, session, scope, listRow, listGroup, artifact, resizeTo, FakeSource, hubAnswer } from './pageFixtures.js';
@@ -121,6 +122,22 @@ describe('the page in use', () => {
     expect(posts.filter((post) => post.url.includes('/artifact/')).length).toBe(before + 1);
 
     // Open in new window: the drawn document, without copy buttons, as a page of its own.
+    const bootPage = new DOMParser().parseFromString(PAGE_ASSETS['index.html']!.body, 'text/html');
+    const stylesheets = [...bootPage.body.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')];
+    const expectedStyles = ['codicon.css', 'theme.css', 'page.css'].map((name) => `${location.origin}/page/${PAGE_ASSETS[name]!.hashed}`);
+
+    expect(stylesheets).toHaveLength(3);
+    for (const sheet of stylesheets) {
+      sheet.href = `${location.origin}/page/${sheet.getAttribute('href')}`;
+      document.body.append(sheet);
+    }
+    // The console adds its own stylesheet to the head; an artifact window must not copy it.
+    const xterm = document.createElement('link');
+
+    xterm.rel = 'stylesheet';
+    xterm.href = `${location.origin}/page/${PAGE_ASSETS['xterm.css']!.hashed}`;
+    document.head.append(xterm);
+    onTestFinished(() => [...stylesheets, xterm].forEach((sheet) => sheet.remove()));
     const opened = vi.spyOn(window, 'open').mockReturnValue(null);
     let blob: Blob | null = null;
 
@@ -132,7 +149,9 @@ describe('the page in use', () => {
 
     expect(html).toContain('<h1 data-anchor="plan-v2" id="plan-v2">Plan v2</h1>');
     expect(html).toContain('class="artifact-window"');
-    expect(html).toContain('/page/page.css');
+    const openedPage = new DOMParser().parseFromString(html, 'text/html');
+
+    expect([...openedPage.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].map((sheet) => sheet.href)).toEqual(expectedStyles);
     expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">');
     expect(html).not.toContain('data-action="close-artifact"');
     // Its head: the type's icon, the title and when it changed as the full time, since the window is not redrawn.

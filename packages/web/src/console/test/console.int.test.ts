@@ -1135,8 +1135,13 @@ describe('the console assets', () => {
 });
 
 describe('loading the console', () => {
+  beforeEach(() => {
+    vi.stubGlobal('__CONSOLE_JS__', 'console-1234567890abcdef.js');
+    vi.stubGlobal('__XTERM_CSS__', 'xterm-fedcba0987654321.css');
+  });
   afterEach(() => {
     document.head.replaceChildren();
+    vi.unstubAllGlobals();
     delete (globalThis as { switchboardConsole?: ConsoleModule }).switchboardConsole;
   });
 
@@ -1145,6 +1150,9 @@ describe('loading the console', () => {
     const loading = loadConsole();
     const link = document.head.querySelector('link[rel="stylesheet"]')!;
     const tag = document.head.querySelector('script')!;
+
+    expect(link.getAttribute('href')).toBe('/page/xterm-fedcba0987654321.css');
+    expect(tag.getAttribute('src')).toBe('/page/console-1234567890abcdef.js');
 
     for (const [node, type] of scriptFirst ? [[tag, script], [link, styles]] as const : [[link, styles], [tag, script]] as const) node.dispatchEvent(new Event(type));
     return loading;

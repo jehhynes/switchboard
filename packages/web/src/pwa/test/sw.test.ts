@@ -46,7 +46,7 @@ describe('the service worker', () => {
 
     expect(shellResponse(get('/v1/conversation/events?page=1'), ORIGIN, deps)).toBeNull();
     expect(shellResponse(get('/v1/page/list'), ORIGIN, deps)).toBeNull();
-    expect(shellResponse(get('/page/console.js'), ORIGIN, deps)).toBeNull();
+    expect(shellResponse(get('/page/console-1234567890abcdef.js'), ORIGIN, deps)).toBeNull();
     expect(shellResponse(get('/page/ping'), ORIGIN, deps)).toBeNull();
     expect(shellResponse(get('/v1/conversation/send', 'cors', 'POST'), ORIGIN, deps)).toBeNull();
     expect(shellResponse(get('/page/icon-192.png'), 'http://localhost:47616', deps)).toBeNull();

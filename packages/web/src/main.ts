@@ -2093,11 +2093,13 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     meta({ name: 'viewport', content: 'width=device-width, initial-scale=1' });
     meta({ name: 'referrer', content: 'no-referrer' });
 
-    for (const name of ['theme.css', 'codicon.css', 'page.css']) {
+    for (const sheet of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) {
+      if (!/^\/page\/(?:theme|codicon|page)-[0-9a-f]{16}\.css$/.test(new URL(sheet.href).pathname)) continue;
+
       const link = page.createElement('link');
 
       link.rel = 'stylesheet';
-      link.href = `${location.origin}/page/${name}`;
+      link.href = sheet.href;
       page.head.append(link);
     }
 

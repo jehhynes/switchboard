@@ -1,3 +1,5 @@
+import { PAGE_ASSETS } from '@switchboard/web';
+import { pageAsset } from '../../install/pageAssets.js';
 import { gzipSync } from 'node:zlib';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
@@ -139,7 +141,7 @@ describe('the web page routes', () => {
   // The remote hosts and logins the served page reads, none until a test sets them.
   let remoteAccess: RemoteAccess = { hosts: [], logins: [] };
 
-  async function serve(hubLog: PageRoutes['hubLog'] = async (lines, name) => ({ text: `2026-11-22T12:00:00Z ${lines} lines${name === 'hub' ? '' : ` of ${name}`}\n`, more: lines < 1000, limited: false, missing: false, file: 'f', size: 1 }), heartbeatMs?: number) {
+  async function serve(hubLog: PageRoutes['hubLog'] = async (lines, name) => ({ text: `2026-11-22T12:00:00Z ${lines} lines${name === 'hub' ? '' : ` of ${name}`}\n`, more: lines < 1000, limited: false, missing: false, file: 'f', size: 1 }), heartbeatMs?: number, asset?: PageRoutes['asset']) {
     const iframe = { enabled: false };
     const uploadLogs: string[] = [];
     remoteAccess = { hosts: [], logins: [] };
@@ -169,7 +171,7 @@ describe('the web page routes', () => {
         iframeEnabled: () => iframe.enabled,
         download: (origin) => zip([{ name: 'switchboard-extension/remote.json', body: Buffer.from(JSON.stringify({ origin })) }]),
       },
-      asset: (name) => (name === 'diff/b1/diff.js' ? { mime: 'text/javascript; charset=utf-8', body: 'plain', immutable: true, gzip: gzipSync('plain') } : name === 'index.html' ? { mime: 'text/html; charset=utf-8', body: '<html>page {{build}}</html>' } : ['manifest.webmanifest', 'sw.js', 'switchboard-small.svg', 'page.js'].includes(name) ? { mime: 'text/plain', body: name } : null),
+      asset: asset ?? ((name) => (name === 'diff/b1/diff.js' ? { mime: 'text/javascript; charset=utf-8', body: 'plain', immutable: true, gzip: gzipSync('plain') } : name === 'index.html' ? { mime: 'text/html; charset=utf-8', body: '<html>page {{build}}</html>' } : ['manifest.webmanifest', 'sw.js', 'switchboard-small.svg', 'page.js'].includes(name) ? { mime: 'text/plain', body: name } : null)),
       opened: (app) => {
         const key = `page-${++keys}`;
 
@@ -1056,6 +1058,22 @@ describe('the web page routes', () => {
     expect(JSON.parse(revoked.body)).toEqual({ revoked: 1 });
     await until(() => (ended && closed.includes('page-1') ? true : null));
     expect((await send(server.port, 'GET', '/v1/page/list', { Cookie: cookie })).status).toBe(401);
+  });
+
+  it('serves hashed assets only by their hashed names', async () => {
+    const { url } = await serve(undefined, undefined, (name) => pageAsset(name, dir));
+    const exchange = await send(server.port, 'GET', `${url.pathname}${url.search}`, {});
+    const cookie = String(exchange.headers['set-cookie']).split(';')[0]!;
+
+    for (const name of ['xterm.css', 'console.js', 'page.js', 'page.css', 'theme.css', 'codicon.css', 'codicon.ttf']) {
+      expect((await send(server.port, 'GET', `/page/${name}`, { Cookie: cookie })).status, name).toBe(404);
+      const asset = PAGE_ASSETS[name]!;
+      const served = await send(server.port, 'GET', `/page/${asset.hashed}`, { Cookie: cookie });
+
+      expect(served.status, name).toBe(200);
+      expect(served.headers['cache-control']).toContain('immutable');
+      expect(served.body).toBe(asset.base64 ? Buffer.from(asset.body, 'base64').toString('utf8') : asset.body);
+    }
   });
 
   it('exchanges a one-time link for an HttpOnly, SameSite=Strict cookie and serves the page only with it, under its own CSP', async () => {

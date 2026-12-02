@@ -121,7 +121,7 @@ export function consoleFeature(inputs: ConsoleInputs): ConsoleFeature {
       }
 
       // A draw that took the host off the page, as a pool ticket's, may come without `drawn`; the console mounts when it shows again.
-      if (host.parentElement === null) {
+      if (!host.isConnected) {
         shown = null;
         return;
       }
@@ -153,7 +153,7 @@ export function consoleFeature(inputs: ConsoleInputs): ConsoleFeature {
   return {
     kind,
     drawn: () => {
-      if (shown !== null && shown.host.parentElement === null) {
+      if (shown !== null && !shown.host.isConnected) {
         end();
       }
     },
@@ -161,8 +161,8 @@ export function consoleFeature(inputs: ConsoleInputs): ConsoleFeature {
 }
 
 /** The console script's and xterm.js styles' hashed names in the build this page was built with (`packages/web/assets.mjs`). */
-declare const __CONSOLE_JS__: string | undefined;
-declare const __XTERM_CSS__: string | undefined;
+declare const __CONSOLE_JS__: string;
+declare const __XTERM_CSS__: string;
 
 /**
  * Loads the console's script and xterm.js's styles, of the build this page was built with, from the hub, the first time a console shows;
@@ -180,10 +180,10 @@ export function loadConsole(): Promise<ConsoleModule | null> {
     };
 
     styles.rel = 'stylesheet';
-    styles.href = `/page/${typeof __XTERM_CSS__ === 'string' ? __XTERM_CSS__ : 'xterm.css'}`;
+    styles.href = `/page/${__XTERM_CSS__}`;
     styles.onload = () => settle(true);
     styles.onerror = () => settle(false);
-    script.src = `/page/${typeof __CONSOLE_JS__ === 'string' ? __CONSOLE_JS__ : 'console.js'}`;
+    script.src = `/page/${__CONSOLE_JS__}`;
     script.onload = () => settle(true);
     script.onerror = () => settle(false);
     document.head.append(styles, script);

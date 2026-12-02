@@ -1595,7 +1595,7 @@ const server = createServer((request, response) => {
   const name = Object.keys(PAGE_ASSETS).find((one) => PAGE_ASSETS[one].hashed === asked) ?? asked;
   const asset = PAGE_ASSETS[name];
 
-  if (asset === undefined) {
+  if (asset === undefined || (asset.hashed !== undefined && asset.hashed !== asked)) {
     response.writeHead(404).end();
     return;
   }

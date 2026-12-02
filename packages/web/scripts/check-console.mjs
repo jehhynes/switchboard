@@ -39,8 +39,8 @@ if (browsers.length === 0) {
 }
 
 const harness = `<!doctype html><html><head><meta charset="utf-8">
-<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="page.css"><link rel="stylesheet" href="xterm.css">
-<style>html, body { margin: 0; } .scroll.console-pane { box-sizing: border-box; }</style></head><body><script src="console.js"></script><script>
+<link rel="stylesheet" href="${PAGE_ASSETS['theme.css'].hashed}"><link rel="stylesheet" href="${PAGE_ASSETS['page.css'].hashed}"><link rel="stylesheet" href="${PAGE_ASSETS['xterm.css'].hashed}">
+<style>html, body { margin: 0; } .scroll.console-pane { box-sizing: border-box; }</style></head><body><script src="${PAGE_ASSETS['console.js'].hashed}"></script><script>
 const scenarios = ${JSON.stringify(SCENARIOS)};
 const frames = (n) => new Promise((done) => { const step = () => (n-- <= 0 ? setTimeout(done, 50) : requestAnimationFrame(step)); step(); });
 const box = (node) => node.getBoundingClientRect();
@@ -222,7 +222,7 @@ const dir = mkdtempSync(join(tmpdir(), 'sb-console-check-'));
 
 try {
   for (const name of ['theme.css', 'page.css', 'xterm.css', 'console.js']) {
-    writeFileSync(join(dir, name), PAGE_ASSETS[name].body);
+    writeFileSync(join(dir, PAGE_ASSETS[name].hashed), PAGE_ASSETS[name].body);
   }
 
   writeFileSync(join(dir, 'check.html'), harness);

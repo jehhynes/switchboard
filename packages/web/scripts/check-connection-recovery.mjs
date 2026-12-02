@@ -58,7 +58,7 @@ let streamsOpened = 0;
 let scopeGen = 0;
 const write = (res, type, data) => res.write('event: ' + type + '\ndata: ' + JSON.stringify({ type, ...data }) + '\n\n');
 const hello = (res, id) => write(res, 'hello', { key: res.key, groups, scope: id === null ? null : scopeOf(id), sessions: id === null ? [] : [session(id)], items: id === null ? [] : items(id), more: false, state: null, artifacts: [], unread: 0 });
-const assetOf = (name) => PAGE_ASSETS[name] ?? Object.values(PAGE_ASSETS).find((one) => one.hashed === name);
+const assetOf = (name) => Object.values(PAGE_ASSETS).find((one) => one.hashed === name) ?? (PAGE_ASSETS[name]?.hashed === undefined ? PAGE_ASSETS[name] : undefined);
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
 

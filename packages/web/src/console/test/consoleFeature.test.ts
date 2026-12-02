@@ -105,6 +105,33 @@ describe('the Console feature (consoleFeature.ts)', () => {
     expect(mounts[0]!.host.parentElement).toBe(one);
   });
 
+  it('ends the console when its pane is detached, even though the host still has a parent', async () => {
+    const { feature, mounts, pane, draw } = build();
+    const one = pane();
+
+    draw(one);
+    await tick();
+    one.remove();
+    expect(mounts[0]!.host.parentElement).toBe(one);
+    feature.drawn();
+    expect(mounts[0]!.disposed).toBe(true);
+  });
+
+  it('does not mount into a detached pane when the script loads and mounts when it shows again', async () => {
+    const { mounts, pane, draw } = build();
+    const one = pane();
+
+    draw(one);
+    one.remove();
+    await tick();
+    expect(mounts).toHaveLength(0);
+    document.body.append(one);
+    draw(one);
+    await tick();
+    expect(mounts).toHaveLength(1);
+    expect(mounts[0]!.host.parentElement).toBe(one);
+  });
+
   it('mounts a new console for another launch of the session, ending the one before', async () => {
     const { mounts, now, pane, draw } = build();
     const one = pane();
