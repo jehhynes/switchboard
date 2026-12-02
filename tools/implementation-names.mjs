@@ -1,12 +1,12 @@
 // The inventory of implementation names (docs/testing.md), which `npm run verify` checks
-// against tools/names-inventory.json:
+// against tools/implementation-names-inventory.json:
 //
 // - Imports: no source file imports an implementation package except files of a composition root (apps/hub, the tsc build's
 //   snapshot worker script, and the page's and the extension's entry files that list link kinds) and tests, which assemble their subject. The inventory lists today's other importers; the list can only shrink.
 // - Known names: per workspace, the comparisons of shared code with an implementation's name or flag and the union types
 //   that name one. A workspace's count must not rise. Implementation packages and composition roots are not shared code.
 //
-// The inventory must match: a rise fails, and so does a fall until `node tools/names.mjs --update` records it, so a fix
+// The inventory must match: a rise fails, and so does a fall until `node tools/implementation-names.mjs --update` records it, so a fix
 // lowers the inventory in the same commit. `--update` refuses to record a rise; a commit that moves counted code between
 // workspaces edits the inventory by hand. `--list [workspace dir]` prints each counted place. See docs/testing.md.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,7 +15,7 @@ import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { loadWorkspaces } from './check-plan.mjs';
 
-export const INVENTORY = 'tools/names-inventory.json';
+export const INVENTORY = 'tools/implementation-names-inventory.json';
 export const IMPLEMENTATIONS = ['@switchboard/claude', '@switchboard/codex', '@switchboard/github', '@switchboard/zoho'];
 /** Composition roots: a workspace's dir, or one entry file of a workspace that is otherwise shared code. */
 export const COMPOSITION_ROOTS = ['apps/hub', 'packages/hub/src/read-model/snapshotWorkerMain.ts', 'packages/web/src/entry.ts', 'extensions/chrome/src/background.ts'];
@@ -171,7 +171,7 @@ export function compare(recorded, current) {
   for (const dir of [...new Set([...Object.keys(recorded.counts), ...Object.keys(current.counts)])].sort()) {
     const [was, is] = [recorded.counts[dir] ?? 0, current.counts[dir] ?? 0];
 
-    if (is > was) added.push(`${dir} has ${is} comparisons with implementation names or flags, up from ${was}; node tools/names.mjs --list ${dir} lists them`);
+    if (is > was) added.push(`${dir} has ${is} comparisons with implementation names or flags, up from ${was}; node tools/implementation-names.mjs --list ${dir} lists them`);
     else if (is < was) removed.push(`${dir} has ${is} comparisons with implementation names or flags, down from ${was}`);
   }
 
@@ -184,7 +184,7 @@ export function checkNames(root) {
 
   return [
     ...added,
-    ...(removed.length > 0 ? [...removed, `record ${removed.length === 1 ? 'this' : 'these'} in ${INVENTORY} with node tools/names.mjs --update`] : []),
+    ...(removed.length > 0 ? [...removed, `record ${removed.length === 1 ? 'this' : 'these'} in ${INVENTORY} with node tools/implementation-names.mjs --update`] : []),
   ];
 }
 

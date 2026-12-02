@@ -12,15 +12,15 @@
 // tools/blocked-names.txt lists in a tracked file, unless the pre-commit hook
 // started it and searched the staged files itself, then on an import of an
 // implementation package or a count of implementation names that
-// tools/names-inventory.json does not record (tools/names.mjs). See docs/testing.md.
+// tools/implementation-names-inventory.json does not record (tools/implementation-names.mjs). See docs/testing.md.
 import { spawn, spawnSync } from 'node:child_process';
 import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
-import { checkNames, INVENTORY } from './names.mjs';
+import { checkNames, INVENTORY } from './implementation-names.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
-import { runAll, unitTests, workspaceJobs } from './run-tests.mjs';
+import { runChecks, unitTests, workspaceJobs } from './run-checks.mjs';
 import { checkKey, cleanTree, passed, passedAncestor, recordPass, verifiedFile, verifyProfile } from './verified.mjs';
 
 const root = process.cwd();
@@ -128,9 +128,9 @@ if (plan === null) {
 
 // Unit tests read workspace source, not dist (docs/testing.md), so they start with the build; typechecks read the
 // built declarations, so they wait for it.
-const testRun = runAll(tests, { cwd: root, env: cleanGitEnv() });
+const testRun = runChecks(tests, { cwd: root, env: cleanGitEnv() });
 const built = build.length === 0 || (await npmBuild(build)) === 0;
-const failed = [...(built ? await runAll(typecheck, { cwd: root, env: cleanGitEnv() }) : ['npm run build']), ...(await testRun)];
+const failed = [...(built ? await runChecks(typecheck, { cwd: root, env: cleanGitEnv() }) : ['npm run build']), ...(await testRun)];
 
 stop(failed.length > 0 ? failed.join(', ') : 'build, typecheck and unit tests', failed.length > 0);
 

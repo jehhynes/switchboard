@@ -8,7 +8,7 @@ import { join } from 'node:path';
  * Runs each `{ label, command, args, cwd? }` in `jobs` at once, with `env`. Resolves to the labels of the jobs that
  * failed, in `jobs` order.
  */
-export async function runAll(jobs, { cwd = process.cwd(), env = process.env, write = (text) => process.stdout.write(text), spawnFn = spawn } = {}) {
+export async function runChecks(jobs, { cwd = process.cwd(), env = process.env, write = (text) => process.stdout.write(text), spawnFn = spawn } = {}) {
   const started = Date.now();
   const statuses = await Promise.all(jobs.map((job) => new Promise((resolve) => {
     const child = spawnFn(job.command, job.args, { cwd: job.cwd ?? cwd, env, shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] });

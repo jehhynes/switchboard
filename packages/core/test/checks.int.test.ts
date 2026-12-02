@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { HELD } from '../../../tools/check-lock.mjs';
 import { cleanGitEnv } from '../../../tools/git-guard.mjs';
-import { INVENTORY, takeInventory } from '../../../tools/names.mjs';
+import { INVENTORY, takeInventory } from '../../../tools/implementation-names.mjs';
 import { checkKey, cleanTree, passed, passedAncestor, recordPass, verifiedFile, verifyProfile } from '../../../tools/verified.mjs';
 import { ciTimeouts } from '../../../tools/vitest-timeouts.js';
 

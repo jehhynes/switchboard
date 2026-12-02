@@ -9,15 +9,15 @@
 // verify`. Markdown and text files need no checks. Integration tests and
 // coverage run in GitHub Actions, not here. Every staged file, these included,
 // fails on a name tools/blocked-names.txt lists. A staged workspace file first
-// checks the inventory of implementation names (tools/names.mjs), as the full
+// checks the inventory of implementation names (tools/implementation-names.mjs), as the full
 // verify does.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
-import { checkNames, INVENTORY } from './names.mjs';
-import { runAll, unitTests, workspaceJobs } from './run-tests.mjs';
+import { checkNames, INVENTORY } from './implementation-names.mjs';
+import { runChecks, unitTests, workspaceJobs } from './run-checks.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
@@ -96,7 +96,7 @@ const build = workspaces.filter((w) => toBuild.has(w.name) && w.scripts.build).m
 if (build.length > 0) run(['run', 'build', '--', ...build]);
 
 // Typechecks and unit tests at once, the tests in one vitest run without coverage
-// or integration tests (tools/run-tests.mjs); the full suite runs in GitHub Actions.
+// or integration tests (tools/run-checks.mjs); the full suite runs in GitHub Actions.
 const jobs = workspaceJobs('typecheck', workspaces.filter((w) => checked.has(w.name)), root);
 const testing = workspaces.filter((w) => affected.has(w.name) && w.scripts.test).map((w) => w.name);
 if (testing.length > 0) jobs.push(unitTests({ projects: testing }));
@@ -104,7 +104,7 @@ for (const [name, files] of partial) {
   if (byName.get(name).scripts.test) jobs.push(unitTests({ projects: [name], files: files.map((f) => `${byName.get(name).dir}/${f}`), label: `${name} unit tests ${files.join(' ')}` }));
 }
 if (jobs.length > 0) {
-  const failed = await runAll(jobs, { cwd: root, env: cleanGitEnv() });
+  const failed = await runChecks(jobs, { cwd: root, env: cleanGitEnv() });
   const changed = guard.check();
   if (changed) {
     console.error('');

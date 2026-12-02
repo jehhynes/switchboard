@@ -6,7 +6,7 @@ import { HELD, takeSlot } from '../../../tools/check-lock.mjs';
 import { fileURLToPath } from 'node:url';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked, workspaceGraph } from '../../../tools/check-plan.mjs';
 import { buildInOrder } from '../../../tools/build.mjs';
-import { unitTests } from '../../../tools/run-tests.mjs';
+import { unitTests } from '../../../tools/run-checks.mjs';
 import { findBlocked, LIST, parseBatch, parseIndex, parseNames } from '../../../tools/blocked-names.mjs';
 
 const REPO = fileURLToPath(new URL('../../..', import.meta.url));

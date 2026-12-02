@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checkNames, INVENTORY, parse, readInventory, scan, takeInventory, updateNames } from '../../../tools/names.mjs';
+import { checkNames, INVENTORY, parse, readInventory, scan, takeInventory, updateNames } from '../../../tools/implementation-names.mjs';
 
 const WORKSPACES = { 'packages/core': '@switchboard/core', 'packages/web': '@switchboard/web', 'packages/claude': '@switchboard/claude', 'apps/hub': '@switchboard/hub-app' };
 
@@ -70,7 +70,7 @@ describe('checkNames', () => {
   it('fails on a raised count, naming the package', () => {
     write('packages/web/src/b.ts', "export const b = (source: string) => source === 'zoho';\n");
 
-    expect(checkNames(root)).toEqual(['packages/web has 2 comparisons with implementation names or flags, up from 1; node tools/names.mjs --list packages/web lists them']);
+    expect(checkNames(root)).toEqual(['packages/web has 2 comparisons with implementation names or flags, up from 1; node tools/implementation-names.mjs --list packages/web lists them']);
   });
 
   it('fails on a fix that lowers the inventory until --update records it, then passes', () => {
@@ -79,7 +79,7 @@ describe('checkNames', () => {
     expect(checkNames(root)).toEqual([
       'packages/web/src/a.ts imports @switchboard/claude no longer',
       'packages/web has 0 comparisons with implementation names or flags, down from 1',
-      `record these in ${INVENTORY} with node tools/names.mjs --update`,
+      `record these in ${INVENTORY} with node tools/implementation-names.mjs --update`,
     ]);
     expect(updateNames(root)).toEqual([]);
     expect(checkNames(root)).toEqual([]);
@@ -91,7 +91,7 @@ describe('checkNames', () => {
     write('packages/web/src/a.ts', "import { claudeFile } from '@switchboard/claude';\n");
     write('packages/core/src/flow.ts', "export const isCodex = (provider: string) => provider === 'codex' || provider === 'claude';\n");
 
-    expect(updateNames(root)).toEqual(['packages/core has 2 comparisons with implementation names or flags, up from 1; node tools/names.mjs --list packages/core lists them']);
+    expect(updateNames(root)).toEqual(['packages/core has 2 comparisons with implementation names or flags, up from 1; node tools/implementation-names.mjs --list packages/core lists them']);
     expect(readFileSync(join(root, INVENTORY), 'utf8')).toBe(before);
   });
 
@@ -107,16 +107,16 @@ describe('checkNames', () => {
     write('packages/core/src/b.ts', "export const isClaude = (provider: string) => provider === 'claude';\n");
 
     expect(checkNames(root)).toEqual([
-      'packages/core has 2 comparisons with implementation names or flags, up from 1; node tools/names.mjs --list packages/core lists them',
+      'packages/core has 2 comparisons with implementation names or flags, up from 1; node tools/implementation-names.mjs --list packages/core lists them',
       'packages/web has 0 comparisons with implementation names or flags, down from 1',
-      `record this in ${INVENTORY} with node tools/names.mjs --update`,
+      `record this in ${INVENTORY} with node tools/implementation-names.mjs --update`,
     ]);
   });
 
   it('counts comparisons with a constant that holds a name, in every package', () => {
     write('packages/web/src/b.ts', "import { ADHOC_SOURCE } from '@switchboard/core';\nexport const adhoc = (source: string) => source !== ADHOC_SOURCE;\n");
 
-    expect(checkNames(root)).toEqual(['packages/web has 2 comparisons with implementation names or flags, up from 1; node tools/names.mjs --list packages/web lists them']);
+    expect(checkNames(root)).toEqual(['packages/web has 2 comparisons with implementation names or flags, up from 1; node tools/implementation-names.mjs --list packages/web lists them']);
   });
 });
 
