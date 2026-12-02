@@ -38,7 +38,6 @@ const showing = (shown: string | null, current: { sessionStartedAt?: number } = 
       {
         workItemId: 1,
         title: 'Fix it',
-        primary: true,
         sessionId: 's',
         state: 'idle',
         conversation: 'full',

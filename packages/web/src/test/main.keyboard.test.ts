@@ -484,7 +484,7 @@ it('keeps a phone list\'s selection on the open work item when Back returns to t
 
 it('selects a work item before its scope comes, and shows a refusal under the requested work item', async () => {
   const source = start([group('review', [row(1), row(2)])]);
-  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, conversations: [{ workItemId: 1, title: 'Item 1', primary: true, sessionId: null, state: 'idle', conversation: 'full', unread: 0 }, { workItemId: 2, title: 'Item 2', primary: false, sessionId: null, state: 'idle', conversation: 'full', unread: 0 }], workItemId: id, cwd: 'D:/scratch', sessionId: null });
+  const scope = (id: number) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: id, conversations: [{ workItemId: 1, title: 'Item 1', sessionId: null, state: 'idle', conversation: 'full', unread: 0 }, { workItemId: 2, title: 'Item 2', sessionId: null, state: 'idle', conversation: 'full', unread: 0 }], workItemId: id, cwd: 'D:/scratch', sessionId: null });
   source.emit('scope', { scope: scope(1) });
   const marked = (): Array<string | undefined> => [...root.querySelectorAll<HTMLElement>('.row.selected, .row[aria-current="true"]')].map((one) => one.dataset['row']);
   expect(marked()).toEqual(['item:1']);
@@ -516,7 +516,7 @@ it('selects the work item the hub shows by itself, as New session opens one, ove
 
 it('keeps the latest work item choice selected while a late scope of an earlier choice comes', async () => {
   const source = start([group('review', [row(1), row(2), row(3)])]);
-  const conversations = [1, 2, 3].map((id) => ({ workItemId: id, title: `Item ${id}`, primary: id === 1, sessionId: null, state: 'idle', conversation: 'full', unread: 0 }));
+  const conversations = [1, 2, 3].map((id) => ({ workItemId: id, title: `Item ${id}`, sessionId: null, state: 'idle', conversation: 'full', unread: 0 }));
   const scope = (id: number, gen = id) => ({ kind: 'page', key: 'k', folder: 'D:/scratch', title: 'Item', scopeGen: gen, conversations, workItemId: id, cwd: 'D:/scratch', sessionId: null });
   const marked = (): Array<string | undefined> => [...root.querySelectorAll<HTMLElement>('.row.selected, .row[aria-current="true"]')].map((one) => one.dataset['row']);
   source.emit('scope', { scope: scope(1) });

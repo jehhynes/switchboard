@@ -247,7 +247,6 @@ export interface SessionEntry {
 export interface ConversationEntry {
   workItemId: number;
   title: string;
-  primary: boolean;
   sessionId: string | null;
   state: SessionView['state'] | null;
   conversation: SessionView['conversation'] | null;
@@ -1036,8 +1035,6 @@ export class ConversationService {
       {
         workItemId: item.id,
         title: ticket.title,
-        // Older pages read this field; remove with the server release.
-        primary: true,
         sessionId: session?.id ?? null,
         state: view?.state ?? null,
         conversation: view?.conversation ?? null,

@@ -309,7 +309,7 @@ it("makes a phone's conversation a history entry, which the browser's back leave
 
     // Another work item opened while the conversation shows replaces the entry rather than adding one.
     root.querySelector<HTMLElement>('[data-work-item="2"]')!.click();
-    source.emit('hello', { key: 'pk', groups, scope: { ...scope, workItemId: 2, conversations: [...scope.conversations, { ...scope.conversations[0]!, workItemId: 2, title: 'Item 2', primary: false }] }, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
+    source.emit('hello', { key: 'pk', groups, scope: { ...scope, workItemId: 2, conversations: [...scope.conversations, { ...scope.conversations[0]!, workItemId: 2, title: 'Item 2' }] }, sessions: [session()], items: [], more: false, state: null, artifacts: [] });
     const after = history.length;
 
     root.querySelector<HTMLElement>('#list .row[data-work-item="1"]')!.click();

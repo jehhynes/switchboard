@@ -132,7 +132,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     const mine = open(2);
     const theirs = open(3);
 
-    expect(mine.frames[0]).toMatchObject({ type: 'hello', scope: { kind: 'page', workItemId: 2, sessionId: 's2', conversations: [{ workItemId: 2, primary: true, title: 'Issue <1>' }] } });
+    expect(mine.frames[0]).toMatchObject({ type: 'hello', scope: { kind: 'page', workItemId: 2, sessionId: 's2', conversations: [{ workItemId: 2, title: 'Issue <1>' }] } });
     expect((mine.frames[0]!['scope'] as { conversations: unknown[] }).conversations).toHaveLength(1);
     expect(scopes.scope(theirs.key)?.workItemId).toBe(3);
 
