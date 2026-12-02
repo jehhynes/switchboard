@@ -83,7 +83,7 @@ describe('serveHub restart onto a new build', () => {
           checkMs: 20,
           successor: async () => {
             await hub!.stop('a client asked it to stop');
-            return { pid: process.pid, cancel: () => cancelled.push('cancel') };
+            return { pid: process.pid, cancel: () => cancelled.push('cancel'), exited: new Promise<void>(() => {}) };
           },
         },
       }),
@@ -122,6 +122,38 @@ describe('serveHub restart onto a new build', () => {
     expect(Date.now() - started).toBeLessThan(2000);
   });
 
+  it('withdraws the handover when the successor exits before it takes over, though another process now has its pid', async () => {
+    const bundle = join(switchboardHome(home), 'hub.js');
+    const lines: string[] = [];
+    const exit = vi.fn();
+    let die: () => void = () => {};
+
+    mkdirSync(switchboardHome(home), { recursive: true });
+    served(
+      await serve({
+        log: (line) => lines.push(line),
+        exit,
+        browserPort: null,
+        app: async () => app(() => null),
+        // The successor's pid is this test's, which runs on after the successor exits, as a process given a reused pid does.
+        restart: { bundle, checkMs: 20, successor: async () => ({ pid: process.pid, cancel: () => {}, exited: new Promise<void>((done) => (die = done)) }) },
+      }),
+    );
+    writeFileSync(bundle, 'the new build');
+    await until(() => (recordOnDisk() === null && existsSync(handoverPath(home)) ? true : null));
+    die();
+    await until(() => (exit.mock.calls.length > 0 ? true : null));
+
+    expect(exit).toHaveBeenCalledWith(0);
+    expect(existsSync(handoverPath(home))).toBe(false);
+    expect(lines).toContain(`hub: the new hub (pid ${process.pid}) exited before it took over; hub.js start or its supervisor starts one`);
+
+    const started = Date.now();
+
+    served(await serve({ browserPort: null }));
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
   it('waits while a request is answered or the app is busy, then hands its lock, port and record to the successor and exits', async () => {
     const bundle = join(switchboardHome(home), 'hub.js');
     const lines: string[] = [];
@@ -143,7 +175,7 @@ describe('serveHub restart onto a new build', () => {
           checkMs: 20,
           successor: async () => {
             successor = serve({ build: 'b2', takeover: process.pid, browserPort: null, app: async () => app(() => null) });
-            return { pid: process.pid, cancel: () => {} };
+            return { pid: process.pid, cancel: () => {}, exited: new Promise<void>(() => {}) };
           },
         },
       }),
@@ -184,7 +216,7 @@ describe('serveHub restart onto a new build', () => {
     const exit = vi.fn();
 
     mkdirSync(switchboardHome(home), { recursive: true });
-    served(await serve({ exit, browserPort: null, app: async () => app(() => null), restart: { bundle, checkMs: 20, successor: async () => ({ pid: process.pid, cancel: () => {} }) } }));
+    served(await serve({ exit, browserPort: null, app: async () => app(() => null), restart: { bundle, checkMs: 20, successor: async () => ({ pid: process.pid, cancel: () => {}, exited: new Promise<void>(() => {}) }) } }));
     writeFileSync(bundle, 'the new build');
     // The old hub has stopped and removed its record; the successor has not started yet.
     await until(() => (recordOnDisk() === null ? true : null));
@@ -208,7 +240,7 @@ describe('serveHub restart onto a new build', () => {
         exit,
         log: (line) => lines.push(line),
         browserPort: null,
-        restart: { bundle, checkMs: 20, successor: async () => ({ pid: process.pid, cancel }) },
+        restart: { bundle, checkMs: 20, successor: async () => ({ pid: process.pid, cancel, exited: new Promise<void>(() => {}) }) },
       }),
     );
     writeFileSync(bundle, 'the new build');

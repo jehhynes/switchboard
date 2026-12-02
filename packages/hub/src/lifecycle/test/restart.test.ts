@@ -38,7 +38,7 @@ function fake(): Fake {
   let quiet: string | null = null;
   let successor = async (): Promise<Successor | { error: string }> => {
     calls.push('successor');
-    return { pid: 42, cancel: () => calls.push('cancel') };
+    return { pid: 42, cancel: () => calls.push('cancel'), exited: new Promise<void>(() => {}) };
   };
   let handOver = async (successor: Successor): Promise<void | { error: string }> => void calls.push(successor.pid === 42 ? 'handOver' : `handOver to ${successor.pid}`);
 
@@ -133,7 +133,7 @@ describe('HubRestart', () => {
       successor: async () => {
         hub.calls.push('successor');
         hub.set({ quiet: 'a message is being sent' });
-        return { pid: 42, cancel: () => hub.calls.push('cancel') };
+        return { pid: 42, cancel: () => hub.calls.push('cancel'), exited: new Promise<void>(() => {}) };
       },
     });
     await restart.check();
@@ -141,7 +141,7 @@ describe('HubRestart', () => {
     expect(hub.calls).toEqual(['successor', 'cancel']);
     expect(hub.lines.at(-1)).toBe('hub: restart onto build b2 waits: a message is being sent');
 
-    hub.set({ quiet: null, successor: async () => (hub.calls.push('successor'), { pid: 42, cancel: () => hub.calls.push('cancel') }) });
+    hub.set({ quiet: null, successor: async () => (hub.calls.push('successor'), { pid: 42, cancel: () => hub.calls.push('cancel'), exited: new Promise<void>(() => {}) }) });
     await restart.check();
 
     expect(hub.calls).toEqual(['successor', 'cancel', 'successor', 'handOver']);
@@ -238,7 +238,7 @@ describe('HubRestart', () => {
       successor: async () => {
         hub.calls.push('successor');
         void hub.activity.run('a session is starting', () => new Promise<void>((done) => (end = done)));
-        return { pid: 42, cancel: () => hub.calls.push('cancel') };
+        return { pid: 42, cancel: () => hub.calls.push('cancel'), exited: new Promise<void>(() => {}) };
       },
     });
     await restart.check();
@@ -259,7 +259,7 @@ describe('HubRestart', () => {
     const first = restart.check();
 
     await restart.check();
-    ready({ pid: 42, cancel: () => hub.calls.push('cancel') });
+    ready({ pid: 42, cancel: () => hub.calls.push('cancel'), exited: new Promise<void>(() => {}) });
     await first;
 
     expect(hub.calls).toEqual(['successor', 'handOver']);
@@ -350,6 +350,27 @@ describe('startSuccessor', () => {
     child.emit('message', READY_MESSAGE);
     expect(await started).toMatchObject({ pid: 4321 });
     expect(child.disconnects).toBe(1);
+  });
+
+  it('StartSuccessor_ExitAfterReady_ResolvesExited', async () => {
+    const child = new FakeChild();
+    const started = start(child);
+
+    child.emit('message', READY_MESSAGE);
+
+    const successor = await started;
+    let exited = false;
+
+    if ('error' in successor) {
+      throw new Error(successor.error);
+    }
+
+    void successor.exited.then(() => (exited = true));
+    await Promise.resolve();
+    expect(exited).toBe(false);
+    child.emit('exit', 1, null);
+    await successor.exited;
+    expect(exited).toBe(true);
   });
 });
 

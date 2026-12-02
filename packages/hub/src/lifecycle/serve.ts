@@ -107,11 +107,11 @@ function writeRecord(path: string, record: HubRecord): void {
   renameSync(temporary, path);
 }
 
-async function waitForHub(home: string, waitMs: number, wanted: (found: HubRecord) => boolean = () => true): Promise<HubRecord | null> {
+async function waitForHub(home: string, waitMs: number, wanted: (found: HubRecord) => boolean = () => true, ended: () => boolean = () => false): Promise<HubRecord | null> {
   for (const deadline = Date.now() + waitMs; ; ) {
     const found = await findHub(home);
 
-    if ((found !== null && wanted(found)) || Date.now() > deadline) {
+    if ((found !== null && wanted(found)) || Date.now() > deadline || ended()) {
       return found !== null && wanted(found) ? found : null;
     }
 
@@ -322,7 +322,19 @@ export async function serveHub(options: ServeOptions): Promise<ServeResult> {
             server.hold(PAUSED);
             await stop('restarting onto the installed build', false);
 
-            const successor = await waitForHub(home, restartOptions.takeoverWaitMs ?? TAKEOVER_WAIT_MS, (found) => found.token !== record.token);
+            let exited = false;
+
+            void started.exited.then(() => (exited = true));
+
+            const successor = await waitForHub(home, restartOptions.takeoverWaitMs ?? TAKEOVER_WAIT_MS, (found) => found.token !== record.token, () => exited);
+
+            // Another process can soon have the pid the handover names, so a start would wait for a successor that is gone.
+            if (successor === null && exited) {
+              clearHandover(home, started.pid);
+              log(`hub: the new hub (pid ${started.pid}) exited before it took over; hub.js start or its supervisor starts one`, 'warn');
+              exit(0);
+              return;
+            }
 
             log(successor === null ? `hub: no hub took over within ${(restartOptions.takeoverWaitMs ?? TAKEOVER_WAIT_MS) / 1000} s of the restart; hub.js start or its supervisor starts one` : `hub: pid ${successor.pid} took over with build ${successor.build}`, successor === null ? 'warn' : 'debug');
             exit(0);

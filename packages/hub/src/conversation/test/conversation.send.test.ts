@@ -136,7 +136,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       build: 'b1',
       installed: () => 'b2',
       pause: () => activity.pause(),
-      successor: async () => (calls.push('successor'), { pid: 42, cancel: () => calls.push('cancel') }),
+      successor: async () => (calls.push('successor'), { pid: 42, cancel: () => calls.push('cancel'), exited: new Promise<void>(() => {}) }),
       handOver: async () => void calls.push('handOver'),
       log: (line) => lines.push(line),
     });

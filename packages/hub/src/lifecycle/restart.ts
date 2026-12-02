@@ -21,6 +21,8 @@ export interface Successor {
   pid: number;
   /** Ends it, when the old hub cannot hand over after all. */
   cancel(): void;
+  /** Resolves when it exits. */
+  exited: Promise<void>;
 }
 
 export interface RestartDeps {
@@ -241,6 +243,8 @@ export function startSuccessor(options: SuccessorOptions): Promise<Successor | {
 
     closeSync(log);
 
+    const exited = new Promise<void>((done) => child.once('exit', () => done()));
+
     const timer = setTimeout(() => {
       child.kill();
       settle({ error: `the new hub did not report ready within ${readyMs / 1000} seconds` });
@@ -259,7 +263,7 @@ export function startSuccessor(options: SuccessorOptions): Promise<Successor | {
       }
 
       child.unref();
-      settle({ pid: child.pid!, cancel: () => child.kill() });
+      settle({ pid: child.pid!, cancel: () => child.kill(), exited });
     });
   });
 }
