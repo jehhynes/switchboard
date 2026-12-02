@@ -13,6 +13,7 @@ import { outOfScope } from '../access/pageScopes.js';
 import type { PageScope } from '../access/pageScopes.js';
 import type { FileReply, Refusal, RouteReply } from '../routes/server.js';
 import { DIFF_EXPECTED, FILE_EXPECTED, RANGE_EXPECTED, VIEWED_EXPECTED } from '@switchboard/protocol/changeRoutes';
+import type { ViewedTick } from '@switchboard/protocol/changeRoutes';
 
 /**
  * The web page's Changes list (PRD R118, architecture.md § Web page): a worktree's changes from its merge base to disk, read with the git CLI
@@ -1283,13 +1284,14 @@ export class PageChanges {
    * `viewed {window, scopeGen, opId, path, hash, viewed[, from, to]}`: ticks a change row viewed at the content hash the page showed, or clears
    * its tick, for the selected conversation's work item, and tells the other pages showing it; `from` and `to` name the range the page listed
    * the row in (`parseRange`), and a range to a commit keeps its ticks apart from those of a range to disk. 409 when the file's content changed
-   * since, so a tick is never kept for content the operator did not see, or for a stale `scopeGen`; 404 for a path that is no row.
+   * since, so a tick is never kept for content the operator did not see, or for a stale `scopeGen`; 404 for a path that is no row. The
+   * declaration checks the body's form; 400 here for a path that is not plain and relative, a long hash or another range.
    */
-  async viewedCommand(body: Record<string, unknown>): Promise<Ticked> {
-    const { window, scopeGen, opId, path, hash, viewed } = body;
-    const range = parseRange(body['from'], body['to']);
+  async viewedCommand(tick: ViewedTick & { window: string }): Promise<Ticked> {
+    const { window, scopeGen, opId, path, hash, viewed } = tick;
+    const range = parseRange(tick.from, tick.to);
 
-    if (typeof window !== 'string' || !Number.isInteger(scopeGen) || typeof opId !== 'string' || opId === '' || opId.length > 100 || !relativePath(path) || typeof hash !== 'string' || hash.length > 100 || typeof viewed !== 'boolean' || range === null) {
+    if (!relativePath(path) || hash.length > 100 || range === null) {
       return { status: 400, body: { error: VIEWED_EXPECTED } };
     }
 
@@ -1300,7 +1302,7 @@ export class PageChanges {
       return done;
     }
 
-    const reply = await this.#tick(window, scopeGen as number, path, hash, viewed, range);
+    const reply = await this.#tick(window, scopeGen, path, hash, viewed, range);
 
     this.#ticked.set(`${window} ${opId}`, reply);
 

@@ -53,6 +53,11 @@ export type Refusal = { status: RefusalStatus; body: RefusalBody; etag?: never; 
 /** A route handler's answer: the route's declared response with 200, and for a `GET` its `ETag`, or a refusal. */
 export type RouteReply<O> = { status: 200; body: O; etag?: string } | Refusal;
 
+/** A command's answer: done, or 409 with why not. */
+export function doneOr(why: string | null): RouteReply<{ done: true }> {
+  return why === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: why } };
+}
+
 /** A file route handler's answer: the file's bytes under its media type, or a refusal. */
 export type FileReply = { status: 200; body: null; file: { mime: string; bytes: Buffer } } | Refusal;
 

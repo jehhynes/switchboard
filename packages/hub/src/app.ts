@@ -19,12 +19,11 @@ import { checkErrors, filePluginPaths, loadConfig, noKind, pluginPaths, readSett
 import { PluginRegistry } from './sources/plugins.js';
 import type { Config } from './settings/config.js';
 import type { HubApp } from './lifecycle/serve.js';
-import { handleFileRoute, handleRoute } from './routes/server.js';
+import { doneOr, handleFileRoute, handleRoute } from './routes/server.js';
 import type { ReplyTo, RouteHandler, RouteReply } from './routes/server.js';
 import { BUILT_IN_PROVIDERS, Runtime } from './runtime.js';
 import type { ReportBody, RuntimeDeps } from './runtime.js';
 import { ConversationService, claudePaths } from './conversation/conversation.js';
-import { MAX_MESSAGE_CHARS } from '@switchboard/conversation';
 import { PageConsole } from './sessions/console.js';
 import { CodexConversationAdapter } from './conversation/codexConversation.js';
 import { buildSnapshot } from './read-model/snapshot.js';
@@ -721,8 +720,6 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   runtime.start();
   conversation.start();
 
-  /** A list header command's answer: done, or 409 with the hub's refusal. */
-  const done = (why: string | null): RouteReply<{ done: true }> => (why === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: why } });
   // The routes the web page posts as page commands: the Settings editor's (PRD R54, architecture.md § Settings), the list header's, the New
   // session form's, the shown work item's, the list rows' and the shown session's.
   const routes = [
@@ -777,9 +774,9 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         configChanged();
       }
 
-      return done(why);
+      return doneOr(why);
     }),
-    handleRoute(SOURCES_POLL, async () => done(runtime.pollNow())),
+    handleRoute(SOURCES_POLL, async () => doneOr(runtime.pollNow())),
     handleRoute(NOTICE_DISMISS, async (input) => {
       const why = notices.dismiss(allNotices(views()), 'id' in input ? input.id : null);
 
@@ -787,14 +784,10 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
         conversation.pageListChanged();
       }
 
-      return done(why);
+      return doneOr(why);
     }),
     // The list's search further back (PRD R63); a row whose work item is gone meanwhile is left out.
     handleRoute(DONE_SEARCH, async ({ text, since }) => {
-      if (text.length > MAX_MESSAGE_CHARS) {
-        return { status: 400, body: { error: 'Expected {window, text, since}, the search text and the epoch milliseconds to search from.' } };
-      }
-
       const found = doneSearch.search(store, views().snapshot, runtime.snapshotInputs(), text, since, windows);
       const rows = found.rows.flatMap((row) => {
         const item = store.work.workItem(Number(/^item:(\d+)$/.exec(row.key)?.[1]));

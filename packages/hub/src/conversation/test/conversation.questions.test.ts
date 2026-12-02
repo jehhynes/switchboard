@@ -354,6 +354,8 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       expect(refused({ draft: { step: 'Bad Slug', picks: {} } })).toBe(400);
       expect(refused({ draft: { step: null, picks: { 'port-choice': { letters: ['a'], other: null } } } })).toBe(400);
       expect(refused({ card: 'status:x' })).toBe(400);
+      expect(refused({ opId: '' })).toBe(400);
+      expect(refused({ opId: 'o'.repeat(201) })).toBe(400);
       expect(refused({ card: 'reply:nothing' })).toBe(409);
       expect(refused({ scopeGen: 9 })).toBe(409);
       expect(refused({ window: 'forged' })).toBe(403);
@@ -369,6 +371,7 @@ describe('ConversationService send', { timeout: 20_000 }, () => {
       const mine = open(2);
       const dismiss = (slug: string) => service.cardCommand('card-dismiss', { window: mine.key, scopeGen: 1, opId: `x-${slug}`, sessionId: 's2', card: 'reply:q1', slug });
 
+      expect(service.cardCommand('card-dismiss', { window: mine.key, scopeGen: 1, opId: '', sessionId: 's2', card: 'reply:q1', slug: 'keep-route' }).status).toBe(400);
       expect(dismiss('keep-route')).toEqual({ status: 200, body: { done: true } });
       expect(dismiss('keep-route')).toEqual({ status: 409, body: { error: 'That question was dismissed.' } });
       expect(dismiss('no-such-one')).toEqual({ status: 409, body: { error: 'That question is not on this card.' } });

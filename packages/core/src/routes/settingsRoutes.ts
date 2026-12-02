@@ -3,6 +3,7 @@ import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Field } from '../settings/field.js';
 import type { ProviderSettings } from '../providers/provider.js';
 import type { Route } from './route.js';
+import { isObject } from './schema.js';
 import type { Schema } from './schema.js';
 
 export type { Field, ProviderSettings };
@@ -63,7 +64,6 @@ export type SettingsSave = {
 };
 
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map((entry) => (typeof entry === 'string' ? entry : '')) : []);
-const isObject = (value: unknown): value is JsonObject => typeof value === 'object' && value !== null && !Array.isArray(value);
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
 export function clone<T extends Json | undefined>(value: T): T {
@@ -96,7 +96,7 @@ export function parseConfig(body: Record<string, unknown>): EditorConfig {
   const record = <T>(value: unknown, read: (entry: unknown) => T): Record<string, T> => (isObject(value) ? Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, read(entry)])) : {});
 
   return {
-    settings: { path: text(settings['path']) ?? '', version: text(settings['version']), value: settings['value'] === undefined ? undefined : clone(settings['value']), error: text(settings['error']) },
+    settings: { path: text(settings['path']) ?? '', version: text(settings['version']), value: settings['value'] === undefined ? undefined : clone(settings['value'] as Json), error: text(settings['error']) },
     providers: strings(body['providers']),
     providerLabels: record(body['providerLabels'], (entry) => (typeof entry === 'string' ? entry : '')),
     providerSettings: record(body['providerSettings'], providerSettings),

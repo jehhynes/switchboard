@@ -64,7 +64,9 @@ describe("the hub's worktree routes", { timeout: process.platform === 'win32' ? 
     expect(await read(CHANGES.path)).toMatchObject({ body: { rows: [{ path: 'src/a.ts', viewed: true }] } });
     expect(await tick({ window: page, scopeGen: scopeGen - 1, opId: 't2', path: 'src/a.ts', hash, viewed: false })).toEqual({ status: 409, body: { error: "The window's conversation changed." } });
     expect(await tick({ window: page, scopeGen, opId: 't3', path: 'src/a.ts', hash: 'other', viewed: false })).toMatchObject({ status: 409, body: { hash } });
-    expect(await tick({ window: page, scopeGen, opId: '', path: 'src/a.ts', hash, viewed: false })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, path, hash, viewed[, from, to]}.' } });
+    for (const malformed of [{ opId: '' }, { opId: undefined }, { opId: 'o'.repeat(201) }, { viewed: 'yes' }]) {
+      expect(await tick({ window: page, scopeGen, opId: 't5', path: 'src/a.ts', hash, viewed: false, ...malformed })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, path, hash, viewed[, from, to]}.' } });
+    }
     expect(await tick({ window: other, scopeGen: 0, opId: 't4', path: 'src/a.ts', hash, viewed: false })).toEqual(notShown);
   });
 });

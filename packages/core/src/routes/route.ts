@@ -18,6 +18,9 @@ export const SEND_TRY_MS = 10_000;
 /** The context meter's details: Claude's plan usage comes from a Claude Code process the hub gives 30 s. */
 export const CONTEXT_DETAILS_MS = 40_000;
 
+/** The longest message the page may send, and the longest first message of a new session, search text, card comment or Snooze comment. */
+export const MAX_MESSAGE_CHARS = 10_000;
+
 /** Where the page posts its commands, each under its name. */
 export const PAGE_COMMAND_PATH = '/v1/conversation/';
 

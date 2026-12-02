@@ -12,6 +12,12 @@ export const stringSchema: Schema<string> = is('text', (value): value is string 
 export const numberSchema: Schema<number> = is('a number', (value): value is number => typeof value === 'number' && Number.isFinite(value));
 export const booleanSchema: Schema<boolean> = is('true or false', (value): value is boolean => typeof value === 'boolean');
 export const integerSchema: Schema<number> = is('a whole number', (value): value is number => Number.isInteger(value));
+export const trueSchema: Schema<true> = is('true', (value): value is true => value === true);
+/** The page's operation ID, which the hub answers once. */
+export const opIdSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && value !== '' && value.length <= 200 ? { value } : { error: 'Expected an operation ID.' }) };
+
+/** Text of at most `max` characters. */
+export const textUpTo = (max: number): Schema<string> => ({ parse: (value) => (typeof value === 'string' && value.length <= max ? { value } : { error: `Expected text of at most ${max} characters.` }) });
 
 /** `schema`, refusing with `expected` in place of its own reason. */
 export function expecting<T>(expected: string, schema: Schema<T>): Schema<T> {
@@ -62,7 +68,8 @@ export function arrayOf<T>(schema: Schema<T>): Schema<T[]> {
   };
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+/** Whether `value` is a plain object, not null or a list. */
+export const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Parses each named field of an object, stopping at the first that fails; the error names the field. */
 function fieldsOf(value: Record<string, unknown>, fields: Record<string, Schema<unknown> | undefined>): Result<Record<string, unknown>> {

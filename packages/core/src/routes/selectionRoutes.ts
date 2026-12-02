@@ -2,12 +2,16 @@
 // page). The conversation's reads, whose answers use the page's view types, are declared in packages/protocol's viewRoutes.ts.
 import { COMMAND_MS, NAVIGATION_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
-import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, stringSchema } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, isObject, nullOr, numberSchema, objectOf, opIdSchema, stringSchema } from './schema.js';
 import type { Schema } from './schema.js';
 
 /** `schema`, refusing a body without its operation ID, which the page sends with each command. */
 const withOpId = <T>(schema: Schema<T>): Schema<T> => ({
-  parse: (value) => (typeof (value as { opId?: unknown } | null)?.opId === 'string' ? schema.parse(value) : { error: 'Expected an operation ID.' }),
+  parse: (value) => {
+    const opId = opIdSchema.parse(isObject(value) ? value['opId'] : undefined);
+
+    return 'error' in opId ? opId : schema.parse(value);
+  },
 });
 
 /** The most replies and states one `seen` marks. */

@@ -1,3 +1,4 @@
+import { MAX_MESSAGE_CHARS } from '@switchboard/core';
 import type { LogLevel } from '@switchboard/core';
 /**
  * Typing a message into a held session (architecture.md § Typing a message), from claude-collab's `session.js`: one input transaction per
@@ -40,8 +41,6 @@ export const NOT_CLEARED = 'Claude Code did not take the message, and it is stil
 export const RESOLVE_WAIT_MS = 30_000;
 /** A typed message the transcript has not confirmed while the input box cannot be read. */
 export const UNREADABLE = 'Switchboard could not confirm that Claude Code received the message. Check the terminal before sending it again.';
-/** The longest message the view may send. */
-export const MAX_MESSAGE_CHARS = 10_000;
 /** How much of the transcript's end the confirmation reads: the message was written moments ago. */
 const TRANSCRIPT_TAIL_BYTES = 256 * 1024;
 

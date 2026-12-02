@@ -1,20 +1,12 @@
 // The page's routes for a list row (architecture.md § Web page): the hub's row controls on the selected work item or a pool ticket, a drag in
 // Ready for review, Open in VS Code, a link opened in the default browser and Copy's drafted text. Each refuses 409 with the hub's reason.
-import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
+import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
-import { absentOr, expecting, integerSchema, nullOr, numberSchema, objectOf, stringSchema } from './schema.js';
-import type { Schema } from './schema.js';
+import { absentOr, expecting, integerSchema, isObject, nullOr, numberSchema, objectOf, opIdSchema, stringSchema, textUpTo, trueSchema } from './schema.js';
 
 /** The longest text a control's input takes from the page, such as an edited prompt. */
 export const MAX_INPUT_CHARS = 100_000;
-/** The longest Snooze comment the page may send. */
-export const MAX_COMMENT_CHARS = 10_000;
 
-/** Text of at most `max` characters. */
-const textUpTo = (max: number): Schema<string> => ({ parse: (value) => (typeof value === 'string' && value.length <= max ? { value } : { error: `Expected text of at most ${max} characters.` }) });
-/** The page's operation ID, which the hub answers once. */
-const opIdSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && value !== '' ? { value } : { error: 'Expected an operation ID.' }) };
-const trueSchema: Schema<true> = { parse: (value) => (value === true ? { value: true } : { error: 'Expected true.' }) };
 /** A command's answer once the hub did it. */
 const done = objectOf<{ done: true }>({ done: trueSchema });
 
@@ -30,7 +22,7 @@ export type RowControl = {
 const control = {
   label: stringSchema,
   until: absentOr(nullOr(numberSchema)),
-  comment: absentOr(nullOr(textUpTo(MAX_COMMENT_CHARS))),
+  comment: absentOr(nullOr(textUpTo(MAX_MESSAGE_CHARS))),
   text: absentOr(nullOr(textUpTo(MAX_INPUT_CHARS))),
   choice: absentOr(nullOr(stringSchema)),
 };
@@ -109,15 +101,14 @@ export const ROW_OPEN: Route<RowOpen, { opened: true }> = {
   path: `${PAGE_COMMAND_PATH}row-open`,
   input: {
     parse: (value) => {
-      const body = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
-      const { opId, url, workItemId, ticketId } = body;
+      const { opId, url, workItemId, ticketId }: Record<string, unknown> = isObject(value) ? value : {};
 
       // Exactly one of the two names the row.
-      if (typeof opId !== 'string' || opId === '' || typeof url !== 'string' || Number.isInteger(workItemId) === Number.isInteger(ticketId)) {
+      if ('error' in opIdSchema.parse(opId) || typeof url !== 'string' || Number.isInteger(workItemId) === Number.isInteger(ticketId)) {
         return { error: ROW_OPEN_EXPECTED };
       }
 
-      return { value: Number.isInteger(workItemId) ? { opId, url, workItemId: workItemId as number } : { opId, url, ticketId: ticketId as number } };
+      return { value: Number.isInteger(workItemId) ? { opId: opId as string, url, workItemId: workItemId as number } : { opId: opId as string, url, ticketId: ticketId as number } };
     },
   },
   response: objectOf<{ opened: true }>({ opened: trueSchema }),

@@ -1,7 +1,6 @@
 // The New session form's routes that make work or read folders (PRD R122, R82): its folders, a new session or task, and a schedule run now.
 import { FOLDERS, NEW_SESSION, SCHEDULE_RUN } from '@switchboard/core/newSessionRoutes';
 import type { NewSessionMade } from '@switchboard/core/newSessionRoutes';
-import { MAX_MESSAGE_CHARS } from '@switchboard/conversation';
 import { allowedFolder, folderPlaces, listFolder, rootList } from './folders.js';
 import type { FolderRoots } from './folders.js';
 import { handleRoute } from '../routes/server.js';
@@ -66,10 +65,6 @@ export function newSessionRoutes(deps: NewSessionDeps): RouteHandler[] {
     // Without a first message, or with `run` `now`, a standalone conversation that starts at once; with `queue` or `wait`, an ad-hoc task
     // started when a slot is free or waiting for Start. The folder must pass `allowedFolder`; the work item opens on the page.
     handleRoute(NEW_SESSION, async ({ opId, folder, provider, model, prompt, run }, { key, remote }) => {
-      if (prompt !== undefined && prompt.length > MAX_MESSAGE_CHARS) {
-        return { status: 400, body: { error: 'Expected {opId, folder, provider, model?, prompt?, run?}.' } };
-      }
-
       const providers = deps.providers();
 
       if (!providers.some((one) => one.id === provider)) {

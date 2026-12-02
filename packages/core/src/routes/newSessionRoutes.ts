@@ -1,12 +1,10 @@
 // The New session form's routes (PRD R122): the providers a session can start in, the folders it can run in, a new session or task, and a
 // schedule run now (PRD R82) (architecture.md § Web page, List header).
 import type { ModelChoice, ProviderDescriptor } from '../providers/provider.js';
-import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
+import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
-import { absentOr, arrayOf, booleanSchema, expecting, nullOr, numberSchema, objectOf, oneOf, stringSchema } from './schema.js';
+import { absentOr, arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, textUpTo, trueSchema } from './schema.js';
 import type { Schema } from './schema.js';
-
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** An object whose every value `schema` parses. */
 const recordOf = <T>(schema: Schema<T>): Schema<Record<string, T>> => ({
@@ -116,8 +114,6 @@ export interface NewSessionMade {
   run: NewSessionRun;
 }
 
-const opIdSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && value !== '' && value.length <= 200 ? { value } : { error: 'Expected an operation ID.' }) };
-
 /**
  * A standalone conversation, or with `run` `queue` or `wait` and a first message an ad-hoc task (PRD R6); the work item opens on the page. 400
  * for a folder the page may not use or a provider that is not registered, 409 with the hub's refusal; a repeated `opId` answers the first success.
@@ -132,7 +128,7 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
       folder: stringSchema,
       provider: stringSchema,
       model: { parse: (value) => (value === undefined || value === null ? { value: null } : typeof value === 'string' && value.trim() !== '' && value.length <= 200 ? { value } : { error: 'Expected a model.' }) },
-      prompt: { parse: (value) => (value === undefined || value === null ? { value: undefined } : stringSchema.parse(value)) },
+      prompt: { parse: (value) => (value === undefined || value === null ? { value: undefined } : textUpTo(MAX_MESSAGE_CHARS).parse(value)) },
       run: { parse: (value) => (value === undefined || value === null ? { value: 'now' } : oneOf<NewSessionRun>('now', 'queue', 'wait').parse(value)) },
     }),
   ),
@@ -146,7 +142,7 @@ export const SCHEDULE_RUN: Route<{ opId: string; schedule: string }, { done: tru
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-adhoc`,
   input: expecting('Expected {window, opId, schedule}.', objectOf({ opId: opIdSchema, schedule: stringSchema })),
-  response: objectOf<{ done: true; workItemId: number }>({ done: { parse: (value) => (value === true ? { value: true } : { error: 'Expected true.' }) }, workItemId: numberSchema }),
+  response: objectOf<{ done: true; workItemId: number }>({ done: trueSchema, workItemId: numberSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
 };

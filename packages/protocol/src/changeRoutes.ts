@@ -3,7 +3,7 @@
 // handler checks what the text says, such as a plain relative path or a range's points.
 import { COMMAND_MS, PAGE_COMMAND_PATH, READ_MS } from '@switchboard/core/route';
 import type { FileRoute, Route } from '@switchboard/core/route';
-import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from '@switchboard/core/schema';
+import { absentOr, arrayOf, booleanSchema, expecting, integerSchema, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema, viewOf } from '@switchboard/core/schema';
 import type { Schema } from '@switchboard/core/schema';
 import type { ChangeRow, ChangesList, CommitInfo, DiffData, FileData, SearchData, StackData, StackLink, TreeData } from './index.js';
 
@@ -78,8 +78,8 @@ export const DIFF: Route<DiffQuery, DiffData, 'GET'> = {
     new: nullOr(text),
     binary: booleanSchema,
     tooLarge: nullOr(oneOf('sides', 'patch')),
-    partial: absentOr({ parse: (value) => (value === true ? { value: true as const } : { error: 'Expected true.' }) }),
-    same: absentOr({ parse: (value) => (value === true ? { value: true as const } : { error: 'Expected true.' }) }),
+    partial: absentOr(trueSchema),
+    same: absentOr(trueSchema),
   }),
   access: page,
   timeoutMs: READ_MS,
@@ -207,7 +207,7 @@ export type ViewedTick = Range & {
   viewed: boolean;
 };
 
-const viewedSchema: Schema<ViewedTick> = objectOf<ViewedTick>({ scopeGen: integerSchema, opId: text, path: text, hash: text, viewed: booleanSchema, from: optionalText, to: optionalText });
+const viewedSchema: Schema<ViewedTick> = objectOf<ViewedTick>({ scopeGen: integerSchema, opId: opIdSchema, path: text, hash: text, viewed: booleanSchema, from: optionalText, to: optionalText });
 
 /**
  * Ticks a change row viewed at the content hash the page showed, or clears its tick, for every device. 409 when the file changed since, with its

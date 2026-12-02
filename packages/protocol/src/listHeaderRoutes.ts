@@ -1,13 +1,11 @@
 // The list header's routes (architecture.md § Web page, List header): the source toggles, Check sources now, the bell's dismissals and the
 // search further back. They are declared here, not beside Settings' in core, because the search answers the page's list rows.
-import { COMMAND_MS, PAGE_COMMAND_PATH } from '@switchboard/core/route';
+import { COMMAND_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH } from '@switchboard/core/route';
 import type { Route } from '@switchboard/core/route';
-import { arrayOf, booleanSchema, expecting, numberSchema, objectOf, stringSchema } from '@switchboard/core/schema';
+import { arrayOf, booleanSchema, expecting, isObject, numberSchema, objectOf, textUpTo } from '@switchboard/core/schema';
 import type { Schema } from '@switchboard/core/schema';
 import { pageRowSchema } from './events.js';
 import type { PageRow } from './index.js';
-
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A command's answer once the hub did it. */
 const done: Schema<{ done: true }> = { parse: (value) => (isObject(value) && value['done'] === true ? { value: { done: true } } : { error: 'Expected {done}.' }) };
@@ -67,7 +65,7 @@ export interface DoneFound {
 export const DONE_SEARCH: Route<{ text: string; since: number }, DoneFound> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-search`,
-  input: expecting('Expected {window, text, since}, the search text and the epoch milliseconds to search from.', objectOf({ text: stringSchema, since: numberSchema })),
+  input: expecting('Expected {window, text, since}, the search text and the epoch milliseconds to search from.', objectOf({ text: textUpTo(MAX_MESSAGE_CHARS), since: numberSchema })),
   response: objectOf<DoneFound>({ rows: arrayOf(pageRowSchema), more: booleanSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,

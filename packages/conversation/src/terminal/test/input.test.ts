@@ -2,7 +2,8 @@ import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CLEAR_LINE, MAX_MESSAGE_CHARS, NOT_CLEARED, NOT_TAKEN, NotWritten, SessionInput, UNREADABLE, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript } from '../input.js';
+import { MAX_MESSAGE_CHARS } from '@switchboard/core';
+import { CLEAR_LINE, NOT_CLEARED, NOT_TAKEN, NotWritten, SessionInput, UNREADABLE, blockedBy, draftExcerpt, stepsText, boxHolds, isMessage, leftOfMessage, pasteAndSubmit, pasteText, readInputScreen, sentInTranscript } from '../input.js';
 import type { InputOutcome, InputSteps, SubmitScreen } from '../input.js';
 
 let dir: string;

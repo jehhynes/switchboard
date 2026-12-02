@@ -2,9 +2,9 @@
 // § Slash commands, § Web page): a message or a card's answers sent, the prompt its terminal shows, the context meter's details and the slash
 // commands it offers. Each refuses 403 outside the page's scope and 409 for a stale `scopeGen`. The session's other input is declared in core's
 // sessionInputRoutes.ts.
-import { COMMAND_MS, CONTEXT_DETAILS_MS, PAGE_COMMAND_PATH, SEND_TRY_MS } from '@switchboard/core/route';
+import { COMMAND_MS, CONTEXT_DETAILS_MS, MAX_MESSAGE_CHARS, PAGE_COMMAND_PATH, SEND_TRY_MS } from '@switchboard/core/route';
 import type { Route } from '@switchboard/core/route';
-import { arrayOf, booleanSchema, expecting, nullOr, numberSchema, objectOf, oneOf, stringSchema, viewOf } from '@switchboard/core/schema';
+import { arrayOf, booleanSchema, expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, viewOf } from '@switchboard/core/schema';
 import type { Schema } from '@switchboard/core/schema';
 import { SLUG } from '@switchboard/conversation/questions';
 import type { ContextDetails, ContextParts, UsageWindow } from '@switchboard/conversation/contextMeter';
@@ -12,12 +12,10 @@ import type { ScreenPrompt, SlashCommand } from '@switchboard/conversation';
 import { messageSchema } from './events.js';
 import type { MessageView } from './index.js';
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-
 /** One question's answer from a card: the letters picked and the comment. */
 export type CardAnswer = { card: string; slug: string; letters: string[]; other: string };
 
-/** The answers a card's Send posts: up to 8 rows, at most one per question. */
+/** The answers a card's Send posts: up to 8 rows, at most one per question, each comment at most {@link MAX_MESSAGE_CHARS} characters. */
 function cardAnswers(value: unknown): CardAnswer[] | null {
   if (!Array.isArray(value) || value.length === 0 || value.length > 8) {
     return null;
@@ -26,7 +24,7 @@ function cardAnswers(value: unknown): CardAnswer[] | null {
   const parsed = value.map((one: unknown) => {
     const { card, slug, letters, other } = (isObject(one) ? one : {}) as Record<string, unknown>;
 
-    return typeof card === 'string' && /^reply:[^#\s]{1,200}$/.test(card) && typeof slug === 'string' && SLUG.test(slug) && Array.isArray(letters) && letters.length <= 8 && letters.every((letter) => typeof letter === 'string' && /^[A-H]$/.test(letter)) && typeof other === 'string'
+    return typeof card === 'string' && /^reply:[^#\s]{1,200}$/.test(card) && typeof slug === 'string' && SLUG.test(slug) && Array.isArray(letters) && letters.length <= 8 && letters.every((letter) => typeof letter === 'string' && /^[A-H]$/.test(letter)) && typeof other === 'string' && other.length <= MAX_MESSAGE_CHARS
       ? { card, slug, letters: letters as string[], other }
       : null;
   });
@@ -46,7 +44,7 @@ export type Send = { scopeGen: number; opId: string; sessionId: string; launch: 
 const SEND_EXPECTED = 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.';
 const sendFields = objectOf<{ scopeGen: number; opId: string; sessionId: string; launch: string | null }>({
   scopeGen: numberSchema,
-  opId: { parse: (value) => (typeof value === 'string' && value !== '' && value.length <= 200 ? { value } : { error: 'Expected an operation ID.' }) },
+  opId: opIdSchema,
   sessionId: stringSchema,
   launch: nullOr(stringSchema),
 });
@@ -72,7 +70,19 @@ export const SEND: Route<Send, { message: MessageView }> = {
 
       const flags = { ...(command === undefined ? {} : { command }), ...(dictated === undefined ? {} : { dictated }) };
 
-      return { value: given === null ? { ...fields.value, ...flags, text: text as string } : { ...fields.value, ...flags, answers: given } };
+      if (given !== null) {
+        return { value: { ...fields.value, ...flags, answers: given } };
+      }
+
+      if ((text as string).trim() === '') {
+        return { error: 'The message is empty.' };
+      }
+
+      if ((text as string).length > MAX_MESSAGE_CHARS) {
+        return { error: `The message is longer than ${MAX_MESSAGE_CHARS.toLocaleString('en-US')} characters.` };
+      }
+
+      return { value: { ...fields.value, ...flags, text: text as string } };
     },
   },
   response: objectOf<{ message: MessageView }>({ message: messageSchema }),

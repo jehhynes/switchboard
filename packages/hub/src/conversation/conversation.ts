@@ -1,10 +1,10 @@
 import type { LogLevel } from '@switchboard/core';
-import { plainError, RepeatedLog, seconds } from '@switchboard/core';
+import { MAX_MESSAGE_CHARS, opIdSchema, plainError, RepeatedLog, seconds } from '@switchboard/core';
 import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switchboard/core';
 import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, ProviderSessionView, Store } from '@switchboard/core';
 import { artifactsDir, backgroundCounts, PERMISSION_PROMPT, START_PROMPT, waitsOnLimit } from '@switchboard/core';
 import type { BackgroundCounts, ViewSettings } from '@switchboard/core';
-import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, MAX_MESSAGE_CHARS, NotWritten, answerMessage, cardSteps, currentStep, messageTags, pasteText, questionKey, resolveAnswers, SLUG } from '@switchboard/conversation';
+import { ArtifactFolder, EXTERNAL_NAME, ExternalArtifacts, externalFile, externalName, inGit, joinMessages, NotWritten, answerMessage, cardSteps, currentStep, messageTags, pasteText, questionKey, resolveAnswers, SLUG } from '@switchboard/conversation';
 import type { UsageWindow } from '@switchboard/conversation';
 import type { CardDraft, CarriedQuestion, QuestionLedger } from '@switchboard/conversation';
 import type { MessageAnswer } from '@switchboard/core';
@@ -23,6 +23,7 @@ import type { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes
 import type { POOL_ACTION, ROW_ACTION, ROW_COMMAND, ROW_MOVE, ROW_OPEN, ROW_PASTE } from '@switchboard/core/rowRoutes';
 import type { ANSWER, PROMPT_KEY, RESUME } from '@switchboard/core/sessionInputRoutes';
 import type { COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } from '@switchboard/protocol/sessionRoutes';
+import { doneOr } from '../routes/server.js';
 import type { ReplyTo, RouteReply } from '../routes/server.js';
 import type { StreamEvent } from '@switchboard/core/event';
 import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationChange, InputOutcome, InputSteps, PromptKey, ScreenPrompt, SlashCommand } from '@switchboard/conversation';
@@ -864,7 +865,7 @@ export class ConversationService {
     const { window, scopeGen, opId, sessionId, card, draft, slug } = body;
     const fields = name === 'card-draft' ? 'card, draft' : 'card, slug';
 
-    if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof opId !== 'string' || typeof sessionId !== 'string' || typeof card !== 'string' || !/^reply:[^#\s]{1,200}$/.test(card)) {
+    if (typeof window !== 'string' || typeof scopeGen !== 'number' || 'error' in opIdSchema.parse(opId) || typeof sessionId !== 'string' || typeof card !== 'string' || !/^reply:[^#\s]{1,200}$/.test(card)) {
       return { status: 400, body: { error: `Expected {window, scopeGen, opId, sessionId, ${fields}}.` } };
     }
 
@@ -2140,8 +2141,8 @@ export class ConversationService {
 
   /**
    * `send` (`SEND`, architecture.md § Typing a message): a message typed in the window's composer to its current session. Refused with 403 outside the
-   * window's scope, 409 for a stale `scopeGen`, a session that cannot take it or one resumed under another launch, and 400 for an empty or long
-   * text. The message is stored `open` and answered at once; its typing runs in the session's queue, and its delivery arrives as `message`
+   * window's scope, 409 for a stale `scopeGen`, a session that cannot take it or one resumed under another launch; the declaration refuses an empty or
+   * long text. The message is stored `open` and answered at once; its typing runs in the session's queue, and its delivery arrives as `message`
    * events. A repeated `opId` returns the message it added and types nothing again. `command` types a slash command chosen from the composer's
    * list without the escape that keeps every other message a message; it must be one line that starts with `/name`.
    */
@@ -2150,11 +2151,6 @@ export class ConversationService {
     const given = 'answers' in input ? input.answers : null;
     // A card's Send posts its answers, whose text the hub writes (`answerMessage`).
     const text = 'text' in input ? input.text : '';
-
-    // The declaration checks the answers' form; their comments' length is the conversation's limit.
-    if (given !== null && given.some((one) => one.other.length > MAX_MESSAGE_CHARS)) {
-      return { status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.' } };
-    }
 
     const scope = this.deps.pageScopes.scope(window);
 
@@ -2178,14 +2174,6 @@ export class ConversationService {
 
     if (earlier !== null) {
       return { status: 200, body: { message: itemView({ type: 'message', ...earlier }) } };
-    }
-
-    if (given === null && text.trim() === '') {
-      return { status: 400, body: { error: 'The message is empty.' } };
-    }
-
-    if (text.length > MAX_MESSAGE_CHARS) {
-      return { status: 400, body: { error: `The message is longer than ${MAX_MESSAGE_CHARS.toLocaleString('en-US')} characters.` } };
     }
 
     if (command === true && !SLASH_COMMAND.test(text.trim())) {
@@ -2513,11 +2501,14 @@ export class ConversationService {
    * from the same page or the page reconnected under a new key, answers the first session and starts none while the page shows its work item.
    */
   pageConversation(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, scopeGen, opId, provider, text } = body;
+    const { window, scopeGen, provider, text } = body;
+    const parsedOp = opIdSchema.parse(body['opId']);
 
-    if (typeof window !== 'string' || typeof scopeGen !== 'number' || typeof opId !== 'string' || opId === '' || opId.length > 200 || typeof text !== 'string' || text.length > MAX_MESSAGE_CHARS) {
+    if (typeof window !== 'string' || typeof scopeGen !== 'number' || 'error' in parsedOp || typeof text !== 'string' || text.length > MAX_MESSAGE_CHARS) {
       return { status: 400, body: { error: 'Expected {window, scopeGen, opId, text, provider?}.' } };
     }
+
+    const opId = parsedOp.value;
     if (provider !== undefined && (typeof provider !== 'string' || !this.#registered(provider))) return { status: 400, body: { error: this.#providerChoiceError() } };
 
     const scope = this.deps.pageScopes.isPage(window) ? this.deps.pageScopes.scope(window) : null;
@@ -2682,11 +2673,6 @@ export function refusal(page: { known: boolean; scope: PageScope | null }, scope
   }
 
   return sessionId !== null && !reads && scope.earlier === true ? { status: 409, body: { error: EARLIER_SESSION } } : null;
-}
-
-/** A row command's answer: done, or 409 with why not. */
-function doneOr(why: string | null): RouteReply<{ done: true }> {
-  return why === null ? { status: 200, body: { done: true } } : { status: 409, body: { error: why } };
 }
 
 /** Keeps a row command's answer by its page key and `opId`, the last 100. */

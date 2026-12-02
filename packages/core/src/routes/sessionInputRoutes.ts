@@ -4,16 +4,11 @@
 // packages/protocol's sessionRoutes.ts.
 import { COMMAND_MS, PAGE_COMMAND_PATH } from './route.js';
 import type { Route } from './route.js';
-import { expecting, nullOr, numberSchema, objectOf, oneOf, stringSchema } from './schema.js';
+import { expecting, isObject, nullOr, numberSchema, objectOf, oneOf, opIdSchema, stringSchema, trueSchema } from './schema.js';
 import type { Schema } from './schema.js';
 
 /** The most text one `console-input` types: a pasted block, not a message, which the composer sends. */
 export const CONSOLE_INPUT_CHARS = 64 * 1024;
-
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const trueSchema: Schema<true> = { parse: (value) => (value === true ? { value: true } : { error: 'Expected true.' }) };
-/** The page's operation ID, which the hub answers once. */
-const opIdSchema: Schema<string> = { parse: (value) => (typeof value === 'string' && value !== '' ? { value } : { error: 'Expected an operation ID.' }) };
 
 /** A native request's answer: a permission's decision, or each question's answer by its ID. */
 export type RequestAnswer = { scopeGen: number; sessionId: string; requestId: string; answer: string | Record<string, string> };
@@ -38,7 +33,7 @@ export type Resume = { scopeGen: number; opId: string; sessionId: string };
 export const RESUME: Route<Resume, { resumed: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}resume`,
-  input: expecting('Expected {window, scopeGen, opId, sessionId}.', objectOf<Resume>({ scopeGen: numberSchema, opId: stringSchema, sessionId: stringSchema })),
+  input: expecting('Expected {window, scopeGen, opId, sessionId}.', objectOf<Resume>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema })),
   response: objectOf<{ resumed: true }>({ resumed: trueSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
