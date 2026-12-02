@@ -675,7 +675,7 @@ describe('Codex sessions with a release pending (architecture.md § Codex runner
     const h = setup(config({ provider: 'codex' }), () => T0, { codexAppServer });
     store = h.store;
     vi.spyOn(h.runtime.codexTerminals, 'end').mockResolvedValue();
-    h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: 'D:/repo', start: true });
+    h.runtime.send({ type: 'adhoc', prompt: 'Do it', repoRoot: join(home, 'repo'), start: true });
     await h.activity.settled();
     h.runtime.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null });
     expect(h.store.sessions.session('s1')).toMatchObject({ execution: 'app-server', nativeSessionId: 's1-thread', state: 'idle' });
