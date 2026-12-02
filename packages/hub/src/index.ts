@@ -16,7 +16,7 @@ export * from './changes/git.js';
 export * from './runtime.js';
 export * from './sessions/report.js';
 export * from './read-model/dock.js';
-export * from './sessions/holderInstall.js';
+export * from './install/holderInstall.js';
 export * from './sessions/holder.js';
 export * from './sessions/attach.js';
 export * from './sessions/held.js';

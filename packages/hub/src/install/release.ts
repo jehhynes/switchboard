@@ -3,7 +3,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rm
 import { join } from 'node:path';
 import { hubBundlePath, switchboardHome } from '@switchboard/core';
 import { installBundle } from './bundle.js';
-import { installHolder } from '../sessions/holderInstall.js';
+import { installHolder } from './holderInstall.js';
 import { installBrowserExtension } from './browserExtension.js';
 import { installDiffViewer } from './pageAssets.js';
 import { takeLock } from '../lifecycle/processLock.js';

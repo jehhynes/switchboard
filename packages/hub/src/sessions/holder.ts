@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { answers } from '@switchboard/core';
 import { HolderClient, HolderError, LOG_FILE, PROTOCOL, holderLockAddress, killTree, parseHolderRecord, recordPath } from '@switchboard/holder';
 import type { ConnectOptions, HolderRecord, SessionEntry, SpawnRequest } from '@switchboard/holder';
-import { currentHolderBuild, reserveHolderBuild } from './holderInstall.js';
+import { currentHolderBuild, reserveHolderBuild } from '../install/holderInstall.js';
 
 /** How long a started holder may take to answer (architecture.md § Terminal holder). */
 export const HOLDER_START_MS = 10_000;
