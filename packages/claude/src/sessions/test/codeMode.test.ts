@@ -693,7 +693,6 @@ describe('CodeModeRunner.observe', () => {
     holder.list = () => Promise.reject(new HolderError(UNANSWERED));
 
     expect(await runner().observe([session()])).toEqual({ error: UNANSWERED });
-    expect(await runner().isBackground({ sessionId: 'sb-1', shortId: null })).toBe(false);
     expect(await runner().reconcile([session({ state: 'starting' })])).toEqual([{ sessionId: 'sb-1', pending: 'The terminal holder did not answer.' }]);
   });
 
@@ -813,10 +812,8 @@ describe('CodeModeRunner.observe', () => {
 describe('CodeModeRunner stop, resume and reconcile', () => {
   it('stops by killing the session in the holder; an unheld session or a gone holder has stopped already', async () => {
     holder.entries = [entry('sb-1')];
-    expect(await runner().isBackground({ sessionId: 'sb-1', shortId: null })).toBe(true);
     expect(await runner().stop({ sessionId: 'sb-1', shortId: null }, 'operator')).toBeNull();
     expect(holder.killed).toEqual(['sb-1']);
-    expect(await runner().isBackground({ sessionId: 'sb-1', shortId: null })).toBe(false);
     expect(await runner().stop({ sessionId: 'sb-9', shortId: null }, 'operator')).toBeNull();
 
     holder.entries = [entry('sb-1')];
@@ -825,7 +822,6 @@ describe('CodeModeRunner stop, resume and reconcile', () => {
 
     lookup = { gone: true };
     expect(await runner().stop({ sessionId: 'sb-1', shortId: null }, 'operator')).toBeNull();
-    expect(await runner().isBackground({ sessionId: 'sb-1', shortId: null })).toBe(false);
   });
 
 

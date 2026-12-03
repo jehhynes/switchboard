@@ -1,5 +1,5 @@
 import type { LogLevel } from '@switchboard/core';
-import { MAX_MESSAGE_CHARS, opIdSchema, plainError, REFUSAL, RepeatedLog, seconds } from '@switchboard/core';
+import { MAX_MESSAGE_CHARS, opIdSchema, plainError, REFUSAL, RepeatedLog, seconds, SESSION_ENDED } from '@switchboard/core';
 import { countsUnread, inTranscript, stateStale, summarizeMessage } from '@switchboard/core';
 import type { ConversationMessage, ConversationReply, ConversationState, Provider, Registry, ReportTool, Session, ProviderSessionView, Store } from '@switchboard/core';
 import { artifactsDir, backgroundCounts, PERMISSION_PROMPT, START_PROMPT, waitsOnLimit } from '@switchboard/core';
@@ -25,7 +25,7 @@ import { operationKey, record, repeated } from '../routes/operations.js';
 import type { ReplyTo } from '../routes/server.js';
 import type { StreamEvent } from '@switchboard/core/event';
 import type { Artifact, ArtifactTag, ContextDetails, ContextView, ConversationChange, InputOutcome, InputSteps, PromptKey, ScreenPrompt, SlashCommand } from '@switchboard/conversation';
-import { SESSION_ENDED, SESSION_RELAUNCHED } from '../runtime.js';
+import { SESSION_RELAUNCHED } from '../runtime.js';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
 import { artifactFile, artifactMime, findFiles } from '../access/page.js';

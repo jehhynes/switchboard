@@ -122,7 +122,6 @@ describe('ExternalSessionRunner', () => {
     const claude = runner(exec);
 
     expect(await claude.start({ type: 'start-session', sessionId: 's1', workItemId: 1, kind: 'task', provider: 'claude', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'auto', model: null })).toEqual({ error: NOT_HELD });
-    expect(await claude.isBackground({ sessionId: 's1', shortId: '1a2b3c4d' })).toBe(false);
     expect(await claude.reconcile([session({ state: 'starting', shortId: null, nativeSessionId: null })])).toEqual([{ sessionId: 's1', failed: 'Switchboard stopped while the session was starting.' }]);
     expect(exec).not.toHaveBeenCalled();
 

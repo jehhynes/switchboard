@@ -47,7 +47,6 @@ describe('sessions (PRD R107)', () => {
     expect(await runner.start({ type: 'start-session', sessionId: 's1', workItemId: 1, kind: 'task', provider: 'codex', cwd: 'D:/git/widgets', prompt: 'p', contract: 'c', name: 'n', permissionMode: 'bypassPermissions', model: null })).toEqual({ error: EXEC_RETIRED });
     expect(await runner.observe([])).toEqual({ sessions: [] });
     expect(runner.markers([]).size).toBe(0);
-    expect(await runner.isBackground({ sessionId: 's1', shortId: 'thread-1' })).toBe(false);
     expect(await runner.stop({ sessionId: 's1', shortId: 'thread-1' }, 'operator')).toEqual({ error: EXEC_RETIRED });
     expect(await runner.reconcile([{ id: 's1' } as never])).toEqual([{ sessionId: 's1', failed: 'Switchboard stopped while the session was starting.' }]);
   });

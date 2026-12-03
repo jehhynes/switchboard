@@ -1,5 +1,6 @@
-import { onPath } from '@switchboard/core';
-import type { Exec, ModelChoice, Playbook, ProviderDeclaration, ProviderKind, SessionLaunch, Settings } from '@switchboard/core';
+import { onPath, resumesHeld } from '@switchboard/core';
+import type { Exec, ModelChoice, Playbook, ProviderDeclaration, ProviderKind, Session, SessionLaunch, SessionOps, Settings } from '@switchboard/core';
+import type { HeldResume } from './sessions/heldResume.js';
 import { classify } from './triage/classifier.js';
 import { CLAUDE_INSTRUCTIONS } from './sessions/instructions.js';
 import { CLAUDE_SETTINGS, claudeOwnsModel } from './settings.js';
@@ -37,16 +38,38 @@ export function claudeLaunch(settings: Settings, newUuid: () => string): Session
   return { codeMode: true, nativeSessionId: newUuid(), launchId: newUuid(), ...(settings.sessions.codeMode ? {} : { withoutCodeMode: true }) };
 }
 
+/**
+ * What the hub can do with a Claude session: a held one, or an ended one that was never held, attaches and resumes in the terminal holder
+ * (PRD R81, R93, R95); one in the operator's own window takes nothing.
+ */
+export function claudeSession(session: Session, held: Pick<HeldResume, 'attach'>): SessionOps {
+  if (session.codeMode !== true && !resumesHeld(session)) {
+    return {};
+  }
+
+  const attach = () => held.attach(session.id);
+
+  return {
+    attach,
+    resume: async () => {
+      const result = await attach();
+
+      return 'refused' in result ? result.refused : null;
+    },
+  };
+}
+
 /** Claude Code as the hub knows it before running it. */
 export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, settings: CLAUDE_SETTINGS, ownsModel: claudeOwnsModel, view: claudeView };
 
 /**
- * Claude Code as a provider; `settingsPath` is Claude's user settings, whose routing variables triage runs get, and `foreign` whether another
- * registered provider owns a model.
+ * Claude Code as a provider; `settingsPath` is Claude's user settings, whose routing variables triage runs get, `foreign` whether another
+ * registered provider owns a model, and `held` attaches to its held sessions.
  */
-export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign: (model: string) => boolean }): ProviderKind {
+export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign: (model: string) => boolean; held: Pick<HeldResume, 'attach'> }): ProviderKind {
   return {
     ...CLAUDE,
+    session: (session) => claudeSession(session, deps.held),
     available: (settings) => onPath(settings.sessions.claudePath),
     models: async (settings, playbooks) => ({ configured: settings.sessions.model, choices: claudeModelChoices(settings, playbooks, deps.foreign) }),
     classify: (input, settings) => classify({ ...input, claudePath: settings.sessions.claudePath, settingsPath: deps.settingsPath }, deps.exec),

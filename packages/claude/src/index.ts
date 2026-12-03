@@ -15,3 +15,4 @@ export * from './provider.js';
 export * from './sessions/instructions.js';
 export * from './settings.js';
 export * from './view.js';
+export * from './sessions/heldResume.js';

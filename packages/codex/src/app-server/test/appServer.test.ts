@@ -115,7 +115,7 @@ describe('Codex app-server runner', () => {
     expect(p.session.nativeSessionId).toBe('thread-1');
     expect(p.sent.find(m => m['method'] === 'thread/start')?.['params']).toMatchObject({ cwd: p.action.cwd, approvalPolicy: 'never', approvalsReviewer: 'user', sandbox: 'read-only', model: 'test-model', developerInstructions: 'contract and rules' });
     expect(p.sent.find(m => m['method'] === 'turn/start')?.['params']).toEqual({ threadId: 'thread-1', clientUserMessageId: 'sb-start-s1', input: [{ type: 'text', text: '$skill 12' }] });
-    expect(await p.runner.isBackground()).toBe(true); expect(await p.runner.installHooks()).toBeNull(); expect(p.runner.markers([]).size).toBe(0);
+    expect(await p.runner.installHooks()).toBeNull(); expect(p.runner.markers([]).size).toBe(0);
   });
 
   it('leaves a promptless thread idle and refuses unsupported modes', async () => {

@@ -818,21 +818,6 @@ export class CodeModeRunner implements SessionRunner {
     }
   }
 
-  /** A Code Mode session runs in Switchboard's own process while the holder holds it live. */
-  async isBackground(target: SessionTarget): Promise<boolean> {
-    const found = await this.deps.holder(false);
-
-    if (!('holder' in found)) {
-      return false;
-    }
-
-    try {
-      return (await found.holder.list()).some((entry) => entry.session === target.sessionId && entry.exitedAt === null);
-    } catch {
-      return false;
-    }
-  }
-
   /** The members of a session's last process tree still running: a pid listed with the same creation time, so a reused pid does not match (PRD R95). */
   async leftovers(tree: Array<{ pid: number; created: string }>): Promise<Array<{ pid: number; created: string }> | { error: string }> {
     if (tree.length === 0) {

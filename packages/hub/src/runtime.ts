@@ -5,20 +5,21 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, statSync, watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { CLAUDE, claudeProvider, ExternalSessionRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, HOOKS_REQUIRED, markerPass, pruneMarkers, readRoster, readTranscriptLaunch, readTranscriptLimit } from '@switchboard/claude';
-import { CODEX, codexProvider, RetiredExecRunner, AppServer, AppServerRunner } from '@switchboard/codex';
+import { CLAUDE, claudeProvider, ExternalSessionRunner, CODE_MODE_IDLE_MS, findTranscript, CodeModeRunner, HeldResume, markerPass, pruneMarkers, readRoster, readTranscriptLimit } from '@switchboard/claude';
+import type { ResumeLaunch } from '@switchboard/claude';
+import { CODEX, codexProvider, RetiredExecRunner, AppServer, AppServerRunner, ThreadResume } from '@switchboard/codex';
 import type { Exec } from '@switchboard/claude';
 import type { FlowAction, FlowEvent, FlowResult, HandledWork, LimitReading, MarkerReading, SessionLimit, ObservedFork, ObservedSession, PermissionMode, Provider, Session, SessionRunner, SessionState, Source, StartResult, SourceSettings, Store, Ticket, TicketLookup, Triage, Worktree, Reconciled } from '@switchboard/core';
 import { CONTINUE_TEXT, givesUp, keptFields, waitsOnLimit } from '@switchboard/core';
-import type { ProviderDeclarations, ProviderKind, Registry, ReportReaders, ReportTool } from '@switchboard/core';
-import { activeSession, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, recordRefusal, registry, resumesHeld, sessionName, sessionContract, switchboardHome, triageModel } from '@switchboard/core';
+import type { AttachResult, ProviderDeclarations, ProviderKind, Registry, ReportReaders, ReportTool, SessionOps } from '@switchboard/core';
+import { activeSession, artifactsDir, awaitsRecheck, QUESTION_CARD, executableDirOnPath, handle, launchOptions, nothingNew, recordRefusal, registry, SESSION_ENDED, sessionName, sessionContract, switchboardHome, triageModel } from '@switchboard/core';
 import { ignorePaused } from './activity.js';
 import type { Activity } from './activity.js';
 import type { Config } from './settings/config.js';
 import { reportedWorktree } from './changes/git.js';
 import type { Git } from './changes/git.js';
 import { HolderError, Viewer, recordPath } from '@switchboard/holder';
-import { conversationRules, NotWritten, transcriptEnd } from '@switchboard/conversation';
+import { conversationRules, NotWritten } from '@switchboard/conversation';
 import { questionIndex, questionsSince } from './conversation/questions.js';
 import type { SessionEntry } from '@switchboard/holder';
 import { findHeld, heldFromHolder } from './sessions/held.js';
@@ -26,6 +27,7 @@ import type { HeldSession, HolderRestartState, HolderState } from './sessions/he
 import { olderHolder } from './sessions/holderCli.js';
 import { HolderLink } from './sessions/holder.js';
 import { CodexTerminals } from './sessions/codexTerminal.js';
+import { SessionLanes } from './sessions/lanes.js';
 import type { HolderLinkDeps } from './sessions/holder.js';
 import { buildSnapshot } from './read-model/snapshot.js';
 import type { Snapshot, SnapshotInputs } from './read-model/snapshot.js';
@@ -57,7 +59,6 @@ export const INPUT_SETTLE_MS = 60_000;
 /** How long after a turn end the hub keeps reading the transcript for a limit line written after the turn's marker (mechanics M100). */
 export const LIMIT_READ_MS = 120_000;
 /** Why a message cannot be typed into a session (architecture.md § Typing a message). */
-export const SESSION_ENDED = 'The session has ended.';
 export const SESSION_RELAUNCHED = 'The session restarted while you typed. Send the message again.';
 /** What each flow action is doing, as a restart onto a new build names it while it waits (architecture.md § Hub lifecycle). */
 const ACTION_REASONS: Record<FlowAction['type'], string> = { triage: 'a triage is running', 'start-session': 'a session is starting', 'stop-session': 'a session is being ended' };
@@ -79,12 +80,6 @@ export interface HeldViewHandlers {
   /** The holder ended the view, with why when it was not the program's exit. */
   onClose(error: string | null): void;
 }
-
-/** How long `POST /attach` defers a held session's end for its client to connect (architecture.md § Code Mode sessions). */
-export const ATTACH_RESERVATION_MS = 15_000;
-
-/** `POST /attach`'s answer: the holder to connect to and the session to attach, or why not, with its HTTP status. */
-export type AttachResult = { port: number; token: string; session: string } | { refused: string; status: 404 | 409 };
 
 /** A runner per agent, and the Code Mode runner for Claude sessions held in the terminal holder (PRD R93). */
 export type RunnerKey = BuiltInProvider | 'codeMode' | 'codexAppServer';
@@ -211,18 +206,12 @@ export class Runtime {
   private readonly runners: Record<RunnerKey, SessionRunner>;
   /** The terminal holder of this home, connected on first use (PRD R94). */
   private readonly holder: HolderLink;
-  /** Code Mode sessions whose end runs now, so a retry does not end one twice and an attach waits for it (PRD R95). */
-  private readonly ending = new Map<string, Promise<void>>();
+  /** Each session's end and resume that run now, and the attach and input reservations that defer a held session's end (PRD R95). */
+  private readonly lanes: SessionLanes;
+  /** Attaches to and resumes held Claude sessions, which a roster read also holds again when a stopped hub resumed one (PRD R95). */
+  private readonly heldResume: HeldResume;
   /** The state each live session's latest marker or roster entry showed, so a held turn end yields to a later state, such as its next turn (`deferTurnEnds`); `apply` drops a session once it ends. */
   private readonly observed = new Map<string, SessionState>();
-  /** Attach reservations: until when each defers its session's end, for the client to connect (PRD R95). */
-  private readonly reservations = new Map<string, number>();
-  /** Input reservations: how many messages each session's conversation is typing, which defer its end as a terminal does (architecture.md § Typing a message). */
-  private readonly inputs = new Map<string, number>();
-  /** Sessions whose resume spawn runs now; roster reads leave them out (PRD R95). */
-  private readonly resuming = new Set<string>();
-  /** The attach in flight per session, which concurrent attaches share, so a session is never resumed twice. */
-  private readonly attaching = new Map<string, Promise<AttachResult>>();
   /** Code Mode sessions whose end waits for an attached terminal, logged once each. */
   private readonly deferred = new Set<string>();
   /** The holder's last list (PRD R94); a failed read keeps it. */
@@ -261,9 +250,8 @@ export class Runtime {
     const nodePath = () => this.config.settings.sessions.nodePath;
     const codexPath = () => this.config.settings.sessions.codexPath;
 
+    this.lanes = new SessionLanes({ activity: deps.activity, now: deps.now });
     this.codexServer = new AppServer({ codexPath, codexHome: codex.home, env: codex.env, log: deps.log });
-    this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null }));
-    this.providers.add('codex', codexProvider({ exec: deps.exec, server: this.codexServer, home: codex.home, env: codex.env }));
     this.codexAppServer = new AppServerRunner({
       server: this.codexServer,
       session: id => deps.store.sessions.session(id),
@@ -300,7 +288,7 @@ export class Runtime {
       codexHome: codex.home,
       env: codex.env,
       hasTurns: (session) => this.codexAppServer.hasTurns(session.nativeSessionId!),
-      ending: (id) => this.ending.get(id),
+      ending: (id) => this.lanes.endOf(id),
       log: deps.log,
     });
 
@@ -333,6 +321,47 @@ export class Runtime {
           },
         }),
     };
+
+    const latest = (session: Session) => deps.store.sessions.sessionsFor(session.workItemId).at(-1)?.id === session.id;
+    const resuming = <T>(work: () => Promise<T>) => deps.activity.run('a session is being attached or resumed', work);
+    const held = (this.heldResume = new HeldResume({
+      holder: (start) => this.holder.find(start),
+      holderRecord: () => this.holder.record(),
+      session: (id) => deps.store.sessions.session(id),
+      latest,
+      launch: (session) => this.resumeLaunch(session),
+      lanes: this.lanes,
+      runner: this.runners.codeMode,
+      live: (nativeSessionId) => this.runners.claude.live?.(nativeSessionId) ?? Promise.resolve({ error: 'The Claude runner cannot read the roster.' }),
+      projects: join(dirname(deps.claudeSettings), 'projects'),
+      hooks,
+      readRoster: () => this.readRoster(),
+      guard: (sessionId, pids) => {
+        if (pids === null) {
+          this.guarded.delete(sessionId);
+        } else {
+          this.guarded.set(sessionId, pids);
+          this.changed();
+        }
+      },
+      followFrom: (sessionId, transcript, offset) => deps.store.conversations.setCheckpoint({ sessionId, transcript, offset, lastUuid: null, lastAt: deps.now() }),
+      send: (event) => this.send(event),
+      run: resuming,
+      log: deps.log,
+    }));
+    const threads = new ThreadResume({
+      session: (id) => deps.store.sessions.session(id),
+      latest,
+      lanes: this.lanes,
+      runner: this.codexAppServer,
+      send: (event) => this.send(event),
+      run: resuming,
+      track: (work) => this.track('a session is being attached or resumed', work),
+      log: deps.log,
+    });
+
+    this.providers.add('claude', claudeProvider({ exec: deps.exec, settingsPath: deps.claudeSettings, foreign: (model) => triageModel('claude', model, this.providers.all()) === null, held }));
+    this.providers.add('codex', codexProvider({ exec: deps.exec, server: this.codexServer, home: codex.home, env: codex.env, threads }));
     this.pullRequests = new PullRequestStatuses({ codeHosts: deps.codeHosts ?? [], store: deps.store, activity: deps.activity, changed: () => this.changed(), now: deps.now, log: deps.log });
     this.sources = new SourcesService({
       config: () => this.config,
@@ -470,10 +499,12 @@ export class Runtime {
 
     // Each stopped session is resumed even when the restart failed, into whichever holder runs.
     for (const [session, key] of keys) {
-      const result = await this.attach(session).catch((failure: Error) => ({ refused: failure.message, status: 409 as const }));
+      const stored = store.sessions.session(session);
+      const attach = stored === null ? undefined : this.sessionOps(stored).attach;
+      const result = attach === undefined ? { refused: `No held session ${session}.` } : await attach().catch((failure: Error) => ({ refused: failure.message, status: 409 as const }));
 
       // No terminal connects to a session the restart resumes, so its end is not deferred for one.
-      this.reservations.delete(session);
+      this.lanes.unreserve(session);
 
       if ('refused' in result) {
         this.deps.log(`holder restart: session ${session} did not resume: ${result.refused}`, 'warn');
@@ -1071,7 +1102,7 @@ export class Runtime {
     if (this.stopped) return;
 
     // A session being resumed has no launch the read could tell its new process by, so the read leaves it to the next one (PRD R95).
-    const sessions = this.deps.store.sessions.startedSessions().filter((session) => !this.resuming.has(session.id));
+    const sessions = this.deps.store.sessions.startedSessions().filter((session) => !this.lanes.isResuming(session.id));
 
     if (sessions.length === 0) {
       return;
@@ -1136,7 +1167,7 @@ export class Runtime {
       const now = this.deps.store.sessions.session(session.id);
 
       // A session that ended during the read, as by Stop, was read live before its end, so the read says nothing about it.
-      if (this.resuming.has(session.id) || (now?.launchId ?? null) !== launches.get(session.id) || (now?.state === 'ended' && !endedBefore.has(session.id))) {
+      if (this.lanes.isResuming(session.id) || (now?.launchId ?? null) !== launches.get(session.id) || (now?.state === 'ended' && !endedBefore.has(session.id))) {
         stale.add(session.id);
       }
     }
@@ -1145,7 +1176,7 @@ export class Runtime {
 
     // Only a session already ended when the read began can be one a stopped hub resumed.
     for (const entry of observed.filter((one) => !stale.has(one.sessionId) && endedBefore.has(one.sessionId))) {
-      this.reviveHeld(entry.sessionId);
+      this.heldResume.revive(entry.sessionId);
     }
 
     if (fresh.length > 0) {
@@ -1168,7 +1199,7 @@ export class Runtime {
 
     // An end deferred while a terminal is attached, including one a stopped hub left, is tried again (PRD R95).
     for (const session of this.deps.store.sessions.activeSessions()) {
-      if (session.codeMode === true && session.releasing && !session.released && !this.ending.has(session.id)) {
+      if (session.codeMode === true && session.releasing && !session.released && !this.lanes.ending(session.id)) {
         this.track(ACTION_REASONS['stop-session'], () => this.run({ type: 'stop-session', sessionId: session.id, provider: session.provider, shortId: session.shortId, reason: 'release', codeMode: true }));
       }
     }
@@ -1800,13 +1831,14 @@ export class Runtime {
    */
   async reserveInput(sessionId: string, launch: string | null): Promise<{ release(): void } | { refused: string }> {
     for (;;) {
-      while (this.ending.has(sessionId)) {
-        await this.ending.get(sessionId);
+      // Checked again once the wait ends, since another end can start during it.
+      while (this.lanes.ending(sessionId)) {
+        await this.lanes.afterEnd(sessionId);
       }
 
-      const resume = this.attaching.get(sessionId);
+      const resume = this.lanes.resumeOf(sessionId);
 
-      if (resume === undefined || !this.resuming.has(sessionId)) {
+      if (resume === undefined) {
         break;
       }
 
@@ -1823,27 +1855,7 @@ export class Runtime {
       return { refused: SESSION_RELAUNCHED };
     }
 
-    this.inputs.set(sessionId, (this.inputs.get(sessionId) ?? 0) + 1);
-
-    let released = false;
-
-    return {
-      release: () => {
-        if (released) {
-          return;
-        }
-
-        released = true;
-
-        const left = (this.inputs.get(sessionId) ?? 1) - 1;
-
-        if (left > 0) {
-          this.inputs.set(sessionId, left);
-        } else {
-          this.inputs.delete(sessionId);
-        }
-      },
-    };
+    return this.lanes.typing(sessionId);
   }
 
   /** What the snapshot shows beyond the store, as one structured-cloneable message for the snapshot worker. */
@@ -1919,7 +1931,7 @@ export class Runtime {
 
     // A Codex terminal whose end failed, or that a stopped hub left, still keeps its ended session's thread loaded, so it is ended again; a session
     // still releasing is left to its release, which a new turn can cancel.
-    for (const entry of entries.filter((one) => one.exitedAt === null && !this.ending.has(one.session))) {
+    for (const entry of entries.filter((one) => one.exitedAt === null && !this.lanes.ending(one.session))) {
       const session = this.deps.store.sessions.session(entry.session);
 
       if ((session?.execution === 'app-server' && (session.state === 'ended' || session.released)) || (session === null && this.codexTerminals.unended(entry.session))) {
@@ -1951,7 +1963,7 @@ export class Runtime {
       const own = heldFromHolder(entry);
       const session = store.sessions.session(entry.session);
       const active = session !== null && session.state !== 'ended';
-      const orphan = entry.exitedAt === null && !active && !this.resuming.has(entry.session);
+      const orphan = entry.exitedAt === null && !active && !this.lanes.isResuming(entry.session);
 
       if (session === null) {
         return { ...own, orphan };
@@ -2002,10 +2014,10 @@ export class Runtime {
       await this.readHeld();
       found = findHeld(this.heldSessions(), id, (entry) => store.sessions.session(entry.session)?.retiredIds ?? []);
 
-      const resume = 'refused' in found ? undefined : this.attaching.get(found.session);
+      const resume = 'refused' in found ? undefined : this.lanes.resumeOf(found.session);
 
       // A session whose resume spawn runs is still ended in the store, so the stop waits for the resume and then stops it through the flow.
-      if ('refused' in found || !this.resuming.has(found.session) || resume === undefined) {
+      if (resume === undefined) {
         break;
       }
 
@@ -2037,8 +2049,8 @@ export class Runtime {
         return { refused: result.refused, status: 409 };
       }
 
-      while (this.ending.has(session.id)) {
-        await this.ending.get(session.id);
+      while (this.lanes.ending(session.id)) {
+        await this.lanes.afterEnd(session.id);
       }
 
       const after = store.sessions.session(session.id);
@@ -2084,375 +2096,31 @@ export class Runtime {
     }
   }
 
-  /**
-   * `POST /attach` (architecture.md § Code Mode sessions): the holder to attach to for a Code Mode session, resumed when it has ended. Takes an
-   * attach reservation, which defers an end until the client connects, waits for an end in progress, and refuses a resume while processes of the
-   * session's last run still run. Concurrent attaches of one session share one attempt, so it is resumed once.
-   */
-  attach(sessionId: string): Promise<AttachResult> {
-    const running = this.attaching.get(sessionId);
-
-    if (running !== undefined) {
-      return running;
-    }
-
-    const attempt = this.deps.activity.run('a session is being attached or resumed', () => this.attachOnce(sessionId)).finally(() => this.attaching.delete(sessionId));
-
-    this.attaching.set(sessionId, attempt);
-
-    return attempt;
+  /** The operations the session's provider can run on it now; none for a provider that is not registered. */
+  sessionOps(session: Session): SessionOps {
+    return this.providers.get(session.provider)?.session(session) ?? {};
   }
 
-  private async attachOnce(sessionId: string): Promise<AttachResult> {
+  /** What a held session's resume starts with from its work item, as its start had them; null when no work item holds it. */
+  private resumeLaunch(session: Session): ResumeLaunch | null {
     const store = this.deps.store;
-    const first = store.sessions.session(sessionId);
-
-    if (first === null) {
-      return { refused: `No session ${sessionId}.`, status: 404 };
-    }
-
-    const name = first.shortId ?? sessionId;
-
-    // An ended registered session, or one an earlier hub ran in the background, resumes in the holder and becomes held there (PRD R81, R93).
-    if (first.codeMode !== true && !resumesHeld(first)) {
-      return { refused: `Session ${name} is not held in the terminal holder.`, status: 409 };
-    }
-
-    for (const [id, until] of this.reservations) {
-      if (until <= this.deps.now()) {
-        this.reservations.delete(id);
-      }
-    }
-
-    this.reservations.set(sessionId, this.deps.now() + ATTACH_RESERVATION_MS);
-
-    const result = await this.attachHeld(sessionId, name);
-
-    if ('refused' in result) {
-      this.reservations.delete(sessionId);
-    }
-
-    return result;
-  }
-
-  private async attachHeld(sessionId: string, name: string): Promise<AttachResult> {
-    const store = this.deps.store;
-    const refuse = (refused: string, status: 404 | 409 = 409): AttachResult => ({ refused, status });
-    const answer = (): AttachResult => {
-      const record = this.holder.record();
-
-      return record === null ? refuse('The terminal holder closed the connection.') : { port: record.port, token: record.token, session: sessionId };
-    };
-
-    // An end or stop of the session can start during any wait below, so each decision is taken again once none is pending.
-    for (;;) {
-      while (this.ending.has(sessionId)) {
-        await this.ending.get(sessionId);
-      }
-
-      const found = await this.holder.find(true);
-
-      if (!('holder' in found)) {
-        return refuse('error' in found ? found.error : 'The terminal holder did not start.');
-      }
-
-      let live: boolean;
-
-      try {
-        live = (await found.holder.list()).some((entry) => entry.session === sessionId && entry.exitedAt === null);
-      } catch (error) {
-        return refuse((error as Error).message);
-      }
-
-      if (this.ending.has(sessionId)) {
-        continue;
-      }
-
-      // A starting session is attached too, so the operator can answer a prompt before its start.
-      if (live) {
-        this.reviveHeld(sessionId);
-        return answer();
-      }
-
-      if (store.sessions.session(sessionId)?.state !== 'ended') {
-        await this.readRoster();
-
-        if (this.ending.has(sessionId)) {
-          continue;
-        }
-      }
-
-      const session = store.sessions.session(sessionId);
-
-      if (session === null) {
-        return refuse(`No session ${sessionId}.`, 404);
-      }
-
-      if (session.state !== 'ended') {
-        return refuse(`Session ${name} is still ${session.state === 'starting' ? 'starting' : 'ending'}; try again.`);
-      }
-
-      if (!this.config.settings.sessions.installHooks) {
-        return refuse(HOOKS_REQUIRED);
-      }
-
-      const left = (await this.runners.codeMode.leftovers?.(session.lastTree ?? [])) ?? [];
-
-      if (!Array.isArray(left)) {
-        return refuse(left.error);
-      }
-
-      if (left.length > 0) {
-        const pids = left.map((member) => member.pid).join(', ');
-
-        this.guarded.set(sessionId, left.map((member) => member.pid));
-        this.changed();
-
-        return refuse(`Session ${name} still has ${left.length} ${left.length === 1 ? 'process' : 'processes'} from its previous run (${left.length === 1 ? 'pid' : 'pids'} ${pids}). Stop them or wait for them to end.`);
-      }
-
-      if (this.ending.has(sessionId)) {
-        continue;
-      }
-
-      return this.resume(session, name, answer, refuse);
-    }
-  }
-
-  /**
-   * An ended Code Mode session the holder lists live was resumed by a hub that stopped before it recorded the resume; its launch was stored before
-   * the spawn, so the session is held again under it (PRD R95).
-   */
-  private reviveHeld(sessionId: string): void {
-    const session = this.deps.store.sessions.session(sessionId);
-
-    if (session?.codeMode === true && session.state === 'ended' && session.launchId != null && !this.resuming.has(sessionId)) {
-      this.deps.log(`session ${sessionId} is live in the terminal holder under launch ${session.launchId}; holding it again`);
-      this.guarded.delete(sessionId);
-      this.send({ type: 'held-resumed', sessionId, launchId: session.launchId });
-    }
-  }
-
-  /** The resume of each ended Codex app-server session in flight, which concurrent resumes share. */
-  private readonly threadResumes = new Map<string, Promise<string | null>>();
-
-  /**
-   * Resumes an ended Codex app-server session (PRD R107), for a message typed to it or a resume in its terminal: joins its thread in the daemon
-   * with the start's options and the current instructions, then holds the session again under a new launch. Only the work item's latest session
-   * resumes, since a newer one continues the work. Why not, or null.
-   */
-  resumeThread(sessionId: string): Promise<string | null> {
-    const running = this.threadResumes.get(sessionId);
-
-    if (running !== undefined) {
-      return running;
-    }
-
-    const work = this.deps.activity.run('a session is being attached or resumed', () => this.joinThread(sessionId)).finally(() => this.threadResumes.delete(sessionId));
-
-    this.threadResumes.set(sessionId, work);
-    return work;
-  }
-
-  /**
-   * A Codex SessionStart hook with source `resume` for an ended app-server session: a client such as Open in terminal's `codex resume --remote`
-   * resumed its thread in the daemon, so Switchboard resumes the session too.
-   */
-  threadResumedElsewhere(nativeSessionId: string): void {
-    const session = this.deps.store.sessions.sessionByNativeId(nativeSessionId);
-
-    if (session?.execution === 'app-server' && session.state === 'ended' && !this.resuming.has(session.id)) {
-      this.track('a session is being attached or resumed', () => this.resumeThread(session.id).then((refused) => {
-        if (refused !== null) {
-          this.deps.log(`session ${session.id} was resumed in Codex, but Switchboard could not follow it: ${refused}`, 'warn');
-        }
-      }));
-    }
-  }
-
-  private async joinThread(sessionId: string): Promise<string | null> {
-    const store = this.deps.store;
-    const session = store.sessions.session(sessionId);
-
-    if (session === null) {
-      return `No session ${sessionId}.`;
-    }
-
-    if (session.execution !== 'app-server' || session.nativeSessionId === null) {
-      return SESSION_ENDED;
-    }
-
-    if (session.state !== 'ended') {
-      return null;
-    }
-
-    if (store.sessions.sessionsFor(session.workItemId).at(-1)?.id !== sessionId) {
-      return 'A newer session of this work item started; this one cannot resume.';
-    }
-
-    this.resuming.add(sessionId);
-
-    try {
-      // A Stop still running would end the resumed launch, so the resume waits for it.
-      while (this.ending.has(sessionId)) {
-        await this.ending.get(sessionId);
-      }
-
-      try {
-        await this.codexAppServer.resumeThread(session);
-      } catch (error) {
-        this.deps.log(`session ${sessionId} could not resume in the Codex daemon: ${String(error)}`, 'warn');
-        return `Codex could not resume the session: ${String(error)}`;
-      }
-
-      const after = store.sessions.session(sessionId);
-
-      if (after === null) {
-        return `No session ${sessionId}.`;
-      }
-
-      // A newer session that started meanwhile, as by Approve, continues the work, so this thread is left again.
-      if (store.sessions.sessionsFor(after.workItemId).at(-1)?.id !== sessionId) {
-        if (after.state === 'ended') {
-          await this.codexAppServer.stop({ sessionId, shortId: after.nativeSessionId }, 'release');
-        }
-
-        return 'A newer session of this work item started; this one cannot resume.';
-      }
-
-      // A roster read may have held it again meanwhile, after a turn the operator started in its terminal.
-      if (after.state === 'ended') {
-        this.deps.log(`session ${sessionId} resumed in the Codex daemon`);
-        this.send({ type: 'held-resumed', sessionId, launchId: randomUUID() });
-      }
-
-      return null;
-    } finally {
-      this.resuming.delete(sessionId);
-    }
-  }
-
-  /**
-   * How an ended session that was never held resumes in the holder, a registered one (PRD R81) or one an earlier hub ran in Claude's background
-   * service (PRD R93): refused while Claude's roster lists it with a process, as in the operator's window or the background service, since a resume
-   * would run a second copy (mechanics M18), and without a transcript to resume; otherwise in Code Mode only when it ran in Code Mode, with the
-   * permission mode and model it last ran with, where the transcript recorded them (mechanics M117).
-   */
-  private async adoptedLaunch(session: Session, name: string): Promise<{ codeMode: boolean; permissionMode: PermissionMode | null; model: string | null; transcript: string } | { refused: string }> {
-    if (session.nativeSessionId === null) {
-      return { refused: 'The session never started, so it cannot be resumed.' };
-    }
-
-    if (this.deps.store.sessions.sessionsFor(session.workItemId).at(-1)?.id !== session.id) {
-      return { refused: 'A newer session of this work item started; this one cannot resume.' };
-    }
-
-    const live = this.runners.claude.live === undefined ? { error: 'The Claude runner cannot read the roster.' } : await this.runners.claude.live(session.nativeSessionId);
-
-    if (live !== null) {
-      return { refused: 'error' in live ? `Switchboard could not check that session ${name} no longer runs elsewhere: ${live.error}` : `Session ${name} still runs outside Switchboard's terminal holder, in a Claude window or the background service; end it there, then resume it here.` };
-    }
-
-    const transcript = findTranscript(join(dirname(this.deps.claudeSettings), 'projects'), session.cwd, session.nativeSessionId);
-    const launch = transcript === null ? null : readTranscriptLaunch(transcript.path);
-
-    return launch === null || transcript === null ? { refused: `Claude keeps no transcript of session ${name}, so it cannot be resumed.` } : { ...launch, transcript: transcript.path };
-  }
-
-  /** Spawns the ended session again; roster reads leave it alone meanwhile, since they cannot tell its new process from its old launch. */
-  private async resume(session: Session, name: string, answer: () => AttachResult, refuse: (refused: string, status?: 404 | 409) => AttachResult): Promise<AttachResult> {
-    const store = this.deps.store;
-    const sessionId = session.id;
     const item = store.work.workItem(session.workItemId);
 
     if (item === null) {
-      return refuse(`No work item holds session ${name}.`, 404);
+      return null;
     }
 
     const ticket = store.work.ticket(item.ticketId)!;
     const playbook = item.playbook === null ? null : (this.config.playbooks.get(item.playbook) ?? null);
     const defaults = launchOptions(this.config.settings, playbook, session.kind, this.providers.get(session.provider)?.settings);
-    // A session that was never held resumes with its contract, which a registered one's start never had, and is followed from its resume on.
-    const adopted = session.codeMode !== true ? await this.adoptedLaunch(session, name) : null;
 
-    if (adopted !== null && 'refused' in adopted) {
-      return refuse(adopted.refused);
-    }
-
-    // A newer session may have started during the roster read.
-    if (adopted !== null && store.sessions.sessionsFor(session.workItemId).at(-1)?.id !== sessionId) {
-      return refuse('A newer session of this work item started; this one cannot resume.');
-    }
-
-    const options = { permissionMode: adopted?.permissionMode ?? defaults.permissionMode, model: adopted?.model ?? (playbook === null ? item.model : null) ?? defaults.model };
-
-    this.resuming.add(sessionId);
-
-    try {
-      // Stored before the spawn, so a hub that stops during it finds the live process under this launch.
-      const launchId = this.runners.codeMode.newLaunchId?.() ?? randomUUID();
-
-      // The conversation of an adopted session is followed from its first resume on: its transcript's earlier lines, often days of work in the
-      // operator's window, are not read as new, which would flood every page showing it (architecture.md § Code Mode sessions).
-      if (adopted !== null && session.codeMode !== true) {
-        store.conversations.setCheckpoint({ sessionId, transcript: adopted.transcript, offset: transcriptEnd(adopted.transcript), lastUuid: null, lastAt: this.deps.now() });
-      }
-
-      this.send({ type: 'held-resuming', sessionId, launchId, ...(adopted === null || session.codeMode === true ? {} : { adopt: { codeMode: adopted.codeMode } }) });
-
-      // A roster read during the adopted session's checks may have found it running again, so the flow did not hold it.
-      const held = store.sessions.session(sessionId);
-
-      if (held === null) {
-        return refuse(`No session ${sessionId}.`, 404);
-      }
-
-      if (held.codeMode !== true || held.state !== 'ended') {
-        return refuse(`Session ${name} changed while it resumed; try again.`);
-      }
-
-      const contract = sessionContract(session.id, this.reportCommand, session.reports, this.ask(session.provider), this.deps.reports);
-      const resumed = this.runners.codeMode.resumeHeld === undefined
-        ? { error: 'The Code Mode runner cannot resume sessions.' }
-        : await this.runners.codeMode.resumeHeld(
-            held,
-            options.permissionMode,
-            options.model,
-            `${sessionName(session.kind, item, ticket)} ${session.nativeSessionId ?? ''}`,
-            launchId,
-            // A session started with no prompt that ended before its first message starts again with its contract (mechanics M87).
-            session.promptless === true ? { contract, name: item.interactive ? '' : sessionName(session.kind, item, ticket) } : undefined,
-            // A session that was never held gets its contract first in the appended prompt: a registered one's was only in its conversation (PRD R81).
-            adopted === null ? undefined : contract,
-          );
-
-      if ('error' in resumed) {
-        return refuse(resumed.error);
-      }
-
-      // Delete during the spawn leaves the new process no session to hold it, so it is ended.
-      const after = store.sessions.session(sessionId);
-
-      if (after === null || after.state !== 'ended') {
-        const failure = await this.runners.codeMode.stop({ sessionId, shortId: session.shortId }, 'operator');
-
-        this.deps.log(`session ${sessionId} changed while it resumed; ${failure === null ? 'ended the resumed process' : `ending the resumed process failed, so it may still be running: ${failure.error}`}`, 'warn');
-
-        return after === null ? refuse(`No session ${sessionId}.`, 404) : refuse(`Session ${name} changed while it resumed; try again.`);
-      }
-
-      if (resumed.unconfirmed === undefined) {
-        this.deps.log(`session ${sessionId} resumed in the terminal holder`);
-      } else {
-        this.deps.log(`session ${sessionId} resumed, but the terminal holder did not confirm it, so the next roster read decides whether it runs: ${resumed.unconfirmed}`, 'warn');
-      }
-      this.guarded.delete(sessionId);
-      this.send({ type: 'held-resumed', sessionId, launchId: resumed.launchId });
-
-      return answer();
-    } finally {
-      this.resuming.delete(sessionId);
-    }
+    return {
+      permissionMode: defaults.permissionMode,
+      model: (playbook === null ? item.model : null) ?? defaults.model,
+      label: `${sessionName(session.kind, item, ticket)} ${session.nativeSessionId ?? ''}`,
+      contract: sessionContract(session.id, this.reportCommand, session.reports, this.ask(session.provider), this.deps.reports),
+      name: item.interactive ? '' : sessionName(session.kind, item, ticket),
+    };
   }
 
   /**
@@ -2500,8 +2168,8 @@ export class Runtime {
     const recent = (at: number | null | undefined) => at != null && at > turnEnd && this.deps.now() - at < INPUT_SETTLE_MS;
     const typed = !('error' in activity) && (recent(activity.lastInputAt) || (compacted && recent(activity.lastOutputAt)));
     // An attach reservation counts as a terminal until its client connects (PRD R95), and an input reservation while a message is typed.
-    const reserved = (this.reservations.get(action.sessionId) ?? -Infinity) > this.deps.now();
-    const typing = this.inputs.has(action.sessionId);
+    const reserved = this.lanes.reserved(action.sessionId);
+    const typing = this.lanes.isTyping(action.sessionId);
     // The idle limit is measured again from what was read now, since a turn can begin and end, or the operator type in a terminal attached
     // meanwhile, after the read that found the session idle; until it passes again the end waits, as when deferred (PRD R95).
     const idleSince = 'error' in activity ? null : Math.max(activity.lastInputAt ?? 0, reading !== undefined && !compacted ? reading.at : (activity.lastOutputAt ?? 0));
@@ -2661,7 +2329,7 @@ export class Runtime {
       }
       case 'stop-session': {
         if (action.codeMode === true && action.reason === 'release') {
-          if (this.ending.has(action.sessionId)) {
+          if (this.lanes.ending(action.sessionId)) {
             return;
           }
 
@@ -2675,7 +2343,7 @@ export class Runtime {
         // An attach waits for every stop of a held session, operator stops included, until its result reaches the flow, and a Codex app-server
         // resume for every stop of its thread.
         if (action.codeMode === true || action.execution === 'app-server') {
-          const earlier = this.ending.get(action.sessionId);
+          const earlier = this.lanes.endOf(action.sessionId);
 
           return this.trackEnd(action.sessionId, async () => {
             await Promise.all([earlier, this.stopSession(action)]);
@@ -2689,15 +2357,7 @@ export class Runtime {
 
   /** Runs a held session's end or stop as the one `POST /attach` waits for, until it and any it joined finish. */
   private trackEnd(sessionId: string, work: () => Promise<void>): Promise<void> {
-    const end: Promise<void> = this.deps.activity.run(ACTION_REASONS['stop-session'], work).finally(() => {
-      if (this.ending.get(sessionId) === end) {
-        this.ending.delete(sessionId);
-      }
-    });
-
-    this.ending.set(sessionId, end);
-
-    return end;
+    return this.lanes.end(sessionId, ACTION_REASONS['stop-session'], work);
   }
 
   private async stopSession(action: Extract<FlowAction, { type: 'stop-session' }>): Promise<void> {

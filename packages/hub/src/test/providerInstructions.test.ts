@@ -10,8 +10,8 @@ const fixture = <T>(path: string): T => JSON.parse(readFileSync(new URL(`../../.
 
 const exec: Exec = async () => ({ code: 0, stdout: '', stderr: '', missing: false, timedOut: false });
 const INSTRUCTIONS: Record<string, ProviderInstructions> = {
-  claude: claudeProvider({ exec, settingsPath: '', foreign: () => false }).instructions,
-  codex: codexProvider({ exec, server: { request: async () => ({}) }, home: '', env: {} }).instructions,
+  claude: claudeProvider({ exec, settingsPath: '', foreign: () => false, held: { attach: async () => ({ refused: '', status: 409 }) } }).instructions,
+  codex: codexProvider({ exec, server: { request: async () => ({}) }, home: '', env: {}, threads: { resume: async () => null, resumedElsewhere: () => {} } }).instructions,
 };
 
 describe("the providers' instructions", () => {

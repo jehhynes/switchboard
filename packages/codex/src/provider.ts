@@ -1,7 +1,8 @@
 import { join } from 'node:path';
 import { onPath } from '@switchboard/core';
-import type { Exec, ModelChoice, ProviderDeclaration, ProviderKind, SessionLaunch } from '@switchboard/core';
+import type { Exec, ModelChoice, ProviderDeclaration, ProviderKind, Session, SessionLaunch, SessionOps } from '@switchboard/core';
 import type { AppServer } from './app-server/appServer.js';
+import type { ThreadResume } from './app-server/threadResume.js';
 import { classifyCodex } from './triage/classifier.js';
 import { CODEX_INSTRUCTIONS } from './sessions/instructions.js';
 import { CODEX_SETTINGS, codexOwnsModel } from './settings.js';
@@ -52,14 +53,19 @@ export function codexLaunch(newUuid: () => string): SessionLaunch {
   return { execution: 'app-server', launchId: newUuid() };
 }
 
+/** What the hub can do with a Codex session: an app-server session resumes its thread (PRD R107); a `codex exec` run takes nothing. */
+export function codexSession(session: Session, threads: Pick<ThreadResume, 'resume' | 'resumedElsewhere'>): SessionOps {
+  return session.execution !== 'app-server' ? {} : { resume: () => threads.resume(session.id), resumedElsewhere: () => threads.resumedElsewhere(session.id) };
+}
+
 /** Codex as the hub knows it before running it. */
 export const CODEX: ProviderDeclaration = { label: 'Codex', icon: ICON, settings: CODEX_SETTINGS, ownsModel: codexOwnsModel, view: codexView };
 
 /**
  * Codex as a provider. `server` is the hub's app-server, `home` Codex's home (`CODEX_HOME` or `~/.codex`) and `env` the variables its runs
- * need. The model list is asked once per hub start; a failed or slow answer is asked again next time (PRD R122).
+ * need, and `threads` resumes its sessions' threads. The model list is asked once per hub start; a failed or slow answer is asked again next time (PRD R122).
  */
-export function codexProvider(deps: { exec: Exec; server: Pick<AppServer, 'request'>; home: string; env: Record<string, string> }): ProviderKind {
+export function codexProvider(deps: { exec: Exec; server: Pick<AppServer, 'request'>; home: string; env: Record<string, string>; threads: Pick<ThreadResume, 'resume' | 'resumedElsewhere'> }): ProviderKind {
   let listed: Promise<ModelChoice[]> | null = null;
   const listModels = async (): Promise<ModelChoice[]> => {
     listed ??= codexModelChoices(deps.server);
@@ -75,6 +81,7 @@ export function codexProvider(deps: { exec: Exec; server: Pick<AppServer, 'reque
 
   return {
     ...CODEX,
+    session: (session) => codexSession(session, deps.threads),
     available: (settings) => onPath(settings.sessions.codexPath),
     models: async (settings) => ({ configured: settings.sessions.codex.model, choices: withConfigured(await listModels(), settings.sessions.codex.model) }),
     classify: (input, settings) => classifyCodex({ ...input, codexPath: settings.sessions.codexPath, env: deps.env, configPath: join(deps.home, 'config.toml') }, deps.exec),

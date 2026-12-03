@@ -112,8 +112,28 @@ export function sessionViewOf(providers: ProviderDeclarations, session: Session)
   return { displayId: session.shortId, held: false, terminal: null, terminalFields: {}, resumeArgs: null, messageResumes: false, stopsWhileActive: false, needsHooks: false, mode: null, noMessages: unknown, noConsole: `Switchboard has no provider ${session.provider}, so this session has no console here.` };
 }
 
+/** Why a message or resume cannot reach a session (architecture.md § Typing a message). */
+export const SESSION_ENDED = 'The session has ended.';
+/** Why an ended session cannot resume: only its work item's latest session continues the work. */
+export const NOT_LATEST = 'A newer session of this work item started; this one cannot resume.';
+
+/** `POST /attach`'s answer: the holder to connect to and the session to attach, or why not, with its HTTP status. */
+export type AttachResult = { port: number; token: string; session: string } | { refused: string; status: 404 | 409 };
+
+/** What the hub can do with one session through its provider; an operation the session cannot do is left out. */
+export interface SessionOps {
+  /** The terminal holder session the attach client joins, resumed first when it has ended (PRD R95). */
+  attach?(): Promise<AttachResult>;
+  /** Resumes the ended session without a terminal (PRD R95, R107): why not, or null. */
+  resume?(): Promise<string | null>;
+  /** A client outside Switchboard resumed the ended session, as Open in terminal does, so Switchboard follows it (PRD R107). */
+  resumedElsewhere?(): void;
+}
+
 /** An agent a session can run in (PRD R22). The hub registers each by its ID; what knows the agent's CLI stays in its package. */
 export interface ProviderKind extends ProviderDeclaration {
+  /** The operations the session's provider can run on it now, from the stored session. */
+  session(session: Session): SessionOps;
   /** Whether the hub finds its CLI. */
   available(settings: Settings): Promise<boolean>;
   /** Its configured model, '' for its CLI's default, and the New session form's choices (PRD R122). */

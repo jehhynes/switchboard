@@ -417,7 +417,6 @@ export class AppServerRunner implements SessionRunner {
   }
 
   markers(_sessions: Session[]): Map<string, MarkerReading> { return new Map(); }
-  async isBackground(): Promise<boolean> { return true; }
   async installHooks(): Promise<null> { return null; }
 
   async stop(target: SessionTarget, reason: StopReason): Promise<StopFailure | null> {

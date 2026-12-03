@@ -11,16 +11,17 @@ import { HolderError, PROTOCOL, recordPath } from '@switchboard/holder';
 import type { SessionEntry, SpawnRequest } from '@switchboard/holder';
 import { NotWritten } from '@switchboard/conversation';
 import { markOf } from '@switchboard/core/group';
-import type { ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, PullRequestStatus, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
+import type { AttachResult, ContextResult, CopyRelation, Playbook, PolledTicket, PollResult, PullRequestStatus, Session, SessionRunner, Settings, Source, StartAction, Ticket } from '@switchboard/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../settings/config.js';
 import type { Git } from '../changes/git.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { ATTACH_RESERVATION_MS, INPUT_SETTLE_MS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, BUILT_IN_PROVIDERS, repoKeysOf, Runtime, SESSION_ENDED, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { INPUT_SETTLE_MS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, BUILT_IN_PROVIDERS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { Activity } from '../activity.js';
+import { attachSession } from '../sessions/sessionOps.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
 import { questionIndex, QUESTIONS_SINCE } from '../conversation/questions.js';
@@ -414,7 +415,6 @@ export function fakeRunner(overrides: Partial<SessionRunner> = {}): SessionRunne
     },
     observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) }),
     markers: () => new Map(),
-    isBackground: async () => true,
     stop: async (target) => {
       stops.push(target.sessionId);
       return null;
@@ -479,4 +479,23 @@ export async function transcriptSession(codeMode: Partial<SessionRunner> = {}) {
   mkdirSync(folder, { recursive: true });
   append(lines.prompt);
   return { ...context, service, session, sleeps, lines, append };
+}
+
+/** `POST /attach` of the session, through its provider (PRD R95). */
+export function attach(context: { runtime: Runtime; store: Store }, sessionId: string): Promise<AttachResult> {
+  return attachSession(context.store.sessions, (session) => context.runtime.sessionOps(session), sessionId);
+}
+
+/** The page's Resume of the session, through its provider (PRD R95, R107); null for one its provider cannot resume. */
+export function resume(context: { runtime: Runtime; store: Store }, sessionId: string): Promise<string | null> | null {
+  return context.runtime.sessionOps(context.store.sessions.session(sessionId)!).resume?.() ?? null;
+}
+
+/** A client outside Switchboard resumed the session with this native ID, as a Codex resume hook reports (PRD R107). */
+export function resumedElsewhere(context: { runtime: Runtime; store: Store }, nativeSessionId: string): void {
+  const session = context.store.sessions.sessionByNativeId(nativeSessionId);
+
+  if (session !== null) {
+    context.runtime.sessionOps(session).resumedElsewhere?.();
+  }
 }

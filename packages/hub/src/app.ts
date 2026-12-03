@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
 import { sessionFolderKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, Store, switchboardHome, ticketRoot } from '@switchboard/core';
-import { resumesHeld, sessionViewOf, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
+import { SESSION_ENDED, sessionViewOf, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import { reportInput, reportTools } from '@switchboard/core';
 import type { FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
 import { linksIn } from '@switchboard/core/linkKinds';
@@ -27,6 +27,7 @@ import type { ReportBody, RuntimeDeps } from './runtime.js';
 import { ConversationService, claudePaths } from './conversation/conversation.js';
 import { RowCommands } from './work-item-actions/rowCommands.js';
 import { PageConsole } from './sessions/console.js';
+import { attachSession } from './sessions/sessionOps.js';
 import { CodexConversationAdapter } from './conversation/codexConversation.js';
 import { buildSnapshot } from './read-model/snapshot.js';
 import type { Snapshot } from './read-model/snapshot.js';
@@ -541,7 +542,11 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     claudeUsage: claudeUsageOnce(() => readUsage(config.settings.sessions.claudePath, deps.claudeSettings, deps.exec)),
     now: deps.now,
     newId: randomUUID,
-    resume: (sessionId) => runtime.resumeThread(sessionId),
+    resume: (sessionId) => {
+      const session = store.sessions.session(sessionId);
+
+      return (session === null ? undefined : runtime.sessionOps(session).resume?.()) ?? Promise.resolve(SESSION_ENDED);
+    },
     newItemSession: (workItemId, prompt, provider, made) => {
       const before = store.sessions.sessionsFor(workItemId).at(-1)?.id;
       let started = null as string | null;
@@ -569,18 +574,11 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
       return pageHeader(built.list, notices.header(allNotices(built)));
     },
-    // The page's Resume: the attach terminal's resume of a Code Mode session or an ended registered one, without the terminal, or a Codex
-    // app-server thread's.
+    // The page's Resume: the session's provider resumes it without a terminal.
     resumeSession: async (sessionId) => {
       const session = store.sessions.session(sessionId);
 
-      if (session !== null && (session.codeMode === true || resumesHeld(session))) {
-        const result = await runtime.attach(sessionId);
-
-        return 'refused' in result ? result.refused : null;
-      }
-
-      return session?.execution === 'app-server' ? runtime.resumeThread(sessionId) : 'This session resumes only in Claude.';
+      return (session === null ? undefined : runtime.sessionOps(session).resume?.()) ?? 'This session resumes only in Claude.';
     },
     // A dismissal can leave a session waiting on questions with none open (PRD R103).
     questionsSettled: (sessionId) => runtime.questionsSettled(sessionId),
@@ -1024,7 +1022,11 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
 
         // A Codex client resumed an ended app-server thread, as Open in terminal does (PRD R107).
         if (body['source'] === 'resume') {
-          runtime.threadResumedElsewhere(body['nativeSessionId']);
+          const session = store.sessions.sessionByNativeId(body['nativeSessionId']);
+
+          if (session !== null) {
+            runtime.sessionOps(session).resumedElsewhere?.();
+          }
         }
 
         return contract === null ? { status: 404, body: { error: 'No Switchboard session has this Claude session ID.' } } : { status: 200, body: { contract } };
@@ -1047,7 +1049,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
           return { status: 400, body: { error: 'Expected {sessionId}.' } };
         }
 
-        const result = await runtime.attach(body['sessionId']);
+        const result = await attachSession(store.sessions, (session) => runtime.sessionOps(session), body['sessionId']);
 
         return 'refused' in result ? { status: result.status, body: { error: result.refused } } : { status: 200, body: result };
       },

@@ -86,8 +86,6 @@ export interface SessionRunner {
   newLaunchId?(): string;
   /** The Code Mode runner only: the members of a process tree that still run, matched by pid and creation time (PRD R95). */
   leftovers?(tree: Array<{ pid: number; created: string }>): Promise<Array<{ pid: number; created: string }> | { error: string }>;
-  /** Whether the session runs in Switchboard's background process, so a release may stop it (PRD R39). */
-  isBackground(target: SessionTarget): Promise<boolean>;
   stop(target: SessionTarget, reason: StopReason): Promise<StopFailure | null>;
   /** Settles the sessions a hub that stopped left `starting`, after a restart (PRD R43). */
   reconcile(sessions: Session[]): Promise<Reconciled[]>;

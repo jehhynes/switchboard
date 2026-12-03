@@ -18,12 +18,12 @@ import type { Config } from '../settings/config.js';
 import type { HolderConnection } from '../sessions/holder.js';
 import { ConversationService } from '../conversation/conversation.js';
 import { PageScopes } from '../access/pageScopes.js';
-import { ATTACH_RESERVATION_MS, BUILT_IN_PROVIDERS, INPUT_SETTLE_MS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, repoKeysOf, Runtime, SESSION_ENDED, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
+import { BUILT_IN_PROVIDERS, INPUT_SETTLE_MS, PULL_REQUESTS_FOCUS_MS, questionCardOpen, REPORT_CHECK_MS, MARKER_MS, RECHECK_MS, MARKER_WATCH_RETRY_MS, repoKeysOf, Runtime, SESSION_RELAUNCHED, triageText, WAKE_MS } from '../runtime.js';
 import type { RuntimeDeps } from '../runtime.js';
 import { controlsOf, doneSince } from '../read-model/rows.js';
 import { listView } from '../read-model/listView.js';
 import { questionIndex, questionsSince, QUESTIONS_SINCE } from '../conversation/questions.js';
-import { T0, home, playbook, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup } from './runtimeFixtures.js';
+import { T0, home, playbook, PLAYBOOKS, config, ok, fail, FakeSource, issue, deferred, FakeCodex, setup, resume, resumedElsewhere } from './runtimeFixtures.js';
 import { PROVIDERS } from './helpers.js';
 import { CodexConversationAdapter } from '../conversation/codexConversation.js';
 import { HubRestart } from '../lifecycle/restart.js';
@@ -161,7 +161,6 @@ describe('forks (PRD R78)', () => {
     };
     const runner: SessionRunner = Object.assign(Object.create(real) as SessionRunner, {
       start: async () => ({ shortId: 'abc12345', nativeSessionId: 'native-1' }),
-      isBackground: async () => true,
       stop: async () => null,
       markers: () => state.markers,
       observe: async (sessions: Session[]) => {
@@ -571,52 +570,29 @@ describe('Codex app-server resume (PRD R107)', () => {
   it('resumes an ended thread once with the start options, and holds it again under a new launch', async () => {
     const h = await stopped();
     const configure = vi.spyOn(h.runtime.codexAppServer, 'configure').mockResolvedValue();
-    expect(await Promise.all([h.runtime.resumeThread('s1'), h.runtime.resumeThread('s1')])).toEqual([null, null]);
+    expect(await Promise.all([resume(h, 's1'), resume(h, 's1')])).toEqual([null, null]);
     expect(configure).toHaveBeenCalledTimes(1);
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle', released: false, endedAt: null });
     expect(h.store.sessions.session('s1')!.launchId).not.toBe(h.started.launchId);
     expect(h.logs).toContain('session s1 resumed in the Codex daemon');
     expect(h.runtime.codexAppServer.deps.resumeOptions?.(h.store.sessions.session('s1')!)).toEqual(launchOptions(config({ provider: 'codex' }).settings, null, 'task', CODEX_SETTINGS));
     // A live session is not resumed again.
-    expect(await h.runtime.resumeThread('s1')).toBeNull();
+    expect(await resume(h, 's1')).toBeNull();
     expect(configure).toHaveBeenCalledTimes(1);
-    expect(await h.runtime.resumeThread('missing')).toBe('No session missing.');
     h.runtime.stop(); h.store.close();
   });
 
   it('leaves the session ended with why when Codex refuses, and follows a resume another Codex client made', async () => {
     const h = await stopped();
     const configure = vi.spyOn(h.runtime.codexAppServer, 'configure').mockRejectedValueOnce(new Error('thread not found'));
-    expect(await h.runtime.resumeThread('s1')).toContain('thread not found');
+    expect(await resume(h, 's1')).toContain('thread not found');
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
     configure.mockResolvedValue();
-    h.runtime.threadResumedElsewhere('unknown-thread');
-    h.runtime.threadResumedElsewhere(h.started.nativeSessionId!);
+    resumedElsewhere(h, 'unknown-thread');
+    resumedElsewhere(h, h.started.nativeSessionId!);
     await h.activity.settled();
     expect(configure).toHaveBeenCalledTimes(2);
     expect(h.store.sessions.session('s1')).toMatchObject({ state: 'idle' });
-    h.runtime.stop(); h.store.close();
-  });
-
-  it('waits for a Stop still running, and leaves the thread when a newer session started during the resume', async () => {
-    const h = await stopped();
-    let finish = (): void => undefined;
-    const stopping = new Promise<void>((resolve) => { finish = resolve; });
-    (h.runtime as unknown as { ending: Map<string, Promise<void>> }).ending.set('s1', stopping);
-    const real = h.store.sessions.sessionsFor.bind(h.store.sessions);
-    let newer = false;
-    vi.spyOn(h.store.sessions, 'sessionsFor').mockImplementation((id) => (newer ? [...real(id), { ...real(id)[0]!, id: 's9' }] : real(id)));
-    const configure = vi.spyOn(h.runtime.codexAppServer, 'configure').mockImplementation(async () => { newer = true; });
-    const stop = vi.spyOn(h.runtime.codexAppServer, 'stop').mockResolvedValue(null);
-    const resumed = h.runtime.resumeThread('s1');
-    await new Promise((resolve) => setImmediate(resolve));
-    expect(configure).not.toHaveBeenCalled();
-    (h.runtime as unknown as { ending: Map<string, Promise<void>> }).ending.delete('s1');
-    finish();
-    expect(await resumed).toContain('A newer session');
-    expect(configure).toHaveBeenCalledTimes(1);
-    expect(stop).toHaveBeenCalledWith({ sessionId: 's1', shortId: h.started.nativeSessionId }, 'release');
-    expect(h.store.sessions.session('s1')).toMatchObject({ state: 'ended' });
     h.runtime.stop(); h.store.close();
   });
 });
@@ -633,7 +609,6 @@ describe('Codex sessions a roster read could not observe', () => {
         return { sessions: [], unobserved: sessions.map((session) => session.id) };
       },
       markers: () => new Map(),
-      isBackground: async () => true,
       stop: async () => null,
       reconcile: async () => [],
       installHooks: async () => null,
@@ -832,7 +807,6 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
       start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),
       observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })) }),
       markers: () => new Map(),
-      isBackground: async () => true,
       stop,
       reconcile: async () => [],
       installHooks: async () => null,
@@ -912,7 +886,6 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
       start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),
       observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) }),
       markers: () => new Map(),
-      isBackground: async () => true,
       stop: vi.fn(async () => null),
       reconcile: async () => [],
       installHooks: async () => null,
@@ -953,7 +926,6 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
       start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),
       observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'idle' as const, detail: null })) }),
       markers: () => new Map(),
-      isBackground: async () => true,
       stop: async () => null,
       reconcile: async () => [],
       installHooks: async () => null,
@@ -993,7 +965,6 @@ describe("Codex terminals in the holder (architecture.md § Codex runner)", () =
       start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),
       observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) }),
       markers: () => new Map(),
-      isBackground: async () => true,
       stop: async () => null,
       reconcile: async () => [],
       installHooks: async () => null,
@@ -1058,7 +1029,6 @@ describe('rate limits (architecture.md § Rate limits)', () => {
       },
       observe: async (sessions) => ({ sessions: sessions.map((session) => ({ sessionId: session.id, state: session.state === 'starting' ? ('running' as const) : (session.state as 'running'), detail: session.stateDetail })) }),
       markers: () => new Map(),
-      isBackground: async () => true,
       stop: async () => null,
       reconcile: async () => [],
       installHooks: async () => null,

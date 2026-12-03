@@ -106,7 +106,6 @@ export function appServerRunner(): SessionRunner {
     start: async (action) => ({ shortId: `${action.sessionId}-thread`, nativeSessionId: `${action.sessionId}-thread` }),
     observe: async (sessions) => ({ sessions: sessions.filter((session) => session.state !== 'ended').map((session) => ({ sessionId: session.id, state: 'running' as const, detail: null })) }),
     markers: () => new Map(),
-    isBackground: async () => true,
     stop: async () => null,
     reconcile: async () => [],
     installHooks: async () => null,

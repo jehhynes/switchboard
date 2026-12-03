@@ -24,10 +24,6 @@ export class RetiredExecRunner implements SessionRunner {
     return new Map();
   }
 
-  isBackground(_target: SessionTarget): Promise<boolean> {
-    return Promise.resolve(false);
-  }
-
   stop(_target: SessionTarget, _reason: StopReason): Promise<{ error: string } | null> {
     return Promise.resolve({ error: EXEC_RETIRED });
   }
