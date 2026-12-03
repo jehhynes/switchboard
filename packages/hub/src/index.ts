@@ -30,3 +30,4 @@ export * from './alerts/needs.js';
 export * from './lifecycle/restart.js';
 export * from './lifecycle/supervise.js';
 export * from './install/release.js';
+export * from './read-model/rowTarget.js';

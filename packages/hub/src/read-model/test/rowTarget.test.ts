@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { rowFor } from '../needs.js';
-import type { PoolView, WorkItemView } from '../../read-model/snapshot.js';
+import { rowFor } from '../rowTarget.js';
+import type { PoolView, WorkItemView } from '../snapshot.js';
 import { item, NOW, snapshot, triage } from '../../test/viewFixtures.js';
 
 describe('rowFor (PRD R49, R65)', () => {
