@@ -371,6 +371,64 @@ function scheduleRun(): Run {
   return run;
 }
 
+/**
+ * Markers and roster reads across two tickets: a question, its detail changing alone, a limit a marker and a roster read carry, a session the
+ * roster no longer lists, and a marker for an ended session; a start that waits, a held session the holder lost, and the hub's other
+ * observations (PRD R41, R70, R94, R95, R111).
+ */
+function observationRun(): Run {
+  const run = new Run();
+
+  run.send({ type: 'poll', source: 'github', tickets: [ticket('1'), ticket('2'), ticket('3')] });
+
+  for (const triageId of [1, 2, 3]) {
+    run.send({ type: 'triage-succeeded', triageId, context: 'ctx', playbook: 'dev:fix', immediacy: null, severity: null, model: null });
+  }
+
+  run.send({ type: 'start', workItemId: 1 });
+  run.send({ type: 'session-started', sessionId: 's1', nativeSessionId: 'native-1', shortId: 'abc12345' });
+  run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: 'Which branch?' });
+  run.send({ type: 'marker', sessionId: 's1', state: 'waiting', detail: 'Which file?' });
+  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'marker', sessionId: 's1', state: 'idle', detail: null, limit: { ...USAGE, cli: false } });
+  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'start', workItemId: 2 });
+  run.send({ type: 'session-start-pending', sessionId: 's2', message: 'Waiting for the terminal.' });
+  run.send({ type: 'session-started', sessionId: 's2', nativeSessionId: 'native-2', shortId: 'def67890' });
+  run.send({ type: 'roster', sessions: [{ sessionId: 's1', state: 'failed', detail: 'rate_limit', limit: USAGE }, { sessionId: 's2', state: 'waiting', detail: PERMISSION_PROMPT }] });
+  run.send({ type: 'roster', sessions: [{ sessionId: 's2', state: 'running', detail: null }] });
+  run.send({ type: 'marker', sessionId: 's1', state: 'running', detail: null });
+  run.send({ type: 'release-cancelled', sessionId: 's2' });
+  run.send({ type: 'start', workItemId: 3 });
+  startHeld(run, 's3', 'ccc33333');
+  run.send({ type: 'marker', sessionId: 's3', state: 'idle', detail: null });
+  run.send({ type: 'held-idle', sessionId: 's3' });
+  run.send({ type: 'held-resuming', sessionId: 's3', launchId: 'launch-2' });
+  run.send({ type: 'held-resumed', sessionId: 's3', launchId: 'launch-2' });
+  run.send({ type: 'holder-lost', sessionId: 's3' });
+  run.send({ type: 'poll-failed', source: 'github', error: 'Bad credentials' });
+  run.send({ type: 'end-legacy' });
+
+  return run;
+}
+
+/** A handled assignment whose reporting work item ends, a release refused, a worktree found twice, and conversations (PRD R81, R85, R122). */
+function handledEndRun(): Run {
+  const run = new Run(false, { ...SETTINGS, sessions: { ...SETTINGS.sessions, installHooks: true } });
+
+  run.send({ type: 'register', nativeSessionId: 'native', shortId: 'native', cwd: 'D:/git/app', title: 'Prepare fix' });
+  run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:A', release: false, assigned: true });
+  run.send({ type: 'handled', sessionId: 's1', source: 'github', sourceKey: '77', ref: '#77', repo: '', title: 'Fix', url: ISSUE.url, key: 'I:B', release: true, assigned: true });
+  run.send({ type: 'worktree-found', source: 'github', sourceKey: '77', path: 'D:/git/app.worktrees/fix', branch: 'fix' });
+  run.send({ type: 'worktree-found', source: 'github', sourceKey: '77', path: 'D:/git/app.worktrees/other', branch: 'other' });
+  run.send({ type: 'mark-done', workItemId: 1 });
+  run.send({ type: 'new-session', repoRoot: 'D:/git/app', prompt: 'Explain the badge' });
+  run.send({ type: 'conversation-title', workItemId: 3, text: 'Badge counts', origin: 'provider-auto' });
+  run.send({ type: 'item-session', workItemId: 3, prompt: 'And the inbox?' });
+
+  return run;
+}
+
 describe('History of recorded runs', () => {
   beforeEach(() => {
     // History words times against the clock.
@@ -393,13 +451,21 @@ describe('History of recorded runs', () => {
     await expect(`${JSON.stringify(views, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-commands.json');
   });
 
+  it('reads the same for session observations, handled assignments that end, and the hub\'s other events', async () => {
+    const views = { observation: observationRun().views(), handledEnd: handledEndRun().views() };
+
+    await expect(`${JSON.stringify(views, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-observations.json');
+  });
+
   it('reads the same for those runs logged before facts', async () => {
     const old = { withoutFacts: true };
     const runs = { work: workRun().views(old), approval: approvalRun().views(old), handoff: handoffRun().views(old), triage: triageRun().views(old), pool: poolRun().views(old), handled: handledRun().views(old), doneCheck: doneCheckRun().views(old) };
     const commands = { session: sessionRun().views(old), adhoc: adhocRun().views(old), schedule: scheduleRun().views(old) };
+    const observations = { observation: observationRun().views(old), handledEnd: handledEndRun().views(old) };
 
     await expect(`${JSON.stringify(runs, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-runs.json');
     await expect(`${JSON.stringify(commands, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-commands.json');
+    await expect(`${JSON.stringify(observations, null, 2)}\n`).toMatchFileSnapshot('./fixtures/history-observations.json');
   });
 
   it('words those runs from the facts their transitions recorded, and a refusal or a late result from its event', () => {
