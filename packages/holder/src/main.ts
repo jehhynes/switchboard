@@ -1,7 +1,7 @@
 import { createServer } from 'node:net';
 import type { Server } from 'node:net';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { answers } from '@switchboard/core/answers';
 import { Host } from './host.js';
@@ -10,7 +10,7 @@ import { loadNodePty } from './nodePty.js';
 import { MemorySampler, killTree } from './processes.js';
 import { PROTOCOL } from './protocol.js';
 import { holderLockAddress, parseHolderRecord, recordPath } from './record.js';
-import type { HolderRecord } from './record.js';
+import { writeRecord } from './writeRecord.js';
 
 /** How long the holder stays up while it holds no live session. */
 const IDLE_EXIT_MS = 10 * 60_000;
@@ -73,14 +73,6 @@ async function recordAnswers(switchboardFolder: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-function writeRecord(switchboardFolder: string, record: HolderRecord): void {
-  const path = recordPath(switchboardFolder);
-  const temporary = `${path}.${process.pid}.tmp`;
-
-  writeFileSync(temporary, JSON.stringify(record, null, 2), { mode: 0o600 });
-  renameSync(temporary, path);
 }
 
 /** Removes the record only while it is this process's, so a successor's record stays. */
@@ -173,7 +165,7 @@ async function main(): Promise<void> {
 
   const port = await host.listen();
 
-  writeRecord(switchboardFolder, { protocol: PROTOCOL, build, port, token, pid: process.pid, startedAt: new Date().toISOString() });
+  await writeRecord(switchboardFolder, { protocol: PROTOCOL, build, port, token, pid: process.pid, startedAt: new Date().toISOString() });
   sampler.start();
   idle(0);
 

@@ -376,7 +376,7 @@ Not its job: reading a screen for meaning, deciding when to kill or resume, retr
 
 ### Record and lock
 
-- `<Switchboard folder>/holder.json` holds `protocol`, `build`, `port`, `token` (32 random bytes, hex), `pid` and `startedAt`, written only by the lock holder and readable by the operator only, as `server.json` is.
+- `<Switchboard folder>/holder.json` holds `protocol`, `build`, `port`, `token` (32 random bytes, hex), `pid` and `startedAt`, written only by the lock holder and readable by the operator only, as `server.json` is. The holder writes it through a temporary file and a rename, retried for up to 5 seconds while the rename is refused, because Windows refuses to replace a file another process holds open, as a server polling for the record of a holder that a forced exit left does (`writeRecord` in `packages/holder/src/writeRecord.ts`).
 - The lock is the named pipe `\\.\pipe\switchboard-holder-<hash of the Switchboard folder>` on Windows and `<Switchboard folder>/holder.sock` elsewhere; one holder runs per Switchboard folder. A holder that cannot take it exits, after retrying briefly while the recorded holder does not answer, because a holder ended by force can keep its pipe for a moment. A client accepts a record only when `welcome` answers with its pid, as for a server record a forced exit left.
 
 ### Lifecycle
