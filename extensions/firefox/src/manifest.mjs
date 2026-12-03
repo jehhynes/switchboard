@@ -4,9 +4,6 @@ export const GECKO_ID = 'switchboard@switchboard';
 /** The first Firefox with `data_collection_permissions`. */
 export const MIN_VERSION = '140.0';
 
-/** Builds are numbered by the minutes since this time, so a build in a later minute has a higher version. */
-const BUILD_EPOCH = Date.UTC(2026, 0, 1);
-
 /** A part of a Firefox version: at most nine digits, with no leading zero. */
 const VERSION_PART = /^(0|[1-9]\d{0,8})$/;
 
@@ -15,15 +12,6 @@ const VERSION_PART = /^(0|[1-9]\d{0,8})$/;
  * `downloads` for the Windows shortcut icon, `storage` for their state and pairing, `tabs` to read tab URLs, `tabGroups` to find and name the group.
  */
 const CHROME_PERMISSIONS = ['downloads', 'storage', 'tabs', 'tabGroups', 'alarms', 'declarativeNetRequestWithHostAccess'];
-
-/** The fonts content.css loads from the extension: the codicons and Switchboard's extra icons. */
-const FONTS = ['codicon.ttf', 'switchboard-icons.ttf'];
-
-/**
- * A font's URL in the Chrome extension, as content.css writes it.
- * @param {string} name
- */
-const chromeFont = (name) => `url('chrome-extension://__MSG_@@extension_id__/${name}')`;
 
 /**
  * The Chrome manifest changed for Firefox, which runs a background script instead of a service worker, needs an add-on ID, and
@@ -72,86 +60,4 @@ export function firefoxManifest(chrome, build) {
       gecko: { id: GECKO_ID, strict_min_version: MIN_VERSION, data_collection_permissions: { required: ['none'] } },
     },
   };
-}
-
-/**
- * The build number at a time: whole minutes since 2026-01-01 UTC.
- * @param {number} now
- * @returns {number}
- */
-export function buildNumber(now) {
-  return Math.floor((now - BUILD_EPOCH) / 60_000);
-}
-
-/** The GitHub release tag of a signed version. */
-const RELEASE_TAG = /^firefox-v(\d+(?:\.\d+)*)$/;
-
-/**
- * The GitHub release tag of a signed version.
- * @param {string} version
- * @returns {string}
- */
-export function releaseTag(version) {
-  return `firefox-v${version}`;
-}
-
-/**
- * The signed versions among GitHub release tags; other tags are ignored.
- * @param {string[]} tags
- * @returns {string[]}
- */
-export function releasedVersions(tags) {
-  return tags.flatMap((tag) => RELEASE_TAG.exec(tag)?.slice(1) ?? []);
-}
-
-/**
- * Why addons.mozilla.org would refuse to sign `version`, given the versions already released, or null. It signs each version once,
- * and a version lower than the last signed one would not update an installed copy.
- * @param {string} version
- * @param {string[]} signedVersions
- * @returns {string | null}
- */
-export function signingRefusal(version, signedVersions) {
-  if (signedVersions.includes(version)) {
-    return `Version ${version} is already signed. Builds in the same minute get the same version: wait a minute and sign again.`;
-  }
-
-  const newer = signedVersions.find((signed) => compareVersions(signed, version) > 0);
-
-  return newer === undefined ? null : `Version ${version} is lower than the signed version ${newer}. Check the clock.`;
-}
-
-/**
- * @param {string} a
- * @param {string} b
- * @returns {number}
- */
-function compareVersions(a, b) {
-  const left = a.split('.').map(Number);
-  const right = b.split('.').map(Number);
-
-  for (let index = 0; index < Math.max(left.length, right.length); index++) {
-    const difference = (left[index] ?? 0) - (right[index] ?? 0);
-
-    if (difference !== 0) {
-      return difference;
-    }
-  }
-
-  return 0;
-}
-
-/**
- * The content CSS with each font loaded from the extension's own URL in Firefox.
- * @param {string} css
- * @returns {string}
- */
-export function firefoxCss(css) {
-  const missing = FONTS.find((name) => !css.includes(chromeFont(name)));
-
-  if (missing !== undefined) {
-    throw new Error(`content.css no longer loads the font from ${chromeFont(missing)}.`);
-  }
-
-  return FONTS.reduce((out, name) => out.replaceAll(chromeFont(name), `url('moz-extension://__MSG_@@extension_id__/${name}')`), css);
 }

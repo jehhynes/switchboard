@@ -3,7 +3,9 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ICON_FONT, ICON_LICENSE, ICONS_DIR } from '@switchboard/core/icons';
-import { buildNumber, firefoxCss, firefoxManifest } from './src/firefox.mjs';
+import { buildNumber } from './src/version.mjs';
+import { firefoxCss } from './src/css.mjs';
+import { firefoxManifest } from './src/manifest.mjs';
 
 // dist/ is the unpacked extension that Firefox loads, built from the Chrome extension's source.
 const chrome = '../chrome';

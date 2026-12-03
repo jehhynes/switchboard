@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { release, signAndRelease } from '../release.mjs';
+import { release, signAndRelease, releaseTag, releasedVersions } from '../release.mjs';
 import type { Release, SignSteps, Signed } from '../release.mjs';
 
 const COMMIT = '0123456789abcdef0123456789abcdef01234567';
@@ -202,5 +202,12 @@ describe('release', () => {
     });
 
     expect(() => release(failing.steps)).toThrow('To try again, run: npm run release --workspace @switchboard/firefox');
+  });
+});
+
+describe('releasedVersions', () => {
+  it('reads the version from each Firefox release tag and ignores other tags', () => {
+    expect(releaseTag('0.0.1.441360')).toBe('firefox-v0.0.1.441360');
+    expect(releasedVersions([releaseTag('0.0.1.441360'), 'firefox-v0.0.1.9', 'v1.0.0', 'chrome-v0.0.1.5', 'firefox-v0.0.1.x', 'firefox-v', 'xfirefox-v1'])).toEqual(['0.0.1.441360', '0.0.1.9']);
   });
 });
