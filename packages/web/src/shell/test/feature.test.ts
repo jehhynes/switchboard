@@ -7,10 +7,12 @@ describe('the page features (feature.ts)', () => {
   const recording = (name: string, calls: string[], takes: string[] = []): PageFeature => ({
     follow: (shown) => void calls.push(`${name} follow ${String(shown)}`),
     click: (target) => (calls.push(`${name} click ${target.id}`), takes.includes(target.id)),
+    link: (url) => (calls.push(`${name} link ${url}`), takes.includes(url)),
     key: (event) => (calls.push(`${name} key ${event.key}`), takes.includes(event.key)),
     event: (type, before) => void calls.push(`${name} event ${type} ${String(before?.id)}`),
     hello: (shownItem) => void calls.push(`${name} hello ${String(shownItem)}`),
     drawn: () => void calls.push(`${name} drawn`),
+    pageDrawn: () => void calls.push(`${name} pageDrawn`),
   });
   const button = (id: string): HTMLElement => Object.assign(document.createElement('button'), { id });
 
@@ -26,15 +28,16 @@ describe('the page features (feature.ts)', () => {
     features.event('list', null);
     features.hello(7);
     features.drawn();
+    features.pageDrawn();
 
-    expect(calls).toEqual(['b follow history', 'a follow history', 'b follow null', 'a follow null', 'b event list undefined', 'a event list undefined', 'b hello 7', 'a hello 7', 'b drawn', 'a drawn']);
+    expect(calls).toEqual(['b follow history', 'a follow history', 'b follow null', 'a follow null', 'b event list undefined', 'a event list undefined', 'b hello 7', 'a hello 7', 'b drawn', 'a drawn', 'b pageDrawn', 'a pageDrawn']);
   });
 
-  it('offers a press or a key to the features in order, stopping at the first that takes it, and says when none did', () => {
+  it('offers a press, a link or a key to the features in order, stopping at the first that takes it, and says when none did', () => {
     const calls: string[] = [];
     const features = pageFeatures();
 
-    features.add(recording('b', calls, ['mine', 'Escape']));
+    features.add(recording('b', calls, ['mine', 'Escape', 'https://example.com/b']));
     features.add(recording('a', calls, ['theirs']));
 
     expect(features.click(button('theirs'), new MouseEvent('click'))).toBe(true);
@@ -42,7 +45,9 @@ describe('the page features (feature.ts)', () => {
     expect(features.click(button('other'), new MouseEvent('click'))).toBe(false);
     expect(features.key(new KeyboardEvent('keydown', { key: 'Escape' }))).toBe(true);
     expect(features.key(new KeyboardEvent('keydown', { key: 'Enter' }))).toBe(false);
-    expect(calls).toEqual(['b click theirs', 'a click theirs', 'b click mine', 'b click other', 'a click other', 'b key Escape', 'b key Enter', 'a key Enter']);
+    expect(features.link('https://example.com/b', 'B')).toBe(true);
+    expect(features.link('https://example.com/c', 'C')).toBe(false);
+    expect(calls).toEqual(['b click theirs', 'a click theirs', 'b click mine', 'b click other', 'a click other', 'b key Escape', 'b key Enter', 'a key Enter', 'b link https://example.com/b', 'b link https://example.com/c', 'a link https://example.com/c']);
   });
 
   it("keeps each feature's part of a work item's tabs under its name, none for a part it does not keep now, and gives each its part back", () => {

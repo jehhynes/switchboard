@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hostSelection } from '../../tabs/iframeBrowser.js';
+import { hostSelection } from '../../tabs/linksFeature.js';
 import { routing } from '../route.js';
 import { rowControl } from '../../list/rowControl.js';
 import { Store } from '../store.js';

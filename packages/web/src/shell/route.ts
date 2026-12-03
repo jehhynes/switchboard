@@ -152,7 +152,7 @@ export function withScroll(places: Record<string, ScrollPlace>, key: string, pla
 /**
  * A work item's tabs as this device left them: the column's and the conversation pane's tab (`side`, `tab`) and the artifact shown, whether
  * the Changes tab was open and the file it was at, and the file tabs in their order with the one shown, so another work item and back, or a
- * reload, brings them back, and each page feature's part under its name (`TabSetPart`), as whether History is open. The artifact tabs follow
+ * reload, brings them back, and each page feature's part under its name (`TabSetPart`), as whether History is open and the link tabs. The artifact tabs follow
  * the work item's artifacts and the closed ones the hub keeps (architecture.md § Web page).
  */
 export interface TabSet {
@@ -167,8 +167,6 @@ export interface TabSet {
   files: Array<{ target: string; line: number | null }>;
   /** The index in `files` of the file tab shown, or null. */
   file: number | null;
-  /** The link tabs (`LinkSet` in iframeBrowser.ts); absent in a set kept before they were kept. */
-  links?: { open: Array<{ url: string; name: string }>; closed: string[]; selected: string };
   /** The page features' parts (`TabSetPart`), each under its name; absent for a part not kept. */
   readonly [part: string]: unknown;
 }
@@ -192,20 +190,6 @@ export const TAB_SETS_KEPT = 30;
 const text = (value: unknown): value is string => typeof value === 'string';
 const textOrNull = (value: unknown): value is string | null => value === null || typeof value === 'string';
 const lineOrNull = (value: unknown): value is number | null => value === null || (typeof value === 'number' && Number.isSafeInteger(value) && value > 0);
-
-const linkSet = (value: unknown): boolean => {
-  const links = value as TabSet['links'];
-
-  return (
-    links !== null &&
-    typeof links === 'object' &&
-    Array.isArray(links.open) &&
-    links.open.every((one) => one !== null && typeof one === 'object' && text(one.url) && text(one.name)) &&
-    Array.isArray(links.closed) &&
-    links.closed.every(text) &&
-    text(links.selected)
-  );
-};
 
 /** A work item's key in the kept tab sets: not a bare number, so the sets keep their order, the latest last. */
 export const tabSetKey = (workItemId: number): string => `w${workItemId}`;
@@ -233,7 +217,6 @@ export function parseTabSets(raw: string | null, parts: readonly TabSetPart[]): 
           Array.isArray(set.files) &&
           set.files.every((one) => one !== null && typeof one === 'object' && text(one.target) && lineOrNull(one.line)) &&
           (set.file === null || (typeof set.file === 'number' && Number.isSafeInteger(set.file) && set.file >= 0 && set.file < set.files.length)) &&
-          (set.links === undefined || linkSet(set.links)) &&
           parts.every((part) => set[part.name] === undefined || part.valid(set[part.name])) &&
           (set.filesTab === undefined || typeof set.filesTab === 'boolean') &&
           (set.filesFile === undefined || textOrNull(set.filesFile)),

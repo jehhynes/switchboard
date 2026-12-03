@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { controlOf, modalLayers } from '../layers.js';
-import type { Layers } from '../layers.js';
+import { controlOf, modalLayers, pageLayers } from '../layers.js';
+import type { Layers, PageLayers } from '../layers.js';
 
 describe('the modal layers (architecture.md § Web page, Layers)', () => {
   let root: HTMLElement;
@@ -176,5 +176,72 @@ describe('the modal layers (architecture.md § Web page, Layers)', () => {
     document.body.append(root);
     layers.close();
     expect(escape(document.body).defaultPrevented).toBe(false);
+  });
+});
+
+describe("the page's floating layers (architecture.md § Embedded link tabs)", () => {
+  let root: HTMLElement;
+  let layers: PageLayers;
+  let drawerShown = false;
+  const host = (id: string): HTMLElement => root.querySelector<HTMLElement>(`#${id}`)!;
+  const turn = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  beforeEach(() => {
+    root = document.createElement('div');
+    root.innerHTML = '<aside class="side" id="side"></aside><main id="main"></main><div id="list-dialog"></div><div id="dialog"></div><div id="connection"></div><div id="toast"></div><div id="settings"></div>';
+    document.body.replaceChildren(root);
+    drawerShown = false;
+    layers = pageLayers(root, { drawer: () => (drawerShown ? host('side') : null), toast: host('toast'), settings: host('settings'), listDialog: host('list-dialog') });
+  });
+
+  afterEach(() => {
+    layers.close();
+  });
+
+  it("lists each menu, popover, dialog, the toast and Update ready, then the list's drawer while it shows, and the modal backdrops", () => {
+    host('main').innerHTML = '<ul role="menu" id="menu"></ul><div class="glass" id="popover"></div><div class="glass" hidden></div>';
+    host('toast').innerHTML = '<div class="toast" id="message"></div>';
+    host('connection').innerHTML = '<div class="conn-update" id="update"></div>';
+    expect(layers.floating().map((one) => one.id)).toEqual(['menu', 'popover', 'update', 'message']);
+    expect(layers.modal()).toBe(false);
+    expect(layers.covering()).toBe(false);
+
+    drawerShown = true;
+    expect(layers.floating().map((one) => one.id).at(-1)).toBe('side');
+    expect(layers.covering()).toBe(true);
+
+    drawerShown = false;
+    host('dialog').innerHTML = '<div class="dialog-backdrop" id="backdrop"><div role="dialog" aria-modal="true" id="modal"></div></div>';
+    expect(layers.floating().map((one) => one.id)).toContain('modal');
+    expect(layers.backdrops().map((one) => one.id)).toEqual(['backdrop']);
+    expect(layers.modal()).toBe(true);
+    expect(layers.covering()).toBe(true);
+  });
+
+  it("tells its follower of the page's changes once a turn, of any change of Settings' host and the list header's dialogs, and of nothing once closed", async () => {
+    let changes = 0;
+
+    layers.follow(() => changes++);
+    host('main').innerHTML = '<ul role="menu"></ul>';
+    host('main').append(document.createElement('div'));
+    await turn();
+    expect(changes).toBe(1);
+
+    // Settings' host changing only an attribute the page's changes leave out.
+    host('settings').setAttribute('data-open', '');
+    await turn();
+    expect(changes).toBe(2);
+    // A list header's dialog.
+    host('list-dialog').innerHTML = '<div role="dialog"></div>';
+    await turn();
+    expect(changes).toBeGreaterThan(2);
+
+    const told = changes;
+
+    layers.close();
+    host('main').replaceChildren();
+    host('settings').setAttribute('data-closed', '');
+    await turn();
+    expect(changes).toBe(told);
   });
 });

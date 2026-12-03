@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseRoute, parseScrolls, parseTabSets, routeHash, routeWith, SCROLLS_KEPT, startRoute, TAB_SETS_KEPT, whole, withScroll, withTabSet } from '../route.js';
 import type { TabSet, TabSetPart } from '../route.js';
+import { isLinkSet } from '../../tabs/iframeBrowser.js';
 
 describe('the route', () => {
   it('reads and writes the work item, its tab, what the tab shows and History in the hash, and nothing for anything else', () => {
@@ -105,11 +106,12 @@ describe('the route', () => {
       w3: { ...set, side: 'history', tab: 'history' },
       w4: { ...set, side: 'history', tab: 'history' },
     });
-    // The link tabs: those open with their names, the closed ones and the one selected.
+    // The link tabs' part (linksFeature.ts): those open with their names, the closed ones and the one selected.
+    const linkTabs: TabSetPart = { name: 'links', valid: isLinkSet, keep: () => undefined, restore: () => {} };
     const links = { open: [{ url: 'https://github.com/o/r/pull/7', name: 'PR #7' }], closed: ['https://github.com/o/r/issues/1'], selected: 'https://github.com/o/r/pull/7' };
 
     expect(
-      parseTabSets(JSON.stringify({ w1: { ...set, links }, w2: { ...set, links: { ...links, open: [{ url: 1, name: 'x' }] } }, w3: { ...set, links: { ...links, closed: 'x' } }, w4: { ...set, links: { ...links, selected: null } }, w5: { ...set, links: null } }), []),
+      parseTabSets(JSON.stringify({ w1: { ...set, links }, w2: { ...set, links: { ...links, open: [{ url: 1, name: 'x' }] } }, w3: { ...set, links: { ...links, closed: 'x' } }, w4: { ...set, links: { ...links, selected: null } }, w5: { ...set, links: null } }), [linkTabs]),
     ).toEqual({ w1: { ...set, links } });
     expect(parseTabSets('not json', [])).toEqual({});
     expect(parseTabSets('[]', [])).toEqual({});

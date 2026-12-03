@@ -269,6 +269,6 @@ describe("the page's state", () => {
     expect(owners.get('opened')).toMatch(/^src\/tabs\/tabs\.ts /);
     expect(owners.get('routing')).toMatch(/^src\/shell\/route\.ts /);
     expect(owners.get('rowControl')).toMatch(/^src\/list\/rowControl\.ts /);
-    expect(owners.get('hostSelection')).toMatch(/^src\/tabs\/iframeBrowser\.ts /);
+    expect(owners.get('hostSelection')).toMatch(/^src\/tabs\/linksFeature\.ts /);
   }, 60_000);
 });

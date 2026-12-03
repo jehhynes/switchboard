@@ -1,0 +1,215 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PageRow, ScopeView } from '@switchboard/protocol';
+import { linksFeature } from '../linksFeature.js';
+import type { LinksInputs } from '../linksFeature.js';
+import type { PageLayers } from '../../shell/layers.js';
+import { parseTabSets } from '../../shell/route.js';
+import { Store } from '../../shell/store.js';
+import type { TabKind } from '../tabs.js';
+import { listRow } from '../../test/pageFixtures.js';
+
+const scope: ScopeView = { kind: 'page', key: 'pk', folder: 'D:/w', title: 'Fix it', scopeGen: 3, conversations: [], workItemId: 1, cwd: 'D:/w', sessionId: 's' };
+const issue = 'https://github.com/o/r/issues/1';
+const docs = 'https://example.com/docs';
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+/** Layers with none open, as the page's are while nothing floats over it. */
+const noLayers: PageLayers = { sync: () => {}, close: () => {}, floating: () => [], backdrops: () => [], modal: () => false, covering: () => false, follow: () => {} };
+
+// The link tabs built from their declared inputs alone: the extension, the work item's row and scope, and the page's choices, no page around them.
+describe('the link tabs (linksFeature.ts)', () => {
+  const pages: AbortController[] = [];
+
+  afterEach(() => {
+    for (const page of pages.splice(0)) page.abort();
+  });
+
+  const build = (extension: (message: Record<string, unknown>) => unknown = () => null, patch: Partial<LinksInputs> = {}) => {
+    const page = new AbortController();
+    const sent: Array<Record<string, unknown>> = [];
+    const opened: string[] = [];
+    const calls: string[] = [];
+    const now = { row: listRow(1, { url: issue }) as PageRow | null, enabled: true };
+    const inputs: LinksInputs = {
+      store: new Store(),
+      layers: noLayers,
+      panes: [],
+      signal: page.signal,
+      toExtension: async (_id, message) => (sent.push(message), extension(message)),
+      installable: () => true,
+      openNewTab: (url) => void opened.push(url),
+      now: () => 10_000,
+      enabled: () => now.enabled,
+      connected: () => true,
+      row: () => now.row,
+      review: () => false,
+      rowByKey: () => null,
+      scope: () => scope,
+      wanted: () => 1,
+      opening: () => false,
+      session: () => true,
+      ahead: () => false,
+      phone: () => false,
+      listing: () => false,
+      shown: () => feature.kind,
+      settingsOpen: () => false,
+      choose: (kind: TabKind) => void calls.push(`choose ${kind.id}`),
+      show: (kind: TabKind) => void calls.push(`show ${kind.id}`),
+      saveTab: () => void calls.push('save'),
+      select: (id) => void calls.push(`select ${id}`),
+      forRow: (key, run) => (calls.push(`forRow ${key}`), run()),
+      closeTab: (id) => void calls.push(`close ${id}`),
+      takePane: () => {},
+      draw: () => void calls.push('draw'),
+      flush: () => {},
+      closeMore: () => {},
+      ready: () => void calls.push('ready'),
+      offerExtension: () => void calls.push('offer'),
+      hostFocus: () => {},
+      cover: () => {},
+      ...patch,
+    };
+    const feature = linksFeature(inputs);
+
+    pages.push(page);
+    return { feature, page, sent, opened, calls, now };
+  };
+  const tabUrls = (kind: TabKind): string[] => kind.tabs({ shown: 'browser', layout: 'wide' }).map((tab) => tab.subject);
+
+  it('asks the extension at the start whether it opens links, and opens a conversation link in its tab group, else in a new tab', async () => {
+    const answers = { opened: true };
+    const { feature, sent, opened } = build((message) => (message['type'] === 'links' ? { links: true } : { opened: answers.opened }));
+
+    expect(sent).toEqual([{ type: 'links' }]);
+    await tick();
+    expect(feature.link!(docs, 'Docs')).toBe(true);
+    await tick();
+    expect(sent.at(-1)).toEqual({ type: 'open', url: docs, until: 10_000 + 2_000 - 500 });
+    expect(opened).toEqual([]);
+
+    // The extension did not open it, so the page does.
+    answers.opened = false;
+    expect(feature.link!(docs, 'Docs')).toBe(true);
+    await tick();
+    expect(opened).toEqual([docs]);
+  });
+
+  it('opens no tab for a link the extension has not answered for once the page has ended', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const { feature, opened, page } = build((message) => (message['type'] === 'links' ? { links: true } : new Promise(() => {})));
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(feature.link!(docs, 'Docs')).toBe(true);
+      page.abort();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(opened).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves a conversation link to the browser without the extension or embedded tabs', async () => {
+    const { feature, sent, opened } = build();
+
+    await tick();
+    expect(feature.link!(docs, 'Docs')).toBe(false);
+    expect(sent).toEqual([{ type: 'links' }]);
+    expect(opened).toEqual([]);
+  });
+
+  it("shows the row's link tabs once the extension answers after the hello, and opens a conversation link in its own tab", async () => {
+    const { feature, sent, calls } = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
+
+    // Before the hello the tabs are not enabled, so the extension is not asked to embed them.
+    feature.follow!('browser');
+    expect(sent).toEqual([{ type: 'links' }]);
+
+    feature.event!('hello', null);
+    expect(sent.at(-1)).toEqual({ type: 'iframe-check' });
+    await tick();
+    expect(calls).toContain('ready');
+    expect(tabUrls(feature.kind)).toEqual([issue]);
+
+    calls.length = 0;
+    expect(feature.link!(docs, 'Docs')).toBe(true);
+    expect(calls).toEqual(['show browser', 'save']);
+    expect(tabUrls(feature.kind)).toEqual([issue, docs]);
+    expect(feature.kind.route()).toEqual({ t: 'link', with: { u: docs } });
+  });
+
+  it('asks for a reload when the setting changes after the hello, and tells the extension the tabs are off when the page ends', async () => {
+    const { feature, sent, now, page } = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
+
+    feature.event!('hello', null);
+    await tick();
+    now.enabled = false;
+    feature.event!('settings', null);
+    expect(sent.at(-1)).toEqual({ type: 'iframe-disable' });
+
+    const pane = document.createElement('div');
+
+    feature.kind.pane.draw(pane);
+    expect(pane.textContent).toContain('Reload the page to use the Browser tab setting.');
+
+    sent.length = 0;
+    page.abort();
+    // Already off: nothing more to tell.
+    expect(sent).toEqual([]);
+  });
+
+  it("keeps a work item's link tabs as left, gives them back, and refuses a kept set in another form", async () => {
+    const first = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
+
+    first.feature.event!('hello', null);
+    await tick();
+    first.feature.follow!('browser');
+    first.feature.openLink(docs, 'Docs', false);
+    first.feature.kind.close!({ id: `link:${issue}`, fit: 0, selected: false, unread: false, closable: true, subject: issue, tab: () => null as never, row: () => null as never });
+
+    const kept = first.feature.tabs.keep();
+
+    // A link a route opened has no name of its own, so it is named by its host.
+    expect(kept).toEqual({ open: [{ url: docs, name: 'example.com' }], closed: [issue], selected: docs });
+    expect(parseTabSets(JSON.stringify({ w1: { side: 'browser', tab: 'conversation', artifact: null, changes: false, changesFile: null, files: [], file: null, links: kept }, w2: { side: 'browser', tab: 'conversation', artifact: null, changes: false, changesFile: null, files: [], file: null, links: { ...kept as object, closed: 'x' } } }), [first.feature.tabs])).toEqual({
+      w1: expect.objectContaining({ links: kept }),
+    });
+
+    // Another page gets them back: the ticket's link stays closed, and the link opened from the conversation is a tab of the work item's.
+    const second = build((message) => (message['type'] === 'iframe-check' ? { ok: true } : null));
+
+    second.now.row = listRow(1, { url: issue });
+    second.feature.event!('hello', null);
+    await tick();
+    second.feature.tabs.restore(kept, 1);
+    second.feature.follow!('browser');
+    expect(tabUrls(second.feature.kind)).toEqual([docs]);
+    expect(second.feature.kind.shows()).toBe(true);
+  });
+
+  it("closes a work item's link tab through the page's close, and takes no press that is not its own", () => {
+    const { feature, calls } = build();
+    const button = document.createElement('button');
+
+    button.dataset['action'] = 'iframe-close';
+    button.dataset['url'] = issue;
+    expect(feature.click!(button, new MouseEvent('click'))).toBe(true);
+    expect(calls).toEqual([`close link:${issue}`]);
+
+    button.dataset['action'] = 'tab-menu';
+    expect(feature.click!(button, new MouseEvent('click'))).toBe(false);
+  });
+
+  it("opens a row's link in the extension's tab group, else as the page says, and shows no pool ticket outside the extension's host", async () => {
+    const pool = listRow(0, { workItemId: null, ticketId: 9, url: issue });
+    const { feature, sent, opened } = build((message) => (message['type'] === 'links' ? { links: false } : null), { rowByKey: () => pool });
+
+    await tick();
+    expect(feature.pool.show('pool:9')).toBe(false);
+    expect(feature.pool.shown()).toBeNull();
+
+    feature.openRowLink('pool:9', pool, issue, () => opened.push(`otherwise ${issue}`));
+    expect(opened).toEqual([`otherwise ${issue}`]);
+    expect(sent).toEqual([{ type: 'links' }]);
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hostSelection } from '../iframeBrowser.js';
+import { hostSelection } from '../linksFeature.js';
 import { Store } from '../../shell/store.js';
 
 // The slices main.ts held as variables, each built from a store alone.

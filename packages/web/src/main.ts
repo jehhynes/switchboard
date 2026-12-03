@@ -1,6 +1,5 @@
 import { applyEvent, commandQuery, OPEN_IN_VSCODE, EMPTY, mentionOf, mentionQuery, pageTitle, rowLink, selectedEntry, selectedRow, sentTexts, tabUrl, withEarlier } from './shell/model.js';
 import { snoozeChoices } from '@switchboard/core/snooze';
-import { BROWSER_EXTENSION_ID } from '@switchboard/core/hubRecord';
 import type { PageState } from './shell/model.js';
 import { markScroll, MENU_MAX_WIDTH, menuPlace, placeMenus } from '@switchboard/conversation/menuPlace';
 import { escape, renderMarkdown, webLink } from './markdown/markdown.js';
@@ -44,7 +43,7 @@ import { CARD_DISMISS, CARD_DRAFT, COMMANDS, CONTEXT_DETAILS, PROMPT, SEND } fro
 import { MARK_VIEWED } from '@switchboard/protocol/changeRoutes';
 import { REFUSAL, SEND_TRY_MS } from '@switchboard/core/route';
 import { traceTouches } from './shell/touchTrace.js';
-import { modalLayers } from './shell/layers.js';
+import { pageLayers } from './shell/layers.js';
 import { fontReloader } from './pwa/fonts.js';
 import { Dictation, speechRecognition } from './conversation/dictation.js';
 import { browserBackPreview, swipeBack } from './shell/swipeBack.js';
@@ -64,7 +63,7 @@ import type { TabKind, TabView } from './tabs/tabs.js';
 import { conversationKind as newConversationKind } from './conversation/conversationTab.js';
 import { changesKind as newChangesKind, filesKind as newFilesKind } from './changes/changesTabs.js';
 import { historyFeature } from './history/historyFeature.js';
-import { linksKind as newLinksKind, linksStrip } from './tabs/linkTabs.js';
+import { linksFeature } from './tabs/linksFeature.js';
 import { documents as documentsFeature } from './documents/documents.js';
 import { consoleFeature } from './console/consoleFeature.js';
 import type { ConsoleModule } from './console/consoleFeature.js';
@@ -82,9 +81,6 @@ import { keepWrap, storedWrap } from './files/wrapPreference.js';
 import { artifactTarget, decodedTarget, fileTabLink, localFileUrl, watchPictures } from './files/localLinks.js';
 import type { DiffModule } from './diff/types.js';
 import { registerFileIconLoader } from './files/fileIcons.js';
-import { IframeBrowser, canInstallExtension, frameCover, frameUrl, frameLinks, hostSelection as hostSelectionSlice, IFRAME_EXTENSION_ID, IFRAME_RENEW_MS } from './tabs/iframeBrowser.js';
-import type { FrameCover } from './tabs/iframeBrowser.js';
-import type { BrowserIdentity } from './tabs/iframeBrowser.js';
 import { Store } from './shell/store.js';
 import { selection as selectionSlice } from './shell/selection.js';
 import { rowControl as rowControlSlice } from './list/rowControl.js';
@@ -141,13 +137,7 @@ export const DRAWER_HIDE_MS = 400;
 const DRAWER_TICK_MS = 100;
 /** How often an open file tab in view is read again; an unchanged file answers 304. */
 export const FILE_POLL_MS = 2_000;
-export const FRAME_SHOW_DELAY_MS = 100;
-/** The longest a page layer's transition or animation is followed frame by frame for the website frame's holes. */
-export const LAYER_MOVE_MS = 1_000;
-/** How long the page waits for the browser extension to say it opened a link before opening a tab itself, within a click's activation. */
-export const LINK_ANSWER_MS = 2_000;
-/** How much sooner the extension stops starting a link the page asked for than the page stops waiting. */
-const LINK_MARGIN_MS = 500;
+export { LINK_ANSWER_MS } from './tabs/linksFeature.js';
 /** How long a press on a row's waiting questions waits for its work item's card to be drawn before it leaves the conversation where it opened. */
 const CARD_WAIT_MS = 5_000;
 /** At most this many earlier pages of the conversation are read to reach that card. */
@@ -312,119 +302,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   relayout();
   const localPage = (): boolean => deps.local ?? ['127.0.0.1', 'localhost'].includes(location.hostname);
-  /** Whether this browser can install the extension embedded link tabs need, as desktop Chrome and Edge can, and a phone's or Safari's cannot. */
-  const installable =
-    deps.extensionInstallable?.() ??
-    canInstallExtension({
-      userAgent: navigator.userAgent,
-      userAgentData: (navigator as Navigator & BrowserIdentity).userAgentData,
-      ...(typeof window.matchMedia === 'function' ? { finePointer: window.matchMedia('(any-pointer: fine)').matches } : {}),
-    });
-  /** Whether the extension answered that it embeds this page's links, kept as the embedded browser reports it (`changed`). */
-  let embedReady = false;
-  /**
-   * Whether this page shows embedded link tabs: they are enabled, and this browser can install the extension or has it answering. Where it can
-   * do neither, as on an iPhone, the page makes no Browser tabs and never asks for the extension; its links open as ordinary links do.
-   */
-  const browserTab = (): boolean => state.iframeBrowser === true && (installable || embedReady);
   /** Opens a link in a new browser tab, through `deps.openUrl` when given. */
   const openNewTab = (url: string): void => (deps.openUrl ?? ((one: string) => void window.open(one, '_blank', 'noopener,noreferrer')))(url);
-  /** Whether this browser's Switchboard extension answered that it opens the page's links in its Switchboard tab group (architecture.md § Browser extension). */
-  let extensionLinks = false;
-  /**
-   * Opens a web link in the extension's Switchboard tab group, one tab per kind, while the extension answers and no embedded link tab shows
-   * the links; runs `otherwise` without the extension, or when the extension does not open it.
-   */
-  const openTab = (url: string, otherwise: () => void): void => {
-    if (!extensionLinks) {
-      otherwise();
-      return;
-    }
-
-    // Chrome keeps a click's activation for about five seconds, so `otherwise` waits at most LINK_ANSWER_MS for the answer and can still open
-    // a tab. An extension that does not answer in time is not asked again until it answers the next `links` probe.
-    let settled = false;
-    const fallBack = (): void => {
-      if (!settled) {
-        settled = true;
-        otherwise();
-      }
-    };
-    const late = setTimeout(() => {
-      extensionLinks = false;
-      fallBack();
-    }, LINK_ANSWER_MS);
-
-    // The extension refuses a link whose turn comes after `until`, on the same computer's clock, so a slow open seldom lands beside the page's own tab.
-    void toExtension(BROWSER_EXTENSION_ID, { type: 'open', url, until: deps.now() + LINK_ANSWER_MS - LINK_MARGIN_MS }).then((answer) => {
-      clearTimeout(late);
-
-      if ((answer as { opened?: unknown } | null)?.opened === true) {
-        settled = true;
-      } else {
-        fallBack();
-      }
-    });
-  };
-  let linkItem: number | null = null;
-  const itemLinks = (): boolean => frameLinks(selectedRow(state)).length > 0 || (linkItem !== null && linkItem === state.scope?.workItemId);
-  /** Whether the Browser tab shows: embedded tabs enabled for this page, and links of the open work item to show; the operator's History or Browser choice stays. */
-  const showBrowser = (): boolean => browserTab() && itemLinks();
-  /**
-   * The pool ticket whose ticket the page shows in the Browser pane, in the place of a work item's conversation (PRD R125), by its row's key,
-   * and the work item the hub had the page on then; null with none. A pool ticket has no work item, so the hub is told nothing and keeps the
-   * page's work item, which shows again when its row is chosen.
-   */
-  let poolKey: string | null = null;
-  let poolOver: number | null = null;
-  /** Whether a click on a pool ticket's row shows its ticket: where the extension's host shows this page's link tabs, for a ticket with a web link. */
-  const poolOpens = (row: PageRow): boolean => row.workItemId === null && row.ticketId !== null && !isPhone() && browserTab() && iframe.hosted && iframe.available && frameLinks(row).length > 0;
-  /** The row of the pool ticket shown: while the list has it, still as a pool ticket, and the hub has shown the page no other work item since. */
-  const poolRow = (): PageRow | null => {
-    if (poolKey === null) {
-      return null;
-    }
-
-    const row = rowByKey(poolKey);
-
-    // Not `browserTab`, which a host's wait for a tab's site rules can turn off for a moment.
-    if (row === null || row.workItemId !== null || frameLinks(row).length === 0 || state.iframeBrowser !== true || !iframe.hosted || selection.placeholder() !== null || (state.scope?.workItemId ?? null) !== poolOver) {
-      poolKey = null;
-      return null;
-    }
-
-    return row;
-  };
-  /**
-   * Shows a pool ticket's ticket in the Browser pane, at `url` for one of its links, else at the tab it last showed. The conversation it
-   * covers keeps its place for when its row is chosen again.
-   */
-  const showPool = (key: string, url: string | null = null): void => {
-    const row = rowByKey(key);
-
-    if (row === null || !poolOpens(row)) {
-      return;
-    }
-
-    if (poolRow() === null) {
-      keepScroll();
-      rememberTabs();
-
-      if (state.scope !== null && mainTab() === conversationKind) {
-        left = { conversation: `${state.scope.workItemId ?? ''} ${state.session?.id ?? ''}`, pinned, top: panel.scrollTop };
-      }
-    }
-
-    listFocus = key;
-    closeMenus();
-    view.picker = false;
-    closeDrawer();
-    poolKey = key;
-    poolOver = state.scope?.workItemId ?? null;
-    iframe.follow(row);
-    iframe.open(url ?? (iframe.selected !== '' ? iframe.selected : frameLinks(row)[0]!.url));
-    draw();
-  };
   /** The column's tab where no other applies: the first of its fallbacks that shows, else the last (`columnFallbacks`). */
   const sideFallback = (): TabKind => columnFallbacks.find((kind) => kind.shows()) ?? columnFallbacks.at(-1)!;
   /**
@@ -490,7 +369,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // Where the tab left was is kept, for when it shows again.
     keepScroll();
     // A tab chosen is the work item's, which shows again in a pool ticket's place.
-    poolKey = null;
+    links.pool.end();
     tabChosen = true;
     // More closes for a tab chosen any way, a press, a key or its menu's row.
     view.tabMenu = false;
@@ -528,26 +407,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       flash(target);
     }
   };
-    const browserReady = (): boolean => iframe.available && state.scope !== null;
-  /** Opens a web link in its link tab, one named `name` when the work item has none for it (`frameLink`), else as `openTab` does. */
-  const openBrowserLink = (url: string, name = ''): void => {
-    iframe.follow(selectedRow(state));
-    if (iframe.open(url, state.scope?.workItemId ?? null, name)) {
-      linkItem = state.scope?.workItemId ?? null;
-      leaving(linksKind); chooseTab(linksKind); draw(); saveTab();
-    } else openTab(url, () => openNewTab(url));
-  };
-  /** Opens a web link of the conversation or History: in a link tab while the extension shows them, else as `openTab` does. */
-  const openWebLink = (url: string, name: string): void => {
-    if (browserReady()) openBrowserLink(url, name);
-    else openTab(url, () => openNewTab(url));
-  };
-  /** Reports the Browser tab's area to the hub after each draw, once the pane's report is set up below; sent again after a tab change. */
-  let reportBrowser = (): void => {};
-  /** Whether the pane is hidden for a floating layer of the page, set up with the pane's report below. */
 
   let state: PageState = EMPTY;
-  let iframeAtLoad: boolean | null = null;
   const view: View = newView();
   // The Changes list, its menu and the session state it was last drawn at, so a turn's end reads it again (architecture.md § Web page).
   const changes = new ChangesController({
@@ -650,8 +511,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const routing = routingSlice(store);
   // A row menu's control waiting for its work item to show (rowControl.ts, `forRow`).
   const rowControl = rowControlSlice(store);
-  // What the extension's host asked the page to show (iframeBrowser.ts, `applyHostSelection`).
-  const hostSelection = hostSelectionSlice(store);
   // The shown strip's room for its tabs (tabs.ts), which the strips follow.
   const tabFit = fitting(store);
   /**
@@ -689,6 +548,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const filesKind: TabKind = newFilesKind(changes);
   // The page's features (feature.ts), whose hooks the page runs in the order registered.
   const features = pageFeatures();
+  // The page's layers (layers.ts): the open dialogs, the page under the top one inert, the focus kept in it and given back to its opener, and
+  // the floating layers the website frame lies under.
+  const layers = pageLayers(root, { drawer: () => (view.drawer !== null ? shell.side : null), toast: shell.toast, settings: shell.settings, listDialog: shell.listDialog });
   // The ticket's History (historyFeature.ts), before the page's `opened` listener below, so each work item opens with it closed.
   const historyKind: TabKind = features.add(historyFeature({
     store,
@@ -717,28 +579,78 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     forRow: (key, run, opens) => forRow(key, run, opens),
     closeMenus: () => closeMenus(),
     closeTab: (id, focused) => closeDoc(id, focused),
-    openLink: (url, label) => openLinkTab(url, label),
+    openLink: (url, label) => links.openLink(url, label),
     openFile: (path) => documents.openFile(path),
     openFolder: () => void runCommand(OPEN_IN_VSCODE),
     openSession: (workItemId, sessionId) => void selectSession(workItemId, sessionId),
   })).kind;
-  /** Whether the work item's links can show in embedded tabs. */
-  const browserUseful = (): boolean => browserTab() && iframe.ready && selectedRow(state) !== null && itemLinks();
-  const linksKind: TabKind = newLinksKind({
-    links: () => (browserTab() ? iframe.tabs : undefined),
-    link: () => iframe.selected,
-    browser: () => showBrowser(),
-    iframe: () => iframe,
-    draw: (pane) => {
-      takePane(pane);
-      iframe.draw(pane, selectedRow(state), state.groups.some((group) => group.key === 'review' && group.rows.includes(selectedRow(state)!)));
-    },
-    openLink: (url) => openLinkTab(url, '', false),
-    choose: () => chooseTab(linksKind),
-    useful: () => browserUseful(),
+  // The link tabs (linksFeature.ts): the work item's and a pool ticket's, the extension's bridge, and the website frame under the page's layers.
+  const links = features.add(linksFeature({
+    store,
+    layers,
+    panes: [detailBody, panel],
+    signal: listening.signal,
+    ...(deps.toExtension === undefined ? {} : { toExtension: deps.toExtension }),
+    ...(deps.extensionInstallable === undefined ? {} : { installable: deps.extensionInstallable }),
+    openNewTab: (url) => openNewTab(url),
+    now: () => deps.now(),
+    enabled: () => state.iframeBrowser === true,
+    connected: () => state.connected,
+    row: () => selectedRow(state),
+    review: () => state.groups.some((group) => group.key === 'review' && group.rows.includes(selectedRow(state)!)),
+    rowByKey: (key) => rowByKey(key),
+    scope: () => state.scope,
+    wanted: () => wanted(),
+    opening: () => openingShown() !== null,
+    session: () => state.session !== null,
     ahead: () => state.state === null || !historyKind.shows(),
-    first: () => browserUseful() && state.session === null,
-  });
+    phone: () => isPhone(),
+    listing: () => isPhone() && root.classList.contains('listing'),
+    shown: () => (wide() ? sideTab() : mainTab()),
+    settingsOpen: () => settingsPane.isOpen(),
+    choose: (kind) => chooseTab(kind),
+    show: (kind) => {
+      leaving(kind);
+      chooseTab(kind);
+      draw();
+    },
+    saveTab: () => saveTab(),
+    select: (workItemId) => void select(workItemId),
+    forRow: (key, run, opens) => forRow(key, run, opens),
+    closeTab: (id) => closeDoc(id),
+    takePane: (pane) => takePane(pane),
+    draw: () => draw(),
+    flush: () => {
+      if (frame !== null) draw();
+    },
+    closeMore: () => {
+      view.tabMenu = false;
+    },
+    ready: () => {
+      if (!tabChosen) openTabs();
+    },
+    offerExtension: () => header.openExtension(),
+    hostFocus: (focused) => {
+      hostFocused = focused;
+      reportFocus(true);
+    },
+    cover: (key, anew) => {
+      if (anew) {
+        keepScroll();
+        rememberTabs();
+
+        if (state.scope !== null && mainTab() === conversationKind) {
+          left = { conversation: `${state.scope.workItemId ?? ''} ${state.session?.id ?? ''}`, pinned, top: panel.scrollTop };
+        }
+      }
+
+      listFocus = key;
+      closeMenus();
+      view.picker = false;
+      closeDrawer();
+    },
+  }));
+  const linksKind = links.kind;
   // The artifact and file tabs (documents.ts): which are open, closed and unread, and their opening and closing; the page draws them.
   const documents = features.add(documentsFeature({
     post: (name, body, options) => post(name, body, false, options),
@@ -826,8 +738,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const tabKinds: readonly TabKind[] = [conversationKind, changesKind, filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
   /** The column's tab where no other applies (`sideFallback`): History while it is open, else Changes, the column's first tab. */
   const columnFallbacks: readonly TabKind[] = [historyKind, changesKind];
-  /** A pool ticket's strip: its link tabs alone, as it has no conversation, changes, artifacts or session. */
-  const poolLinks = linksStrip({ links: () => iframe.tabs, link: () => iframe.selected, browser: () => true });
   /** A route with the tab an older address names (`TabKind.legacy`) named as it is now. */
   const currentRoute = (route: Route): Route => {
     const t = route.t;
@@ -983,12 +893,10 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   watchPictures(root, listening.signal);
   // Settings over the whole page (architecture.md § Web page); it reads settings.json again when the page comes back.
   const settingsHost = shell.settings;
-  // The open dialogs: the page under the top one inert, the focus kept in it and given back to its opener (layers.ts).
-  const modals = modalLayers(root);
   const settingsPane = settings(settingsHost, {
     post: (name, body, options) => post(name, body, false, options),
     closed: () => root.querySelector<HTMLElement>('.more-actions')?.focus(),
-    layered: () => modals.sync(),
+    layered: () => layers.sync(),
   });
 
   window.addEventListener('focus', () => void settingsPane.reload(), { signal: listening.signal });
@@ -2276,7 +2184,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   panel.addEventListener('scroll', showWaiting);
   window.addEventListener('resize', showWaiting, { signal: listening.signal });
   panel.addEventListener('scroll', () => {
-    if (mainTab() !== conversationKind || poolKey !== null) {
+    if (mainTab() !== conversationKind || links.pool.shown() !== null) {
       return;
     }
 
@@ -2631,7 +2539,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const listed = header.list(state.groups);
     mount(dialogHost, renderDialog(view.dialog, view.acting));
 
-    modals.sync();
+    layers.sync();
     const focused = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement : null;
     const focusedRow = focused?.closest<HTMLElement>('.list-row')?.querySelector<HTMLElement>('.row')?.dataset['row'];
     const focusLink = focused?.matches('.pill') ? focused.dataset['link'] : undefined;
@@ -2659,7 +2567,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // While another work item opens, the columns keep their widths and the conversation's composer its place (page.css), so nothing moves when it comes.
     const pending = openingShown();
     // A pool ticket shown has its Browser pane alone, with no column beside it.
-    const pool = poolRow();
+    const pool = links.pool.row();
     const side = wide() && pool === null && (state.scope !== null || pending !== null);
 
     // The maximized column restores for another work item's open, so its placeholder or why it failed shows, and for a pool ticket's pane.
@@ -2705,13 +2613,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     if (pool !== null) {
-      iframe.follow(pool);
       features.follow(null);
-      modals.sync();
-      mount(head, [barFrame(renderPoolHead(pool, view)), renderPoolTabs({ fit: tabFit.fit, menu: view.tabMenu, kinds: [poolLinks] })]);
+      layers.sync();
+      mount(head, [barFrame(renderPoolHead(pool, view)), renderPoolTabs({ fit: tabFit.fit, menu: view.tabMenu, kinds: [links.pool.strip] })]);
       paneClasses(panel, ['browser-pane']);
-      takePane(panel);
-      iframe.draw(panel, pool, false);
+      links.pool.draw(panel, pool);
       // The work item's panes are drawn anew, at their kept places, when it shows again.
       shown = null;
       updateComposer();
@@ -2719,9 +2625,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     if (state.scope === null || pending !== null) {
-      iframe.follow(null);
       features.follow(null);
-      modals.sync();
+      layers.sync();
       mount(head, pending === null ? null : [barFrame(renderOpeningHead(pending, view.connection)), side ? null : renderOpeningTabs(false)]);
       paneClasses(panel, []);
       drawPane(panel, pending === null ? renderNoWorkItem(state.connected, firstBlocked()) : renderOpening(pending));
@@ -2750,12 +2655,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    iframe.follow(selectedRow(state), state.groups.some((group) => group.key === 'review' && group.rows.includes(selectedRow(state)!)));
     const strip = { fit: tabFit.fit, menu: view.tabMenu, kinds: tabKinds };
 
     // The tab shown, not under the phone's list: the History tab reads the hub only while it shows, and shows its States dialog only then.
     features.follow(isPhone() && root.classList.contains('listing') ? null : (side ? sideTab() : mainTab()).id);
-    modals.sync();
+    layers.sync();
     mount(head, [barFrame(renderHeader(state, view, deps.now())), side ? null : renderTabs(mainTab().id, strip)]);
 
     drawKind(panel, mainTab());
@@ -2894,7 +2798,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     placeTreeMenus();
   };
   /** The shown strip's room for its tabs (tabs.ts), measured after a draw; true when it changed, so the page draws again. A pool ticket's strip is in the head at every width. */
-  const fitStripTabs = (): boolean => tabFit.measure((wide() && poolKey === null ? detailHead : head).querySelector<HTMLElement>('.tabs'));
+  const fitStripTabs = (): boolean => tabFit.measure((wide() && links.pool.shown() === null ? detailHead : head).querySelector<HTMLElement>('.tabs'));
   /** The connection as the page draws it. */
   const connectionView = (): ConnectionView => ({ state: connection.state, since: connection.since, lastLiveAt: connection.lastLiveAt, nextAt: connection.nextAt, update: connection.update });
   const bannerHosts = shell.banners;
@@ -2996,7 +2900,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     fitMenus();
     fitListLinks();
     watchFades();
-    reportBrowser();
+    features.pageDrawn();
     drawConnection();
     keepRoute();
   };
@@ -3010,7 +2914,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const keepRoute = (): void => {
     // Until Back's step back lands, the conversation's entry keeps its route, for the browser's forward. A pool ticket shown has no route, so
     // the address stays its work item's.
-    if (backPending || poolKey !== null) {
+    if (backPending || links.pool.shown() !== null) {
       return;
     }
 
@@ -3064,8 +2968,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const keepScroll = (): void => {
     const w = state.scope?.workItemId;
 
-    // A pool ticket shown covers the work item's panes, whose places were kept as it came (`showPool`).
-    if (w == null || openingShown() !== null || restoringTabs || poolKey !== null) {
+    // A pool ticket shown covers the work item's panes, whose places were kept as it came (`pool.show`).
+    if (w == null || openingShown() !== null || restoringTabs || links.pool.shown() !== null) {
       return;
     }
 
@@ -3145,12 +3049,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const w = state.scope?.workItemId;
 
     // Between a select and its work item's `hello`, the tabs drawn are still the work item's before, or already cleared for the next one.
-    if (w == null || restoringTabs || openingShown() !== null || opened.item() !== w || wanted() !== w || poolKey !== null) {
+    if (w == null || restoringTabs || openingShown() !== null || opened.item() !== w || wanted() !== w || links.pool.shown() !== null) {
       return;
     }
 
-    const links = iframe.kept(w);
-    const set: TabSet = { side: sideKind.id, tab: tabKind.id, changes: changes.view.tab && !changesFallback, changesFile: changes.view.tab && !changesFallback ? changes.focusPath : null, filesTab: changes.filesOpen, filesFile: changes.filesOpen ? (changes.diskFile?.path ?? null) : null, ...documents.kept(), ...(links === null ? {} : { links }), ...features.keep() };
+    const set: TabSet = { side: sideKind.id, tab: tabKind.id, changes: changes.view.tab && !changesFallback, changesFile: changes.view.tab && !changesFallback ? changes.focusPath : null, filesTab: changes.filesOpen, filesFile: changes.filesOpen ? (changes.diskFile?.path ?? null) : null, ...documents.kept(), ...features.keep() };
     const key = tabSetKey(w);
 
     if (Object.keys(tabSets).at(-1) === key && JSON.stringify(tabSets[key]) === JSON.stringify(set)) {
@@ -3162,18 +3065,9 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
     tabSetsUnkept = !device.writeJson(TABS_KEY, tabSets);
   };
-  /** Puts back a work item's kept tabs: its link tabs, its Changes tab and file tabs, in their order, then the tabs it showed. */
+  /** Puts back a work item's kept tabs: its Changes tab and file tabs, in their order, the features' parts, as its link tabs, then the tabs it showed. */
   const restoreTabs = (set: TabSet): void => {
     const w = state.scope?.workItemId ?? null;
-
-    if (w !== null && set.links !== undefined) {
-      iframe.restore(w, set.links);
-
-      // Links added from the conversation are tabs of the work item's even when its row has none.
-      if (set.links.open.length > 0) {
-        linkItem = w;
-      }
-    }
 
     // The Changes and file tabs follow the work item from now on, as the next draw would make them.
     changes.follow(followed(), false);
@@ -3386,7 +3280,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    if (hostSelection.waiting() !== null && hostSelection.waiting()!.workItemId !== workItemId) hostSelection.drop();
+    links.selected(workItemId);
     const listing = view.list || wanted() === null;
     // The phone's list stays in the conversation's place.
     const stay = behind && listing && isPhone();
@@ -3399,7 +3293,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     keepScroll();
     rememberTabs();
     // A work item chosen shows in a pool ticket's place.
-    poolKey = null;
+    links.pool.end();
 
     // Choosing a work item hides the drawer, unless the control acts in place.
     if (!behind) closeDrawer();
@@ -3448,7 +3342,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     }
 
     closeMenus();
-    poolKey = null;
+    links.pool.end();
     leaveDraft();
     closeMenu();
     view.picker = false;
@@ -3468,7 +3362,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
    * The work item the list draws selected: the one opening, else the page's latest choice under the shown head while it is pending (`selection.pending`),
    * else the one shown, also when the hub itself shows another, as New session does.
    */
-  const listSelected = (): number | string | null => (poolRow() !== null ? poolKey : (selection.pending() ?? state.scope?.workItemId ?? null));
+  const listSelected = (): number | string | null => (links.pool.row() !== null ? links.pool.shown() : (selection.pending() ?? state.scope?.workItemId ?? null));
   /** Room at the panes' ends for the Update ready card (--sb-update-space): how far it reaches above the conversation pane's bottom, plus a gap. */
   function fitUpdateSpace(): void {
     const card = connectionHost.querySelector<HTMLElement>('.conn-update');
@@ -3513,7 +3407,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   };
   /** After a select's answer has changed the selection: a refusal says why, under the work item's placeholder or in the toast. */
   const answeredSelect = (asked: number, outcome: Answered, error: string): void => {
-    if (outcome !== 'taken' && hostSelection.waiting()?.workItemId === asked) hostSelection.drop();
+    if (outcome !== 'taken') links.refused(asked);
     if (outcome !== 'taken' && rowControl.waitsFor(`item:${asked}`)) rowControl.take();
 
     if (outcome === 'failed') {
@@ -3888,34 +3782,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const docTabs = (): Array<TabView & { readonly kind: TabKind }> =>
     stripTabs({ shown: (wide() ? sideTab() : mainTab()).id, layout: wide() ? 'wide' : 'narrow' }, tabKinds);
   /**
-   * Opens a web link's tab, named `name` when the work item has none for it, or selects the tab it has. Without `chosen`, as for a route, it is
-   * kept among the work item's link tabs and selected, with or without the extension, never opened in a browser tab.
-   */
-  const openLinkTab = (url: string, name = '', chosen = true): void => {
-    view.tabMenu = false;
-
-    const w = state.scope?.workItemId ?? null;
-
-    if (!chosen) {
-      if (w !== null && browserTab() && frameUrl(url)) {
-        const kept = iframe.kept(w) ?? { open: [], closed: [], selected: '' };
-
-        iframe.restore(w, { ...kept, open: kept.open.some((one) => one.url === url) ? kept.open : [...kept.open, { url, name: '' }], selected: url });
-        linkItem = w;
-        chooseTab(linksKind);
-      }
-
-      draw();
-    } else if (browserTab() && !iframe.available && iframe.select(url)) {
-      // Without the extension a link tab selects all the same, and its pane offers the link in a browser tab.
-      leaving(linksKind);
-      chooseTab(linksKind);
-      draw();
-    } else {
-      openWebLink(url, name);
-    }
-  };
-  /**
    * Closes a tab with a close mark: History, a link, an artifact or a file (architecture.md § Web page), through its kind. Closing the tab shown
    * shows its neighbour in the strip, the one before it, else the one after it, or with none `sideFallback` on a wide page and the conversation on
    * a narrow one; closing another changes nothing else. What shows next is no choice of the operator's, so it posts no `page-tabs`; only an
@@ -4049,12 +3915,11 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    // Supported conversation links open in their own embedded tab, else in the extension's tab group when it answers, else as links do.
+    // A conversation's web link a feature opens itself (`PageFeature.link`), as in an embedded link tab; else it opens as links do.
     const web = target.closest<HTMLAnchorElement>('.body a[href][target="_blank"]');
 
-    if (web !== null && webLink(web.getAttribute('href') ?? '') && (browserReady() || extensionLinks)) {
+    if (web !== null && webLink(web.getAttribute('href') ?? '') && features.link(web.href, web.textContent ?? '')) {
       event.preventDefault();
-      openWebLink(web.href, web.textContent ?? '');
       return;
     }
     // A fixed tab, in the column's strip (`data-side`) or the conversation's (`data-tab`), chooses its kind, or opens it its own way.
@@ -4196,9 +4061,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
         const row = rowByKey(key);
 
-        // Where the page embeds links, the click shows the ticket (`showPool`), and the row's menu opens with a right-click or the keyboard.
-        if (row !== null && poolOpens(row)) {
-          showPool(key);
+        // Where the page embeds links, the click shows the ticket (`pool.show`), and the row's menu opens with a right-click or the keyboard.
+        if (row !== null && links.pool.show(key)) {
           break;
         }
 
@@ -4248,35 +4112,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         break;
       case 'artifact-window':
         artifactWindow(button!);
-        break;
-      case 'iframe-open':
-        // A pool ticket's link tab is its own, not the work item's the hub has the page on.
-        if (poolRow() !== null) {
-          // Without the extension, as after it stopped answering, the tab selects all the same, and its pane offers the link in a browser tab.
-          if (!iframe.open(button?.dataset['url'] ?? '')) {
-            iframe.select(button?.dataset['url'] ?? '');
-          }
-
-          view.tabMenu = false;
-          draw();
-        } else {
-          openLinkTab(button?.dataset['url'] ?? '');
-        }
-
-        break;
-      case 'iframe-close':
-        if (poolRow() !== null) {
-          iframe.close(button?.dataset['url'] ?? '');
-
-          // With its last tab closed the pool ticket has nothing to show, so the work item shows again.
-          if (iframe.tabs.length === 0) {
-            poolKey = null;
-            draw();
-          }
-        } else {
-          closeDoc(`link:${button?.dataset['url'] ?? ''}`);
-        }
-
         break;
       case 'card-pick':
         pickCard(button!.dataset['card']!, button!.dataset['slug']!, button!.dataset['letter']!);
@@ -4996,10 +4831,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       } else openNewTab(target);
       return;
     }
-    if (state.iframeBrowser === true && iframe.available && row.workItemId !== null && frameUrl(target)) { forRow(key, () => openBrowserLink(target), true); return; }
-    // A pool ticket's link shows in its own tab, with the ticket (`showPool`).
-    if (poolOpens(row) && frameUrl(target)) { showPool(key, target); return; }
-    openTab(target, () => {
+    links.openRowLink(key, row, target, () => {
       if (standalone() && localPage()) {
         openOnComputer(row, url);
         return;
@@ -5219,169 +5051,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     return false;
   };
 
-  // ---- Embedded link tabs ----
-  const toExtension =
-    deps.toExtension ??
-    ((extensionId: string, message: Record<string, unknown>): Promise<unknown> => {
-      const runtime = (globalThis as { chrome?: { runtime?: { sendMessage?(id: string, message: unknown, callback: (answer: unknown) => void): void; lastError?: unknown } } }).chrome?.runtime;
-
-      if (runtime?.sendMessage === undefined) {
-        return Promise.resolve(null);
-      }
-
-      return new Promise((resolve) => runtime.sendMessage!(extensionId, message, (answer) => resolve(runtime.lastError === undefined ? (answer ?? null) : null)));
-    });
-  const applyHostSelection = (): void => {
-    const request = hostSelection.waiting();
-    if (request === null || !iframe.ready || state.scope?.workItemId !== request.workItemId || wanted() !== request.workItemId) return;
-    hostSelection.drop();
-    iframe.follow(selectedRow(state));
-    if (request.url !== null) openBrowserLink(request.url);
-    else { chooseTab(linksKind); draw(); }
-  };
-  const iframe = new IframeBrowser({
-    send: (message) => toExtension(IFRAME_EXTENSION_ID, message),
-    changed: (becameReady) => { embedReady = iframe.ready; if (becameReady && !tabChosen) openTabs(); applyHostSelection(); draw(); },
-    external: (url) => { if (frameUrl(url)) (deps.openUrl ?? ((one: string) => void window.open(one, '_blank', 'noopener,noreferrer')))(url); },
-    extension: () => header.openExtension(),
-  });
-  const iframeRenew = setInterval(() => void iframe.renew(), IFRAME_RENEW_MS);
-  const resumeIframe = (): void => {
-    if (state.iframeBrowser === true && state.connected && document.visibilityState !== 'hidden') { void iframe.renew(); reportFrames(); }
-  };
-  window.addEventListener('focus', resumeIframe, { signal: listening.signal });
-  document.addEventListener('visibilitychange', resumeIframe, { signal: listening.signal });
-  window.addEventListener('message', (event) => {
-    if (window.parent === window || event.source !== window.parent || event.origin !== `chrome-extension://${IFRAME_EXTENSION_ID}`) return;
-    if (event.data?.type === 'switchboard-iframe-resume') resumeIframe();
-    if (event.data?.type === 'switchboard-iframe-holes' && iframe.holesAnswered()) reportFrames();
-    if (event.data?.type === 'switchboard-iframe-focus' && typeof event.data.focused === 'boolean') { hostFocused = event.data.focused; reportFocus(true); }
-    if (event.data?.type === 'switchboard-iframe-select') {
-      const { workItemId, url } = event.data;
-      if (!Number.isSafeInteger(workItemId) || workItemId <= 0 || !(url === null || typeof url === 'string' && frameUrl(url))) return;
-      hostSelection.wait(workItemId, url);
-      if (state.scope?.workItemId !== workItemId || wanted() !== workItemId) void select(workItemId);
-      applyHostSelection();
-    }
-  }, { signal: listening.signal });
-  window.addEventListener('pagehide', () => iframe.configure(false), { signal: listening.signal });
-  window.addEventListener('pageshow', () => { if (iframeAtLoad === (state.iframeBrowser === true)) iframe.configure(state.iframeBrowser === true); }, { signal: listening.signal });
-  const iframePlace = setInterval(() => reportFrames(), 5_000);
-  // The sibling frame draws over the page. A host that cuts holes (iframeBrowser.holes) cuts each menu, popover, dialog, toast, Update ready or the drawer
-  // that overlaps the frame out of it, so the layer shows and takes the pointer, and darkens the frame under a modal backdrop, which then takes
-  // the pointer. An older host does not, so the frame hides under a modal dialog or the list's drawer, and under a menu, popover, toast or Update ready only
-  // where that layer's box overlaps the frame's, as the More menu does when it drops from its strip over the Browser tab. A menu that opens
-  // beside the frame, such as the session dropdown, leaves it showing.
-  const frameLayers = (): FrameCover | undefined => {
-    const slot = iframe.slotRect();
-    if (slot === null) return undefined;
-    const layers: Element[] = [...root.querySelectorAll('.glass:not([hidden]), [role="menu"], [role="dialog"], [role="alertdialog"], #toast .toast, #connection .conn-update')];
-    if (view.drawer !== null) layers.push(drawer);
-    return frameCover(slot, layers, root.querySelectorAll('.drawer-backdrop, .dialog-backdrop, .settings-backdrop'), root.querySelector('[aria-modal="true"], [role="alertdialog"]') !== null);
-  };
-  const overlaps = (a: DOMRect, b: DOMRect): boolean => a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-  const floating = (): boolean => {
-    if (view.drawer !== null || root.querySelector('[aria-modal="true"], [role="alertdialog"]') !== null) return true;
-    const slot = iframe.slotRect();
-    return slot !== null && [...root.querySelectorAll<HTMLElement>('.glass:not([hidden]), [role="menu"], [role="dialog"], #toast .toast, #connection .conn-update')].some((layer) => overlaps(layer.getBoundingClientRect(), slot));
-  };
-  let floatingShown = false;
-  let framesHold: ReturnType<typeof setTimeout> | null = null;
-  /** Whether website frames stay hidden for a floating layer: at once while one is open, and until FRAME_SHOW_DELAY_MS after the last closes, so a quick close and open again does not flicker it. */
-  const framesCovered = (): boolean => {
-    if (floating()) {
-      floatingShown = true;
-
-      if (framesHold !== null) {
-        clearTimeout(framesHold);
-        framesHold = null;
-      }
-
-      return true;
-    }
-
-    if (floatingShown) {
-      floatingShown = false;
-      framesHold = setTimeout(() => {
-        framesHold = null;
-        reportFrames();
-      }, FRAME_SHOW_DELAY_MS);
-    }
-
-    return framesHold !== null;
-  };
-  const reportFrames = (): void => {
-    if (listening.signal.aborted) return;
-    if (frame !== null) draw();
-    const holes = iframe.holes;
-
-    // With no Browser tab no frame shows, so the layers over one are not looked for: reportFrames runs at every draw.
-    if (!browserTab()) {
-      floatingShown = false;
-      clearTimeout(framesHold ?? undefined);
-      framesHold = null;
-    }
-
-    const covered = !holes && browserTab() && framesCovered();
-    iframe.place(browserTab() && state.connected && openingShown() === null && (poolRow() !== null || (showBrowser() && (wide() ? sideTab() : mainTab()) === linksKind)) && !covered && (holes || !settingsPane.isOpen()) && !(isPhone() && root.classList.contains('listing')), holes && browserTab() ? frameLayers() : undefined);
-  };
-  const browserResize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => reportFrames()) : null;
-
-  browserResize?.observe(detailBody);
-  browserResize?.observe(panel);
-  // A toast replaced in place changes only its text, which the layers' observer below does not see, so its size is watched for the overlap.
-  browserResize?.observe(shell.toast);
-  // A layer can open or close without a redraw, as the composer's list does, so the page's changes are watched too, once a turn at most.
-  let layersQueued = false;
-  const layers = typeof MutationObserver === 'function' ? new MutationObserver(() => {
-    if (!layersQueued) {
-      layersQueued = true;
-      queueMicrotask(() => {
-        layersQueued = false;
-        reportFrames();
-      });
-    }
-  }) : null;
-
-  layers?.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
-  // A layer that slides or fades in, as the drawer does, moves without a change the observers see, so the holes follow it each frame while it
-  // moves, for at most LAYER_MOVE_MS, and once more when it stops. Moves are counted before the host answers that it cuts holes, so a move
-  // under way when it answers is followed too.
-  let layersMoving = 0;
-  let layersMovingUntil = 0;
-  let layerFrame: number | null = null;
-  const layerEvent = (event: Event): boolean => event.target instanceof Element && event.target.closest('.side, .glass, [role="menu"], [role="dialog"], .toast') !== null;
-  const followLayers = (): void => {
-    layerFrame = null;
-    reportFrames();
-    if (layersMoving > 0 && performance.now() < layersMovingUntil && !listening.signal.aborted) layerFrame = requestAnimationFrame(followLayers);
-  };
-  const layerStarted = (event: Event): void => {
-    if (!layerEvent(event)) return;
-    layersMoving++;
-    layersMovingUntil = performance.now() + LAYER_MOVE_MS;
-    layerFrame ??= requestAnimationFrame(followLayers);
-  };
-  const layerStopped = (event: Event): void => {
-    if (!layerEvent(event)) return;
-    layersMoving = Math.max(0, layersMoving - 1);
-    if (layersMoving === 0 && layerFrame !== null) {
-      cancelAnimationFrame(layerFrame);
-      layerFrame = null;
-    }
-    reportFrames();
-  };
-  root.addEventListener('transitionrun', layerStarted, { signal: listening.signal });
-  root.addEventListener('animationstart', layerStarted, { signal: listening.signal });
-  for (const name of ['transitionend', 'transitioncancel', 'animationend', 'animationcancel']) root.addEventListener(name, layerStopped, { signal: listening.signal });
-  listening.signal.addEventListener('abort', () => { if (layerFrame !== null) cancelAnimationFrame(layerFrame); });
-  listening.signal.addEventListener('abort', () => {
-    layers?.disconnect();
-
-    if (framesHold !== null) {
-      clearTimeout(framesHold);
-    }
-  });
   // A strip that widens or narrows fits another set of tabs.
   let stripWidth = -1;
   const strips = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
@@ -5395,22 +5064,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
   strips?.observe(detailHead);
   strips?.observe(head);
-  reportBrowser = () => reportFrames();
-  // Frame visibility is reported again when the page comes back to the front or into view, and hidden when the page goes away, as on a reload.
-  window.addEventListener('focus', () => reportFrames(), { signal: listening.signal });
-  document.addEventListener('visibilitychange', () => reportFrames(), { signal: listening.signal });
-  // A page back from the back/forward cache, which sent null as it went, shows the pane again if Browser is its tab.
-  window.addEventListener('pageshow', (event) => {
-    if (event.persisted) {
-      reportFrames();
-    }
-  }, { signal: listening.signal });
-  // Settings and the list header's dialogs open and close without the page's draw.
-  const settingsShown = typeof MutationObserver === 'function' ? new MutationObserver(() => reportFrames()) : null;
-
-  settingsShown?.observe(settingsHost, { childList: true, subtree: false, attributes: true });
-  settingsShown?.observe(root.querySelector('#list-dialog')!, { childList: true, subtree: true });
-  window.addEventListener('resize', () => reportFrames(), { signal: listening.signal });
   window.addEventListener('resize', fitMenus, { signal: listening.signal });
   // A scroll moves a menu's anchor; a menu's own scrolling does not, but changes which of its edges have rows past them.
   document.addEventListener(
@@ -5426,30 +5079,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     },
     { capture: true, signal: listening.signal },
   );
-  // A move to a monitor of another scale changes devicePixelRatio without a resize of the column in CSS pixels.
-  const watchScale = (): void => {
-    if (typeof window.matchMedia === 'function') {
-      window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`).addEventListener?.(
-        'change',
-        () => {
-          reportFrames();
-          watchScale();
-        },
-        { once: true },
-      );
-    }
-  };
-
-  watchScale();
-
-  /** Asks the extension whether it opens the page's links, at the start and whenever the page shows again, as the extension can be added or removed. */
-  const askLinks = (): void =>
-    void toExtension(BROWSER_EXTENSION_ID, { type: 'links' }).then((answer) => {
-      extensionLinks = (answer as { links?: unknown } | null)?.links === true;
-    });
-
-  askLinks();
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && askLinks(), { signal: listening.signal });
   // ---- The stream ----
   // The installed app says so, since `alerts.surface: auto` raises needs-you alerts only there (architecture.md § Web page).
   // The hub routes needs-you alerts to a page only once it may show notifications, so the page says when that changes.
@@ -5484,12 +5113,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       // A pending choice ends with a scope that comes while no select is outstanding, its own or one the hub showed itself; a late scope of an
       // earlier choice, a reconnect's hello with none, or any other event leaves it.
       if (state.scope != null && state.scope !== before.scope) selection.scoped();
-      if (type === 'hello' && iframeAtLoad === null) iframeAtLoad = state.iframeBrowser === true;
-      if (type === 'hello' || type === 'settings') {
-        if (iframeAtLoad !== (state.iframeBrowser === true)) iframe.requireReload();
-        else iframe.configure(state.iframeBrowser === true);
-        if (iframeAtLoad === true && state.iframeBrowser !== true && window.parent !== window) window.parent.postMessage({ type: 'switchboard-iframe-disabled' }, `chrome-extension://${IFRAME_EXTENSION_ID}`);
-      }
       if (state.key !== keyBefore) rowControl.take();
       const waitingRow = `item:${wanted()}`;
       if (state.scope?.workItemId === wanted() && rowControl.waitsFor(waitingRow)) {
@@ -5555,8 +5178,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         }
       }
 
-      features.event(type, before.state);
-
       // Another device ticked a changed file viewed, or cleared its tick (architecture.md § Web page).
       if (data.type === 'viewed') {
         changes.viewedEvent(data);
@@ -5565,11 +5186,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       // settings.json changed on disk: Settings reads it again, keeping unsaved edits under the changed-on-disk warning (PRD R54).
       if (type === 'config') {
         void settingsPane.reload();
-      }
-
-      if (type === 'hello' || type === 'scope') {
-        // A new key or work item: the hub reads the column, and the work item's tabs, again.
-        setTimeout(reportFrames, 0);
       }
 
       // The hub chose this page to raise needs-you alerts (alerts.surface, PRD R65): the last message in the toast, a
@@ -5670,7 +5286,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
         features.hello(shownItem);
       }
 
-      applyHostSelection();
+      features.event(type, before.state);
       // A burst of events, such as a long history read, draws once per frame, not once per event. Live words are drawn above, outside the
       // page's tree.
       if (type !== 'words') {
@@ -5713,9 +5329,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   return {
     state: () => state,
     close: () => {
-      clearInterval(iframeRenew);
-      clearInterval(iframePlace);
-      iframe.dispose();
       // A draw still asked for would draw the closed page.
       if (frame !== null) {
         frame.cancelled = true;
@@ -5724,10 +5337,8 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
 
       clearInterval(seenTimer);
       clearInterval(filePoll);
-      browserResize?.disconnect();
       strips?.disconnect();
-      settingsShown?.disconnect();
-      modals.close();
+      layers.close();
       clearInterval(promptTimer);
 
       for (const { timer } of commentTimers.values()) {

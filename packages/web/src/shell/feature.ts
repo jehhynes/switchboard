@@ -14,17 +14,24 @@ export interface PageFeature {
   follow?(shown: string | null): void;
   /** A press the page's own controls, links and tabs did not take, which the page offers last; true when it was one of the feature's. */
   click?(target: HTMLElement, event: MouseEvent): boolean;
+  /**
+   * A press on a web link in the conversation's text that opens in a new tab, offered before the page's own controls, which may hold the link,
+   * as a folded reply's fade does; true when the feature opened it, so the browser does not.
+   */
+  link?(url: string, name: string): boolean;
   /** A key the page's tab strips did not take; true when the feature handled it. */
   key?(event: KeyboardEvent): boolean;
-  /** A stream event the page applied, with the pinned state before it. */
+  /** A stream event the page applied, after all else it does for the event but draw, with the pinned state before it. */
   event?(type: string, before: StateView | null): void;
   /** A `hello` showed the work item `shownItem`, after the work item's kept tabs and the route's tab are back. */
   hello?(shownItem: number | null): void;
   /** After a draw of the shown work item's panes, so the feature can end what it drew that no pane shows now. */
   drawn?(): void;
+  /** After every draw of the page, whatever it shows, its strips fitted. */
+  pageDrawn?(): void;
 }
 
-/** The features the page registers, each hook run feature by feature in the order registered; a press or a key stops at the first that takes it. */
+/** The features the page registers, each hook run feature by feature in the order registered; a press, a link or a key stops at the first that takes it. */
 export function pageFeatures() {
   const features: PageFeature[] = [];
 
@@ -33,10 +40,12 @@ export function pageFeatures() {
     add: <F extends PageFeature>(feature: F): F => (features.push(feature), feature),
     follow: (shown: string | null): void => features.forEach((one) => one.follow?.(shown)),
     click: (target: HTMLElement, event: MouseEvent): boolean => features.some((one) => one.click?.(target, event) === true),
+    link: (url: string, name: string): boolean => features.some((one) => one.link?.(url, name) === true),
     key: (event: KeyboardEvent): boolean => features.some((one) => one.key?.(event) === true),
     event: (type: string, before: StateView | null): void => features.forEach((one) => one.event?.(type, before)),
     hello: (shownItem: number | null): void => features.forEach((one) => one.hello?.(shownItem)),
     drawn: (): void => features.forEach((one) => one.drawn?.()),
+    pageDrawn: (): void => features.forEach((one) => one.pageDrawn?.()),
     /** The features' parts of the shown work item's kept tabs, each under its name; none for a feature that keeps nothing now. */
     keep: (): Record<string, unknown> => {
       const set: Record<string, unknown> = {};

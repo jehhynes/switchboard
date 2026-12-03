@@ -1,11 +1,21 @@
-// The page's modal layers (architecture.md § Web page, Layers): each open dialog (`aria-modal`) is a layer over the page. The top layer makes
+// The page's layers (architecture.md § Web page, Layers): each open dialog (`aria-modal`) is a modal layer over the page. The top layer makes
 // the rest of the page inert, takes the focus when it opens, takes every Escape, and gives the focus back to the control that opened it when it
-// closes. The toast, the connection screen and the live region stay live over it.
+// closes. The toast, the connection screen and the live region stay live over it. The page's floating layers, the dialogs, menus, popovers,
+// the toast, Update ready and the list's drawer, are followed for what lies under them, as the extension host's website frame does
+// (architecture.md § Embedded link tabs).
 
 /** The controls that can take the focus. */
 const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 /** A control that can open a layer, as a click, a key or the focus finds it; a row of the list has a tab stop of -1 while another row holds it. */
 const CONTROL = 'button, a[href], input, select, textarea, [tabindex], [role="tab"]';
+/** The page's floating layers but the list's drawer: popovers, menus, dialogs, the toast and Update ready. */
+const FLOATING = '.glass:not([hidden]), [role="menu"], [role="dialog"], [role="alertdialog"], #toast .toast, #connection .conn-update';
+const BACKDROPS = '.drawer-backdrop, .dialog-backdrop, .settings-backdrop';
+const MODAL = '[aria-modal="true"], [role="alertdialog"]';
+/** A layer that slides or fades: the list's drawer, a popover, a menu, a dialog or the toast. */
+const MOVES = '.side, .glass, [role="menu"], [role="dialog"], .toast';
+/** The longest a layer's transition or animation is followed frame by frame. */
+export const LAYER_MOVE_MS = 1_000;
 
 export interface Layers {
   /** Takes in the dialogs opened and closed since the last call; each part that draws a dialog calls it once the dialog is drawn or removed. */
@@ -107,6 +117,122 @@ export function modalLayers(root: HTMLElement): Layers {
     sync,
     close: () => {
       listening.abort();
+    },
+  };
+}
+
+/** What the page's layers read of the page. */
+export interface PageLayersInputs {
+  /** The list's drawer while it shows over the page; null while it does not. */
+  drawer(): HTMLElement | null;
+  /** The toast's host, whose toast can change its size in place. */
+  toast: HTMLElement;
+  /** Hosts whose dialogs open and close without the page's draw: Settings, whose host's own attributes count too, and the list header's dialogs. */
+  settings: HTMLElement;
+  listDialog: HTMLElement;
+}
+
+/** The page's layers: its modal layers, and its floating layers and their changes. */
+export interface PageLayers extends Layers {
+  /** The floating layers drawn now: each popover, menu and dialog, the toast, Update ready, then the list's drawer while it shows. */
+  floating(): Element[];
+  /** The modal backdrops drawn now. */
+  backdrops(): Element[];
+  /** Whether a modal dialog is open. */
+  modal(): boolean;
+  /** Whether a layer covers the whole page: a modal dialog, or the list's drawer. */
+  covering(): boolean;
+  /**
+   * Runs `changed` whenever a layer may have opened, closed, resized or moved: once a turn for the page's changes, at once for Settings and
+   * the list header's dialogs, each frame while a layer slides or fades, for at most `LAYER_MOVE_MS`, and once more when it stops.
+   */
+  follow(changed: () => void): void;
+}
+
+/** The layers drawn under `root`: its modal layers (`modalLayers`), and its floating layers, followed until `close`. */
+export function pageLayers(root: HTMLElement, inputs: PageLayersInputs): PageLayers {
+  const modals = modalLayers(root);
+  const listening = new AbortController();
+  const listeners: Array<() => void> = [];
+  const changed = (): void => {
+    for (const listener of listeners) listener();
+  };
+  // A toast replaced in place changes only its text, which the observer below does not see, so its size is watched for the overlap.
+  const resized = typeof ResizeObserver === 'function' ? new ResizeObserver(changed) : null;
+
+  resized?.observe(inputs.toast);
+  // A layer can open or close without a redraw, as the composer's list does, so the page's changes are watched too, once a turn at most.
+  let queued = false;
+  const mutations = typeof MutationObserver === 'function' ? new MutationObserver(() => {
+    if (!queued) {
+      queued = true;
+      queueMicrotask(() => {
+        queued = false;
+        changed();
+      });
+    }
+  }) : null;
+
+  mutations?.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+  // Settings and the list header's dialogs open and close without the page's draw.
+  const dialogs = typeof MutationObserver === 'function' ? new MutationObserver(changed) : null;
+
+  dialogs?.observe(inputs.settings, { childList: true, subtree: false, attributes: true });
+  dialogs?.observe(inputs.listDialog, { childList: true, subtree: true });
+  // A layer that slides or fades in, as the drawer does, moves without a change the observers see, so it is followed each frame while it
+  // moves, for at most LAYER_MOVE_MS, and once more when it stops. Moves are counted whether anything follows the layers yet, so a move under
+  // way when one starts to is followed too.
+  let moving = 0;
+  let movingUntil = 0;
+  let frame: number | null = null;
+  const layerEvent = (event: Event): boolean => event.target instanceof Element && event.target.closest(MOVES) !== null;
+  const followMove = (): void => {
+    frame = null;
+    changed();
+    if (moving > 0 && performance.now() < movingUntil && !listening.signal.aborted) frame = requestAnimationFrame(followMove);
+  };
+  const started = (event: Event): void => {
+    if (!layerEvent(event)) return;
+    moving++;
+    movingUntil = performance.now() + LAYER_MOVE_MS;
+    frame ??= requestAnimationFrame(followMove);
+  };
+  const stopped = (event: Event): void => {
+    if (!layerEvent(event)) return;
+    moving = Math.max(0, moving - 1);
+    if (moving === 0 && frame !== null) {
+      cancelAnimationFrame(frame);
+      frame = null;
+    }
+    changed();
+  };
+
+  root.addEventListener('transitionrun', started, { signal: listening.signal });
+  root.addEventListener('animationstart', started, { signal: listening.signal });
+  for (const name of ['transitionend', 'transitioncancel', 'animationend', 'animationcancel']) root.addEventListener(name, stopped, { signal: listening.signal });
+
+  return {
+    sync: modals.sync,
+    floating: () => {
+      const drawer = inputs.drawer();
+
+      return [...root.querySelectorAll(FLOATING), ...(drawer === null ? [] : [drawer])];
+    },
+    backdrops: () => [...root.querySelectorAll(BACKDROPS)],
+    modal: () => root.querySelector(MODAL) !== null,
+    covering: () => inputs.drawer() !== null || root.querySelector(MODAL) !== null,
+    follow: (listener) => void listeners.push(listener),
+    close: () => {
+      modals.close();
+      listening.abort();
+      resized?.disconnect();
+      mutations?.disconnect();
+      dialogs?.disconnect();
+
+      if (frame !== null) {
+        cancelAnimationFrame(frame);
+        frame = null;
+      }
     },
   };
 }
