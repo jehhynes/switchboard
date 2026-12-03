@@ -11,8 +11,20 @@
     "moduleResolution": "bundler",
     "allowJs": true,
     "checkJs": true,
-    "types": ["node"],
-    "lib": ["ES2022"]
+    "types": [
+      "node"
+    ],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ]
   },
-  "include": ["src/**/*.mjs", "src/**/test/**/*.ts", "vitest.config.ts"]
+  "include": [
+    "src/**/*.mjs",
+    "src/**/test/**/*.ts",
+    "vitest.config.ts",
+    "src/**/*.ts",
+    "../chrome/src/chrome.d.ts"
+  ]
 }

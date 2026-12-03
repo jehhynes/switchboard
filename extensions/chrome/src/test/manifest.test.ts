@@ -1,14 +1,11 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core';
 import { describe, expect, it } from 'vitest';
 
-const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8')) as {
-  key: string;
-  externally_connectable: { matches: string[] };
-  content_scripts: Array<{ matches: string[]; js: string[]; css?: string[]; run_at: string; all_frames?: boolean }>;
-};
+import { chromeManifest, chromeManifestText } from '../manifest.mjs';
+
+const manifest = JSON.parse(chromeManifestText()) as typeof chromeManifest;
 
 describe('manifest', () => {
   it('has the key whose ID the server’s pane socket accepts', () => {

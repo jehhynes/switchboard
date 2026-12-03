@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { chromeManifest as manifest } from '../../manifest.mjs';
 import { EXTENSION_PORT as SERVER_EXTENSION_PORT } from '@switchboard/core';
 import { IFRAME, SNOOZED } from '@switchboard/core/extensionRoutes';
 import { describe, expect, it, vi } from 'vitest';
@@ -74,8 +73,6 @@ describe('readSnoozed', () => {
   });
 
   it('uses the server\'s port, which the manifest permits', () => {
-    const manifest = JSON.parse(readFileSync(join(import.meta.dirname, '../..', 'manifest.json'), 'utf8'));
-
     expect(EXTENSION_PORT).toBe(SERVER_EXTENSION_PORT);
     expect(manifest.host_permissions).toEqual(['http://*/*', 'https://*/*']);
   });

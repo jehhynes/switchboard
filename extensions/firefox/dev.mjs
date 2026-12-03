@@ -10,7 +10,7 @@ const profile =
   process.env.SWITCHBOARD_FIREFOX_PROFILE ??
   (existsSync('/snap/firefox/current') ? join(homedir(), 'snap/firefox/common/switchboard-dev') : join(homedir(), '.switchboard/firefox-dev'));
 
-writeCopied();
+await writeCopied();
 
 const builder = await context(bundle);
 
@@ -19,13 +19,13 @@ await builder.watch();
 
 // A folder watch, unlike a file watch, still sees a file that an editor saves by replacing it. An event without a name may be any file.
 const watchers = Object.entries(copiedSources).map(([folder, names]) =>
-  watch(folder, (_event, name) => {
+  watch(folder, async (_event, name) => {
     if (name !== null && !names.includes(name)) {
       return;
     }
 
     try {
-      writeCopied();
+      await writeCopied();
     } catch (error) {
       console.error(error instanceof Error ? error.message : error);
     }

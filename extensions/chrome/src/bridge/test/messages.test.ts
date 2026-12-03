@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startBackground } from '../../background.js';
+import { startExternal } from '../../external.js';
 import { githubHandlers } from '../../github/background.js';
 import { messageListener } from '../messages.js';
 import type { MessageHandler } from '../messages.js';
@@ -31,7 +32,6 @@ describe('background handlers', () => {
   it('answers content requests and preserves external refusals through the registered transports', async () => {
     const runtime: MessageHandler<unknown>[] = [];
     const external: MessageHandler<unknown>[] = [];
-    vi.stubGlobal('FIREFOX', false);
     vi.stubGlobal('chrome', {
       runtime: {
         getURL: (path: string) => `chrome-extension://test/${path}`,
@@ -51,7 +51,7 @@ describe('background handlers', () => {
       throw new Error(`Unexpected fetch: ${url}`);
     });
     vi.stubGlobal('fetch', fetch);
-    startBackground(githubHandlers);
+    startExternal(startBackground(githubHandlers));
     expect(fetch).not.toHaveBeenCalled();
     expect(runtime).toHaveLength(1);
     expect(external).toHaveLength(1);

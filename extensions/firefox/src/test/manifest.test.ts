@@ -1,44 +1,43 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { firefoxManifest } from '../manifest.mjs';
+import { firefoxManifest, firefoxManifestText } from '../manifest.mjs';
 import { buildNumber } from '../version.mjs';
 
-const chromeManifest = JSON.parse(readFileSync(new URL('../../../chrome/src/manifest.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+const chromeManifest = JSON.parse(readFileSync(new URL('../../../chrome/src/manifestDetails.json', import.meta.url), 'utf8')) as Record<string, unknown>;
 
 describe('firefoxManifest', () => {
-  it('runs the background as a script, adds the add-on ID, drops the host permission port and Chrome-only permissions, and keeps every other key of the Chrome manifest', () => {
-    const { background, browser_specific_settings, host_permissions, version, ...rest } = firefoxManifest(chromeManifest, 446_400);
-    const { background: _chromeBackground, host_permissions: chromeHosts, version: chromeVersion, key, externally_connectable, permissions, ...chromeRest } = chromeManifest;
+  it('includes the GitHub scripts and loopback bridge without inheriting Chrome features', () => {
+    const manifest = JSON.parse(firefoxManifestText(446_400));
 
-    expect([chromeVersion, version]).toEqual(['0.0.1', '0.0.1.446400']);
-
-    expect(chromeHosts).toEqual(['http://*/*', 'https://*/*']);
-    expect(host_permissions).toEqual(['http://127.0.0.1/*']);
-    expect(background).toEqual({ scripts: ['background.js'] });
-    expect(browser_specific_settings).toEqual({ gecko: { id: 'switchboard@switchboard', strict_min_version: '140.0', data_collection_permissions: { required: ['none'] } } });
-    expect(rest).toEqual(chromeRest);
-    expect([typeof key, externally_connectable]).toEqual(['string', { matches: ['http://127.0.0.1/*', 'http://localhost/*'] }]);
-    // The native pane and iframe experiment are Chrome-only; other permissions are kept.
-    expect(permissions).toEqual(['downloads', 'storage', 'tabs', 'tabGroups', 'alarms', 'declarativeNetRequestWithHostAccess']);
-    expect('permissions' in rest).toBe(false);
-    expect(firefoxManifest({ ...chromeManifest, permissions: ['tabs', 'notifications', 'storage'] }, 1).permissions).toEqual(['notifications']);
+    expect(manifest.version).toBe('0.0.1.446400');
+    expect(manifest.host_permissions).toEqual(['http://127.0.0.1/*']);
+    expect(manifest.background).toEqual({ scripts: ['background.js'] });
+    expect(manifest.browser_specific_settings).toEqual({ gecko: { id: 'switchboard@switchboard', strict_min_version: '140.0', data_collection_permissions: { required: ['none'] } } });
+    expect(manifest.content_scripts).toEqual([
+      { matches: ['https://github.com/*'], js: ['layoutStart.js'], css: ['content.css'], run_at: 'document_start', all_frames: true },
+      { matches: ['https://github.com/*'], js: ['content.js'], run_at: 'document_idle' },
+    ]);
+    expect(manifest.web_accessible_resources).toEqual([{ resources: ['codicon.ttf', 'switchboard-icons.ttf'], matches: ['https://github.com/*'] }]);
+    expect(manifest).not.toHaveProperty('permissions');
+    expect(manifest).not.toHaveProperty('key');
+    expect(manifest).not.toHaveProperty('externally_connectable');
   });
 
-  it('refuses a manifest without a background service worker', () => {
-    expect(() => firefoxManifest({ ...chromeManifest, background: { scripts: ['background.js'] } }, 1)).toThrow('no background service worker');
-    expect(() => firefoxManifest({ version: '1', name: 'x' }, 1)).toThrow('no background service worker');
+  it('keeps Chrome permissions, hosts, background and new features out of Firefox', () => {
+    const changed = {
+      ...chromeManifest,
+      permissions: ['notifications'],
+      host_permissions: ['https://example.com/*'],
+      background: { service_worker: 'different.js' },
+      content_scripts: [{ matches: ['https://example.com/*'], js: ['different.js'] }],
+      web_accessible_resources: [{ resources: ['extra.html'], matches: ['<all_urls>'] }],
+      action: { default_popup: 'popup.html' },
+    };
+
+    expect(firefoxManifest(changed, 7)).toEqual(firefoxManifest(chromeManifest, 7));
   });
 
-  it('drops only a port, and refuses a manifest without host permissions', () => {
-    const manifest = (hosts: unknown) => ({ ...chromeManifest, host_permissions: hosts });
-
-    expect(firefoxManifest(manifest(['http://localhost:8080/a/*', 'https://example.com/*', 'http://127.0.0.1/*']), 1).host_permissions).toEqual(['http://localhost/a/*', 'https://example.com/*', 'http://127.0.0.1/*']);
-    expect(firefoxManifest(manifest(['https://github.com/*', 'http://localhost/*', 'http://127.0.0.1/*']), 1).host_permissions).toEqual(['http://127.0.0.1/*']);
-    expect(() => firefoxManifest(manifest(undefined), 1)).toThrow('no host permissions');
-    expect(() => firefoxManifest(manifest([7]), 1)).toThrow('no host permissions');
-  });
-
-  it('refuses a Chrome version with no room for the build number', () => {
+  it('refuses an extension version with no room for the build number', () => {
     expect(() => firefoxManifest({ ...chromeManifest, version: '1.2.3.4' }, 1)).toThrow('no room for the build number');
     expect(() => firefoxManifest({ ...chromeManifest, version: '1.x' }, 1)).toThrow('no room for the build number');
     expect(() => firefoxManifest({ ...chromeManifest, version: undefined }, 1)).toThrow('no room for the build number');

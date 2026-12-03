@@ -5,21 +5,21 @@ import { fileURLToPath } from 'node:url';
 import { ICON_FONT, ICON_LICENSE, ICONS_DIR } from '@switchboard/core/icons';
 import { buildNumber } from './src/version.mjs';
 import { firefoxCss } from './src/css.mjs';
-import { firefoxManifest } from './src/manifest.mjs';
 
 // dist/ is the unpacked extension that Firefox loads, built from the Chrome extension's source.
 const chrome = '../chrome';
 
 /** The folders and names of the Chrome files that are copied rather than bundled. */
-export const copiedSources = { [`${chrome}/src`]: ['manifest.json'], [`${chrome}/src/github`]: ['content.css'], [`${chrome}/assets`]: [16, 32, 48, 128].map((size) => `icon-${size}.png`) };
+export const copiedSources = { [`${chrome}/src`]: ['manifestDetails.json'], 'src': ['manifest.mjs'], [`${chrome}/src/github`]: ['content.css'], [`${chrome}/assets`]: [16, 32, 48, 128].map((size) => `icon-${size}.png`) };
 
 /** web-ext's command line script, which runs with Node itself, so no shell splits its arguments. */
 export const webExt = join(dirname(fileURLToPath(import.meta.resolve('web-ext'))), 'bin/web-ext.js');
 
 /** Writes the manifest, CSS, font and icons to dist/, with a new build number in the version. */
-export function writeCopied() {
+export async function writeCopied() {
+  const { firefoxManifestText } = await import(`./src/manifest.mjs?build=${Date.now()}`);
   mkdirSync('dist', { recursive: true });
-  writeFileSync('dist/manifest.json', `${JSON.stringify(firefoxManifest(JSON.parse(readFileSync(`${chrome}/src/manifest.json`, 'utf8')), buildNumber(Date.now())), null, 2)}\n`);
+  writeFileSync('dist/manifest.json', firefoxManifestText(buildNumber(Date.now())));
   writeFileSync('dist/content.css', firefoxCss(readFileSync(`${chrome}/src/github/content.css`, 'utf8')));
   copyFileSync(createRequire(import.meta.url).resolve('@vscode/codicons/dist/codicon.ttf'), 'dist/codicon.ttf');
   copyFileSync(join(ICONS_DIR, ICON_FONT), `dist/${ICON_FONT}`);
@@ -32,13 +32,13 @@ export function writeCopied() {
 
 /** @type {import('esbuild').BuildOptions} */
 export const bundle = {
-  entryPoints: { content: `${chrome}/src/github/main.ts`, layoutStart: `${chrome}/src/github/layoutStart.ts`, background: `${chrome}/src/entry.ts` },
+  entryPoints: { content: `${chrome}/src/github/main.ts`, layoutStart: `${chrome}/src/github/layoutStart.ts`, background: 'src/entry.ts' },
   bundle: true,
   format: 'iife',
   platform: 'browser',
   target: 'firefox140',
   // Firefox's `browser` namespace returns promises for every call; the source is written against `chrome`.
-  define: { chrome: 'browser', FIREFOX: 'true' },
+  define: { chrome: 'browser' },
   outdir: 'dist',
   logLevel: 'info',
 };

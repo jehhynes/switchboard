@@ -1,13 +1,16 @@
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, join } from 'node:path';
 import { build } from 'esbuild';
 import { ICON_FONT, ICON_LICENSE, ICONS_DIR } from '@switchboard/core/icons';
 
+import { chromeManifestText } from './src/manifest.mjs';
+
 // dist/ is the unpacked extension that Chrome loads.
 mkdirSync('dist', { recursive: true });
+writeFileSync('dist/manifest.json', chromeManifestText());
 
-for (const file of ['manifest.json', 'github/content.css', 'embedding/iframeHost.html']) {
+for (const file of ['github/content.css', 'embedding/iframeHost.html']) {
   copyFileSync(`src/${file}`, `dist/${basename(file)}`);
 }
 
@@ -28,7 +31,6 @@ await build({
   format: 'iife',
   platform: 'browser',
   target: 'chrome120',
-  define: { FIREFOX: 'false' },
   outdir: 'dist',
   logLevel: 'info',
 });

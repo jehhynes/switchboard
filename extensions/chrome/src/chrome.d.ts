@@ -1,7 +1,5 @@
 // The part of the Chrome extension API this extension uses.
 
-/** True in the Firefox build, set by esbuild's `define`. */
-declare const FIREFOX: boolean;
 declare namespace chrome.runtime {
   function sendMessage(message: unknown): Promise<unknown>;
   function getURL(path: string): string;
