@@ -1,9 +1,8 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import type { BigIntStats } from 'node:fs';
 import type { FileHandle } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, parse, resolve, sep } from 'node:path';
 import { looksBinary, rawMime } from '../changes/changes.js';
 import { readLimited } from '@switchboard/core/byteLimit';
 import type { LocalFileView } from '@switchboard/core/fileRoutes';
@@ -21,45 +20,35 @@ export const LOCAL_FILES_PAIRED_ONLY = 'On a paired device, only files in the se
 
 const MARKDOWN = new Set(['md', 'markdown']);
 
-/**
- * Where a page's local file links may read (architecture.md § Web page): the selected conversation's folder and every working folder of its work
- * item's sessions, which hold its `.wip` and artifact folders, and the Claude scratchpad of each of those sessions, found by its Claude session
- * ID under `<temp>/claude/<project>/<session ID>/scratchpad`.
- */
+/** The folders and single files a page's local links may read. */
 export interface LocalRoots {
   /** Relative links resolve against this folder: the current session's working folder. */
   cwd: string | null;
   folders: string[];
-  /** The Claude session IDs whose scratchpads may be read. */
-  sessionIds: string[];
+  /** Extra roots supplied by the sessions’ providers, checked again before opening a file. */
+  providerRoots?: () => Promise<readonly string[]>;
   /** Single files that may be read wherever they are, such as the selected work item's approval draft, except inside `never`. */
   files?: string[];
   /** Folders nothing is read from, through `files` or any root, such as the Switchboard folder, which holds the server's keys and sign-ins. */
   never?: string[];
   /** Whether a folder's entries may be listed; false for a paired device. */
   listFolders?: boolean;
-  /** The temporary folder Claude Code keeps its own folder in ({@link claudeTempName}); the system's by default. */
-  temp?: string;
-}
-
-/** The name of Claude Code's folder in the temporary folder: `claude` on Windows, `claude-<user ID>` elsewhere. */
-export function claudeTempName(platform: NodeJS.Platform = process.platform, uid: number | undefined = process.getuid?.()): string {
-  return platform === 'win32' || uid === undefined ? 'claude' : `claude-${uid}`;
 }
 
 /**
  * The roots of a page's selected conversation: relative links against its current session's working folder; its own folders, each of its
  * work item's sessions' working folders and its work item's checkouts (`checkouts`: its ticket's worktree and the repository root it belongs
- * to); and those sessions' Claude session IDs, earlier ones a fork or a clear replaced included. For a paired device (`paired`), only the
+ * to); and extra roots supplied by their providers. For a paired device (`paired`), only the
  * working folder the current session runs in, or the checkout before its first session, and the work item's checkouts, with no scratchpad and
  * no folder listing (architecture.md § Remote access).
  */
-export function localRoots(
+export function localRoots<T extends { id: string; cwd: string }>(
   scope: { folder: string | null; cwd: string | null },
-  sessions: ReadonlyArray<{ id: string; cwd: string; nativeSessionId: string | null; retiredIds: readonly string[] }>,
+  sessions: readonly T[],
   currentId: string | null,
   paired = false,
   checkouts: ReadonlyArray<string | null> = [],
+  providerRoots?: (session: T) => Promise<readonly string[]>,
 ): LocalRoots {
   const current = sessions.find((one) => one.id === currentId);
   const named = (one: string | null | undefined): one is string => typeof one === 'string' && one !== '';
@@ -67,13 +56,13 @@ export function localRoots(
 
   if (paired) {
     // One folder only, even should the scope's folder ever differ from the session's.
-    return { cwd, folders: [current?.cwd || scope.cwd, ...checkouts].filter(named), sessionIds: [], listFolders: false };
+    return { cwd, folders: [current?.cwd || scope.cwd, ...checkouts].filter(named), listFolders: false };
   }
 
   return {
     cwd,
     folders: [scope.folder, scope.cwd, ...sessions.map((one) => one.cwd), ...checkouts].filter(named),
-    sessionIds: sessions.flatMap((one) => [one.nativeSessionId, ...one.retiredIds]).filter(named),
+    ...(providerRoots === undefined ? {} : { providerRoots: async () => (await Promise.all(sessions.map(providerRoots))).flat() }),
   };
 }
 
@@ -201,7 +190,7 @@ export async function allowedPath(roots: LocalRoots, target: string): Promise<st
     return real;
   }
 
-  for (const folder of new Set(roots.folders)) {
+  for (const folder of new Set([...roots.folders, ...await roots.providerRoots?.() ?? []])) {
     const top = await realPath(folder);
 
     if (top !== null && parse(top).root !== top && under(top, real)) {
@@ -209,21 +198,7 @@ export async function allowedPath(roots: LocalRoots, target: string): Promise<st
     }
   }
 
-  const claude = await realPath(join(roots.temp ?? tmpdir(), claudeTempName()));
-  const inside = claude === null ? null : relative(claude, real);
-
-  if (claude === null || inside === null || inside === '' || inside.startsWith('..') || isAbsolute(inside)) {
-    return null;
-  }
-
-  // <project>/<session ID>/scratchpad/...
-  const [project, sessionId, scratchpad] = inside.split(sep);
-
-  if (project === undefined || sessionId === undefined || scratchpad !== 'scratchpad' || !roots.sessionIds.includes(sessionId)) {
-    return null;
-  }
-
-  return under(join(claude, project, sessionId, scratchpad), real) ? real : null;
+  return null;
 }
 
 const slashed = (path: string): string => path.split(sep).join('/');
@@ -247,7 +222,7 @@ const PASTE_REFUSED = 'the file is missing, not a regular file, or in a folder S
  * between the check and the open, for tests.
  */
 export async function pasteText(file: string, never: string[], checked?: () => Promise<void>): Promise<string> {
-  const roots: LocalRoots = { cwd: null, folders: [], sessionIds: [], files: [file], never };
+  const roots: LocalRoots = { cwd: null, folders: [], files: [file], never };
   const real = await allowedPath(roots, file);
   const first = real === null ? null : await stat(real, { bigint: true }).catch(() => null);
 

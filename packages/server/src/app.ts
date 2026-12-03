@@ -948,7 +948,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
       const report = row === null ? null : pageReportOf(row);
 
       // A file that is one of the work item's artifacts opens as that artifact's tab on the page.
-      return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts), files: report === null ? [] : [report], never: [switchboardFolder] }, target, (real) => conversation.pageArtifactAt(key, real));
+      return openPageFile({ ...localRoots(scope, store.sessions.sessionsFor(scope.workItemId), scope.sessionId, paired, checkouts, (session) => runtime.providers.get(session.provider)?.localRoots?.(session) ?? Promise.resolve([])), files: report === null ? [] : [report], never: [switchboardFolder] }, target, (real) => conversation.pageArtifactAt(key, real));
     }),
     handleArtifact(ARTIFACT, (name, { key }) => conversation.artifactFile(key, name)),
   ];

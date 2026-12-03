@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { renameSync } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
 import { mediaOf } from '../../changes/changes.js';
-import { allowedPath, claudeTempName, LOCAL_DIR_MAX, LOCAL_TEXT_MAX_BYTES, localRoots, localTarget, mainCheckout, openLocalFile, openPageFile, pasteText, rawMime } from '../localFiles.js';
+import { allowedPath, LOCAL_DIR_MAX, LOCAL_TEXT_MAX_BYTES, localRoots, localTarget, mainCheckout, openLocalFile, openPageFile, pasteText, rawMime } from '../localFiles.js';
+import { claudeTempName, scratchpadRoots } from '@switchboard/claude';
 import type { LocalRoots } from '../localFiles.js';
 
 let dir: string;
@@ -33,7 +34,7 @@ beforeEach(() => {
   writeFileSync(join(temp, CLAUDE, 'proj', SESSION, 'scratchpad', 'out.txt'), 'mine');
   writeFileSync(join(temp, CLAUDE, 'proj', SESSION, 'other.txt'), 'not the scratchpad');
   writeFileSync(join(temp, CLAUDE, 'proj', 'another-session', 'scratchpad', 'out.txt'), 'theirs');
-  roots = { cwd: work, folders: [work], sessionIds: [SESSION], temp };
+  roots = { cwd: work, folders: [work], providerRoots: () => scratchpadRoots({ nativeSessionId: SESSION, retiredIds: [] }, temp) };
 });
 
 afterEach(() => {
@@ -69,17 +70,25 @@ describe('localTarget', () => {
 });
 
 describe('localRoots', () => {
-  it("names the conversation's folders, its work item's sessions' folders and Claude session IDs, and resolves against the current session's folder", () => {
+  it("names the conversation's folders, its work item's sessions' folders, and resolves against the current session's folder", () => {
     const sessions = [
       { id: 's1', cwd: 'D:/repo', nativeSessionId: 'n1', retiredIds: ['old1'] },
       { id: 's2', cwd: 'D:/worktree', nativeSessionId: null, retiredIds: [] },
     ];
 
-    expect(localRoots({ folder: 'D:/worktree', cwd: 'D:/worktree' }, sessions, 's1')).toEqual({ cwd: 'D:/repo', folders: ['D:/worktree', 'D:/worktree', 'D:/repo', 'D:/worktree'], sessionIds: ['n1', 'old1'] });
-    expect(localRoots({ folder: 'D:/f', cwd: null }, [], null)).toEqual({ cwd: 'D:/f', folders: ['D:/f'], sessionIds: [] });
-    expect(localRoots({ folder: null, cwd: null }, [], null)).toEqual({ cwd: null, folders: [], sessionIds: [] });
+    expect(localRoots({ folder: 'D:/worktree', cwd: 'D:/worktree' }, sessions, 's1')).toEqual({ cwd: 'D:/repo', folders: ['D:/worktree', 'D:/worktree', 'D:/repo', 'D:/worktree'] });
+    expect(localRoots({ folder: 'D:/f', cwd: null }, [], null)).toEqual({ cwd: 'D:/f', folders: ['D:/f'] });
+    expect(localRoots({ folder: null, cwd: null }, [], null)).toEqual({ cwd: null, folders: [] });
     // The work item's worktree and repository root, when it has them.
-    expect(localRoots({ folder: 'D:/f', cwd: null }, [], null, false, ['D:/wt', null, 'D:/repo'])).toEqual({ cwd: 'D:/f', folders: ['D:/f', 'D:/wt', 'D:/repo'], sessionIds: [] });
+    expect(localRoots({ folder: 'D:/f', cwd: null }, [], null, false, ['D:/wt', null, 'D:/repo'])).toEqual({ cwd: 'D:/f', folders: ['D:/f', 'D:/wt', 'D:/repo'] });
+  });
+
+  it('reads roots supplied by an unfamiliar session provider only on this computer', async () => {
+    const session = { id: 's1', cwd: work, provider: 'acme' };
+    const providers = new Map([['acme', { localRoots: async () => [join(dir, 'outside')] }]]);
+    const rootsFor = (paired: boolean) => localRoots({ folder: work, cwd: work }, [session], session.id, paired, [], one => providers.get(one.provider)!.localRoots());
+    expect((await openLocalFile(rootsFor(false), join(dir, 'outside', 'secret.txt')))?.view.contents).toBe('secret');
+    expect(await openLocalFile(rootsFor(true), join(dir, 'outside', 'secret.txt'))).toBeNull();
   });
 
   it("names for a paired device only the current session's working folder, with no scratchpad and no folder listing", () => {
@@ -88,13 +97,13 @@ describe('localRoots', () => {
       { id: 's2', cwd: 'D:/worktree', nativeSessionId: 'n2', retiredIds: [] },
     ];
 
-    expect(localRoots({ folder: 'D:/host', cwd: 'D:/worktree' }, sessions, 's2', true)).toEqual({ cwd: 'D:/worktree', folders: ['D:/worktree'], sessionIds: [], listFolders: false });
+    expect(localRoots({ folder: 'D:/host', cwd: 'D:/worktree' }, sessions, 's2', true)).toEqual({ cwd: 'D:/worktree', folders: ['D:/worktree'], listFolders: false });
     // A scope whose folder differs from the current session's gives only the session's.
-    expect(localRoots({ folder: 'D:/host', cwd: 'D:/other' }, sessions, 's1', true)).toEqual({ cwd: 'D:/repo', folders: ['D:/repo'], sessionIds: [], listFolders: false });
+    expect(localRoots({ folder: 'D:/host', cwd: 'D:/other' }, sessions, 's1', true)).toEqual({ cwd: 'D:/repo', folders: ['D:/repo'], listFolders: false });
     // Before its first session, the checkout it will run in.
-    expect(localRoots({ folder: 'D:/host', cwd: 'D:/repo' }, [], null, true)).toEqual({ cwd: 'D:/repo', folders: ['D:/repo'], sessionIds: [], listFolders: false });
+    expect(localRoots({ folder: 'D:/host', cwd: 'D:/repo' }, [], null, true)).toEqual({ cwd: 'D:/repo', folders: ['D:/repo'], listFolders: false });
     // The work item's worktree and repository root, but still no other session's folder, the host folder or a scratchpad.
-    expect(localRoots({ folder: 'D:/host', cwd: 'D:/worktree' }, sessions, 's2', true, ['D:/wt', 'D:/main', null])).toEqual({ cwd: 'D:/worktree', folders: ['D:/worktree', 'D:/wt', 'D:/main'], sessionIds: [], listFolders: false });
+    expect(localRoots({ folder: 'D:/host', cwd: 'D:/worktree' }, sessions, 's2', true, ['D:/wt', 'D:/main', null])).toEqual({ cwd: 'D:/worktree', folders: ['D:/worktree', 'D:/wt', 'D:/main'], listFolders: false });
   });
 });
 
@@ -173,7 +182,7 @@ describe('allowedPath', () => {
     expect(await allowedPath(roots, join(claude, SESSION, 'other.txt'))).toBeNull();
     expect(await allowedPath(roots, join(claude, SESSION))).toBeNull();
     expect(await allowedPath(roots, join(temp, CLAUDE))).toBeNull();
-    expect(await allowedPath({ ...roots, sessionIds: [] }, join(claude, SESSION, 'scratchpad', 'out.txt'))).toBeNull();
+    expect(await allowedPath({ ...roots, providerRoots: async () => [] }, join(claude, SESSION, 'scratchpad', 'out.txt'))).toBeNull();
   });
 
   it("names Claude Code's temporary folder per platform, as each keeps it", () => {
@@ -365,7 +374,6 @@ describe('openLocalFile for a paired device', () => {
 
   beforeEach(() => {
     paired = localRoots({ folder: dir, cwd: work }, [{ id: 's', cwd: work, nativeSessionId: SESSION, retiredIds: [] }], 's', true);
-    paired.temp = temp;
   });
 
   const read = async (target: string) => {
@@ -442,7 +450,6 @@ describe("openLocalFile for a paired device, with the work item's checkouts", ()
     writeFileSync(join(worktree, '.git'), 'gitdir: ../../repo/.git/worktrees/fix\n');
     // The session runs in its own working folder; the ticket's worktree and repository lie outside it.
     paired = localRoots({ folder: dir, cwd: work }, [{ id: 's', cwd: work, nativeSessionId: SESSION, retiredIds: [] }], 's', true, [worktree, repo]);
-    paired.temp = temp;
   });
 
   const read = async (target: string) => {

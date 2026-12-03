@@ -4,6 +4,7 @@ import type { HeldResume } from './sessions/heldResume.js';
 import { classify } from './triage/classifier.js';
 import { CLAUDE_INSTRUCTIONS } from './sessions/instructions.js';
 import { CLAUDE_SETTINGS, claudeOwnsModel } from './settings.js';
+import { scratchpadRoots } from './sessions/scratchpad.js';
 import { claudeView } from './view.js';
 
 /** Claude Code's stable model aliases, which follow each new model version (PRD R122). */
@@ -69,6 +70,7 @@ export const CLAUDE: ProviderDeclaration = { label: 'Claude', icon: ICON, settin
 export function claudeProvider(deps: { exec: Exec; settingsPath: string; foreign: (model: string) => boolean; held: Pick<HeldResume, 'attach'> }): ProviderKind {
   return {
     ...CLAUDE,
+    localRoots: (session) => scratchpadRoots(session),
     session: (session) => claudeSession(session, deps.held),
     available: (settings) => onPath(settings.sessions.claudePath),
     models: async (settings, playbooks) => ({ configured: settings.sessions.model, choices: claudeModelChoices(settings, playbooks, deps.foreign) }),

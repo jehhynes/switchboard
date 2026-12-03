@@ -134,6 +134,8 @@ export interface SessionOps {
 export interface ProviderKind extends ProviderDeclaration {
   /** The operations the session's provider can run on it now, from the stored session. */
   session(session: Session): SessionOps;
+  /** Extra folders this session may read through local file links; paired devices never use them. */
+  localRoots?(session: Session): Promise<readonly string[]>;
   /** Whether the server finds its CLI. */
   available(settings: Settings): Promise<boolean>;
   /** Its configured model, '' for its CLI's default, and the New session form's choices (PRD R122). */
