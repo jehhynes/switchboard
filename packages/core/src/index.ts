@@ -1,4 +1,5 @@
 export * from './transitions/flow.js';
+export { NEW_SESSION_TITLE, summarizeMessage } from './transitions/adhoc.js';
 export * from './transitions/focus.js';
 export * from './list/group.js';
 export * from './folders/answers.js';

@@ -544,10 +544,11 @@ export class Runtime {
   }
 
   /**
-   * Applies one event in one transaction and starts its actions. `done` runs in that transaction once the flow applied the event, so what a
-   * command records of it, such as its operation, commits with it; it does not run for a refused event or a deferred turn end.
+   * Applies one event in one transaction and starts its actions. `done` runs in that transaction with the flow's result once it applied the
+   * event, so what a command records of what the event made, such as its operation, commits with it; it does not run for a refused event or a
+   * deferred turn end.
    */
-  send(event: FlowEvent, done?: () => void): FlowResult {
+  send(event: FlowEvent, done?: (result: FlowResult) => void): FlowResult {
     for (const { sessionId, state } of event.type === 'marker' ? [event] : event.type === 'roster' ? event.sessions : []) {
       this.observed.set(sessionId, state);
     }
@@ -607,7 +608,7 @@ export class Runtime {
     return { ...event, sessions: event.sessions.filter((entry) => !reads.has(entry.sessionId)), checked: checked.filter((id) => !reads.has(id)) };
   }
 
-  private apply(event: FlowEvent, done?: () => void): FlowResult {
+  private apply(event: FlowEvent, done?: (result: FlowResult) => void): FlowResult {
     const { settings, playbooks } = this.config;
     const ending = turnEnds(this.deps.store, event);
 
@@ -623,7 +624,7 @@ export class Runtime {
       const handled = handle(this.deps.store, event, { now: this.deps.now(), settings, playbooks, report: this.reportCommand, reports: this.deps.reports, newSessionId: this.deps.newSessionId, newUuid: randomUUID, prepare: (provider) => this.providers.get(provider)?.prepare(settings, randomUUID) ?? {}, providerSettings: (provider) => this.providers.get(provider)?.settings, instructions: (provider) => this.providers.get(provider)?.instructions, questionCard: (sessionId) => questionCardOpen(this.deps.store, sessionId, questionsSince(this.deps.store.pageState, this.deps.now())) });
 
       if (handled.refused === null) {
-        done?.();
+        done?.(handled);
       }
 
       return handled;

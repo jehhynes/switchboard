@@ -429,11 +429,6 @@ export class WorkQueries {
     return this.#oneTicket(this.#findTicket, source, sourceKey);
   }
 
-  /** The ad-hoc ticket with this key (PRD R6). */
-  adhocTicket(sourceKey: string): Ticket | null {
-    return this.findTicket(ADHOC_SOURCE, sourceKey);
-  }
-
   /** The schedule's ticket (PRD R82). */
   scheduleTicket(name: string): Ticket | null {
     return this.findTicket(SCHEDULE_SOURCE, name);

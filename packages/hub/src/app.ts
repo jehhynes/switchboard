@@ -422,15 +422,11 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   });
   // What a window's view and the web page read of the settings, in each `hello` and again when settings.json is reloaded.
   const viewSettings = (): ViewSettings => ({ briefReplies: config.settings.voice.briefReplies, expandReplies: !config.settings.voice.briefReplies, diffLayout: config.settings.web.diffLayout, diffWrap: config.settings.web.diffWrap, messageTimes: config.settings.web.messageTimes, iframeBrowser: config.settings.web.iframeBrowser });
-  // The ad-hoc work item an operator event made, found as the one new ad-hoc ticket's; `made` runs with it in the event's transaction.
+  // The ad-hoc work item an operator event made; `made` runs with it in the event's transaction.
   const madeAdhoc = (event: FlowEvent, failed: string, made: (workItemId: number) => void): { workItemId: number } | { refused: string } => {
-    const before = new Set(store.work.adhocKeys());
     let item = null as number | null;
-    const { refused } = runtime.send(event, () => {
-      const key = store.work.adhocKeys().find((one) => !before.has(one));
-      const ticket = key === undefined ? null : store.work.adhocTicket(key);
-
-      item = (ticket === null ? undefined : store.work.workItemsForTicket(ticket.id)[0]?.id) ?? null;
+    const { refused } = runtime.send(event, (result) => {
+      item = result.made?.workItemId ?? null;
 
       if (item !== null) {
         made(item);
@@ -552,13 +548,11 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       return (session === null ? undefined : runtime.sessionOps(session).resume?.()) ?? Promise.resolve(SESSION_ENDED);
     },
     newItemSession: (workItemId, prompt, provider, made) => {
-      const before = store.sessions.sessionsFor(workItemId).at(-1)?.id;
       let started = null as string | null;
-      const { refused } = runtime.send({ type: 'item-session', workItemId, prompt, ...(provider === undefined ? {} : { provider }) }, () => {
-        const last = store.sessions.sessionsFor(workItemId).at(-1);
+      const { refused } = runtime.send({ type: 'item-session', workItemId, prompt, ...(provider === undefined ? {} : { provider }) }, (result) => {
+        started = result.made?.sessionId ?? null;
 
-        if (last !== undefined && last.id !== before) {
-          started = last.id;
+        if (started !== null) {
           made(started);
         }
       });
@@ -858,18 +852,10 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       newStandalone: (folder, provider, model, prompt, made) => madeAdhoc({ type: 'new-session', repoRoot: folder, provider, model, ...(prompt === null ? {} : { prompt }) }, 'The session was not made.', made),
       newTask: (folder, provider, model, prompt, start, made) => madeAdhoc({ type: 'adhoc', prompt, repoRoot: folder, start, provider, model }, 'The task was not made.', made),
       schedules: () => views().list.schedules.map((one) => one.name),
-      // Run a schedule now sends the `run-schedule` event; the run is its ticket's newest work item.
       runSchedule: (name) => {
-        const { refused } = runtime.send({ type: 'run-schedule', name });
+        const { refused, made } = runtime.send({ type: 'run-schedule', name });
 
-        if (refused !== null) {
-          return { refused };
-        }
-
-        const ticket = store.work.scheduleTicket(name);
-        const newest = ticket === null ? undefined : store.work.workItemsForTicket(ticket.id).reduce<{ id: number } | undefined>((latest, item) => (latest === undefined || item.id > latest.id ? item : latest), undefined);
-
-        return newest === undefined ? { refused: 'The run was not made.' } : { workItemId: newest.id };
+        return refused !== null ? { refused } : made === undefined ? { refused: 'The run was not made.' } : { workItemId: made.workItemId };
       },
       show: (key, workItemId) => {
         scopes.select(key, workItemId);

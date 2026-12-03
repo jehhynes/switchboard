@@ -1,13 +1,9 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { number, readRow, text } from './columns.js';
 import type { Columns, StoredRow } from './columns.js';
+import type { ScheduleState } from '../transitions/domain.js';
 
-/** When a schedule was last checked, and its definition then, as `scheduleText` words it (PRD R82). */
-export interface ScheduleState {
-  name: string;
-  definition: string;
-  checkedAt: number;
-}
+export type { ScheduleState } from '../transitions/domain.js';
 
 const SCHEDULE_STATE: Columns<ScheduleState> = {
   name: text,

@@ -1,5 +1,19 @@
+import type { CommandFact } from './commandHistory.js';
+import type { NewTicket, NewWorkItem, Outcome, ScheduleState } from './domain.js';
+import type { HubFact } from './hubHistory.js';
+import type { Ticket, WorkItemStatus } from '../model.js';
+import type { Playbook } from '../settings/playbook.js';
 import { WEEKDAYS } from '../settings/settings.js';
 import type { ScheduleSettings } from '../settings/settings.js';
+import { scheduleIdentity } from '../sources/builtInSources.js';
+
+/**
+ * Schedules (PRD R82): one ticket per schedule, keyed by its name, and a work item for each run, from its time or Run now. Each transition
+ * takes the records it declares and returns the changes the caller writes, and Run now a refusal (target-architecture.md § 4.2).
+ */
+
+/** Run now: a queued work item for the named schedule (PRD R82). */
+export type RunScheduleEvent = { type: 'run-schedule'; name: string };
 
 /** When the schedule runs, in words, such as `every week on fri at 12:00` or `by hand`; History shows its changes (PRD R82). */
 export function scheduleText(schedule: Pick<ScheduleSettings, 'every' | 'day' | 'at'>): string {
@@ -47,4 +61,128 @@ export function latestDue(schedule: Pick<ScheduleSettings, 'every' | 'day' | 'at
       due = monthDue(year, month, day as number, at);
       return (due.getTime() > now ? monthDue(year, month - 1, day as number, at) : due).getTime();
   }
+}
+
+/** A schedule's ticket as its check reads it. */
+export type ScheduleTicket = Pick<Ticket, 'id' | 'title' | 'repoRoot'>;
+
+/** A schedule's playbook as a run reads it, or null when none is loaded by that name. */
+export type SchedulePlaybook = Pick<Playbook, 'description' | 'kind' | 'autoStart'> | null;
+
+/**
+ * A schedule's ticket write: the ticket inserted when first seen, which is the schedule's first check, with that check's state; else the
+ * known ticket's title and repo root brought up to date, with `patch` null when they are.
+ */
+export type ScheduleTicketChange = { insert: NewTicket; state: ScheduleState } | { id: number; patch: Pick<Ticket, 'title' | 'repoRoot'> | null };
+
+/** The schedule's ticket, titled by its playbook's description, else the schedule's name, in the schedule's repo root. */
+export function scheduleTicket(ticket: ScheduleTicket | null, playbook: SchedulePlaybook, name: string, schedule: ScheduleSettings, now: number): ScheduleTicketChange {
+  const title = playbook?.description || name;
+
+  if (ticket === null) {
+    return {
+      insert: { ...scheduleIdentity(name), ref: name, sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: now, lastPolledAt: null, repoRoot: schedule.repoRoot },
+      state: { name, definition: scheduleText(schedule), checkedAt: now },
+    };
+  }
+
+  return { id: ticket.id, patch: ticket.title !== title || ticket.repoRoot !== schedule.repoRoot ? { title, repoRoot: schedule.repoRoot } : null };
+}
+
+/** A run of a schedule: its ticket's arrival time, from which the in-queue time counts (PRD R27), and its work item, which the write links to the ticket. */
+export interface RunChanges {
+  arrivedAt: number;
+  item: Omit<NewWorkItem, 'ticketId'>;
+}
+
+/** A run: queued when its playbook starts automatically or the operator asked for it, else unstarted, and failed without a task playbook. */
+function run(playbook: SchedulePlaybook, schedule: ScheduleSettings, start: boolean, now: number): RunChanges {
+  const error = playbook === null ? `Playbook ${schedule.playbook} is not loaded.` : playbook.kind !== 'task' ? `${schedule.playbook} is not a task playbook.` : null;
+  const status: WorkItemStatus = error !== null ? 'failed' : start || playbook?.autoStart === true ? 'queued' : 'unstarted';
+
+  return {
+    // The in-queue time counts from the run's start, not the schedule's first one (PRD R27).
+    arrivedAt: now,
+    item: {
+      playbook: schedule.playbook,
+      status,
+      taskPrompt: null,
+      guidance: null,
+      reportedPrompt: null,
+      warning: null,
+      error,
+      unassignedAt: null,
+      queuedAt: status === 'queued' ? now : null,
+      createdAt: now,
+      statusAt: now,
+      readyAt: null,
+      orderAt: null,
+      runStartedAt: status === 'queued' ? now : null,
+      arrivedAt: null,
+      doneAt: null,
+      doneReason: null,
+      parentId: null,
+    },
+  };
+}
+
+export interface RunNowRecords {
+  /** The schedule's settings, or null when settings.json has none by the event's name. */
+  schedule: ScheduleSettings | null;
+  /** The schedule's ticket has an open work item. */
+  open: boolean;
+  playbook: SchedulePlaybook;
+}
+
+/** Run now: a queued run, refused for a schedule settings.json does not name or one with an open work item (PRD R82). */
+export function runNow({ schedule, open, playbook }: RunNowRecords, event: RunScheduleEvent, now: number): Outcome<RunChanges, CommandFact> {
+  if (schedule === null) {
+    return { refused: `settings.json has no schedule named ${event.name}.` };
+  }
+
+  if (open) {
+    return { refused: `${event.name} already has an open work item.` };
+  }
+
+  return { changes: run(playbook, schedule, true, now), fact: { type: 'schedule-run' } };
+}
+
+/** The schedules whose state the store keeps but settings.json no longer names, which the hub forgets and records as removed (PRD R82). */
+export function removedSchedules(states: readonly Pick<ScheduleState, 'name'>[], configured: Readonly<Record<string, ScheduleSettings>>): string[] {
+  return states.filter(({ name }) => configured[name] === undefined).map(({ name }) => name);
+}
+
+export interface ScheduleCheckRecords {
+  ticket: ScheduleTicket | null;
+  /** The schedule's last check, or null for one never checked or removed since. */
+  state: ScheduleState | null;
+  /** The schedule's ticket has an open work item. */
+  open: boolean;
+  playbook: SchedulePlaybook;
+}
+
+/** One schedule's check at a tick, which records two events: the check itself and, when a time came due, the due run. */
+export interface ScheduleCheck {
+  /** A known schedule's changed definition, or its return after removal, which the check's event records; null otherwise. */
+  changed: Extract<HubFact, { type: 'schedule-changed' }> | null;
+  ticket: ScheduleTicketChange;
+  state: ScheduleState;
+  /** A time that came due since the last check, with its run, null while one is still open; null when none came due. */
+  due: { fact: Extract<HubFact, { type: 'schedule-due' }>; run: RunChanges | null } | null;
+}
+
+/**
+ * PRD R82: keeps the schedule's ticket, and gives a schedule that came due since its last check a run, unless it has an open one. The state
+ * holds when it was last checked and its `scheduleText` then, so a time that passed while the hub was stopped runs once at the next tick, and
+ * a schedule changed or added again starts from now instead of catching up.
+ */
+export function checkSchedule({ ticket, state, open, playbook }: ScheduleCheckRecords, name: string, schedule: ScheduleSettings, now: number): ScheduleCheck {
+  const runs = scheduleText(schedule);
+  // A new ticket's first sighting says the schedule began; History says when a known one's definition changed or it came back.
+  const changed = ticket !== null && state?.definition !== runs ? ({ type: 'schedule-changed', runs } as const) : null;
+  const dueAt = latestDue(schedule, now);
+  const checkedAt = state?.definition === runs ? state.checkedAt : null;
+  const due = dueAt === null || checkedAt === null || dueAt <= checkedAt ? null : { fact: { type: 'schedule-due', dueAt, skipped: open } as const, run: open ? null : run(playbook, schedule, false, now) };
+
+  return { changed, ticket: scheduleTicket(ticket, playbook, name, schedule, now), state: { name, definition: runs, checkedAt: now }, due };
 }

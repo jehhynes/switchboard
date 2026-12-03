@@ -6,13 +6,14 @@ import { activeSession, awaitsRecheck, failedAtTriage, retries, ownPrompt, QUEST
 import { nextStart } from './starts.js';
 import { startRecords } from './startsStore.js';
 import { backoff, givesUp, limitFor, MAX_ATTEMPTS, providerLimitUntil, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
-import { latestDue, scheduleText } from './schedule.js';
-import { isAdhocSource, scheduleIdentity } from '../sources/builtInSources.js';
+import { applyRunSchedule, applySchedules } from './scheduleStore.js';
+import type { RunScheduleEvent } from './schedule.js';
+import { isAdhocSource } from '../sources/builtInSources.js';
 import { isRootPattern, repoOf, repoRoots, samePath, ticketRoot } from '../git/repo.js';
-import type { PermissionMode, Provider, ScheduleSettings, Settings } from '../settings/settings.js';
+import type { PermissionMode, Provider, Settings } from '../settings/settings.js';
 import type { ApprovalState, LimitReading, Session, SessionKind, SessionState, Ticket, WorkItem, WorkItemStatus } from '../model.js';
 import { statusChangePatch, UNSNOOZED } from './domain.js';
-import type { StatusPatch } from './domain.js';
+import type { Applied, Made, StatusPatch } from './domain.js';
 import { keptWhenDone, returnsToApproval } from './approval.js';
 import type { ApproveEvent } from './approval.js';
 import type { CommandFact } from './commandHistory.js';
@@ -26,7 +27,9 @@ import type { Registry } from '../registry.js';
 import { keptReport } from '../reports/reports.js';
 import type { ReportTool } from '../reports/reports.js';
 import { applyReport } from '../reports/reportsStore.js';
-import { firstLine, insertAdhoc } from './adhoc.js';
+import { NEW_SESSION_TITLE, summarizeMessage } from './adhoc.js';
+import type { AdhocEvent } from './adhoc.js';
+import { applyMove, applyNewSession, applyPrompt, applyRegister } from './adhocStore.js';
 import type { Actor, EventRecord, Store } from '../db/store.js';
 import { renderTaskPrompt, sessionContract, sessionPrompt } from '../settings/template.js';
 import type { TemplateVariable } from '../settings/template.js';
@@ -38,8 +41,6 @@ import { applyTriageEnd, applyTriageStart } from './triageStore.js';
 export { nothingNew } from './triage.js';
 export type { HandledWork, TriageChoice } from './triage.js';
 
-/** A standalone session's title until its first message titles it (architecture.md § Standalone sessions). */
-export const NEW_SESSION_TITLE = 'New session';
 /** Why a Claude start is refused while hooks are off: a held session's state comes only from its hook markers (PRD R93). */
 export const NEEDS_HOOKS = 'Claude sessions need Install hooks turned on in Settings › Advanced.';
 
@@ -156,25 +157,14 @@ export type FlowEvent =
   | { type: 'stop-succeeded'; sessionId: string; reason: StopReason; shortId?: string | null; leftovers?: true }
   | { type: 'stop-failed'; sessionId: string; reason: StopReason; message: string; shortId?: string | null; leftovers?: true }
   | { type: 'worktree-found'; source: string; sourceKey: string; path: string; branch: string }
-  /** `start` queues the work item to run now; otherwise it waits `unstarted` for Start (PRD R6). */
-  | { type: 'adhoc'; prompt: string; repoRoot: string; start?: boolean; provider?: Provider; model?: string | null }
-  /** A standalone session (PRD R122), empty or with `prompt` as its first message. */
-  | { type: 'new-session'; repoRoot: string; provider?: Provider; model?: string | null; prompt?: string }
+  | AdhocEvent
   /**
    * New session in this work item… on the web page (architecture.md § Web page): a new session of the work item, in its folder, with `prompt`, the
    * operator's first message, as its prompt; in `provider`, else its latest session's.
    */
   | { type: 'item-session'; workItemId: number; prompt: string; provider?: Provider }
   | { type: 'conversation-title'; workItemId: number; text: string; origin?: 'provider-manual' | 'provider-auto' }
-  /** A live Claude session the operator started outside Switchboard, as the roster lists it (PRD R81). */
-  | { type: 'register'; nativeSessionId: string; shortId: string; cwd: string; title: string }
-  /**
-   * A ticket report: the session's ad-hoc work item continues as the work item of the source's ticket the hub read, with `playbook` when
-   * the report names one (PRD R83).
-   */
-  | { type: 'ticket'; sessionId: string; source: string; sourceKey: string; ref: string; number?: string; repo: string; title: string; url: string; playbook: string | null }
-  /** Run now: a queued work item for the named schedule (PRD R82). */
-  | { type: 'run-schedule'; name: string }
+  | RunScheduleEvent
   /** `retry` retries a failed work item from the step that failed (PRD R34). */
   | { type: 'mark-done' | 'reopen' | 'retry' | 'delete'; workItemId: number }
   | ApproveEvent
@@ -242,6 +232,8 @@ export interface FlowResult {
   actions: FlowAction[];
   /** Why an operator action or report was refused, or null. */
   refused: string | null;
+  /** What the event made: the work item of a prompt, New session or Run now, or the session New session in this work item… started. */
+  made?: Made;
 }
 
 class Refusal extends Error {}
@@ -285,21 +277,6 @@ const TURN_ENDED: readonly SessionState[] = ['idle', 'failed'];
 /** Whether a session ended at its start, refused before its first message was taken, rather than after it ran (`sessionStartFailed`). */
 function startFailed(session: Session): boolean {
   return session.outcome === 'failed' && session.outcomeDetail !== MESSAGES.holderStopped;
-}
-
-/** Refuses a model name that is blank or 200 characters or longer. */
-function checkModel(model: string | null | undefined): void {
-  if (model != null && (model.trim() === '' || model.length > 200)) throw new Refusal('Choose a model name under 200 characters.');
-}
-
-/** A short label while the provider has not named the conversation, or for a session that has no title of its own. */
-export function summarizeMessage(message: string): string {
-  const plain = message.replace(/^(?:\[voice\]\s*)+/i, '').replace(/\s+/g, ' ').trim();
-  const sentence = plain.split(/(?<=[.!?])\s/, 1)[0] ?? '';
-  const subject = sentence.replace(/^(?:please\s+|i(?:'d| would) like (?:you )?to\s+|can you\s+|could you\s+)/i, '').replace(/[.!]+$/, '').trim();
-  if (subject.length <= 72) return subject;
-  const short = subject.slice(0, 73).replace(/\s+\S*$/, '').trim();
-  return short === '' ? subject.slice(0, 72) : short.slice(0, 72);
 }
 
 /** Start with prompt…'s trimmed prompt when it differs from the work item's stored one, else null (PRD R77). */
@@ -477,9 +454,6 @@ const PLAIN_FACTS: Partial<Record<FlowEvent['type'], CommandFact | SessionFact>>
   reopen: { type: 'reopened' },
   stop: { type: 'stop-asked' },
   delete: { type: 'deleted' },
-  adhoc: { type: 'adhoc-created' },
-  register: { type: 'registered' },
-  'run-schedule': { type: 'schedule-run' },
   'session-started': { type: 'session-started' },
   'held-resumed': { type: 'held-resumed' },
   'limit-skipped': { type: 'limit-skipped' },
@@ -586,7 +560,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
 
     // The hub ticks every minute, so a schedule's run starts within a minute of its time (PRD R82).
     if (event.type === 'tick') {
-      flow.runSchedules();
+      applySchedules(store, { schedules: context.settings.schedules, playbooks: context.playbooks }, context.now);
     }
 
     const record = eventRecord(store, event, context.now);
@@ -615,7 +589,7 @@ export function handle(store: Store, event: FlowEvent, context: FlowContext): Fl
       store.recordFact(fact);
     }
 
-    return { actions: flow.actions, refused: null };
+    return { actions: flow.actions, refused: null, ...(flow.made === null ? {} : { made: flow.made }) };
   } finally {
     store.endEvent();
   }
@@ -625,6 +599,8 @@ class Flow {
   readonly actions: FlowAction[] = [];
   /** The History fact of a transition whose fact is known only once applied, such as what a marker changed. */
   fact: HistoryFact | null = null;
+  /** What the event made, for the command that sent it. */
+  made: Made | null = null;
   /** The sessions a marker or roster read changed, in order. */
   readonly #observed: SessionObservation[] = [];
 
@@ -698,19 +674,27 @@ class Flow {
       case 'worktree-found':
         return this.worktreeFound(event.source, event.sourceKey, event.path, event.branch);
       case 'adhoc':
-        return this.adhoc(event.prompt, event.repoRoot, event.start === true, event.provider, event.model);
+        return this.applied(applyPrompt(this.store, event, this.providerRefusal(event.provider), this.now));
       case 'new-session':
-        return this.newSession(event.repoRoot, event.provider, event.model, event.prompt);
+        this.applied(applyNewSession(this.store, event, this.interactiveRefusal(event.provider), this.now));
+        this.startSession(this.storedItem(this.made!.workItemId));
+        return;
       case 'item-session':
         return this.itemSession(this.openItem(event.workItemId), event.prompt, event.provider);
       case 'conversation-title':
         return this.conversationTitle(event.workItemId, event.text, event.origin);
-      case 'register':
-        return this.register(event);
-      case 'ticket':
-        return this.moveToTicket(event);
+      case 'register': {
+        // Only Claude sessions register (PRD R81).
+        const reports = sessionReports(this.context.reports, 'task', false, null, this.context.instructions('claude')?.questionReport === true);
+        return this.applied(applyRegister(this.store, event, 'claude', reports, () => this.context.newSessionId(), this.now));
+      }
+      case 'ticket': {
+        const namespace = (source: string) => this.context.settings.sources[source]?.namespace ?? '';
+        const reports = (playbook: Playbook, session: Session) => sessionReports(this.context.reports, 'task', false, playbook, this.context.instructions(session.provider)?.questionReport === true);
+        return this.applied(applyMove(this.store, { playbooks: this.context.playbooks, namespace, reports }, event));
+      }
       case 'run-schedule':
-        return this.runSchedule(event.name);
+        return this.applied(applyRunSchedule(this.store, { schedules: this.context.settings.schedules, playbooks: this.context.playbooks }, event, this.now));
       case 'start':
         return this.start(this.openItem(event.workItemId), textOf(event.guidance), event.playbook ?? null, editedPrompt(this.store, event.workItemId, event.prompt));
       case 'approve': {
@@ -793,36 +777,14 @@ class Flow {
     }
   }
 
-  private adhoc(prompt: string, repoRoot: string, start: boolean, provider?: Provider, model?: string | null): void {
-    this.checkProvider(provider);
-    checkModel(model);
-    const title = firstLine(prompt);
-
-    if (title === '') {
-      throw new Refusal('The prompt is empty.');
+  /** Records what a transition made and its fact, or refuses the event. */
+  private applied(result: Applied<HistoryFact>): void {
+    if ('refused' in result) {
+      throw new Refusal(result.refused);
     }
 
-    if (repoRoot === '') {
-      throw new Refusal('Choose a repo for the prompt.');
-    }
-
-    const item = insertAdhoc(this.store.work, { prompt, title, repoRoot, parentId: null, status: start ? 'queued' : 'unstarted', provider }, this.now).item;
-    if (model != null) this.store.work.updateWorkItem(item.id, { model: model.trim() });
-  }
-
-  /**
-   * Starts an standalone session in its own work item (PRD R122): empty, or with `prompt` as its first message, which titles it until the
-   * provider names it.
-   */
-  private newSession(repoRoot: string, provider?: Provider, model?: string | null, prompt?: string): void {
-    this.checkInteractiveProvider(provider);
-    if (repoRoot === '') throw new Refusal('Choose a folder for the session.');
-    checkModel(model);
-    const message = prompt?.trim() ?? '';
-    const title = message === '' ? NEW_SESSION_TITLE : summarizeMessage(message) || NEW_SESSION_TITLE;
-    const item = insertAdhoc(this.store.work, { prompt: message === '' ? null : message, title, repoRoot, parentId: null, status: 'running', provider, interactive: true }, this.now).item;
-    this.store.work.updateWorkItem(item.id, { ...(model != null ? { model: model.trim() } : {}), ...(title === NEW_SESSION_TITLE ? {} : { titleOrigin: 'generated' as const }) });
-    this.startSession(this.store.work.workItem(item.id)!);
+    this.made = result.made;
+    this.fact = result.fact;
   }
 
   /**
@@ -845,20 +807,26 @@ class Flow {
     }
 
     const chosen = provider ?? this.store.sessions.sessionsFor(item.id).at(-1)?.provider ?? itemProvider(this.context.settings, this.context.playbooks, item);
+    const refused = this.interactiveRefusal(chosen);
 
-    this.checkInteractiveProvider(chosen);
-    this.startSession(item, { prompt: message, provider: chosen });
+    if (refused !== null) throw new Refusal(refused);
+
+    const sessionId = this.startSession(item, { prompt: message, provider: chosen });
+
+    if (sessionId !== null) this.made = { workItemId: item.id, sessionId };
   }
 
-  private checkInteractiveProvider(provider?: Provider): void {
-    this.checkProvider(provider);
+  /** Why an interactive session cannot start in `provider`, else `sessions.provider`, or null. */
+  private interactiveRefusal(provider?: Provider): string | null {
     const sessions = this.context.settings.sessions;
     const chosen = provider ?? sessions.provider;
-    if (chosen !== 'codex' && !sessions.installHooks) throw new Refusal(NEEDS_HOOKS);
+
+    return this.providerRefusal(provider) ?? (chosen !== 'codex' && !sessions.installHooks ? NEEDS_HOOKS : null);
   }
 
-  private checkProvider(provider: Provider | undefined): void {
-    if (provider !== undefined && provider !== 'claude' && provider !== 'codex') throw new Refusal('Choose Claude or Codex.');
+  /** Why the operator's provider choice is refused, or null. */
+  private providerRefusal(provider: Provider | undefined): string | null {
+    return provider !== undefined && provider !== 'claude' && provider !== 'codex' ? 'Choose Claude or Codex.' : null;
   }
 
   /** Keeps an interactive work item's label current with the provider, preferring a manually chosen provider name. */
@@ -872,240 +840,6 @@ class Flow {
     if (origin === undefined && item.titleOrigin?.startsWith('provider')) return;
     this.store.work.updateTicket(ticket.id, { title });
     this.store.work.updateWorkItem(item.id, { titleOrigin: origin ?? 'generated', ...(origin === undefined ? {} : { lastProviderName: title }) });
-  }
-
-  /**
-   * PRD R81: a live Claude session the operator started outside Switchboard becomes a running ad-hoc work item in its own directory. The session
-   * counts as released, because its process is the operator's, and stays external until it ends.
-   */
-  private register(event: Extract<FlowEvent, { type: 'register' }>): void {
-    const title = event.title.trim();
-
-    if (title === '') {
-      throw new Refusal('The title is empty.');
-    }
-
-    const known = this.store.sessions.sessionByNativeId(event.nativeSessionId) ?? this.store.sessions.startedSessions().find((session) => session.retiredIds.includes(event.nativeSessionId)) ?? null;
-
-    if (known !== null) {
-      const ticket = this.store.work.ticket(this.store.work.workItem(known.workItemId)!.ticketId)!;
-
-      throw new Refusal(`This session is already in Switchboard as ${ticket.source} ${ticket.sourceKey}.`);
-    }
-
-    const item = insertAdhoc(this.store.work, { prompt: null, title, repoRoot: event.cwd, parentId: null, status: 'running' }, this.now).item;
-
-    this.store.sessions.insertSession({
-      id: this.context.newSessionId(),
-      workItemId: item.id,
-      kind: 'task',
-      provider: 'claude',
-      nativeSessionId: event.nativeSessionId,
-      shortId: event.shortId,
-      cwd: event.cwd,
-      state: 'running',
-      stateAt: this.now,
-      turnAt: this.now,
-      stateDetail: null,
-      outcome: null,
-      outcomeDetail: null,
-      startedAt: this.now,
-      endedAt: null,
-      released: true,
-      releasing: false,
-      question: null,
-      reports: sessionReports(this.context.reports, 'task', false, null, this.context.instructions('claude')?.questionReport === true),
-      retiredIds: [],
-      external: true,
-      codeMode: false,
-      launchId: null,
-      registered: true,
-    });
-  }
-
-  /**
-   * PRD R83: the ad-hoc ticket of the session's work item becomes the source's ticket in place, so its work item, sessions, worktree, links and
-   * History stay with it. It is stored out of the assigned state, so the poll that first lists it in scope finds the open work item and creates
-   * none (PRD R7). A ticket a poll stored with nothing on it gives way. A registered session takes the playbook's reports at once, because its
-   * contract is only in its conversation; a session Switchboard started keeps the contract in its system prompt, and its later sessions get the
-   * playbook's.
-   */
-  private moveToTicket(event: Extract<FlowEvent, { type: 'ticket' }>): void {
-    const session = this.session(event.sessionId);
-    const item = this.store.work.workItem(session.workItemId)!;
-    const ticket = this.store.work.ticket(item.ticketId)!;
-    const reported = { type: 'ticket-reported', source: event.source, sourceKey: event.sourceKey, playbook: event.playbook } as const;
-
-    // A retry after a lost reply.
-    if (ticket.source === event.source && ticket.sourceKey === event.sourceKey) {
-      this.fact = { ...reported, from: null };
-      return;
-    }
-
-    if (!isAdhocSource(ticket.source)) {
-      throw new Refusal('Only an ad-hoc or registered work item can move to a ticket.');
-    }
-
-    if (item.status === 'done') {
-      throw new Refusal('The work item is done.');
-    }
-
-    if (this.store.sessions.sessionsFor(item.id).at(-1)?.id !== session.id) {
-      throw new Refusal("Only the work item's latest session can move it to a ticket.");
-    }
-
-    const playbook = event.playbook === null ? null : this.ticketPlaybook(event.source, event.playbook);
-    const existing = this.store.work.findTicket(event.source, event.sourceKey);
-
-    if (existing !== null) {
-      const bare = existing.handledAssignmentKey == null && this.store.work.workItemsForTicket(existing.id).length === 0 && this.store.work.worktreeFor(existing.id) === null && this.store.work.linksFor(existing.id).length === 0 && this.store.work.poolTriages(existing.id).length === 0;
-
-      if (!bare) {
-        throw new Refusal(`Switchboard already has ${event.source} ${event.sourceKey}.`);
-      }
-
-      this.store.deleteBareTicket(existing.id);
-    }
-
-    this.store.work.updateTicket(ticket.id, { source: event.source, sourceKey: event.sourceKey, ref: event.ref, number: event.number ?? '', repo: event.repo, sourceId: null, title: event.title, url: event.url, assigned: false, pool: false, adhocKey: ticket.sourceKey });
-    this.store.noteEvent({ adhocKey: ticket.sourceKey });
-    this.fact = { ...reported, from: { sourceKey: ticket.sourceKey, repoRoot: ticket.repoRoot } };
-
-    if (playbook !== null) {
-      this.store.work.updateWorkItem(item.id, { playbook: playbook.name });
-
-      if (session.external) {
-        this.store.sessions.updateSession(session.id, { reports: sessionReports(this.context.reports, 'task', false, playbook, this.context.instructions(session.provider)?.questionReport === true) });
-      }
-    }
-  }
-
-  /** A ticket report's playbook: a task playbook in the source's namespace, when the source has one (PRD R83). */
-  private ticketPlaybook(source: string, name: string): Playbook {
-    const namespace = this.context.settings.sources[source]?.namespace ?? '';
-    const playbook = this.context.playbooks.get(name);
-
-    if (playbook === undefined || playbook.kind !== 'task' || (namespace !== '' && name.split(':')[0] !== namespace)) {
-      throw new Refusal(namespace === '' ? `${name} is not a task playbook.` : `${name} is not a task playbook in the ${namespace} namespace.`);
-    }
-
-    return playbook;
-  }
-
-  // Schedules
-
-  /**
-   * PRD R82: keeps a ticket for each schedule, and gives each schedule that came due since the last tick a work item, unless it has an open one.
-   * A schedule's state holds when it was last checked and its `scheduleText` then, so a time that passed while the hub was stopped runs once
-   * at the next tick, and a schedule changed or added again starts from now instead of catching up.
-   */
-  runSchedules(): void {
-    const configured = this.context.settings.schedules;
-
-    for (const { name } of this.store.schedules.states()) {
-      if (configured[name] === undefined) {
-        this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: this.store.work.scheduleTicket(name)?.id ?? null, workItemId: null, sessionId: null, detail: { name, removed: true } }, { logWithoutChanges: true });
-        this.store.recordFact({ type: 'schedule-removed' });
-        this.store.schedules.remove(name);
-      }
-    }
-
-    for (const [name, schedule] of Object.entries(configured)) {
-      const known = this.store.work.scheduleTicket(name);
-      const state = this.store.schedules.state(name);
-      const when = scheduleText(schedule);
-      // A new ticket's first sighting says the schedule began; History says when a known one's definition changed or it came back.
-      const changed = known !== null && state?.definition !== when;
-
-      this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: known?.id ?? null, workItemId: null, sessionId: null, detail: changed ? { name, runs: when } : { name } }, { logWithoutChanges: changed });
-
-      if (changed) {
-        this.store.recordFact({ type: 'schedule-changed', runs: when });
-      }
-
-      const ticket = this.scheduleTicket(name, schedule);
-      const due = latestDue(schedule, this.now);
-      const checked = state?.definition === when ? state.checkedAt : null;
-
-      this.store.schedules.save({ name, definition: when, checkedAt: this.now });
-
-      if (due === null || checked === null || due <= checked) {
-        continue;
-      }
-
-      const skipped = this.hasOpenWorkItem(ticket.id);
-
-      this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: ticket.id, workItemId: null, sessionId: null, detail: { name, dueAt: due, skipped } }, { logWithoutChanges: true });
-      this.store.recordFact({ type: 'schedule-due', dueAt: due, skipped });
-
-      if (!skipped) {
-        this.insertRun(ticket, schedule, false);
-      }
-    }
-  }
-
-  private runSchedule(name: string): void {
-    const schedule = this.context.settings.schedules[name];
-
-    if (schedule === undefined) {
-      throw new Refusal(`settings.json has no schedule named ${name}.`);
-    }
-
-    const ticket = this.scheduleTicket(name, schedule);
-
-    if (this.hasOpenWorkItem(ticket.id)) {
-      throw new Refusal(`${name} already has an open work item.`);
-    }
-
-    this.insertRun(ticket, schedule, true);
-  }
-
-  /** The schedule's ticket, titled by its playbook's description, made when first seen, which is the schedule's first check. */
-  private scheduleTicket(name: string, schedule: ScheduleSettings): Ticket {
-    const title = this.context.playbooks.get(schedule.playbook)?.description || name;
-    const known = this.store.work.scheduleTicket(name);
-
-    if (known === null) {
-      this.store.schedules.save({ name, definition: scheduleText(schedule), checkedAt: this.now });
-      return this.store.work.insertTicket({ ...scheduleIdentity(name), ref: name, sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: this.now, lastPolledAt: null, repoRoot: schedule.repoRoot });
-    }
-
-    if (known.title !== title || known.repoRoot !== schedule.repoRoot) {
-      this.store.work.updateTicket(known.id, { title, repoRoot: schedule.repoRoot });
-    }
-
-    return { ...known, title, repoRoot: schedule.repoRoot };
-  }
-
-  /** A run of a schedule: queued when its playbook starts automatically or the operator asked for it, else unstarted, and failed without a task playbook. */
-  private insertRun(ticket: Ticket, schedule: ScheduleSettings, start: boolean): void {
-    const playbook = this.context.playbooks.get(schedule.playbook);
-    const error = playbook === undefined ? `Playbook ${schedule.playbook} is not loaded.` : playbook.kind !== 'task' ? `${schedule.playbook} is not a task playbook.` : null;
-    const status: WorkItemStatus = error !== null ? 'failed' : start || playbook!.autoStart ? 'queued' : 'unstarted';
-
-    // The in-queue time counts from the run's start, not the schedule's first one (PRD R27).
-    this.store.work.updateTicket(ticket.id, { arrivedAt: this.now });
-    this.store.work.insertWorkItem({
-      ticketId: ticket.id,
-      playbook: schedule.playbook,
-      status,
-      taskPrompt: null,
-      guidance: null,
-      reportedPrompt: null,
-      warning: null,
-      error,
-      unassignedAt: null,
-      queuedAt: status === 'queued' ? this.now : null,
-      createdAt: this.now,
-      statusAt: this.now,
-      readyAt: null,
-      orderAt: null,
-      runStartedAt: status === 'queued' ? this.now : null,
-      arrivedAt: null,
-      doneAt: null,
-      doneReason: null,
-      parentId: null,
-    });
   }
 
   // Triage
@@ -2225,8 +1959,9 @@ class Flow {
   /**
    * Starts the work item's setup or task session. The task after a setup session takes the setup session's slot (PRD R38). `fresh`, from New
    * session in this work item… (`itemSession`), starts a task session with the operator's message as its prompt in that provider instead, never a setup.
+   * Returns the session's ID, or null when the work item failed instead.
    */
-  private startSession(item: WorkItem, fresh: { prompt: string; provider: Provider } | null = null): void {
+  private startSession(item: WorkItem, fresh: { prompt: string; provider: Provider } | null = null): string | null {
     const ticket = this.store.work.ticket(item.ticketId)!;
     const source = this.context.settings.sources[ticket.source];
     const sessions = this.context.settings.sessions;
@@ -2234,12 +1969,12 @@ class Flow {
 
     if (item.playbook !== null && playbook === null) {
       this.fail(item, `Playbook ${item.playbook} is not loaded.`);
-      return;
+      return null;
     }
 
     if (playbook !== null && playbook.kind !== 'task') {
       this.fail(item, `${playbook.name} is not a task playbook.`);
-      return;
+      return null;
     }
 
     const worktree = this.store.work.worktreeFor(ticket.id);
@@ -2254,7 +1989,7 @@ class Flow {
     // A linked worktree does not lift a refusal: the root's repository may be ambiguous or not the ticket's.
     if (cwd === '' || 'error' in resolved) {
       this.fail(item, 'error' in resolved ? resolved.error : `sources.${ticket.source}.repoRoot is not set.`);
-      return;
+      return null;
     }
 
     const id = this.context.newSessionId();
@@ -2268,14 +2003,14 @@ class Flow {
 
       if (template === '') {
         this.fail(item, `sources.${ticket.source}.setupPrompt is not set.`);
-        return;
+        return null;
       }
 
       const rendered = renderTaskPrompt(template, values);
 
       if ('error' in rendered) {
         this.fail(item, `sources.${ticket.source}.setupPrompt: ${rendered.error}`);
-        return;
+        return null;
       }
 
       prompt = rendered.text;
@@ -2290,7 +2025,7 @@ class Flow {
 
       if ('error' in rendered) {
         this.fail(item, `Playbook ${playbook.name}: ${rendered.error}`);
-        return;
+        return null;
       }
 
       prompt = rendered.text;
@@ -2361,6 +2096,8 @@ class Flow {
       ...(playbook === null && item.model != null ? { model: item.model } : {}),
       ...launch,
     });
+
+    return id;
   }
 
   private values(ticket: Ticket, item: WorkItem): Record<Exclude<TemplateVariable, 'session.id'>, string> {

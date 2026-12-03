@@ -7,11 +7,27 @@ export type NewTicket = Omit<Ticket, 'id' | 'adhocKey' | 'repo' | 'number'> & { 
 export type NewWorkItem = Omit<WorkItem, 'id'>;
 export type NewTriage = Omit<Triage, 'id'>;
 
+/** When a schedule was last checked, and its definition then, as `scheduleText` words it (PRD R82). */
+export interface ScheduleState {
+  name: string;
+  definition: string;
+  checkedAt: number;
+}
+
 /**
  * What a transition returns: why it refuses the event, or the changes to write. A transition that records what happened in History returns
  * its typed `fact` with them, which its area's formatter words (target-architecture.md § 4.3).
  */
 export type Outcome<Changes, Fact = never> = { refused: string } | ([Fact] extends [never] ? { changes: Changes } : { changes: Changes; fact: Fact });
+
+/** What an event made, for the command that sent it: the work item, and the session when the event started one in it. */
+export interface Made {
+  workItemId: number;
+  sessionId?: string;
+}
+
+/** A transition's refusal, or what it made and its History fact, which the flow records once the event's other writes are done. */
+export type Applied<Fact> = { refused: string } | { made: Made | null; fact: Fact | null };
 
 /** Ends a snooze, so the ticket leaves the Snoozed group (PRD R49). */
 export const UNSNOOZED = { snoozed: false, snoozedUntil: null, snoozeComment: null } as const;

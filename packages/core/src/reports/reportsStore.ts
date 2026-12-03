@@ -1,4 +1,4 @@
-import { insertAdhoc } from '../transitions/adhoc.js';
+import { insertAdhoc } from '../transitions/adhocStore.js';
 import type { FactLog } from '../transitions/historyLine.js';
 import { keptReport } from './reports.js';
 import type { ReportChanges, ReportFact, ReportReads, ReportTool } from './reports.js';
