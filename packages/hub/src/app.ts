@@ -8,7 +8,7 @@ import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
 import { sessionFolderKey, hubBundlePath, SCHEDULE_SOURCE, NEW_CONVERSATION_TITLE, Store, switchboardHome, ticketRoot } from '@switchboard/core';
 import { resumesHeld, sessionViewOf, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import { reportInput, reportTools } from '@switchboard/core';
-import type { FlowEvent, Registry, ReportTool, SourceSettings, ViewSettings } from '@switchboard/core';
+import type { FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
 import { linksIn } from '@switchboard/core/linkKinds';
 import { Activity } from './activity.js';
 import { findBash } from './sources/bash.js';
@@ -166,6 +166,8 @@ const UNUSED = /^(\S+) is no longer used and can be removed\.$/;
 
 export interface AppOptions {
   home: string;
+  /** Source kinds registered before loading the modules in settings; the built-ins when omitted. */
+  sourcePlugins?: readonly SourcePlugin[];
   /** The folder holding settings.json; the Switchboard home when left out. */
   configDir?: string;
   log(line: string, level?: LogLevel): void;
@@ -194,7 +196,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
   const activity = new Activity();
 
   markHubLog(home);
-  const plugins = new PluginRegistry(options.home);
+  const plugins = new PluginRegistry(options.home, undefined, options.sourcePlugins);
   // The providers settings.json is checked against: those the runtime registers.
   const providers = BUILT_IN_PROVIDERS;
   const read = readSettingsText(configDir);

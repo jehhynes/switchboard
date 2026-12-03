@@ -103,10 +103,10 @@ export interface PluginSet {
   errors: string[];
 }
 
-export function pluginSet(loaded: ReadonlyArray<[string, Loaded]> = []): PluginSet {
+export function pluginSet(loaded: ReadonlyArray<[string, Loaded]> = [], initial: readonly SourcePlugin[] = BUILT_IN_PLUGINS): PluginSet {
   const plugins = registry<SourcePlugin>();
   const errors: string[] = [];
-  for (const plugin of BUILT_IN_PLUGINS) {
+  for (const plugin of initial) {
     plugins.add(plugin.kind, plugin);
   }
 
@@ -129,12 +129,15 @@ export function pluginSet(loaded: ReadonlyArray<[string, Loaded]> = []): PluginS
  */
 export class PluginRegistry {
   private readonly modules = new Map<string, Loaded>();
-  current: PluginSet = pluginSet();
+  current: PluginSet;
 
   constructor(
     private readonly home = homedir(),
     private readonly importModule: (url: string) => Promise<unknown> = (url) => import(url),
-  ) {}
+    private readonly initial: readonly SourcePlugin[] = BUILT_IN_PLUGINS,
+  ) {
+    this.current = pluginSet([], initial);
+  }
 
   /** The set `paths` names, importing each path not imported yet. */
   async resolve(paths: readonly string[]): Promise<PluginSet> {
@@ -147,7 +150,7 @@ export class PluginRegistry {
       loaded.push([path, entry]);
     }
 
-    return pluginSet(loaded);
+    return pluginSet(loaded, this.initial);
   }
 
   /** Resolves `paths` and puts that set in force. */

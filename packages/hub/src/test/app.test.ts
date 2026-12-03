@@ -572,7 +572,7 @@ describe('createHubApp', () => {
       `export default { kind: '${kind}', label: 'Forum ${kind}', icon: { viewBox: '0 0 24 24', path: 'M0 0H24V24H0Z' }, fields: [{ key: 'userId', label: 'User ID', type: 'text' }], ` +
       `optionsError: (options, name) => (typeof options.userId === 'string' ? null : 'sources.' + name + '.userId must be set.'), ` +
       `create: (name) => ({ source: { name, keyOfBranch: () => null, context: async () => ({ context: '' }), ` +
-      `poll: async () => ({ tickets: [{ sourceKey: '7', ref: 'T7', sourceId: null, title: 'Topic 7', url: 'https://forum.example/t/7', assigned: false, pool: true, sortAt: null, repo: '' }] }) } }) };`;
+      `poll: async () => ({ tickets: [{ sourceKey: '7', ref: 'T7', sourceId: null, title: 'Topic 7', url: 'https://forum.example/t/7', assigned: false, pool: true, sortAt: null, enteredAt: null, repo: '' }] }) } }) };`;
     writeFileSync(join(plugins, 'forum.mjs'), module('forum'));
     writeFileSync(join(plugins, 'desk.mjs'), module('desk'));
     writeSettings({ plugins: ['~/plugins/forum.mjs'], sessions: { installHooks: false }, sources: { forum: { userId: '1' } } });
@@ -652,7 +652,7 @@ describe('createHubApp', () => {
       `export default { kind: 'forum', label: 'Forum', optionsError: () => null, create: (name, settings, context) => { ` +
         `const found = context.findLinks(['https://github.com/Acme/App/issues/3 https://example.com/help', '<a href="https://github.com/acme/app/pull/4">https://github.com/acme/app/issues/3</a>']); ` +
         `return { source: { name, keyOfBranch: () => null, context: async () => ({ context: '' }), ` +
-        `poll: async () => ({ tickets: [{ sourceKey: '7', ref: 'T7', sourceId: null, title: JSON.stringify(found), url: 'https://example.com/t/7', assigned: false, pool: true, sortAt: null, repo: '' }] }) } }; } };`,
+        `poll: async () => ({ tickets: [{ sourceKey: '7', ref: 'T7', sourceId: null, title: JSON.stringify(found), url: 'https://example.com/t/7', assigned: false, pool: true, sortAt: null, enteredAt: null, repo: '' }] }) } }; } };`,
     );
     writeSettings({ plugins: ['~/plugins/forum.mjs'], sessions: { installHooks: false }, sources: { forum: {} } });
     const app = await start();

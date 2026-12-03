@@ -5,6 +5,7 @@ import type { Activity } from '../activity.js';
 import { noKind } from '../settings/config.js';
 import { listWorktrees } from '../changes/git.js';
 import type { Git } from '../changes/git.js';
+import { pollResult } from './poll.js';
 
 /** How many failed polls in a row show a source's error (architecture.md § Web page, List header). */
 export const POLL_FAILURES_SHOWN = 2;
@@ -296,7 +297,8 @@ export class SourcesService {
     let result: Awaited<ReturnType<Source['poll']>>;
     // A poll that throws fails like one that returns an error.
     try {
-      result = await source.poll(store.work.currentTickets(name));
+      const parsed = pollResult.parse(await source.poll(store.work.currentTickets(name)));
+      result = 'error' in parsed ? { error: `Invalid source poll: ${parsed.error}` } : parsed.value;
     } catch (error) {
       result = { error: error instanceof Error ? error.message : String(error) };
     }
