@@ -17,22 +17,22 @@ Separating projects is for order, not security: one environment and one store ma
 
 | Term | Meaning |
 |---|---|
-| Environment | One install of Switchboard: one hub with its own Switchboard folder, store and settings, reached at its own page address. A computer usually runs one; two Switchboard folders on one computer are two environments with two addresses. |
+| Environment | One install of Switchboard: one server with its own Switchboard folder, store and settings, reached at its own page address. A computer usually runs one; two Switchboard folders on one computer are two environments with two addresses. |
 | Project | A group of sources, repositories, playbooks and schedules, identified by its key in the settings file, such as `acme-storefront`, and shown by its name, such as "ACME Storefront". Every ticket and work item belongs to one project. The same key in two environments' settings files is the same project. |
 | Managing environment | The one environment that polls a project's sources for new work, triages its tickets, runs its schedules and starts its work automatically. The project's settings name it. |
 | Ticket lookup | A source's read of one ticket, which says of it what a poll would: whether it is in the assigned state, for which assignment, and its blockers. |
-| Notice | The one message a hub sends another: that the sending environment handles a ticket's current assignment. |
+| Notice | The one message a server sends another: that the sending environment handles a ticket's current assignment. |
 
 ## Design
 
 ### Environments stay independent
 
-Every environment runs the whole hub as it is today: one hub per Switchboard folder, one store, read-only sources. An environment's own page, opened with no other environment added, shows that environment's work alone.
+Every environment runs the whole server as it is today: one server per Switchboard folder, one store, read-only sources. An environment's own page, opened with no other environment added, shows that environment's work alone.
 
 Two things connect environments, and no others:
 
-- **The page** reaches each environment directly, routes each request to the one that holds the work item, and merges their lists. It carries no fact from one hub to another and starts nothing the operator did not ask for.
-- **Hubs** exchange one message, the [notice](#the-link-between-hubs), in one direction.
+- **The page** reaches each environment directly, routes each request to the one that holds the work item, and merges their lists. It carries no fact from one server to another and starts nothing the operator did not ask for.
+- **Servers** exchange one message, the [notice](#the-link-between-servers), in one direction.
 
 ### Projects
 
@@ -87,9 +87,9 @@ What only the managing environment does:
 
 A prompt (R6) and New session (R122) run in the environment and project the operator chooses when creating them. A registered session (R81) stays in the environment it was registered in, with a project the operator names. None of the three has a source ticket, so none sends a notice until a ticket report (R83) gives it one.
 
-### The link between hubs
+### The link between servers
 
-Hubs exchange only what the design cannot do without. Today that is one message.
+Servers exchange only what the design cannot do without. Today that is one message.
 
 - **The notice is a handled assignment from another environment.** prd.md's R85 lets a session register that it already handles another ticket's current assignment, so that no duplicate work is made for it. The notice is the same registration, sent by an environment in place of a session, with the same effects and refusals.
 - **When it is sent.** An environment that does not manage a project sends it when it creates a work item for a ticket of that project: when the operator starts the ticket there, and when a session creates the ticket and reports it (R83).
@@ -99,21 +99,21 @@ Hubs exchange only what the design cannot do without. Today that is one message.
 - **One direction.** Only an environment that does not manage a project calls, and only the managing environment is called. The managing environment calls no one.
 - **A record, not a command.** No environment starts, stops or changes anything in another through the link.
 - **Not a lock.** The sender starts its work without waiting for the notice to arrive. While the managing environment is unreachable, the sender keeps the notice and sends it again.
-- **Pairing.** Each environment pairs once with each managing environment it reports to, as a device pairs: the operator takes a code for an environment from the managing environment's own page and enters it on the other environment's own page, whose hub exchanges it for a token and keeps it in its store. Both steps need the operator at that computer. The managing environment lists the sign-in beside its devices and revokes it the same way.
+- **Pairing.** Each environment pairs once with each managing environment it reports to, as a device pairs: the operator takes a code for an environment from the managing environment's own page and enters it on the other environment's own page, whose server exchanges it for a token and keeps it in its store. Both steps need the operator at that computer. The managing environment lists the sign-in beside its devices and revokes it the same way.
 - **What the sign-in allows.** It is bound to the sending environment and to the projects named when pairing, and is accepted for the notice alone: it reads nothing and reaches no other route. The request still passes the checks of any remote request, an allowed host and an allowed Tailscale login. The sender uses the token only for the address it paired with, so a changed `managedBy` needs a new pairing and never sends the token to a new address.
 - **An environment not yet paired** with a project's managing environment shows that on its page and still runs the work the operator starts there; its notices wait for the pairing.
 
-A later need is added here only as another record that an environment writes or reads, never as an instruction from one hub to another.
+A later need is added here only as another record that an environment writes or reads, never as an instruction from one server to another.
 
 ### The page and its environments
 
-- **The device holds the list of environments.** The operator adds an environment on the page by its address and a pairing code from that environment. The page stores the address and the token it receives. No hub holds a list of the environments a device uses.
+- **The device holds the list of environments.** The operator adds an environment on the page by its address and a pairing code from that environment. The page stores the address and the token it receives. No server holds a list of the environments a device uses.
 - **Each device pairs with each environment,** as it pairs with one today. Pairing still starts only on the environment's own computer and still needs an allowed host and Tailscale login. An environment's Devices list shows and revokes the sign-in as any other.
-- **A token for another environment's page is bound to the origin that paired for it.** The hub accepts a cross-origin request only with such a token, from that origin. The page's own cookie stays `SameSite=Strict` and is never sent to another environment.
+- **A token for another environment's page is bound to the origin that paired for it.** The server accepts a cross-origin request only with such a token, from that origin. The page's own cookie stays `SameSite=Strict` and is never sent to another environment.
 - **Each request goes to one environment.** Everything about a work item — its conversation, files, changes, console, History and commands — goes directly to the environment that holds it. The page keeps one connection per environment.
 - **The list is the one merged view.** The page merges the rows of every added environment that names the open project. An environment that is unreachable or not paired shows as such, and its rows are absent.
 - **Alerts cover every project.** The page announces a work item that becomes the operator's turn (R65) in any project of any added environment, whichever project it shows, and the message names the project. The existing rules hold for each environment's connection: its first list announces nothing, so adding an environment or reaching one again repeats no alert, and each event is announced once. A work item lives in one environment, so no two environments announce the same one.
-- **Builds must match.** The page uses an environment only when its hub's build speaks the page's routes, and otherwise says that the environment needs an update.
+- **Builds must match.** The page uses an environment only when its server's build speaks the page's routes, and otherwise says that the environment needs an update.
 - **Local-only actions stay local.** Settings and pairing are refused from another environment's page, as from any remote device.
 
 ### Where a work item runs
@@ -149,7 +149,7 @@ With one environment and one project, the page is as it is today: nothing below 
 | Row | The environment that runs the work item, shown when the project has more than one. Queue reasons name the environment whose slots they wait for. A held automatic start says so and names where the ticket was last worked. |
 | Start | Start keeps one press and uses the default environment, named in its tooltip. Start in… in the row's menu chooses another, on the rows [Starting a ticket in another environment](#starting-a-ticket-in-another-environment) allows. |
 | New session | An environment and a project. The folders, recent folders, providers and models the form offers are those of the chosen environment. |
-| Dialogs of one environment | Background sessions, the log, the terminal holder's notice and the update card each belong to one environment, and each has an environment switcher. |
+| Dialogs of one environment | Held sessions, the log, the terminal holder's notice and the update card each belong to one environment, and each has an environment switcher. |
 | Open in VS Code (R126) | Offered only on a page opened on the computer of the environment that holds the work item, since it opens there. |
 | Settings | A Projects page: key, name, managing environment and sources. Pairing an environment, on both sides. Settings stay local to an environment, and the page says which environment's it edits. |
 
@@ -171,14 +171,14 @@ The domain's transitions, providers, the terminal holder, the source and code ho
 - **A handled assignment a session reports (R85) is not passed on.** When a session in an environment that does not manage the project reports another ticket as handled, the managing environment does not learn it.
 - **A ticket two sources list (R44)** is owned by the source that first stored it, in each environment separately. A start whose source the chosen environment does not hold the ticket under is refused.
 - **An environment on a tagged device cannot send a notice,** because a tagged device carries no Tailscale login and is refused as today.
-- **The browser extension asks one hub,** so board pills and snoozes (R56, R66) reflect that environment alone.
+- **The browser extension asks one server,** so board pills and snoozes (R56, R66) reflect that environment alone.
 - **A token for another environment is readable by the page's script,** where the page's own cookie is not. The page runs no third-party code and artifacts are sandboxed apart, which limits what can read it.
 - **No retry elsewhere.** A work item whose environment is off waits for it.
 
 ## Open questions
 
 - **How the page loads another environment's streams, files, images, artifact frames and console.** A script can add a token to a request it makes, but the browser adds none to a stream, an image or a frame it loads, and the page's content security policy allows only its own origin. This needs its own design, and may be the largest cost of keeping the page in place across environments.
-- Whether Tailscale alone can tell a hub which computer a request came from. If it can, an environment needs no token for its notice. Not verified.
+- Whether Tailscale alone can tell a server which computer a request came from. If it can, an environment needs no token for its notice. Not verified.
 
 ## Later: delegation
 
@@ -190,20 +190,20 @@ The managing environment may later hand work to other environments without the o
 |---|---|
 | Every environment a full peer with signed, replicated logs and a movable coordinator role (the `environments` branch, where an environment is such a peer) | It keeps work running through the loss of any environment, which these goals do not ask for, at the cost of replication, forks, key management and relays. |
 | One central store for a project's tickets, work items and statuses, with environments running sessions against it | It removes the notice and the merged list, but no environment works while the store is unreachable, and one store per Switchboard folder cannot be shared over a network. |
-| The page carries facts between hubs | It works only while a page is open, and each added duty makes the page a coordinator. |
-| A channel on which one hub instructs another | Each new need becomes a new command. Records an environment writes or reads keep every decision in the environment that acts on it. |
+| The page carries facts between servers | It works only while a page is open, and each added duty makes the page a coordinator. |
+| A channel on which one server instructs another | Each new need becomes a new command. Records an environment writes or reads keep every decision in the environment that acts on it. |
 | A notice that names only the ticket and hides the managing environment's work item | A late notice would hide a later assignment's work, and one arriving after an automatic start would hide a running session. |
 | Reading the one ticket by its URL (`ticketAt`) to start it elsewhere | That read gives no assigned state and no blockers. |
 | An environment that does not manage a project runs the ordinary poll and keeps only its own tickets | Every environment would read the whole board at each interval on the operator's one source sign-in, and each thing a poll does, from arrivals to the pool, would need its own filter. |
 | A marker on the ticket in its source | Switchboard never writes to sources, and each source would need its own marker. |
 | The managing state kept in each environment's store | Nothing then prevents two managing environments or none, and no environment knows where the managing one is. |
 | A master that holds the list of environments a device uses | The device must hold a token per environment anyway, so a second list could only disagree with it. |
-| A master that merges the list or relays requests | The page already reaches every environment directly; merging on a hub adds traffic and trust between hubs for one view. |
+| A master that merges the list or relays requests | The page already reaches every environment directly; merging on a server adds traffic and trust between servers for one view. |
 | Every environment polls every source for new work | Each ticket is triaged once per environment, and its unstarted copies and their snoozes and comments diverge. |
 
 ## Build order
 
-1. Projects within one hub, with `managedBy` naming the one environment.
+1. Projects within one server, with `managedBy` naming the one environment.
 2. The page's connection and client take an environment, with one environment.
 3. Cross-origin sign-in and loading, adding environments on a device, and the build check.
 4. The merged list, alerts across environments and the dialogs' environment switchers.

@@ -1,6 +1,6 @@
 # Switchboard
 
-Switchboard is a local software factory for one developer. It ingests tickets assigned to the operator from GitHub, Zoho Desk, source plugins and ad-hoc prompts, triages each into a playbook, runs the playbook in a background Claude Code session, and shows the work on the web page the hub serves, its only interface (PRD R109). See [prd.md](docs/prd.md).
+Switchboard is a local software factory for one developer. It ingests tickets assigned to the operator from GitHub, Zoho Desk, source plugins and ad-hoc prompts, triages each into a playbook, runs the playbook in a background Claude Code session, and shows the work on the web page the server serves, its only interface (PRD R109). See [prd.md](docs/prd.md).
 
 Switchboard replaces Ground Control (`D:\git\ground-control`), which no longer runs. Its session and triage mechanics come from there: read its code and [mechanics.md](../ground-control/docs/mechanics.md) before re-deriving a mechanism it already verified.
 
@@ -8,7 +8,7 @@ Switchboard replaces Ground Control (`D:\git\ground-control`), which no longer r
 
 1. Read the relevant docs and implementation. Write a plan, including verification, before coding.
 2. Implement the change and, in the same task, update the documents it affects as [Documentation](#documentation) directs. Test new behavior according to [testing.md](docs/testing.md).
-3. Complete the required checks. For executable changes to the hub or the packages it carries, [rebuild and reinstall](#reinstalling-after-a-change).
+3. Complete the required checks. For executable changes to the server or the packages it carries, [rebuild and reinstall](#reinstalling-after-a-change).
 4. Review a change to executable code with the `cross-check` skill, so the other provider reviews it, before you report the task as done or ask for acceptance. A change to documentation or CSS only, or of a few lines that adds no behavior, needs no review. Cover requirements, correctness, regressions, and UI behavior where applicable, and give the reviewer the check results from step 3 so it does not run them again. Review once: fix or answer each finding before you report the task as done, and ask for a second round only when you dispute a finding or a fix changed behavior the finding did not name.
 5. Commit each self-contained story or task after review, verification, and acceptance by the operator or the product manager session.
 
@@ -64,7 +64,7 @@ Read the document that covers the decision:
 - After each push, watch the pushed commit's run until it ends (`gh run list --commit <sha>`, then `gh run watch <id> --exit-status` in the background). When it fails, read the failed log (`gh run view <id> --log-failed`), fix the cause, push the fix, and watch that run too; on `main`, do this before other work.
 - Verify behavior directly instead of asking the developer to click through it.
 - Package logic and the web page's DOM belong in Vitest.
-- Use recorded, scrubbed fixtures and injected homes. No external network traffic, real Claude sessions, or developer services in tests; test-owned loopback listeners are allowed.
+- Use recorded, scrubbed fixtures and injected OS home folders and separate Switchboard and provider folders. No external network traffic, real Claude sessions, or developer services in tests; test-owned loopback listeners are allowed.
 - Assert failures and refusals as well as success. Each assertion must detect a possible implementation defect.
 - For documentation, check accuracy and links.
 
@@ -87,13 +87,13 @@ Run commands from the repository root:
 
 ### Reinstalling after a change
 
-For executable changes to the hub or the packages it carries (the holder, the web page and the browser extension):
+For executable changes to the server or the packages it carries (the holder, the web page and the browser extension):
 
 ```bash
 npm run install-local
 ```
 
-It builds every workspace and runs `hub.js install --wait` from apps/hub's standalone build, `apps/hub/dist/install`. That copies the hub bundle, the holder build with its native modules, Mermaid, the diff viewer and the browser extension into the Switchboard home, and waits while the running hub restarts onto the new hub build once it is quiet, printing the new build. `npm run install-local -- --home=<dir>` installs into another home instead.
+It builds every workspace and runs `server.js install --wait` from apps/server's standalone build, `apps/server/dist/install`. That copies the server bundle, the holder build with its native modules, Mermaid, the diff viewer and the browser extension into the Switchboard folder, and waits while the running server restarts onto the new server build once it is quiet, printing the new build. `npm run install-local -- --home=<dir>` installs into another home instead.
 
 For changes to the browser extension (`extensions/chrome` or `extensions/firefox`), run `npm run build` and `npm run lint --workspace @switchboard/firefox`, which must report no errors. Report that the operator can reload `extensions/chrome/dist` in `chrome://extensions` and load `extensions/firefox/dist/manifest.json` in `about:debugging`. `npm run sign --workspace @switchboard/firefox` signs and releases the Firefox build only from a pushed commit, so run it after the change is pushed when `~/.switchboard/amo.env` holds the operator's keys, without reading that file, and otherwise report that the operator can; they then install `extensions/firefox/switchboard-firefox-signed.xpi` from `about:addons`.
 
@@ -102,7 +102,7 @@ For changes to the browser extension (`extensions/chrome` or `extensions/firefox
 Use `type(scope): summary`.
 
 - End the subject of every commit for a GitHub issue with `#<issue>`, as in `fix(web): keep the list's status strip visible #123`.
-- Use a conventional type such as `feat`, `fix`, `docs`, `refactor`, `test`, or `chore`, and an area such as `core`, `hub`, `web`, `github`, `claude` or `docs` as scope.
+- Use a conventional type such as `feat`, `fix`, `docs`, `refactor`, `test`, or `chore`, and an area such as `core`, `server`, `web`, `github`, `claude` or `docs` as scope.
 - Write an imperative, lowercase summary under about 70 characters, without a final period.
 - Name the changed identifier and behavior. Use exact settings, flags, message types, and measurements.
 - A trivial change needs only the summary. Otherwise use two to five single-line bullets for non-obvious constraints, measurements, or defects. Omit diff narration, review history, and routine check results.

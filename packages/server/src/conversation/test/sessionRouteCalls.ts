@@ -1,4 +1,4 @@
-// The conversation service's routes as the router answers a page that owns its page key, through `handleRoute` (../../routes/server.ts),
+// The conversation service's routes as the router answers a page that owns its page key, through `handleRoute` (../../routes/http.ts),
 // and each 200 answer of the real service held to its route's declared response (`declared`).
 import type { Route } from '@switchboard/core/route';
 import { PAGE_FOCUS, SEEN, SELECT } from '@switchboard/core/selectionRoutes';
