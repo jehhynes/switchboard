@@ -199,7 +199,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
 
       expect(await holder.find(true)).toMatchObject({ holder: current });
       expect(old.shutdowns).toBe(1);
-      expect(launched).toEqual([[join(switchboardFolder, 'holder', BUILD, 'holder.js'), `--home=${switchboardFolder}`, `--build=${BUILD}`]]);
+      expect(launched).toEqual([[join(switchboardFolder, 'holder', BUILD, 'holder.js'), `--switchboard-folder=${switchboardFolder}`, `--build=${BUILD}`]]);
       expect(logs).toEqual(['terminal holder of protocol 2 replaced by protocol 1', `started the terminal holder ${BUILD}`]);
     });
   });
@@ -274,7 +274,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
       expect(await restart).toMatchObject({ holder: current });
       expect(await start).toMatchObject({ holder: current });
       expect(old.shutdowns).toBe(1);
-      expect(state.launched).toEqual([[join(switchboardFolder, 'holder', BUILD, 'holder.js'), `--home=${switchboardFolder}`, `--build=${BUILD}`]]);
+      expect(state.launched).toEqual([[join(switchboardFolder, 'holder', BUILD, 'holder.js'), `--switchboard-folder=${switchboardFolder}`, `--build=${BUILD}`]]);
       expect(logs).toEqual(['terminal holder aaaaaaaaaaaaaaaa ended to start the installed build', `started the terminal holder ${BUILD}`]);
     });
 

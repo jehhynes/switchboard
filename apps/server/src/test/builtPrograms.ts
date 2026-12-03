@@ -86,7 +86,7 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
     it('spawns, resizes and kills a pseudo-terminal', async () => {
       const switchboardFolder = join(scratch(), 'switchboard-spawn');
 
-      run(join(holderDir(), 'holder.js'), [`--home=${switchboardFolder}`, '--build=package-test']);
+      run(join(holderDir(), 'holder.js'), [`--switchboard-folder=${switchboardFolder}`, '--build=package-test']);
 
       const record = await until(() => holderRecord(switchboardFolder), 'holder record');
       const client = await HolderClient.connect({ port: record.port, token: record.token });
@@ -127,7 +127,7 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
 
       const holderFolder = join(scratch(), 'switchboard-native');
 
-      run(join(holderDir(), 'holder.js'), [`--home=${holderFolder}`, '--build=package-test']);
+      run(join(holderDir(), 'holder.js'), [`--switchboard-folder=${holderFolder}`, '--build=package-test']);
 
       const record = await until(() => holderRecord(holderFolder), 'holder record');
       const client = await HolderClient.connect({ port: record.port, token: record.token });

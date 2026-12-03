@@ -95,10 +95,10 @@ function removeRecord(switchboardFolder: string): void {
 }
 
 async function main(): Promise<void> {
-  const switchboardFolder = option('home');
+  const switchboardFolder = option('switchboard-folder');
 
   if (switchboardFolder === undefined || switchboardFolder === '') {
-    console.error('Usage: holder.js --home=<Switchboard folder> [--build=<build>]');
+    console.error('Usage: holder.js --switchboard-folder=<Switchboard folder> [--build=<build>]');
     process.exit(2);
   }
 

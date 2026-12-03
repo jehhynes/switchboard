@@ -1,4 +1,4 @@
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -62,7 +62,7 @@ function newSwitchboardFolder(): string {
 
 /** Starts the built holder detached, as the server does, and resolves its process once it exited or wrote a record. */
 function startHolder(switchboardFolder: string, extra: string[] = []): { pid: number; exited: Promise<number | null> } {
-  const child = spawn(process.execPath, [MAIN, `--home=${switchboardFolder}`, '--build=test-build', ...extra], { detached: true, stdio: 'ignore', windowsHide: true });
+  const child = spawn(process.execPath, [MAIN, `--switchboard-folder=${switchboardFolder}`, '--build=test-build', ...extra], { detached: true, stdio: 'ignore', windowsHide: true });
 
   pids.push(child.pid!);
 
@@ -102,6 +102,15 @@ async function until(check: () => boolean | Promise<boolean>, what: string, ms =
 const nodeProgram = (code: string) => ({ file: process.execPath, args: ['-e', code], cwd: tmpdir(), env: Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined)), cols: 80, rows: 24 });
 
 describe('built holder', () => {
+  it('refuses a Switchboard folder given as --home with its usage line, and writes nothing there', () => {
+    const switchboardFolder = newSwitchboardFolder();
+    const run = spawnSync(process.execPath, [MAIN, `--home=${switchboardFolder}`, '--build=test-build'], { encoding: 'utf8', timeout: 10_000, windowsHide: true });
+
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain('Usage: holder.js --switchboard-folder=<Switchboard folder> [--build=<build>]');
+    expect(existsSync(recordPath(switchboardFolder))).toBe(false);
+  });
+
   it('writes a record a client can connect with, and refuses a second holder for the same Switchboard folder', async () => {
     const switchboardFolder = newSwitchboardFolder();
     const first = startHolder(switchboardFolder);

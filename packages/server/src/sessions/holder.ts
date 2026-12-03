@@ -392,7 +392,7 @@ export class HolderLink {
     }
 
     try {
-      (this.deps.launch ?? launchDetached)(this.deps.nodePath(), [join(this.deps.switchboardFolder, 'holder', build, 'holder.js'), `--home=${this.deps.switchboardFolder}`, `--build=${build}`], this.logPath);
+      (this.deps.launch ?? launchDetached)(this.deps.nodePath(), [join(this.deps.switchboardFolder, 'holder', build, 'holder.js'), `--switchboard-folder=${this.deps.switchboardFolder}`, `--build=${build}`], this.logPath);
     } catch (error) {
       return { error: `The terminal holder could not start: ${(error as Error).message} Log: ${this.logPath}` };
     }
