@@ -425,4 +425,28 @@ describe('parseSettings issues', () => {
       ],
     });
   });
+
+  it("refuses a provider's whole number outside the range it declares, and takes one inside it", () => {
+    const ranged: ProviderDeclarations = [
+      [
+        'acme',
+        {
+          ...STUB_PROVIDERS[0]![1],
+          settings: {
+            fields: [
+              { key: 'acme.retries', label: 'Retries', type: 'integer', default: 3, min: 1, max: 5 },
+              { key: 'acme.wait', label: 'Wait', type: 'integer', default: 30, min: 10, unit: 's' },
+            ],
+            permissionModes: [],
+            launch: { permissionMode: '', model: '' },
+          },
+        },
+      ],
+    ];
+    const acme = (value: unknown) => parseSettings(JSON.stringify({ sessions: { acme: value } }), ranged);
+
+    expect(acme({ retries: 5, wait: 10 })).toMatchObject({ settings: { sessions: { acme: { retries: 5, wait: 10 } } } });
+    expect(acme({ retries: 6, wait: 9 })).toEqual({ errors: ['sessions.acme.retries must be a whole number from 1 to 5.', 'sessions.acme.wait must be a whole number of at least 10.'] });
+    expect(acme({ retries: 0 })).toEqual({ errors: ['sessions.acme.retries must be a whole number from 1 to 5.'] });
+  });
 });

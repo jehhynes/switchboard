@@ -2,6 +2,8 @@ import type { Field } from './field.js';
 import type { Issue } from './issue.js';
 import type { ProviderDeclarations } from '../providers/provider.js';
 import { isAdhocSource, isScheduleSource } from '../sources/builtInSources.js';
+import { ALERTS_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, VOICE_FIELDS, WEB_FIELDS } from './sections.js';
+import type { AlertSurface, DiffLayoutSetting, DiffWrapSetting, SchedulePeriod, Weekday } from './sections.js';
 
 /** A permission mode a provider declares (`ProviderSettings.permissionModes`). */
 export type PermissionMode = string;
@@ -77,15 +79,6 @@ export interface SourceIdentity {
   claims: { name: string; setting: string }[];
 }
 
-/** Weekday names in `Date.getDay()` order. */
-export const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
-
-export type Weekday = (typeof WEEKDAYS)[number];
-
-export const SCHEDULE_PERIODS = ['day', 'week', 'month'] as const;
-
-export type SchedulePeriod = (typeof SCHEDULE_PERIODS)[number];
-
 /** A playbook that runs on a calendar or by hand, with no ticket from a source (PRD R82). */
 export interface ScheduleSettings {
   playbook: string;
@@ -99,27 +92,9 @@ export interface ScheduleSettings {
   at: number | null;
 }
 
-/**
- * Which surface raises needs-you alerts (PRD R65), so one event alerts once: `auto` the installed web page while one is open, else a system
- * notification; `web` any open web page, the installed one first, else a system notification; `system` a system notification.
- */
-export const ALERT_SURFACES = ['auto', 'web', 'system'] as const;
-
-export type AlertSurface = (typeof ALERT_SURFACES)[number];
-
 export interface AlertSettings {
   surface: AlertSurface;
 }
-
-/** How the web page's diff viewer lays out a file's sides: side by side, stacked, or side by side from 900 px and stacked under it. */
-export const DIFF_LAYOUTS = ['auto', 'split', 'stacked'] as const;
-
-export type DiffLayoutSetting = (typeof DIFF_LAYOUTS)[number];
-
-/** Whether the diff viewer wraps long lines: always, never, or only while `auto` layout stacks the sides. */
-export const DIFF_WRAPS = ['auto', 'on', 'off'] as const;
-
-export type DiffWrapSetting = (typeof DIFF_WRAPS)[number];
 
 /** The settings the web page reads, in a stream's `hello` and its `settings` event. */
 export interface ViewSettings {
@@ -190,23 +165,22 @@ export interface Settings {
   web: WebSettings;
 }
 
+/** The settings of an empty file; `sessions` holds the built-in providers' keys besides the shared ones. */
 export const DEFAULT_SETTINGS: Settings = {
   plugins: [],
   // Codex sessions default to its sandbox too; gh and git work there only with the operator's own Codex and git settings (mechanics M151).
-  sessions: { provider: 'claude', concurrency: 2, permissionMode: 'auto', model: '', claudePath: 'claude', codexPath: 'codex', nodePath: 'node', codex: { permissionMode: 'auto', model: '' }, installHooks: true, codeMode: false },
-  triage: { model: '', concurrency: 2, timeoutSeconds: 180 },
+  sessions: { ...fieldDefaults(SESSIONS_FIELDS), provider: 'claude', permissionMode: 'auto', model: '', claudePath: 'claude', codexPath: 'codex', codex: { permissionMode: 'auto', model: '' }, codeMode: false } as SessionSettings,
+  triage: fieldDefaults(TRIAGE_FIELDS) as unknown as TriageSettings,
   sources: {},
   adhoc: { repoRoot: '', order: 0 },
   schedules: {},
-  alerts: { surface: 'auto' },
-  voice: { briefReplies: false, needsYouSound: true },
-  web: { port: 47616, iframeBrowser: false, remoteHosts: [], remoteLogins: [], tailscale: false, diffLayout: 'auto', diffWrap: 'auto', messageTimes: false },
+  alerts: fieldDefaults(ALERTS_FIELDS) as unknown as AlertSettings,
+  voice: fieldDefaults(VOICE_FIELDS) as unknown as VoiceSettings,
+  web: fieldDefaults(WEB_FIELDS) as unknown as WebSettings,
 };
 
 /** A source's or schedule's name: it keys tickets in the store and History. */
 const NAME = /^[a-z0-9][a-z0-9-]*$/;
-
-const SOURCE_DEFAULTS = { kind: '', pollIntervalSeconds: 300, repoRoot: '', triagePlaybook: '', setupPrompt: '', namespace: '' };
 
 /** Whether a folder path is plain and relative, with forward slashes, and names no `.git` or node_modules, which Explore never shows. */
 export function invalidExplorerFolder(folder: string): boolean {
@@ -495,34 +469,143 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
   // Each playbook is checked on its own by `parsePlaybooks`, so an invalid one is left out rather than rejecting the file.
   read.section(root, 'playbooks', 'playbooks');
 
-  const sessionsIn = read.section(root, 'sessions', 'sessions');
-  const defaults = DEFAULT_SETTINGS;
-  const sessions = parseSessions(read, sessionsIn, providers);
+  const sessions = parseSessions(read, read.section(root, 'sessions', 'sessions'), providers);
+  const triage = readFields(read, read.section(root, 'triage', 'triage'), 'triage', TRIAGE_FIELDS) as unknown as TriageSettings;
+  const { sources, adhoc } = parseSources(read, read.section(root, 'sources', 'sources'));
+  const schedules = parseSchedules(read, read.section(root, 'schedules', 'schedules'));
+  const alerts = parseAlerts(read, read.section(root, 'alerts', 'alerts'));
+  const voice = parseVoice(read, read.section(root, 'voice', 'voice'));
+  const web = parseWeb(read, read.section(root, 'web', 'web'));
 
-  const triageIn = read.section(root, 'triage', 'triage');
-  read.unknown(triageIn, ['model', 'concurrency', 'timeoutSeconds'], 'triage');
-  const triage: TriageSettings = {
-    model: read.string(triageIn, 'model', 'triage', defaults.triage.model),
-    concurrency: read.integer(triageIn, 'concurrency', 'triage', defaults.triage.concurrency, 1),
-    timeoutSeconds: read.integer(triageIn, 'timeoutSeconds', 'triage', defaults.triage.timeoutSeconds, 1),
-  };
+  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, sources, adhoc, schedules, alerts, voice, web }, warnings: settingsWarnings(root) };
+}
 
-  const sourcesIn = read.section(root, 'sources', 'sources');
+/** The value an unset key takes: its declared default, else empty for its type. */
+function fieldDefault(field: Field): unknown {
+  const given = field.default;
+
+  switch (field.type) {
+    case 'boolean':
+      return given === true;
+    case 'integer':
+      return typeof given === 'number' ? given : 0;
+    case 'list':
+      return Array.isArray(given) ? [...given] : [];
+    case 'map':
+      return {};
+    default:
+      return typeof given === 'string' ? given : '';
+  }
+}
+
+/** The values a section's declared fields take when none is set. */
+export function fieldDefaults(fields: readonly Field[]): Record<string, unknown> {
+  return Object.fromEntries(fields.map((field) => [field.key, fieldDefault(field)]));
+}
+
+/** A declared setting, checked by its type, its choices and its range; an unset one is its default. */
+function fieldValue(read: Reader, section: Json, key: string, path: string, field: Field): unknown {
+  const fallback = fieldDefault(field);
+
+  switch (field.type) {
+    case 'boolean':
+      return read.boolean(section, key, path, fallback as boolean);
+    case 'integer':
+      return field.min === undefined && field.max === undefined
+        ? read.wholeNumber(section, key, path, fallback as number)
+        : read.integer(section, key, path, fallback as number, field.min ?? Number.MIN_SAFE_INTEGER, field.max);
+    case 'list':
+      return read.strings(section, key, path, fallback as string[]);
+    case 'map':
+      return read.stringMap(section, key, path);
+    case 'path':
+      return read.path(section, key, path, fallback as string);
+    case 'select':
+      return read.choice(section, key, path, field.options ?? [], fallback as string);
+    case 'text':
+      return read.string(section, key, path, fallback as string);
+  }
+}
+
+/**
+ * A section's declared fields, after refusing a key it does not declare or `extra` lists, in declaration order; `own` reads the keys that
+ * hold more than their type says, such as a list of host names.
+ */
+function readFields(read: Reader, section: Json, path: string, fields: readonly Field[], own: Readonly<Record<string, () => unknown>> = {}, extra: readonly string[] = []): Record<string, unknown> {
+  read.unknown(section, [...fields.map((field) => field.key), ...extra], path);
+
+  return Object.fromEntries(fields.map((field) => [field.key, own[field.key]?.() ?? fieldValue(read, section, field.key, path, field)]));
+}
+
+const declared = (fields: readonly Field[], key: string): Field => fields.find((field) => field.key === key)!;
+
+/**
+ * The `sessions` object: the provider, the shared settings, and each key a provider declares, read by its type and set at its key. A key holds
+ * at most one nested object, such as `codex.permissionMode`.
+ */
+function parseSessions(read: Reader, sessionsIn: Json, providers: ProviderDeclarations): SessionSettings {
+  const ids = providers.map(([id]) => id);
+  const fields = providers.flatMap(([, provider]) => provider.settings.fields);
+  const parents = [...new Set(fields.flatMap((field) => (field.key.includes('.') ? [field.key.slice(0, field.key.indexOf('.'))] : [])))];
+
+  read.unknown(sessionsIn, [...SESSIONS_FIELDS.map((field) => field.key), ...new Set(fields.map((field) => field.key.split('.')[0]!))], 'sessions');
+
+  const sections = new Map<string, Json>([['', sessionsIn]]);
+
+  for (const parent of parents) {
+    const section = read.section(sessionsIn, parent, `sessions.${parent}`);
+
+    read.unknown(section, fields.filter((field) => field.key.startsWith(`${parent}.`)).map((field) => field.key.slice(parent.length + 1)), `sessions.${parent}`);
+    sections.set(parent, section);
+  }
+
+  // No registered provider leaves the provider empty, unless the file names one.
+  const provider = ids.length === 0 && sessionsIn['provider'] === undefined ? '' : read.choice(sessionsIn, 'provider', 'sessions', ids, ids[0] ?? '');
+  const concurrency = fieldValue(read, sessionsIn, 'concurrency', 'sessions', declared(SESSIONS_FIELDS, 'concurrency'));
+  const byProviders: Record<string, unknown> = {};
+
+  // Each provider's keys are read through its own declaration.
+  for (const field of fields) {
+    const dot = field.key.indexOf('.');
+    const parent = dot === -1 ? '' : field.key.slice(0, dot);
+    const key = field.key.slice(dot + 1);
+    const value = fieldValue(read, sections.get(parent)!, key, parent === '' ? 'sessions' : `sessions.${parent}`, field);
+
+    if (parent === '') {
+      byProviders[key] = value;
+    } else {
+      byProviders[parent] = { ...(byProviders[parent] as Record<string, unknown> | undefined), [key]: value };
+    }
+  }
+
+  return {
+    provider,
+    concurrency,
+    ...byProviders,
+    nodePath: read.nodePath(sessionsIn, 'nodePath', 'sessions', fieldDefault(declared(SESSIONS_FIELDS, 'nodePath')) as string),
+    installHooks: fieldValue(read, sessionsIn, 'installHooks', 'sessions', declared(SESSIONS_FIELDS, 'installHooks')),
+  } as SessionSettings;
+}
+
+/** `sources`: each configured source's common keys, its own keys left in `options` for its kind to check; `sources.adhoc` keeps only its repo root. */
+function parseSources(read: Reader, sourcesIn: Json): { sources: Settings['sources']; adhoc: Settings['adhoc'] } {
   const sources: Record<string, SourceSettings> = {};
   let adhoc = DEFAULT_SETTINGS.adhoc;
+  const common = new Set(SOURCE_FIELDS.map((field) => field.key));
 
   // `sources.adhoc` is read as a source's settings, so the file is refused as before, but only its repo root is kept (PRD R3).
   for (const name of Object.keys(sourcesIn)) {
     const path = `sources.${name}`;
     const sourceIn = read.section(sourcesIn, name, path);
-    const { enabled, kind, pollIntervalSeconds, repoRoot, triagePlaybook, setupPrompt, namespace, explorerFolders, ...options } = sourceIn;
-    const common = { kind, pollIntervalSeconds, repoRoot, triagePlaybook, setupPrompt, namespace };
+    const { enabled, ...rest } = sourceIn;
+    const own = Object.fromEntries(Object.entries(rest).filter(([key]) => common.has(key)));
+    const options = Object.fromEntries(Object.entries(rest).filter(([key]) => !common.has(key)));
 
     if (!NAME.test(name)) {
       read.fail(path, `${path}: a source's name must be lowercase letters, digits and hyphens.`);
     } else if (isScheduleSource(name)) {
       read.fail(path, `${path}: schedules are set under schedules.`);
-    } else if (isAdhocSource(name) && kind !== undefined) {
+    } else if (isAdhocSource(name) && own['kind'] !== undefined) {
       read.fail(`${path}.kind`, `${path}.kind is not a setting; adhoc holds only the ad-hoc repo root.`);
     }
 
@@ -530,32 +613,32 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
       read.fail(`${path}.enabled`, `${path}.enabled is not a setting; turn a source on and off in the list's header.`);
     }
 
-    const root = read.string(common, 'repoRoot', path, SOURCE_DEFAULTS.repoRoot);
-    const rootError = isAdhocSource(name) ? literalRootError(root) : patternError(root);
+    const values = readFields(read, own, path, SOURCE_FIELDS, {
+      repoRoot: () => {
+        const root = fieldValue(read, own, 'repoRoot', path, declared(SOURCE_FIELDS, 'repoRoot')) as string;
+        const rootError = isAdhocSource(name) ? literalRootError(root) : patternError(root);
 
-    if (rootError !== null) {
-      read.fail(`${path}.repoRoot`, `${path}.repoRoot ${rootError}`);
-    }
+        if (rootError !== null) {
+          read.fail(`${path}.repoRoot`, `${path}.repoRoot ${rootError}`);
+        }
 
-    const source: SourceSettings = {
-      kind: read.string(common, 'kind', path, SOURCE_DEFAULTS.kind) || name,
-      pollIntervalSeconds: read.integer(common, 'pollIntervalSeconds', path, SOURCE_DEFAULTS.pollIntervalSeconds, 10),
-      repoRoot: root,
-      triagePlaybook: read.string(common, 'triagePlaybook', path, SOURCE_DEFAULTS.triagePlaybook),
-      setupPrompt: read.string(common, 'setupPrompt', path, SOURCE_DEFAULTS.setupPrompt),
-      namespace: read.string(common, 'namespace', path, SOURCE_DEFAULTS.namespace),
-      ...((folders) => (folders.length > 0 ? { explorerFolders: folders } : {}))(parseExplorerFolders(read, explorerFolders, path)),
-      options,
-    };
+        return root;
+      },
+      explorerFolders: () => parseExplorerFolders(read, own['explorerFolders'], path),
+    });
+    const { kind, pollIntervalSeconds, repoRoot, triagePlaybook, setupPrompt, namespace, explorerFolders } = values as unknown as Omit<SourceSettings, 'options'> & { explorerFolders: string[] };
 
     if (isAdhocSource(name)) {
-      adhoc = { repoRoot: root, order: Object.keys(sources).length };
+      adhoc = { repoRoot, order: Object.keys(sources).length };
     } else {
-      sources[name] = source;
+      sources[name] = { kind: kind || name, pollIntervalSeconds, repoRoot, triagePlaybook, setupPrompt, namespace, ...(explorerFolders.length > 0 ? { explorerFolders } : {}), options };
     }
   }
 
-  const schedulesIn = read.section(root, 'schedules', 'schedules');
+  return { sources, adhoc };
+}
+
+function parseSchedules(read: Reader, schedulesIn: Json): Record<string, ScheduleSettings> {
   const schedules: Record<string, ScheduleSettings> = {};
 
   for (const name of Object.keys(schedulesIn)) {
@@ -569,103 +652,40 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
     schedules[name] = parseSchedule(read, read.section(schedulesIn, name, path), path);
   }
 
-  const alertsIn = read.section(root, 'alerts', 'alerts');
-  read.unknown(alertsIn, ['surface'], 'alerts');
-  const alerts: AlertSettings = { surface: read.choice(alertsIn['surface'] === 'dock' ? { surface: 'auto' } : alertsIn, 'surface', 'alerts', ALERT_SURFACES, defaults.alerts.surface) };
+  return schedules;
+}
 
-  const voiceIn = read.section(root, 'voice', 'voice');
-  read.unknown(voiceIn, [...RETIRED_VOICE_KEYS, 'briefReplies', 'expandReplies', 'needsYouSound'], 'voice');
+function parseAlerts(read: Reader, alertsIn: Json): AlertSettings {
+  // alerts.surface dock, which the retired dock used, loads as auto with a warning.
+  return readFields(read, alertsIn['surface'] === 'dock' ? { ...alertsIn, surface: 'auto' } : alertsIn, 'alerts', ALERTS_FIELDS) as unknown as AlertSettings;
+}
 
-  const voice: VoiceSettings = {
+function parseVoice(read: Reader, voiceIn: Json): VoiceSettings {
+  const brief = declared(VOICE_FIELDS, 'briefReplies');
+
+  return readFields(
+    read,
+    voiceIn,
+    'voice',
+    VOICE_FIELDS,
     // voice.expandReplies, which Brief replies replaced, still counts as its inverse in a file with no voice.briefReplies.
-    briefReplies: read.boolean(voiceIn, 'briefReplies', 'voice', !read.boolean(voiceIn, 'expandReplies', 'voice', !defaults.voice.briefReplies)),
-    needsYouSound: read.boolean(voiceIn, 'needsYouSound', 'voice', defaults.voice.needsYouSound),
-  };
-
-  const webIn = read.section(root, 'web', 'web');
-  read.unknown(webIn, ['port', ...RETIRED_WEB_KEYS, 'iframeBrowser', 'remoteHosts', 'remoteLogins', 'tailscale', 'diffLayout', 'diffWrap', 'messageTimes'], 'web');
-  const web: WebSettings = {
-    port: read.integer(webIn, 'port', 'web', defaults.web.port, 0, 65535),
-    iframeBrowser: read.boolean(webIn, 'iframeBrowser', 'web', defaults.web.iframeBrowser),
-    remoteHosts: read.names(webIn, 'remoteHosts', 'web', REMOTE_HOST, 'host names such as pc.tailnet.ts.net, without a port'),
-    remoteLogins: read.names(webIn, 'remoteLogins', 'web', /^[^\s,;]+$/, 'logins without spaces'),
-    tailscale: read.boolean(webIn, 'tailscale', 'web', defaults.web.tailscale),
-    diffLayout: read.choice(webIn, 'diffLayout', 'web', DIFF_LAYOUTS, defaults.web.diffLayout),
-    diffWrap: read.choice(webIn, 'diffWrap', 'web', DIFF_WRAPS, defaults.web.diffWrap),
-    messageTimes: read.boolean(webIn, 'messageTimes', 'web', defaults.web.messageTimes),
-  };
-
-  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, sources, adhoc, schedules, alerts, voice, web }, warnings: settingsWarnings(root) };
+    { briefReplies: () => read.boolean(voiceIn, 'briefReplies', 'voice', !read.boolean(voiceIn, 'expandReplies', 'voice', !fieldDefault(brief))) },
+    [...RETIRED_VOICE_KEYS, 'expandReplies'],
+  ) as unknown as VoiceSettings;
 }
 
-/**
- * The `sessions` object: the provider, the shared settings, and each key a provider declares, read by its type and set at its key. A key holds
- * at most one nested object, such as `codex.permissionMode`.
- */
-function parseSessions(read: Reader, sessionsIn: Json, providers: ProviderDeclarations): SessionSettings {
-  const shared = DEFAULT_SETTINGS.sessions;
-  const ids = providers.map(([id]) => id);
-  const fields = providers.flatMap(([, provider]) => provider.settings.fields);
-  const parents = [...new Set(fields.flatMap((field) => (field.key.includes('.') ? [field.key.slice(0, field.key.indexOf('.'))] : [])))];
-
-  read.unknown(sessionsIn, ['provider', 'concurrency', 'nodePath', 'installHooks', ...new Set(fields.map((field) => field.key.split('.')[0]!))], 'sessions');
-
-  const sections = new Map<string, Json>([['', sessionsIn]]);
-
-  for (const parent of parents) {
-    const section = read.section(sessionsIn, parent, `sessions.${parent}`);
-
-    read.unknown(section, fields.filter((field) => field.key.startsWith(`${parent}.`)).map((field) => field.key.slice(parent.length + 1)), `sessions.${parent}`);
-    sections.set(parent, section);
-  }
-
-  // No registered provider leaves the provider empty, unless the file names one.
-  const provider = ids.length === 0 && sessionsIn['provider'] === undefined ? '' : read.choice(sessionsIn, 'provider', 'sessions', ids, ids[0] ?? '');
-  const concurrency = read.integer(sessionsIn, 'concurrency', 'sessions', shared.concurrency, 1, 10);
-  const declared: Record<string, unknown> = {};
-
-  for (const field of fields) {
-    const dot = field.key.indexOf('.');
-    const parent = dot === -1 ? '' : field.key.slice(0, dot);
-    const key = field.key.slice(dot + 1);
-    const value = providerSetting(read, sections.get(parent)!, key, parent === '' ? 'sessions' : `sessions.${parent}`, field);
-
-    if (parent === '') {
-      declared[key] = value;
-    } else {
-      declared[parent] = { ...(declared[parent] as Record<string, unknown> | undefined), [key]: value };
-    }
-  }
-
-  return {
-    provider,
-    concurrency,
-    ...declared,
-    nodePath: read.nodePath(sessionsIn, 'nodePath', 'sessions', shared.nodePath),
-    installHooks: read.boolean(sessionsIn, 'installHooks', 'sessions', shared.installHooks),
-  } as SessionSettings;
-}
-
-/** A provider's setting, checked by its declared type; an unset one is its default, or for a field without one, empty. */
-function providerSetting(read: Reader, section: Json, key: string, path: string, field: Field): unknown {
-  const text = typeof field.default === 'string' ? field.default : '';
-
-  switch (field.type) {
-    case 'boolean':
-      return read.boolean(section, key, path, field.default === true);
-    case 'integer':
-      return read.wholeNumber(section, key, path, typeof field.default === 'number' ? field.default : 0);
-    case 'list':
-      return read.strings(section, key, path, Array.isArray(field.default) ? [...field.default] : []);
-    case 'map':
-      return read.stringMap(section, key, path);
-    case 'path':
-      return read.path(section, key, path, text);
-    case 'select':
-      return read.choice(section, key, path, field.options ?? [], text);
-    case 'text':
-      return read.string(section, key, path, text);
-  }
+function parseWeb(read: Reader, webIn: Json): WebSettings {
+  return readFields(
+    read,
+    webIn,
+    'web',
+    WEB_FIELDS,
+    {
+      remoteHosts: () => read.names(webIn, 'remoteHosts', 'web', REMOTE_HOST, 'host names such as pc.tailnet.ts.net, without a port'),
+      remoteLogins: () => read.names(webIn, 'remoteLogins', 'web', /^[^\s,;]+$/, 'logins without spaces'),
+    },
+    RETIRED_WEB_KEYS,
+  ) as unknown as WebSettings;
 }
 
 /** A source's `explorerFolders`: distinct plain relative folder paths; a trailing slash is dropped. */
@@ -714,12 +734,15 @@ function literalRootError(root: string): string | null {
   return /\{(name|owner)\}/.test(root) ? 'names one folder and cannot hold {name} or {owner}.' : null;
 }
 
+/** A schedule's `day` in the form its period reads: a weekday's choice or a day of the month. */
+const dayField = (type: Field['type']): Field => SCHEDULE_FIELDS.find((field) => field.key === 'day' && field.type === type)!;
+
 function parseSchedule(read: Reader, entry: Json, path: string): ScheduleSettings {
-  read.unknown(entry, ['playbook', 'repoRoot', 'every', 'day', 'at'], path);
+  read.unknown(entry, [...new Set(SCHEDULE_FIELDS.map((field) => field.key))], path);
 
   const playbook = read.string(entry, 'playbook', path, '');
   const repoRoot = read.string(entry, 'repoRoot', path, '');
-  const every = entry['every'] === undefined ? null : read.choice(entry, 'every', path, SCHEDULE_PERIODS, 'day');
+  const every = entry['every'] === undefined ? null : (read.choice(entry, 'every', path, declared(SCHEDULE_FIELDS, 'every').options ?? [], 'day') as SchedulePeriod);
   let day: Weekday | number | null = null;
   let at: number | null = null;
 
@@ -736,17 +759,20 @@ function parseSchedule(read: Reader, entry: Json, path: string): ScheduleSetting
   }
 
   if (every === 'week') {
-    // Listed from Monday, so the error names the days in the order people read a week.
-    day = read.choice(entry, 'day', path, [...WEEKDAYS.slice(1), WEEKDAYS[0]], 'mon');
+    const weekdays = dayField('select').options ?? [];
+
+    day = read.choice(entry, 'day', path, weekdays, 'mon') as Weekday;
 
     if (entry['day'] === undefined) {
-      read.fail(`${path}.day`, `${path}.day must be one of mon, tue, wed, thu, fri, sat, sun.`);
+      read.fail(`${path}.day`, `${path}.day must be one of ${weekdays.join(', ')}.`);
     }
   } else if (every === 'month') {
-    day = read.integer(entry, 'day', path, 1, 1, 31);
+    const { min = 1, max } = dayField('integer');
+
+    day = read.integer(entry, 'day', path, min, min, max);
 
     if (entry['day'] === undefined) {
-      read.fail(`${path}.day`, `${path}.day must be a whole number from 1 to 31.`);
+      read.fail(`${path}.day`, `${path}.day must be a whole number from ${min} to ${max}.`);
     }
   } else if (entry['day'] !== undefined) {
     read.fail(`${path}.day`, `${path}.day applies only to a weekly or monthly schedule.`);

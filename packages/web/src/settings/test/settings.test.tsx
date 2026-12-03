@@ -127,6 +127,28 @@ describe('the Settings model (settingsModel.ts)', () => {
     expect(sourceFields(bare, 'github').map(section => section.heading)).toEqual(['Work', 'Advanced']);
   });
 
+  it("offers only Repo root on the ad-hoc source's page, since sources.adhoc holds nothing else", () => {
+    const state = new EditorState(parseConfig(config({ sources: { github: {}, adhoc: { repoRoot: 'D:/git' } } })));
+
+    expect(sourceFields(state, 'adhoc')).toEqual([{ heading: 'Work', fields: [expect.objectContaining({ path: 'sources.adhoc.repoRoot', label: 'Repo root', kind: 'text' })] }]);
+    // A kind set on it, which the check refuses, adds no kind's fields either.
+    const kinded = new EditorState(parseConfig(config({ sources: { adhoc: { kind: 'github', repoRoot: 'D:/git' } } })));
+
+    expect(sourceFields(kinded, 'adhoc').flatMap(section => section.fields.map(field => field.path))).toEqual(['sources.adhoc.repoRoot']);
+    // A configured source still offers Kind, Explore folders and the other keys every source has.
+    expect(sourceFields(state, 'github').flatMap(section => section.fields.map(field => field.label))).toEqual(expect.arrayContaining(['Kind', 'Explore folders', 'Poll every', 'Namespace', 'Triage playbook', 'Setup prompt']));
+  });
+
+  it("draws a plugin's choice labels, the choice that leaves its key unset, and its unit", () => {
+    const state = new EditorState(parseConfig(config({ sources: { helpdesk: { kind: 'forum' } } }, {
+      sourceFields: { forum: [{ key: 'mode', label: 'Mode', type: 'select', options: ['quiet', 'loud'], optionLabels: { '': 'Not set', quiet: 'Quiet' } }, { key: 'wait', label: 'Wait', type: 'integer', default: 30, min: 10, unit: 'min' }] },
+    })));
+    const fields = sourceFields(state, 'helpdesk')[0]!.fields;
+
+    expect(fields[0]!.options).toEqual([{ value: '', label: 'Not set' }, { value: 'quiet', label: 'Quiet' }, { value: 'loud', label: 'loud' }]);
+    expect(fields[1]).toMatchObject({ kind: 'integer', placeholder: '30', unit: 'min' });
+  });
+
   it('places an issue at its path, or for a source or schedule at the first field under it, and none for a key no field edits', () => {
     const state = new EditorState(parseConfig(config({ sources: { github: {} } })));
     const paths = sourceFields(state, 'github').flatMap(section => section.fields.map(field => field.path));

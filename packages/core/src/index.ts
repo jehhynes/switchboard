@@ -11,6 +11,7 @@ export * from './folders/serverConfig.js';
 export * from './settings/playbook.js';
 export * from './git/repo.js';
 export * from './settings/settings.js';
+export * from './settings/sections.js';
 export * from './db/store.js';
 export * from './db/access.js';
 export * from './db/pageState.js';

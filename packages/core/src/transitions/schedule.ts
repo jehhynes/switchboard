@@ -3,7 +3,7 @@ import type { NewTicket, NewWorkItem, Outcome, ScheduleState } from './domain.js
 import type { ServerFact } from './serverHistory.js';
 import type { Ticket, WorkItemStatus } from '../model.js';
 import type { Playbook } from '../settings/playbook.js';
-import { WEEKDAYS } from '../settings/settings.js';
+import { WEEKDAYS } from '../settings/sections.js';
 import type { ScheduleSettings } from '../settings/settings.js';
 import { scheduleIdentity } from '../sources/builtInSources.js';
 

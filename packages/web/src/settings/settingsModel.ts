@@ -2,6 +2,8 @@
 import { playbookOptions, reportTools } from '@switchboard/core/reports';
 import { clone, parseConfig } from '@switchboard/core/settingsRoutes';
 import type { EditorConfig, Field as Declared, Issue, Json, JsonObject } from '@switchboard/core/settingsRoutes';
+import { isAdhocSource } from '@switchboard/core/builtInSources';
+import { ADHOC_SOURCE_KEYS, ALERTS_FIELDS, SCHEDULE_FIELDS, SESSIONS_FIELDS, SOURCE_FIELDS, TRIAGE_FIELDS, VOICE_FIELDS, WEB_FIELDS } from '@switchboard/core/settingsSections';
 
 export { clone, parseConfig };
 export type { EditorConfig, Json, JsonObject };
@@ -820,6 +822,10 @@ export function playbookFields(state: EditorState, playbook: PlaybookFields): Fi
   return fields;
 }
 
+/** A section's declared field at `key` as the editor draws it at `prefix.key`; a schedule's `day` is found by its `type` too. */
+const declaredAt = (fields: readonly Declared[], prefix: string, key: string, type?: Declared['type']): Field =>
+  declaredField(fields.find((entry) => entry.key === key && (type === undefined || entry.type === type))!, `${prefix}.${key}`);
+
 /** The Sessions page: how playbook and ad-hoc sessions run, by default and for each agent. */
 export function sessionsFields(state: EditorState): Section[] {
   const providers = state.config.providers.map((provider) => ({ value: provider, label: providerName(state, provider) }));
@@ -829,8 +835,8 @@ export function sessionsFields(state: EditorState): Section[] {
     {
       heading: 'All agents',
       fields: [
-        { path: 'sessions.provider', label: 'Default agent', kind: 'select', help: 'The agent playbook and ad-hoc sessions run in.', ...(fallback === undefined ? {} : { placeholder: fallback }), options: providers },
-        { path: 'sessions.concurrency', label: 'Sessions at once', kind: 'integer', help: '1 to 10. A start waits as queued while this many sessions run.', placeholder: '2' },
+        { ...declaredAt(SESSIONS_FIELDS, 'sessions', 'provider'), ...(fallback === undefined ? {} : { placeholder: fallback }), options: providers },
+        declaredAt(SESSIONS_FIELDS, 'sessions', 'concurrency'),
       ],
     },
     ...state.config.providers.map((provider) => ({ heading: providerName(state, provider), fields: providerFields(state, 'card', provider) })),
@@ -840,74 +846,17 @@ export function sessionsFields(state: EditorState): Section[] {
 /** The Triage page: the classifier that chooses each new ticket's playbook. */
 export function triageFields(): Section[] {
   return [
-    {
-      heading: 'Classifier',
-      fields: [
-        { path: 'triage.model', label: 'Model', kind: 'text', help: 'Triage runs in the default agent; a model of the other agent falls back to its default.', hint: "Agent's default" },
-        { path: 'triage.concurrency', label: 'Triages at once', kind: 'integer', help: '', placeholder: '2' },
-      ],
-    },
-    { heading: 'Advanced', advanced: true, fields: [{ path: 'triage.timeoutSeconds', label: 'Give up after', kind: 'integer', help: 'A triage that takes longer fails, and its ticket waits for the next poll.', placeholder: '180', unit: 's' }] },
+    { heading: 'Classifier', fields: [declaredAt(TRIAGE_FIELDS, 'triage', 'model'), declaredAt(TRIAGE_FIELDS, 'triage', 'concurrency')] },
+    { heading: 'Advanced', advanced: true, fields: [declaredAt(TRIAGE_FIELDS, 'triage', 'timeoutSeconds')] },
   ];
 }
 
 /** The Alerts and display page: where needs-you alerts show, how conversations show replies and message times, and how diffs show on every page. */
 export function displayFields(): Section[] {
   return [
-    {
-      heading: 'Notifications',
-      fields: [
-        {
-          path: 'alerts.surface',
-          label: 'Show alerts in',
-          kind: 'select',
-          help: 'Where a work item that starts needing you is announced, once. A page announces only after you allow its notifications, which it asks at your first click in it.',
-          placeholder: 'auto',
-          options: [
-            { value: 'auto', label: 'Installed app, else a notification' },
-            { value: 'web', label: 'Any open page, else a notification' },
-            { value: 'system', label: 'Notifications only' },
-          ],
-        },
-        { path: 'voice.needsYouSound', label: 'Needs-you sound', kind: 'boolean', help: 'A short sound when another work item starts needing you.', fallback: true },
-      ],
-    },
-    {
-      heading: 'Conversations',
-      fields: [
-        { path: 'web.messageTimes', label: 'Show message times and notes', kind: 'boolean', help: "Every message shows its time and its marks, such as dictated. When off, only the first message after each day's divider shows its time.", fallback: false },
-        { path: 'voice.briefReplies', label: 'Fold reply details', kind: 'boolean', help: "Fold a reply's details under a fade until you open it; the newest reply shows in full.", fallback: false },
-      ],
-    },
-    {
-      heading: 'Diffs',
-      fields: [
-        {
-          path: 'web.diffLayout',
-          label: 'Layout',
-          kind: 'select',
-          help: 'Auto shows the sides side by side in a pane at least 900 px wide, else one above the other.',
-          placeholder: 'auto',
-          options: [
-            { value: 'auto', label: 'Auto' },
-            { value: 'split', label: 'Side by side' },
-            { value: 'stacked', label: 'Stacked' },
-          ],
-        },
-        {
-          path: 'web.diffWrap',
-          label: 'Wrap long lines',
-          kind: 'select',
-          help: 'Auto wraps while the sides are stacked. A device where Wrap was pressed on the Changes tab keeps its own choice.',
-          placeholder: 'auto',
-          options: [
-            { value: 'auto', label: 'Auto' },
-            { value: 'on', label: 'On' },
-            { value: 'off', label: 'Off' },
-          ],
-        },
-      ],
-    },
+    { heading: 'Notifications', fields: [declaredAt(ALERTS_FIELDS, 'alerts', 'surface'), declaredAt(VOICE_FIELDS, 'voice', 'needsYouSound')] },
+    { heading: 'Conversations', fields: [declaredAt(WEB_FIELDS, 'web', 'messageTimes'), declaredAt(VOICE_FIELDS, 'voice', 'briefReplies')] },
+    { heading: 'Diffs', fields: [declaredAt(WEB_FIELDS, 'web', 'diffLayout'), declaredAt(WEB_FIELDS, 'web', 'diffWrap')] },
   ];
 }
 
@@ -915,57 +864,25 @@ export function displayFields(): Section[] {
 export function devicesFields(): Section[] {
   return [
     { heading: 'Paired devices', block: 'devices', fields: [] },
-    {
-      heading: 'Remote access',
-      fields: [
-        { path: 'web.tailscale', label: 'Tailscale', kind: 'boolean', help: 'Let your devices open the page through your tailnet, with tailscale serve pointing to its port; never Tailscale Funnel. Read again on each change.', fallback: false },
-      ],
-    },
-    {
-      heading: 'Advanced',
-      advanced: true,
-      fields: [
-        { path: 'web.remoteHosts', label: 'Allowed hosts', kind: 'list', help: "One per line, such as pc.tailnet.ts.net: other names the page answers to. Without Tailscale they are needed; with it, this computer's name needs no line. A change that drops a device ends its streams." },
-        { path: 'web.remoteLogins', label: 'Allowed logins', kind: 'list', help: "One per line, such as you@example.com: the Tailscale logins whose devices may pair; others on your tailnet are refused. With Tailscale, this computer's owner needs no line." },
-      ],
-    },
+    { heading: 'Remote access', fields: [declaredAt(WEB_FIELDS, 'web', 'tailscale')] },
+    { heading: 'Advanced', advanced: true, fields: [declaredAt(WEB_FIELDS, 'web', 'remoteHosts'), declaredAt(WEB_FIELDS, 'web', 'remoteLogins')] },
   ];
 }
 
 /** The Advanced page: experiments, the programs Switchboard runs, a developer's setting, and where settings.json is. */
 export function advancedFields(state: EditorState): Section[] {
   return [
-    {
-      heading: 'Experiments',
-      fields: [
-        ...providerFields(state, 'experiments'),
-        {
-          path: 'web.iframeBrowser',
-          label: 'Embedded browser tabs',
-          kind: 'boolean',
-          help: 'Open links in tabs inside the page, in Chrome or Edge 145 or later with the browser extension from More actions. Reload the page after a change.',
-          fallback: false,
-        },
-      ],
-    },
-    {
-      heading: 'Programs',
-      fields: [
-        ...providerFields(state, 'programs'),
-        { path: 'sessions.nodePath', label: 'Node.js path', kind: 'text', help: 'The Node.js that hooks and session reports run: its full path, with no spaces, when the agents’ PATH does not include it.', placeholder: 'node' },
-        { path: 'sessions.installHooks', label: 'Install hooks', kind: 'boolean', help: 'Add Switchboard’s hooks to your Claude and Codex settings, so the list shows when a session waits for you.', fallback: true },
-      ],
-    },
+    { heading: 'Experiments', fields: [...providerFields(state, 'experiments'), declaredAt(WEB_FIELDS, 'web', 'iframeBrowser')] },
+    { heading: 'Programs', fields: [...providerFields(state, 'programs'), declaredAt(SESSIONS_FIELDS, 'sessions', 'nodePath'), declaredAt(SESSIONS_FIELDS, 'sessions', 'installHooks')] },
     { heading: 'Settings file', block: 'file', fields: [] },
   ];
 }
 
-export const SOURCE_LABELS: Readonly<Record<string, string>> = { github: 'GitHub', zoho: 'Zoho Desk' };
-
-export const sourceLabel = (kind: string, config?: EditorConfig): string => config?.sourceLabels?.[kind] ?? SOURCE_LABELS[kind] ?? kind;
+/** A source kind's name as the server gives it, else the kind. */
+export const sourceLabel = (kind: string, config?: EditorConfig): string => config?.sourceLabels?.[kind] ?? kind;
 
 /** The settings every source has; a change of kind keeps only these, because each plugin rejects another's keys. */
-export const COMMON_SOURCE_KEYS = ['kind', 'pollIntervalSeconds', 'repoRoot', 'triagePlaybook', 'setupPrompt', 'namespace', 'explorerFolders'];
+export const COMMON_SOURCE_KEYS = SOURCE_FIELDS.map((entry) => entry.key);
 
 /** A source's `kind`, or its name when it sets none (PRD R3). */
 export function sourceKind(settings: Json | undefined | null, name: string): string {
@@ -983,7 +900,8 @@ export function sourceTitle(state: EditorState, name: string): string {
 
 /**
  * A declared setting as the editor's field: a default shows in an empty field, or is a checkbox's state or a list's lines. An older plugin's
- * `placeholder` is both its default and what an empty field shows.
+ * `placeholder` is both its default and what an empty field shows. A select's choices take their declared labels, with the one that leaves the
+ * key unset first.
  */
 function declaredField(entry: Declared, path: string): Field {
   // parseConfig leaves out a map, which the editor does not draw.
@@ -997,55 +915,46 @@ function declaredField(entry: Declared, path: string): Field {
 
   const shown = (typeof given === 'string' && given !== '') || typeof given === 'number' ? String(given) : entry.placeholder;
   const hint = entry.hint ?? entry.placeholder;
+  const labels: Record<string, unknown> = isObject(entry.optionLabels) ? entry.optionLabels : {};
+  const labelOf = (option: string): string => (typeof labels[option] === 'string' ? labels[option] : option);
+  const unset = typeof labels[''] === 'string' ? [{ value: '', label: labels[''] }] : [];
 
   return {
     ...field,
     ...(Array.isArray(given) ? { listDefault: given.filter((line): line is string => typeof line === 'string') } : {}),
     ...(typeof shown === 'string' ? { placeholder: shown } : {}),
     ...(typeof hint === 'string' ? { hint } : {}),
-    ...(entry.type === 'select' && Array.isArray(entry.options) ? { options: entry.options.map((option) => ({ value: option, label: option })) } : {}),
+    ...(typeof entry.unit === 'string' ? { unit: entry.unit } : {}),
+    ...(entry.type === 'select' && Array.isArray(entry.options) ? { options: [...unset, ...entry.options.map((option) => ({ value: option, label: labelOf(option) }))] } : {}),
   };
 }
 
+/**
+ * A source's page: its kind's own fields under Connection and Advanced, and the keys every source has, with the kind under Advanced, since it
+ * rarely changes once the source works. `sources.adhoc` offers only the keys it holds.
+ */
 export function sourceFields(state: EditorState, name: string): Section[] {
   const path = `sources.${name}`;
   const value = state.value ?? undefined;
+  const adhoc = isAdhocSource(name);
+  const offered = adhoc ? ADHOC_SOURCE_KEYS : COMMON_SOURCE_KEYS;
+  const common = (key: string): Field => declaredAt(SOURCE_FIELDS, path, key);
   const triage = state.playbookNames.filter((entry) => state.playbookValue(entry)?.kind === 'triage').map((entry) => ({ value: entry, label: entry }));
-  const common: Field[] = [
-    { path: `${path}.pollIntervalSeconds`, label: 'Poll every', kind: 'integer', help: 'At least 10.', placeholder: '300', unit: 's' },
-    { path: `${path}.repoRoot`, label: 'Repo root', kind: 'text', help: 'The repository sessions run in when the ticket has no worktree.' },
-    {
-      path: `${path}.namespace`,
-      label: 'Namespace',
-      kind: 'select',
-      help: 'Triage chooses among this namespace’s task playbooks.',
-      options: withCurrent([{ value: '', label: 'Every namespace' }, ...state.namespaces.map((entry) => ({ value: entry, label: entry }))], getAt(value, `${path}.namespace`)),
-    },
-    { path: `${path}.triagePlaybook`, label: 'Triage playbook', kind: 'select', help: '', options: withCurrent([{ value: '', label: 'None' }, ...triage], getAt(value, `${path}.triagePlaybook`)) },
-    { path: `${path}.setupPrompt`, label: 'Setup prompt', kind: 'prompt', help: 'Runs before a playbook that requires a worktree, when the ticket has none.' },
-    { path: `${path}.explorerFolders`, label: 'Explore folders', kind: 'list', help: "One per line, relative to the worktree, such as out/reports: folders git ignores that the Changes tab's Explore still shows, muted. .wip always shows, and so does a folder a session named an artifact in; .git and node_modules never do." },
-  ];
-
-  // adhoc holds only the ad-hoc repo root, so it has no plugin to choose.
-  if (name !== 'adhoc') {
-    common.unshift({
-      path: `${path}.kind`,
-      label: 'Kind',
-      kind: 'select',
-      help: "The plugin that reads the source. Changing it drops the old plugin's settings.",
-      options: withCurrent([{ value: '', label: `Same as the name (${name})` }, ...state.config.sourceKinds.map((entry) => ({ value: entry, label: sourceLabel(entry, state.config) }))], getAt(value, `${path}.kind`)),
-    });
-  }
-
+  const choices: Readonly<Record<string, Partial<Field>>> = {
+    kind: { kind: 'select', options: withCurrent([{ value: '', label: `Same as the name (${name})` }, ...state.config.sourceKinds.map((entry) => ({ value: entry, label: sourceLabel(entry, state.config) }))], getAt(value, `${path}.kind`)) },
+    namespace: { kind: 'select', options: withCurrent([{ value: '', label: 'Every namespace' }, ...state.namespaces.map((entry) => ({ value: entry, label: entry }))], getAt(value, `${path}.namespace`)) },
+    triagePlaybook: { kind: 'select', options: withCurrent([{ value: '', label: 'None' }, ...triage], getAt(value, `${path}.triagePlaybook`)) },
+    setupPrompt: { kind: 'prompt' },
+  };
+  const fields = (keys: readonly string[]): Field[] => keys.filter((key) => offered.includes(key)).map((key) => ({ ...common(key), ...choices[key] }));
   const kind = sourceKind(value, name);
-  const options = (state.config.sourceFields?.[kind] ?? []).map((entry) => ({ field: declaredField(entry, `${path}.${entry.key}`), advanced: entry.advanced === true }));
+  // The ad-hoc source has no kind, so a kind the file gives it, which the check refuses, adds no fields.
+  const options = (adhoc ? [] : (state.config.sourceFields?.[kind] ?? [])).map((entry) => ({ field: declaredField(entry, `${path}.${entry.key}`), advanced: entry.advanced === true }));
   const plain = options.filter((entry) => !entry.advanced).map((entry) => entry.field);
-  // The kind is rarely changed once the source works, so it waits under Advanced with the plugin's own rare fields.
-  const advanced = [...common.filter((field) => field.path.endsWith('.kind')), ...options.filter((entry) => entry.advanced).map((entry) => entry.field)];
-  const work = common.filter((field) => !field.path.endsWith('.kind') && !field.path.endsWith('.pollIntervalSeconds'));
+  const advanced = [...fields(['kind']), ...options.filter((entry) => entry.advanced).map((entry) => entry.field)];
   const sections: Section[] = plain.length > 0 ? [{ heading: 'Connection', fields: plain }] : [];
 
-  sections.push({ heading: 'Work', fields: [...work, ...common.filter((field) => field.path.endsWith('.pollIntervalSeconds'))] });
+  sections.push({ heading: 'Work', fields: fields(['repoRoot', 'namespace', 'triagePlaybook', 'setupPrompt', 'explorerFolders', 'pollIntervalSeconds']) });
 
   if (advanced.length > 0) {
     sections.push({ heading: 'Advanced', fields: advanced, advanced: true });
@@ -1053,8 +962,6 @@ export function sourceFields(state: EditorState, name: string): Section[] {
 
   return sections;
 }
-
-const WEEKDAYS: FieldOption[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day) => ({ value: day.slice(0, 3).toLowerCase(), label: day }));
 
 /** A schedule's fields (PRD R82); the day and time show only for the period that uses them. */
 export function scheduleFields(state: EditorState, name: string): Section[] {
@@ -1064,30 +971,21 @@ export function scheduleFields(state: EditorState, name: string): Section[] {
   const every = typeof period === 'string' ? period : '';
   const tasks = state.playbookNames.filter((entry) => state.playbookValue(entry)?.kind === 'task').map((entry) => ({ value: entry, label: entry }));
   const fields: Field[] = [
-    { path: `${path}.playbook`, label: 'Playbook', kind: 'select', required: true, help: 'The task playbook each run starts. It cannot need a worktree.', options: withCurrent([{ value: '', label: 'None' }, ...tasks], getAt(value, `${path}.playbook`)) },
-    { path: `${path}.repoRoot`, label: 'Repo root', kind: 'text', required: true, help: 'The directory its sessions run in.', hint: 'e.g. D:\\git\\widgets' },
-    {
-      path: `${path}.every`,
-      label: 'Runs',
-      kind: 'select',
-      help: "Only by hand runs it only when you run it from New session's More options.",
-      options: [
-        { value: '', label: 'Only by hand' },
-        { value: 'day', label: 'Every day' },
-        { value: 'week', label: 'Every week' },
-        { value: 'month', label: 'Every month' },
-      ],
-    },
+    { ...declaredAt(SCHEDULE_FIELDS, path, 'playbook'), kind: 'select', required: true, options: withCurrent([{ value: '', label: 'None' }, ...tasks], getAt(value, `${path}.playbook`)) },
+    { ...declaredAt(SCHEDULE_FIELDS, path, 'repoRoot'), required: true },
+    declaredAt(SCHEDULE_FIELDS, path, 'every'),
   ];
 
   if (every === 'week') {
-    fields.push({ path: `${path}.day`, label: 'Day', kind: 'select', required: true, help: '', options: withCurrent(WEEKDAYS, getAt(value, `${path}.day`)) });
+    const day = declaredAt(SCHEDULE_FIELDS, path, 'day', 'select');
+
+    fields.push({ ...day, required: true, options: withCurrent(day.options ?? [], getAt(value, `${path}.day`)) });
   } else if (every === 'month') {
-    fields.push({ path: `${path}.day`, label: 'Day of the month', kind: 'integer', required: true, help: '1 to 31. A month without that day runs on its last day.', hint: 'e.g. 1' });
+    fields.push({ ...declaredAt(SCHEDULE_FIELDS, path, 'day', 'integer'), required: true });
   }
 
   if (every !== '') {
-    fields.push({ path: `${path}.at`, label: 'Time', kind: 'text', required: true, help: 'Local time, 24-hour. A run missed while the server was stopped starts once when it starts again.', hint: 'e.g. 09:00' });
+    fields.push({ ...declaredAt(SCHEDULE_FIELDS, path, 'at'), required: true });
   }
 
   return [{ heading: 'Schedule', fields }];

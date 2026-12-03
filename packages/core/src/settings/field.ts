@@ -1,6 +1,6 @@
 /**
- * A setting a source kind or provider declares: checked by its type, and drawn by Settings as a field, but for a `map` of strings by key, such
- * as GitHub's `labels`, which only settings.json sets. Settings chooses the page and section a field goes on.
+ * A setting a source kind, a provider or the server's own section declares: checked by its type, and drawn by Settings as a field, but for a
+ * `map` of strings by key, such as GitHub's `labels`, which only settings.json sets. Settings chooses the page and section a field goes on.
  */
 export interface Field {
   /** Its key under its owner's section, with `.` for a nested key, such as `project.owner` or `codex.permissionMode`. */
@@ -20,6 +20,13 @@ export interface Field {
   placeholder?: string;
   /** A select's choices. */
   options?: readonly string[];
+  /** A choice's label where it is not the choice itself; `''` labels leaving the key unset, offered first. */
+  optionLabels?: Readonly<Record<string, string>>;
+  /** An integer's smallest and largest values; the settings parser refuses a value outside them, but for a source kind, which checks its own keys. */
+  min?: number;
+  max?: number;
+  /** Shown after an integer field, such as `s`. */
+  unit?: string;
   /** Rarely changed: Settings draws it apart from the owner's everyday fields. */
   advanced?: boolean;
 }
