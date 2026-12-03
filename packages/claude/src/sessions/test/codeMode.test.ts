@@ -166,7 +166,7 @@ describe('Code Mode command', () => {
     expect(RULES).not.toMatch(/15 lines|three columns|when an answer/);
   });
 
-  it('ArtifactRules_FrontMatterAndTag_AskForATitleAndNoKind', () => {
+  it('asks for a title and no kind in artifact front matter and tags', () => {
     const artifacts = RULES.slice(RULES.indexOf('## Artifacts'));
 
     expect(artifacts).toContain('front matter naming its title, which the view shows');

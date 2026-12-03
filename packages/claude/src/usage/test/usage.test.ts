@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 describe('parseUsage', () => {
-  it('ParseUsage_RecordedAnswer_ReadsFiveHourWeeklyAndEachModelsWeeklyWindow', () => {
+  it('reads the five-hour, weekly and per-model weekly windows from the recorded usage answer', () => {
     expect(parseUsage(recorded)).toEqual({
       windows: [
         { minutes: 300, limit: null, usedPercent: 42, resetsAt: Date.parse('2026-11-27T02:50:00.590Z') },
@@ -30,7 +30,7 @@ describe('parseUsage', () => {
     });
   });
 
-  it('ParseUsage_NoPlanUsageRefusalOrOtherShape_SaysWhy', () => {
+  it('says why usage is unavailable for no plan, a refusal or another answer shape', () => {
     expect(parseUsage(answer({ rate_limits_available: false, rate_limits: null }))).toEqual({ error: 'Claude Code reports no plan usage for this sign-in, as for an API key.' });
     expect(parseUsage(JSON.stringify({ type: 'control_response', response: { subtype: 'error', request_id: 'usage', error: 'Unsupported control request subtype: get_usage' } }))).toEqual({
       error: 'Claude Code refused the usage request: Unsupported control request subtype: get_usage.',
@@ -55,7 +55,7 @@ describe('parseUsage', () => {
 });
 
 describe('readUsage', () => {
-  it('ReadUsage_FakeClaude_RunsIsolatedInAnEmptyFolderItRemoves', async () => {
+  it('runs the fake Claude in an isolated empty folder and removes it', async () => {
     const settings = join(dir, 'settings.json');
     const runs: Array<{ file: string; args: string[]; options: ExecOptions; inside: string[] }> = [];
 
@@ -81,7 +81,7 @@ describe('readUsage', () => {
     expect(existsSync(run.options.cwd!)).toBe(false);
   });
 
-  it('ReadUsage_FailedOrTimedOutRun_GivesTheFailureAndStillRemovesTheFolder', async () => {
+  it('reports a failed or timed-out usage run and still removes its folder', async () => {
     const cwds: string[] = [];
     const failing = (result: Partial<ExecResult>) => async (_file: string, _args: string[], options: ExecOptions): Promise<ExecResult> => {
       cwds.push(options.cwd!);
