@@ -1,5 +1,5 @@
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { answers } from '@switchboard/core/answers';
@@ -60,31 +60,60 @@ function newSwitchboardFolder(): string {
   return switchboardFolder;
 }
 
-/** Starts the built holder detached, as the server does, and resolves its process once it exited or wrote a record. */
-function startHolder(switchboardFolder: string, extra: string[] = []): { pid: number; exited: Promise<number | null> } {
-  const child = spawn(process.execPath, [MAIN, `--switchboard-folder=${switchboardFolder}`, '--build=test-build', ...extra], { detached: true, stdio: 'ignore', windowsHide: true });
-
-  pids.push(child.pid!);
-
-  return { pid: child.pid!, exited: new Promise((resolve) => child.once('exit', (code) => resolve(code))) };
+interface StartedHolder {
+  pid: number;
+  /** The exit code, or the signal that ended it. */
+  exited: Promise<number | string | null>;
+  /** What the holder wrote to its output, which the server sends to holder.log. */
+  output: () => string;
 }
 
-async function record(switchboardFolder: string, notPid?: number): Promise<HolderRecord> {
-  const deadline = Date.now() + 10_000;
+/** Starts the built holder detached, as the server does, with its output in a file of the Switchboard folder. */
+function startHolder(switchboardFolder: string, extra: string[] = []): StartedHolder {
+  const outputPath = join(switchboardFolder, `holder-output-${Date.now()}-${Math.random().toString(16).slice(2)}.log`);
+  const output = openSync(outputPath, 'a');
+  const child = spawn(process.execPath, [MAIN, `--switchboard-folder=${switchboardFolder}`, '--build=test-build', ...extra], { detached: true, stdio: ['ignore', output, output], windowsHide: true });
+
+  closeSync(output);
+  pids.push(child.pid!);
+
+  return {
+    pid: child.pid!,
+    exited: new Promise((resolve) => child.once('exit', (code, signal) => resolve(code ?? signal))),
+    output: () => (existsSync(outputPath) ? readFileSync(outputPath, 'utf8') : ''),
+  };
+}
+
+/**
+ * The record `holder` wrote, waiting up to 10 seconds. A failure names the start (`which`), and says whether the holder exited, with its
+ * exit code, or was still running, and what it wrote to its output.
+ */
+async function record(switchboardFolder: string, holder: StartedHolder, which = 'The holder'): Promise<HolderRecord> {
+  const startedAt = Date.now();
+  const deadline = startedAt + 10_000;
+  const ended: { code?: number | string | null } = {};
+
+  void holder.exited.then((code) => (ended.code = code));
 
   while (Date.now() < deadline) {
     if (existsSync(recordPath(switchboardFolder))) {
       const found = parseHolderRecord(readFileSync(recordPath(switchboardFolder), 'utf8'));
 
-      if (found !== null && found.pid !== notPid) {
+      if (found !== null && found.pid === holder.pid) {
         return found;
       }
+    }
+
+    if ('code' in ended) {
+      break;
     }
 
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
 
-  throw new Error('The holder wrote no record.');
+  const state = 'code' in ended ? `exited with code ${String(ended.code)}` : 'was still running';
+
+  throw new Error(`${which} (pid ${holder.pid}) wrote no record within ${((Date.now() - startedAt) / 1000).toFixed(1)} seconds and ${state}. Its output:\n${holder.output()}`);
 }
 
 async function until(check: () => boolean | Promise<boolean>, what: string, ms = 10_000): Promise<void> {
@@ -114,7 +143,7 @@ describe('built holder', () => {
   it('writes a record a client can connect with, and refuses a second holder for the same Switchboard folder', async () => {
     const switchboardFolder = newSwitchboardFolder();
     const first = startHolder(switchboardFolder);
-    const found = await record(switchboardFolder);
+    const found = await record(switchboardFolder, first);
 
     expect(found).toMatchObject({ protocol: 1, build: 'test-build', pid: first.pid });
     expect(found.token).toMatch(/^[0-9a-f]{64}$/);
@@ -133,7 +162,7 @@ describe('built holder', () => {
   it('runs a program in a real pseudo-terminal that outlives the client, kills its tree, and shuts down once none is live', async () => {
     const switchboardFolder = newSwitchboardFolder();
     const holder = startHolder(switchboardFolder);
-    const found = await record(switchboardFolder);
+    const found = await record(switchboardFolder, holder);
     let client = await HolderClient.connect({ port: found.port, token: found.token });
     const program = "const c = require('child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' }); process.stdout.write('ready ' + process.stdout.columns + 'x' + process.stdout.rows + ' child=' + c.pid + '\\n'); setInterval(() => {}, 1000);";
     const { pid } = await client.spawn({ session: 's1', label: 'item 1', ...nodeProgram(program) });
@@ -159,7 +188,7 @@ describe('built holder', () => {
   it('ends a program by closing its terminal, so its hang-up handler runs, before any tree kill', async () => {
     const switchboardFolder = newSwitchboardFolder();
     const holder = startHolder(switchboardFolder);
-    const found = await record(switchboardFolder);
+    const found = await record(switchboardFolder, holder);
     const client = await HolderClient.connect({ port: found.port, token: found.token });
     const marker = join(switchboardFolder, 'hangup.txt');
     // Node.js reports a closed console on Windows, and a hang-up elsewhere, as SIGHUP.
@@ -177,9 +206,8 @@ describe('built holder', () => {
   it("answers a full scrollback's snapshot of a program's output, asked for as soon as the program has printed it, within the client's own 5-second deadline", async () => {
     const switchboardFolder = newSwitchboardFolder();
 
-    startHolder(switchboardFolder);
-
-    const found = await record(switchboardFolder);
+    const holder = startHolder(switchboardFolder);
+    const found = await record(switchboardFolder, holder);
     // The default deadline: no caller adds a wait of its own.
     const client = await HolderClient.connect({ port: found.port, token: found.token });
     const printed = join(switchboardFolder, 'printed.txt');
@@ -221,7 +249,7 @@ describe('built holder', () => {
   it('exits by itself after the idle time with no live session, whatever clients are connected', async () => {
     const switchboardFolder = newSwitchboardFolder();
     const holder = startHolder(switchboardFolder, ['--idle-exit-ms=1500']);
-    const found = await record(switchboardFolder);
+    const found = await record(switchboardFolder, holder);
     const client = await HolderClient.connect({ port: found.port, token: found.token });
 
     await client.watch(() => undefined);
@@ -232,7 +260,7 @@ describe('built holder', () => {
   it('stays up past the idle time while a session is live, and exits that long after its last one ends', async () => {
     const switchboardFolder = newSwitchboardFolder();
     const holder = startHolder(switchboardFolder, ['--idle-exit-ms=1500']);
-    const found = await record(switchboardFolder);
+    const found = await record(switchboardFolder, holder);
     // The holder starts its idle wait as it writes its record, so without a live session it would exit by this time.
     const idleEnd = Date.now() + 1500;
     const client = await HolderClient.connect({ port: found.port, token: found.token });
@@ -253,7 +281,7 @@ describe('built holder', () => {
   it.skipIf(process.platform !== 'win32')("frees each ended session's output thread on Windows, whether the program exits or is killed", async () => {
     const switchboardFolder = newSwitchboardFolder();
     const holder = startHolder(switchboardFolder);
-    const found = await record(switchboardFolder);
+    const found = await record(switchboardFolder, holder);
     const client = await HolderClient.connect({ port: found.port, token: found.token });
     const threads = (): number => Number(execFileSync('pwsh', ['-NoProfile', '-Command', `(Get-Process -Id ${holder.pid}).Threads.Count`]).toString().trim());
     const ended = async (session: string): Promise<void> =>
@@ -320,13 +348,13 @@ describe('built holder', () => {
     const switchboardFolder = newSwitchboardFolder();
     const first = startHolder(switchboardFolder);
 
-    await record(switchboardFolder);
+    await record(switchboardFolder, first, 'The first holder');
     await forceKill(first.pid);
     await first.exited;
     expect(existsSync(recordPath(switchboardFolder))).toBe(true);
 
     const second = startHolder(switchboardFolder);
-    const found = await record(switchboardFolder, first.pid);
+    const found = await record(switchboardFolder, second, 'The second holder');
 
     expect(found.pid).toBe(second.pid);
   }, 30_000);
