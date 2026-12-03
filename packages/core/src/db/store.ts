@@ -751,6 +751,11 @@ export const MIGRATIONS = [
   ALTER TABLE viewedFiles RENAME COLUMN scope TO range;`,
   // The process that records its own events is the server: their actor `hub` becomes `server`.
   `UPDATE events SET actor = 'server' WHERE actor = 'hub';`,
+  // An approval that stays pending during a resumed run is stored as `pending`, as the page and code call it, not `held` (PRD R34).
+  `ALTER TABLE approvals RENAME COLUMN state TO stateBefore;
+  ALTER TABLE approvals ADD COLUMN state TEXT NOT NULL DEFAULT 'none' CHECK (state IN ('pending', 'kept', 'none'));
+  UPDATE approvals SET state = CASE stateBefore WHEN 'held' THEN 'pending' ELSE stateBefore END;
+  ALTER TABLE approvals DROP COLUMN stateBefore;`,
 ];
 
 /** A row's stored value as the log keeps it: as its model field reads, by the table's `columns`, long text clipped, prompts and contexts as `true`. */

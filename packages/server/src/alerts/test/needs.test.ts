@@ -122,7 +122,7 @@ describe('newlyNeeding', () => {
   });
 
   it('skips an item that had a pending approval while its resumed session ran, or kept it through Done, unless its ticket wakes from a snooze', () => {
-    const pendingApproval = { approval: approvalOf(1, { state: 'held' }) };
+    const pendingApproval = { approval: approvalOf(1, { state: 'pending' }) };
     const running = snapshot([item(1, 'running', pendingApproval), item(2, 'running', pendingApproval), item(3, 'running', pendingApproval, true), item(4, 'running', pendingApproval)]);
     const back = snapshot([
       item(1, 'awaiting-approval', { approval: approvalOf(1) }),

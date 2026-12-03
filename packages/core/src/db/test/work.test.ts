@@ -188,11 +188,12 @@ describe('work row decoders', () => {
   });
 
   it('read an approval with its state, and refuse one whose column has the wrong type, naming the column', () => {
-    const row = { workItemId: 3, prompt: '/publish', summary: null, draft: 'D:/acme/reply.md', state: 'held' };
+    const row = { workItemId: 3, prompt: '/publish', summary: null, draft: 'D:/acme/reply.md', state: 'pending' };
 
     expect(decodeApproval(row)).toEqual(row);
     expect(() => decodeApproval({ ...row, prompt: null })).toThrow("An approvals row's prompt is not text.");
     expect(() => decodeApproval({ ...row, state: 1 })).toThrow("An approvals row's state is not text.");
+    expect(() => decodeApproval({ ...row, state: 'held' })).toThrow('An approvals row\'s state "held" is not one of pending, kept, none.');
   });
 
   it('read a done search entry with its ticket and link targets', () => {
@@ -438,13 +439,13 @@ describe('WorkQueries', () => {
 
     log.writes.length = 0;
     work.setApproval(approval);
-    work.setApprovalState(item.id, 'held');
-    expect(work.approval(item.id)).toEqual({ ...approval, state: 'held' });
+    work.setApprovalState(item.id, 'pending');
+    expect(work.approval(item.id)).toEqual({ ...approval, state: 'pending' });
 
     work.setApproval({ ...approval, prompt: '/publish v2', summary: null, draft: null });
     expect(work.approval(item.id)).toEqual({ workItemId: item.id, prompt: '/publish v2', summary: null, draft: null, state: 'none' });
     // Setting the state of a work item without an approval changes nothing.
-    work.setApprovalState(other.id, 'held');
+    work.setApprovalState(other.id, 'pending');
     expect(work.approval(other.id)).toBeNull();
     expect(() => work.setApproval({ ...approval, workItemId: 99 })).toThrow(/FOREIGN KEY/);
     // The states that stored the status are gone.
@@ -466,7 +467,7 @@ describe('WorkQueries', () => {
     const pool = work.insertTriage({ ...base, workItemId: null });
     work.setPaste({ workItemId: item.id, label: 'Customer reply', file: 'D:/acme/reply.md', reportedAt: 1 });
     work.addComment({ workItemId: item.id, at: 2, text: 'Ask Ada first.' });
-    work.setApproval({ workItemId: item.id, prompt: '/publish', summary: null, draft: null, state: 'held' });
+    work.setApproval({ workItemId: item.id, prompt: '/publish', summary: null, draft: null, state: 'pending' });
     work.addLink({ ticketId: ticket.id, label: 'PR', target: 'https://example.com/acme/app/pull/8', reportedAt: 3, mentioned: false });
     log.writes.length = 0;
 

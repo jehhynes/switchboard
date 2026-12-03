@@ -59,7 +59,7 @@ export function approve({ item, approval }: ApproveRecords, event: ApproveEvent,
  * item still waits on it. A stop is not a decision on the approval, so Approve stays offered.
  */
 export function returnsToApproval(item: Pick<WorkItem, 'status'>, approval: Pick<Approval, 'state'> | null): boolean {
-  return approval !== null && (item.status === 'awaiting-approval' || approval.state === 'held');
+  return approval !== null && (item.status === 'awaiting-approval' || approval.state === 'pending');
 }
 
 /**

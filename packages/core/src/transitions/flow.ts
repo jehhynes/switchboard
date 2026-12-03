@@ -1147,7 +1147,7 @@ class Flow {
       // The operator gave the session more work after its approval report; the report waits until the run ends (PRD R34).
       // A turn that ends with background tasks stays `running` with a detail, so the next prompt or tool call still counts.
       this.store.sessions.updateSession(session.id, { outcome: null, outcomeDetail: null });
-      this.setStatus(item.id, { status: 'running', error: null }, 'held');
+      this.setStatus(item.id, { status: 'running', error: null }, 'pending');
     }
   }
 
@@ -1783,7 +1783,7 @@ class Flow {
       ? item.playbook !== null || item.taskPrompt !== null ? 'unstarted' : 'triaging'
       : turnEnded ? (approval ? 'awaiting-approval' : 'finished') : 'running';
 
-    this.setStatus(item.id, { status, doneAt: null, doneReason: null, arrivedAt: null, warning: null, error: null, unassignedAt: null, queuedAt: null }, approval && !turnEnded ? 'held' : undefined);
+    this.setStatus(item.id, { status, doneAt: null, doneReason: null, arrivedAt: null, warning: null, error: null, unassignedAt: null, queuedAt: null }, approval && !turnEnded ? 'pending' : undefined);
   }
 
   private requireNoSession(item: WorkItem): void {
@@ -1881,7 +1881,7 @@ class Flow {
       item !== null &&
       item.status === 'running' &&
       item.unassignedAt === null &&
-      this.store.work.approval(item.id)?.state !== 'held' &&
+      this.store.work.approval(item.id)?.state !== 'pending' &&
       !this.interactive(item) &&
       this.context.questionCard?.(session.id) === true
     );

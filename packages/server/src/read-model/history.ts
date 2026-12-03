@@ -521,6 +521,7 @@ class Builder {
           break;
         // Shown with the status, state, outcome or snooze they belong to, or internal.
         case 'workItem.failedStep':
+        // Written only before approvals were records, when it meant pending or kept; old History entries keep it.
         case 'workItem.approvalHeld':
         case 'workItem.doneAt':
         case 'workItem.doneReason':

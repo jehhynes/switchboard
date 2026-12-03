@@ -727,8 +727,8 @@ describe('Store', () => {
 
     expect(store.work.workItem(1)?.status).toBe('awaiting-approval');
     expect(store.work.approval(1)?.state).toBe('none');
-    store.work.setApprovalState(1, 'held');
-    expect(store.work.approval(1)?.state).toBe('held');
+    store.work.setApprovalState(1, 'pending');
+    expect(store.work.approval(1)?.state).toBe('pending');
     store.close();
   });
 

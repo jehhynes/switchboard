@@ -192,7 +192,7 @@ const APPROVAL: Columns<Approval> = {
   prompt: text,
   summary: optionalText,
   draft: optionalText,
-  state: oneOf<ApprovalState>({ held: true, kept: true, none: true }),
+  state: oneOf<ApprovalState>({ pending: true, kept: true, none: true }),
 };
 
 /** Reads an `approvals` row; throws naming the column when the row does not hold an approval. */

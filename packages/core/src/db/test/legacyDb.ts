@@ -12,8 +12,20 @@ export function legacyDb(path: string): DatabaseSync {
   return db;
 }
 
-/** Returns a database the current schema wrote to the schema before the server's own events had the actor `server`: their actor is `hub`. */
+/** Returns a database the current schema wrote to the schema before an approval pending during a resumed run was stored as `pending`: it is `held`. */
+export function withHeldApprovals(db: DatabaseSync): void {
+  db.exec(`ALTER TABLE approvals RENAME COLUMN state TO stateAfter;
+    ALTER TABLE approvals ADD COLUMN state TEXT NOT NULL DEFAULT 'none' CHECK (state IN ('held', 'kept', 'none'));
+    UPDATE approvals SET state = CASE stateAfter WHEN 'pending' THEN 'held' ELSE stateAfter END;
+    ALTER TABLE approvals DROP COLUMN stateAfter;`);
+}
+
+/**
+ * Returns a database the current schema wrote to the schema before the server's own events had the actor `server`: their actor is `hub`; and
+ * approvals stored `held`, which came later.
+ */
 export function withHubActor(db: DatabaseSync): void {
+  withHeldApprovals(db);
   db.exec(`UPDATE events SET actor = 'hub' WHERE actor = 'server';`);
 }
 
