@@ -1,4 +1,6 @@
-import { isRecord } from './board.js';
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 /** A GitHub answer that lacks a field a read uses, or holds it malformed; the message names the read and the field. */
 export class ResponseError extends Error {}

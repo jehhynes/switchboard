@@ -1,3 +1,4 @@
+import { isRecord } from '../response.js';
 import type { Anchor, ContextResult, LinkCheck, PolledTicket, PollResult, Source, Ticket, TicketBlocker, TicketLookup } from '@switchboard/core';
 import { clip } from '@switchboard/core';
 import type { GithubConfig } from '../config.js';
@@ -7,9 +8,9 @@ import { CONTEXT_QUERY, FIELD_QUERY, ISSUE_QUERY, ISSUES_QUERY, PULL_REQUEST_QUE
 import type { Roles, RolesResult } from './roles.js';
 import { NO_ISSUE, readAssigned, readAssignment } from './assignment.js';
 import { keyOf, ownerName, parseKey, refOf } from './keys.js';
-import { boardItem, isProject, isRecord } from '../board.js';
+import { boardItem, isProject } from './board.js';
 import { absentOr, checkNodes, isActor, isChecks, nodesOf, ResponseError } from '../response.js';
-import type { ProjectItem, ProjectRef } from '../board.js';
+import type { ProjectItem, ProjectRef } from './board.js';
 import type { IssueId } from './keys.js';
 
 /** Each issue body, comment and review-thread comment is clipped to this many characters (GC). */

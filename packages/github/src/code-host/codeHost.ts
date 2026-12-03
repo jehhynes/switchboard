@@ -1,5 +1,5 @@
 import type { CodeHost, PullRequestsResult, PullRequestStatus, SourceSettings, StackQuery, StackResult } from '@switchboard/core';
-import { isRecord } from '../board.js';
+import { isRecord } from '../response.js';
 import { spawnGh } from '../gh.js';
 import type { Gh } from '../gh.js';
 import { checkNodes, isChecks, ResponseError } from '../response.js';

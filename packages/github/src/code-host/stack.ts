@@ -1,5 +1,5 @@
 import type { PullStack, PullState, StackPull, StackResult } from '@switchboard/core';
-import { isRecord } from '../board.js';
+import { isRecord } from '../response.js';
 import type { Gh } from '../gh.js';
 import { nodesOf, ResponseError } from '../response.js';
 

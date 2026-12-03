@@ -1,3 +1,5 @@
+import { isRecord } from '../response.js';
+
 export interface ProjectRef {
   number: number;
   owner: { login: string };
@@ -7,10 +9,6 @@ export interface ProjectItem {
   /** Null for a project the token cannot see. */
   project: ProjectRef | null;
   fieldValueByName: { name: string; updatedAt?: string } | null;
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** A project item's project: null for a project the token cannot see, else its number and owner's login. */
