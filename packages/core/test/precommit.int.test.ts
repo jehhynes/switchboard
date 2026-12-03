@@ -79,4 +79,12 @@ describe('the pre-commit hook with only workspace files staged', gitTimeout, () 
     expect(output).not.toContain('inventory');
     expect(status).toBe(0);
   });
+
+  it('refuses a core test importing a workspace outside its declared dependencies', () => {
+    const { status, output } = commitHook({ 'packages/core/test/new.test.ts': "import '@switchboard/web';\n" });
+
+    expect(status).toBe(1);
+    expect(output).toContain('pre-commit: undeclared core test dependencies');
+    expect(output).toContain('packages/core/test/new.test.ts imports @switchboard/web, absent from packages/core/package.json dependencies and switchboard.testDependencies');
+  });
 });

@@ -17,6 +17,7 @@ import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
 import { checkNames, INVENTORY } from './implementation-names.mjs';
+import { checkCoreTestDependencies } from './test-dependencies.mjs';
 import { runChecks, unitTests, workspaceJobs } from './run-checks.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
 
@@ -71,6 +72,11 @@ if (full || outside.length > 0) {
 
 // The full verify above checks the inventory of implementation names itself.
 const names = checkNames(root);
+const testDependencies = checkCoreTestDependencies(root);
+if (testDependencies.length > 0) {
+  console.error(`pre-commit: undeclared core test dependencies:\n${testDependencies.join('\n')}`);
+  process.exit(1);
+}
 if (names.length > 0) {
   console.error(`pre-commit: the inventory of implementation names, ${INVENTORY}, does not match (docs/testing.md):\n${names.join('\n')}`);
   process.exit(1);

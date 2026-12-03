@@ -18,6 +18,7 @@ import { blockedNames, LIST, STAGED_ONLY } from './blocked-names.mjs';
 import { takeSlot } from './check-lock.mjs';
 import { lowPriority } from './low-priority.mjs';
 import { checkNames, INVENTORY } from './implementation-names.mjs';
+import { checkCoreTestDependencies } from './test-dependencies.mjs';
 import { checkPlan, loadWorkspaces, touchedWorkspaces, unchecked } from './check-plan.mjs';
 import { cleanGitEnv, guardRepo } from './git-guard.mjs';
 import { runChecks, unitTests, workspaceJobs } from './run-checks.mjs';
@@ -43,6 +44,11 @@ if (blocked.length > 0) {
 }
 
 const names = checkNames(root);
+const testDependencies = checkCoreTestDependencies(root);
+if (testDependencies.length > 0) {
+  console.error(`verify: undeclared core test dependencies:\n${testDependencies.join('\n')}`);
+  process.exit(1);
+}
 
 if (names.length > 0) {
   console.error(`verify: the inventory of implementation names, ${INVENTORY}, does not match (docs/testing.md):\n${names.join('\n')}`);
