@@ -1,0 +1,2568 @@
+{
+  "results": [
+    {
+      "event": "adhoc",
+      "refused": "The prompt is empty.",
+      "actions": []
+    },
+    {
+      "event": "adhoc",
+      "refused": "Choose a repo for the prompt.",
+      "actions": []
+    },
+    {
+      "event": "adhoc",
+      "refused": "Choose Claude or Codex.",
+      "actions": []
+    },
+    {
+      "event": "adhoc",
+      "refused": null,
+      "actions": []
+    },
+    {
+      "event": "adhoc",
+      "refused": null,
+      "actions": [
+        {
+          "type": "start-session",
+          "sessionId": "s1",
+          "workItemId": 2
+        }
+      ]
+    },
+    {
+      "event": "new-session",
+      "refused": "Choose a folder for the session.",
+      "actions": []
+    },
+    {
+      "event": "new-session",
+      "refused": null,
+      "actions": [
+        {
+          "type": "start-session",
+          "sessionId": "s2",
+          "workItemId": 3
+        }
+      ]
+    },
+    {
+      "event": "new-session",
+      "refused": null,
+      "actions": [
+        {
+          "type": "start-session",
+          "sessionId": "s3",
+          "workItemId": 4
+        }
+      ]
+    },
+    {
+      "event": "register",
+      "refused": "The title is empty.",
+      "actions": []
+    },
+    {
+      "event": "register",
+      "refused": null,
+      "actions": []
+    },
+    {
+      "event": "register",
+      "refused": "This session is already in Switchboard as adhoc 5.",
+      "actions": []
+    },
+    {
+      "event": "ticket",
+      "refused": "Switchboard already has github 90.",
+      "actions": []
+    },
+    {
+      "event": "ticket",
+      "refused": "dev:question is not a task playbook in the support namespace.",
+      "actions": []
+    },
+    {
+      "event": "ticket",
+      "refused": null,
+      "actions": []
+    },
+    {
+      "event": "ticket",
+      "refused": null,
+      "actions": []
+    },
+    {
+      "event": "ticket",
+      "refused": "Only an ad-hoc or registered work item can move to a ticket.",
+      "actions": []
+    },
+    {
+      "event": "tick",
+      "refused": null,
+      "actions": []
+    },
+    {
+      "event": "run-schedule",
+      "refused": "settings.json has no schedule named nightly.",
+      "actions": []
+    },
+    {
+      "event": "run-schedule",
+      "refused": null,
+      "actions": []
+    },
+    {
+      "event": "run-schedule",
+      "refused": null,
+      "actions": []
+    },
+    {
+      "event": "tick",
+      "refused": null,
+      "actions": []
+    },
+    {
+      "event": "run-schedule",
+      "refused": "cleanup already has an open work item.",
+      "actions": []
+    },
+    {
+      "event": "tick",
+      "refused": null,
+      "actions": []
+    },
+    {
+      "event": "tick",
+      "refused": null,
+      "actions": []
+    },
+    {
+      "event": "tick",
+      "refused": null,
+      "actions": []
+    }
+  ],
+  "histories": [
+    {
+      "ticket": {
+        "id": 1,
+        "source": "adhoc",
+        "sourceKey": "1",
+        "sourceId": null,
+        "title": "Rename the badge",
+        "url": "",
+        "assigned": true,
+        "lastPolledAt": null,
+        "repoRoot": "D:/git/widgets",
+        "pool": false,
+        "sortAt": null,
+        "snoozed": false,
+        "ref": "#1",
+        "number": "",
+        "arrivedAt": 1792072980000,
+        "snoozedUntil": null,
+        "adhocKey": null,
+        "handledAssignmentKey": null,
+        "snoozeComment": null,
+        "blockers": [],
+        "repo": ""
+      },
+      "workItems": [
+        {
+          "id": 1,
+          "ticketId": 1,
+          "playbook": null,
+          "status": "unstarted",
+          "warning": null,
+          "error": null,
+          "unassignedAt": null,
+          "queuedAt": null,
+          "createdAt": 1792072980000,
+          "doneAt": null,
+          "doneReason": null,
+          "statusAt": 1792072980000,
+          "runStartedAt": null,
+          "arrivedAt": null,
+          "parentId": null,
+          "readyAt": null,
+          "orderAt": null,
+          "guidance": null,
+          "provider": "codex",
+          "interactive": false,
+          "titleOrigin": null,
+          "lastProviderName": null,
+          "model": "gpt-5",
+          "prompted": true,
+          "prompt": "Rename the badge\nEverywhere.",
+          "sessions": [],
+          "triages": [],
+          "pastes": [],
+          "states": []
+        }
+      ],
+      "poolTriages": [],
+      "worktree": null,
+      "links": [],
+      "events": [
+        {
+          "id": 2,
+          "at": 1792072980000,
+          "type": "adhoc",
+          "actor": "operator",
+          "ticketId": null,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "repoRoot": "D:/git/widgets",
+            "start": false,
+            "model": " gpt-5 "
+          },
+          "refused": null,
+          "fact": {
+            "type": "adhoc-created"
+          },
+          "changes": [
+            {
+              "entity": "ticket",
+              "entityId": "1",
+              "op": "insert",
+              "workItemId": null,
+              "sessionId": null,
+              "fields": {
+                "repo": [
+                  null,
+                  ""
+                ],
+                "number": [
+                  null,
+                  ""
+                ],
+                "blockers": [
+                  null,
+                  []
+                ],
+                "source": [
+                  null,
+                  "adhoc"
+                ],
+                "sourceKey": [
+                  null,
+                  "1"
+                ],
+                "repoRoot": [
+                  null,
+                  "D:/git/widgets"
+                ],
+                "ref": [
+                  null,
+                  "#1"
+                ],
+                "title": [
+                  null,
+                  "Rename the badge"
+                ],
+                "url": [
+                  null,
+                  ""
+                ],
+                "assigned": [
+                  null,
+                  true
+                ],
+                "pool": [
+                  null,
+                  false
+                ],
+                "snoozed": [
+                  null,
+                  false
+                ]
+              }
+            },
+            {
+              "entity": "workItem",
+              "entityId": "1",
+              "op": "insert",
+              "workItemId": 1,
+              "sessionId": null,
+              "fields": {
+                "ticketId": [
+                  null,
+                  1
+                ],
+                "interactive": [
+                  null,
+                  false
+                ],
+                "provider": [
+                  null,
+                  "codex"
+                ],
+                "status": [
+                  null,
+                  "unstarted"
+                ],
+                "taskPrompt": [
+                  null,
+                  true
+                ],
+                "createdAt": [
+                  null,
+                  1792072980000
+                ]
+              }
+            },
+            {
+              "entity": "workItem",
+              "entityId": "1",
+              "op": "update",
+              "workItemId": 1,
+              "sessionId": null,
+              "fields": {
+                "model": [
+                  null,
+                  "gpt-5"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "recordedSince": null,
+      "revision": null
+    },
+    {
+      "ticket": {
+        "id": 2,
+        "source": "adhoc",
+        "sourceKey": "2",
+        "sourceId": null,
+        "title": "Tidy the docs",
+        "url": "",
+        "assigned": true,
+        "lastPolledAt": null,
+        "repoRoot": "D:/git/widgets",
+        "pool": false,
+        "sortAt": null,
+        "snoozed": false,
+        "ref": "#2",
+        "number": "",
+        "arrivedAt": 1792073040000,
+        "snoozedUntil": null,
+        "adhocKey": null,
+        "handledAssignmentKey": null,
+        "snoozeComment": null,
+        "blockers": [],
+        "repo": ""
+      },
+      "workItems": [
+        {
+          "id": 2,
+          "ticketId": 2,
+          "playbook": null,
+          "status": "running",
+          "warning": null,
+          "error": null,
+          "unassignedAt": null,
+          "queuedAt": null,
+          "createdAt": 1792073040000,
+          "doneAt": null,
+          "doneReason": null,
+          "statusAt": 1792073040000,
+          "runStartedAt": 1792073040000,
+          "arrivedAt": null,
+          "parentId": null,
+          "readyAt": null,
+          "orderAt": null,
+          "guidance": null,
+          "provider": null,
+          "interactive": false,
+          "titleOrigin": null,
+          "lastProviderName": null,
+          "model": null,
+          "prompted": true,
+          "prompt": "Tidy the docs",
+          "sessions": [
+            {
+              "id": "s1",
+              "workItemId": 2,
+              "kind": "task",
+              "provider": "claude",
+              "nativeSessionId": "uuid-1",
+              "shortId": null,
+              "cwd": "D:/git/widgets",
+              "state": "starting",
+              "stateAt": 1792073040000,
+              "turnAt": 1792073040000,
+              "stateDetail": null,
+              "outcome": null,
+              "outcomeDetail": null,
+              "startedAt": 1792073040000,
+              "endedAt": null,
+              "released": false,
+              "releasing": false,
+              "question": null,
+              "reports": [
+                "stage",
+                "worktree",
+                "done",
+                "approval",
+                "link",
+                "paste",
+                "task"
+              ],
+              "retiredIds": [],
+              "external": false,
+              "codeMode": true,
+              "withoutCodeMode": true,
+              "registered": false,
+              "execution": null,
+              "instructionsHash": null,
+              "instructionsCompactionId": null,
+              "launchId": "uuid-2",
+              "lastTree": null,
+              "promptless": false,
+              "rateLimit": null
+            }
+          ],
+          "triages": [],
+          "pastes": [],
+          "states": []
+        }
+      ],
+      "poolTriages": [],
+      "worktree": null,
+      "links": [],
+      "events": [
+        {
+          "id": 3,
+          "at": 1792073040000,
+          "type": "adhoc",
+          "actor": "operator",
+          "ticketId": null,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "repoRoot": "D:/git/widgets",
+            "start": true,
+            "model": null
+          },
+          "refused": null,
+          "fact": {
+            "type": "adhoc-created"
+          },
+          "changes": [
+            {
+              "entity": "ticket",
+              "entityId": "2",
+              "op": "insert",
+              "workItemId": null,
+              "sessionId": null,
+              "fields": {
+                "repo": [
+                  null,
+                  ""
+                ],
+                "number": [
+                  null,
+                  ""
+                ],
+                "blockers": [
+                  null,
+                  []
+                ],
+                "source": [
+                  null,
+                  "adhoc"
+                ],
+                "sourceKey": [
+                  null,
+                  "2"
+                ],
+                "repoRoot": [
+                  null,
+                  "D:/git/widgets"
+                ],
+                "ref": [
+                  null,
+                  "#2"
+                ],
+                "title": [
+                  null,
+                  "Tidy the docs"
+                ],
+                "url": [
+                  null,
+                  ""
+                ],
+                "assigned": [
+                  null,
+                  true
+                ],
+                "pool": [
+                  null,
+                  false
+                ],
+                "snoozed": [
+                  null,
+                  false
+                ]
+              }
+            },
+            {
+              "entity": "workItem",
+              "entityId": "2",
+              "op": "insert",
+              "workItemId": 2,
+              "sessionId": null,
+              "fields": {
+                "ticketId": [
+                  null,
+                  2
+                ],
+                "interactive": [
+                  null,
+                  false
+                ],
+                "status": [
+                  null,
+                  "queued"
+                ],
+                "taskPrompt": [
+                  null,
+                  true
+                ],
+                "createdAt": [
+                  null,
+                  1792073040000
+                ]
+              }
+            },
+            {
+              "entity": "session",
+              "entityId": "s1",
+              "op": "insert",
+              "workItemId": 2,
+              "sessionId": "s1",
+              "fields": {
+                "workItemId": [
+                  null,
+                  2
+                ],
+                "kind": [
+                  null,
+                  "task"
+                ],
+                "provider": [
+                  null,
+                  "claude"
+                ],
+                "nativeSessionId": [
+                  null,
+                  "uuid-1"
+                ],
+                "cwd": [
+                  null,
+                  "D:/git/widgets"
+                ],
+                "state": [
+                  null,
+                  "starting"
+                ],
+                "startedAt": [
+                  null,
+                  1792073040000
+                ],
+                "released": [
+                  null,
+                  false
+                ],
+                "reports": [
+                  null,
+                  [
+                    "stage",
+                    "worktree",
+                    "done",
+                    "approval",
+                    "link",
+                    "paste",
+                    "task"
+                  ]
+                ]
+              }
+            },
+            {
+              "entity": "workItem",
+              "entityId": "2",
+              "op": "update",
+              "workItemId": 2,
+              "sessionId": null,
+              "fields": {
+                "status": [
+                  "queued",
+                  "running"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "recordedSince": null,
+      "revision": null
+    },
+    {
+      "ticket": {
+        "id": 3,
+        "source": "adhoc",
+        "sourceKey": "3",
+        "sourceId": null,
+        "title": "Explain the inbox badge to me",
+        "url": "",
+        "assigned": true,
+        "lastPolledAt": null,
+        "repoRoot": "D:/scratch",
+        "pool": false,
+        "sortAt": null,
+        "snoozed": false,
+        "ref": "#3",
+        "number": "",
+        "arrivedAt": 1792073160000,
+        "snoozedUntil": null,
+        "adhocKey": null,
+        "handledAssignmentKey": null,
+        "snoozeComment": null,
+        "blockers": [],
+        "repo": ""
+      },
+      "workItems": [
+        {
+          "id": 3,
+          "ticketId": 3,
+          "playbook": null,
+          "status": "running",
+          "warning": null,
+          "error": null,
+          "unassignedAt": null,
+          "queuedAt": null,
+          "createdAt": 1792073160000,
+          "doneAt": null,
+          "doneReason": null,
+          "statusAt": 1792073160000,
+          "runStartedAt": 1792073160000,
+          "arrivedAt": null,
+          "parentId": null,
+          "readyAt": null,
+          "orderAt": null,
+          "guidance": null,
+          "provider": null,
+          "interactive": true,
+          "titleOrigin": "generated",
+          "lastProviderName": null,
+          "model": "opus",
+          "prompted": true,
+          "prompt": "Explain the inbox badge to me",
+          "sessions": [
+            {
+              "id": "s2",
+              "workItemId": 3,
+              "kind": "task",
+              "provider": "claude",
+              "nativeSessionId": "uuid-3",
+              "shortId": null,
+              "cwd": "D:/scratch",
+              "state": "starting",
+              "stateAt": 1792073160000,
+              "turnAt": 1792073160000,
+              "stateDetail": null,
+              "outcome": null,
+              "outcomeDetail": null,
+              "startedAt": 1792073160000,
+              "endedAt": null,
+              "released": false,
+              "releasing": false,
+              "question": null,
+              "reports": [
+                "stage",
+                "worktree",
+                "link",
+                "paste",
+                "task"
+              ],
+              "retiredIds": [],
+              "external": false,
+              "codeMode": true,
+              "withoutCodeMode": true,
+              "registered": false,
+              "execution": null,
+              "instructionsHash": null,
+              "instructionsCompactionId": null,
+              "launchId": "uuid-4",
+              "lastTree": null,
+              "promptless": false,
+              "rateLimit": null
+            }
+          ],
+          "triages": [],
+          "pastes": [],
+          "states": []
+        }
+      ],
+      "poolTriages": [],
+      "worktree": null,
+      "links": [],
+      "events": [
+        {
+          "id": 4,
+          "at": 1792073160000,
+          "type": "new-session",
+          "actor": "operator",
+          "ticketId": null,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "repoRoot": "D:/scratch",
+            "provider": null,
+            "model": "opus"
+          },
+          "refused": null,
+          "fact": null,
+          "changes": [
+            {
+              "entity": "ticket",
+              "entityId": "3",
+              "op": "insert",
+              "workItemId": null,
+              "sessionId": null,
+              "fields": {
+                "repo": [
+                  null,
+                  ""
+                ],
+                "number": [
+                  null,
+                  ""
+                ],
+                "blockers": [
+                  null,
+                  []
+                ],
+                "source": [
+                  null,
+                  "adhoc"
+                ],
+                "sourceKey": [
+                  null,
+                  "3"
+                ],
+                "repoRoot": [
+                  null,
+                  "D:/scratch"
+                ],
+                "ref": [
+                  null,
+                  "#3"
+                ],
+                "title": [
+                  null,
+                  "Explain the inbox badge to me"
+                ],
+                "url": [
+                  null,
+                  ""
+                ],
+                "assigned": [
+                  null,
+                  true
+                ],
+                "pool": [
+                  null,
+                  false
+                ],
+                "snoozed": [
+                  null,
+                  false
+                ]
+              }
+            },
+            {
+              "entity": "workItem",
+              "entityId": "3",
+              "op": "insert",
+              "workItemId": 3,
+              "sessionId": null,
+              "fields": {
+                "ticketId": [
+                  null,
+                  3
+                ],
+                "interactive": [
+                  null,
+                  true
+                ],
+                "status": [
+                  null,
+                  "running"
+                ],
+                "taskPrompt": [
+                  null,
+                  true
+                ],
+                "createdAt": [
+                  null,
+                  1792073160000
+                ]
+              }
+            },
+            {
+              "entity": "workItem",
+              "entityId": "3",
+              "op": "update",
+              "workItemId": 3,
+              "sessionId": null,
+              "fields": {
+                "titleOrigin": [
+                  null,
+                  "generated"
+                ],
+                "model": [
+                  null,
+                  "opus"
+                ]
+              }
+            },
+            {
+              "entity": "session",
+              "entityId": "s2",
+              "op": "insert",
+              "workItemId": 3,
+              "sessionId": "s2",
+              "fields": {
+                "workItemId": [
+                  null,
+                  3
+                ],
+                "kind": [
+                  null,
+                  "task"
+                ],
+                "provider": [
+                  null,
+                  "claude"
+                ],
+                "nativeSessionId": [
+                  null,
+                  "uuid-3"
+                ],
+                "cwd": [
+                  null,
+                  "D:/scratch"
+                ],
+                "state": [
+                  null,
+                  "starting"
+                ],
+                "startedAt": [
+                  null,
+                  1792073160000
+                ],
+                "released": [
+                  null,
+                  false
+                ],
+                "reports": [
+                  null,
+                  [
+                    "stage",
+                    "worktree",
+                    "link",
+                    "paste",
+                    "task"
+                  ]
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "recordedSince": null,
+      "revision": null
+    },
+    {
+      "ticket": {
+        "id": 4,
+        "source": "adhoc",
+        "sourceKey": "4",
+        "sourceId": null,
+        "title": "New session",
+        "url": "",
+        "assigned": true,
+        "lastPolledAt": null,
+        "repoRoot": "D:/scratch",
+        "pool": false,
+        "sortAt": null,
+        "snoozed": false,
+        "ref": "#4",
+        "number": "",
+        "arrivedAt": 1792073220000,
+        "snoozedUntil": null,
+        "adhocKey": null,
+        "handledAssignmentKey": null,
+        "snoozeComment": null,
+        "blockers": [],
+        "repo": ""
+      },
+      "workItems": [
+        {
+          "id": 4,
+          "ticketId": 4,
+          "playbook": null,
+          "status": "running",
+          "warning": null,
+          "error": null,
+          "unassignedAt": null,
+          "queuedAt": null,
+          "createdAt": 1792073220000,
+          "doneAt": null,
+          "doneReason": null,
+          "statusAt": 1792073220000,
+          "runStartedAt": 1792073220000,
+          "arrivedAt": null,
+          "parentId": null,
+          "readyAt": null,
+          "orderAt": null,
+          "guidance": null,
+          "provider": "codex",
+          "interactive": true,
+          "titleOrigin": null,
+          "lastProviderName": null,
+          "model": null,
+          "prompted": false,
+          "prompt": null,
+          "sessions": [
+            {
+              "id": "s3",
+              "workItemId": 4,
+              "kind": "task",
+              "provider": "codex",
+              "nativeSessionId": null,
+              "shortId": null,
+              "cwd": "D:/scratch",
+              "state": "starting",
+              "stateAt": 1792073220000,
+              "turnAt": 1792073220000,
+              "stateDetail": null,
+              "outcome": null,
+              "outcomeDetail": null,
+              "startedAt": 1792073220000,
+              "endedAt": null,
+              "released": false,
+              "releasing": false,
+              "question": null,
+              "reports": [
+                "stage",
+                "worktree",
+                "link",
+                "paste",
+                "task",
+                "question"
+              ],
+              "retiredIds": [],
+              "external": false,
+              "codeMode": false,
+              "withoutCodeMode": false,
+              "registered": false,
+              "execution": "app-server",
+              "instructionsHash": null,
+              "instructionsCompactionId": null,
+              "launchId": "uuid-5",
+              "lastTree": null,
+              "promptless": true,
+              "rateLimit": null
+            }
+          ],
+          "triages": [],
+          "pastes": [],
+          "states": []
+        }
+      ],
+      "poolTriages": [],
+      "worktree": null,
+      "links": [],
+      "events": [
+        {
+          "id": 5,
+          "at": 1792073220000,
+          "type": "new-session",
+          "actor": "operator",
+          "ticketId": null,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "repoRoot": "D:/scratch",
+            "provider": "codex",
+            "model": null
+          },
+          "refused": null,
+          "fact": null,
+          "changes": [
+            {
+              "entity": "ticket",
+              "entityId": "4",
+              "op": "insert",
+              "workItemId": null,
+              "sessionId": null,
+              "fields": {
+                "repo": [
+                  null,
+                  ""
+                ],
+                "number": [
+                  null,
+                  ""
+                ],
+                "blockers": [
+                  null,
+                  []
+                ],
+                "source": [
+                  null,
+                  "adhoc"
+                ],
+                "sourceKey": [
+                  null,
+                  "4"
+                ],
+                "repoRoot": [
+                  null,
+                  "D:/scratch"
+                ],
+                "ref": [
+                  null,
+                  "#4"
+                ],
+                "title": [
+                  null,
+                  "New session"
+                ],
+                "url": [
+                  null,
+                  ""
+                ],
+                "assigned": [
+                  null,
+                  true
+                ],
+                "pool": [
+                  null,
+                  false
+                ],
+                "snoozed": [
+                  null,
+                  false
+                ]
+              }
+            },
+            {
+              "entity": "workItem",
+              "entityId": "4",
+              "op": "insert",
+              "workItemId": 4,
+              "sessionId": null,
+              "fields": {
+                "ticketId": [
+                  null,
+                  4
+                ],
+                "interactive": [
+                  null,
+                  true
+                ],
+                "provider": [
+                  null,
+                  "codex"
+                ],
+                "status": [
+                  null,
+                  "running"
+                ],
+                "createdAt": [
+                  null,
+                  1792073220000
+                ]
+              }
+            },
+            {
+              "entity": "session",
+              "entityId": "s3",
+              "op": "insert",
+              "workItemId": 4,
+              "sessionId": "s3",
+              "fields": {
+                "workItemId": [
+                  null,
+                  4
+                ],
+                "kind": [
+                  null,
+                  "task"
+                ],
+                "provider": [
+                  null,
+                  "codex"
+                ],
+                "cwd": [
+                  null,
+                  "D:/scratch"
+                ],
+                "state": [
+                  null,
+                  "starting"
+                ],
+                "startedAt": [
+                  null,
+                  1792073220000
+                ],
+                "released": [
+                  null,
+                  false
+                ],
+                "reports": [
+                  null,
+                  [
+                    "stage",
+                    "worktree",
+                    "link",
+                    "paste",
+                    "task",
+                    "question"
+                  ]
+                ],
+                "execution": [
+                  null,
+                  "app-server"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "recordedSince": null,
+      "revision": null
+    },
+    {
+      "ticket": {
+        "id": 5,
+        "source": "github",
+        "sourceKey": "91",
+        "sourceId": null,
+        "title": "Issue 91",
+        "url": "https://github.com/acme/widgets/issues/91",
+        "assigned": false,
+        "lastPolledAt": null,
+        "repoRoot": "D:/git/widgets",
+        "pool": false,
+        "sortAt": null,
+        "snoozed": false,
+        "ref": "#91",
+        "number": "91",
+        "arrivedAt": 1792073340000,
+        "snoozedUntil": null,
+        "adhocKey": "5",
+        "handledAssignmentKey": null,
+        "snoozeComment": null,
+        "blockers": [],
+        "repo": ""
+      },
+      "workItems": [
+        {
+          "id": 5,
+          "ticketId": 5,
+          "playbook": "dev:question",
+          "status": "running",
+          "warning": null,
+          "error": null,
+          "unassignedAt": null,
+          "queuedAt": null,
+          "createdAt": 1792073340000,
+          "doneAt": null,
+          "doneReason": null,
+          "statusAt": 1792073340000,
+          "runStartedAt": 1792073340000,
+          "arrivedAt": null,
+          "parentId": null,
+          "readyAt": null,
+          "orderAt": null,
+          "guidance": null,
+          "provider": null,
+          "interactive": false,
+          "titleOrigin": null,
+          "lastProviderName": null,
+          "model": null,
+          "prompted": false,
+          "prompt": null,
+          "sessions": [
+            {
+              "id": "s4",
+              "workItemId": 5,
+              "kind": "task",
+              "provider": "claude",
+              "nativeSessionId": "native-r",
+              "shortId": "rrr00000",
+              "cwd": "D:/git/widgets",
+              "state": "running",
+              "stateAt": 1792073340000,
+              "turnAt": 1792073340000,
+              "stateDetail": null,
+              "outcome": null,
+              "outcomeDetail": null,
+              "startedAt": 1792073340000,
+              "endedAt": null,
+              "released": true,
+              "releasing": false,
+              "question": null,
+              "reports": [
+                "stage",
+                "approval",
+                "link",
+                "task"
+              ],
+              "retiredIds": [],
+              "external": true,
+              "codeMode": false,
+              "withoutCodeMode": false,
+              "registered": true,
+              "execution": null,
+              "instructionsHash": null,
+              "instructionsCompactionId": null,
+              "launchId": null,
+              "lastTree": null,
+              "promptless": false,
+              "rateLimit": null
+            }
+          ],
+          "triages": [],
+          "pastes": [],
+          "states": []
+        }
+      ],
+      "poolTriages": [],
+      "worktree": null,
+      "links": [],
+      "events": [
+        {
+          "id": 6,
+          "at": 1792073340000,
+          "type": "register",
+          "actor": "operator",
+          "ticketId": null,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "cwd": "D:/git/widgets"
+          },
+          "refused": null,
+          "fact": {
+            "type": "registered"
+          },
+          "changes": [
+            {
+              "entity": "ticket",
+              "entityId": "5",
+              "op": "insert",
+              "workItemId": null,
+              "sessionId": null,
+              "fields": {
+                "repo": [
+                  null,
+                  ""
+                ],
+                "number": [
+                  null,
+                  ""
+                ],
+                "blockers": [
+                  null,
+                  []
+                ],
+                "source": [
+                  null,
+                  "adhoc"
+                ],
+                "sourceKey": [
+                  null,
+                  "5"
+                ],
+                "repoRoot": [
+                  null,
+                  "D:/git/widgets"
+                ],
+                "ref": [
+                  null,
+                  "#5"
+                ],
+                "title": [
+                  null,
+                  "Prepare fix"
+                ],
+                "url": [
+                  null,
+                  ""
+                ],
+                "assigned": [
+                  null,
+                  true
+                ],
+                "pool": [
+                  null,
+                  false
+                ],
+                "snoozed": [
+                  null,
+                  false
+                ]
+              }
+            },
+            {
+              "entity": "workItem",
+              "entityId": "5",
+              "op": "insert",
+              "workItemId": 5,
+              "sessionId": null,
+              "fields": {
+                "ticketId": [
+                  null,
+                  5
+                ],
+                "interactive": [
+                  null,
+                  false
+                ],
+                "status": [
+                  null,
+                  "running"
+                ],
+                "createdAt": [
+                  null,
+                  1792073340000
+                ]
+              }
+            },
+            {
+              "entity": "session",
+              "entityId": "s4",
+              "op": "insert",
+              "workItemId": 5,
+              "sessionId": "s4",
+              "fields": {
+                "workItemId": [
+                  null,
+                  5
+                ],
+                "kind": [
+                  null,
+                  "task"
+                ],
+                "provider": [
+                  null,
+                  "claude"
+                ],
+                "nativeSessionId": [
+                  null,
+                  "native-r"
+                ],
+                "shortId": [
+                  null,
+                  "rrr00000"
+                ],
+                "cwd": [
+                  null,
+                  "D:/git/widgets"
+                ],
+                "state": [
+                  null,
+                  "running"
+                ],
+                "startedAt": [
+                  null,
+                  1792073340000
+                ],
+                "released": [
+                  null,
+                  true
+                ],
+                "reports": [
+                  null,
+                  [
+                    "stage",
+                    "worktree",
+                    "done",
+                    "approval",
+                    "link",
+                    "paste",
+                    "task"
+                  ]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "at": 1792073460000,
+          "type": "ticket",
+          "actor": "session",
+          "ticketId": 5,
+          "workItemId": 5,
+          "sessionId": "s4",
+          "detail": {
+            "source": "github",
+            "sourceKey": "90",
+            "playbook": null
+          },
+          "refused": "Switchboard already has github 90.",
+          "fact": null,
+          "changes": []
+        },
+        {
+          "id": 11,
+          "at": 1792073520000,
+          "type": "ticket",
+          "actor": "session",
+          "ticketId": 5,
+          "workItemId": 5,
+          "sessionId": "s4",
+          "detail": {
+            "source": "zoho",
+            "sourceKey": "7",
+            "playbook": "dev:question"
+          },
+          "refused": "dev:question is not a task playbook in the support namespace.",
+          "fact": null,
+          "changes": []
+        },
+        {
+          "id": 12,
+          "at": 1792073580000,
+          "type": "ticket",
+          "actor": "session",
+          "ticketId": 5,
+          "workItemId": 5,
+          "sessionId": "s4",
+          "detail": {
+            "source": "github",
+            "sourceKey": "91",
+            "playbook": "dev:question",
+            "adhocKey": "5"
+          },
+          "refused": null,
+          "fact": {
+            "type": "ticket-reported",
+            "source": "github",
+            "sourceKey": "91",
+            "playbook": "dev:question",
+            "from": {
+              "sourceKey": "5",
+              "repoRoot": "D:/git/widgets"
+            }
+          },
+          "changes": [
+            {
+              "entity": "ticket",
+              "entityId": "5",
+              "op": "update",
+              "workItemId": null,
+              "sessionId": null,
+              "fields": {
+                "source": [
+                  "adhoc",
+                  "github"
+                ],
+                "sourceKey": [
+                  "5",
+                  "91"
+                ],
+                "title": [
+                  "Prepare fix",
+                  "Issue 91"
+                ],
+                "url": [
+                  "",
+                  "https://github.com/acme/widgets/issues/91"
+                ],
+                "assigned": [
+                  true,
+                  false
+                ],
+                "ref": [
+                  "#5",
+                  "#91"
+                ],
+                "adhocKey": [
+                  null,
+                  "5"
+                ],
+                "number": [
+                  "",
+                  "91"
+                ]
+              }
+            },
+            {
+              "entity": "workItem",
+              "entityId": "5",
+              "op": "update",
+              "workItemId": 5,
+              "sessionId": null,
+              "fields": {
+                "playbook": [
+                  null,
+                  "dev:question"
+                ]
+              }
+            },
+            {
+              "entity": "session",
+              "entityId": "s4",
+              "op": "update",
+              "workItemId": 5,
+              "sessionId": "s4",
+              "fields": {
+                "reports": [
+                  [
+                    "stage",
+                    "worktree",
+                    "done",
+                    "approval",
+                    "link",
+                    "paste",
+                    "task"
+                  ],
+                  [
+                    "stage",
+                    "approval",
+                    "link",
+                    "task"
+                  ]
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "at": 1792073640000,
+          "type": "ticket",
+          "actor": "session",
+          "ticketId": 5,
+          "workItemId": 5,
+          "sessionId": "s4",
+          "detail": {
+            "source": "github",
+            "sourceKey": "91",
+            "playbook": "dev:question"
+          },
+          "refused": null,
+          "fact": {
+            "type": "ticket-reported",
+            "source": "github",
+            "sourceKey": "91",
+            "playbook": "dev:question",
+            "from": null
+          },
+          "changes": []
+        },
+        {
+          "id": 14,
+          "at": 1792073700000,
+          "type": "ticket",
+          "actor": "session",
+          "ticketId": 5,
+          "workItemId": 5,
+          "sessionId": "s4",
+          "detail": {
+            "source": "github",
+            "sourceKey": "92",
+            "playbook": null
+          },
+          "refused": "Only an ad-hoc or registered work item can move to a ticket.",
+          "fact": null,
+          "changes": []
+        }
+      ],
+      "recordedSince": null,
+      "revision": null
+    },
+    {
+      "ticket": {
+        "id": 6,
+        "source": "github",
+        "sourceKey": "90",
+        "sourceId": null,
+        "title": "Issue 90",
+        "url": "https://github.com/acme/widgets/issues/90",
+        "assigned": false,
+        "lastPolledAt": 1792073460000,
+        "repoRoot": "",
+        "pool": false,
+        "sortAt": null,
+        "snoozed": false,
+        "ref": "#90",
+        "number": "",
+        "arrivedAt": 1792073460000,
+        "snoozedUntil": null,
+        "adhocKey": null,
+        "handledAssignmentKey": null,
+        "snoozeComment": null,
+        "blockers": [],
+        "repo": ""
+      },
+      "workItems": [
+        {
+          "id": 6,
+          "ticketId": 6,
+          "playbook": null,
+          "status": "triaging",
+          "warning": null,
+          "error": null,
+          "unassignedAt": 1792073460000,
+          "queuedAt": null,
+          "createdAt": 1792073460000,
+          "doneAt": null,
+          "doneReason": null,
+          "statusAt": 1792073460000,
+          "runStartedAt": 1792073460000,
+          "arrivedAt": null,
+          "parentId": null,
+          "readyAt": null,
+          "orderAt": null,
+          "guidance": null,
+          "provider": null,
+          "interactive": false,
+          "titleOrigin": null,
+          "lastProviderName": null,
+          "model": null,
+          "prompted": false,
+          "prompt": null,
+          "sessions": [],
+          "triages": [
+            {
+              "id": 1,
+              "ticketId": 6,
+              "workItemId": 6,
+              "playbook": null,
+              "model": null,
+              "startedAt": 1792073460000,
+              "endedAt": null,
+              "error": null,
+              "immediacy": null,
+              "severity": null,
+              "focus": null
+            }
+          ],
+          "pastes": [],
+          "states": []
+        }
+      ],
+      "poolTriages": [],
+      "worktree": null,
+      "links": [],
+      "events": [
+        {
+          "id": 7,
+          "at": 1792073460000,
+          "type": "poll",
+          "actor": "source",
+          "ticketId": null,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "source": "github"
+          },
+          "refused": null,
+          "fact": null,
+          "changes": [
+            {
+              "entity": "ticket",
+              "entityId": "6",
+              "op": "insert",
+              "workItemId": null,
+              "sessionId": null,
+              "fields": {
+                "repo": [
+                  null,
+                  ""
+                ],
+                "number": [
+                  null,
+                  ""
+                ],
+                "blockers": [
+                  null,
+                  []
+                ],
+                "source": [
+                  null,
+                  "github"
+                ],
+                "sourceKey": [
+                  null,
+                  "90"
+                ],
+                "repoRoot": [
+                  null,
+                  ""
+                ],
+                "snoozed": [
+                  null,
+                  false
+                ],
+                "ref": [
+                  null,
+                  "#90"
+                ],
+                "title": [
+                  null,
+                  "Issue 90"
+                ],
+                "url": [
+                  null,
+                  "https://github.com/acme/widgets/issues/90"
+                ],
+                "assigned": [
+                  null,
+                  true
+                ],
+                "pool": [
+                  null,
+                  false
+                ]
+              }
+            },
+            {
+              "entity": "workItem",
+              "entityId": "6",
+              "op": "insert",
+              "workItemId": 6,
+              "sessionId": null,
+              "fields": {
+                "ticketId": [
+                  null,
+                  6
+                ],
+                "createdAt": [
+                  null,
+                  1792073460000
+                ],
+                "status": [
+                  null,
+                  "triaging"
+                ]
+              }
+            },
+            {
+              "entity": "triage",
+              "entityId": "1",
+              "op": "insert",
+              "workItemId": 6,
+              "sessionId": null,
+              "fields": {
+                "ticketId": [
+                  null,
+                  6
+                ],
+                "workItemId": [
+                  null,
+                  6
+                ],
+                "startedAt": [
+                  null,
+                  1792073460000
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "at": 1792073460000,
+          "type": "poll",
+          "actor": "source",
+          "ticketId": null,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "source": "github"
+          },
+          "refused": null,
+          "fact": null,
+          "changes": [
+            {
+              "entity": "ticket",
+              "entityId": "6",
+              "op": "update",
+              "workItemId": null,
+              "sessionId": null,
+              "fields": {
+                "assigned": [
+                  true,
+                  false
+                ]
+              }
+            },
+            {
+              "entity": "workItem",
+              "entityId": "6",
+              "op": "update",
+              "workItemId": 6,
+              "sessionId": null,
+              "fields": {
+                "unassignedAt": [
+                  null,
+                  1792073460000
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "recordedSince": null,
+      "revision": null
+    },
+    {
+      "ticket": {
+        "id": 7,
+        "source": "schedule",
+        "sourceKey": "cleanup",
+        "sourceId": null,
+        "title": "Prune worktrees",
+        "url": "",
+        "assigned": true,
+        "lastPolledAt": null,
+        "repoRoot": "D:/git/widgets",
+        "pool": false,
+        "sortAt": null,
+        "snoozed": false,
+        "ref": "cleanup",
+        "number": "",
+        "arrivedAt": 1792166400000,
+        "snoozedUntil": null,
+        "adhocKey": null,
+        "handledAssignmentKey": null,
+        "snoozeComment": null,
+        "blockers": [],
+        "repo": ""
+      },
+      "workItems": [
+        {
+          "id": 9,
+          "ticketId": 7,
+          "playbook": "ops:cleanup",
+          "status": "queued",
+          "warning": null,
+          "error": null,
+          "unassignedAt": null,
+          "queuedAt": 1792166400000,
+          "createdAt": 1792166400000,
+          "doneAt": null,
+          "doneReason": null,
+          "statusAt": 1792166400000,
+          "runStartedAt": 1792166400000,
+          "arrivedAt": null,
+          "parentId": null,
+          "readyAt": null,
+          "orderAt": null,
+          "guidance": null,
+          "provider": null,
+          "interactive": false,
+          "titleOrigin": null,
+          "lastProviderName": null,
+          "model": null,
+          "prompted": false,
+          "prompt": null,
+          "sessions": [],
+          "triages": [],
+          "pastes": [],
+          "states": []
+        }
+      ],
+      "poolTriages": [],
+      "worktree": null,
+      "links": [],
+      "events": [
+        {
+          "id": 15,
+          "at": 1792073760000,
+          "type": "schedule",
+          "actor": "hub",
+          "ticketId": null,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "name": "cleanup"
+          },
+          "refused": null,
+          "fact": null,
+          "changes": [
+            {
+              "entity": "ticket",
+              "entityId": "7",
+              "op": "insert",
+              "workItemId": null,
+              "sessionId": null,
+              "fields": {
+                "repo": [
+                  null,
+                  ""
+                ],
+                "number": [
+                  null,
+                  ""
+                ],
+                "blockers": [
+                  null,
+                  []
+                ],
+                "source": [
+                  null,
+                  "schedule"
+                ],
+                "sourceKey": [
+                  null,
+                  "cleanup"
+                ],
+                "ref": [
+                  null,
+                  "cleanup"
+                ],
+                "title": [
+                  null,
+                  "Remove finished worktrees"
+                ],
+                "url": [
+                  null,
+                  ""
+                ],
+                "assigned": [
+                  null,
+                  true
+                ],
+                "pool": [
+                  null,
+                  false
+                ],
+                "snoozed": [
+                  null,
+                  false
+                ],
+                "repoRoot": [
+                  null,
+                  "D:/git/widgets"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": 20,
+          "at": 1792166400000,
+          "type": "schedule",
+          "actor": "hub",
+          "ticketId": 7,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "name": "cleanup",
+            "dueAt": 1792166400000,
+            "skipped": false
+          },
+          "refused": null,
+          "fact": {
+            "type": "schedule-due",
+            "dueAt": 1792166400000,
+            "skipped": false
+          },
+          "changes": [
+            {
+              "entity": "workItem",
+              "entityId": "9",
+              "op": "insert",
+              "workItemId": 9,
+              "sessionId": null,
+              "fields": {
+                "ticketId": [
+                  null,
+                  7
+                ],
+                "playbook": [
+                  null,
+                  "ops:cleanup"
+                ],
+                "status": [
+                  null,
+                  "queued"
+                ],
+                "createdAt": [
+                  null,
+                  1792166400000
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": 21,
+          "at": 1792166460000,
+          "type": "run-schedule",
+          "actor": "operator",
+          "ticketId": 7,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "name": "cleanup"
+          },
+          "refused": "cleanup already has an open work item.",
+          "fact": null,
+          "changes": [
+            {
+              "entity": "ticket",
+              "entityId": "7",
+              "op": "update",
+              "workItemId": null,
+              "sessionId": null,
+              "fields": {
+                "title": [
+                  "Remove finished worktrees",
+                  "Prune worktrees"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": 22,
+          "at": 1792771200000,
+          "type": "schedule",
+          "actor": "hub",
+          "ticketId": 7,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "name": "cleanup",
+            "dueAt": 1792771200000,
+            "skipped": true
+          },
+          "refused": null,
+          "fact": {
+            "type": "schedule-due",
+            "dueAt": 1792771200000,
+            "skipped": true
+          },
+          "changes": []
+        },
+        {
+          "id": 25,
+          "at": 1792771260000,
+          "type": "schedule",
+          "actor": "hub",
+          "ticketId": 7,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "name": "cleanup",
+            "runs": "every week on fri at 13:00"
+          },
+          "refused": null,
+          "fact": {
+            "type": "schedule-changed",
+            "runs": "every week on fri at 13:00"
+          },
+          "changes": [
+            {
+              "entity": "ticket",
+              "entityId": "7",
+              "op": "update",
+              "workItemId": null,
+              "sessionId": null,
+              "fields": {
+                "repoRoot": [
+                  "D:/git/widgets",
+                  "D:/git/app"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": 26,
+          "at": 1792771320000,
+          "type": "schedule",
+          "actor": "hub",
+          "ticketId": 7,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "name": "cleanup",
+            "runs": "every week on fri at 12:00"
+          },
+          "refused": null,
+          "fact": {
+            "type": "schedule-changed",
+            "runs": "every week on fri at 12:00"
+          },
+          "changes": [
+            {
+              "entity": "ticket",
+              "entityId": "7",
+              "op": "update",
+              "workItemId": null,
+              "sessionId": null,
+              "fields": {
+                "repoRoot": [
+                  "D:/git/app",
+                  "D:/git/widgets"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "recordedSince": null,
+      "revision": null
+    },
+    {
+      "ticket": {
+        "id": 8,
+        "source": "schedule",
+        "sourceKey": "review",
+        "sourceId": null,
+        "title": "Measure review outcomes",
+        "url": "",
+        "assigned": true,
+        "lastPolledAt": null,
+        "repoRoot": "D:/git/research",
+        "pool": false,
+        "sortAt": null,
+        "snoozed": false,
+        "ref": "review",
+        "number": "",
+        "arrivedAt": 1792073940000,
+        "snoozedUntil": null,
+        "adhocKey": null,
+        "handledAssignmentKey": null,
+        "snoozeComment": null,
+        "blockers": [],
+        "repo": ""
+      },
+      "workItems": [
+        {
+          "id": 8,
+          "ticketId": 8,
+          "playbook": "ops:review",
+          "status": "queued",
+          "warning": null,
+          "error": null,
+          "unassignedAt": null,
+          "queuedAt": 1792073940000,
+          "createdAt": 1792073940000,
+          "doneAt": null,
+          "doneReason": null,
+          "statusAt": 1792073940000,
+          "runStartedAt": 1792073940000,
+          "arrivedAt": null,
+          "parentId": null,
+          "readyAt": null,
+          "orderAt": null,
+          "guidance": null,
+          "provider": null,
+          "interactive": false,
+          "titleOrigin": null,
+          "lastProviderName": null,
+          "model": null,
+          "prompted": false,
+          "prompt": null,
+          "sessions": [],
+          "triages": [],
+          "pastes": [],
+          "states": []
+        }
+      ],
+      "poolTriages": [],
+      "worktree": null,
+      "links": [],
+      "events": [
+        {
+          "id": 16,
+          "at": 1792073760000,
+          "type": "schedule",
+          "actor": "hub",
+          "ticketId": null,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "name": "review"
+          },
+          "refused": null,
+          "fact": null,
+          "changes": [
+            {
+              "entity": "ticket",
+              "entityId": "8",
+              "op": "insert",
+              "workItemId": null,
+              "sessionId": null,
+              "fields": {
+                "repo": [
+                  null,
+                  ""
+                ],
+                "number": [
+                  null,
+                  ""
+                ],
+                "blockers": [
+                  null,
+                  []
+                ],
+                "source": [
+                  null,
+                  "schedule"
+                ],
+                "sourceKey": [
+                  null,
+                  "review"
+                ],
+                "ref": [
+                  null,
+                  "review"
+                ],
+                "title": [
+                  null,
+                  "Measure review outcomes"
+                ],
+                "url": [
+                  null,
+                  ""
+                ],
+                "assigned": [
+                  null,
+                  true
+                ],
+                "pool": [
+                  null,
+                  false
+                ],
+                "snoozed": [
+                  null,
+                  false
+                ],
+                "repoRoot": [
+                  null,
+                  "D:/git/research"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": 19,
+          "at": 1792073940000,
+          "type": "run-schedule",
+          "actor": "operator",
+          "ticketId": 8,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "name": "review"
+          },
+          "refused": null,
+          "fact": {
+            "type": "schedule-run"
+          },
+          "changes": [
+            {
+              "entity": "workItem",
+              "entityId": "8",
+              "op": "insert",
+              "workItemId": 8,
+              "sessionId": null,
+              "fields": {
+                "ticketId": [
+                  null,
+                  8
+                ],
+                "playbook": [
+                  null,
+                  "ops:review"
+                ],
+                "status": [
+                  null,
+                  "queued"
+                ],
+                "createdAt": [
+                  null,
+                  1792073940000
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": 24,
+          "at": 1792771260000,
+          "type": "schedule",
+          "actor": "hub",
+          "ticketId": 8,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "name": "review",
+            "removed": true
+          },
+          "refused": null,
+          "fact": {
+            "type": "schedule-removed"
+          },
+          "changes": []
+        },
+        {
+          "id": 27,
+          "at": 1792771320000,
+          "type": "schedule",
+          "actor": "hub",
+          "ticketId": 8,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "name": "review",
+            "runs": "by hand"
+          },
+          "refused": null,
+          "fact": {
+            "type": "schedule-changed",
+            "runs": "by hand"
+          },
+          "changes": []
+        }
+      ],
+      "recordedSince": null,
+      "revision": null
+    },
+    {
+      "ticket": {
+        "id": 9,
+        "source": "schedule",
+        "sourceKey": "broken",
+        "sourceId": null,
+        "title": "broken",
+        "url": "",
+        "assigned": true,
+        "lastPolledAt": null,
+        "repoRoot": "D:/git/widgets",
+        "pool": false,
+        "sortAt": null,
+        "snoozed": false,
+        "ref": "broken",
+        "number": "",
+        "arrivedAt": 1792073880000,
+        "snoozedUntil": null,
+        "adhocKey": null,
+        "handledAssignmentKey": null,
+        "snoozeComment": null,
+        "blockers": [],
+        "repo": ""
+      },
+      "workItems": [
+        {
+          "id": 7,
+          "ticketId": 9,
+          "playbook": "ops:missing",
+          "status": "failed",
+          "warning": null,
+          "error": "Playbook ops:missing is not loaded.",
+          "unassignedAt": null,
+          "queuedAt": null,
+          "createdAt": 1792073880000,
+          "doneAt": null,
+          "doneReason": null,
+          "statusAt": 1792073880000,
+          "runStartedAt": null,
+          "arrivedAt": null,
+          "parentId": null,
+          "readyAt": null,
+          "orderAt": null,
+          "guidance": null,
+          "provider": null,
+          "interactive": false,
+          "titleOrigin": null,
+          "lastProviderName": null,
+          "model": null,
+          "prompted": false,
+          "prompt": null,
+          "sessions": [],
+          "triages": [],
+          "pastes": [],
+          "states": []
+        }
+      ],
+      "poolTriages": [],
+      "worktree": null,
+      "links": [],
+      "events": [
+        {
+          "id": 17,
+          "at": 1792073760000,
+          "type": "schedule",
+          "actor": "hub",
+          "ticketId": null,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "name": "broken"
+          },
+          "refused": null,
+          "fact": null,
+          "changes": [
+            {
+              "entity": "ticket",
+              "entityId": "9",
+              "op": "insert",
+              "workItemId": null,
+              "sessionId": null,
+              "fields": {
+                "repo": [
+                  null,
+                  ""
+                ],
+                "number": [
+                  null,
+                  ""
+                ],
+                "blockers": [
+                  null,
+                  []
+                ],
+                "source": [
+                  null,
+                  "schedule"
+                ],
+                "sourceKey": [
+                  null,
+                  "broken"
+                ],
+                "ref": [
+                  null,
+                  "broken"
+                ],
+                "title": [
+                  null,
+                  "broken"
+                ],
+                "url": [
+                  null,
+                  ""
+                ],
+                "assigned": [
+                  null,
+                  true
+                ],
+                "pool": [
+                  null,
+                  false
+                ],
+                "snoozed": [
+                  null,
+                  false
+                ],
+                "repoRoot": [
+                  null,
+                  "D:/git/widgets"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "at": 1792073880000,
+          "type": "run-schedule",
+          "actor": "operator",
+          "ticketId": 9,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "name": "broken"
+          },
+          "refused": null,
+          "fact": {
+            "type": "schedule-run"
+          },
+          "changes": [
+            {
+              "entity": "workItem",
+              "entityId": "7",
+              "op": "insert",
+              "workItemId": 7,
+              "sessionId": null,
+              "fields": {
+                "ticketId": [
+                  null,
+                  9
+                ],
+                "playbook": [
+                  null,
+                  "ops:missing"
+                ],
+                "status": [
+                  null,
+                  "failed"
+                ],
+                "error": [
+                  null,
+                  "Playbook ops:missing is not loaded."
+                ],
+                "createdAt": [
+                  null,
+                  1792073880000
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": 23,
+          "at": 1792771260000,
+          "type": "schedule",
+          "actor": "hub",
+          "ticketId": 9,
+          "workItemId": null,
+          "sessionId": null,
+          "detail": {
+            "name": "broken",
+            "removed": true
+          },
+          "refused": null,
+          "fact": {
+            "type": "schedule-removed"
+          },
+          "changes": []
+        }
+      ],
+      "recordedSince": null,
+      "revision": null
+    }
+  ],
+  "schedules": [
+    {
+      "name": "cleanup",
+      "definition": "every week on fri at 12:00",
+      "checkedAt": 1792771320000
+    },
+    {
+      "name": "review",
+      "definition": "by hand",
+      "checkedAt": 1792771320000
+    }
+  ]
+}
