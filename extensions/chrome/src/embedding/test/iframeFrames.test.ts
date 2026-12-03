@@ -9,14 +9,14 @@ describe('iframe document lifecycle', () => {
     });
     const pool = new IframeFrames(host);
     pool.reconcile(1, ['https://github.com/o/r/issues/1']);
-    pool.show({ url: 'https://github.com/o/r/issues/1', left: 0, top: 0, width: 500, height: 400, reload: false, holes: [], dim: 0, modal: false });
+    pool.show({ url: 'https://github.com/o/r/issues/1', left: 0, top: 0, width: 500, height: 400, holes: [], dim: 0, modal: false });
     expect(append).toHaveBeenCalledTimes(1);
   });
   it('creates lazily, hides attached inactive documents, preserves navigation, and disposes closed or old work item frames', () => {
     const host = document.createElement('div'); document.body.append(host);
     const pool = new IframeFrames(host);
     const a = 'https://github.com/o/r/issues/1', b = 'https://github.com/o/r/pull/2';
-    const view = (url: string, reload = false) => ({ url, left: 10, top: 20, width: 500, height: 400, reload, holes: [], dim: 0, modal: false });
+    const view = (url: string) => ({ url, left: 10, top: 20, width: 500, height: 400, holes: [], dim: 0, modal: false });
     pool.reconcile(1, [a, b]); expect(pool.frames.size).toBe(0);
     pool.show(view(a)); const first = pool.frames.get(a)!;
     first.src = 'https://github.com/o/r/issues/8'; pool.show(view(b)); const second = pool.frames.get(b)!;
@@ -24,7 +24,6 @@ describe('iframe document lifecycle', () => {
     expect(first.hasAttribute('inert')).toBe(true); expect(first.getAttribute('aria-hidden')).toBe('true'); expect(second.hasAttribute('inert')).toBe(false);
     pool.show(view(a)); expect(first.src).toBe('https://github.com/o/r/issues/8'); expect(second.style.visibility).toBe('hidden'); expect(first.style.visibility).toBe('visible'); expect(first.hasAttribute('inert')).toBe(false); expect(first.hasAttribute('aria-hidden')).toBe(false);
     pool.show(null); expect(first.hidden).toBe(false); expect(first.style.visibility).toBe('hidden'); expect(first.hasAttribute('inert')).toBe(true); expect(pool.frames.size).toBe(2);
-    pool.show(view(a, true)); expect(first.src).toBe(a);
     expect(first.getAttribute('sandbox')).not.toContain('allow-top-navigation');
     pool.reconcile(1, [b]); expect(first.isConnected).toBe(false); expect(second.isConnected).toBe(true);
     pool.show(view(a)); expect(pool.frames.size).toBe(1);
@@ -37,7 +36,7 @@ describe('iframe document lifecycle', () => {
     const pool = new IframeFrames(host);
     const a = 'https://github.com/o/r/issues/1', b = 'https://github.com/o/r/pull/2';
     pool.reconcile(1, [a, b]);
-    const base = { left: 100, top: 50, width: 600, height: 400, reload: false };
+    const base = { left: 100, top: 50, width: 600, height: 400 };
     pool.show({ url: a, ...base, holes: [{ left: 400, top: 40, width: 200, height: 100, radius: 0 }], dim: 0, modal: false });
     const frame = pool.frames.get(a)!;
     expect(frame.style.clipPath).toBe('path(evenodd, "M0 0H600V400H0Z M300 0H500V90H300Z")');

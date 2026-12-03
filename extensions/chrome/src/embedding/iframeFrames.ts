@@ -1,4 +1,4 @@
-import type { FrameHole, HostPlacement } from './iframeHostController.js';
+import type { FrameHole, FramePlacement } from '@switchboard/core/embedding';
 
 /**
  * The clip-path that cuts `holes` (viewport pixels) out of a frame at `left`, `top` sized `width` by `height`, or '' with none. The even-odd
@@ -76,7 +76,7 @@ export class IframeFrames {
     }
     this.#workItemId = workItemId;
   }
-  show(view: HostPlacement | null): void {
+  show(view: FramePlacement | null): void {
     const selected = view !== null && this.#urls.has(view.url) ? view : null;
     if (selected !== null) {
       let frame = this.frames.get(selected.url);
@@ -91,7 +91,7 @@ export class IframeFrames {
         this.frames.set(selected.url, frame);
         frame.src = selected.url;
         this.host.append(frame);
-      } else if (selected.reload) frame.src = selected.url;
+      }
       Object.assign(frame.style, { left: `${selected.left}px`, top: `${selected.top}px`, width: `${selected.width}px`, height: `${selected.height}px` });
     }
     for (const [url, frame] of this.frames) {

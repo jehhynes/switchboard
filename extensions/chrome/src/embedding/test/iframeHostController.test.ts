@@ -1,51 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { hostPlacement } from '../iframeHostController.js';
+import { framePlacement } from '@switchboard/core/embedding';
 const placement = { type: 'switchboard-iframe', url: 'https://github.com/o/r', left: 100, top: 50, width: 600, height: 400 };
-describe('extension host frame placement', () => {
-  it('accepts only bounded web rectangles and explicit reload', () => {
-    expect(hostPlacement(placement, 900, 700)).toEqual({ url: 'https://github.com/o/r', left: 100, top: 50, width: 600, height: 400, reload: false, holes: [], dim: 0, modal: false });
-    expect(hostPlacement({ ...placement, reload: true }, 900, 700)?.reload).toBe(true);
-    expect(hostPlacement({ ...placement, left: -0.5, top: -0.5 }, 900, 700)).toMatchObject({ left: -0.5, top: -0.5 });
-    for (const data of [
-      null,
-      undefined,
-      false,
-      {},
-      { ...placement, type: 'other' },
-      { ...placement, url: 'bad' },
-      { ...placement, url: 'file:///secret' },
-      { ...placement, url: 'https://u:p@github.com/' },
-      { ...placement, url: `https://github.com/${'x'.repeat(2048)}` },
-      { ...placement, left: -2 },
-      { ...placement, top: NaN },
-      { ...placement, width: Infinity },
-      { ...placement, height: 0 },
-      { ...placement, left: 500 },
-      { ...placement, top: 400 },
-    ])
-      expect(hostPlacement(data, 900, 700)).toBeNull();
-  });
-  it("accepts the page's bounded holes, darkening and modal flag, and refuses a malformed one", () => {
-    const holes = [{ left: 400, top: 40, width: 200, height: 100, radius: 6 }];
-    expect(hostPlacement({ ...placement, holes, dim: 0.45, modal: true }, 900, 700)).toMatchObject({ holes, dim: 0.45, modal: true });
-    const many = Array.from({ length: 17 }, () => holes[0]);
-    for (const extra of [
-      { holes: many },
-      { holes: 'all' },
-      { holes: [null] },
-      { holes: [{ ...holes[0], width: 0 }] },
-      { holes: [{ ...holes[0], left: NaN }] },
-      { holes: [{ ...holes[0], radius: -1 }] },
-      { holes: [{ ...holes[0], height: 5000 }] },
-      { holes: [{ ...holes[0], radius: undefined }] },
-      { dim: -0.1 },
-      { dim: 1.5 },
-      { dim: '0.4' },
-      { modal: 'yes' },
-    ])
-      expect(hostPlacement({ ...placement, ...extra }, 900, 700)).toBeNull();
-  });
-});
 import { IframeHostController } from '../iframeHostController.js';
 import { vi } from 'vitest';
 
@@ -78,7 +33,7 @@ describe('extension host messages', () => {
     const tabs = Array.from({ length: 15 }, (_, i) => `http://site${i}.test:8080/path?q=1#part`);
     expect(send({ ...data, epoch: 'second', seq: 1, url: undefined, tabs })).toBe(true);
     expect(reconcile).toHaveBeenLastCalledWith(1, tabs);
-    for (const url of ['https://desk.zoho.com/agent/ticket/1', 'https://forum.example.com/t/1', 'http://localhost:5000/']) expect(hostPlacement({ ...placement, url }, 900, 700)?.url).toBe(url);
+    for (const url of ['https://desk.zoho.com/agent/ticket/1', 'https://forum.example.com/t/1', 'http://localhost:5000/']) expect(framePlacement({ ...placement, url }, 900, 700)?.url).toBe(url);
   });
   it('refuses messages before authentication, from GitHub or another origin, and hides on missed heartbeats', () => {
     const app = {};
@@ -114,7 +69,7 @@ describe('extension host messages', () => {
     expect(show).not.toHaveBeenCalled();
     expect(title).not.toHaveBeenCalled();
     expect(controller.message(event)).toBe(true);
-    expect(show).toHaveBeenLastCalledWith({ url: 'https://github.com/o/r', left: 100, top: 50, width: 600, height: 400, reload: false, holes: [], dim: 0, modal: false });
+    expect(show).toHaveBeenLastCalledWith({ url: 'https://github.com/o/r', left: 100, top: 50, width: 600, height: 400, holes: [], dim: 0, modal: false });
     expect(title).toHaveBeenLastCalledWith('(2) Switchboard');
     controller.block();
     expect(show).toHaveBeenLastCalledWith(null);
@@ -133,6 +88,29 @@ describe('extension host messages', () => {
     expect(controller.message({ ...event, data: { type: 'switchboard-iframe-disabled' } })).toBe(true);
     expect(leave).toHaveBeenCalledTimes(1);
     expect(controller.message({ ...event, origin: 'https://evil.test', data: { type: 'switchboard-iframe-disabled' } })).toBe(false);
+    expect(leave).toHaveBeenCalledTimes(1);
+  });
+  it('takes each report as the previous page posted it, with and without the layers', () => {
+    const app = {};
+    const show = vi.fn(), reconcile = vi.fn(), title = vi.fn(), leave = vi.fn(), ack = vi.fn();
+    const controller = new IframeHostController({ origin: 'http://localhost:4000', appWindow: () => app, now: () => 0, show, reconcile, title, leave, viewport: () => ({ width: 1920, height: 1080 }), ack });
+    controller.allow();
+    const send = (data: unknown) => controller.message({ source: app, origin: 'http://localhost:4000', data });
+    // Recorded from the page of build f9a2633c, which an open page keeps sending until it reloads.
+    const epoch = '6f1c2d4e-8a9b-4c3d-9e2f-1a2b3c4d5e6f';
+    const tabs = ['https://github.com/o/r/issues/1', 'https://github.com/o/r/pull/99'];
+    expect(send({ type: 'switchboard-iframe', epoch, seq: 1, title: 'Switchboard', item: 1, tabs })).toBe(true);
+    expect(reconcile).toHaveBeenLastCalledWith(1, tabs);
+    expect(show).toHaveBeenLastCalledWith(null);
+    // Before this host says it cuts holes the page leaves the layers out.
+    expect(send({ type: 'switchboard-iframe', epoch, seq: 2, title: 'Switchboard', item: 1, tabs, url: tabs[1], left: 1000, top: 120, width: 900, height: 880 })).toBe(true);
+    expect(show).toHaveBeenLastCalledWith({ url: tabs[1], left: 1000, top: 120, width: 900, height: 880, holes: [], dim: 0, modal: false });
+    expect(send({ type: 'switchboard-iframe', epoch, seq: 3, title: '(2) Switchboard', item: 1, tabs, url: tabs[1], left: 1000, top: 120, width: 900, height: 880, holes: [{ left: 700, top: 300, width: 600, height: 400, radius: 8 }], dim: 0.4, modal: true })).toBe(true);
+    expect(show).toHaveBeenLastCalledWith({ url: tabs[1], left: 1000, top: 120, width: 900, height: 880, holes: [{ left: 700, top: 300, width: 600, height: 400, radius: 8 }], dim: 0.4, modal: true });
+    expect(title).toHaveBeenLastCalledWith('(2) Switchboard');
+    expect(send({ type: 'switchboard-iframe', epoch, seq: 4, title: 'Switchboard', item: null, tabs: [] })).toBe(true);
+    expect(reconcile).toHaveBeenLastCalledWith(null, []);
+    expect(send({ type: 'switchboard-iframe-disabled' })).toBe(true);
     expect(leave).toHaveBeenCalledTimes(1);
   });
 });

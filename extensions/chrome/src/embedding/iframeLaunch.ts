@@ -1,4 +1,4 @@
-import { frameUrl } from './iframeUrl.js';
+import { frameUrl } from '@switchboard/core/embedding';
 import { iframeTab } from './iframe.js';
 
 export interface HostTab { id?: number; windowId?: number; url?: string; pendingUrl?: string }

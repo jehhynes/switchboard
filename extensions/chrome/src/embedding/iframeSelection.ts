@@ -1,4 +1,4 @@
-import { frameUrl } from './iframeUrl.js';
+import { frameUrl } from '@switchboard/core/embedding';
 export interface HostSelection { workItemId: number; url: string | null }
 /** Consumes a launch fragment once, so an app reload cannot replay an old selection. */
 export function consumeSelection(href: string, send: (selection: HostSelection) => void, replace: (url: string) => void): boolean {

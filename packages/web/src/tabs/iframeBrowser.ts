@@ -1,22 +1,20 @@
 import type { PageRow } from '@switchboard/protocol';
-import { BROWSER_EXTENSION_ID, EXTENSION_PORT } from '@switchboard/core/serverRecord';
+import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';
+import { FRAME_HOLES_MAX, frameUrl as sharedFrameUrl } from '@switchboard/core/embedding';
+import type { FrameHole, FrameLayers, FrameReport, PageMessage } from '@switchboard/core/embedding';
 import { knownLinkView, type LinkContext, type LinkView } from '@switchboard/core/linkKinds';
 
 /** Must match the key-derived ID verified by extensions/chrome/src/test/manifest.test.ts. */
 export const IFRAME_EXTENSION_ID = BROWSER_EXTENSION_ID;
 export const IFRAME_RENEW_MS = 30_000;
 
-/** Only bounded web URLs without embedded credentials may enter a website frame. */
+/** Whether a website frame may load `url` beside this page ({@link sharedFrameUrl}). */
 export function frameUrl(url: string): boolean {
-  try {
-    const value = new URL(url);
-    const loopback = (host: string): boolean => host === '127.0.0.1' || host === 'localhost';
-    const server = new URL(location.href);
-    if (value.origin === server.origin || (loopback(value.hostname) && (value.port === String(EXTENSION_PORT) || (loopback(server.hostname) && value.protocol === server.protocol && value.port === server.port)))) return false;
-    return url.length <= 2048 && (value.protocol === 'http:' || value.protocol === 'https:') && value.username === '' && value.password === '';
-  } catch {
-    return false;
-  }
+  return sharedFrameUrl(url, location.href);
+}
+/** Posts to the extension's host page, this page's parent when the host shows it. */
+export function postToHost(message: PageMessage): void {
+  window.parent.postMessage(message, `chrome-extension://${IFRAME_EXTENSION_ID}`);
 }
 /** What the page reads of the browser to tell whether it can install the extension: its user agent string and, where it has them, its client hints. */
 export interface BrowserIdentity {
@@ -110,23 +108,11 @@ export function frameItem(row: PageRow | null): number | null {
   return row === null ? null : (row.workItemId ?? (row.ticketId === null ? null : -row.ticketId));
 }
 
-/** A page layer over the website frame, in viewport pixels, that the extension host cuts out of the frame (extensions/chrome/src/embedding/iframeFrames.ts). */
-export interface FrameHole {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  radius: number;
-}
 /** What of the page draws over the website frame: the layers to cut out of it, and a modal backdrop's darkening, 0 to 1. */
-export interface FrameCover {
-  holes: FrameHole[];
-  dim: number;
-  modal: boolean;
+export interface FrameCover extends FrameLayers {
   /** The frame cannot show: an opaque backdrop or more layers than the host takes. */
   hide: boolean;
 }
-export const FRAME_HOLES_MAX = 16;
 
 const overlaps = (a: DOMRect, b: DOMRect): boolean => a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
@@ -351,7 +337,7 @@ export class IframeBrowser {
   #discard(): void {
     // Kept for when the work item is followed again, as after the host's reconnect, which discards the frame.
     if (this.#item !== null) this.#keep(this.#item, this.kept(this.#item)!);
-    if (this.#hosted) window.parent.postMessage({ type: 'switchboard-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: null, tabs: [] }, `chrome-extension://${IFRAME_EXTENSION_ID}`);
+    if (this.#hosted) postToHost({ type: 'switchboard-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: null, tabs: [] });
     this.#root?.remove();
     this.#root = null;
     this.#slot = null;
@@ -449,11 +435,8 @@ export class IframeBrowser {
     if (!this.#hosted) return;
     const rect = visible && this.#ready && this.#slot?.isConnected === true && cover?.hide !== true ? this.#slot.getBoundingClientRect() : null;
     const layers = cover === undefined ? {} : { holes: cover.holes, dim: cover.dim, modal: cover.modal };
-    const message =
-      rect === null
-        ? { type: 'switchboard-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: this.#hostItem(), tabs: this.tabs.map((link) => link.url) }
-        : { type: 'switchboard-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: this.#hostItem(), tabs: this.tabs.map((link) => link.url), url: this.#url, left: rect.left, top: rect.top, width: rect.width, height: rect.height, ...layers };
-    window.parent.postMessage(message, `chrome-extension://${IFRAME_EXTENSION_ID}`);
+    const tabs: FrameReport = { type: 'switchboard-iframe', epoch: this.#epoch, seq: ++this.#seq, title: document.title, item: this.#hostItem(), tabs: this.tabs.map((link) => link.url) };
+    postToHost(rect === null ? tabs : { ...tabs, url: this.#url, left: rect.left, top: rect.top, width: rect.width, height: rect.height, ...layers });
   }
   dispose(): void {
     this.configure(false);

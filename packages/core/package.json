@@ -143,6 +143,11 @@
       "types": "./dist/routes/extensionRoutes.d.ts",
       "default": "./dist/routes/extensionRoutes.js"
     },
+    "./embedding": {
+      "source": "./src/routes/embedding.ts",
+      "types": "./dist/routes/embedding.d.ts",
+      "default": "./dist/routes/embedding.js"
+    },
     "./deviceRoutes": {
       "source": "./src/routes/deviceRoutes.ts",
       "types": "./dist/routes/deviceRoutes.d.ts",

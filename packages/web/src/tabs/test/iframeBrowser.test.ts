@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { IframeBrowser, canInstallExtension, colorAlpha, frameCover, frameLink, frameUrl, frameLinks, FRAME_HOLES_MAX } from '../iframeBrowser.js';
+import { IframeBrowser, canInstallExtension, colorAlpha, frameCover, frameLink, frameUrl, frameLinks } from '../iframeBrowser.js';
+import { FRAME_HOLES_MAX } from '@switchboard/core/embedding';
 import type { PageRow } from '@switchboard/protocol';
 const row = (id = 1): PageRow => ({ workItemId: id, ticket: `gh ${id}`, sourceKind: 'github', url: `https://github.com/o/r/issues/${id}`, links: [{ label: 'PR', url: 'https://github.com/o/r/pull/3', kind: 'pr' }, { label: 'Duplicate', url: `https://github.com/o/r/issues/${id}` }, { label: 'Other', url: 'https://example.com/' }] }) as PageRow;
 async function rig(answer: unknown = { ok: true }) {

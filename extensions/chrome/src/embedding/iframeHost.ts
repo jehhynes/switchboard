@@ -5,11 +5,13 @@ import { HostFocus } from './hostFocus.js';
 import { consumeSelection } from './iframeSelection.js';
 import { IframeFrames } from './iframeFrames.js';
 import { IframeHostController } from './iframeHostController.js';
+import type { HostMessage } from '@switchboard/core/embedding';
 const app = document.querySelector<HTMLIFrameElement>('#app')!;
 const frames = new IframeFrames(document.body);
 const note = document.querySelector<HTMLElement>('#note')!;
 const origin = new URL(location.href).searchParams.get('origin');
 let hostAccess: IframeHostAccess | null = null;
+const post = (message: HostMessage): void => { if (origin !== null) app.contentWindow?.postMessage(message, origin); };
 const controller = new IframeHostController({
   origin: origin ?? '',
   appWindow: () => app.contentWindow,
@@ -21,12 +23,12 @@ const controller = new IframeHostController({
   leave: () => void hostAccess?.leave(),
   show: (view) => frames.show(view),
   reconcile: (workItemId, urls) => frames.reconcile(workItemId, urls),
-  ack: () => { if (origin !== null) app.contentWindow?.postMessage({ type: 'switchboard-iframe-holes' }, origin); },
+  ack: () => post({ type: 'switchboard-iframe-holes' }),
 });
 let appLoaded = false;
 function selectFromHash(): void {
   if (origin === null || !appLoaded) return;
-  consumeSelection(location.href, (selection) => app.contentWindow?.postMessage({ type: 'switchboard-iframe-select', ...selection }, origin), (url) => history.replaceState(null, '', url));
+  consumeSelection(location.href, (selection) => post({ type: 'switchboard-iframe-select', ...selection }), (url) => history.replaceState(null, '', url));
 }
 app.addEventListener('load', () => {
   if (app.getAttribute('src') === null) return;
@@ -39,7 +41,7 @@ window.addEventListener('message', (event) => controller.message(event));
 setInterval(() => controller.tick(), 5_000);
 const focus = new HostFocus(
   () => appLoaded && !app.hidden && document.visibilityState !== 'hidden' && document.hasFocus(),
-  (focused) => { if (origin !== null) app.contentWindow?.postMessage({ type: 'switchboard-iframe-focus', focused }, origin); },
+  (focused) => post({ type: 'switchboard-iframe-focus', focused }),
 );
 const reportFocus = (force = false): void => focus.report(force);
 setInterval(() => reportFocus(), 250);
@@ -47,7 +49,7 @@ window.addEventListener('focus', () => reportFocus());
 window.addEventListener('blur', () => setTimeout(() => reportFocus(), 0));
 document.addEventListener('visibilitychange', () => reportFocus());
 const resume = (): void => {
-  if (document.visibilityState !== 'hidden' && origin !== null) app.contentWindow?.postMessage({ type: 'switchboard-iframe-resume' }, origin);
+  if (document.visibilityState !== 'hidden') post({ type: 'switchboard-iframe-resume' });
 };
 window.addEventListener('focus', resume);
 document.addEventListener('visibilitychange', resume);

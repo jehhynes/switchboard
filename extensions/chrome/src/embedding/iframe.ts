@@ -1,4 +1,4 @@
-import { frameUrl } from './iframeUrl.js';
+import { frameUrl } from '@switchboard/core/embedding';
 import { loopbackUrl, parsedAnswer, withinDeadline } from '../bridge/server.js';
 import type { HostAccess, HostRefusal } from './iframeHostAccess.js';
 import { BROWSER_EXTENSION_ID } from '@switchboard/core/serverRecord';

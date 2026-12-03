@@ -8,7 +8,8 @@ import type { PageFeature } from '../shell/feature.js';
 import type { PageLayers } from '../shell/layers.js';
 import type { TabSetPart } from '../shell/route.js';
 import type { Store } from '../shell/store.js';
-import { canInstallExtension, frameCover, frameLinks, frameUrl, IframeBrowser, IFRAME_EXTENSION_ID, IFRAME_RENEW_MS, isLinkSet } from './iframeBrowser.js';
+import { canInstallExtension, frameCover, frameLinks, frameUrl, IframeBrowser, IFRAME_EXTENSION_ID, IFRAME_RENEW_MS, isLinkSet, postToHost } from './iframeBrowser.js';
+import { hostMessage } from '@switchboard/core/embedding';
 import type { BrowserIdentity, FrameCover, LinkSet } from './iframeBrowser.js';
 import { linksKind, linksStrip } from './linkTabs.js';
 import type { StripKind, TabKind } from './tabs.js';
@@ -409,14 +410,13 @@ export function linksFeature(inputs: LinksInputs): Links {
   document.addEventListener('visibilitychange', resumeIframe, { signal });
   window.addEventListener('message', (event) => {
     if (window.parent === window || event.source !== window.parent || event.origin !== `chrome-extension://${IFRAME_EXTENSION_ID}`) return;
-    if (event.data?.type === 'switchboard-iframe-resume') resumeIframe();
-    if (event.data?.type === 'switchboard-iframe-holes' && iframe.holesAnswered()) reportFrames();
-    if (event.data?.type === 'switchboard-iframe-focus' && typeof event.data.focused === 'boolean') inputs.hostFocus(event.data.focused);
-    if (event.data?.type === 'switchboard-iframe-select') {
-      const { workItemId: asked, url } = event.data;
-      if (!Number.isSafeInteger(asked) || asked <= 0 || !(url === null || typeof url === 'string' && frameUrl(url))) return;
-      host.wait(asked, url);
-      if (inputs.scope()?.workItemId !== asked || inputs.wanted() !== asked) inputs.select(asked);
+    const message = hostMessage(event.data, location.href);
+    if (message?.type === 'switchboard-iframe-resume') resumeIframe();
+    if (message?.type === 'switchboard-iframe-holes' && iframe.holesAnswered()) reportFrames();
+    if (message?.type === 'switchboard-iframe-focus') inputs.hostFocus(message.focused);
+    if (message?.type === 'switchboard-iframe-select') {
+      host.wait(message.workItemId, message.url);
+      if (inputs.scope()?.workItemId !== message.workItemId || inputs.wanted() !== message.workItemId) inputs.select(message.workItemId);
       applyHostSelection();
     }
   }, { signal });
@@ -602,7 +602,7 @@ export function linksFeature(inputs: LinksInputs): Links {
       if (type === 'hello' || type === 'settings') {
         if (atLoad !== inputs.enabled()) iframe.requireReload();
         else iframe.configure(inputs.enabled());
-        if (atLoad === true && !inputs.enabled() && window.parent !== window) window.parent.postMessage({ type: 'switchboard-iframe-disabled' }, `chrome-extension://${IFRAME_EXTENSION_ID}`);
+        if (atLoad === true && !inputs.enabled() && window.parent !== window) postToHost({ type: 'switchboard-iframe-disabled' });
       }
 
       if (type === 'hello' || type === 'scope') {

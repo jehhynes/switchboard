@@ -967,4 +967,43 @@ describe('the page in use', () => {
     page.close();
   });
 
+  it('takes each message as the previous extension host posted it', async () => {
+    const postMessage = vi.fn();
+    const parentWindow = { postMessage } as unknown as Window;
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(parentWindow);
+    onTestFinished(() => { vi.restoreAllMocks(); });
+    window.innerWidth = 1920;
+    const sent: Array<Record<string, unknown>> = [];
+    const page = startPage(root, {
+      fetch: (async (url: string, init?: { body?: string }) => { posts.push({ url, body: init?.body === undefined ? {} : JSON.parse(init.body) }); return { status: 200, ok: true, json: async () => serverAnswer(url, init) }; }) as unknown as typeof globalThis.fetch,
+      EventSource: FakeSource as unknown as typeof EventSource, frame: drawAtOnce, now: () => 10_000,
+      toExtension: async (_id, message) => { sent.push(message); return { ok: true }; },
+    });
+    hello(FakeSource.last!, { settings: { iframeBrowser: true }, groups: [listGroup('progress', [listRow(1, { url: 'https://github.com/o/r/issues/1' })])] });
+    await flush();
+    // Recorded from the host page of build f9a2633c, which an installed extension keeps sending until it updates.
+    const fromHost = (data: unknown): void => { window.dispatchEvent(new MessageEvent('message', { source: parentWindow, origin: 'chrome-extension://hlbibnhgkgnjkbfledhgjblacloneije', data })); };
+    const reports = (): Array<Record<string, unknown>> => postMessage.mock.calls.map(([message]) => message as Record<string, unknown>).filter((message) => message['type'] === 'switchboard-iframe');
+
+    fromHost({ type: 'switchboard-iframe-select', workItemId: 1, url: 'https://github.com/o/r/pull/99' });
+    expect(root.querySelector('[data-action="iframe-open"][data-url="https://github.com/o/r/pull/99"]')?.getAttribute('aria-selected')).toBe('true');
+    await vi.waitFor(() => expect(reports().at(-1)).toMatchObject({ url: 'https://github.com/o/r/pull/99' }), { timeout: 4_000 });
+    expect(reports().at(-1)).not.toHaveProperty('holes');
+
+    fromHost({ type: 'switchboard-iframe-holes' });
+    await vi.waitFor(() => expect(reports().at(-1)).toMatchObject({ url: 'https://github.com/o/r/pull/99', holes: [], dim: 0, modal: false }), { timeout: 4_000 });
+
+    // The page in the host has no focus of its own; the host's says whether the operator is looking.
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    window.dispatchEvent(new Event('blur'));
+    fromHost({ type: 'switchboard-iframe-focus', focused: true });
+    expect(posts.filter((post) => post.url.endsWith('/page-focus')).at(-1)?.body['focused']).toBe(true);
+
+    const enables = sent.filter((message) => message['type'] === 'iframe-enable').length;
+    fromHost({ type: 'switchboard-iframe-resume' });
+    await flush();
+    expect(sent.filter((message) => message['type'] === 'iframe-enable').length).toBeGreaterThan(enables);
+    page.close();
+  });
+
 });
