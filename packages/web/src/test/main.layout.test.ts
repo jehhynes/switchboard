@@ -58,7 +58,7 @@ describe('the page in use', () => {
 
   it("keeps the drawer open under a sheet from its header, past the pointer leaving it and a press in the sheet", () => {
     vi.useFakeTimers();
-    localStorage.setItem('switchboard.listCollapsed', '1');
+    localStorage.setItem('switchboard.listUnpinned', '1');
     window.innerWidth = 1024;
     history.replaceState(null, '', '#w=1');
 
@@ -89,7 +89,7 @@ describe('the page in use', () => {
 
   it('hides the unpinned list in a drawer while a work item is open, shown by its button or a resting pointer and hidden as an auto-hide', () => {
     vi.useFakeTimers();
-    localStorage.setItem('switchboard.listCollapsed', '1');
+    localStorage.setItem('switchboard.listUnpinned', '1');
     window.innerWidth = 1024;
     history.replaceState(null, '', '#w=1');
 
@@ -342,12 +342,14 @@ describe('the page in use', () => {
   it('unpins the list into the drawer and pins it back from the pin at its header, from a click or the keyboard, keeping the choice on the device', () => {
     window.innerWidth = 1440;
     history.replaceState(null, '', '#w=1');
+    // The key an earlier page kept the list hidden under is not read.
+    localStorage.setItem('switchboard.listCollapsed', '1');
 
     const { page, source } = start();
     const pin = () => root.querySelector<HTMLButtonElement>('.side-head .list-pin')!;
 
     hello(source);
-    // Pinned by default: a column, and the pin offers to unpin it.
+    // Pinned by default, whatever an earlier page kept: a column, and the pin offers to unpin it.
     expect(root.classList.contains('drawers')).toBe(false);
     expect(pin().getAttribute('aria-label')).toBe('Unpin list');
     expect(pin().title).toBe('Unpin list');
@@ -357,7 +359,7 @@ describe('the page in use', () => {
     pin().click();
     expect(root.classList.contains('drawers')).toBe(true);
     expect(root.classList.contains('drawer-open')).toBe(false);
-    expect(localStorage.getItem('switchboard.listCollapsed')).toBe('1');
+    expect(localStorage.getItem('switchboard.listUnpinned')).toBe('1');
     expect(document.activeElement).toBe(root.querySelector('.header > .list-toggle'));
     expect(pin().getAttribute('aria-label')).toBe('Pin list');
     expect(pin().querySelector('.codicon-pin')).not.toBeNull();
@@ -377,14 +379,14 @@ describe('the page in use', () => {
     pin().click();
     expect(root.classList.contains('drawers')).toBe(false);
     expect(root.classList.contains('drawer-open')).toBe(false);
-    expect(localStorage.getItem('switchboard.listCollapsed')).toBeNull();
+    expect(localStorage.getItem('switchboard.listUnpinned')).toBeNull();
     expect(document.activeElement).toBe(pin());
     again.page.close();
   });
 
   it('leaves the pin out where the list is a column either way, with no work item open, and keeps it on the History tab', () => {
     window.innerWidth = 1180;
-    localStorage.setItem('switchboard.listCollapsed', '1');
+    localStorage.setItem('switchboard.listUnpinned', '1');
     history.replaceState(null, '', '#');
 
     const listing = start();
@@ -419,7 +421,7 @@ describe('the page in use', () => {
     hello(source);
     expect(document.documentElement.classList.contains('phone')).toBe(true);
     // page.css hides it in the phone's layout; an unpinned choice kept on a wider window does not make a phone's list a drawer.
-    localStorage.setItem('switchboard.listCollapsed', '1');
+    localStorage.setItem('switchboard.listUnpinned', '1');
     resizeTo(699);
     expect(root.classList.contains('drawers')).toBe(false);
     page.close();
@@ -460,13 +462,13 @@ describe('the page in use', () => {
     expect(localStorage.getItem('switchboard.sideWidth')).toBe('420');
     expect(root.classList.contains('drawers')).toBe(true);
     expect(root.classList.contains('drawer-open')).toBe(true);
-    expect(localStorage.getItem('switchboard.listCollapsed')).toBe('1');
+    expect(localStorage.getItem('switchboard.listUnpinned')).toBe('1');
     page.close();
   });
 
   it('shows the drawer on a touch swiping right from the left edge, not on a mouse, a short or a mostly vertical swipe', () => {
     window.innerWidth = 1024;
-    localStorage.setItem('switchboard.listCollapsed', '1');
+    localStorage.setItem('switchboard.listUnpinned', '1');
     history.replaceState(null, '', '#w=1');
 
     const { page, source } = start();

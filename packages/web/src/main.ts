@@ -128,15 +128,8 @@ const SASH_STEP = 16;
 /** How far right a touch from the page's left edge must move, more across than down, to show the drawer. */
 export const SWIPE_OPEN = 40;
 const SIDE_WIDTH = 'switchboard.sideWidth';
-/** Where this device keeps the list unpinned, in the drawer: '1', under the key an earlier page kept the list hidden by its sash. */
-const LIST_UNPINNED = 'switchboard.listCollapsed';
-/**
- * Where earlier pages kept Show message times and notes and a paired device's Fold reply details and Expand replies, which follow
- * `web.messageTimes` and `voice.briefReplies` now (operator decision 2026-11-26); removed on load.
- */
-const OLD_VIEW_KEYS = ['switchboard.messageDetails', 'switchboard.briefReplies', 'switchboard.expandReplies'];
-/** Where an earlier page kept the conversation's text size, which is now fixed; removed on load. */
-const OLD_TEXT_SCALE = 'switchboard.textScale';
+/** Where this device keeps the list unpinned, in the drawer: '1'. */
+const LIST_UNPINNED = 'switchboard.listUnpinned';
 const CHAT_WIDTH = 'switchboard.chatWidth';
 /**
  * The drawer's timing's auto-hide: a pointer resting on the sliver this long shows it, and a drawer shown that way hides once
@@ -217,9 +210,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** The work item and layout More's menu opened in. */
   let tabMenuFor = '';
   // The open work item takes the room first (layout.ts): the list is a column while the operator keeps it pinned, and a drawer otherwise;
-  // History and Artifacts are a column only while they and the conversation fit, and tabs otherwise. A layout choice an earlier page kept is
-  // dropped.
-  device.remove('switchboard.layout');
+  // History and Artifacts are a column only while they and the conversation fit, and tabs otherwise.
   let layout: Layout | null = null;
   const wide = (): boolean => layout?.wide === true;
   // The installed page, as Chrome opens it from its own window; only it reports a column for embedded tabs (architecture.md § Web page).
@@ -503,10 +494,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   // The groups the operator opened or closed on an earlier load.
   view.collapsed = collapsedGroups(device.read(GROUPS_KEY));
 
-  for (const key of [OLD_TEXT_SCALE, ...OLD_VIEW_KEYS]) {
-    device.remove(key);
-  }
-
   /** A drag of a Ready for review row under way (reorder.ts), which the list draws. */
   let dragView: DragView | null = null;
   // The route the page starts on (route.ts): the address's, or the one this device kept for an installed app started again with no hash.
@@ -748,14 +735,6 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   const tabKinds: readonly TabKind[] = [conversationKind, changesKind, filesKind, historyKind, linksKind, documents.artifactsKind, documents.fileKind, consoleKind];
   /** The column's tab where no other applies (`sideFallback`): History while it is open, else Changes, the column's first tab. */
   const columnFallbacks: readonly TabKind[] = [historyKind, changesKind];
-  /** A route with the tab an older address names (`TabKind.legacy`) named as it is now. */
-  const currentRoute = (route: Route): Route => {
-    const t = route.t;
-    // Its own names only, so a name such as `constructor` is no older address's.
-    const now = t === null ? undefined : tabKinds.map((kind) => (kind.legacy !== undefined && Object.hasOwn(kind.legacy, t) ? kind.legacy[t] : undefined)).find((one) => one !== undefined);
-
-    return now === undefined ? route : { ...route, t: now };
-  };
   /** The kind a name names (`TabKind.id`), as a kept tab set or a fixed tab gives it; null for none. */
   const kindNamed = (id: string): TabKind | null => tabKinds.find((kind) => kind.id === id) ?? null;
   /** The kind whose pane the conversation's pane shows, as chosen (`mainTab`), and the column's (`sideTab`). */
@@ -833,15 +812,15 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     // A phone that starts on a conversation puts the list's entry under it, so the browser's back goes to the list as after a row's click. A
     // reload of that entry keeps both and adds none.
     history.replaceState(null, '', LIST_HASH);
-    history.pushState({ [CONVERSATION_ENTRY]: true }, '', routeHash(currentRoute(firstRoute)));
+    history.pushState({ [CONVERSATION_ENTRY]: true }, '', routeHash(firstRoute));
   } else {
     // Outside the phone's layout the mark means nothing, and Back would take an entry from before the page.
     if (!isPhone() && conversationEntry(history.state)) {
       history.replaceState(null, '');
     }
 
-    if ((firstRoute.w !== null || firstRoute.h != null) && location.hash !== routeHash(currentRoute(firstRoute))) {
-      history.replaceState(history.state, '', routeHash(currentRoute(firstRoute)));
+    if (firstRoute.w !== null && location.hash !== routeHash(firstRoute)) {
+      history.replaceState(history.state, '', routeHash(firstRoute));
     }
   }
   // An icon font that failed while the server was out of reach loads again each time the page is live again (fonts.ts).
@@ -2917,7 +2896,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
   /** The route for what the page shows: its work item, and the part of the address of the kind whose pane shows, the column's on a wide page, else the conversation pane's (route.ts). */
   const routeOf = (): Route => {
     const tab = wide() ? sideTab() : mainTab();
-    return { w: wanted(), ...tab.route(), h: null };
+    return { w: wanted(), ...tab.route() };
   };
   /** Puts the route in the address and keeps it on this device, once the work item asked for shows (route.ts). */
   let keptRoute: string | null = null;
@@ -3507,7 +3486,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       return;
     }
 
-    routing.wait(currentRoute(route));
+    routing.wait(route);
 
     if (cause === 'start') {
       selection.start(route.w);
@@ -3546,7 +3525,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
       tabKind = foldedTab();
 
       // A route that names no tab chose none, so the extension answering later still opens a work item with no session on Browser (`openTabs`).
-      if (route.t === null && route.h == null) {
+      if (route.t === null) {
         tabChosen = false;
       }
     }

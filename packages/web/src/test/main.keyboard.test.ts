@@ -144,7 +144,7 @@ it('acts on a row-menu control in place with the phone list still shown', async 
 
 it('keeps the drawer open and shows a row-menu refusal in the toast', async () => {
   window.innerWidth = 1024;
-  localStorage.setItem('switchboard.listCollapsed', '1');
+  localStorage.setItem('switchboard.listUnpinned', '1');
   history.replaceState(null, '', '#w=1');
   const action = { id: 'mark-done' as const, label: 'Mark done', action: 'mark-done', icon: 'check', group: 'state' as const, confirm: null, input: null };
   const source = start([group('review', [row(1, { actions: [action] }), row(2, { actions: [action] }), row(3, { actions: [action] })])]);

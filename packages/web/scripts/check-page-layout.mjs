@@ -156,7 +156,7 @@ const hcase = new URLSearchParams(location.search).get('hcase');
 // The filter case types into History's filter once it shows.
 if (hcase === 'filter') setTimeout(() => { const field = document.querySelector('.hist-filter'); if (field) { field.value = 'refresh'; field.dispatchEvent(new Event('input', { bubbles: true })); } }, 700);
 // The drawer view unpins the list, which is otherwise pinned as a column outside the phone's layout.
-if (view === 'drawer') localStorage.setItem('switchboard.listCollapsed', '1'); else localStorage.removeItem('switchboard.listCollapsed');
+if (view === 'drawer') localStorage.setItem('switchboard.listUnpinned', '1'); else localStorage.removeItem('switchboard.listUnpinned');
 // Every view starts as a first start: all views share one browser profile, and a start with no work item in its hash (the list's, Settings')
 // would otherwise come back to the work item an earlier view kept, and a conversation to the place an earlier drag left it (route.ts).
 localStorage.removeItem('switchboard.route');

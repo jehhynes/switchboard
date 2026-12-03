@@ -74,11 +74,8 @@ export function historyKind(input: HistoryTabInput): TabKind {
     id: 'history',
     shows: () => input.open(),
     pane: { draw: input.draw, classes: () => ['history-pane'], leave: input.leave, keep: input.keep },
-    // An address from before History took the Status tab's place names `status`.
-    legacy: { status: 'history' },
-    // An address from before History was a tab kept it as `h`, which opens the tab.
     open: (route) => {
-      if (route.t !== 'history' && !(route.t === null && route.h != null)) return false;
+      if (route.t !== 'history') return false;
       input.openFor(route.w);
       input.choose();
       return true;

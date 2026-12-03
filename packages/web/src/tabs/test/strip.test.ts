@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { drawSideSwitch, drawTabs } from './strips.js';
 import { artifactUrl } from '../../files/artifactFiles.js';
-import { closedArtifacts, openArtifactsSeen, parseArtifactsSeen, SEEN_UNKNOWN, unknownSeen, unreadArtifacts } from '../../files/artifactState.js';
+import { closedArtifacts, openArtifactsSeen, parseArtifactsSeen, unreadArtifacts } from '../../files/artifactState.js';
 import { newView } from '../../shell/pageUiState.js';
 import type { TabFit } from '../tabs.js';
 import { EMPTY } from '../../shell/pageState.js';

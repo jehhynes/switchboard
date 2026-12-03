@@ -5,15 +5,13 @@ import type { Store } from './store.js';
 
 /**
  * The open work item, its tab `t`, null for its Chat tab, and what the tab shows (`with`), each as the tab's kind names them, writing them
- * (`TabKind.route`) and reading them (`TabKind.open`), an older address's names among them (`TabKind.legacy`). `h` is the ticket whose History an address from before
- * History was a tab showed, with its key, which the page opens as the History tab. `list` is the phone's list (`#list`), which names no work item.
+ * (`TabKind.route`) and reading them (`TabKind.open`). `list` is the phone's list (`#list`), which names no work item.
  */
 export interface Route {
   readonly w: number | null;
   readonly t: string | null;
   /** The address's other parameters, in its order, without empty ones: what the tab shows, as a file and its line or a link's URL. */
   readonly with?: Readonly<Record<string, string>>;
-  readonly h?: { readonly ticketId: number; readonly key: string } | null;
   readonly list?: boolean;
 }
 
@@ -54,18 +52,16 @@ export const whole = (value: string | null | undefined): number | null => {
 };
 
 /** The parameters of a route's own, which `with` leaves out. */
-const OWN = new Set(['w', 't', 'h', 'hk']);
+const OWN = new Set(['w', 't']);
 
 /** The route a hash names, as `#w=12&t=changes&f=src%2Fa.ts`; no work item for any other. */
 export function parseRoute(hash: string): Route {
   if (hash === LIST_HASH) {
-    return { w: null, t: null, with: {}, h: null, list: true };
+    return { w: null, t: null, with: {}, list: true };
   }
 
   const params = new URLSearchParams(hash.replace(/^#/, ''));
   const w = whole(params.get('w'));
-  const ticketId = whole(params.get('h'));
-  const h = ticketId === null ? null : { ticketId, key: params.get('hk') ?? '' };
   const named = new Map<string, string>();
 
   // A name given twice counts the first time, empty or not, as `get` reads it.
@@ -75,7 +71,7 @@ export function parseRoute(hash: string): Route {
     }
   }
 
-  return { w, t: w === null ? null : params.get('t') || null, with: Object.fromEntries([...named].filter(([, value]) => value !== '')), h };
+  return { w, t: w === null ? null : params.get('t') || null, with: Object.fromEntries([...named].filter(([, value]) => value !== '')) };
 }
 
 /** What a tab shows, as a route's `with`: each value given, as text. */
@@ -98,10 +94,6 @@ export function routeHash(route: Route): string {
     }
   }
 
-  if (route.h != null) {
-    params.push(['h', String(route.h.ticketId)], ['hk', route.h.key]);
-  }
-
   return params.length === 0 ? '#' : `#${params.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')}`;
 }
 
@@ -109,7 +101,7 @@ export function routeHash(route: Route): string {
 export function startRoute(hash: string, kept: string | null): Route {
   const own = parseRoute(hash);
 
-  return own.w !== null || own.h != null || own.list === true || kept === null ? own : parseRoute(kept);
+  return own.w !== null || own.list === true || kept === null ? own : parseRoute(kept);
 }
 
 /**
@@ -220,12 +212,7 @@ export function parseTabSets(raw: string | null, parts: readonly TabSetPart[]): 
           parts.every((part) => set[part.name] === undefined || part.valid(set[part.name])) &&
           (set.filesTab === undefined || typeof set.filesTab === 'boolean') &&
           (set.filesFile === undefined || textOrNull(set.filesFile)),
-      ).map(([key, set]) => {
-        // A set kept before History took the Status tab's place names `status`.
-        const kept = set as TabSet;
-
-        return [key, { ...kept, side: kept.side === 'status' ? 'history' : kept.side, tab: kept.tab === 'status' ? 'history' : kept.tab }];
-      }),
+      ),
     ) as Record<string, TabSet>;
   } catch {
     return {};

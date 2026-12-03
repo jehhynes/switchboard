@@ -23,7 +23,7 @@ export function conversationKind(input: ConversationTabInput): TabKind {
     shows: () => true,
     pane: { draw: input.draw, keep: input.keep },
     open: (route) => {
-      if (route.t !== null || route.h != null) return false;
+      if (route.t !== null) return false;
       input.choose();
       return true;
     },

@@ -1263,7 +1263,7 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("follows voice.briefReplies and web.messageTimes from the server's settings on every page, a paired device's too, and drops the keys a device kept them in (operator decision 2026-11-26)", async () => {
+  it("follows voice.briefReplies and web.messageTimes from the server's settings on every page, a paired device's too, and reads no choice a device kept (operator decision 2026-11-26)", async () => {
     const items = [message('m1', 1), reply('r1', 2, { opening: 'Short.\n\nWhole reply.', primaryResponse: 'Short.' }), reply('n1', 3, { opening: 'Next.' })];
     const stamps = () => root.querySelectorAll('.timeline .stamp').length;
     const { page, source } = start();
@@ -1283,7 +1283,7 @@ describe('the page in use', () => {
     expect(posts.filter((post) => post.url.endsWith('/brief-replies'))).toEqual([]);
     page.close();
 
-    // A paired device's old choices are ignored and removed: it follows the settings too.
+    // A paired device's old choices are ignored: it follows the settings too.
     localStorage.setItem('switchboard.briefReplies', '1');
     localStorage.setItem('switchboard.expandReplies', '0');
     localStorage.setItem('switchboard.messageDetails', '1');
@@ -1293,7 +1293,6 @@ describe('the page in use', () => {
     hello(FakeSource.last!, { items, settings: { briefReplies: false, messageTimes: false } });
     expect(shownText()).toContain('Whole reply.');
     expect(stamps()).toBe(1);
-    expect(['switchboard.briefReplies', 'switchboard.expandReplies', 'switchboard.messageDetails'].map((key) => localStorage.getItem(key))).toEqual([null, null, null]);
     FakeSource.last!.emit('settings', { settings: { briefReplies: true, messageTimes: true, diffLayout: 'auto', diffWrap: 'auto' } });
     expect(shownText()).not.toContain('Whole reply.');
     expect(stamps()).toBe(3);

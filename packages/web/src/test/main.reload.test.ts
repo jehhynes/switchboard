@@ -180,7 +180,7 @@ describe('the page in use', () => {
 
   it('starts on the work item and tab this device kept when the address has none, as an installed app started again, and keeps each tab change', async () => {
     window.innerWidth = 375;
-    localStorage.setItem('switchboard.route', '#w=1&t=status');
+    localStorage.setItem('switchboard.route', '#w=1&t=history');
 
     const { page, source } = start();
 
@@ -257,19 +257,19 @@ describe('the page in use', () => {
     window.innerWidth = 1024;
   });
 
-  it('restores the tab each saved address names, its legacy forms among them, in either layout, and keeps the address it shows', async () => {
+  it('restores the tab each saved address names in either layout, reads no name an earlier page wrote, and keeps the address it shows', async () => {
     answers['/v1/conversation/changes'] = { status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.' } };
     answers['/page-history'] = { status: 409, body: { error: 'No such ticket.' } };
     answers['/local-file'] = { status: 404, body: { error: 'not found' } };
     // Each address, the column's tab it shows and the address the page keeps. Without the extension a link tab gives way to Changes, as an
-    // artifact gone, a file tab with no file and a tab no kind knows do.
+    // artifact gone, a file tab with no file and a tab no kind knows do, an earlier page's `status`, `browser` and `h` among them.
     const addresses: Array<[string, string, string]> = [
       ['#w=1', 'changes', '#w=1&t=changes'],
       ['#w=1&t=artifact%3Achat%2Fplan.md', 'artifact:chat/plan.md', '#w=1&t=artifact%3Achat%2Fplan.md'],
       ['#w=1&t=artifact%3Achat%2Fgone.md', 'changes', '#w=1&t=changes'],
       ['#w=1&t=history', 'history', '#w=1&t=history'],
-      ['#w=1&t=status', 'history', '#w=1&t=history'],
-      ['#w=1&h=7&hk=gh%207', 'history', '#w=1&t=history'],
+      ['#w=1&t=status', 'changes', '#w=1&t=changes'],
+      ['#w=1&h=7&hk=gh%207', 'changes', '#w=1&t=changes'],
       ['#w=1&t=console', 'console', '#w=1&t=console'],
       ['#w=1&t=browser', 'changes', '#w=1&t=changes'],
       ['#w=1&t=link&u=https%3A%2F%2Fexample.com%2Fa', 'changes', '#w=1&t=changes'],
@@ -355,8 +355,8 @@ describe('the page in use', () => {
     expect(location.hash).toBe('#w=1&t=files&p=src%2Fa.ts&l=3');
     files.page.close();
 
-    // History is a tab of the work item's: an address from before, which named it apart as `h`, opens that tab.
-    history.replaceState(null, '', '#w=1&h=7&hk=gh%207');
+    // History is a tab of the work item's, which its route opens.
+    history.replaceState(null, '', '#w=1&t=history');
     posts = [];
 
     const third = start();
@@ -453,7 +453,7 @@ describe('the page in use', () => {
   it("applies a phone's conversation entry's route on the browser's forward, showing the Chat tab with the route's tab kept for the column", async () => {
     window.innerWidth = 375;
     history.replaceState(null, '', '#list');
-    history.pushState({ switchboardConversation: true }, '', '#w=2&t=status');
+    history.pushState({ switchboardConversation: true }, '', '#w=2&t=history');
 
     const popped = () => new Promise((resolve) => window.addEventListener('popstate', resolve, { once: true }));
     let pop = popped();
@@ -787,7 +787,7 @@ describe('the page in use', () => {
 
   it("keeps a conversation's kept place through a reload onto another tab, gives it back on A to B to A, and reads the Changes tab again after a reconnect", async () => {
     window.innerWidth = 375;
-    history.replaceState(null, '', '#w=1&t=status');
+    history.replaceState(null, '', '#w=1&t=history');
 
     const { page, source } = start();
 

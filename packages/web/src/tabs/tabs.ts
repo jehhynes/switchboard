@@ -80,9 +80,7 @@ export interface TabKind extends StripKind {
   show?(tab: TabView): void;
   /** Closes one of its tabs, by its close mark; only a kind whose tabs have close marks has one. */
   close?(tab: TabView): void;
-  /** The tab `t` an older address names, by the `t` its kind names it now; only a kind an older address named otherwise has one. */
-  readonly legacy?: Readonly<Record<string, string>>;
-  /** Opens the tab an address names, an older address's among them, as no choice of the operator's; false for an address that names none of its tabs. */
+  /** Opens the tab an address names, as no choice of the operator's; false for an address that names none of its tabs. */
   open(route: Route): boolean;
   /** Its part of the address while its pane shows: `t` and what the tab shows (`with`). */
   route(): Pick<Route, 't' | 'with'>;

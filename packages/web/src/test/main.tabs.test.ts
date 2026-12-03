@@ -156,9 +156,10 @@ describe('the page in use', () => {
 
   it('marks the artifacts this device has not shown at their version with the unread dot, on their tabs and in the More menu, until shown here or on another of its pages', () => {
     window.innerWidth = 1920;
-    // Kept before the page loaded, by an earlier page that kept paths alone: work item 1 seen with chat/a5.md opened; another work item's
-    // opened path does not count.
-    localStorage.setItem('switchboard.artifactsSeen', JSON.stringify({ '1': ['chat/plan.md', 'chat/p.html', 'chat/a5.md'], '2': ['chat/a6.md'] }));
+    // Kept before the page loaded: work item 1 seen with chat/a5.md shown at the version that comes; another work item's shown path does not count.
+    const before = { '1': { 'chat/plan.md': 1_500, 'chat/p.html': 1_500, 'chat/a5.md': 10_005 }, '2': { 'chat/a6.md': 10_006 } };
+
+    localStorage.setItem('switchboard.artifactsSeen', JSON.stringify(before));
     onTestFinished(() => {
       vi.unstubAllGlobals();
     });
@@ -187,18 +188,18 @@ describe('the page in use', () => {
     // No row says whether its tab is closed.
     expect(root.querySelector('#detail .tab-menu')!.textContent).not.toContain('Closed');
 
-    // The work item's hello kept the versions it had of the paths kept alone; a path it did not have stays shown at whatever version comes.
-    expect(JSON.parse(localStorage.getItem('switchboard.artifactsSeen')!)).toEqual({ '1': { 'chat/plan.md': 1_500, 'chat/p.html': 1_500, 'chat/a5.md': -1 }, '2': { 'chat/a6.md': -1 } });
+    // The hello of a work item seen before keeps what was kept.
+    expect(JSON.parse(localStorage.getItem('switchboard.artifactsSeen')!)).toEqual(before);
 
     // Opening one clears its dot and keeps its version for this device, merged with what another page kept meanwhile.
-    localStorage.setItem('switchboard.artifactsSeen', JSON.stringify({ '1': { 'chat/plan.md': 1_500, 'chat/p.html': 1_500, 'chat/a5.md': -1, 'chat/a6.md': 10_006 }, '2': { 'chat/a6.md': -1 } }));
+    localStorage.setItem('switchboard.artifactsSeen', JSON.stringify({ '1': { ...before['1'], 'chat/a6.md': 10_006 }, '2': before['2'] }));
     click('#detail .tab-menu [data-path="chat/a4.md"]');
     click('#detail [data-action="tab-menu"]');
     expect(dotted()).toEqual(['chat/a7.md']);
-    expect(JSON.parse(localStorage.getItem('switchboard.artifactsSeen')!)).toEqual({ '1': { 'chat/plan.md': 1_500, 'chat/p.html': 1_500, 'chat/a5.md': -1, 'chat/a6.md': 10_006, 'chat/a4.md': 10_004 }, '2': { 'chat/a6.md': -1 } });
+    expect(JSON.parse(localStorage.getItem('switchboard.artifactsSeen')!)).toEqual({ '1': { ...before['1'], 'chat/a6.md': 10_006, 'chat/a4.md': 10_004 }, '2': before['2'] });
 
     // Another of this device's pages showing one clears it here too.
-    const kept = JSON.stringify({ '1': { 'chat/plan.md': 1_500, 'chat/p.html': 1_500, 'chat/a5.md': -1, 'chat/a6.md': 10_006, 'chat/a4.md': 10_004, 'chat/a7.md': 10_007 } });
+    const kept = JSON.stringify({ '1': { ...before['1'], 'chat/a6.md': 10_006, 'chat/a4.md': 10_004, 'chat/a7.md': 10_007 } });
 
     localStorage.setItem('switchboard.artifactsSeen', kept);
     window.dispatchEvent(new StorageEvent('storage', { key: 'switchboard.artifactsSeen', newValue: kept }));
@@ -215,9 +216,6 @@ describe('the page in use', () => {
     expect(root.querySelector('#detail .artifact-tab[data-path="chat/a4.md"] .tab-open')!.getAttribute('aria-label')).toBe('Note 4, unread');
     expect(tabDot('chat/a7.md')).toBeNull();
     expect(root.querySelector('#detail .artifact-tab[data-path="chat/a7.md"] .tab-open')!.getAttribute('aria-label')).toBe('Note 7');
-    // An artifact kept without a version does not turn unread when it changes, until it has a version kept.
-    source.emit('artifact', { artifact: { path: 'chat/a5.md', owner: 'chat', kind: 'note', title: 'Note 5', ext: 'md', type: 'markdown', updatedAt: 20_000 } });
-    expect(tabDot('chat/a5.md')).toBeNull();
     click('#detail .artifact-tab[data-path="chat/a4.md"] .tab-open');
     expect(tabDot('chat/a4.md')).toBeNull();
     expect(JSON.parse(localStorage.getItem('switchboard.artifactsSeen')!)['1']['chat/a4.md']).toBe(20_000);
@@ -1036,12 +1034,11 @@ describe('the page in use', () => {
     page.close();
   });
 
-  it("keeps the conversation's text at fixed sizes: drops the old text size key, leaves Ctrl+=, Ctrl+- and Ctrl+0 to the browser, and offers no View options in the header", () => {
+  it("keeps the conversation's text at fixed sizes: reads no old text size, leaves Ctrl+=, Ctrl+- and Ctrl+0 to the browser, and offers no View options in the header", () => {
     localStorage.setItem('switchboard.textScale', '1.25');
 
     const { page, source } = start();
 
-    expect(localStorage.getItem('switchboard.textScale')).toBeNull();
     expect(root.style.getPropertyValue('--chat-scale')).toBe('');
     hello(source);
 
@@ -1087,7 +1084,7 @@ describe('the page in use', () => {
     expect(root.classList.contains('resizing')).toBe(false);
     expect(root.classList.contains('drawers')).toBe(false);
     expect(localStorage.getItem('switchboard.sideWidth')).toBe(String(SIDE_MIN));
-    expect(localStorage.getItem('switchboard.listCollapsed')).toBeNull();
+    expect(localStorage.getItem('switchboard.listUnpinned')).toBeNull();
     sash.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
     sash.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     expect(width()).toBe(`${SIDE_MIN}px`);

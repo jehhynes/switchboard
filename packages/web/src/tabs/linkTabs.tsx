@@ -87,8 +87,6 @@ export function linksKind(input: LinksTabInput): TabKind {
     id: 'browser',
     shows: () => input.browser(),
     pane: { draw: input.draw, classes: () => ['browser-pane'] },
-    // An address from before link tabs had URLs names `browser`, with no URL, which shows the link tabs as they are.
-    legacy: { browser: 'link' },
     open: (route) => {
       if (route.t !== 'link') return false;
 

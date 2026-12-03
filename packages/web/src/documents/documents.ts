@@ -15,7 +15,7 @@ import type { PageFeature } from '../shell/feature.js';
 import type { DeviceStorage } from '../shell/deviceStorage.js';
 import type { ScrollPlace, TabSet } from '../shell/route.js';
 import { artifactsKind } from '../tabs/artifactTabs.js';
-import { ARTIFACTS_SEEN, closedArtifacts, openArtifactsSeen, parseArtifactsSeen, unknownSeen, unreadArtifacts } from '../files/artifactState.js';
+import { ARTIFACTS_SEEN, closedArtifacts, openArtifactsSeen, parseArtifactsSeen, unreadArtifacts } from '../files/artifactState.js';
 import type { ArtifactsSeen } from '../files/artifactState.js';
 import type { TabKind } from '../tabs/tabs.js';
 
@@ -91,7 +91,7 @@ export interface Documents extends PageFeature {
   helloClosed(workItemId: number, closed: readonly Closed[] | null): void;
   /** A `tabs` event's closed artifacts for the work item, read with this page's changes it does not answer over them. */
   tabsClosed(workItemId: number, closed: readonly Closed[], opId: unknown): void;
-  /** A `hello` brought the work item's artifacts: those this device first sees, and those an earlier page kept without a version, count as shown. */
+  /** A `hello` brought the work item's artifacts: those of a work item this device first sees count as shown. */
   helloSeen(): void;
   /** The documents' part of a work item's kept tabs. */
   kept(): Pick<TabSet, 'artifact' | 'files' | 'file'>;
@@ -329,14 +329,12 @@ export function documents(inputs: DocumentsInputs): Documents {
       closed = { workItemId, closed: next };
     },
     helloSeen: () => {
-      // The artifacts a work item has when this device first sees it count as shown, and so do those an earlier page kept without a version,
-      // at the versions they have now; only later ones and later versions are new.
+      // The artifacts a work item has when this device first sees it count as shown, at the versions they have now; only later ones and later
+      // versions are new.
       const workItemId = inputs.workItemId();
-      const kept = readSeen() ?? seen;
-      const unknown = workItemId === null ? [] : unknownSeen(inputs.artifacts(), workItemId, kept);
 
-      if (workItemId !== null && (unknown.length > 0 || kept[String(workItemId)] === undefined)) {
-        opened(unknown);
+      if (workItemId !== null && (readSeen() ?? seen)[String(workItemId)] === undefined) {
+        opened(inputs.artifacts());
       }
     },
     kept: () => {

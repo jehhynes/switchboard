@@ -4,8 +4,8 @@ import type { TabSet, TabSetPart } from '../route.js';
 import { isLinkSet } from '../../tabs/iframeBrowser.js';
 
 describe('the route', () => {
-  it('reads and writes the work item, its tab, what the tab shows and History in the hash, and nothing for anything else', () => {
-    expect(parseRoute('#w=12')).toMatchObject({ w: 12, t: null, with: {}, h: null });
+  it('reads and writes the work item, its tab and what the tab shows in the hash, and nothing for anything else', () => {
+    expect(parseRoute('#w=12')).toEqual({ w: 12, t: null, with: {} });
     expect(parseRoute('#w=12&t=artifact%3Achat%2Freport.md')).toMatchObject({ w: 12, t: 'artifact:chat/report.md' });
     expect(routeHash({ w: 12, t: 'artifact:chat/report.md' })).toBe('#w=12&t=artifact%3Achat%2Freport.md');
     expect(routeHash({ w: 12, t: null })).toBe('#w=12');
@@ -16,22 +16,22 @@ describe('the route', () => {
     expect(changes).toBe('#w=3&t=changes&f=src%2Fa%20b.ts');
     expect(parseRoute(changes)).toMatchObject({ w: 3, t: 'changes', with: { f: 'src/a b.ts' } });
 
-    // What the tab shows, in the order given, before History.
-    const local = routeHash({ w: 3, t: 'file', with: { p: 'D:/w/README.md', l: '40' }, h: { ticketId: 9, key: 'gh 9' } });
+    // What the tab shows, in the order given.
+    const local = routeHash({ w: 3, t: 'file', with: { p: 'D:/w/README.md', l: '40' } });
 
-    expect(local).toBe('#w=3&t=file&p=D%3A%2Fw%2FREADME.md&l=40&h=9&hk=gh%209');
-    expect(parseRoute(local)).toEqual({ w: 3, t: 'file', with: { p: 'D:/w/README.md', l: '40' }, h: { ticketId: 9, key: 'gh 9' } });
+    expect(local).toBe('#w=3&t=file&p=D%3A%2Fw%2FREADME.md&l=40');
+    expect(parseRoute(local)).toEqual({ w: 3, t: 'file', with: { p: 'D:/w/README.md', l: '40' } });
     // A parameter given twice counts the first time; an empty one, and the route's own names, are not what a tab shows.
     expect(parseRoute('#w=3&t=files&p=a&p=b&l=&w=4').with).toEqual({ p: 'a' });
     expect(parseRoute('#w=3&t=files&p=&p=a&l=&l=7&u=&u=https%3A%2F%2Fexample.com%2F').with).toEqual({});
-    expect(routeHash({ w: 3, t: 'files', with: { w: '9', t: 'x', h: '1', p: 'a' } })).toBe('#w=3&t=files&p=a');
+    expect(routeHash({ w: 3, t: 'files', with: { w: '9', t: 'x', p: 'a' } })).toBe('#w=3&t=files&p=a');
     // Nothing a tab shows without a tab.
     expect(routeHash({ w: 3, t: null, with: { f: 'x' } })).toBe('#w=3');
-    // History over the list, with no work item open.
-    expect(parseRoute('#h=9&hk=gh%209')).toMatchObject({ w: null, h: { ticketId: 9, key: 'gh 9' } });
+    // An address from before History was a tab names no work item.
+    expect(parseRoute('#h=9&hk=gh%209')).toEqual({ w: null, t: null, with: {} });
 
     for (const hash of ['', '#', '#w=', '#w=0', '#w=-3', '#w=1.5', '#w=abc', '#t=status', '#t=file&p=a']) {
-      expect(parseRoute(hash)).toMatchObject({ w: null, t: null, with: {}, h: null });
+      expect(parseRoute(hash)).toEqual({ w: null, t: null, with: {} });
     }
   });
 
@@ -57,7 +57,7 @@ describe('the route', () => {
   it("starts on the address's route, or with none in it on the one this device kept, as an installed app started again at its start URL", () => {
     expect(startRoute('#w=3', '#w=9&t=status')).toMatchObject({ w: 3, t: null });
     expect(startRoute('', '#w=9&t=status')).toMatchObject({ w: 9, t: 'status' });
-    expect(startRoute('#h=4&hk=k', '#w=9')).toMatchObject({ w: null, h: { ticketId: 4, key: 'k' } });
+    expect(startRoute('#h=4&hk=k', '#w=9')).toMatchObject({ w: 9, t: null });
     expect(startRoute('', null)).toMatchObject({ w: null, t: null });
     expect(startRoute('', '#')).toMatchObject({ w: null, t: null });
   });
@@ -98,12 +98,12 @@ describe('the route', () => {
     expect(Object.keys(sets)[0]).toBe('w6');
     expect(parseTabSets(JSON.stringify(sets), [])).toEqual(sets);
     expect(parseTabSets(JSON.stringify({ w1: set, w2: { ...set, file: 2 }, w3: { ...set, files: [{ target: 1, line: null }] }, w4: { ...set, changes: 'yes' }, '5': set, w6: null }), [])).toEqual({ w1: set });
-    // A set keeps a feature's part, one whose part the feature refuses is malformed, and one that named Status names History.
+    // A set keeps a feature's part, one whose part the feature refuses is malformed, and one that named Status keeps the name.
     const open: TabSetPart = { name: 'open', valid: (part) => typeof part === 'boolean', keep: () => undefined, restore: () => {} };
 
     expect(parseTabSets(JSON.stringify({ w1: { ...set, open: true }, w2: { ...set, open: 'yes' }, w3: { ...set, side: 'status', tab: 'status' }, w4: { ...set, side: 'history', tab: 'history' } }), [open])).toEqual({
       w1: { ...set, open: true },
-      w3: { ...set, side: 'history', tab: 'history' },
+      w3: { ...set, side: 'status', tab: 'status' },
       w4: { ...set, side: 'history', tab: 'history' },
     });
     // The link tabs' part (linksFeature.ts): those open with their names, the closed ones and the one selected.
