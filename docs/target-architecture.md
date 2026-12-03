@@ -100,6 +100,8 @@ Two kinds of extension point exist, as on the `environments` branch.
 | Settings pages (§11.4) | Sessions, Triage, Sources, Playbooks, Schedules, Alerts and display, Devices, Advanced |
 | Link kinds (§7.2) | GitHub issue, GitHub pull request, generic web |
 
+Report tools are domain entries: the domain lists its own, since no module adds one.
+
 Routes and SSE events are defined once each and collected by the router (§10.2); that is a list of definitions, not an extension mechanism.
 
 One small type serves every registry:
@@ -183,6 +185,8 @@ interface SettingsSchema<T> {
 }
 interface Issue { path: string; message: string; scope: 'file' | 'source' | 'playbook' | 'warning' }
 ```
+
+An issue's `message` is the full sentence the operator reads; a playbook issue's `path` can name the key at fault (`playbooks.<name>.<key>`).
 
 `Field.type` is the closed set text, integer, boolean, list, map, path, select. Fields carry optional `default` and `hint` values; `hint` replaces the default shown in an empty field. A `map` is set in settings.json, not drawn by the editor. Provider fields marked `advanced` go to Advanced: `path` fields under Programs, the rest under Experiments. Issue scopes are today's failure rules (R42, R54): an invalid file keeps the last valid settings, an invalid source is disabled, an invalid playbook is omitted, a retired key warns. Issues carry the field path, so the editor no longer parses sentences.
 
