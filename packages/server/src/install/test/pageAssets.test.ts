@@ -22,7 +22,7 @@ function carried(build: string, text = 'export const x = 1;'): string {
 
 describe('the diff viewer in the Switchboard folder', () => {
   it('installs a build in a folder of its own and removes the build before it', () => {
-    const switchboardFolder = mkdtempSync(join(tmpdir(), 'sb-diff-home-'));
+    const switchboardFolder = mkdtempSync(join(tmpdir(), 'sb-diff-switchboard-'));
     const web = join(switchboardFolder, 'web');
 
     expect(installDiffViewer(carried('aaaaaaaaaaaaaaaa'), web)).toBe('aaaaaaaaaaaaaaaa');
@@ -33,7 +33,7 @@ describe('the diff viewer in the Switchboard folder', () => {
   });
 
   it('installs nothing from a dist that carries no diff viewer, or a manifest with a bad build or file name', () => {
-    const web = join(mkdtempSync(join(tmpdir(), 'sb-diff-home-')), 'web');
+    const web = join(mkdtempSync(join(tmpdir(), 'sb-diff-switchboard-')), 'web');
     const badFile = carried('eeeeeeeeeeeeeeee');
 
     writeFileSync(join(badFile, 'manifest.json'), JSON.stringify({ build: 'eeeeeeeeeeeeeeee', files: ['../../server.js'] }));
@@ -44,7 +44,7 @@ describe('the diff viewer in the Switchboard folder', () => {
   });
 
   it('serves only the files its manifest lists, gzipped too, and kept by the browser', () => {
-    const switchboardFolder = mkdtempSync(join(tmpdir(), 'sb-diff-home-'));
+    const switchboardFolder = mkdtempSync(join(tmpdir(), 'sb-diff-switchboard-'));
 
     installDiffViewer(carried('cccccccccccccccc', 'export const big = "' + 'x'.repeat(5000) + '";'), join(switchboardFolder, 'web'));
 

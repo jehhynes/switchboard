@@ -141,7 +141,7 @@ describe('server entry point', () => {
     expect(none.code).toBe(2);
     expect(none.stderr).toBe('The Switchboard server is not running.\n');
 
-    // A server run from the built entry point, with nothing installed in its home, has no bundle to restart onto.
+    // A server run from the built entry point, with nothing installed in its Switchboard folder, has no bundle to restart onto.
     start('--idle-ms=60000');
 
     const plain = await recorded();

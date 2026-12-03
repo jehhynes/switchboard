@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { serverRunning, lockAddress, scriptFolder, stoppedFolders } from '../hookFolders.js';
 
-describe('scriptHome', () => {
+describe('scriptFolder', () => {
   it('reads the Switchboard folder of each script Switchboard installs, with either slash', () => {
     expect(scriptFolder('C:/Temp/sb-live-folder-a/.switchboard/codex-hook.mjs')).toBe('C:/Temp/sb-live-folder-a/.switchboard');
     expect(scriptFolder('C:\\Users\\me\\.switchboard\\hook.mjs')).toBe('C:/Users/me/.switchboard');
@@ -53,7 +53,7 @@ describe('serverRunning', () => {
   });
 });
 
-describe('stoppedHomes', () => {
+describe('stoppedFolders', () => {
   const profile = 'C:/Users/me';
 
   it('runs the plan once to learn the folders, and returns those whose server does not run, checking each once', async () => {

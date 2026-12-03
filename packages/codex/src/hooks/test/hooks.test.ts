@@ -113,7 +113,7 @@ describe('planCodexHooks', () => {
     expect(hooks['Interrupt']).toBeUndefined();
     expect(hooks['PreToolUse']).toEqual([{ matcher: 'x', hooks: [other] }, own()]);
     expect(hooks['PostToolUse']).toEqual([{ hooks: [entry('C:/tools', 'codex-hook.mjs')] }, own()]);
-    // This server's own home is never checked.
+    // This server's Switchboard folder is never checked.
     expect([...new Set(asked)].sort()).toEqual([live, gone].sort());
     expect(planCodexHooks(plan.text, HOOK, CONTRACT, 'node', (switchboardFolder) => switchboardFolder === gone)).toEqual({ unchanged: true });
   });

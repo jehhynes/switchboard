@@ -129,18 +129,18 @@ describe('allowedPath', () => {
   });
 
   it('never takes a single file inside a never folder, such as the Switchboard folder, by any spelling or link', async () => {
-    const keys = join(dir, 'home', 'server.json');
+    const keys = join(dir, '.switchboard', 'server.json');
 
-    mkdirSync(join(dir, 'home'));
+    mkdirSync(join(dir, '.switchboard'));
     writeFileSync(keys, '{"token":"fake"}');
-    symlinkSync(join(dir, 'home'), join(dir, 'linked-home'), 'junction');
-    expect(await allowedPath({ ...roots, files: [keys], never: [join(dir, 'home')] }, keys)).toBeNull();
-    expect(await allowedPath({ ...roots, files: [join(dir, 'linked-home', 'server.json')], never: [join(dir, 'home')] }, join(dir, 'linked-home', 'server.json'))).toBeNull();
+    symlinkSync(join(dir, '.switchboard'), join(dir, 'linked-switchboard'), 'junction');
+    expect(await allowedPath({ ...roots, files: [keys], never: [join(dir, '.switchboard')] }, keys)).toBeNull();
+    expect(await allowedPath({ ...roots, files: [join(dir, 'linked-switchboard', 'server.json')], never: [join(dir, '.switchboard')] }, join(dir, 'linked-switchboard', 'server.json'))).toBeNull();
     expect(await allowedPath({ ...roots, files: [keys], never: [join(dir, 'missing')] }, keys)).toBeNull();
     expect(await allowedPath({ ...roots, files: [keys], never: [join(dir, 'outside')] }, keys)).toBe(await realpath(keys));
     // Nor through a root that holds it, as a session working in the home folder makes its .switchboard one.
-    expect(await allowedPath({ ...roots, cwd: dir, folders: [dir], never: [join(dir, 'home')] }, keys)).toBeNull();
-    expect(await allowedPath({ ...roots, cwd: dir, folders: [dir], never: [join(dir, 'home')] }, join(dir, 'outside', 'secret.txt'))).toBe(await realpath(join(dir, 'outside', 'secret.txt')));
+    expect(await allowedPath({ ...roots, cwd: dir, folders: [dir], never: [join(dir, '.switchboard')] }, keys)).toBeNull();
+    expect(await allowedPath({ ...roots, cwd: dir, folders: [dir], never: [join(dir, '.switchboard')] }, join(dir, 'outside', 'secret.txt'))).toBe(await realpath(join(dir, 'outside', 'secret.txt')));
   });
 
   it('refuses a link or junction that leads out of the folders, and anything in .git', async () => {
@@ -548,7 +548,7 @@ describe('mainCheckout', () => {
 });
 
 describe('pasteText', () => {
-  const switchboardFolder = (): string => join(dir, 'home');
+  const switchboardFolder = (): string => join(dir, '.switchboard');
 
   // A never folder that does not resolve refuses every single file, so the Switchboard folder exists, as the server's does.
   beforeEach(() => mkdirSync(switchboardFolder()));

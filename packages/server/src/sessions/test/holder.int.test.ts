@@ -225,7 +225,7 @@ describe('HolderLink (architecture.md § Terminal holder)', () => {
       return connection;
     }
 
-    /** A home whose record names the old holder, a link whose launch records the installed build's holder, and the lock the test frees. */
+    /** A Switchboard folder whose record names the old holder, a link whose launch records the installed build's holder, and the lock the test frees. */
     function restarting(old: HolderConnection, extra: Partial<HolderLinkDeps> = {}) {
       const switchboardFolder = newSwitchboardFolder();
       const current = fakeHolder(BUILD, 4243, 0);

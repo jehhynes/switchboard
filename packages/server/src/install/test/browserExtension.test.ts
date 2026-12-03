@@ -18,7 +18,7 @@ function built(): string {
 
 describe('the browser extension download (PRD R121)', () => {
   it('installs the carried build in the Switchboard folder, and nothing from a dist that carries none', () => {
-    const web = join(mkdtempSync(join(tmpdir(), 'sb-chrome-home-')), 'web');
+    const web = join(mkdtempSync(join(tmpdir(), 'sb-chrome-switchboard-')), 'web');
 
     expect(installBrowserExtension(join(web, 'none'), web)).toBe(false);
     expect(existsSync(join(web, 'chrome'))).toBe(false);
@@ -34,7 +34,7 @@ describe('the browser extension download (PRD R121)', () => {
   });
 
   it('keeps the installed copy when the new one cannot take its place', () => {
-    const web = join(mkdtempSync(join(tmpdir(), 'sb-chrome-home-')), 'web');
+    const web = join(mkdtempSync(join(tmpdir(), 'sb-chrome-switchboard-')), 'web');
     const source = built();
 
     installBrowserExtension(source, web);
@@ -55,7 +55,7 @@ describe('the browser extension download (PRD R121)', () => {
   });
 
   it("zips this computer's copy as built, in one folder, the same bytes each time", () => {
-    const web = join(mkdtempSync(join(tmpdir(), 'sb-chrome-home-')), 'web');
+    const web = join(mkdtempSync(join(tmpdir(), 'sb-chrome-switchboard-')), 'web');
 
     installBrowserExtension(built(), web);
 
@@ -69,7 +69,7 @@ describe('the browser extension download (PRD R121)', () => {
   });
 
   it("gives another device a copy that names the page's origin and may reach it, and leaves out links and a stale remote.json", () => {
-    const web = join(mkdtempSync(join(tmpdir(), 'sb-chrome-home-')), 'web');
+    const web = join(mkdtempSync(join(tmpdir(), 'sb-chrome-switchboard-')), 'web');
     const source = built();
 
     writeFileSync(join(source, 'remote.json'), '{"origin":"https://old.example.ts.net"}');

@@ -3,15 +3,15 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 
 const ROOT_NAME = 'switchboard-tests';
-/** Claude's and Codex's test homes, which every run shares. */
-const HOMES = ['claude-home', 'codex-home'];
+/** Claude's and Codex's test configuration folders, which every run shares. */
+const PROVIDER_FOLDERS = ['claude-config', 'codex-config'];
 /** A folder no run owns, or one a crashed run left, is removed this long after it last changed. */
 const STALE_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Put test temp files, and those of processes tests start, in a folder of this run's own under one folder that can be excluded from
  * antivirus scans. The run's folder is removed when the run ends, so a test that leaves its temp folders leaves nothing behind, and
- * each run removes the folders older runs left when they crashed. Claude's and Codex's homes point at shared folders there too, so a
+ * each run removes the folders older runs left when they crashed. Claude's and Codex's configuration folders point at shared folders there too, so a
  * test that forgets to isolate them cannot install hooks in the operator's.
  *
  * It also drops every GIT_* variable from the environment the test workers inherit, and stops git's repository search at the shared
@@ -28,11 +28,11 @@ export function testTemp(given = tmpdir()): Record<string, string> {
     if (name.toUpperCase().startsWith('GIT_')) delete process.env[name];
   }
 
-  const homes = (root: string) => ({ CLAUDE_CONFIG_DIR: join(root, HOMES[0]!), CODEX_HOME: join(root, HOMES[1]!), GIT_CEILING_DIRECTORIES: root });
+  const providerEnvironment = (root: string) => ({ CLAUDE_CONFIG_DIR: join(root, PROVIDER_FOLDERS[0]!), CODEX_HOME: join(root, PROVIDER_FOLDERS[1]!), GIT_CEILING_DIRECTORIES: root });
 
   // A run started by a test, such as a spawned build that runs vitest, inherits the starting run's folder as its temp folder and keeps it.
-  if (basename(base) === ROOT_NAME) return { TEMP: base, TMP: base, TMPDIR: base, ...homes(base) };
-  if (basename(dirname(base)) === ROOT_NAME && basename(base).startsWith('run-')) return { TEMP: base, TMP: base, TMPDIR: base, ...homes(dirname(base)) };
+  if (basename(base) === ROOT_NAME) return { TEMP: base, TMP: base, TMPDIR: base, ...providerEnvironment(base) };
+  if (basename(dirname(base)) === ROOT_NAME && basename(base).startsWith('run-')) return { TEMP: base, TMP: base, TMPDIR: base, ...providerEnvironment(dirname(base)) };
 
   const root = join(base, ROOT_NAME);
 
@@ -42,13 +42,13 @@ export function testTemp(given = tmpdir()): Record<string, string> {
   const run = mkdtempSync(join(root, `run-${process.pid}-`));
 
   process.on('exit', () => remove(run));
-  return { TEMP: run, TMP: run, TMPDIR: run, ...homes(root) };
+  return { TEMP: run, TMP: run, TMPDIR: run, ...providerEnvironment(root) };
 }
 
-/** Removes each folder in `root` that is not a shared home and not a live run's, once it is older than STALE_MS. */
+/** Removes each folder in `root` that is not a shared provider configuration folder and not a live run's, once it is older than STALE_MS. */
 export function removeStale(root: string, now = Date.now(), alive = processAlive): void {
   for (const name of readdirSync(root)) {
-    if (HOMES.includes(name)) continue;
+    if (PROVIDER_FOLDERS.includes(name)) continue;
 
     const pid = /^run-(\d+)-/.exec(name)?.[1];
 

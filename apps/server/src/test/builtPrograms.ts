@@ -84,7 +84,7 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
     });
 
     it('spawns, resizes and kills a pseudo-terminal', async () => {
-      const switchboardFolder = join(scratch(), 'home-spawn');
+      const switchboardFolder = join(scratch(), 'switchboard-spawn');
 
       run(join(holderDir(), 'holder.js'), [`--home=${switchboardFolder}`, '--build=package-test']);
 
@@ -117,7 +117,7 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
       const home = join(scratch(), 'home-server');
 
       mkdirSync(home);
-      // As the server spawn tests do: its own Claude and Codex homes, and a PATH with no real Claude or Codex.
+      // As the server spawn tests do: its own Claude and Codex providerEnvironment, and a PATH with no real Claude or Codex.
       run(join(folder(), 'server.js'), [`--home=${home}`, '--extension-port=0', '--page-port=0'], {
         ...withoutRealAgents(),
         CLAUDE_CONFIG_DIR: join(home, '.claude'),
@@ -125,7 +125,7 @@ export function describeBuiltPrograms(folder: () => string, scratch: () => strin
       });
       await until(() => (existsSync(join(home, '.switchboard', 'server.json')) ? true : null), 'server record');
 
-      const holderFolder = join(scratch(), 'home-native');
+      const holderFolder = join(scratch(), 'switchboard-native');
 
       run(join(holderDir(), 'holder.js'), [`--home=${holderFolder}`, '--build=package-test']);
 

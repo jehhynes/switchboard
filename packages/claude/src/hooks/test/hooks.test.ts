@@ -102,7 +102,7 @@ describe('planHooks', () => {
     expect(hooks.SessionStart).toEqual([{ hooks: [ENTRY] }, { matcher: 'compact|resume', hooks: [CONTRACT_ENTRY] }]);
     expect(hooks.Setup).toBeUndefined();
     expect(hooks.PostToolUse).toEqual([{ matcher: 'Write', hooks: [{ type: 'command', command: 'fmt' }] }, { matcher: 'AskUserQuestion|ExitPlanMode', hooks: [ENTRY] }]);
-    // This server's own home and Ground Control's are never checked.
+    // This server's Switchboard folder and Ground Control's are never checked.
     expect([...new Set(asked)].sort()).toEqual([live, gone].sort());
     expect(planHooks(plan.text, HOOK, CONTRACT_HOOK, 'node', (switchboardFolder) => switchboardFolder !== live)).toEqual({ unchanged: true });
   });

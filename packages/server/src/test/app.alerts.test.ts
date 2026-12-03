@@ -153,7 +153,7 @@ describe('createServerApp', () => {
 
     const hello = JSON.parse(frames[0]!.slice(frames[0]!.indexOf('data: ') + 6)) as { header: { notices: Array<Record<string, unknown>> } };
 
-    // An unconfigured home: no source and no playbook, each an error the bell counts, which × cannot dismiss.
+    // An unconfigured Switchboard folder: no source and no playbook, each an error the bell counts, which × cannot dismiss.
     expect(hello.header.notices.map((one) => one['id'])).toEqual(['setup:sources', 'setup:playbooks']);
     expect(hello.header.notices[0]).toMatchObject({ class: 'action', dismissible: false, at: expect.any(Number) });
     expect(await dismiss({ window: key, id: 'setup:sources' })).toEqual({ status: 409, body: { error: 'This notice clears once its cause is fixed, so it cannot be dismissed.' } });
