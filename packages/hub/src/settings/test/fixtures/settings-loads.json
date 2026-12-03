@@ -26,6 +26,10 @@
           "timeoutSeconds": 180
         },
         "sources": {},
+        "adhoc": {
+          "repoRoot": "",
+          "order": 0
+        },
         "schedules": {},
         "alerts": {
           "surface": "auto"
@@ -100,6 +104,10 @@
           "timeoutSeconds": 60
         },
         "sources": {},
+        "adhoc": {
+          "repoRoot": "",
+          "order": 0
+        },
         "schedules": {},
         "alerts": {
           "surface": "auto"
@@ -157,6 +165,10 @@
           "timeoutSeconds": 180
         },
         "sources": {},
+        "adhoc": {
+          "repoRoot": "",
+          "order": 0
+        },
         "schedules": {},
         "alerts": {
           "surface": "auto"
@@ -217,6 +229,10 @@
           "timeoutSeconds": 180
         },
         "sources": {},
+        "adhoc": {
+          "repoRoot": "",
+          "order": 0
+        },
         "schedules": {},
         "alerts": {
           "surface": "auto"
@@ -289,6 +305,10 @@
           "timeoutSeconds": 180
         },
         "sources": {},
+        "adhoc": {
+          "repoRoot": "",
+          "order": 0
+        },
         "schedules": {},
         "alerts": {
           "surface": "auto"
@@ -361,6 +381,10 @@
           "timeoutSeconds": 180
         },
         "sources": {},
+        "adhoc": {
+          "repoRoot": "",
+          "order": 0
+        },
         "schedules": {},
         "alerts": {
           "surface": "auto"
@@ -420,6 +444,10 @@
           "timeoutSeconds": 180
         },
         "sources": {},
+        "adhoc": {
+          "repoRoot": "",
+          "order": 0
+        },
         "schedules": {},
         "alerts": {
           "surface": "auto"
@@ -481,6 +509,10 @@
           "timeoutSeconds": 180
         },
         "sources": {},
+        "adhoc": {
+          "repoRoot": "",
+          "order": 0
+        },
         "schedules": {},
         "alerts": {
           "surface": "auto"
@@ -541,6 +573,10 @@
           "timeoutSeconds": 180
         },
         "sources": {},
+        "adhoc": {
+          "repoRoot": "",
+          "order": 0
+        },
         "schedules": {},
         "alerts": {
           "surface": "auto"
@@ -601,6 +637,10 @@
           "timeoutSeconds": 180
         },
         "sources": {},
+        "adhoc": {
+          "repoRoot": "",
+          "order": 0
+        },
         "schedules": {},
         "alerts": {
           "surface": "auto"
@@ -663,6 +703,10 @@
           "timeoutSeconds": 180
         },
         "sources": {},
+        "adhoc": {
+          "repoRoot": "",
+          "order": 0
+        },
         "schedules": {},
         "alerts": {
           "surface": "auto"
@@ -725,6 +769,10 @@
           "timeoutSeconds": 180
         },
         "sources": {},
+        "adhoc": {
+          "repoRoot": "",
+          "order": 0
+        },
         "schedules": {},
         "alerts": {
           "surface": "auto"
@@ -787,6 +835,10 @@
           "timeoutSeconds": 180
         },
         "sources": {},
+        "adhoc": {
+          "repoRoot": "",
+          "order": 0
+        },
         "schedules": {},
         "alerts": {
           "surface": "auto"
@@ -902,6 +954,10 @@
           "timeoutSeconds": 180
         },
         "sources": {},
+        "adhoc": {
+          "repoRoot": "",
+          "order": 0
+        },
         "schedules": {},
         "alerts": {
           "surface": "auto"
@@ -1096,6 +1152,10 @@
           "timeoutSeconds": 180
         },
         "sources": {},
+        "adhoc": {
+          "repoRoot": "",
+          "order": 0
+        },
         "schedules": {},
         "alerts": {
           "surface": "auto"
@@ -1219,6 +1279,10 @@
           "timeoutSeconds": 180
         },
         "sources": {},
+        "adhoc": {
+          "repoRoot": "",
+          "order": 0
+        },
         "schedules": {},
         "alerts": {
           "surface": "auto"

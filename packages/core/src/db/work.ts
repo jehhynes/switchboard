@@ -2,6 +2,7 @@ import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite';
 import type { Approval, ApprovalState, Comment, DoneReason, Immediacy, Link, Paste, Severity, Ticket, TicketBlocker, Triage, WorkItem, WorkItemStatus, Worktree } from '../model.js';
 import type { NewTicket, NewTriage, NewWorkItem } from '../transitions/domain.js';
 import { pathKey } from '../git/repo.js';
+import { ADHOC_SOURCE, SCHEDULE_SOURCE } from '../sources/builtInSources.js';
 import { flag, json, number, oneOf, optional, optionalNumber, optionalText, readRow, Statements, text, writeRow } from './columns.js';
 import type { Column, Columns, StoredRow } from './columns.js';
 
@@ -319,7 +320,7 @@ export class WorkQueries {
     this.#snoozedTickets = db.prepare('SELECT * FROM tickets WHERE snoozed = 1 AND (snoozedUntil IS NULL OR snoozedUntil > ?) ORDER BY id');
     this.#dueSnoozes = db.prepare('SELECT * FROM tickets WHERE snoozed = 1 AND snoozedUntil IS NOT NULL AND snoozedUntil <= ? ORDER BY id');
     this.#poolTickets = db.prepare('SELECT * FROM tickets WHERE pool = 1 ORDER BY sortAt IS NULL, sortAt, id');
-    this.#adhocKeys = db.prepare("SELECT sourceKey AS key FROM tickets WHERE source = 'adhoc' UNION SELECT adhocKey FROM tickets WHERE adhocKey IS NOT NULL");
+    this.#adhocKeys = db.prepare('SELECT sourceKey AS key FROM tickets WHERE source = ? UNION SELECT adhocKey FROM tickets WHERE adhocKey IS NOT NULL');
     this.#reposBySource = db.prepare("SELECT DISTINCT source, repo FROM tickets WHERE repo != '' ORDER BY source, repo");
     this.#homeRepos = db.prepare(
       "SELECT source, repo FROM sourceHomes UNION SELECT source, MIN(repo) FROM tickets WHERE repo != '' AND instr(sourceKey, '#') = 0 AND source NOT IN (SELECT source FROM sourceHomes) GROUP BY source",
@@ -428,6 +429,16 @@ export class WorkQueries {
     return this.#oneTicket(this.#findTicket, source, sourceKey);
   }
 
+  /** The ad-hoc ticket with this key (PRD R6). */
+  adhocTicket(sourceKey: string): Ticket | null {
+    return this.findTicket(ADHOC_SOURCE, sourceKey);
+  }
+
+  /** The schedule's ticket (PRD R82). */
+  scheduleTicket(name: string): Ticket | null {
+    return this.findTicket(SCHEDULE_SOURCE, name);
+  }
+
   /** The assigned or pool ticket with this URL, ignoring case, as a GitHub URL's owner and repository do. */
   ticketInScopeByUrl(url: string): Ticket | null {
     return this.#oneTicket(this.#ticketInScopeByUrl, url);
@@ -469,7 +480,7 @@ export class WorkQueries {
 
   /** Every ad-hoc key in use, including those of tickets a ticket report moved to a source (PRD R83). */
   adhocKeys(): string[] {
-    return this.#adhocKeys.all().map((row) => text.read(row['key'], 'tickets', 'key'));
+    return this.#adhocKeys.all(ADHOC_SOURCE).map((row) => text.read(row['key'], 'tickets', 'key'));
   }
 
   /** The repositories each source's tickets record, without the empty home repository (PRD R44). */

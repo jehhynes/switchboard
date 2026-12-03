@@ -1,9 +1,6 @@
 import { WEEKDAYS } from '../settings/settings.js';
 import type { ScheduleSettings } from '../settings/settings.js';
 
-/** The source of a schedule's ticket, whose key is the schedule's name (PRD R82). */
-export const SCHEDULE_SOURCE = 'schedule';
-
 /** When the schedule runs, in words, such as `every week on fri at 12:00` or `by hand`; History shows its changes (PRD R82). */
 export function scheduleText(schedule: Pick<ScheduleSettings, 'every' | 'day' | 'at'>): string {
   const { every, day, at } = schedule;

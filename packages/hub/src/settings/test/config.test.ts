@@ -98,6 +98,12 @@ describe('checkSettings', () => {
     ]);
   });
 
+  it("reports sources.adhoc's unknown template variables, and no source kind or keys for it, even when a toggle was stored for it (PRD R3)", () => {
+    expect(checkSettings({ sources: { adhoc: { repoRoot: 'D:/scratch', setupPrompt: '{{x}}', userId: 3 } } }, BUILT_IN_PROVIDERS, new Set(['adhoc']), {}, FORUM_PLUGINS)).toEqual([
+      'sources.adhoc.setupPrompt: Unknown template variable: x.',
+    ]);
+  });
+
   it('reports each plugin that failed to load, and with it the kind it would have given', () => {
     const plugins = pluginSet([['D:/plugins/broken.js', { error: 'it could not be loaded: Cannot find module.' }], ['D:/plugins/forum2.js', { plugin: FORUM }]]);
 

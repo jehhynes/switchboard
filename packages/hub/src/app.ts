@@ -5,7 +5,7 @@ import type { FSWatcher } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { claudeSettingsPath, readUsage, spawnExec } from '@switchboard/claude';
-import { sessionFolderKey, hubBundlePath, SCHEDULE_SOURCE, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
+import { sessionFolderKey, hubBundlePath, isAdhocSource, NEW_SESSION_TITLE, Store, switchboardFolderOf, ticketRoot } from '@switchboard/core';
 import { SESSION_ENDED, sessionViewOf, settingsWarnings, SETTINGS_CHECK, SETTINGS_READ, SETTINGS_SAVE, TEMPLATE_VARIABLES } from '@switchboard/core';
 import { reportInput, reportTools } from '@switchboard/core';
 import type { FlowEvent, Registry, ReportTool, SourcePlugin, SourceSettings, ViewSettings } from '@switchboard/core';
@@ -428,7 +428,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
     let item = null as number | null;
     const { refused } = runtime.send(event, () => {
       const key = store.work.adhocKeys().find((one) => !before.has(one));
-      const ticket = key === undefined ? null : store.work.findTicket('adhoc', key);
+      const ticket = key === undefined ? null : store.work.adhocTicket(key);
 
       item = (ticket === null ? undefined : store.work.workItemsForTicket(ticket.id)[0]?.id) ?? null;
 
@@ -604,7 +604,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
       const item = store.work.workItem(workItemId);
       const ticket = item === null ? null : store.work.ticket(item.ticketId);
 
-      if (ticket?.source === 'adhoc' && ticket.title === NEW_SESSION_TITLE && item?.interactive) {
+      if (ticket !== null && isAdhocSource(ticket.source) && ticket.title === NEW_SESSION_TITLE && item?.interactive) {
         runtime.send({ type: 'conversation-title', workItemId, text });
       }
     },
@@ -866,7 +866,7 @@ export async function createHubApp(options: AppOptions): Promise<HubApp & { runt
           return { refused };
         }
 
-        const ticket = store.work.findTicket(SCHEDULE_SOURCE, name);
+        const ticket = store.work.scheduleTicket(name);
         const newest = ticket === null ? undefined : store.work.workItemsForTicket(ticket.id).reduce<{ id: number } | undefined>((latest, item) => (latest === undefined || item.id > latest.id ? item : latest), undefined);
 
         return newest === undefined ? { refused: 'The run was not made.' } : { workItemId: newest.id };

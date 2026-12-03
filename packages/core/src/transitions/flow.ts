@@ -6,7 +6,8 @@ import { activeSession, awaitsRecheck, failedAtTriage, retries, ownPrompt, QUEST
 import { nextStart } from './starts.js';
 import { startRecords } from './startsStore.js';
 import { backoff, givesUp, limitFor, MAX_ATTEMPTS, providerLimitUntil, SETUP_AT_LIMIT, waitsOnLimit } from './limit.js';
-import { latestDue, SCHEDULE_SOURCE, scheduleText } from './schedule.js';
+import { latestDue, scheduleText } from './schedule.js';
+import { isAdhocSource, scheduleIdentity } from '../sources/builtInSources.js';
 import { isRootPattern, repoOf, repoRoots, samePath, ticketRoot } from '../git/repo.js';
 import type { PermissionMode, Provider, ScheduleSettings, Settings } from '../settings/settings.js';
 import type { ApprovalState, LimitReading, Session, SessionKind, SessionState, Ticket, WorkItem, WorkItemStatus } from '../model.js';
@@ -25,7 +26,7 @@ import type { Registry } from '../registry.js';
 import { keptReport } from '../reports/reports.js';
 import type { ReportTool } from '../reports/reports.js';
 import { applyReport } from '../reports/reportsStore.js';
-import { ADHOC_SOURCE, firstLine, insertAdhoc } from './adhoc.js';
+import { firstLine, insertAdhoc } from './adhoc.js';
 import type { Actor, EventRecord, Store } from '../db/store.js';
 import { renderTaskPrompt, sessionContract, sessionPrompt } from '../settings/template.js';
 import type { TemplateVariable } from '../settings/template.js';
@@ -37,7 +38,6 @@ import { applyTriageEnd, applyTriageStart } from './triageStore.js';
 export { nothingNew } from './triage.js';
 export type { HandledWork, TriageChoice } from './triage.js';
 
-export { ADHOC_SOURCE } from './adhoc.js';
 /** A standalone session's title until its first message titles it (architecture.md § Standalone sessions). */
 export const NEW_SESSION_TITLE = 'New session';
 /** Why a Claude start is refused while hooks are off: a held session's state comes only from its hook markers (PRD R93). */
@@ -549,7 +549,7 @@ function subjectOf(store: Store, event: FlowEvent): Pick<EventRecord, 'ticketId'
   }
 
   if (event.type === 'run-schedule') {
-    return { ...none, ticketId: store.work.findTicket(SCHEDULE_SOURCE, event.name)?.id ?? null };
+    return { ...none, ticketId: store.work.scheduleTicket(event.name)?.id ?? null };
   }
 
   return none;
@@ -865,7 +865,7 @@ class Flow {
   private conversationTitle(workItemId: number, text: string, origin?: 'provider-manual' | 'provider-auto'): void {
     const item = this.store.work.workItem(workItemId);
     const ticket = item === null ? null : this.store.work.ticket(item.ticketId);
-    if (item === null || ticket?.source !== 'adhoc' || !this.interactive(item)) return;
+    if (item === null || ticket === null || !isAdhocSource(ticket.source) || !this.interactive(item)) return;
     const title = origin === undefined ? summarizeMessage(text) : text.trim();
     if (title === '' || (title === item.lastProviderName && origin === item.titleOrigin) || (origin !== undefined && title === sessionName('task', item, ticket)) || (origin === undefined && ticket.title !== NEW_SESSION_TITLE)) return;
     if (origin === 'provider-auto' && item.titleOrigin === 'provider-manual') return;
@@ -942,7 +942,7 @@ class Flow {
       return;
     }
 
-    if (ticket.source !== ADHOC_SOURCE) {
+    if (!isAdhocSource(ticket.source)) {
       throw new Refusal('Only an ad-hoc or registered work item can move to a ticket.');
     }
 
@@ -1004,14 +1004,14 @@ class Flow {
 
     for (const { name } of this.store.schedules.states()) {
       if (configured[name] === undefined) {
-        this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: this.store.work.findTicket(SCHEDULE_SOURCE, name)?.id ?? null, workItemId: null, sessionId: null, detail: { name, removed: true } }, { logWithoutChanges: true });
+        this.store.beginEvent({ at: this.now, type: 'schedule', actor: 'hub', ticketId: this.store.work.scheduleTicket(name)?.id ?? null, workItemId: null, sessionId: null, detail: { name, removed: true } }, { logWithoutChanges: true });
         this.store.recordFact({ type: 'schedule-removed' });
         this.store.schedules.remove(name);
       }
     }
 
     for (const [name, schedule] of Object.entries(configured)) {
-      const known = this.store.work.findTicket(SCHEDULE_SOURCE, name);
+      const known = this.store.work.scheduleTicket(name);
       const state = this.store.schedules.state(name);
       const when = scheduleText(schedule);
       // A new ticket's first sighting says the schedule began; History says when a known one's definition changed or it came back.
@@ -1063,11 +1063,11 @@ class Flow {
   /** The schedule's ticket, titled by its playbook's description, made when first seen, which is the schedule's first check. */
   private scheduleTicket(name: string, schedule: ScheduleSettings): Ticket {
     const title = this.context.playbooks.get(schedule.playbook)?.description || name;
-    const known = this.store.work.findTicket(SCHEDULE_SOURCE, name);
+    const known = this.store.work.scheduleTicket(name);
 
     if (known === null) {
       this.store.schedules.save({ name, definition: scheduleText(schedule), checkedAt: this.now });
-      return this.store.work.insertTicket({ source: SCHEDULE_SOURCE, sourceKey: name, ref: name, sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: this.now, lastPolledAt: null, repoRoot: schedule.repoRoot });
+      return this.store.work.insertTicket({ ...scheduleIdentity(name), ref: name, sourceId: null, title, url: '', assigned: true, pool: false, snoozed: false, snoozedUntil: null, sortAt: null, arrivedAt: this.now, lastPolledAt: null, repoRoot: schedule.repoRoot });
     }
 
     if (known.title !== title || known.repoRoot !== schedule.repoRoot) {

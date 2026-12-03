@@ -1,7 +1,7 @@
 import { playbookOptions, reportTools } from '../reports/reports.js';
 import type { ProviderDeclarations } from '../providers/provider.js';
 import type { PermissionMode, Provider } from './settings.js';
-import { SCHEDULE_SOURCE } from '../transitions/schedule.js';
+import { isScheduleSource } from '../sources/builtInSources.js';
 
 /** The reports a task playbook can offer its session; stage and link are always offered (PRD R23). */
 export const PLAYBOOK_REPORTS: readonly string[] = playbookOptions(reportTools()).map((option) => option.kind);
@@ -253,7 +253,7 @@ export function parsePlaybooks(value: unknown, providers: ProviderDeclarations, 
  * a work item without a playbook, such as an ad-hoc one, or a scheduled run, which keeps its schedule's (PRD R35).
  */
 export function playbookChoices(playbook: string | null, source: string, playbooks: ReadonlyMap<string, Pick<Playbook, 'kind' | 'name'>>): string[] {
-  if (playbook === null || source === SCHEDULE_SOURCE) {
+  if (playbook === null || isScheduleSource(source)) {
     return [];
   }
 
@@ -273,5 +273,5 @@ export function playbookRefusal(triaged: string | null, source: string, chosen: 
     return null;
   }
 
-  return triaged === null || source === SCHEDULE_SOURCE ? 'The playbook of this work item cannot change.' : `${chosen} is not a task playbook in the ${namespaceOf(triaged)} namespace.`;
+  return triaged === null || isScheduleSource(source) ? 'The playbook of this work item cannot change.' : `${chosen} is not a task playbook in the ${namespaceOf(triaged)} namespace.`;
 }

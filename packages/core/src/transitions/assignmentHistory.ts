@@ -1,4 +1,4 @@
-import { ADHOC_SOURCE } from './adhoc.js';
+import { adhocIdentity } from '../sources/builtInSources.js';
 import type { HistoryLine } from './historyLine.js';
 
 // The facts the assignment transitions (`assignment.ts`) and a session's handled-assignment and ticket reports record, and their History
@@ -50,7 +50,7 @@ export function assignmentLine(fact: AssignmentFact, ticketId: number, key: Tick
       return {
         category: 'report',
         icon: 'issues',
-        text: fact.from === null ? `Asked to move this work to ${target}` : `Moved this work from ${key({ source: ADHOC_SOURCE, ...fact.from })} to ${target}`,
+        text: fact.from === null ? `Asked to move this work to ${target}` : `Moved this work from ${key(adhocIdentity(fact.from.sourceKey, fact.from.repoRoot))} to ${target}`,
         says: ['*'],
       };
     }

@@ -281,6 +281,24 @@ describe('WorkQueries', () => {
     expect(work.homeRepos()).toEqual({ acme: 'acme/app' });
   });
 
+  it("finds an ad-hoc ticket by its key and a schedule's by its name, each in its own stored source, and lists every ad-hoc key in use (PRD R6, R82, R83)", () => {
+    const work = new WorkQueries(db, recordingLog());
+    const adhoc = work.insertTicket({ ...NEW_TICKET, source: 'adhoc', sourceKey: '3', url: '' });
+    const schedule = work.insertTicket({ ...NEW_TICKET, source: 'schedule', sourceKey: 'nightly', url: '' });
+    const moved = work.insertTicket({ ...NEW_TICKET, source: 'adhoc', sourceKey: '4', url: '' });
+
+    work.insertTicket({ ...NEW_TICKET, source: 'acme', sourceKey: 'nightly', url: 'https://example.com/acme/app/nightly' });
+    work.updateTicket(moved.id, { source: 'acme', sourceKey: '9', adhocKey: '4' });
+
+    expect(work.adhocTicket('3')?.id).toBe(adhoc.id);
+    expect(work.scheduleTicket('nightly')?.id).toBe(schedule.id);
+    expect(work.adhocTicket('nightly')).toBeNull();
+    expect(work.scheduleTicket('3')).toBeNull();
+    // A ticket report moved ad-hoc ticket 4 onto a source's ticket, so it is no longer found by that key, which stays in use.
+    expect(work.adhocTicket('4')).toBeNull();
+    expect(work.adhocKeys().sort()).toEqual(['3', '4']);
+  });
+
   it('keeps work items in a database given only its connection and a log', () => {
     const work = new WorkQueries(db, recordingLog());
     const ticket = work.insertTicket(NEW_TICKET);

@@ -73,4 +73,14 @@ describe('repoRoots (PRD R6, R68)', () => {
     expect(repoRoots(withGithub('D:/git/{name}'), { github: ['bob/widgets'] })).toEqual(['D:/git/support']);
     expect(repoRoots(withGithub('D:/git/widgets'), { github: ['acme/widgets-dashboard'] })).toEqual(['D:/git/widgets', 'D:/git/support']);
   });
+
+  it("lists the ad-hoc repo root where settings.json lists sources.adhoc among the sources, once (PRD R3, R6)", () => {
+    const value = withGithub('D:/git/{name}');
+    const stored = { github: ['acme/widgets-dashboard'] };
+
+    expect(repoRoots({ ...value, adhoc: { repoRoot: 'D:/scratch', order: 0 } }, stored)).toEqual(['D:/scratch', 'D:/git/widgets', 'D:/git/widgets-dashboard', 'D:/git/support']);
+    expect(repoRoots({ ...value, adhoc: { repoRoot: 'D:/scratch', order: 1 } }, stored)).toEqual(['D:/git/widgets', 'D:/git/widgets-dashboard', 'D:/scratch', 'D:/git/support']);
+    expect(repoRoots({ ...value, adhoc: { repoRoot: 'D:/scratch', order: 2 } }, stored)).toEqual(['D:/git/widgets', 'D:/git/widgets-dashboard', 'D:/git/support', 'D:/scratch']);
+    expect(repoRoots({ ...withGithub('D:/git/widgets'), adhoc: { repoRoot: 'd:\\git\\Widgets\\', order: 2 } })).toEqual(['D:/git/widgets', 'D:/git/support']);
+  });
 });

@@ -53,6 +53,11 @@
       "types": "./dist/transitions/facts.d.ts",
       "default": "./dist/transitions/facts.js"
     },
+    "./builtInSources": {
+      "source": "./src/sources/builtInSources.ts",
+      "types": "./dist/sources/builtInSources.d.ts",
+      "default": "./dist/sources/builtInSources.js"
+    },
     "./snooze": {
       "source": "./src/list/snooze.ts",
       "types": "./dist/list/snooze.d.ts",

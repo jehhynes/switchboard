@@ -54,6 +54,7 @@ export function settings(patch: { sessions?: Partial<Settings['sessions']>; tria
       github: { kind: 'github', pollIntervalSeconds: 300, repoRoot: 'D:/git/widgets', triagePlaybook: 'triage:github', setupPrompt: '/init-worktree {{ticket.sourceKey}}', namespace: '', options: {} },
       zoho: { kind: 'zoho', pollIntervalSeconds: 300, repoRoot: 'D:/git/support', triagePlaybook: 'triage:zoho', setupPrompt: '', namespace: 'support', options: {} },
     },
+    adhoc: DEFAULT_SETTINGS.adhoc,
     schedules: patch.schedules ?? {},
     alerts: DEFAULT_SETTINGS.alerts,
     voice: DEFAULT_SETTINGS.voice,

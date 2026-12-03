@@ -1,5 +1,5 @@
 import type { FlowEvent, LogLevel, PolledTicket, Settings, Source, SourceSettings, Store } from '@switchboard/core';
-import { ADHOC_SOURCE, homeRepo, repoOf, ticketRoot } from '@switchboard/core';
+import { homeRepo, repoOf, ticketRoot } from '@switchboard/core';
 import { ignorePaused } from '../activity.js';
 import type { Activity } from '../activity.js';
 import { noKind } from '../settings/config.js';
@@ -83,7 +83,7 @@ export class SourcesService {
 
   /** Turns a configured source on or off and starts or stops its polls; returns why it could not, or null. */
   setEnabled(name: string, enabled: boolean): string | null {
-    if (this.deps.config().settings.sources[name] === undefined || name === ADHOC_SOURCE) {
+    if (this.deps.config().settings.sources[name] === undefined) {
       return `settings.json has no source named ${name}.`;
     }
 
@@ -244,7 +244,7 @@ export class SourcesService {
     const enabled = this.deps.store.enabledSources();
 
     for (const [name, source] of Object.entries(settings.sources)) {
-      if (!enabled.has(name) || name === ADHOC_SOURCE) {
+      if (!enabled.has(name)) {
         continue;
       }
 

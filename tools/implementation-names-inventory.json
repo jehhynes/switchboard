@@ -29,9 +29,9 @@
     "extensions/chrome": 0,
     "extensions/firefox": 0,
     "packages/conversation": 1,
-    "packages/core": 45,
+    "packages/core": 40,
     "packages/holder": 0,
-    "packages/hub": 66,
+    "packages/hub": 52,
     "packages/protocol": 0,
     "packages/web": 6
   }

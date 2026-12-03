@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { switchboardFolderOf } from '@switchboard/core';
+import { adhocIdentity, switchboardFolderOf } from '@switchboard/core';
 import { ticketKey } from '../read-model/rows.js';
 import type { WorkItemView } from '../runtime.js';
 
@@ -81,7 +81,7 @@ export function windowOf(item: WorkItemView, windows: string): CodeWindow | null
   // The hash names the first folder, so a window's first folder never changes: another folder, or a moved worktree, gets another window.
   const hash = createHash('sha256').update(normalPath(first)).digest('hex').slice(0, 6);
   // A ticket a ticket report moved keeps its ad-hoc name, so its open window is still found (PRD R83).
-  const named = item.ticket.adhocKey === null ? ticketKey(item.ticket) : ticketKey({ source: 'adhoc', sourceKey: item.ticket.adhocKey });
+  const named = ticketKey(item.ticket.adhocKey === null ? item.ticket : adhocIdentity(item.ticket.adhocKey));
   const key = `${named.replace(' ', '-')}${inWorktree ? '' : `-${folderName(first)}`}-${hash}`;
   const name = key.replace(/[^A-Za-z0-9._-]+/g, '-');
 

@@ -1,8 +1,7 @@
-import { ADHOC_SOURCE } from '../transitions/flow.js';
 import type { Field } from './field.js';
 import type { Issue } from './issue.js';
 import type { ProviderDeclarations } from '../providers/provider.js';
-import { SCHEDULE_SOURCE } from '../transitions/schedule.js';
+import { isAdhocSource, isScheduleSource } from '../sources/builtInSources.js';
 
 /** A permission mode a provider declares (`ProviderSettings.permissionModes`). */
 export type PermissionMode = string;
@@ -178,7 +177,13 @@ export interface Settings {
   plugins: string[];
   sessions: SessionSettings;
   triage: TriageSettings;
+  /** The configured sources, without the built-in ones (PRD R3). */
   sources: Record<string, SourceSettings>;
+  /**
+   * `sources.adhoc`, which holds only the ad-hoc source's folder that New session and a task report offer, empty when not set (PRD R3, R6, R68).
+   * `order` counts the configured sources settings.json lists before it, which places that folder among theirs.
+   */
+  adhoc: { repoRoot: string; order: number };
   schedules: Record<string, ScheduleSettings>;
   alerts: AlertSettings;
   voice: VoiceSettings;
@@ -191,6 +196,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sessions: { provider: 'claude', concurrency: 2, permissionMode: 'auto', model: '', claudePath: 'claude', codexPath: 'codex', nodePath: 'node', codex: { permissionMode: 'auto', model: '' }, installHooks: true, codeMode: false },
   triage: { model: '', concurrency: 2, timeoutSeconds: 180 },
   sources: {},
+  adhoc: { repoRoot: '', order: 0 },
   schedules: {},
   alerts: { surface: 'auto' },
   voice: { briefReplies: false, needsYouSound: true },
@@ -503,7 +509,9 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
 
   const sourcesIn = read.section(root, 'sources', 'sources');
   const sources: Record<string, SourceSettings> = {};
+  let adhoc = DEFAULT_SETTINGS.adhoc;
 
+  // `sources.adhoc` is read as a source's settings, so the file is refused as before, but only its repo root is kept (PRD R3).
   for (const name of Object.keys(sourcesIn)) {
     const path = `sources.${name}`;
     const sourceIn = read.section(sourcesIn, name, path);
@@ -512,9 +520,9 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
 
     if (!NAME.test(name)) {
       read.fail(path, `${path}: a source's name must be lowercase letters, digits and hyphens.`);
-    } else if (name === SCHEDULE_SOURCE) {
+    } else if (isScheduleSource(name)) {
       read.fail(path, `${path}: schedules are set under schedules.`);
-    } else if (name === ADHOC_SOURCE && kind !== undefined) {
+    } else if (isAdhocSource(name) && kind !== undefined) {
       read.fail(`${path}.kind`, `${path}.kind is not a setting; adhoc holds only the ad-hoc repo root.`);
     }
 
@@ -523,13 +531,13 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
     }
 
     const root = read.string(common, 'repoRoot', path, SOURCE_DEFAULTS.repoRoot);
-    const rootError = name === ADHOC_SOURCE ? literalRootError(root) : patternError(root);
+    const rootError = isAdhocSource(name) ? literalRootError(root) : patternError(root);
 
     if (rootError !== null) {
       read.fail(`${path}.repoRoot`, `${path}.repoRoot ${rootError}`);
     }
 
-    sources[name] = {
+    const source: SourceSettings = {
       kind: read.string(common, 'kind', path, SOURCE_DEFAULTS.kind) || name,
       pollIntervalSeconds: read.integer(common, 'pollIntervalSeconds', path, SOURCE_DEFAULTS.pollIntervalSeconds, 10),
       repoRoot: root,
@@ -539,6 +547,12 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
       ...((folders) => (folders.length > 0 ? { explorerFolders: folders } : {}))(parseExplorerFolders(read, explorerFolders, path)),
       options,
     };
+
+    if (isAdhocSource(name)) {
+      adhoc = { repoRoot: root, order: Object.keys(sources).length };
+    } else {
+      sources[name] = source;
+    }
   }
 
   const schedulesIn = read.section(root, 'schedules', 'schedules');
@@ -581,7 +595,7 @@ export function parseSettings(text: string, providers: ProviderDeclarations): Se
     messageTimes: read.boolean(webIn, 'messageTimes', 'web', defaults.web.messageTimes),
   };
 
-  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, sources, schedules, alerts, voice, web }, warnings: settingsWarnings(root) };
+  return read.errors.length > 0 ? { errors: read.errors } : { settings: { plugins, sessions, triage, sources, adhoc, schedules, alerts, voice, web }, warnings: settingsWarnings(root) };
 }
 
 /**

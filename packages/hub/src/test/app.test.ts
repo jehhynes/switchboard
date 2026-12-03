@@ -504,10 +504,12 @@ describe('createHubApp', () => {
     const enabled = async () => ((await routeOf(app, '/v1/conversation/page-settings-read')({})).body as { enabled: Record<string, boolean> }).enabled;
 
     expect(states()).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: false }]);
-    expect(await enabled()).toEqual({ zoho: false, adhoc: false });
+    // sources.adhoc holds only the ad-hoc repo root, so it is no source to turn on (PRD R3).
+    expect(await enabled()).toEqual({ zoho: false });
+    expect(await toggleSource(app, { name: 'adhoc', kind: 'adhoc', enabled: true })).toEqual({ status: 409, body: { error: 'settings.json has no source named adhoc.' } });
     expect(await toggleSource(app, { name: 'zoho', kind: 'zoho', enabled: true })).toEqual({ status: 200, body: { done: true } });
     expect(states()).toEqual([{ name: 'zoho', kind: 'zoho', label: 'Zoho Desk', enabled: true }]);
-    expect(await enabled()).toEqual({ zoho: true, adhoc: false });
+    expect(await enabled()).toEqual({ zoho: true });
     expect(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8')).toBe(text);
 
     expect(await toggleSource(app, { name: 'forum', kind: 'forum', enabled: true })).toEqual({ status: 409, body: { error: 'settings.json has no source named forum.' } });

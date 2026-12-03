@@ -4,6 +4,7 @@
 // the changes, from their type, detail and changes.
 import type { ConversationState, HistoryCategory, HistoryChange, HistoryEvent, HistoryFact, HistoryLine, Session, ProviderSessionView, SessionObservation, SessionState, TicketHistory, WorkItemStatus } from '@switchboard/core';
 import { factLine } from '@switchboard/core/facts';
+import { isAdhocSource, isScheduleSource } from '@switchboard/core/builtInSources';
 import { adhocLabel, DONE_WORDS } from '@switchboard/core/group';
 import { reportTools } from '@switchboard/core/reports';
 import type { Registry } from '@switchboard/core/registry';
@@ -496,7 +497,7 @@ class Builder {
           break;
         // Hubs before schedule states logged a schedule's change of definition and its removal as its ticket's sourceId.
         case 'ticket.sourceId':
-          if (this.history.ticket.source === 'schedule') {
+          if (isScheduleSource(this.history.ticket.source)) {
             lines.push(after === null ? 'The schedule was removed from settings.json' : `Runs ${str(after)}`);
           }
           break;
@@ -857,7 +858,7 @@ export function historyView(history: TicketHistory, now: number, providers: Hist
   const waiting = waitingTimes(history, now);
   const sections: Section[] = history.workItems.map((item) => {
     // A moved ticket's ad-hoc work item is its first, because an ad-hoc ticket has one (PRD R83).
-    const playbook = item.playbook ?? (ticket.source === 'adhoc' || (ticket.adhocKey !== null && item.id === Math.min(...history.workItems.map((other) => other.id))) ? ADHOC_SECTIONS[adhocLabel(item, ticket)] : 'No playbook yet');
+    const playbook = item.playbook ?? (isAdhocSource(ticket.source) || (ticket.adhocKey !== null && item.id === Math.min(...history.workItems.map((other) => other.id))) ? ADHOC_SECTIONS[adhocLabel(item, ticket)] : 'No playbook yet');
     const facts = [`Created ${timeText(item.createdAt, now)}`];
 
     if (item.doneAt !== null) {

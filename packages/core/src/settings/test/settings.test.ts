@@ -44,6 +44,7 @@ describe('parseSettings', () => {
         sessions: { provider: 'claude', concurrency: 2, permissionMode: 'auto', model: '', claudePath: 'claude', codexPath: 'codex', nodePath: 'node', codex: { permissionMode: 'auto', model: '' }, installHooks: true, codeMode: false },
         triage: { model: '', concurrency: 2, timeoutSeconds: 180 },
         sources: {},
+        adhoc: { repoRoot: '', order: 0 },
         schedules: {},
         alerts: { surface: 'auto' },
         voice: { briefReplies: false, needsYouSound: true },
@@ -94,6 +95,7 @@ describe('parseSettings', () => {
             options: { repo: 'acme/widgets', logins: ['work-login'] },
           },
         },
+        adhoc: { repoRoot: '', order: 0 },
         schedules: {},
         alerts: { surface: 'web' },
         voice: { briefReplies: true, needsYouSound: false },
@@ -179,11 +181,22 @@ describe('parseSettings', () => {
   });
 
   it('fills defaults for a source that sets nothing', () => {
-    expect(parseSettings('{"sources":{"adhoc":{}}}', PROVIDERS)).toEqual({
+    expect(parseSettings('{"sources":{"forum":{}}}', PROVIDERS)).toEqual({
       settings: expect.objectContaining({
-        sources: { adhoc: { kind: 'adhoc', pollIntervalSeconds: 300, repoRoot: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} } },
+        sources: { forum: { kind: 'forum', pollIntervalSeconds: 300, repoRoot: '', triagePlaybook: '', setupPrompt: '', namespace: '', options: {} } },
       }),
       warnings: [],
+    });
+  });
+
+  it("keeps only the ad-hoc repo root of sources.adhoc, outside the configured sources, and checks its other keys as a source's (PRD R3)", () => {
+    const parsed = parseSettings(JSON.stringify({ sources: { github: {}, adhoc: { repoRoot: 'D:/scratch', explorerFolders: ['out'] } } }), PROVIDERS);
+
+    expect('settings' in parsed && [Object.keys(parsed.settings.sources), parsed.settings.adhoc]).toEqual([['github'], { repoRoot: 'D:/scratch', order: 1 }]);
+    expect(parseSettings(JSON.stringify({ sources: { adhoc: { repoRoot: 'D:/scratch' }, github: {} } }), PROVIDERS)).toMatchObject({ settings: { adhoc: { repoRoot: 'D:/scratch', order: 0 } } });
+    expect(parseSettings(JSON.stringify({ sources: { adhoc: {} } }), PROVIDERS)).toMatchObject({ settings: { sources: {}, adhoc: { repoRoot: '', order: 0 } } });
+    expect(parseSettings(JSON.stringify({ sources: { adhoc: { repoRoot: 'D:/scratch', pollIntervalSeconds: 5, enabled: true } } }), PROVIDERS)).toEqual({
+      errors: ["sources.adhoc.enabled is not a setting; turn a source on and off in the list's header.", 'sources.adhoc.pollIntervalSeconds must be a whole number of at least 10.'],
     });
   });
 

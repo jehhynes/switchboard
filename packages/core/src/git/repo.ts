@@ -82,20 +82,32 @@ function plainRoot(source: SourceSettings, repo: string): string | null {
 
 /**
  * The repos an ad-hoc prompt or a task report can run in (PRD R6, R68), the first being the default: each source's root for its home
- * repository, then the roots of the other repositories with stored tickets, so a repository stays listed after its work closes. A pattern is
- * never listed, and a root two repositories share is left out.
+ * repository, then the roots of the other repositories with stored tickets, so a repository stays listed after its work closes, with the ad-hoc
+ * repo root where settings.json lists `sources.adhoc`. A pattern is never listed, and a root two repositories share is left out.
  */
 export function repoRoots(settings: Settings, stored: Readonly<Record<string, readonly string[]>> = {}): string[] {
   const roots: string[] = [];
+  const add = (root: string) => {
+    if (root !== '' && !roots.some((one) => samePath(one, root))) {
+      roots.push(root);
+    }
+  };
+  const sources = Object.entries(settings.sources);
 
-  for (const [name, source] of Object.entries(settings.sources)) {
+  for (const entry of [...sources.slice(0, settings.adhoc.order), null, ...sources.slice(settings.adhoc.order)]) {
+    if (entry === null) {
+      add(settings.adhoc.repoRoot);
+      continue;
+    }
+
+    const [name, source] = entry;
     const repos = stored[name] ?? [];
 
     for (const repo of isRootPattern(source.repoRoot) ? [homeRepo(source), ...repos] : ['']) {
       const result = ticketRoot(settings, { source: name, repo, repoRoot: '' }, stored);
 
-      if ('root' in result && !roots.some((root) => samePath(root, result.root))) {
-        roots.push(result.root);
+      if ('root' in result) {
+        add(result.root);
       }
     }
   }

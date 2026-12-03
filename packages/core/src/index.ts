@@ -19,6 +19,7 @@ export * from './db/sessions.js';
 export * from './db/conversation.js';
 export * from './settings/template.js';
 export * from './sources/source.js';
+export { adhocIdentity, BUILT_IN_SOURCES, folderKey, isAdhocSource, isScheduleSource } from './sources/builtInSources.js';
 export * from './links/codeHost.js';
 export * from './settings/field.js';
 export * from './sources/plugin.js';

@@ -4,7 +4,7 @@ import type { ProviderDeclarations, ProviderDescriptor, ProviderSessionView, Sou
  * inputs, so the hub can build it in a worker thread with its own read-only connection and keep its main thread free.
  */
 import type { Approval, Comment, ConversationState, Link, Paste, Playbook, Provider, PullRequestStatus, QueueWait, Session, Settings, Store, Ticket, Triage, WorkItem, Worktree } from '@switchboard/core';
-import { effectiveFocus, homeRepo, itemProvider, playbookChoices, queuedItem, queueRecords, queueWaits, reopenRefusal, repoRoots, SCHEDULE_SOURCE, ADHOC_SOURCE, sessionViewOf } from '@switchboard/core';
+import { effectiveFocus, homeRepo, isScheduleSource, itemProvider, playbookChoices, queuedItem, queueRecords, queueWaits, reopenRefusal, repoRoots, sessionViewOf } from '@switchboard/core';
 import type { HeldSession, HolderState } from '../sessions/held.js';
 import { doneSince } from './rows.js';
 import type { RepoKeys } from './rows.js';
@@ -159,7 +159,7 @@ const leftoversOf = (latest: Session | undefined): { leftovers?: number[] } => {
   const started = (item: WorkItem) => store.sessions.sessionsFor(item.id).some((session) => session.shortId !== null);
   const returned = (items: WorkItem[], playbook: string | null, ticket: Ticket) => {
     // A schedule's runs repeat by design, so they are not returns (PRD R82).
-    if (playbook === null || ticket.source === SCHEDULE_SOURCE) {
+    if (playbook === null || isScheduleSource(ticket.source)) {
       return 0;
     }
 
@@ -229,9 +229,7 @@ export function buildSnapshot(store: Store, inputs: SnapshotInputs, providers: P
     schedules: Object.entries(settings.schedules).map(([name, schedule]) => ({ name, playbook: schedule.playbook })),
     sources: [...sources],
     providers: inputs.providers,
-    sourceStates: Object.entries(settings.sources)
-      .filter(([name]) => name !== ADHOC_SOURCE)
-      .map(([name, source]) => ({ name, kind: source.kind, label: inputs.kinds[source.kind]?.label ?? source.kind, ...(inputs.kinds[source.kind]?.icon === undefined ? {} : { icon: inputs.kinds[source.kind]!.icon }), enabled: enabled.has(name) })),
+    sourceStates: Object.entries(settings.sources).map(([name, source]) => ({ name, kind: source.kind, label: inputs.kinds[source.kind]?.label ?? source.kind, ...(inputs.kinds[source.kind]?.icon === undefined ? {} : { icon: inputs.kinds[source.kind]!.icon }), enabled: enabled.has(name) })),
     namespaces: Object.fromEntries(Object.entries(settings.sources).map(([name, source]) => [name, source.namespace])),
     configDir: inputs.configDir,
     errors: {

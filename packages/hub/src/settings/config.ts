@@ -2,11 +2,10 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
-  ADHOC_SOURCE,
+  BUILT_IN_SOURCES,
   parsePlaybook,
   parsePlaybooks,
   parseSettings,
-  SCHEDULE_SOURCE,
   TEMPLATE_VARIABLES,
   templateError,
   TRIAGE_VARIABLES,
@@ -125,7 +124,7 @@ export function checkSources(settings: Settings, recorded: Readonly<Record<strin
   const sources: Record<string, SourceSettings> = {};
   const claims = new Map<string, string>();
   const labels = new Map<string, string>();
-  const names = new Set([...Object.keys(settings.sources), 'gh', ADHOC_SOURCE, SCHEDULE_SOURCE]);
+  const names = new Set([...Object.keys(settings.sources), 'gh', ...BUILT_IN_SOURCES]);
 
   for (const [name, source] of Object.entries(settings.sources)) {
     const path = `sources.${name}`;
@@ -230,14 +229,18 @@ export function checkErrors(value: unknown, providers: ProviderDeclarations, ena
 
   const errors = [...pluginIssues(plugins), ...checkSources(parsed.settings, recorded, plugins).errors];
 
-  for (const [name, source] of Object.entries(parsed.settings.sources)) {
-    const setupError = templateError(source.setupPrompt);
+  // Each source's setupPrompt is checked as the file holds it, so `sources.adhoc`, which the parse keeps only the repo root of, is checked too.
+  const sourcesIn = (value as { sources?: Record<string, { setupPrompt?: string }> }).sources ?? {};
+
+  for (const [name, sourceIn] of Object.entries(sourcesIn)) {
+    const setupError = templateError(sourceIn.setupPrompt ?? '');
 
     if (setupError !== null) {
       errors.push({ path: `sources.${name}.setupPrompt`, message: `sources.${name}.setupPrompt: ${setupError}`, scope: 'source' });
     }
 
-    const error = enabled.has(name) && name !== ADHOC_SOURCE ? sourceOptionsError(name, source.kind, source.options, plugins) : null;
+    const source = parsed.settings.sources[name];
+    const error = source !== undefined && enabled.has(name) ? sourceOptionsError(name, source.kind, source.options, plugins) : null;
 
     if (error !== null) {
       errors.push(error);
