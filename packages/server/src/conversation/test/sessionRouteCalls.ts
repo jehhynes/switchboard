@@ -35,9 +35,9 @@ export function declaredAnswers(service: ConversationService): ConversationServi
   return declaredMethods(service, ROUTES);
 }
 
-/** The route's answer to `body`, whose `window` names the page key. */
+/** The route's answer to `body`, whose `pageKey` names the page key. */
 async function routed<I, O>(route: Route<I, O>, handle: (key: string, input: I) => RouteReply<O> | Promise<RouteReply<O>>, body: Record<string, unknown>): Promise<Reply> {
-  const reply = await handleRoute(route, async (input, { key }) => handle(key, input)).answer(body, { key: String(body['window']), remote: false });
+  const reply = await handleRoute(route, async (input, { key }) => handle(key, input)).answer(body, { key: String(body['pageKey']), remote: false });
 
   return declared(route as Route<unknown, unknown>, reply);
 }

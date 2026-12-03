@@ -45,7 +45,7 @@ export type RowAction = RowControl & ControlName & { scopeGen: number; opId: str
 export const ROW_ACTION: Route<RowAction, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}row-action`,
-  input: expecting('Expected {window, scopeGen, opId, workItemId, id, until?, comment?, text?, choice?}.', objectOf<RowAction>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema, id: oneOf(...ROW_ACTION_IDS), ...control })),
+  input: expecting('Expected {pageKey, scopeGen, opId, workItemId, id, until?, comment?, text?, choice?}.', objectOf<RowAction>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema, id: oneOf(...ROW_ACTION_IDS), ...control })),
   response: done,
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
@@ -61,7 +61,7 @@ export type PoolAction = RowControl & ControlName & { opId: string; ticketId: nu
 export const POOL_ACTION: Route<PoolAction, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}pool-action`,
-  input: expecting('Expected {window, opId, ticketId, id, until?, comment?, text?, choice?}.', objectOf<PoolAction>({ opId: opIdSchema, ticketId: integerSchema, id: oneOf(...ROW_ACTION_IDS), ...control })),
+  input: expecting('Expected {pageKey, opId, ticketId, id, until?, comment?, text?, choice?}.', objectOf<PoolAction>({ opId: opIdSchema, ticketId: integerSchema, id: oneOf(...ROW_ACTION_IDS), ...control })),
   response: done,
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
@@ -76,7 +76,7 @@ export type RowMove = { opId: string; workItemId: number; after: number | null }
 export const ROW_MOVE: Route<RowMove, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}row-move`,
-  input: expecting('Expected {window, opId, workItemId, after}.', objectOf<RowMove>({ opId: opIdSchema, workItemId: integerSchema, after: nullOr(integerSchema) })),
+  input: expecting('Expected {pageKey, opId, workItemId, after}.', objectOf<RowMove>({ opId: opIdSchema, workItemId: integerSchema, after: nullOr(integerSchema) })),
   response: done,
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
@@ -91,7 +91,7 @@ export type RowCommand = { scopeGen: number; opId: string; workItemId: number; l
 export const ROW_COMMAND: Route<RowCommand, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}row-command`,
-  input: expecting('Expected {window, scopeGen, opId, workItemId, label}.', objectOf<RowCommand>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema, label: stringSchema })),
+  input: expecting('Expected {pageKey, scopeGen, opId, workItemId, label}.', objectOf<RowCommand>({ scopeGen: numberSchema, opId: opIdSchema, workItemId: integerSchema, label: stringSchema })),
   response: done,
   access: { localOnly: true },
   timeoutMs: COMMAND_MS,
@@ -100,7 +100,7 @@ export const ROW_COMMAND: Route<RowCommand, { done: true }> = {
 /** A row's ticket URL or link, the row named by its work item or, for a pool ticket, its ticket. */
 export type RowOpen = { opId: string; url: string } & ({ workItemId: number } | { ticketId: number });
 
-const ROW_OPEN_EXPECTED = 'Expected {window, opId, workItemId or ticketId, url}.';
+const ROW_OPEN_EXPECTED = 'Expected {pageKey, opId, workItemId or ticketId, url}.';
 
 /**
  * The installed page's link, opened by the server in this computer's default browser, for any work item or pool ticket the page lists, since its
@@ -132,7 +132,7 @@ export type RowPaste = { scopeGen: number; workItemId: number; label: string };
 export const ROW_PASTE: Route<RowPaste, { text: string }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}row-paste`,
-  input: expecting('Expected {window, scopeGen, workItemId, label}.', objectOf<RowPaste>({ scopeGen: numberSchema, workItemId: integerSchema, label: stringSchema })),
+  input: expecting('Expected {pageKey, scopeGen, workItemId, label}.', objectOf<RowPaste>({ scopeGen: numberSchema, workItemId: integerSchema, label: stringSchema })),
   response: objectOf<{ text: string }>({ text: stringSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,

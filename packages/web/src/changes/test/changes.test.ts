@@ -285,7 +285,7 @@ describe('the Changes list', () => {
     expect(root.querySelector('.changes-menu')!.textContent).toContain('Reading the changes');
     await flush();
 
-    expect(listGets()).toEqual(['/v1/conversation/changes?window=pk']);
+    expect(listGets()).toEqual(['/v1/conversation/changes?pageKey=pk']);
     // One Changes item in the strip, ever.
     expect(root.querySelectorAll('.changes-tab')).toHaveLength(1);
     expect(root.querySelector('.changes-button, .tab-close[data-action="diff-close"]')).toBeNull();
@@ -354,7 +354,7 @@ describe('the Changes list', () => {
     await pick('Second change');
     expect(rangeButton().textContent).toBe('fedcba9 Second change');
     await pick('All changes');
-    expect(listGets().at(-1)).toBe('/v1/conversation/changes?window=pk');
+    expect(listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk');
     expect(rangeButton().textContent).toBe('All changes');
   });
 
@@ -369,7 +369,7 @@ describe('the Changes list', () => {
     expect(button().title).toBe("Every changed file's diff since the base\n1 of 3 files viewed");
 
     await pick('Uncommitted changes');
-    expect(listGets().at(-1)).toBe('/v1/conversation/changes?window=pk&from=HEAD&to=worktree');
+    expect(listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk&from=HEAD&to=worktree');
     expect(rangeButton().textContent).toBe('Uncommitted');
     expect(rangeButton().querySelector('.codicon-diff-modified')).not.toBeNull();
     goToButton().click();
@@ -394,7 +394,7 @@ describe('the Changes list', () => {
     source.emit('hello', { key: 'pk', groups: [], scope: scope(4, 2), sessions: [session], items: [], more: false, status: null, artifacts: [], unread: 0 });
     button().click();
     await flush();
-    expect(listGets().at(-1)).toBe('/v1/conversation/changes?window=pk');
+    expect(listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk');
     expect(rangeButton().textContent).toBe('All changes');
   });
 
@@ -406,7 +406,7 @@ describe('the Changes list', () => {
     await openList();
     await pick('Second change');
 
-    expect(listGets().at(-1)).toBe(`/v1/conversation/changes?window=pk&from=${FIRST}&to=${HEAD}`);
+    expect(listGets().at(-1)).toBe(`/v1/conversation/changes?pageKey=pk&from=${FIRST}&to=${HEAD}`);
     expect(rangeButton().textContent).toBe('fedcba9 Second change');
     expect(rangeButton().querySelector('.codicon-git-commit')).not.toBeNull();
     expect(root.querySelector<HTMLElement>('.changes-note')!.title).toBe('Commit fedcba9: Second change');
@@ -426,7 +426,7 @@ describe('the Changes list', () => {
     await pick('First change');
     await flush();
 
-    expect(listGets().slice(-2)).toEqual([`/v1/conversation/changes?window=pk&from=${BASE}&to=${FIRST}`, '/v1/conversation/changes?window=pk']);
+    expect(listGets().slice(-2)).toEqual([`/v1/conversation/changes?pageKey=pk&from=${BASE}&to=${FIRST}`, '/v1/conversation/changes?pageKey=pk']);
     expect(rangeButton().textContent).toBe('All changes');
     goToButton().click();
     expect(root.querySelectorAll('.change-row')).toHaveLength(3);
@@ -441,7 +441,7 @@ describe('the Changes list', () => {
     await flush();
     await flush();
 
-    expect(listGets().at(-1)).toBe('/v1/conversation/changes?window=pk');
+    expect(listGets().at(-1)).toBe('/v1/conversation/changes?pageKey=pk');
     expect(rangeButton().textContent).toBe('All changes');
   });
 
@@ -526,7 +526,7 @@ describe('the Changes list', () => {
     await flush();
     await flush();
     // logo.png is among the files read ahead, so its diff may be read too.
-    expect(gets.slice(before).filter((one) => !one.startsWith('/v1/conversation/diff?'))).toEqual(['VIEWED logo.png h-logo true 3', '/v1/conversation/changes?window=pk']);
+    expect(gets.slice(before).filter((one) => !one.startsWith('/v1/conversation/diff?'))).toEqual(['VIEWED logo.png h-logo true 3', '/v1/conversation/changes?pageKey=pk']);
   });
 
   it('sends a file\'s ticks one at a time, ending on the last click', async () => {

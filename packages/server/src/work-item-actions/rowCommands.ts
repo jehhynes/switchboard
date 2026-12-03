@@ -36,10 +36,10 @@ export class RowCommands {
   constructor(private readonly deps: RowCommandsDeps) {}
 
   /** The 403 for a request outside the page's scope, saying which fact failed (`outOfScope`). */
-  #outside(window: unknown): { status: 403; body: { error: string } } {
-    const known = typeof window === 'string' && this.deps.pageScopes.isPage(window);
+  #outside(pageKey: unknown): { status: 403; body: { error: string } } {
+    const known = typeof pageKey === 'string' && this.deps.pageScopes.isPage(pageKey);
 
-    return outOfScope(known, known ? this.deps.pageScopes.scope(window as string) : null);
+    return outOfScope(known, known ? this.deps.pageScopes.scope(pageKey as string) : null);
   }
 
   /** Each row command's answer, by page key and `opId`, so a retried one runs once; the last 100. */
@@ -54,20 +54,20 @@ export class RowCommands {
    * rechecked against its row when it runs. 403 for a key that is not a page's or another work item, 409 for a stale `scopeGen` and with the
    * refusal, such as a control the row no longer offers.
    */
-  rowAction(window: string, { scopeGen, opId, workItemId, ...control }: RowAction): ReplyTo<typeof ROW_ACTION> {
-    const scope = this.deps.pageScopes.isPage(window) ? this.deps.pageScopes.scope(window) : null;
+  rowAction(pageKey: string, { scopeGen, opId, workItemId, ...control }: RowAction): ReplyTo<typeof ROW_ACTION> {
+    const scope = this.deps.pageScopes.isPage(pageKey) ? this.deps.pageScopes.scope(pageKey) : null;
 
     if (scope === null || scope.workItemId !== workItemId) {
-      return this.#outside(window);
+      return this.#outside(pageKey);
     }
 
-    const refused = refusal({ known: this.deps.pageScopes.isPage(window), scope }, scopeGen, null);
+    const refused = refusal({ known: this.deps.pageScopes.isPage(pageKey), scope }, scopeGen, null);
 
     if (refused !== null) {
       return refused;
     }
 
-    const done = this.#rowActions.get(`${window} ${opId}`);
+    const done = this.#rowActions.get(`${pageKey} ${opId}`);
 
     if (done !== undefined) {
       return done;
@@ -76,7 +76,7 @@ export class RowCommands {
     const why = this.deps.rowAction === undefined ? 'This server runs no actions from the page.' : this.deps.rowAction(workItemId, nameOf(control), controlExtra(control));
     const answer = doneOr(why);
 
-    keepLast(this.#rowActions, `${window} ${opId}`, answer);
+    keepLast(this.#rowActions, `${pageKey} ${opId}`, answer);
     return answer;
   }
 
@@ -85,12 +85,12 @@ export class RowCommands {
    * Snooze…, Unsnooze), for any pool ticket the page lists, since a pool ticket has no conversation to select; rechecked against its row when it
    * runs. 403 for a key that is not a page's, 409 with why not. A repeated `opId` answers the first result.
    */
-  poolAction(window: string, { opId, ticketId, ...control }: PoolAction): ReplyTo<typeof POOL_ACTION> {
-    if (!this.deps.pageScopes.isPage(window)) {
-      return this.#outside(window);
+  poolAction(pageKey: string, { opId, ticketId, ...control }: PoolAction): ReplyTo<typeof POOL_ACTION> {
+    if (!this.deps.pageScopes.isPage(pageKey)) {
+      return this.#outside(pageKey);
     }
 
-    const done = this.#rowActions.get(`${window} ${opId}`);
+    const done = this.#rowActions.get(`${pageKey} ${opId}`);
 
     if (done !== undefined) {
       return done;
@@ -99,7 +99,7 @@ export class RowCommands {
     const why = this.deps.poolAction === undefined ? 'This server runs no actions from the page.' : this.deps.poolAction(ticketId, nameOf(control), controlExtra(control));
     const answer = doneOr(why);
 
-    keepLast(this.#rowActions, `${window} ${opId}`, answer);
+    keepLast(this.#rowActions, `${pageKey} ${opId}`, answer);
     return answer;
   }
 
@@ -108,12 +108,12 @@ export class RowCommands {
    * (PRD R73), for any row the page lists, since a drag selects no row. 403 for a key that is not a page's, 409 with why not. A repeated `opId`
    * answers the first result.
    */
-  rowMove(window: string, { opId, workItemId, after }: RowMove): ReplyTo<typeof ROW_MOVE> {
-    if (!this.deps.pageScopes.isPage(window)) {
-      return this.#outside(window);
+  rowMove(pageKey: string, { opId, workItemId, after }: RowMove): ReplyTo<typeof ROW_MOVE> {
+    if (!this.deps.pageScopes.isPage(pageKey)) {
+      return this.#outside(pageKey);
     }
 
-    const done = this.#rowActions.get(`${window} ${opId}`);
+    const done = this.#rowActions.get(`${pageKey} ${opId}`);
 
     if (done !== undefined) {
       return done;
@@ -122,7 +122,7 @@ export class RowCommands {
     const why = this.deps.rowMove === undefined ? 'This server runs no actions from the page.' : this.deps.rowMove(workItemId, after);
     const answer = doneOr(why);
 
-    keepLast(this.#rowActions, `${window} ${opId}`, answer);
+    keepLast(this.#rowActions, `${pageKey} ${opId}`, answer);
     return answer;
   }
 
@@ -130,26 +130,26 @@ export class RowCommands {
    * `row-command` (`ROW_COMMAND`, architecture.md § Web page): Open in VS Code on the page's selected work item, which the server starts VS Code for;
    * refused as `row-action` is. A repeated `opId` answers the first result.
    */
-  async rowCommand(window: string, { scopeGen, opId, workItemId, label }: RowCommand): Promise<ReplyTo<typeof ROW_COMMAND>> {
-    const scope = this.deps.pageScopes.isPage(window) ? this.deps.pageScopes.scope(window) : null;
+  async rowCommand(pageKey: string, { scopeGen, opId, workItemId, label }: RowCommand): Promise<ReplyTo<typeof ROW_COMMAND>> {
+    const scope = this.deps.pageScopes.isPage(pageKey) ? this.deps.pageScopes.scope(pageKey) : null;
 
     if (scope === null || scope.workItemId !== workItemId) {
-      return this.#outside(window);
+      return this.#outside(pageKey);
     }
 
-    const refused = refusal({ known: this.deps.pageScopes.isPage(window), scope }, scopeGen, null);
+    const refused = refusal({ known: this.deps.pageScopes.isPage(pageKey), scope }, scopeGen, null);
 
     if (refused !== null) {
       return refused;
     }
 
-    const done = this.#rowActions.get(`${window} ${opId}`);
+    const done = this.#rowActions.get(`${pageKey} ${opId}`);
 
     if (done !== undefined) {
       return done;
     }
 
-    const pending = this.#rowCommands.get(`${window} ${opId}`);
+    const pending = this.#rowCommands.get(`${pageKey} ${opId}`);
 
     if (pending !== undefined) {
       return pending;
@@ -162,11 +162,11 @@ export class RowCommands {
       return doneOr(why);
     })();
 
-    this.#rowCommands.set(`${window} ${opId}`, answering);
+    this.#rowCommands.set(`${pageKey} ${opId}`, answering);
 
-    const answer = await answering.finally(() => this.#rowCommands.delete(`${window} ${opId}`));
+    const answer = await answering.finally(() => this.#rowCommands.delete(`${pageKey} ${opId}`));
 
-    keepLast(this.#rowActions, `${window} ${opId}`, answer);
+    keepLast(this.#rowActions, `${pageKey} ${opId}`, answer);
     return answer;
   }
 
@@ -175,12 +175,12 @@ export class RowCommands {
    * pool ticket the page lists, since its list already holds every row's links; 403 for a key that is not a page's, 409 with why not, such as a
    * URL the row no longer holds. A repeated `opId` answers the first result.
    */
-  rowOpen(window: string, open: RowOpen): ReplyTo<typeof ROW_OPEN> {
-    if (!this.deps.pageScopes.isPage(window)) {
-      return this.#outside(window);
+  rowOpen(pageKey: string, open: RowOpen): ReplyTo<typeof ROW_OPEN> {
+    if (!this.deps.pageScopes.isPage(pageKey)) {
+      return this.#outside(pageKey);
     }
 
-    const done = this.#rowOpens.get(`${window} ${open.opId}`);
+    const done = this.#rowOpens.get(`${pageKey} ${open.opId}`);
 
     if (done !== undefined) {
       return done;
@@ -189,19 +189,19 @@ export class RowCommands {
     const why = this.deps.rowOpen === undefined ? 'This server opens no links for the page.' : this.deps.rowOpen('workItemId' in open ? `item:${open.workItemId}` : `ticket:${open.ticketId}`, open.url);
     const answer: RouteReply<{ opened: true }> = why === null ? { status: 200, body: { opened: true } } : { status: 409, body: { error: why } };
 
-    keepLast(this.#rowOpens, `${window} ${open.opId}`, answer);
+    keepLast(this.#rowOpens, `${pageKey} ${open.opId}`, answer);
     return answer;
   }
 
   /** `row-paste` (`ROW_PASTE`): the drafted text Copy offers on the page's selected work item, as `{text}`; it only reads. */
-  async rowPaste(window: string, { scopeGen, workItemId, label }: RowPaste): Promise<ReplyTo<typeof ROW_PASTE>> {
-    const scope = this.deps.pageScopes.isPage(window) ? this.deps.pageScopes.scope(window) : null;
+  async rowPaste(pageKey: string, { scopeGen, workItemId, label }: RowPaste): Promise<ReplyTo<typeof ROW_PASTE>> {
+    const scope = this.deps.pageScopes.isPage(pageKey) ? this.deps.pageScopes.scope(pageKey) : null;
 
     if (scope === null || scope.workItemId !== workItemId) {
-      return this.#outside(window);
+      return this.#outside(pageKey);
     }
 
-    const refused = refusal({ known: this.deps.pageScopes.isPage(window), scope }, scopeGen, null);
+    const refused = refusal({ known: this.deps.pageScopes.isPage(pageKey), scope }, scopeGen, null);
 
     if (refused !== null) {
       return refused;
@@ -216,8 +216,8 @@ export class RowCommands {
     }
 
     // The page can select another work item or close while the draft is read.
-    const now = this.deps.pageScopes.isPage(window) ? this.deps.pageScopes.scope(window) : null;
-    const moved = refusal({ known: this.deps.pageScopes.isPage(window), scope: now }, scopeGen, null);
+    const now = this.deps.pageScopes.isPage(pageKey) ? this.deps.pageScopes.scope(pageKey) : null;
+    const moved = refusal({ known: this.deps.pageScopes.isPage(pageKey), scope: now }, scopeGen, null);
 
     if (moved !== null) {
       return moved;

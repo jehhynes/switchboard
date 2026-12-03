@@ -55,7 +55,7 @@ const deviceIdSchema: Schema<string> = { parse: (value) => (typeof value === 'st
 export const DEVICE_REVOKE: Route<{ id: string }, { revoked: number }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-device-revoke`,
-  input: expecting('Expected {window, id}, a device ID of 8 hex characters.', objectOf<{ id: string }>({ id: deviceIdSchema })),
+  input: expecting('Expected {pageKey, id}, a device ID of 8 hex characters.', objectOf<{ id: string }>({ id: deviceIdSchema })),
   response: objectOf<{ revoked: number }>({ revoked: numberSchema }),
   access: { localOnly: true },
   timeoutMs: COMMAND_MS,

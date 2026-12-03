@@ -12,7 +12,7 @@ export const DIFF_EXPECTED = 'Expected a path relative to the worktree, sides 0 
 export const FILE_EXPECTED = 'Expected a path relative to the worktree and a side, disk or base.';
 export const TREE_EXPECTED = 'Expected dir as a plain relative path of a folder.';
 export const SEARCH_EXPECTED = 'Expected q, and case, word and regex as 0 or 1, and gen as a number.';
-export const VIEWED_EXPECTED = 'Expected {window, scopeGen, opId, path, hash, viewed[, from, to]}.';
+export const VIEWED_EXPECTED = 'Expected {pageKey, scopeGen, opId, path, hash, viewed[, from, to]}.';
 
 const text = stringSchema;
 const optionalText = absentOr(stringSchema);

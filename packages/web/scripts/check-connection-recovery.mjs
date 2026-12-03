@@ -122,7 +122,7 @@ const httpServer = createServer(async (req, res) => {
       scopeGen = body.workItemId;
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ scopeGen: body.workItemId }));
 
-      const stream = [...streams].find((one) => one.key === body.window);
+      const stream = [...streams].find((one) => one.key === body.pageKey);
 
       if (stream !== undefined) {
         write(stream, 'scope', { scope: scopeOf(body.workItemId) });

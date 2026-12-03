@@ -379,7 +379,7 @@ describe('the Changes list', () => {
     await flush();
 
     // The two rows on screen and the next one.
-    expect(diffGets()).toEqual(['/v1/conversation/diff?window=pk&path=docs%2Fa.md&sides=0', '/v1/conversation/diff?window=pk&path=src%2Fnew.ts&sides=0', '/v1/conversation/diff?window=pk&path=logo.png&sides=0']);
+    expect(diffGets()).toEqual(['/v1/conversation/diff?pageKey=pk&path=docs%2Fa.md&sides=0', '/v1/conversation/diff?pageKey=pk&path=src%2Fnew.ts&sides=0', '/v1/conversation/diff?pageKey=pk&path=logo.png&sides=0']);
     expect(changesMounts[0]!.sets).toEqual([
       ['docs/a.md', 'diff'],
       ['src/new.ts', 'src/new.ts is not one of the changes now.'],
@@ -388,7 +388,7 @@ describe('the Changes list', () => {
 
     // Expanding a folded region reads both sides of that file.
     await expect(changesMounts[0]!.loadSides('docs/a.md')).resolves.toMatchObject({ path: 'docs/a.md', old: 'a' });
-    expect(diffGets().at(-1)).toBe('/v1/conversation/diff?window=pk&path=docs%2Fa.md');
+    expect(diffGets().at(-1)).toBe('/v1/conversation/diff?pageKey=pk&path=docs%2Fa.md');
   });
 
   it('reads at most three diffs at once while scrolling and only those the view wants', async () => {
@@ -864,7 +864,7 @@ describe('the Changes list', () => {
     answers.push({ status: 200, body: structuredClone(LIST) }, { status: 200, body: commit });
     start();
     await openRow(0);
-    expect(diffGets()[0]).toBe('/v1/conversation/diff?window=pk&path=docs%2Fa.md&sides=0');
+    expect(diffGets()[0]).toBe('/v1/conversation/diff?pageKey=pk&path=docs%2Fa.md&sides=0');
 
     await pick('Second change');
     await flush();
@@ -873,21 +873,21 @@ describe('the Changes list', () => {
     // The viewer for the list since the base ends, and a new one reads the same file again, in the commit.
     expect(changesMounts).toHaveLength(2);
     expect(changesMounts[0]!.disposed).toBe(true);
-    expect(diffGets().at(-1)).toBe(`/v1/conversation/diff?window=pk&path=docs%2Fa.md&sides=0${range}`);
+    expect(diffGets().at(-1)).toBe(`/v1/conversation/diff?pageKey=pk&path=docs%2Fa.md&sides=0${range}`);
     await expect(changesMounts[1]!.loadSides('docs/a.md')).resolves.toMatchObject({ path: 'docs/a.md' });
-    expect(diffGets().at(-1)).toBe(`/v1/conversation/diff?window=pk&path=docs%2Fa.md${range}`);
+    expect(diffGets().at(-1)).toBe(`/v1/conversation/diff?pageKey=pk&path=docs%2Fa.md${range}`);
 
     // A line's file on the old side is the file in the commit's parent, and on the new side the file in the commit.
     changesMounts[1]!.onLine!('docs/a.md', 'old', 2);
     await flush();
     await flush();
-    expect(gets.at(-1)).toBe(`/v1/conversation/file?window=pk&path=docs%2Fa.md&side=base${range}`);
+    expect(gets.at(-1)).toBe(`/v1/conversation/file?pageKey=pk&path=docs%2Fa.md&side=base${range}`);
     expect(root.querySelector('.changes-bar .diff-at')!.textContent).toBe(':2 at 1111111');
     root.querySelector<HTMLElement>('[data-action="changes-back"]')!.click();
     changesMounts[1]!.onLine!('docs/a.md', 'new', 3);
     await flush();
     await flush();
-    expect(gets.at(-1)).toBe(`/v1/conversation/file?window=pk&path=docs%2Fa.md&side=disk${range}`);
+    expect(gets.at(-1)).toBe(`/v1/conversation/file?pageKey=pk&path=docs%2Fa.md&side=disk${range}`);
     expect(root.querySelector('.changes-bar .diff-at')!.textContent).toBe(':3 at fedcba9');
   });
 
@@ -959,7 +959,7 @@ describe('the Changes list', () => {
     changesMounts[0]!.onLine!('src/new.ts', 'new', 12);
     await flush();
     await flush();
-    expect(gets.at(-1)).toBe('/v1/conversation/file?window=pk&path=src%2Fnew.ts&side=disk&from=HEAD&to=worktree');
+    expect(gets.at(-1)).toBe('/v1/conversation/file?pageKey=pk&path=src%2Fnew.ts&side=disk&from=HEAD&to=worktree');
     expect(files.at(-1)).toEqual({ path: 'src/new.ts', side: 'disk', line: 12 });
     expect(root.querySelector('.diff-view.files-view .file-overlay .fake')!.textContent).toBe('file src/new.ts at 12');
     expect(root.querySelector('.changes-bar .file-path bdi')!.textContent).toBe('src/new.ts');

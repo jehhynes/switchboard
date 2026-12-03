@@ -144,7 +144,7 @@ describe('the page in use', () => {
     expect(opened).toEqual([]);
     expect(posts.map((post) => post.url)).toEqual(['/v1/conversation/row-open']);
     // The server gets the row's own URL, unmarked, and checks it against the row itself.
-    expect(posts[0]!.body).toMatchObject({ window: 'pk', workItemId: 1, url: 'https://github.com/o/r/pull/5' });
+    expect(posts[0]!.body).toMatchObject({ pageKey: 'pk', workItemId: 1, url: 'https://github.com/o/r/pull/5' });
 
     answers['/row-open'] = { status: 409, body: { error: 'The work item no longer links to this.' } };
     click('button.actions');
@@ -388,7 +388,7 @@ describe('the page in use', () => {
     click('button.send');
     await flush();
     await flush();
-    expect(draftPosts().at(-1)?.body).toMatchObject({ window: 'pk', scopeGen: 3, provider: 'codex', text: 'Why did it fail?' });
+    expect(draftPosts().at(-1)?.body).toMatchObject({ pageKey: 'pk', scopeGen: 3, provider: 'codex', text: 'Why did it fail?' });
     expect(draftPosts().at(-1)?.body).not.toHaveProperty('workItemId');
     expect(root.querySelector('.toast.warning .toast-text')!.textContent).toBe('A session of this work item is in a turn.');
     expect(root.querySelector('.draft-note')).not.toBeNull();

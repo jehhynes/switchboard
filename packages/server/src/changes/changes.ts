@@ -1079,7 +1079,7 @@ export class PageChanges {
   }
 
   /**
-   * `GET /v1/conversation/changes?window=<page key>[&from=<point>][&to=<point>]`: the selected conversation's worktree's `ChangesView` for the range
+   * `GET /v1/conversation/changes?pageKey=<page key>[&from=<point>][&to=<point>]`: the selected conversation's worktree's `ChangesView` for the range
    * (`parseRange`), every change since the base by default; 400 for another `from` or `to`, 409 with `stale` for a commit no longer on the branch.
    */
   async changes(key: string, from: unknown = null, to: unknown = null): Promise<RouteReply<ChangesView & { scopeGen: number }>> {
@@ -1116,7 +1116,7 @@ export class PageChanges {
   }
 
   /**
-   * `GET /v1/conversation/diff?window=<page key>&path=<path>[&sides=0][&from=<point>][&to=<point>][&ws=ignore]`: one change row's `DiffView`, for a path
+   * `GET /v1/conversation/diff?pageKey=<page key>&path=<path>[&sides=0][&from=<point>][&to=<point>][&ws=ignore]`: one change row's `DiffView`, for a path
    * that is one of the selected conversation's change rows in the range now, with both sides, or with `sides` `0` the patch alone. 400 for a
    * path that is not a plain relative one or another `sides`, `from` or `to`, 404 for one that is no row.
    */
@@ -1170,7 +1170,7 @@ export class PageChanges {
   }
 
   /**
-   * `GET /v1/conversation/file?window=<page key>&path=<path>&side=disk|base[&from=<point>][&to=<point>]`: a file of the selected conversation's
+   * `GET /v1/conversation/file?pageKey=<page key>&path=<path>&side=disk|base[&from=<point>][&to=<point>]`: a file of the selected conversation's
    * worktree read whole (`readFileView`), `base` at the range's start and `disk` at its end; 400 for a path that is not plain and relative or
    * another side, `from` or `to`, 404 for one it does not answer.
    */
@@ -1232,7 +1232,7 @@ export class PageChanges {
   }
 
   /**
-   * `GET /v1/conversation/file-raw?window=<page key>&path=<path>&side=disk|base[&from=<point>][&to=<point>]`: a picture's or a PDF's bytes,
+   * `GET /v1/conversation/file-raw?pageKey=<page key>&path=<path>&side=disk|base[&from=<point>][&to=<point>]`: a picture's or a PDF's bytes,
    * for a file `file` would read (`readFileView`'s checks), whose extension and leading bytes agree (`mediaOf`), up to {@link RAW_MAX_BYTES}.
    */
   async fileRaw(key: string, path: unknown, side: unknown, from: unknown = null, to: unknown = null): Promise<FileReply> {
@@ -1277,14 +1277,14 @@ export class PageChanges {
   }
 
   /**
-   * `viewed {window, scopeGen, opId, path, hash, viewed[, from, to]}`: ticks a change row viewed at the content hash the page showed, or clears
+   * `viewed {pageKey, scopeGen, opId, path, hash, viewed[, from, to]}`: ticks a change row viewed at the content hash the page showed, or clears
    * its tick, for the selected conversation's work item, and tells the other pages showing it; `from` and `to` name the range the page listed
    * the row in (`parseRange`), and a range to a commit keeps its ticks apart from those of a range to disk. 409 when the file's content changed
    * since, so a tick is never kept for content the operator did not see, or for a stale `scopeGen`; 404 for a path that is no row. The
    * declaration checks the body's form; 400 here for a path that is not plain and relative, a long hash or another range.
    */
-  async viewedCommand(tick: ViewedTick & { window: string }): Promise<Ticked> {
-    const { window, scopeGen, opId, path, hash, viewed } = tick;
+  async viewedCommand(tick: ViewedTick & { pageKey: string }): Promise<Ticked> {
+    const { pageKey, scopeGen, opId, path, hash, viewed } = tick;
     const range = parseRange(tick.from, tick.to);
 
     if (!relativePath(path) || hash.length > 100 || range === null) {
@@ -1292,15 +1292,15 @@ export class PageChanges {
     }
 
     // A retried `opId` answers as the first did, so a lost answer never sets a tick again after a later one.
-    const done = this.#ticked.get(`${window} ${opId}`);
+    const done = this.#ticked.get(`${pageKey} ${opId}`);
 
     if (done !== undefined) {
       return done;
     }
 
-    const reply = await this.#tick(window, scopeGen, path, hash, viewed, range);
+    const reply = await this.#tick(pageKey, scopeGen, path, hash, viewed, range);
 
-    this.#ticked.set(`${window} ${opId}`, reply);
+    this.#ticked.set(`${pageKey} ${opId}`, reply);
 
     if (this.#ticked.size > TICKED_KEPT) {
       this.#ticked.delete(this.#ticked.keys().next().value!);
@@ -1312,8 +1312,8 @@ export class PageChanges {
   /** Each `viewed`'s answer by page key and `opId`, the last {@link TICKED_KEPT}. */
   readonly #ticked = new Map<string, Ticked>();
 
-  async #tick(window: string, scopeGen: number, path: string, hash: string, viewed: boolean, range: ChangeRange): Promise<Ticked> {
-    const scope = unscoped(this.deps, window);
+  async #tick(pageKey: string, scopeGen: number, path: string, hash: string, viewed: boolean, range: ChangeRange): Promise<Ticked> {
+    const scope = unscoped(this.deps, pageKey);
 
     if ('status' in scope) {
       return scope;
@@ -1329,7 +1329,7 @@ export class PageChanges {
 
     const read = await readChanges(scope.cwd!, this.deps.git, false, range);
 
-    if (!same(this.deps, window, scope)) {
+    if (!same(this.deps, pageKey, scope)) {
       return scopeChanged();
     }
 
@@ -1348,7 +1348,7 @@ export class PageChanges {
     }
 
     this.deps.viewed.set(scope.workItemId, read.tickRange, path, viewed ? hash : null);
-    this.deps.viewedChanged?.(scope.workItemId, window, { path, hash, viewed, range: read.tickRange });
+    this.deps.viewedChanged?.(scope.workItemId, pageKey, { path, hash, viewed, range: read.tickRange });
     return { status: 200, body: { path, hash, viewed } };
   }
 }

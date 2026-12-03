@@ -40,7 +40,7 @@ function setup(resume?: (sessionId: string) => Promise<string | null>) {
   service.open(key,frame=>frames.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   service.open(other,frame=>others.push(JSON.parse(/^data: (.*)$/m.exec(frame)![1]!)));
   closes.push(()=>{service.stop();store.close();});
-  const body={window:key,scopeGen:scopes.scope(key)!.scopeGen,sessionId:'s1',launch:'launch-1',opId:'op-1',text:'hello'};
+  const body={pageKey:key,scopeGen:scopes.scope(key)!.scopeGen,sessionId:'s1',launch:'launch-1',opId:'op-1',text:'hello'};
   return {store,service,adapter:()=>adapter,appServer,runner,key,other,body,frames,others,titles,emit:(event:Json)=>receive(event),turns:(value:Json[])=>{turns=value;},windows:(value:Json[])=>{windows=value;},advance:()=>{now+=6_000;},start:(value:Json|null)=>{start=value;}};
 }
 
@@ -152,7 +152,7 @@ describe('Codex conversation adapter and shared service',()=>{
     p.emit(event);p.emit(event);
     expect(p.store.conversations.message(message.id)).toMatchObject({delivery:'sent',provisional:false,transcriptUuid:'native-message'});
     expect((await sendVia(p.service, p.body)).status).toBe(200);expect(p.runner.send).toHaveBeenCalledTimes(1);
-    expect((await sendVia(p.service, {...p.body,window:p.other,opId:'op-other'})).status).toBe(403);
+    expect((await sendVia(p.service, {...p.body,pageKey:p.other,opId:'op-other'})).status).toBe(403);
     expect((await sendVia(p.service, {...p.body,scopeGen:99,opId:'op-stale'})).status).toBe(409);
     expect((await sendVia(p.service, {...p.body,launch:'old',opId:'op-old'})).status).toBe(409);
   });
@@ -198,7 +198,7 @@ describe('Codex conversation adapter and shared service',()=>{
     const requests=p.adapter().requests(p.store.sessions.session('s1')!);
     expect(requests).toEqual([{id:'1:0',kind:'question',title:'Codex has a question',questions:[{id:'color',question:'Which color do you choose?',options:['Red','Blue']}],decisions:['accept','decline','cancel']}]);
     const answer={...p.body,requestId:'1:0',answer:{color:'Red'}};
-    expect((await answerVia(p.service, {...answer,window:p.other})).status).toBe(403);
+    expect((await answerVia(p.service, {...answer,pageKey:p.other})).status).toBe(403);
     expect((await answerVia(p.service, {...answer,scopeGen:99})).status).toBe(409);
     expect((await answerVia(p.service, {...answer,answer:{}})).status).toBe(409);
     expect((await answerVia(p.service, answer)).status).toBe(200);
@@ -250,7 +250,7 @@ describe('Codex conversation adapter and shared service',()=>{
 describe('Codex context details (architecture.md § Context meter)',()=>{
   it('answers the model and effort of the latest settings, else the start, the last request by kind, the last compaction, the usage windows and the limit',async()=>{
     const p=setup();await p.service.poll();
-    const body={window:p.key,scopeGen:p.body.scopeGen,opId:'o1',sessionId:'s1'};
+    const body={pageKey:p.key,scopeGen:p.body.scopeGen,opId:'o1',sessionId:'s1'};
     // Nothing read yet: the start's model, no tokens, no compaction and no windows.
     p.start({model:'gpt-a',effort:'medium',approvalPolicy:'never',approvalsReviewer:'user',sandbox:'danger-full-access',mode:'default'});
     expect(await contextDetailsVia(p.service, body)).toEqual({status:200,body:{details:{provider:'codex',model:'gpt-a',effort:'medium',parts:null,compacted:null,windows:[],limit:null}}});
@@ -268,7 +268,7 @@ describe('Codex context details (architecture.md § Context meter)',()=>{
       windows:[{minutes:300,limit:null,usedPercent:40,resetsAt:7_200_000}],
       limit:{kind:'throttle',resetsAt:null},
     }}});
-    expect(await contextDetailsVia(p.service, {...body,window:p.other})).toMatchObject({status:403});
+    expect(await contextDetailsVia(p.service, {...body,pageKey:p.other})).toMatchObject({status:403});
     // A compaction in history with no time of its own keeps the one known; it is never dated now.
     p.turns([{id:'t0',items:[{id:'c0',type:'contextCompaction'}]}]);
     p.advance();await p.service.poll();

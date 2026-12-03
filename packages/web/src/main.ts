@@ -888,7 +888,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const answer = await request(
       timers,
       `/v1/conversation/${name}`,
-      () => ({ method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ window: state.key, opId: op, ...(typeof body === 'function' ? body() : body) }), ...(keepalive ? { keepalive } : {}) }),
+      () => ({ method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pageKey: state.key, opId: op, ...(typeof body === 'function' ? body() : body) }), ...(keepalive ? { keepalive } : {}) }),
       { timeout: options.timeout ?? COMMAND_MS, retryFor: options.retryFor ?? 0, ready: (ms) => connection.whenLive(ms), now: () => Date.now() },
     );
 
@@ -1257,7 +1257,7 @@ export function startPage(root: HTMLElement, deps: PageDeps): { state(): PageSta
     const current = (): boolean => box.current(ask) && shown === state.scope?.scopeGen && selection.latest(picked);
 
     if (mention !== null && state.key !== null) {
-      const response = await readFetch(`/v1/conversation/files?window=${encodeURIComponent(state.key)}&q=${encodeURIComponent(mention.query)}`, { credentials: 'same-origin' }).catch(() => null);
+      const response = await readFetch(`/v1/conversation/files?pageKey=${encodeURIComponent(state.key)}&q=${encodeURIComponent(mention.query)}`, { credentials: 'same-origin' }).catch(() => null);
       const files = response?.ok === true ? (((await response.json()) as { files?: Array<{ path: string; dir: boolean }> }).files ?? []) : [];
 
       if (current()) {

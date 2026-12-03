@@ -146,7 +146,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     expect(service.history(mine.key, { scopeGen: 2, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(service.history(mine.key, { scopeGen: 1, sessionId: 'h1', before: null })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
     expect(service.seen(theirs.key, { scopeGen: 1, sessionId: 'h1', ids: [] })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(await sendVia(service, { window: theirs.key, scopeGen: 1, opId: 'o6', sessionId: 'h1', launch: null, text: 'hi' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await sendVia(service, { pageKey: theirs.key, scopeGen: 1, opId: 'o6', sessionId: 'h1', launch: null, text: 'hi' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(service.select('forged', { workItemId: 2 })).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
     expect(service.select(mine.key, { workItemId: 999 })).toEqual({ status: 403, body: { error: 'Switchboard has no such work item, or that session is not one of its sessions.' } });
   });
@@ -162,7 +162,7 @@ describe('standalone sessions on the page (architecture.md § Window scope)', ()
     expect(scopes.scope(itemPage.key)?.workItemId).toBe(2);
     expect(service.history(folder.key, { scopeGen: 1, sessionId: 's2', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
     expect(service.history(itemPage.key, { scopeGen: 1, sessionId: 'f1', before: null })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(await sendVia(service, { window: itemPage.key, scopeGen: 1, opId: 'h3', sessionId: 'f1', launch: null, text: 'hi' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await sendVia(service, { pageKey: itemPage.key, scopeGen: 1, opId: 'h3', sessionId: 'f1', launch: null, text: 'hi' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
   });
 
   it('counts each conversation unread on its own and sends the dropdown when it changes, without moving the selection', async () => {
@@ -455,7 +455,7 @@ describe('ConversationService', () => {
 
       transcript('D:/w12', 'n2', [compacted, request]);
       const { key } = open(2);
-      const body = { window: key, scopeGen: 1, opId: 'o1', sessionId: 's2' };
+      const body = { pageKey: key, scopeGen: 1, opId: 'o1', sessionId: 's2' };
 
       expect(await contextDetailsVia(service, body)).toEqual({
         status: 200,
@@ -478,8 +478,8 @@ describe('ConversationService', () => {
       expect(await contextDetailsVia(service, body)).toMatchObject({ status: 200, body: { details: { limit: { kind: 'usage', resetsAt: 1_800_000_600_000 } } } });
       usage = { error: 'Claude Code did not answer the usage request; this version may not offer it.' };
       expect(await contextDetailsVia(service, body)).toEqual({ status: 409, body: { error: 'Claude Code did not answer the usage request; this version may not offer it.' } });
-      expect(await contextDetailsVia(service, { ...body, window: 'forged' })).toMatchObject({ status: 403 });
-      expect(await contextDetailsVia(service, { ...body, sessionId: 7 })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.', code: 'invalid-input' } });
+      expect(await contextDetailsVia(service, { ...body, pageKey: 'forged' })).toMatchObject({ status: 403 });
+      expect(await contextDetailsVia(service, { ...body, sessionId: 7 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, sessionId}.', code: 'invalid-input' } });
       expect(claudeUsage).toHaveBeenCalledTimes(3);
     });
 
@@ -490,7 +490,7 @@ describe('ConversationService', () => {
       transcript('D:/w12', 'n2', [...replies(reply, 20), listing]);
       const { key } = open(2);
 
-      expect(await commandsVia(service, { window: key, scopeGen: 1, opId: 'o1', sessionId: 's2' })).toMatchObject({ status: 200, body: { commands: [{ name: 'clear' }, { name: 'compact' }, { name: 'late', description: 'Listed late' }] } });
+      expect(await commandsVia(service, { pageKey: key, scopeGen: 1, opId: 'o1', sessionId: 's2' })).toMatchObject({ status: 200, body: { commands: [{ name: 'clear' }, { name: 'compact' }, { name: 'late', description: 'Listed late' }] } });
     });
   });
 
@@ -506,7 +506,7 @@ describe('ConversationService', () => {
     const { key } = open(2);
     const other = open(3).key;
 
-    expect(await commandsVia(service, { window: key, scopeGen: 1, opId: 'o1', sessionId: 's2' })).toEqual({
+    expect(await commandsVia(service, { pageKey: key, scopeGen: 1, opId: 'o1', sessionId: 's2' })).toEqual({
       status: 200,
       body: {
         commands: [
@@ -518,11 +518,11 @@ describe('ConversationService', () => {
         ],
       },
     });
-    expect(await commandsVia(service, { window: key, scopeGen: 1, opId: 'o2', sessionId: 's3' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(await commandsVia(service, { window: other, scopeGen: 1, opId: 'o3', sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
-    expect(await commandsVia(service, { window: 'forged', scopeGen: 1, opId: 'o4', sessionId: 's2' })).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
-    expect(await commandsVia(service, { window: key, scopeGen: 0, opId: 'o5', sessionId: 's2' })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
-    expect(await commandsVia(service, { window: key, scopeGen: 1, sessionId: 7 })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, sessionId}.', code: 'invalid-input' } });
+    expect(await commandsVia(service, { pageKey: key, scopeGen: 1, opId: 'o2', sessionId: 's3' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await commandsVia(service, { pageKey: other, scopeGen: 1, opId: 'o3', sessionId: 's2' })).toEqual({ status: 403, body: { error: 'This page now shows another work item or session, so that was not done. Check what it shows and try again.', code: 'out-of-scope' } });
+    expect(await commandsVia(service, { pageKey: 'forged', scopeGen: 1, opId: 'o4', sessionId: 's2' })).toEqual({ status: 403, body: { error: "This page's connection to Switchboard ended, so that was not done. Try again once it reconnects, or reload the page.", code: 'page-closed' } });
+    expect(await commandsVia(service, { pageKey: key, scopeGen: 0, opId: 'o5', sessionId: 's2' })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(await commandsVia(service, { pageKey: key, scopeGen: 1, sessionId: 7 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, sessionId}.', code: 'invalid-input' } });
   });
 
 it("sends a window its session's context size from the transcript, again only when a main-chain request changes it (architecture.md § Context meter)", async () => {
@@ -555,7 +555,7 @@ it("sends a window its session's context size from the transcript, again only wh
     // A request that builds the session's view without sending it does not count as the window having the new size.
     lines.push(usage('a4', 160_000));
     transcript('D:/w12', 'n2', lines);
-    expect((await sendVia(service, { window: key, scopeGen: 1, opId: 'op-x', sessionId: 's2', launch: 'other', text: 'x' })).status).toBe(409);
+    expect((await sendVia(service, { pageKey: key, scopeGen: 1, opId: 'op-x', sessionId: 's2', launch: 'other', text: 'x' })).status).toBe(409);
     await service.poll();
     expect(frames.filter((frame) => frame.type === 'session').at(-1)).toMatchObject({ session: { context: { used: 161_100 } } });
 

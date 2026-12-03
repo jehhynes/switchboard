@@ -57,9 +57,9 @@ describe('the Changes tree', () => {
     // The Changes tab's tree shows the changed files alone: the whole worktree is the Files tab's.
     expect(fixture.tree().querySelector('[data-action="tree-files"]')).toBeNull();
     // Reads kept apart from the list: the stack, the files and the uncommitted changes.
-    expect(fixture.gets).toContain('/v1/conversation/stack?window=pk');
-    expect(fixture.gets).toContain('/v1/conversation/tree?window=pk');
-    expect(fixture.listGets()).toContain('/v1/conversation/changes?window=pk&from=HEAD&to=worktree');
+    expect(fixture.gets).toContain('/v1/conversation/stack?pageKey=pk');
+    expect(fixture.gets).toContain('/v1/conversation/tree?pageKey=pk');
+    expect(fixture.listGets()).toContain('/v1/conversation/changes?pageKey=pk&from=HEAD&to=worktree');
   });
 
   it('opens a base to its commits and a commit to its files, without changing what the diffs compare', async () => {
@@ -74,7 +74,7 @@ describe('the Changes tree', () => {
     fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('.tree-row')!.click();
     await fixture.flush();
     await fixture.flush();
-    expect(fixture.listGets().slice(before)).toEqual([`/v1/conversation/changes?window=pk&from=${C2}&to=${C3}`]);
+    expect(fixture.listGets().slice(before)).toEqual([`/v1/conversation/changes?pageKey=pk&from=${C2}&to=${C3}`]);
     expect(fixture.rows().map(([label]) => label)).toContain('3.ts');
     expect(fixture.root.querySelector('.changes-range-label')!.textContent).toBe('All changes');
   });
@@ -86,13 +86,13 @@ describe('the Changes tree', () => {
     fixture.row('query the match pool by exact distance').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
     await fixture.flush();
     await fixture.flush();
-    expect(fixture.listGets().at(-1)).toBe(`/v1/conversation/changes?window=pk&from=${C2}&to=${C3}`);
+    expect(fixture.listGets().at(-1)).toBe(`/v1/conversation/changes?pageKey=pk&from=${C2}&to=${C3}`);
     expect(fixture.row('201-exact-scan')).toBeDefined();
 
     fixture.row('200-match-table').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
     await fixture.flush();
     await fixture.flush();
-    expect(fixture.listGets().at(-1)).toBe(`/v1/conversation/changes?window=pk&from=${C1}&to=worktree`);
+    expect(fixture.listGets().at(-1)).toBe(`/v1/conversation/changes?pageKey=pk&from=${C1}&to=worktree`);
 
     fixture.row('CHANGES').querySelector<HTMLElement>('[data-action="tree-range"]')!.click();
     await fixture.flush();
@@ -190,7 +190,7 @@ describe('the Changes tree', () => {
     picker()!.querySelector<HTMLElement>('[data-action="tree-compare-pick"]')!.click();
     await fixture.flush();
     await fixture.flush();
-    expect(fixture.listGets().at(-1)).toBe(`/v1/conversation/changes?window=pk&from=${C2}&to=${C3}`);
+    expect(fixture.listGets().at(-1)).toBe(`/v1/conversation/changes?pageKey=pk&from=${C2}&to=${C3}`);
     expect(picker()).toBeNull();
 
     menu('drop HNSW rebuild job').click();
@@ -238,7 +238,7 @@ describe('the Changes tree', () => {
     fixture.root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
     await fixture.flush();
     await fixture.flush();
-    expect(fixture.gets).toContain('/v1/conversation/stack?window=pk&refresh=1');
+    expect(fixture.gets).toContain('/v1/conversation/stack?pageKey=pk&refresh=1');
     expect(fixture.tree().textContent).toContain('The stack is incomplete');
     expect(fixture.tree().textContent).toContain('Acme evidence is unavailable.');
     expect(fixture.tree().querySelector('[title="Sign in to Acme."]')?.textContent).toBe('Acme evidence is unavailable.');
@@ -419,11 +419,11 @@ describe('the Changes tree', () => {
 
     const diffs = () => fixture.gets.filter((url) => url.startsWith('/v1/conversation/diff'));
 
-    expect(diffs()).toEqual(['/v1/conversation/diff?window=pk&path=src%2Fmatch%2Fpool.ts&sides=0']);
+    expect(diffs()).toEqual(['/v1/conversation/diff?pageKey=pk&path=src%2Fmatch%2Fpool.ts&sides=0']);
     fixture.root.querySelector<HTMLElement>('[data-action="changes-more"]')!.click();
     fixture.root.querySelector<HTMLElement>('[data-action="changes-whitespace"]')!.click();
     await fixture.flush();
-    expect(diffs().at(-1)).toBe('/v1/conversation/diff?window=pk&path=src%2Fmatch%2Fpool.ts&sides=0&ws=ignore');
+    expect(diffs().at(-1)).toBe('/v1/conversation/diff?pageKey=pk&path=src%2Fmatch%2Fpool.ts&sides=0&ws=ignore');
   });
 
   it('quotes the lines selected in a diff into the message, with the path, lines, side and revision', async () => {

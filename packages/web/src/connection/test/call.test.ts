@@ -98,15 +98,15 @@ describe("the typed client's reads", () => {
   const responding = (status: number, body: unknown, etag: string | null = null) => ({ status, ok: status >= 200 && status < 300, headers: new Headers(etag === null ? {} : { ETag: etag }), json: async () => body }) as unknown as Response;
 
   it("addresses a read by its declaration's path, the page key and the given input in order, encoded", () => {
-    expect(routeUrl(DIFF, 'pk 1', { path: 'docs/a b&c.md', sides: '0', ws: 'ignore' })).toBe('/v1/conversation/diff?window=pk%201&path=docs%2Fa%20b%26c.md&sides=0&ws=ignore');
-    expect(routeUrl(FILE_RAW, 'pk', { path: 'shot.png', side: 'base', from: 'HEAD', to: 'worktree' })).toBe('/v1/conversation/file-raw?window=pk&path=shot.png&side=base&from=HEAD&to=worktree');
+    expect(routeUrl(DIFF, 'pk 1', { path: 'docs/a b&c.md', sides: '0', ws: 'ignore' })).toBe('/v1/conversation/diff?pageKey=pk%201&path=docs%2Fa%20b%26c.md&sides=0&ws=ignore');
+    expect(routeUrl(FILE_RAW, 'pk', { path: 'shot.png', side: 'base', from: 'HEAD', to: 'worktree' })).toBe('/v1/conversation/file-raw?pageKey=pk&path=shot.png&side=base&from=HEAD&to=worktree');
   });
 
   it("reads within the declaration's deadline with the sign-in's cookie and answers the parsed value and its ETag", async () => {
     const { deps, sent, timers } = requesting(() => responding(200, tree, '"t1"'));
 
     expect(await read(deps, TREE, 'pk', {})).toEqual({ value: tree, etag: '"t1"' });
-    expect(sent).toEqual([{ url: '/v1/conversation/tree?window=pk', headers: undefined, credentials: 'same-origin' }]);
+    expect(sent).toEqual([{ url: '/v1/conversation/tree?pageKey=pk', headers: undefined, credentials: 'same-origin' }]);
     expect(timers.map((one) => one.ms)).toEqual([TREE.timeoutMs]);
   });
 

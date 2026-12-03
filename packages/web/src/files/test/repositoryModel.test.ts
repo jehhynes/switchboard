@@ -143,7 +143,7 @@ describe('repository reads', () => {
     fixture.changesGates.push(new Promise<void>(() => {}));
     fixture.row(commit).querySelector<HTMLElement>('.tree-row')!.click();
     await fixture.flush();
-    expect(fixture.listGets().slice(before)).toEqual([`/v1/conversation/changes?window=pk&from=${C2}&to=${C3}`]);
+    expect(fixture.listGets().slice(before)).toEqual([`/v1/conversation/changes?pageKey=pk&from=${C2}&to=${C3}`]);
     release();
     for (let i = 0; i < 4; i++) await fixture.flush();
     expect(fixture.row('left.ts')).toBeUndefined();

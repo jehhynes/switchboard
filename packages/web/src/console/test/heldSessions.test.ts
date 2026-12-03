@@ -25,7 +25,7 @@ describe('heldSessions', () => {
     await flush(); await flush();
     expect(root.querySelector('.dialog-error')?.textContent).toBe('Do this from the page on the computer that runs Switchboard.');
     expect(root.querySelector('[data-action="list-held-open"][data-id="owned"]')).toBe(open);
-    expect(posts.find((post) => post.url.endsWith('/held-open'))?.body).toMatchObject({ window: 'pk', id: 'owned' });
+    expect(posts.find((post) => post.url.endsWith('/held-open'))?.body).toMatchObject({ pageKey: 'pk', id: 'owned' });
     click('[data-action="list-held-stop"][data-id="orphan"]');
     expect(root.querySelector('.held-confirm .dialog-title')?.textContent).toBe('Stop held session orphan?');
     expect(root.querySelector('.held-confirm .dialog-detail')?.textContent).toBe("Session orphan in D:/scratch/<folder>. Its process ends and anything it is doing stops.");

@@ -844,8 +844,8 @@ describe('attaching files from the composer', () => {
 
     pick([notes, picture]);
     expect(uploads().map((call) => [call.url, call.body, call.type])).toEqual([
-      ['/v1/conversation/upload?window=pk&scopeGen=3&name=notes%20one.txt', notes, 'text/plain'],
-      ['/v1/conversation/upload?window=pk&scopeGen=3&name=shot.png', picture, 'image/png'],
+      ['/v1/conversation/upload?pageKey=pk&scopeGen=3&name=notes%20one.txt', notes, 'text/plain'],
+      ['/v1/conversation/upload?pageKey=pk&scopeGen=3&name=shot.png', picture, 'image/png'],
     ]);
     expect(chipNames()).toEqual([['notes one.txt', 'codicon codicon-loading codicon-modifier-spin'], ['shot.png', 'codicon codicon-loading codicon-modifier-spin']]);
     input.value = 'Look at these';
@@ -862,7 +862,7 @@ describe('attaching files from the composer', () => {
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await flush();
     await flush();
-    expect(calls.find((call) => call.url.endsWith('/send'))?.body).toMatchObject({ window: 'pk', scopeGen: 3, sessionId: 's', launch: 'L', text: 'Look at these @"C:/Temp/switchboard-pasted/attached-1-notes_one.txt" @"C:/Temp/switchboard-pasted/pasted-1.png"' });
+    expect(calls.find((call) => call.url.endsWith('/send'))?.body).toMatchObject({ pageKey: 'pk', scopeGen: 3, sessionId: 's', launch: 'L', text: 'Look at these @"C:/Temp/switchboard-pasted/attached-1-notes_one.txt" @"C:/Temp/switchboard-pasted/pasted-1.png"' });
     expect(chipNames()).toEqual([]);
     expect(root.querySelector<HTMLElement>('.attachments')!.hidden).toBe(true);
     expect(JSON.parse(localStorage.getItem('switchboard.attachments') ?? '{}')).toEqual({});
@@ -954,7 +954,7 @@ describe('attaching files from the composer', () => {
     root.querySelector('#panel')!.dispatchEvent(dropped);
     expect(dropped.defaultPrevented).toBe(true);
     expect(composer.classList.contains('drop-target')).toBe(false);
-    expect(uploads().map((call) => call.url)).toEqual(['/v1/conversation/upload?window=pk&scopeGen=3&name=image.png', '/v1/conversation/upload?window=pk&scopeGen=3&name=report.pdf']);
+    expect(uploads().map((call) => call.url)).toEqual(['/v1/conversation/upload?pageKey=pk&scopeGen=3&name=image.png', '/v1/conversation/upload?pageKey=pk&scopeGen=3&name=report.pdf']);
 
     // A session the page cannot talk to takes no file, and a drop still does not open the file in the tab.
     source.emit('session', { session: session({ conversation: 'read-only', reason: 'The session is unobserved: sessions.installHooks is off.' }) });

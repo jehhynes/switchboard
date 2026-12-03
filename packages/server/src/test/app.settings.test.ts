@@ -311,7 +311,7 @@ describe('createServerApp', () => {
     for (const path of ['/config/read', '/config/check', '/config/save']) {
       expect(app.post[path]).toBeUndefined();
     }
-    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ window: 'page-1', opId: 'o', value: {}, version: 'stale' })).toMatchObject({ status: 409 });
+    expect(await routeOf(app, '/v1/conversation/page-settings-save')({ pageKey: 'page-1', opId: 'o', value: {}, version: 'stale' })).toMatchObject({ status: 409 });
   });
 
   it("answers the page's Settings routes over HTTP with the server's own handlers, for the page that owns its key", async () => {
@@ -339,7 +339,7 @@ describe('createServerApp', () => {
     await until(() => (key !== '' ? true : null));
 
     const post = async (path: string, body: Record<string, unknown>) => {
-      const answer = await fetch(`http://127.0.0.1:${http.port}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${http.port}`, Cookie: cookie }, body: JSON.stringify({ window: key, opId: 'o1', ...body }) });
+      const answer = await fetch(`http://127.0.0.1:${http.port}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${http.port}`, Cookie: cookie }, body: JSON.stringify({ pageKey: key, opId: 'o1', ...body }) });
 
       return declared(app.routes!.find((one) => one.route.path === path)!.route, { status: answer.status, body: (await answer.json()) as Record<string, unknown> });
     };

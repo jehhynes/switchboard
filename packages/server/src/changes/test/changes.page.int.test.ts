@@ -52,7 +52,7 @@ describe('PageChanges', gitTimeout, () => {
     ];
 
     expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200, 200, 200, 200]);
-    expect(declared(MARK_VIEWED, await changes.viewedCommand({ window: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash: edited.hash, viewed: true }))).toEqual({ status: 200, body: { path: 'edited.md', hash: edited.hash, viewed: true } });
+    expect(declared(MARK_VIEWED, await changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash: edited.hash, viewed: true }))).toEqual({ status: 200, body: { path: 'edited.md', hash: edited.hash, viewed: true } });
   });
 
   it('refuses a key that is not a page, a page with no selection, and one with no folder', async () => {
@@ -255,26 +255,26 @@ describe('viewed ticks', gitTimeout, () => {
     expect((await rows()).find((row) => row.path === 'gone.txt')!.hash).toBe('deleted');
     expect(edited.viewed).toBe(false);
 
-    expect(await changes.viewedCommand({ window: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash: edited.hash, viewed: true })).toEqual({ status: 200, body: { path: 'edited.md', hash: edited.hash, viewed: true } });
+    expect(await changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash: edited.hash, viewed: true })).toEqual({ status: 200, body: { path: 'edited.md', hash: edited.hash, viewed: true } });
     expect(told).toEqual([[7, 'p1', { path: 'edited.md', hash: edited.hash, viewed: true, range: '' }]]);
     // A retried opId answers as the first did and tells no one again.
-    expect((await changes.viewedCommand({ window: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash: edited.hash, viewed: true })).status).toBe(200);
+    expect((await changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId: 'v1', path: 'edited.md', hash: edited.hash, viewed: true })).status).toBe(200);
     expect(told).toHaveLength(1);
     expect((await rows()).find((row) => row.path === 'edited.md')!.viewed).toBe(true);
 
     // The file changes: its tick no longer shows, and a tick at the old hash is refused.
     repo.write('edited.md', 'changed again\n');
     expect((await rows()).find((row) => row.path === 'edited.md')!.viewed).toBe(false);
-    expect((await changes.viewedCommand({ window: 'p1', scopeGen: 1, opId: 'o-old', path: 'edited.md', hash: edited.hash, viewed: true })).status).toBe(409);
+    expect((await changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId: 'o-old', path: 'edited.md', hash: edited.hash, viewed: true })).status).toBe(409);
 
     // A tick cleared, and refusals of a stale scope generation, a path that is no row, and a path that is not plain.
     const now = (await rows()).find((row) => row.path === 'edited.md')!;
 
-    await changes.viewedCommand({ window: 'p1', scopeGen: 1, opId: 'v2', path: 'edited.md', hash: now.hash, viewed: true });
-    await changes.viewedCommand({ window: 'p1', scopeGen: 1, opId: 'v3', path: 'edited.md', hash: now.hash, viewed: false });
+    await changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId: 'v2', path: 'edited.md', hash: now.hash, viewed: true });
+    await changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId: 'v3', path: 'edited.md', hash: now.hash, viewed: false });
     expect(ticks.has('edited.md')).toBe(false);
-    expect((await changes.viewedCommand({ window: 'p1', scopeGen: 2, opId: 'v4', path: 'edited.md', hash: now.hash, viewed: true })).status).toBe(409);
-    expect((await changes.viewedCommand({ window: 'p1', scopeGen: 1, opId: 'v5', path: 'src/kept.ts', hash: 'x', viewed: true })).status).toBe(404);
-    expect((await changes.viewedCommand({ window: 'p1', scopeGen: 1, opId: 'v6', path: '../x', hash: 'x', viewed: true })).status).toBe(400);
+    expect((await changes.viewedCommand({ pageKey: 'p1', scopeGen: 2, opId: 'v4', path: 'edited.md', hash: now.hash, viewed: true })).status).toBe(409);
+    expect((await changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId: 'v5', path: 'src/kept.ts', hash: 'x', viewed: true })).status).toBe(404);
+    expect((await changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId: 'v6', path: '../x', hash: 'x', viewed: true })).status).toBe(400);
   });
 });

@@ -213,7 +213,7 @@ describe('PageChanges with a range', gitTimeout, () => {
     });
     const row = async (from?: string, to?: string) => ((await changes.changes('p1', from, to)).body as ChangesView).rows.find((one) => one.path === 'committed.ts')!;
     const inCommit = await row(first, second);
-    const tick = (opId: string, extra: Record<string, unknown>) => changes.viewedCommand({ window: 'p1', scopeGen: 1, opId, path: 'committed.ts', hash: inCommit.hash, viewed: true, ...extra });
+    const tick = (opId: string, extra: Record<string, unknown>) => changes.viewedCommand({ pageKey: 'p1', scopeGen: 1, opId, path: 'committed.ts', hash: inCommit.hash, viewed: true, ...extra });
 
     expect((await tick('a', { from: 'main' })).status).toBe(400);
     expect(await tick('b', { from: first, to: second })).toEqual({ status: 200, body: { path: 'committed.ts', hash: inCommit.hash, viewed: true } });

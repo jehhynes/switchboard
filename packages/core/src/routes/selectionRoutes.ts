@@ -32,7 +32,7 @@ export const SELECT: Route<Select, { scopeGen: number | null }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}select`,
   input: expecting(
-    'Expected {window, scopeGen, opId, workItemId, sessionId?}.',
+    'Expected {pageKey, scopeGen, opId, workItemId, sessionId?}.',
     withOpId(objectOf<Select>({ workItemId: integerSchema, sessionId: { parse: (value) => (value === undefined || value === null ? { value: null } : stringSchema.parse(value)) } })),
   ),
   response: objectOf<{ scopeGen: number | null }>({ scopeGen: nullOr(numberSchema) }),
@@ -55,7 +55,7 @@ export const SEEN: Route<Seen, { unread: number }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}seen`,
   input: expecting(
-    `Expected {window, scopeGen, opId, sessionId, ids}, with at most ${SEEN_MAX_IDS} IDs.`,
+    `Expected {pageKey, scopeGen, opId, sessionId, ids}, with at most ${SEEN_MAX_IDS} IDs.`,
     withOpId(
       objectOf<Seen>({
         scopeGen: numberSchema,
@@ -80,7 +80,7 @@ export type Focus = {
 export const PAGE_FOCUS: Route<Focus, { focused: boolean }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-focus`,
-  input: expecting('Expected {window, focused, notify?}.', objectOf<Focus>({ focused: booleanSchema, notify: absentOr(booleanSchema) })),
+  input: expecting('Expected {pageKey, focused, notify?}.', objectOf<Focus>({ focused: booleanSchema, notify: absentOr(booleanSchema) })),
   response: objectOf<{ focused: boolean }>({ focused: booleanSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,

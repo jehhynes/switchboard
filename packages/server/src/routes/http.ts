@@ -787,7 +787,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       return true;
     }
 
-    const window = url.searchParams.get('window') ?? '';
+    const pageKey = url.searchParams.get('pageKey') ?? '';
 
     // The console of the page's selected conversation (architecture.md § Web page): the held session's screen and output as SSE events.
     if (request.method === 'GET' && path === '/v1/conversation/console') {
@@ -818,7 +818,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         remoteStreams.set(response, { host: origin.host, login: origin.login });
       }
 
-      const opened = page.console(window, sessionId, send, end);
+      const opened = page.console(pageKey, sessionId, send, end);
 
       if ('status' in opened) {
         send('unavailable', { reason: opened.error });
@@ -835,12 +835,12 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
     }
 
     if (request.method === 'GET' && path === '/v1/conversation/files') {
-      if (!page.isPage(window)) {
+      if (!page.isPage(pageKey)) {
         json(response, 403, pageClosed().body);
         return true;
       }
 
-      void page.files(window, url.searchParams.get('q') ?? '').then(
+      void page.files(pageKey, url.searchParams.get('q') ?? '').then(
         (files) => json(response, files === null ? 403 : 200, files === null ? { error: 'This page has no conversation folder to list files from.' } : { files }),
         (error: unknown) => json(response, 500, { error: String(error) }),
       );
@@ -871,7 +871,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         response.setHeader('Connection', 'close');
         refuse(status, body);
       };
-      const refused = keyRefusal(window);
+      const refused = keyRefusal(pageKey);
 
       if (request.headers.origin !== origin.origin) {
         refuseUnread(403, { error: 'The page posts only from its own origin.', code: REFUSAL.origin });
@@ -897,7 +897,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
           }
         });
         request.on('end', () => {
-          const now = keyRefusal(window);
+          const now = keyRefusal(pageKey);
 
           if (!stillAllowed()) {
             refuse(403, { error: 'Remote access no longer allows this device.', code: REFUSAL.device }, size);
@@ -906,7 +906,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
           } else if (size > route.maxBytes) {
             refuse(413, { error: tooLarge }, size);
           } else {
-            handler.answer(queryOf(url.searchParams), { key: window, remote }, Buffer.concat(chunks)).then(
+            handler.answer(queryOf(url.searchParams), { key: pageKey, remote }, Buffer.concat(chunks)).then(
               (reply) => {
                 logUpload(String(reply.status), location, size);
                 json(response, reply.status, reply.body);
@@ -933,12 +933,12 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
         // A read names its page key in its query, and needs no Origin, which a browser leaves off a same-origin GET.
         if (remote && declared.route.access.localOnly) {
           json(response, 403, { error: 'Do this from the page on the computer that runs Switchboard.', code: REFUSAL.localOnly });
-        } else if (!page.isPage(window)) {
+        } else if (!page.isPage(pageKey)) {
           json(response, 403, pageClosed().body);
-        } else if (!owns(window)) {
+        } else if (!owns(pageKey)) {
           json(response, 403, { error: OTHER_SIGN_IN, code: REFUSAL.otherSignIn });
         } else {
-          declared.answer(queryOf(url.searchParams), { key: window, remote }).then(
+          declared.answer(queryOf(url.searchParams), { key: pageKey, remote }).then(
             (reply) => {
               if (reply.status === 200 && reply.file !== undefined && 'sandbox' in declared.route) {
                 sendFile(response, declared.route, reply.file);
@@ -958,7 +958,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
       } else {
         readJson(request).then(
           (body) => {
-            const key = (body as { window?: unknown } | null)?.window;
+            const key = (body as { pageKey?: unknown } | null)?.pageKey;
 
             if (!stillAllowed()) {
               json(response, 403, { error: 'Remote access no longer allows this device.', code: REFUSAL.device });
@@ -996,7 +996,7 @@ export function listenHttp(options: HttpServerOptions): Promise<HttpServer> {
 
     readJson(request).then(
       (body) => {
-        const key = (body as { window?: unknown } | null)?.window;
+        const key = (body as { pageKey?: unknown } | null)?.pageKey;
 
         if (!stillAllowed()) {
           json(response, 403, { error: 'Remote access no longer allows this device.', code: REFUSAL.device });

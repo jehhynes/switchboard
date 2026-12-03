@@ -47,7 +47,7 @@ function cardAnswers(value: unknown): CardAnswer[] | null {
  */
 export type Send = { scopeGen: number; opId: string; sessionId: string; launch: string | null; command?: boolean; dictated?: boolean } & ({ text: string } | { answers: CardAnswer[] });
 
-const SEND_EXPECTED = 'Expected {window, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.';
+const SEND_EXPECTED = 'Expected {pageKey, scopeGen, opId, sessionId, launch, text | answers: [{card, slug, letters, other}], command?, dictated?}.';
 const sendFields = objectOf<{ scopeGen: number; opId: string; sessionId: string; launch: string | null }>({
   scopeGen: numberSchema,
   opId: opIdSchema,
@@ -133,7 +133,7 @@ export type CardDraftChange = { scopeGen: number; opId: string; sessionId: strin
 export const CARD_DRAFT: Route<CardDraftChange, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}card-draft`,
-  input: expecting('Expected {window, scopeGen, opId, sessionId, card, draft}.', objectOf<CardDraftChange>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, card: cardKeySchema, draft: draftSchema })),
+  input: expecting('Expected {pageKey, scopeGen, opId, sessionId, card, draft}.', objectOf<CardDraftChange>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, card: cardKeySchema, draft: draftSchema })),
   response: objectOf<{ done: true }>({ done: trueSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
@@ -148,7 +148,7 @@ export type CardDismissal = { scopeGen: number; opId: string; sessionId: string;
 export const CARD_DISMISS: Route<CardDismissal, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}card-dismiss`,
-  input: expecting('Expected {window, scopeGen, opId, sessionId, card, slug}.', objectOf<CardDismissal>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, card: cardKeySchema, slug: slugSchema })),
+  input: expecting('Expected {pageKey, scopeGen, opId, sessionId, card, slug}.', objectOf<CardDismissal>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, card: cardKeySchema, slug: slugSchema })),
   response: objectOf<{ done: true }>({ done: trueSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
@@ -157,7 +157,7 @@ export const CARD_DISMISS: Route<CardDismissal, { done: true }> = {
 /** A read of the page's current session. */
 export type SessionRead = { scopeGen: number; sessionId: string };
 
-const sessionRead = expecting('Expected {window, scopeGen, opId, sessionId}.', objectOf<SessionRead>({ scopeGen: numberSchema, sessionId: stringSchema }));
+const sessionRead = expecting('Expected {pageKey, scopeGen, opId, sessionId}.', objectOf<SessionRead>({ scopeGen: numberSchema, sessionId: stringSchema }));
 
 const screenPrompt = objectOf<ScreenPrompt>({
   id: stringSchema,

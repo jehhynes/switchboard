@@ -97,7 +97,7 @@ describe('the list header (architecture.md § Web page)', () => {
     await flush();
     const sent = posts.filter((one) => one.url === '/v1/conversation/page-notice-dismiss').map((one) => one.body);
 
-    expect(sent).toEqual([expect.objectContaining({ window: 'pk', id: 'orphans:1' }), expect.objectContaining({ window: 'pk', all: true })]);
+    expect(sent).toEqual([expect.objectContaining({ pageKey: 'pk', id: 'orphans:1' }), expect.objectContaining({ pageKey: 'pk', all: true })]);
     expect(sent[0]).not.toHaveProperty('all');
     expect(sent[1]).not.toHaveProperty('id');
     expect(root.querySelector('.toast')?.textContent).toContain('That notice is gone.');
@@ -135,7 +135,7 @@ describe('the list header (architecture.md § Web page)', () => {
     hello(source);
     click('.source-toggle[data-kind="github"]');
     await flush();
-    expect(posts.at(-1)).toMatchObject({ url: '/v1/conversation/page-source', body: { window: 'pk', name: 'gh', enabled: false } });
+    expect(posts.at(-1)).toMatchObject({ url: '/v1/conversation/page-source', body: { pageKey: 'pk', name: 'gh', enabled: false } });
     expect(root.querySelector('.source-menu')).toBeNull();
 
     click('.source-toggle[data-kind="zoho"]');
@@ -275,7 +275,7 @@ describe('the list header (architecture.md § Web page)', () => {
     click('.range-menu [data-range="1"]');
     expect(root.querySelector('.range-menu')).toBeNull();
     expect(root.querySelector('.search-range')?.textContent).toBe('Last month');
-    expect(posts.at(-1)).toMatchObject({ url: '/v1/conversation/page-search', body: { window: 'pk', text: '3', since: new Date(2026, 9, 21, 12).getTime() } });
+    expect(posts.at(-1)).toMatchObject({ url: '/v1/conversation/page-search', body: { pageKey: 'pk', text: '3', since: new Date(2026, 9, 21, 12).getTime() } });
     expect(root.querySelector('.search-note')?.textContent).toBe('Searching…');
     // No "No matches" while the server searches.
     input('#4');
@@ -698,7 +698,7 @@ describe('the list header (architecture.md § Web page)', () => {
     click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
-    expect(sent('page-new-session')[0]?.body).toEqual({ window: 'pk', opId: expect.any(String), folder: 'D:/git/switchboard', provider: 'claude', model: 'claude-opus-4-1', run: 'now' });
+    expect(sent('page-new-session')[0]?.body).toEqual({ pageKey: 'pk', opId: expect.any(String), folder: 'D:/git/switchboard', provider: 'claude', model: 'claude-opus-4-1', run: 'now' });
     expect(sent('select').at(-1)?.body['workItemId']).toBe(11);
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();
     // More Actions no longer makes work.
@@ -874,7 +874,7 @@ describe('the list header (architecture.md § Web page)', () => {
     click('[data-action="list-dialog-go"]');
     await flush();
     await flush();
-    expect(sent('page-adhoc').at(-1)?.body).toEqual({ window: 'pk', opId: expect.any(String), schedule: 'nightly' });
+    expect(sent('page-adhoc').at(-1)?.body).toEqual({ pageKey: 'pk', opId: expect.any(String), schedule: 'nightly' });
     expect(sent('page-new-session')).toHaveLength(0);
     expect(sent('select').at(-1)?.body['workItemId']).toBe(21);
     expect(root.querySelector('#list-dialog .dialog')).toBeNull();

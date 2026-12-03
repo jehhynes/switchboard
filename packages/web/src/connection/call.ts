@@ -41,7 +41,7 @@ export type ReadAnswer<O> = { value: O; etag: string | null } | { unchanged: tru
 
 /** A `GET` or upload route's address for a page key and its input, each field given a query parameter in the input's order. */
 export function routeUrl<I extends Record<string, string | undefined>>(route: Route<I, unknown, 'GET'> | FileRoute<I> | UploadRoute<I, unknown>, key: string, input: I): string {
-  const query = Object.entries({ window: key, ...input }).filter((entry): entry is [string, string] => entry[1] !== undefined);
+  const query = Object.entries({ pageKey: key, ...input }).filter((entry): entry is [string, string] => entry[1] !== undefined);
 
   return `${route.path}?${query.map(([name, value]) => `${name}=${encodeURIComponent(value)}`).join('&')}`;
 }

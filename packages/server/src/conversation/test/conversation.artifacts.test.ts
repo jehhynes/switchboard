@@ -445,7 +445,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     // A done work item is listed in Done.
     expect((page.frames[0]!['groups'] as Array<{ key: string; rows: Array<{ workItemId: number }> }>).find((group) => group.key === 'done')?.rows.map((row) => row.workItemId)).toEqual([1]);
     expect(listed.find((row) => row.workItemId === 3)?.title).toBe('Issue <3>');
-    expect((await sendVia(service, { window: page.key, scopeGen: 0, opId: 'o', sessionId: 's2', launch: null, text: 'hi' })).status).toBe(403);
+    expect((await sendVia(service, { pageKey: page.key, scopeGen: 0, opId: 'o', sessionId: 's2', launch: null, text: 'hi' })).status).toBe(403);
 
     // Any work item, where a window may select only its own conversations.
     expect(service.select(page.key, { workItemId: 3 })).toEqual({ status: 200, body: { scopeGen: 1 } });
@@ -504,16 +504,16 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const window = 'forged';
 
     service.select(page.key, { workItemId: 3 });
-    expect((await resumeVia(service, { window: page.key, scopeGen: 1, opId: 'r', sessionId: 's3' })).body).toEqual({ error: 'The session has not ended.' });
+    expect((await resumeVia(service, { pageKey: page.key, scopeGen: 1, opId: 'r', sessionId: 's3' })).body).toEqual({ error: 'The session has not ended.' });
     store.sessions.updateSession('s3', { state: 'ended' });
-    expect((await resumeVia(service, { window: page.key, scopeGen: 1, opId: 'r', sessionId: 's2' })).status).toBe(403);
-    expect((await resumeVia(service, { window: page.key, scopeGen: 0, opId: 'r', sessionId: 's3' })).status).toBe(409);
-    expect((await resumeVia(service, { window, scopeGen: 1, opId: 'r', sessionId: 's3' })).status).toBe(403);
+    expect((await resumeVia(service, { pageKey: page.key, scopeGen: 1, opId: 'r', sessionId: 's2' })).status).toBe(403);
+    expect((await resumeVia(service, { pageKey: page.key, scopeGen: 0, opId: 'r', sessionId: 's3' })).status).toBe(409);
+    expect((await resumeVia(service, { pageKey: window, scopeGen: 1, opId: 'r', sessionId: 's3' })).status).toBe(403);
     expect(resumed).toEqual([]);
 
-    expect(await resumeVia(service, { window: page.key, scopeGen: 1, opId: 'r', sessionId: 's3' })).toEqual({ status: 200, body: { resumed: true } });
+    expect(await resumeVia(service, { pageKey: page.key, scopeGen: 1, opId: 'r', sessionId: 's3' })).toEqual({ status: 200, body: { resumed: true } });
     refuseResume('Session s3 still has 1 process from its previous run (pid 9). Stop them or wait for them to end.');
-    expect(await resumeVia(service, { window: page.key, scopeGen: 1, opId: 'r2', sessionId: 's3' })).toEqual({ status: 409, body: { error: 'Session s3 still has 1 process from its previous run (pid 9). Stop them or wait for them to end.' } });
+    expect(await resumeVia(service, { pageKey: page.key, scopeGen: 1, opId: 'r2', sessionId: 's3' })).toEqual({ status: 409, body: { error: 'Session s3 still has 1 process from its previous run (pid 9). Stop them or wait for them to end.' } });
     expect(resumed).toEqual(['s3', 's3']);
   });
 
@@ -586,8 +586,8 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const gen = scopes.scope(page.key)!.scopeGen;
 
     expect((service.hello(page.key) as { sessions: Array<{ conversation: string }> }).sessions[0]!.conversation).toBe('read-only');
-    expect(await sendVia(service, { window: page.key, scopeGen: gen, opId: 'm', sessionId: 's4', launch: null, text: 'hi' })).toEqual({ status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } });
-    expect((await resumeVia(service, { window: page.key, scopeGen: gen, opId: 'r', sessionId: 's4' })).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
+    expect(await sendVia(service, { pageKey: page.key, scopeGen: gen, opId: 'm', sessionId: 's4', launch: null, text: 'hi' })).toEqual({ status: 409, body: { error: 'This is an earlier session of the work item, shown read-only.' } });
+    expect((await resumeVia(service, { pageKey: page.key, scopeGen: gen, opId: 'r', sessionId: 's4' })).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
     expect(service.pageUpload(page.key, gen, 'a.txt', Buffer.from('a')).body).toEqual({ error: 'This is an earlier session of the work item, shown read-only.' });
     // Reading it is allowed.
     expect(service.history(page.key, { scopeGen: gen, sessionId: 's4', before: null }).status).toBe(200);
@@ -613,8 +613,8 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const { store, service, openPage, held } = setup();
     const page = openPage();
     const prompt = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'conversation', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'permission.txt'), 'utf8').split('\n');
-    const ask = (body: Record<string, unknown> = {}) => promptVia(service, { window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3', ...body });
-    const press = (key: string, opId: string, id: string) => promptKeyVia(service, { window: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
+    const ask = (body: Record<string, unknown> = {}) => promptVia(service, { pageKey: page.key, scopeGen: 1, opId: 'p', sessionId: 's3', ...body });
+    const press = (key: string, opId: string, id: string) => promptKeyVia(service, { pageKey: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
 
     service.select(page.key, { workItemId: 3 });
     held.shown = prompt;
@@ -668,7 +668,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       killTree: async () => null,
     });
     const client = await HolderClient.connect({ port: await host.listen(), token: 'a'.repeat(64) });
-    const press = (opId: string, id: string) => promptKeyVia(service, { window: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key: '1' });
+    const press = (opId: string, id: string) => promptKeyVia(service, { pageKey: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key: '1' });
     let afterRead: () => void = () => undefined;
 
     try {
@@ -684,7 +684,7 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
       service.select(page.key, { workItemId: 3 });
       store.sessions.updateSession('s3', { state: 'waiting', stateDetail: PERMISSION_PROMPT });
 
-      const shown = ((await promptVia(service, { window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' })).body as { prompt: { id: string } }).prompt;
+      const shown = ((await promptVia(service, { pageKey: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' })).body as { prompt: { id: string } }).prompt;
 
       // The program redraws after the server read the screen and before it types: the key is not written.
       afterRead = () => emit('\u001b[2K');
@@ -704,8 +704,8 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
     const { store, service, openPage, held } = setup();
     const page = openPage();
     const trust = readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'conversation', 'src', 'terminal', 'test', 'fixtures', 'prompts', 'trust.txt'), 'utf8').split('\n');
-    const ask = () => promptVia(service, { window: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' });
-    const press = (key: string, opId: string, id: string) => promptKeyVia(service, { window: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
+    const ask = () => promptVia(service, { pageKey: page.key, scopeGen: 1, opId: 'p', sessionId: 's3' });
+    const press = (key: string, opId: string, id: string) => promptKeyVia(service, { pageKey: page.key, scopeGen: 1, opId, sessionId: 's3', launch: null, prompt: id, key });
 
     service.select(page.key, { workItemId: 3 });
     held.shown = trust;
@@ -798,48 +798,48 @@ describe('the web page in the window scope rule (architecture.md § Web page)', 
 
     const page = scopes.openPage();
 
-    expect(service.pageConversation({ window: page, scopeGen: 0, opId: 'n', text: 'Hi' }).status).toBe(403);
+    expect(service.pageConversation({ pageKey: page, scopeGen: 0, opId: 'n', text: 'Hi' }).status).toBe(403);
     service.select(page, { workItemId: 3 });
-    expect(service.pageConversation({ window: page, scopeGen: 0, opId: 'n', text: 'Hi' }).status).toBe(409);
-    expect(service.pageConversation({ window: page, scopeGen: 1, opId: 'n', text: 'Hi', provider: 'gpt' }).status).toBe(400);
-    expect(service.pageConversation({ window: page, scopeGen: 1, opId: 'n' }).status).toBe(400);
-    expect(service.pageConversation({ window: page, scopeGen: 1, opId: 'n', text: '  ' })).toEqual({ status: 400, body: { error: 'Write the first message of the new conversation.' } });
+    expect(service.pageConversation({ pageKey: page, scopeGen: 0, opId: 'n', text: 'Hi' }).status).toBe(409);
+    expect(service.pageConversation({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Hi', provider: 'gpt' }).status).toBe(400);
+    expect(service.pageConversation({ pageKey: page, scopeGen: 1, opId: 'n' }).status).toBe(400);
+    expect(service.pageConversation({ pageKey: page, scopeGen: 1, opId: 'n', text: '  ' })).toEqual({ status: 400, body: { error: 'Write the first message of the new conversation.' } });
     expect(made).toEqual([]);
 
     // The work item is the page's, never one it names; the flow's refusal comes back as it is.
     refuse = 'A session of this work item is in a turn.';
-    expect(service.pageConversation({ window: page, scopeGen: 1, opId: 'r', text: 'Hi', workItemId: 2 })).toEqual({ status: 409, body: { error: refuse } });
+    expect(service.pageConversation({ pageKey: page, scopeGen: 1, opId: 'r', text: 'Hi', workItemId: 2 })).toEqual({ status: 409, body: { error: refuse } });
     refuse = null;
-    expect(service.pageConversation({ window: page, scopeGen: 1, opId: 'n', text: 'Why did it fail?', provider: 'codex', workItemId: 2 })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
+    expect(service.pageConversation({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Why did it fail?', provider: 'codex', workItemId: 2 })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
     expect(made).toEqual([[3, 'Why did it fail?', 'codex']]);
     // The page shows the new session, its work item's current one, with a new scope generation.
     expect(scopes.scope(page)).toMatchObject({ workItemId: 3, scopeGen: 2 });
     expect(scopes.scope(page)!.earlier).not.toBe(true);
 
     // A retry of the same send starts nothing more, even after the scope moved on.
-    expect(service.pageConversation({ window: page, scopeGen: 1, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
+    expect(service.pageConversation({ pageKey: page, scopeGen: 1, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
     expect(made).toHaveLength(1);
 
     // So does one from the page reconnected under a new key and scope generation, while it shows the same work item.
     const again = scopes.openPage();
 
     service.select(again, { workItemId: 3 });
-    expect(service.pageConversation({ window: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
+    expect(service.pageConversation({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 200, body: { workItemId: 3, sessionId: 'new-1' } });
     expect(made).toHaveLength(1);
     // The same opId with another message or provider, or from a page showing another work item, is refused.
     const reused = { status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } };
-    expect(service.pageConversation({ window: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it pass?', provider: 'codex' })).toEqual(reused);
-    expect(service.pageConversation({ window: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?' })).toEqual(reused);
+    expect(service.pageConversation({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it pass?', provider: 'codex' })).toEqual(reused);
+    expect(service.pageConversation({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?' })).toEqual(reused);
     service.select(again, { workItemId: 2 });
-    expect(service.pageConversation({ window: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual(reused);
+    expect(service.pageConversation({ pageKey: again, scopeGen: scopes.scope(again)!.scopeGen, opId: 'n', text: 'Why did it fail?', provider: 'codex' })).toEqual(reused);
     // A page with no selection is refused as before, not answered.
-    expect(service.pageConversation({ window: scopes.openPage(), scopeGen: 0, opId: 'n', text: 'Why did it fail?', provider: 'codex' }).status).toBe(403);
+    expect(service.pageConversation({ pageKey: scopes.openPage(), scopeGen: 0, opId: 'n', text: 'Why did it fail?', provider: 'codex' }).status).toBe(403);
     // A page key with no sign-in is refused, not kept under the key.
     const unsigned = scopes.openPage();
 
     service.select(unsigned, { workItemId: 3 });
     signIn = null;
-    expect(service.pageConversation({ window: unsigned, scopeGen: scopes.scope(unsigned)!.scopeGen, opId: 'u', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 403, body: { error: PAGE_GONE, code: 'page-closed' } });
+    expect(service.pageConversation({ pageKey: unsigned, scopeGen: scopes.scope(unsigned)!.scopeGen, opId: 'u', text: 'Why did it fail?', provider: 'codex' })).toEqual({ status: 403, body: { error: PAGE_GONE, code: 'page-closed' } });
     expect(made).toHaveLength(1);
   });
 

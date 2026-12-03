@@ -58,8 +58,8 @@ describe('createServerApp', () => {
     expect(pageNeeds()).toEqual([]);
 
     // Once it may, it says it instead, with the sound.
-    expect(await routeOf(app, PAGE_FOCUS.path)({ window: installed, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
-    expect(await routeOf(app, PAGE_FOCUS.path)({ window: installed, focused: false, notify: 'yes' })).toEqual({ status: 400, body: { error: 'Expected {window, focused, notify?}.', code: 'invalid-input' } });
+    expect(await routeOf(app, PAGE_FOCUS.path)({ pageKey: installed, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
+    expect(await routeOf(app, PAGE_FOCUS.path)({ pageKey: installed, focused: false, notify: 'yes' })).toEqual({ status: 400, body: { error: 'Expected {pageKey, focused, notify?}.', code: 'invalid-input' } });
 
     const second = await needing('Rename the field');
 
@@ -82,7 +82,7 @@ describe('createServerApp', () => {
     const listPage = listApp.page!.opened(true);
 
     listApp.conversation!(listPage, (frame) => listFrames.push(frame));
-    expect(await routeOf(listApp, PAGE_FOCUS.path)({ window: listPage, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
+    expect(await routeOf(listApp, PAGE_FOCUS.path)({ pageKey: listPage, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
 
     const shown = await needingIn(listApp)('Rename the field');
 
@@ -99,7 +99,7 @@ describe('createServerApp', () => {
     const installed = app.page!.opened(true);
 
     app.conversation!(installed, (frame) => frames.push(frame));
-    expect(await routeOf(app, PAGE_FOCUS.path)({ window: installed, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
+    expect(await routeOf(app, PAGE_FOCUS.path)({ pageKey: installed, focused: false, notify: true })).toEqual({ status: 200, body: { focused: false } });
     // The server's page URL, once attached, is the one a click opens.
     app.attachPageUrl!(async () => 'http://127.0.0.1:5555/page/');
 
@@ -119,7 +119,7 @@ describe('createServerApp', () => {
 
     const page = app.page!.opened(false, false, 'sign-in-a');
 
-    expect(await routeOf(app, NEW_SESSION.path)({ window: page, folder: temp.home, opId: 'd1', provider: 'claude' })).toEqual({ status: 409, body: { error: 'Claude sessions need Install hooks turned on in Settings › Advanced.' } });
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, folder: temp.home, opId: 'd1', provider: 'claude' })).toEqual({ status: 409, body: { error: 'Claude sessions need Install hooks turned on in Settings › Advanced.' } });
     expect(app.runtime.snapshot().workItems).toHaveLength(1);
   });
   it('shows no mic mark or voice notice and serves no voice routes when retired voice is enabled', async () => {
@@ -133,7 +133,7 @@ describe('createServerApp', () => {
     const frames: string[] = [];
 
     app.conversation!(key, (frame) => frames.push(frame));
-    expect(await routeOf(app, SELECT.path)({ window: key, opId: 's', workItemId: 1 })).toMatchObject({ status: 200 });
+    expect(await routeOf(app, SELECT.path)({ pageKey: key, opId: 's', workItemId: 1 })).toMatchObject({ status: 200 });
     // The server runs no voice: no row has a mic mark, the header has no voice notice, and the voice's commands are gone.
     expect((app.page!.list() as Array<{ rows: Array<Record<string, unknown>> }>).flatMap((group) => group.rows).map((row) => 'voice' in row)).toEqual([false]);
     expect(frames.join('\n')).not.toMatch(/Voice:|voiceDevice/);
@@ -156,11 +156,11 @@ describe('createServerApp', () => {
     // An unconfigured Switchboard folder: no source and no playbook, each an error the bell counts, which × cannot dismiss.
     expect(hello.header.notices.map((one) => one['id'])).toEqual(['setup:sources', 'setup:playbooks']);
     expect(hello.header.notices[0]).toMatchObject({ class: 'action', dismissible: false, at: expect.any(Number) });
-    expect(await dismiss({ window: key, id: 'setup:sources' })).toEqual({ status: 409, body: { error: 'This notice clears once its cause is fixed, so it cannot be dismissed.' } });
-    expect(await dismiss({ window: key, id: 'holder-older:x' })).toEqual({ status: 409, body: { error: 'That notice is gone.' } });
-    expect(await dismiss({ window: key, all: true })).toEqual({ status: 409, body: { error: 'No notice can be dismissed.' } });
-    expect(await dismiss({ window: key })).toEqual({ status: 400, body: { error: 'Expected {window, id} or {window, all}.', code: 'invalid-input' } });
-    expect(await dismiss({ window: key, id: '' })).toEqual({ status: 400, body: { error: 'Expected {window, id} or {window, all}.', code: 'invalid-input' } });
+    expect(await dismiss({ pageKey: key, id: 'setup:sources' })).toEqual({ status: 409, body: { error: 'This notice clears once its cause is fixed, so it cannot be dismissed.' } });
+    expect(await dismiss({ pageKey: key, id: 'holder-older:x' })).toEqual({ status: 409, body: { error: 'That notice is gone.' } });
+    expect(await dismiss({ pageKey: key, all: true })).toEqual({ status: 409, body: { error: 'No notice can be dismissed.' } });
+    expect(await dismiss({ pageKey: key })).toEqual({ status: 400, body: { error: 'Expected {pageKey, id} or {pageKey, all}.', code: 'invalid-input' } });
+    expect(await dismiss({ pageKey: key, id: '' })).toEqual({ status: 400, body: { error: 'Expected {pageKey, id} or {pageKey, all}.', code: 'invalid-input' } });
   });
 
   it('attaches to a held session through the server, refusing a request without the token, a bad body and an unknown session (PRD R95)', async () => {
@@ -281,12 +281,12 @@ describe('createServerApp', () => {
     writeFileSync(join(temp.home, '.switchboard', 'holder', 'current.json'), JSON.stringify({ build: 'cccccccccccccccc' }));
     const app = await createServerApp({ home: temp.home, log: () => {}, deps: { exec: noCli, holder: { connect: async () => (lock ? connection : Promise.reject(new Error('refused'))), lockHeld: async () => lock, killTree: async () => ({ error: 'not in tests' }), launch: () => {} } } });
     closers.push(() => app.close());
-    const page = { window: 'page-1' };
+    const page = { pageKey: 'page-1' };
 
     expect(await routeOf(app, HELD_LIST.path)(page)).toEqual({ status: 200, body: { held: [expect.objectContaining({ item: 'No work item', session: 'orphan-1', state: 'live', terminal: null, exited: false })] } });
-    expect(await routeOf(app, HELD_STOP.path)({ ...page, id: '' })).toEqual({ status: 400, body: { error: 'Expected {window, id}.', code: 'invalid-input' } });
+    expect(await routeOf(app, HELD_STOP.path)({ ...page, id: '' })).toEqual({ status: 400, body: { error: 'Expected {pageKey, id}.', code: 'invalid-input' } });
     expect(await routeOf(app, HELD_STOP.path)({ ...page, id: 'nope' })).toEqual({ status: 404, body: { error: 'No held session nope.' } });
-    expect(await routeOf(app, HELD_OPEN.path)(page)).toEqual({ status: 400, body: { error: 'Expected {window, id}.', code: 'invalid-input' } });
+    expect(await routeOf(app, HELD_OPEN.path)(page)).toEqual({ status: 400, body: { error: 'Expected {pageKey, id}.', code: 'invalid-input' } });
     expect(await routeOf(app, HELD_OPEN.path)({ ...page, id: 'missing' })).toEqual({ status: 404, body: { error: 'No held session missing.' } });
     expect(await routeOf(app, HELD_OPEN.path)({ ...page, id: 'orphan-1' })).toEqual({ status: 409, body: { error: 'This held session has no terminal to open.' } });
     expect(kills).toEqual([]);
@@ -295,7 +295,7 @@ describe('createServerApp', () => {
     expect(await routeOf(app, HELD_LIST.path)(page)).toEqual({ status: 200, body: { held: [] } });
     // A confirmation the view no longer asks is refused, and so is one that is not text, which would otherwise skip the check.
     expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 'Restarting stops the held session.' })).toEqual({ status: 409, body: { error: 'The held sessions changed since you were asked. Press Restart and resume again to see them.' } });
-    expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 5 })).toEqual({ status: 400, body: { error: 'Expected {window, detail?}.', code: 'invalid-input' } });
+    expect(await routeOf(app, HOLDER_RESTART.path)({ ...page, detail: 5 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, detail?}.', code: 'invalid-input' } });
     expect(await routeOf(app, HOLDER_RESTART.path)(page)).toEqual({ status: 200, body: { started: true } });
     expect(await routeOf(app, HOLDER_RESTART.path)(page)).toEqual({ status: 409, body: { error: 'The terminal holder is already restarting.' } });
     await vi.waitFor(() => expect((app.runtime.snapshot() as Snapshot).holder?.restart).toMatchObject({ state: 'done' }));
@@ -334,11 +334,11 @@ describe('createServerApp', () => {
     expect(await app.post['/holder/open']!({ id: 'held-1', cwd: 'D:/forged', args: ['forged'] })).toEqual({ status: 200, body: { opening: true } });
     expect(terminals).toEqual([expect.objectContaining({ sessionId: 'held-1', cwd: 'D:/scratch', codeMode: true, ...run })]);
     // The page's Open in terminal opens the same, and fields of its own beside the ID change nothing.
-    expect(await routeOf(app, HELD_OPEN.path)({ window: 'page-1', id: 'held-1', cwd: 'D:/forged', args: ['forged'] })).toEqual({ status: 200, body: { opening: true } });
+    expect(await routeOf(app, HELD_OPEN.path)({ pageKey: 'page-1', id: 'held-1', cwd: 'D:/forged', args: ['forged'] })).toEqual({ status: 200, body: { opening: true } });
     expect(terminals).toEqual([terminals[0], expect.objectContaining({ sessionId: 'held-1', cwd: 'D:/scratch', codeMode: true, ...run })]);
     terminalError = 'Windows Terminal is unavailable.';
     expect(await app.post['/holder/open']!({ id: 'held-1' })).toEqual({ status: 409, body: { error: 'The terminal did not start: Windows Terminal is unavailable.' } });
-    expect(await routeOf(app, HELD_OPEN.path)({ window: 'page-1', id: 'held-1' })).toEqual({ status: 409, body: { error: 'The terminal did not start: Windows Terminal is unavailable.' } });
+    expect(await routeOf(app, HELD_OPEN.path)({ pageKey: 'page-1', id: 'held-1' })).toEqual({ status: 409, body: { error: 'The terminal did not start: Windows Terminal is unavailable.' } });
     expect(terminals).toHaveLength(2);
   });
 

@@ -242,7 +242,7 @@ describe('the page in use', () => {
     expect(root.querySelectorAll('#panel .timeline > li').length).toBeGreaterThan(0);
     expect(root.querySelector<HTMLElement>('#composer')!.hidden).toBe(false);
     await vi.advanceTimersByTimeAsync(0);
-    expect(posts.filter((post) => post.url.endsWith('/select')).at(-1)?.body).toMatchObject({ window: 'pk2', workItemId: 1 });
+    expect(posts.filter((post) => post.url.endsWith('/select')).at(-1)?.body).toMatchObject({ pageKey: 'pk2', workItemId: 1 });
     hello(next, { key: 'pk2', items: [message('m7', 7)] });
     expect([...root.querySelectorAll('#panel .timeline > li[data-id]')].map((item) => item.getAttribute('data-id'))).toEqual(['m7']);
     page.close();
@@ -265,7 +265,7 @@ describe('the page in use', () => {
 
     next.emit('hello', { key: 'pk2', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     await vi.advanceTimersByTimeAsync(0);
-    expect(posts.slice(before).filter((post) => post.url.endsWith('/select')).map((post) => post.body)).toEqual([expect.objectContaining({ window: 'pk2', workItemId: 1 })]);
+    expect(posts.slice(before).filter((post) => post.url.endsWith('/select')).map((post) => post.body)).toEqual([expect.objectContaining({ pageKey: 'pk2', workItemId: 1 })]);
     expect(root.querySelector('#toast .toast-text')?.textContent ?? '').toBe('');
     page.close();
   });

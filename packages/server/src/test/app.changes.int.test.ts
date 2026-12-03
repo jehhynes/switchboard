@@ -33,7 +33,7 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
 
     expect(await read(DIFF.path, { path: 'src/a.ts' })).toEqual(notShown);
 
-    const selected = await routeOf(app, SELECT.path)({ window: page, opId: 's1', workItemId: 1 });
+    const selected = await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: 1 });
     const scopeGen = (selected.body as { scopeGen: number }).scopeGen;
     // Each answer below is held to its declaration by routeOf.
     const changes = await read(CHANGES.path);
@@ -60,13 +60,13 @@ describe("the server's worktree routes", { timeout: process.platform === 'win32'
     const hash = (changes.body as ChangesList).rows[0]!.hash;
     const tick = routeOf(app, MARK_VIEWED.path);
 
-    expect(await tick({ window: page, scopeGen, opId: 't1', path: 'src/a.ts', hash, viewed: true })).toEqual({ status: 200, body: { path: 'src/a.ts', hash, viewed: true } });
+    expect(await tick({ pageKey: page, scopeGen, opId: 't1', path: 'src/a.ts', hash, viewed: true })).toEqual({ status: 200, body: { path: 'src/a.ts', hash, viewed: true } });
     expect(await read(CHANGES.path)).toMatchObject({ body: { rows: [{ path: 'src/a.ts', viewed: true }] } });
-    expect(await tick({ window: page, scopeGen: scopeGen - 1, opId: 't2', path: 'src/a.ts', hash, viewed: false })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
-    expect(await tick({ window: page, scopeGen, opId: 't3', path: 'src/a.ts', hash: 'other', viewed: false })).toMatchObject({ status: 409, body: { hash } });
+    expect(await tick({ pageKey: page, scopeGen: scopeGen - 1, opId: 't2', path: 'src/a.ts', hash, viewed: false })).toEqual({ status: 409, body: { error: "The window's conversation changed.", code: 'scope-changed' } });
+    expect(await tick({ pageKey: page, scopeGen, opId: 't3', path: 'src/a.ts', hash: 'other', viewed: false })).toMatchObject({ status: 409, body: { hash } });
     for (const malformed of [{ opId: '' }, { opId: undefined }, { opId: 'o'.repeat(201) }, { viewed: 'yes' }]) {
-      expect(await tick({ window: page, scopeGen, opId: 't5', path: 'src/a.ts', hash, viewed: false, ...malformed })).toEqual({ status: 400, body: { error: 'Expected {window, scopeGen, opId, path, hash, viewed[, from, to]}.', code: 'invalid-input' } });
+      expect(await tick({ pageKey: page, scopeGen, opId: 't5', path: 'src/a.ts', hash, viewed: false, ...malformed })).toEqual({ status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, path, hash, viewed[, from, to]}.', code: 'invalid-input' } });
     }
-    expect(await tick({ window: other, scopeGen: 0, opId: 't4', path: 'src/a.ts', hash, viewed: false })).toEqual(notShown);
+    expect(await tick({ pageKey: other, scopeGen: 0, opId: 't4', path: 'src/a.ts', hash, viewed: false })).toEqual(notShown);
   });
 });

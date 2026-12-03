@@ -360,7 +360,7 @@ describe('the page against late answers', () => {
     // Send stops dictation at once, so words heard after it are not part of the message, and the server tags the message from `dictated`.
     expect(FakeRecognition.last!.aborted).toBe(true);
     expect(mic().getAttribute('data-on')).toBe('true');
-    expect(sends().at(-1)).toEqual({ scopeGen: 3, window: 'pk', opId: expect.any(String), sessionId: 's1', launch: 'L', text: 'Also, fix it', dictated: true });
+    expect(sends().at(-1)).toEqual({ scopeGen: 3, pageKey: 'pk', opId: expect.any(String), sessionId: 's1', launch: 'L', text: 'Also, fix it', dictated: true });
 
     // Refused, the box keeps its text, still dictated.
     pending.shift()!.resolve({ status: 409, body: { error: 'The session ended.' } });

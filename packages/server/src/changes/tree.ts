@@ -109,7 +109,7 @@ export class PageTree {
   readonly #searches = new Map<string, { gen: number; stop: (() => void) | null }>();
 
   /**
-   * `GET /v1/conversation/tree?window=<page key>[&dir=<folder>]`: the paths git lists in the selected conversation's worktree, sorted, at most
+   * `GET /v1/conversation/tree?pageKey=<page key>[&dir=<folder>]`: the paths git lists in the selected conversation's worktree, sorted, at most
    * {@link MAX_TREE_PATHS}, and what it ignores in the folders Explore shows, an ignored folder as itself. With `dir`, a shown ignored folder's
    * own entries, read from disk: 400 for a path that is not plain and relative or names `.git` or node_modules, 404 for one that is not a
    * shown ignored folder inside the worktree by real path, as a learned folder deleted since is. Links and junctions are left out, as the file routes refuse them; so are {@link HIDDEN_NAMES}.
@@ -194,7 +194,7 @@ export class PageTree {
   }
 
   /**
-   * `GET /v1/conversation/search?window=<page key>&gen=<n>&q=<text>[&case=1][&word=1][&regex=1][&glob=<pattern>]`: matching lines of the files
+   * `GET /v1/conversation/search?pageKey=<page key>&gen=<n>&q=<text>[&case=1][&word=1][&regex=1][&glob=<pattern>]`: matching lines of the files
    * git lists, literal unless `regex`, ignoring case unless `case`. A search with an older `gen` than the page's newest is refused (409) and
    * cancels nothing; a newer one stops the one running.
    */

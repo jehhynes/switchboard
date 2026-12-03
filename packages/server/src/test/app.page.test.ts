@@ -63,13 +63,13 @@ describe('createServerApp', () => {
     // The page's search further back finds the rows the snapshot left out, as the page's rows.
     const page = app.page!.opened(false, false, 'sign-in-a');
 
-    expect(await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing KEY', since: 0 })).toMatchObject({ status: 200, body: { more: false, rows: [{ workItemId: 1, title: 'Rotate the signing key', search: expect.stringContaining('Rotate the signing key') }] } });
-    expect((await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing' })).status).toBe(400);
-    expect((await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing', since: Number.NaN })).status).toBe(400);
-    expect(await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'x'.repeat(10_001), since: 0 })).toEqual({ status: 400, body: { error: 'Expected {window, text, since}, the search text and the epoch milliseconds to search from.', code: 'invalid-input' } });
-    expect(await routeOf(app, DONE_SEARCH.path)({ window: page, text: 'signing', since: Date.now() - 30 * 86_400_000 })).toEqual({ status: 200, body: { rows: [], more: false } });
+    expect(await routeOf(app, DONE_SEARCH.path)({ pageKey: page, text: 'signing KEY', since: 0 })).toMatchObject({ status: 200, body: { more: false, rows: [{ workItemId: 1, title: 'Rotate the signing key', search: expect.stringContaining('Rotate the signing key') }] } });
+    expect((await routeOf(app, DONE_SEARCH.path)({ pageKey: page, text: 'signing' })).status).toBe(400);
+    expect((await routeOf(app, DONE_SEARCH.path)({ pageKey: page, text: 'signing', since: Number.NaN })).status).toBe(400);
+    expect(await routeOf(app, DONE_SEARCH.path)({ pageKey: page, text: 'x'.repeat(10_001), since: 0 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, text, since}, the search text and the epoch milliseconds to search from.', code: 'invalid-input' } });
+    expect(await routeOf(app, DONE_SEARCH.path)({ pageKey: page, text: 'signing', since: Date.now() - 30 * 86_400_000 })).toEqual({ status: 200, body: { rows: [], more: false } });
     // The page's New session form makes a task that waits for Start.
-    expect(await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'p1', folder: temp.home, provider: 'claude', prompt: 'From the page', run: 'wait' })).toMatchObject({ status: 200, body: { run: 'wait' } });
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'p1', folder: temp.home, provider: 'claude', prompt: 'From the page', run: 'wait' })).toMatchObject({ status: 200, body: { run: 'wait' } });
     await app.activity.settled();
     expect((app.runtime.snapshot() as { workItems: { ticket: { title: string } }[] }).workItems.map((one) => one.ticket.title)).toContain('From the page');
   });
@@ -85,20 +85,20 @@ describe('createServerApp', () => {
     const scopes = () => frames.filter((frame) => frame.includes('event: scope\n')).map((frame) => (JSON.parse(frame.slice(frame.indexOf('data: ') + 6)) as { scope: { workItemId: number } | null }).scope?.workItemId);
 
     app.conversation!(page, (frame) => frames.push(frame));
-    const first = await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'one', folder: temp.home, provider: 'codex', model: 'gpt-6.2-sol' });
+    const first = await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'one', folder: temp.home, provider: 'codex', model: 'gpt-6.2-sol' });
     expect(first).toMatchObject({ status: 200, body: { workItemId: 1, run: 'now' } });
     // The page that asked shows the new work item.
     expect(scopes()).toEqual([1]);
-    expect(await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'one', folder: temp.home, provider: 'codex', model: 'gpt-6.2-sol' })).toEqual(first);
-    expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'two', folder: temp.home, provider: 'codex', model: null, prompt: 'Find the bug' })).status).toBe(200);
-    expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'three', folder: other, provider: 'codex', prompt: 'Sweep the logs', run: 'queue', model: 'gpt-6.2-sol' })).status).toBe(200);
-    expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'bad', folder: join(temp.home, 'gone'), provider: 'codex' })).status).toBe(400);
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'one', folder: temp.home, provider: 'codex', model: 'gpt-6.2-sol' })).toEqual(first);
+    expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'two', folder: temp.home, provider: 'codex', model: null, prompt: 'Find the bug' })).status).toBe(200);
+    expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'three', folder: other, provider: 'codex', prompt: 'Sweep the logs', run: 'queue', model: 'gpt-6.2-sol' })).status).toBe(200);
+    expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'bad', folder: join(temp.home, 'gone'), provider: 'codex' })).status).toBe(400);
     // A provider the server has not registered is refused by name, never started as Claude.
-    expect(await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'unknown', folder: temp.home, provider: 'gemini', prompt: 'Find the bug' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'unknown', folder: temp.home, provider: 'gemini', prompt: 'Find the bug' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
     for (const path of ['/dock/new-session', '/dock/folders']) {
       expect(app.post[path]).toBeUndefined();
     }
-    const places = (await routeOf(app, FOLDERS.path)({ window: page })).body as { recent: string[] };
+    const places = (await routeOf(app, FOLDERS.path)({ pageKey: page })).body as { recent: string[] };
     expect(places.recent).toEqual([realpathSync.native(other), realpathSync.native(temp.home)]);
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
     expect(writer.work.workItem(1)).toMatchObject({ interactive: true, model: 'gpt-6.2-sol' });
@@ -113,8 +113,8 @@ describe('createServerApp', () => {
     const session = { opId: 'one', folder: temp.home, provider: 'codex' };
     // The page retried before the first answer came: the second request starts before the first has answered, from the page reconnected.
     const [first, second] = await Promise.all([
-      routeOf(app, NEW_SESSION.path)({ window: app.page!.opened(false, false, 'sign-in-a'), ...session }),
-      routeOf(app, NEW_SESSION.path)({ window: app.page!.opened(false, false, 'sign-in-a'), ...session }),
+      routeOf(app, NEW_SESSION.path)({ pageKey: app.page!.opened(false, false, 'sign-in-a'), ...session }),
+      routeOf(app, NEW_SESSION.path)({ pageKey: app.page!.opened(false, false, 'sign-in-a'), ...session }),
     ]);
 
     expect(first).toMatchObject({ status: 200, body: { run: 'now' } });
@@ -135,29 +135,29 @@ describe('createServerApp', () => {
     const session = { opId: 'one', folder: temp.home, provider: 'codex' };
     const task = { opId: 'two', folder: temp.home, provider: 'codex', prompt: 'Sweep the logs', run: 'wait' };
     const page = app.page!.opened(false, false, 'sign-in-a');
-    const first = await routeOf(app, NEW_SESSION.path)({ window: page, ...session });
-    const firstTask = await routeOf(app, NEW_SESSION.path)({ window: page, ...task });
+    const first = await routeOf(app, NEW_SESSION.path)({ pageKey: page, ...session });
+    const firstTask = await routeOf(app, NEW_SESSION.path)({ pageKey: page, ...task });
 
     expect(first).toMatchObject({ status: 200, body: { workItemId: 1, run: 'now' } });
     expect(firstTask).toMatchObject({ status: 200, body: { workItemId: 2, run: 'wait' } });
     // The answer was lost: the same page, then the page reconnected under a new key, asks again.
-    expect(await routeOf(app, NEW_SESSION.path)({ window: page, ...session })).toEqual(first);
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: page, ...session })).toEqual(first);
     const reconnected = app.page!.opened(false, false, 'sign-in-a');
-    expect(await routeOf(app, NEW_SESSION.path)({ window: reconnected, ...session })).toEqual(first);
-    expect(await routeOf(app, NEW_SESSION.path)({ window: reconnected, ...task })).toEqual(firstTask);
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: reconnected, ...session })).toEqual(first);
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: reconnected, ...task })).toEqual(firstTask);
     // The operation ID with other details is refused, and another device's is its own.
     const reused = { status: 409, body: { error: 'This form was already sent with other details. Open it again to send these.' } };
-    expect(await routeOf(app, NEW_SESSION.path)({ window: reconnected, ...task, prompt: 'Sweep the other logs' })).toEqual(reused);
-    expect(await routeOf(app, NEW_SESSION.path)({ window: reconnected, ...session, provider: 'claude' })).toEqual(reused);
-    expect(await routeOf(app, NEW_SESSION.path)({ window: app.page!.opened(false, false, 'sign-in-b'), ...task })).toMatchObject({ status: 200, body: { workItemId: 3 } });
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: reconnected, ...task, prompt: 'Sweep the other logs' })).toEqual(reused);
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: reconnected, ...session, provider: 'claude' })).toEqual(reused);
+    expect(await routeOf(app, NEW_SESSION.path)({ pageKey: app.page!.opened(false, false, 'sign-in-b'), ...task })).toMatchObject({ status: 200, body: { workItemId: 3 } });
     await app.activity.settled();
     await app.close();
 
     // After a server restart.
     const restarted = await reopened();
     const after = restarted.page!.opened(false, false, 'sign-in-a');
-    expect(await routeOf(restarted, NEW_SESSION.path)({ window: after, ...session })).toEqual(first);
-    expect(await routeOf(restarted, NEW_SESSION.path)({ window: after, ...task })).toEqual(firstTask);
+    expect(await routeOf(restarted, NEW_SESSION.path)({ pageKey: after, ...session })).toEqual(first);
+    expect(await routeOf(restarted, NEW_SESSION.path)({ pageKey: after, ...task })).toEqual(firstTask);
     await restarted.activity.settled();
 
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
@@ -171,7 +171,7 @@ describe('createServerApp', () => {
     const app = await reopened();
     const page = app.page!.opened(false, false, 'sign-in-a');
 
-    expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'one', folder: temp.home, provider: 'codex', prompt: 'Find the bug' })).status).toBe(200);
+    expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'one', folder: temp.home, provider: 'codex', prompt: 'Find the bug' })).status).toBe(200);
     await app.activity.settled();
 
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
@@ -180,9 +180,9 @@ describe('createServerApp', () => {
 
     /** Shows work item 1 on `key` and posts New session in this work item… with `text`, as a page that shows it does. */
     const send = async (server: ServerApp, key: string, text: string) => {
-      const { scopeGen } = (await routeOf(server, SELECT.path)({ window: key, opId: 's', workItemId: 1 })).body as { scopeGen: number };
+      const { scopeGen } = (await routeOf(server, SELECT.path)({ pageKey: key, opId: 's', workItemId: 1 })).body as { scopeGen: number };
 
-      return server.post['/v1/conversation/page-session']!({ window: key, scopeGen, opId: 'n', text, provider: 'codex' });
+      return server.post['/v1/conversation/page-session']!({ pageKey: key, scopeGen, opId: 'n', text, provider: 'codex' });
     };
     const made = await send(app, page, 'Start over');
 
@@ -206,7 +206,7 @@ describe('createServerApp', () => {
     closers.push(() => app.close());
     const page = app.page!.opened(false, false, 'sign-in-a');
 
-    expect((await routeOf(app, NEW_SESSION.path)({ window: page, opId: 'one', folder: temp.home, provider: 'codex', prompt: 'Find the bug' })).status).toBe(200);
+    expect((await routeOf(app, NEW_SESSION.path)({ pageKey: page, opId: 'one', folder: temp.home, provider: 'codex', prompt: 'Find the bug' })).status).toBe(200);
     await app.activity.settled();
 
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
@@ -214,9 +214,9 @@ describe('createServerApp', () => {
 
     writer.sessions.updateSession(first.id, { state: 'idle' });
 
-    const scopeGen = (await routeOf(app, SELECT.path)({ window: page, opId: 's', workItemId: 1 })).body as { scopeGen: number };
-    expect(await app.post['/v1/conversation/page-session']!({ window: page, scopeGen: scopeGen.scopeGen, opId: 'u', text: 'Start over', provider: 'gemini' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
-    const made = await app.post['/v1/conversation/page-session']!({ window: page, scopeGen: scopeGen.scopeGen, opId: 'n', text: 'Start over', provider: 'codex' });
+    const scopeGen = (await routeOf(app, SELECT.path)({ pageKey: page, opId: 's', workItemId: 1 })).body as { scopeGen: number };
+    expect(await app.post['/v1/conversation/page-session']!({ pageKey: page, scopeGen: scopeGen.scopeGen, opId: 'u', text: 'Start over', provider: 'gemini' })).toEqual({ status: 400, body: { error: 'Choose Claude or Codex.' } });
+    const made = await app.post['/v1/conversation/page-session']!({ pageKey: page, scopeGen: scopeGen.scopeGen, opId: 'n', text: 'Start over', provider: 'codex' });
 
     expect(made).toMatchObject({ status: 200, body: { workItemId: 1 } });
     expect(writer.sessions.sessionsFor(1).map((one) => one.id)).toEqual([first.id, (made.body as { sessionId: string }).sessionId]);
@@ -245,15 +245,15 @@ describe('createServerApp', () => {
 
     const page = app.page!.opened();
 
-    expect(await routeOf(app, ROW_OPEN.path)({ window: page, opId: 'o1', workItemId: 1, url: 'https://github.com/o/r/pull/5' })).toEqual({ status: 200, body: { opened: true } });
+    expect(await routeOf(app, ROW_OPEN.path)({ pageKey: page, opId: 'o1', workItemId: 1, url: 'https://github.com/o/r/pull/5' })).toEqual({ status: 200, body: { opened: true } });
     expect(opened).toEqual(['https://github.com/o/r/pull/5']);
-    expect(await routeOf(app, ROW_OPEN.path)({ window: page, opId: 'o2', workItemId: 1, url: 'https://evil.test/' })).toEqual({ status: 409, body: { error: 'This work item no longer links to this.' } });
-    expect(await routeOf(app, ROW_OPEN.path)({ window: page, opId: 'o3', workItemId: 99, url: 'https://github.com/o/r/pull/5' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.' } });
-    expect(await routeOf(app, POOL_ACTION.path)({ window: page, opId: 'o4', ticketId: 99, id: 'start' })).toEqual({ status: 409, body: { error: 'The ticket is no longer in the pool.', code: 'not-offered' } });
+    expect(await routeOf(app, ROW_OPEN.path)({ pageKey: page, opId: 'o2', workItemId: 1, url: 'https://evil.test/' })).toEqual({ status: 409, body: { error: 'This work item no longer links to this.' } });
+    expect(await routeOf(app, ROW_OPEN.path)({ pageKey: page, opId: 'o3', workItemId: 99, url: 'https://github.com/o/r/pull/5' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.' } });
+    expect(await routeOf(app, POOL_ACTION.path)({ pageKey: page, opId: 'o4', ticketId: 99, id: 'start' })).toEqual({ status: 409, body: { error: 'The ticket is no longer in the pool.', code: 'not-offered' } });
 
     // Open in VS Code runs on the page's selected work item; an ad-hoc work item with no session has no window to open.
-    expect(await routeOf(app, SELECT.path)({ window: page, opId: 'o5', workItemId: 1 })).toMatchObject({ status: 200 });
-    expect(await routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen: 1, opId: 'o6', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.' } });
+    expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 'o5', workItemId: 1 })).toMatchObject({ status: 200 });
+    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen: 1, opId: 'o6', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.' } });
     expect(opened).toHaveLength(1);
   });
 
@@ -299,10 +299,10 @@ describe('createServerApp', () => {
     await app.activity.settled();
 
     const page = app.page!.opened();
-    const selected = await routeOf(app, SELECT.path)({ window: page, opId: 's1', workItemId: 1 });
+    const selected = await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: 1 });
     const scopeGen = (selected.body as { scopeGen: number }).scopeGen;
 
-    expect(await routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen, opId: 'c1', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 200, body: { done: true } });
+    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c1', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 200, body: { done: true } });
     expect(opened).toHaveLength(1);
     expect(opened[0]).toMatch(/[\\/]\.switchboard[\\/]windows[\\/][^\\/]+\.code-workspace$/);
 
@@ -316,7 +316,7 @@ describe('createServerApp', () => {
     expect(existsSync(join(temp.home, '.switchboard', 'window-queue.json'))).toBe(false);
 
     // Open report opens on the page: never VS Code, and the local-file route reads that one draft outside the work item's folders, no other.
-    expect(await routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen, opId: 'c2', workItemId: 1, label: 'Open report' })).toEqual({ status: 409, body: { error: 'Open report shows in a tab here.' } });
+    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c2', workItemId: 1, label: 'Open report' })).toEqual({ status: 409, body: { error: 'Open report shows in a tab here.' } });
     expect(opened).toHaveLength(1);
     const local = (path: string) => routeOf(app, LOCAL_FILE.path)({ path }, { key: page, remote: false });
     const outside = { status: 404, body: { error: 'No such file in this conversation’s folders.' } };
@@ -348,12 +348,12 @@ describe('createServerApp', () => {
 
     // A VS Code that does not start says why.
     fail = 'Code.exe was not found beside code on PATH.';
-    expect(await routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen, opId: 'c3', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 409, body: { error: 'VS Code did not start: Code.exe was not found beside code on PATH.' } });
+    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c3', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 409, body: { error: 'VS Code did not start: Code.exe was not found beside code on PATH.' } });
 
     // Nor does one that is found but fails once it has been started, which answers 409 with the reason, not 200.
     fail = null;
     late = 'spawn C:\\VS Code\\Code.exe EACCES';
-    expect(await routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen, opId: 'c4', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 409, body: { error: 'VS Code did not start: spawn C:\\VS Code\\Code.exe EACCES' } });
+    expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId: 'c4', workItemId: 1, label: 'Open in VS Code' })).toEqual({ status: 409, body: { error: 'VS Code did not start: spawn C:\\VS Code\\Code.exe EACCES' } });
 
     // A repeat of an opId while VS Code is still starting waits for the same answer and starts it once, whether it starts or fails.
     late = null;
@@ -361,8 +361,8 @@ describe('createServerApp', () => {
       let settle!: (error: Error | null) => void;
       held = new Promise<void>((resolve, reject) => { settle = (error) => (error === null ? resolve() : reject(error)); });
       const before = opened.length;
-      const first = routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen, opId, workItemId: 1, label: 'Open in VS Code' });
-      const second = routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen, opId, workItemId: 1, label: 'Open in VS Code' });
+      const first = routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId, workItemId: 1, label: 'Open in VS Code' });
+      const second = routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId, workItemId: 1, label: 'Open in VS Code' });
       await until(() => (opened.length > before ? true : null));
       settle(outcome === null ? null : new Error(outcome));
       const answers = await Promise.all([first, second]);
@@ -370,7 +370,7 @@ describe('createServerApp', () => {
       expect(answers[1]).toEqual(answers[0]);
       expect(opened.length - before).toBe(1);
       // Once answered, the opId keeps its answer and starts nothing.
-      expect(await routeOf(app, ROW_COMMAND.path)({ window: page, scopeGen, opId, workItemId: 1, label: 'Open in VS Code' })).toEqual(answers[0]);
+      expect(await routeOf(app, ROW_COMMAND.path)({ pageKey: page, scopeGen, opId, workItemId: 1, label: 'Open in VS Code' })).toEqual(answers[0]);
       expect(opened.length - before).toBe(1);
     }
     held = null;
@@ -396,24 +396,24 @@ describe('createServerApp', () => {
       return item?.status;
     };
 
-    expect(await routeOf(app, SELECT.path)({ window: page, opId: 's1', workItemId: 1 })).toMatchObject({ status: 200 });
+    expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's1', workItemId: 1 })).toMatchObject({ status: 200 });
     // An unstarted work item offers Mark done but not Approve.
-    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 1, opId: 'a1', workItemId: 1, id: 'approve' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
-    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 1, opId: 'a2', workItemId: 1, id: 'mark-done' })).toEqual({ status: 200, body: { done: true } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a1', workItemId: 1, id: 'approve' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a2', workItemId: 1, id: 'mark-done' })).toEqual({ status: 200, body: { done: true } });
     await app.activity.settled();
     expect(status(1)).toBe('done');
     // Done now, it no longer offers Mark done.
-    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 1, opId: 'a3', workItemId: 1, id: 'mark-done' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a3', workItemId: 1, id: 'mark-done' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
     // An ID outside the declared set, and a body that names no control, do not parse.
-    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 1, opId: 'a4', workItemId: 1, id: 'Reopen' })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
-    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 1, opId: 'a5', workItemId: 1 })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a4', workItemId: 1, id: 'Reopen' })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 1, opId: 'a5', workItemId: 1 })).toMatchObject({ status: 400, body: { code: 'invalid-input' } });
 
     // Complete the second work item before it leaves the list.
-    expect(await routeOf(app, SELECT.path)({ window: page, opId: 's2', workItemId: 2 })).toMatchObject({ status: 200 });
-    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 2, opId: 'a6', workItemId: 2, id: 'mark-done' })).toEqual({ status: 200, body: { done: true } });
+    expect(await routeOf(app, SELECT.path)({ pageKey: page, opId: 's2', workItemId: 2 })).toMatchObject({ status: 200 });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a6', workItemId: 2, id: 'mark-done' })).toEqual({ status: 200, body: { done: true } });
     await app.activity.settled();
     expect(status(2)).toBe('done');
-    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 2, opId: 'a7', workItemId: 2, id: 'mark-done' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a7', workItemId: 2, id: 'mark-done' })).toEqual({ status: 409, body: { error: 'This work item can no longer do that.', code: 'not-offered' } });
 
     // Done long ago, the selected work item leaves the list the server builds, so no control of its row is offered.
     const writer = Store.open(join(temp.home, '.switchboard', 'switchboard.db'));
@@ -423,7 +423,7 @@ describe('createServerApp', () => {
     // Another work item builds a list without it.
     app.runtime.send({ type: 'adhoc', prompt: 'Third', repoRoot: 'D:/scratch', start: false });
     await app.activity.settled();
-    expect(await routeOf(app, ROW_ACTION.path)({ window: page, scopeGen: 2, opId: 'a8', workItemId: 2, id: 'reopen' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.', code: 'not-offered' } });
+    expect(await routeOf(app, ROW_ACTION.path)({ pageKey: page, scopeGen: 2, opId: 'a8', workItemId: 2, id: 'reopen' })).toEqual({ status: 409, body: { error: 'This work item is no longer in the list.', code: 'not-offered' } });
   });
 
   it("moves a Ready for review row for the page as a drag does, and refuses a row or a place outside Ready for review (PRD R73)", async () => {
@@ -455,13 +455,13 @@ describe('createServerApp', () => {
     };
 
     expect(order()).toEqual([1, 2, 3]);
-    expect(await routeOf(app, ROW_MOVE.path)({ window: page, opId: 'm1', workItemId: 3, after: null })).toEqual({ status: 200, body: { done: true } });
+    expect(await routeOf(app, ROW_MOVE.path)({ pageKey: page, opId: 'm1', workItemId: 3, after: null })).toEqual({ status: 200, body: { done: true } });
     expect(order()).toEqual([3, 1, 2]);
-    expect(await routeOf(app, ROW_MOVE.path)({ window: page, opId: 'm2', workItemId: 3, after: 1 })).toEqual({ status: 200, body: { done: true } });
+    expect(await routeOf(app, ROW_MOVE.path)({ pageKey: page, opId: 'm2', workItemId: 3, after: 1 })).toEqual({ status: 200, body: { done: true } });
     expect(order()).toEqual([1, 3, 2]);
-    expect(await routeOf(app, ROW_MOVE.path)({ window: page, opId: 'm3', workItemId: 4, after: null })).toEqual({ status: 409, body: { error: 'The work item is not in Ready for review.' } });
-    expect(await routeOf(app, ROW_MOVE.path)({ window: page, opId: 'm4', workItemId: 1, after: 4 })).toEqual({ status: 409, body: { error: 'The work item is not in Ready for review.' } });
-    expect(await routeOf(app, ROW_MOVE.path)({ window: page, opId: 'm5', workItemId: 1, after: 1 })).toEqual({ status: 409, body: { error: 'A work item cannot move after itself.' } });
+    expect(await routeOf(app, ROW_MOVE.path)({ pageKey: page, opId: 'm3', workItemId: 4, after: null })).toEqual({ status: 409, body: { error: 'The work item is not in Ready for review.' } });
+    expect(await routeOf(app, ROW_MOVE.path)({ pageKey: page, opId: 'm4', workItemId: 1, after: 4 })).toEqual({ status: 409, body: { error: 'The work item is not in Ready for review.' } });
+    expect(await routeOf(app, ROW_MOVE.path)({ pageKey: page, opId: 'm5', workItemId: 1, after: 1 })).toEqual({ status: 409, body: { error: 'A work item cannot move after itself.' } });
     expect(order()).toEqual([1, 3, 2]);
   });
 

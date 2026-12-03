@@ -154,7 +154,7 @@ function mounted(type: ConsoleOptions['type'] = async () => null, readOnly = fal
       return term;
     },
     {
-      url: '/v1/conversation/console?window=pk&sessionId=s',
+      url: '/v1/conversation/console?pageKey=pk&sessionId=s',
       EventSource: FakeSource as unknown as typeof EventSource,
       type: async (data, size) => {
         typed.push({ data, size });
@@ -300,7 +300,7 @@ describe('the console', () => {
   it("draws the stream at the program's size, scaling the font to fit and never resizing the session while it watches", async () => {
     const { host, term, typed, source } = mounted();
 
-    expect(source().url).toBe('/v1/conversation/console?window=pk&sessionId=s');
+    expect(source().url).toBe('/v1/conversation/console?pageKey=pk&sessionId=s');
     expect(term.created).toMatchObject({ fontSize: CONSOLE_FONT_PX, scrollback: 10_000 });
     source().emit('size', { cols: 120, rows: 40 });
     source().emit('data', { data: 'hello' });
@@ -1012,11 +1012,11 @@ describe('the Console tab', () => {
     await tick();
     expect(loadConsole).toHaveBeenCalledTimes(1);
     expect(mounts).toHaveLength(1);
-    expect(mounts[0]!.options.url).toBe('/v1/conversation/console?window=pk&sessionId=s');
+    expect(mounts[0]!.options.url).toBe('/v1/conversation/console?pageKey=pk&sessionId=s');
     expect(root.querySelector('#panel')!.classList.contains('console-pane')).toBe(true);
 
     expect(await mounts[0]!.options.type('ls\r', { cols: 100, rows: 30 })).toBeNull();
-    expect(posts.find((post) => post.url === '/v1/conversation/console-input')!.body).toMatchObject({ window: 'pk', scopeGen: 3, sessionId: 's', launch: 'L', data: 'ls\r', cols: 100, rows: 30 });
+    expect(posts.find((post) => post.url === '/v1/conversation/console-input')!.body).toMatchObject({ pageKey: 'pk', scopeGen: 3, sessionId: 's', launch: 'L', data: 'ls\r', cols: 100, rows: 30 });
 
     // A redraw keeps the mounted console; another tab ends it.
     source.emit('session', { type: 'session', session: session({ state: 'running' }) });

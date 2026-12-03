@@ -916,7 +916,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
     handleRoute(STACK, async ({ refresh }, { key }) => pageStack.stack(key, refresh ?? null)),
     handleRoute(TREE, async ({ dir }, { key }) => pageTree.tree(key, dir ?? null)),
     handleRoute(SEARCH, async (input, { key }) => pageTree.search(key, new URLSearchParams(Object.entries(input).filter((entry): entry is [string, string] => entry[1] !== undefined)))),
-    handleRoute(MARK_VIEWED, async (input, { key }) => pageChanges.viewedCommand({ ...input, window: key })),
+    handleRoute(MARK_VIEWED, async (input, { key }) => pageChanges.viewedCommand({ ...input, pageKey: key })),
     // A local file a link in the shown conversation names, and an artifact's file, by the page key in its address (architecture.md § Web page).
     ...localFileRoutes(async (key, target, paired) => {
       const scope = scopes.isPage(key) ? scopes.scope(key) : null;
@@ -1081,7 +1081,7 @@ export async function createServerApp(options: AppOptions): Promise<ServerApp & 
         const result = await activity.run(REPORTING, () => runtime.handled(report.sessionId, report['url'] as string, report['releaseKey'] as string | null, report.nativeSessionId));
         return 'refused' in result ? { status: 409, body: { error: result.refused } } : { status: 200, body: result };
       },
-      '/v1/conversation/page-session': async (body) => (isRecord(body) ? conversation.pageConversation(body) : { status: 400, body: { error: 'Expected {window, scopeGen, opId, text, provider?}.' } }),
+      '/v1/conversation/page-session': async (body) => (isRecord(body) ? conversation.pageConversation(body) : { status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, text, provider?}.' } }),
       // Temporary (mechanics.md M176, M177): a tap or a page shift traced on a touch screen, into the server's log.
       '/v1/conversation/page-trace': async (body) => {
         deps.log(`page trace: ${JSON.stringify(body).slice(0, 16000)}`);

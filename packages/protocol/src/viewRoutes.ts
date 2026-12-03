@@ -21,7 +21,7 @@ export type ConversationHistoryRequest = {
   limit?: number;
 };
 
-const EARLIER_EXPECTED = 'Expected {window, scopeGen, opId, sessionId, before, limit?}.';
+const EARLIER_EXPECTED = 'Expected {pageKey, scopeGen, opId, sessionId, before, limit?}.';
 const earlier = expecting(
   EARLIER_EXPECTED,
   objectOf<ConversationHistoryRequest>({
@@ -73,7 +73,7 @@ export interface TicketHistory {
 export const TICKET_HISTORY: Route<{ ticketId: number }, TicketHistory> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-history`,
-  input: expecting('Expected {window, ticketId}.', objectOf({ ticketId: integerSchema })),
+  input: expecting('Expected {pageKey, ticketId}.', objectOf({ ticketId: integerSchema })),
   response: objectOf<TicketHistory>({
     view: viewOf<HistoryView>({ key: stringSchema, title: stringSchema, facts: arrayOf(stringSchema), links: arrayOf(link), sections: arrayOf(section) }),
     categories: arrayOf(objectOf<HistoryCategory>({ key: stringSchema, label: stringSchema, icon: stringSchema })),
@@ -103,7 +103,7 @@ export const PAGE_TABS: Route<TabsChange, { tabs: PageTabs }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-tabs`,
   input: expecting(
-    'Expected {window, workItemId, tab?, close?, reopen?}.',
+    'Expected {pageKey, workItemId, tab?, close?, reopen?}.',
     objectOf<TabsChange>({
       workItemId: integerSchema,
       tab: absentOr(nullOr({ parse: (value) => (typeof value === 'string' && /^(console|artifact:.{1,500})$/s.test(value) ? { value } : { error: 'Expected console or artifact:<path>.' }) })),

@@ -76,8 +76,8 @@ describe('listenHttp', () => {
     // VS Code windows' and the dock's streams and reports are gone; a page's conversation stream needs its cookie and `page`.
     expect((await call(http.port, 'GET', '/events', http.token))?.status).toBe(404);
     expect((await call(http.port, 'GET', '/dock/events', http.token))?.status).toBe(404);
-    expect((await call(http.port, 'GET', '/v1/conversation/events?window=key-1', http.token))?.status).toBe(404);
-    expect((await call(http.port, 'POST', '/window/focus', http.token, 2000, { window: 'key-1', focused: true }))?.status).toBe(404);
+    expect((await call(http.port, 'GET', '/v1/conversation/events?pageKey=key-1', http.token))?.status).toBe(404);
+    expect((await call(http.port, 'POST', '/window/focus', http.token, 2000, { pageKey: 'key-1', focused: true }))?.status).toBe(404);
     expect((await call(http.port, 'POST', '/window/theme', http.token, 2000, { theme: 'dark', at: 1 }))?.status).toBe(404);
   });
 

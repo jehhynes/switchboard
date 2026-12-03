@@ -78,7 +78,7 @@ describe('the page in use', () => {
     pointer(list, 'pointerup', 50);
     row(3).click();
     await flush();
-    expect(posts.filter((post) => post.url.endsWith('/row-move')).map((post) => post.body)).toEqual([{ window: 'pk', opId: expect.any(String), workItemId: 3, after: null }]);
+    expect(posts.filter((post) => post.url.endsWith('/row-move')).map((post) => post.body)).toEqual([{ pageKey: 'pk', opId: expect.any(String), workItemId: 3, after: null }]);
     expect(posts.some((post) => post.url.endsWith('/select'))).toBe(false);
     expect(list.querySelector('.dragging, .drop-above, .drop-below')).toBeNull();
 
@@ -153,7 +153,7 @@ describe('the page in use', () => {
     expect(root.querySelector('.header .row-main > .row-main-label')!.textContent).toBe('Approve');
     click('.header .row-main');
     await flush();
-    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ window: 'pk', scopeGen: 3, workItemId: 1, id: 'approve' });
+    expect(posts.find((post) => post.url.endsWith('/row-action'))?.body).toMatchObject({ pageKey: 'pk', scopeGen: 3, workItemId: 1, id: 'approve' });
     expect(root.querySelector('.header .row-main .codicon-check')).not.toBeNull();
 
     click('button.actions');
@@ -293,7 +293,7 @@ describe('the page in use', () => {
     answers['/pool-action'] = { status: 200, body: { done: true } };
     click('#list .row-menu [data-id="start"]');
     await flush();
-    expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).toMatchObject({ window: 'pk', ticketId: 9, id: 'start' });
+    expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).toMatchObject({ pageKey: 'pk', ticketId: 9, id: 'start' });
     expect(posts.find((post) => post.url.endsWith('/pool-action'))?.body).not.toHaveProperty('workItemId');
     expect(root.querySelector('#list .row-menu')).toBeNull();
 

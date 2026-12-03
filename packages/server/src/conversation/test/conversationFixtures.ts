@@ -187,7 +187,7 @@ export function setupSend(held = new FakeHeld(), extra: Partial<ConversationServ
 
     return { key, frames };
   };
-  const body = (key: string, patch: Record<string, unknown> = {}) => ({ window: key, scopeGen: 1, opId: 'op-1', sessionId: 's2', launch: 'launch-1', text: 'Fix the build', ...patch });
+  const body = (key: string, patch: Record<string, unknown> = {}) => ({ pageKey: key, scopeGen: 1, opId: 'op-1', sessionId: 's2', launch: 'launch-1', text: 'Fix the build', ...patch });
 
   return { store, view, service, held, logs, open, body, make, scopes, activity, setHooks: (on: boolean) => (hooks = on) };
 }

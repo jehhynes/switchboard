@@ -674,7 +674,7 @@ describe("the page's History tab in use", () => {
     answers['/page-history'] = { status: 200, body: { view: view(), categories: CATEGORIES } };
     resizeTo(1800);
     const { page, source } = start();
-    const changesReads = () => posts.filter((one) => one.url === '/v1/conversation/changes?window=pk').length;
+    const changesReads = () => posts.filter((one) => one.url === '/v1/conversation/changes?pageKey=pk').length;
 
     hello(source);
     await flush();
@@ -724,7 +724,7 @@ describe("the page's History tab in use", () => {
     resizeTo(1800);
     const { page, source } = start();
     const side = () => root.querySelector('#detail [role="tab"][aria-selected="true"]');
-    const changesReads = () => posts.filter((one) => one.url === '/v1/conversation/changes?window=pk').length;
+    const changesReads = () => posts.filter((one) => one.url === '/v1/conversation/changes?pageKey=pk').length;
 
     source.emit('hello', { key: 'pk', groups: groups(rows), scope: scopeOf(1), sessions: [], items: [], more: false, state: pinned({ id: 'st-9', unread: true }), artifacts: [] });
     await flush();

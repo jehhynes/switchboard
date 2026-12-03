@@ -1335,7 +1335,7 @@ describe('the page in use', () => {
     input.dispatchEvent(new Event('input'));
     await flush();
     await flush();
-    expect(posts.some((post) => post.url === '/v1/conversation/files?window=pk&q=my')).toBe(true);
+    expect(posts.some((post) => post.url === '/v1/conversation/files?pageKey=pk&q=my')).toBe(true);
     expect(root.querySelector('.composer-menu')!.textContent).toContain('src/my file.ts');
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     expect(input.value).toBe('see @"src/my file.ts" ');

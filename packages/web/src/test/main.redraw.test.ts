@@ -189,7 +189,7 @@ describe('the page', () => {
     root.querySelector<HTMLElement>('#note [data-action="resume"]')!.click();
     expect(root.querySelector<HTMLButtonElement>('#note [data-action="resume"]')!.disabled).toBe(true);
     await flush();
-    expect(posts.find((post) => post.url.endsWith('/resume'))?.body).toMatchObject({ window: 'pk', scopeGen: 3, sessionId: 's' });
+    expect(posts.find((post) => post.url.endsWith('/resume'))?.body).toMatchObject({ pageKey: 'pk', scopeGen: 3, sessionId: 's' });
     expect(root.querySelector<HTMLButtonElement>('#note [data-action="resume"]')!.disabled).toBe(false);
 
     // A held session the page cannot talk to has only its reason.
@@ -382,7 +382,7 @@ describe('the page', () => {
     expect(source.url).toBe('/v1/conversation/events?page=1');
     source.emit('hello', { key: 'pk', groups: [listGroup('progress', [listRow(1, { title: 'Fix it' })])], scope: null, sessions: [], items: [], more: false, state: null, artifacts: [] });
     await flush();
-    expect(posts.map((post) => [post.url, post.body['window']])).toEqual(expect.arrayContaining([['/v1/conversation/page-focus', 'pk'], ['/v1/conversation/select', 'pk']]));
+    expect(posts.map((post) => [post.url, post.body['pageKey']])).toEqual(expect.arrayContaining([['/v1/conversation/page-focus', 'pk'], ['/v1/conversation/select', 'pk']]));
     expect(posts.find((post) => post.url.endsWith('/select'))?.body['workItemId']).toBe(1);
     expect(root.querySelector('#list')!.textContent).toContain('Fix it');
     page.close();

@@ -19,10 +19,10 @@ import type { ServerApp } from '../lifecycle/serve.js';
 import type { RuntimeDeps } from '../runtime.js';
 
 /** The server's answer to a declared route's body, as its router passes the body on once the caller's access and page key check out. */
-/** By default the caller is this computer's page that holds the body's `window`. */
+/** By default the caller is this computer's page that holds the body's `pageKey`. */
 export const routeOf =
   (app: { routes?: readonly RouteHandler[] | undefined }, path: string) =>
-  (body: unknown, context: RouteContext = { key: String((body as { window?: unknown } | null)?.window ?? ''), remote: false }) => {
+  (body: unknown, context: RouteContext = { key: String((body as { pageKey?: unknown } | null)?.pageKey ?? ''), remote: false }) => {
     const handler = app.routes!.find((one) => one.route.path === path)!;
 
     return handler.answer(body, context).then((reply) => declared(handler.route, reply));

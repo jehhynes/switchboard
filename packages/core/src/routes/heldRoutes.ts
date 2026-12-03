@@ -26,7 +26,7 @@ export interface HeldView {
 }
 
 const objectSchema: Schema<object> = { parse: (value) => (isObject(value) ? { value } : { error: 'Expected an object.' }) };
-const heldId: Schema<{ id: string }> = expecting('Expected {window, id}.', objectOf<{ id: string }>({ id: { parse: (value) => (typeof value === 'string' && value !== '' ? { value } : { error: 'Expected an ID.' }) } }));
+const heldId: Schema<{ id: string }> = expecting('Expected {pageKey, id}.', objectOf<{ id: string }>({ id: { parse: (value) => (typeof value === 'string' && value !== '' ? { value } : { error: 'Expected an ID.' }) } }));
 
 /** The held sessions, read from the holder again first; 500 when the holder does not answer. */
 export const HELD_LIST: Route<Record<string, never>, { held: HeldView[] }> = {
@@ -72,7 +72,7 @@ export const HELD_OPEN: Route<{ id: string }, { opening: true }> = {
 export const HOLDER_RESTART: Route<{ detail?: string }, { started: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-holder-restart`,
-  input: expecting('Expected {window, detail?}.', objectOf<{ detail?: string }>({ detail: absentOr(stringSchema) })),
+  input: expecting('Expected {pageKey, detail?}.', objectOf<{ detail?: string }>({ detail: absentOr(stringSchema) })),
   response: objectOf<{ started: true }>({ started: trueSchema }),
   access: { localOnly: true },
   timeoutMs: COMMAND_MS,

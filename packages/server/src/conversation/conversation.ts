@@ -395,17 +395,17 @@ export class ConversationService {
   }
 
   /** Whether the key is a connected page's, and its scope, for `refusal`. */
-  #page(window: string): { known: boolean; scope: PageScope | null } {
-    const known = this.deps.pageScopes.isPage(window);
+  #page(pageKey: string): { known: boolean; scope: PageScope | null } {
+    const known = this.deps.pageScopes.isPage(pageKey);
 
-    return { known, scope: known ? this.deps.pageScopes.scope(window) : null };
+    return { known, scope: known ? this.deps.pageScopes.scope(pageKey) : null };
   }
 
   /** The 403 for a request outside the page's scope, saying which fact failed (`outOfScope`). */
-  #outside(window: unknown): { status: 403; body: { error: string } } {
-    const known = typeof window === 'string' && this.deps.pageScopes.isPage(window);
+  #outside(pageKey: unknown): { status: 403; body: { error: string } } {
+    const known = typeof pageKey === 'string' && this.deps.pageScopes.isPage(pageKey);
 
-    return outOfScope(known, known ? this.deps.pageScopes.scope(window as string) : null);
+    return outOfScope(known, known ? this.deps.pageScopes.scope(pageKey as string) : null);
   }
 
   /**
@@ -602,8 +602,8 @@ export class ConversationService {
   }
 
   /** `answer` (`ANSWER`): answers a native request the page's current session waits on; 409 for one no longer pending, with the reason. */
-  async answer(window: string, { scopeGen, sessionId, requestId, answer }: RequestAnswer): Promise<ReplyTo<typeof ANSWER>> {
-    const refused = refusal(this.#page(window), scopeGen, sessionId);
+  async answer(pageKey: string, { scopeGen, sessionId, requestId, answer }: RequestAnswer): Promise<ReplyTo<typeof ANSWER>> {
+    const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
     if (refused !== null) return refused;
     const session = this.deps.store.sessions.session(sessionId);
     const adapter = session === null ? undefined : this.#adapter(session);
@@ -832,8 +832,8 @@ export class ConversationService {
    * `card-draft` (`CARD_DRAFT`, design § 5.2): where the operator is in a card and the picks so far, kept by the server and sent to every page
    * showing the session. Refused with 403 outside the page's scope, 409 for a stale `scopeGen` or a card no longer in the conversation.
    */
-  cardDraft(window: string, { scopeGen, sessionId, card, draft }: CardDraftChange): ReplyTo<typeof CARD_DRAFT> {
-    const refused = refusal(this.#page(window), scopeGen, sessionId);
+  cardDraft(pageKey: string, { scopeGen, sessionId, card, draft }: CardDraftChange): ReplyTo<typeof CARD_DRAFT> {
+    const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
 
     if (refused !== null) {
       return refused;
@@ -854,8 +854,8 @@ export class ConversationService {
    * `card-dismiss` (`CARD_DISMISS`): the operator dismissed an open question, which stops counting and is told to the session with the next
    * answer message. Refused with 403 outside the page's scope, 409 for a stale `scopeGen` or a question that is not open.
    */
-  cardDismiss(window: string, { scopeGen, sessionId, card, slug }: CardDismissal): ReplyTo<typeof CARD_DISMISS> {
-    const refused = refusal(this.#page(window), scopeGen, sessionId);
+  cardDismiss(pageKey: string, { scopeGen, sessionId, card, slug }: CardDismissal): ReplyTo<typeof CARD_DISMISS> {
+    const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
 
     if (refused !== null) {
       return refused;
@@ -1069,14 +1069,14 @@ export class ConversationService {
 
 
   /**
-   * `page-tabs {window, workItemId, tab?, close?, reopen?}` (architecture.md § Web page): keeps the right column's chosen tab, `console` or
+   * `page-tabs {pageKey, workItemId, tab?, close?, reopen?}` (architecture.md § Web page): keeps the right column's chosen tab, `console` or
    * `artifact:<path>`, and closes an artifact's tab at its version, `{path, updatedAt}`, or opens one again by its path, for the page's work
    * item, one artifact at a time so devices do not overwrite each other, and sends the result to every page showing it as `tabs`, the sender's
    * with its `opId`. 403 for a key that is not a page's or another work item.
    */
-  pageTabs(window: string, { workItemId: id, tab, close: closing, reopen, opId }: TabsChange): ReplyTo<typeof PAGE_TABS> {
-    if (!this.deps.pageScopes.isPage(window) || this.deps.pageScopes.scope(window)?.workItemId !== id) {
-      return this.#outside(window);
+  pageTabs(pageKey: string, { workItemId: id, tab, close: closing, reopen, opId }: TabsChange): ReplyTo<typeof PAGE_TABS> {
+    if (!this.deps.pageScopes.isPage(pageKey) || this.deps.pageScopes.scope(pageKey)?.workItemId !== id) {
+      return this.#outside(pageKey);
     }
 
     const kept = this.deps.store.pageState.pageTabs(id) ?? { tab: null, closed: [] };
@@ -1091,7 +1091,7 @@ export class ConversationService {
       // The sender too, with its request's opId, so it knows which `tabs` first carries its change: the stream's order makes the last `tabs`
       // the server's latest, whichever device's request came first.
       if (this.deps.pageScopes.scope(key)?.workItemId === id) {
-        this.#send(key, TABS, { workItemId: id, tabs, ...(key === window && opId !== undefined ? { opId } : {}) });
+        this.#send(key, TABS, { workItemId: id, tabs, ...(key === pageKey && opId !== undefined ? { opId } : {}) });
       }
     }
 
@@ -1102,8 +1102,8 @@ export class ConversationService {
    * `resume` (`RESUME`, architecture.md § Web page): resumes the page's selected conversation's current session when it
    * has ended; 403 outside the scope or for a window key, 409 for a stale `scopeGen`, a session that has not ended, and with the resume's refusal.
    */
-  async resume(window: string, { scopeGen, sessionId }: Resume): Promise<ReplyTo<typeof RESUME>> {
-    const refused = refusal(this.#page(window), scopeGen, sessionId);
+  async resume(pageKey: string, { scopeGen, sessionId }: Resume): Promise<ReplyTo<typeof RESUME>> {
+    const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
 
     if (refused !== null) {
       return refused;
@@ -1112,7 +1112,7 @@ export class ConversationService {
     const session = this.deps.store.sessions.session(sessionId);
 
     if (session === null) {
-      return this.#outside(window);
+      return this.#outside(pageKey);
     }
 
     if (session.state !== 'ended') {
@@ -1133,8 +1133,8 @@ export class ConversationService {
    * The prompt the page's session waits on in its terminal (architecture.md § Web page): the session, if it is the page's current Code Mode
    * session waiting on a question, a permission prompt or a start prompt, and the prompt its screen shows with the screen's rows, or why not.
    */
-  async #promptOf(window: string, scopeGen: number, sessionId: string): Promise<{ refused: { status: 403 | 409; body: { error: string } } } | { session: Session; prompt: ScreenPrompt | null; rows: string[]; rev: number; keyAt: number | null }> {
-    const refused = refusal(this.#page(window), scopeGen, sessionId);
+  async #promptOf(pageKey: string, scopeGen: number, sessionId: string): Promise<{ refused: { status: 403 | 409; body: { error: string } } } | { session: Session; prompt: ScreenPrompt | null; rows: string[]; rev: number; keyAt: number | null }> {
+    const refused = refusal(this.#page(pageKey), scopeGen, sessionId);
 
     if (refused !== null) {
       return { refused };
@@ -1167,8 +1167,8 @@ export class ConversationService {
    * `prompt` (`PROMPT`): `{prompt}`, the permission prompt, question form or start prompt the page's current Code Mode
    * session waits on as its screen shows it, or null when the screen shows none; refused as `history` is, and with 409 for a session not waiting on one.
    */
-  async prompt(window: string, { scopeGen, sessionId }: SessionRead): Promise<ReplyTo<typeof PROMPT>> {
-    const found = await this.#promptOf(window, scopeGen, sessionId);
+  async prompt(pageKey: string, { scopeGen, sessionId }: SessionRead): Promise<ReplyTo<typeof PROMPT>> {
+    const found = await this.#promptOf(pageKey, scopeGen, sessionId);
 
     return 'refused' in found ? found.refused : { status: 200, body: { prompt: found.prompt } };
   }
@@ -1186,15 +1186,15 @@ export class ConversationService {
    * and the Enter are written only while the screen is the one checked for them, so output or a key typed in between refuses them too; a
    * repeated `opId` answers the first result.
    */
-  async promptKey(window: string, { scopeGen, opId, sessionId, launch, prompt, key }: PromptKeyPress): Promise<ReplyTo<typeof PROMPT_KEY>> {
-    const done = this.#promptKeys.get(`${window} ${opId}`);
+  async promptKey(pageKey: string, { scopeGen, opId, sessionId, launch, prompt, key }: PromptKeyPress): Promise<ReplyTo<typeof PROMPT_KEY>> {
+    const done = this.#promptKeys.get(`${pageKey} ${opId}`);
 
     if (done !== undefined) {
       return done;
     }
 
     const queued = this.#promptQueues.get(sessionId) ?? Promise.resolve();
-    const answer = queued.then(() => this.#pressPromptKey(window, scopeGen, sessionId, launch, prompt, key));
+    const answer = queued.then(() => this.#pressPromptKey(pageKey, scopeGen, sessionId, launch, prompt, key));
     const settled = answer.then(() => undefined, () => undefined);
 
     this.#promptQueues.set(sessionId, settled);
@@ -1203,7 +1203,7 @@ export class ConversationService {
         this.#promptQueues.delete(sessionId);
       }
     });
-    this.#promptKeys.set(`${window} ${opId}`, answer);
+    this.#promptKeys.set(`${pageKey} ${opId}`, answer);
 
     for (const old of [...this.#promptKeys.keys()].slice(0, -100)) {
       this.#promptKeys.delete(old);
@@ -1212,7 +1212,7 @@ export class ConversationService {
     return answer;
   }
 
-  async #pressPromptKey(window: string, scopeGen: number, sessionId: string, launch: string | null, id: string, key: PromptKey): Promise<ReplyTo<typeof PROMPT_KEY>> {
+  async #pressPromptKey(pageKey: string, scopeGen: number, sessionId: string, launch: string | null, id: string, key: PromptKey): Promise<ReplyTo<typeof PROMPT_KEY>> {
     if ((this.deps.store.sessions.session(sessionId)?.launchId ?? null) !== launch) {
       return { status: 409, body: { error: SESSION_RELAUNCHED } };
     }
@@ -1224,7 +1224,7 @@ export class ConversationService {
     }
 
     try {
-      const found = await this.#promptOf(window, scopeGen, sessionId);
+      const found = await this.#promptOf(pageKey, scopeGen, sessionId);
 
       if ('refused' in found) {
         return found.refused;
@@ -1249,7 +1249,7 @@ export class ConversationService {
 
       // Each key goes to a screen checked for it: the first to the one just read, each later arrow to a fresh read of the same prompt.
       for (const [index, data] of input.keys.entries()) {
-        const screen = index === 0 ? { rev: found.rev } : await this.#samePromptAgain(window, scopeGen, sessionId, found.prompt, movedAt);
+        const screen = index === 0 ? { rev: found.rev } : await this.#samePromptAgain(pageKey, scopeGen, sessionId, found.prompt, movedAt);
 
         if ('refused' in screen) {
           return { status: 409, body: { error: screen.refused } };
@@ -1259,7 +1259,7 @@ export class ConversationService {
       }
 
       if (input.confirm) {
-        const on = await this.#cursorOn(window, scopeGen, sessionId, found.prompt, key, movedAt);
+        const on = await this.#cursorOn(pageKey, scopeGen, sessionId, found.prompt, key, movedAt);
 
         if ('refused' in on) {
           return { status: 409, body: { error: on.refused } };
@@ -1278,8 +1278,8 @@ export class ConversationService {
   }
 
   /** The revision of a screen that still shows the prompt, wherever its cursor is, with no key typed in a terminal since `movedAt`; or why not. */
-  async #samePromptAgain(window: string, scopeGen: number, sessionId: string, shown: ScreenPrompt, movedAt: number): Promise<{ rev: number } | { refused: string }> {
-    const found = await this.#promptOf(window, scopeGen, sessionId);
+  async #samePromptAgain(pageKey: string, scopeGen: number, sessionId: string, shown: ScreenPrompt, movedAt: number): Promise<{ rev: number } | { refused: string }> {
+    const found = await this.#promptOf(pageKey, scopeGen, sessionId);
 
     if ('refused' in found) {
       return { refused: found.refused.body.error };
@@ -1296,13 +1296,13 @@ export class ConversationService {
    * Waits up to a second for the screen to show the cursor on the start prompt's option `key`, so Enter confirms only that option of that
    * prompt: the revision of the screen that shows it, or why not, when the prompt changed or a key was typed in a terminal since the arrows were sent.
    */
-  async #cursorOn(window: string, scopeGen: number, sessionId: string, shown: ScreenPrompt, key: PromptKey, movedAt: number): Promise<{ rev: number } | { refused: string }> {
+  async #cursorOn(pageKey: string, scopeGen: number, sessionId: string, shown: ScreenPrompt, key: PromptKey, movedAt: number): Promise<{ rev: number } | { refused: string }> {
     for (let read = 0; read < 20; read++) {
       if (read > 0) {
         await (this.deps.sleep?.(50) ?? new Promise((resolve) => setTimeout(resolve, 50)));
       }
 
-      const found = await this.#promptOf(window, scopeGen, sessionId);
+      const found = await this.#promptOf(pageKey, scopeGen, sessionId);
 
       if ('refused' in found) {
         return { refused: found.refused.body.error };
@@ -1325,15 +1325,15 @@ export class ConversationService {
   }
 
   /**
-   * `page-focus {window, focused, notify?}`: a page's focus and visibility, and whether the browser lets it show notifications, for
+   * `page-focus {pageKey, focused, notify?}`: a page's focus and visibility, and whether the browser lets it show notifications, for
    * needs-you alerts (architecture.md § Web page); 403 for a key that is not a page's.
    */
-  pageFocus(window: string, { focused, notify }: Focus): ReplyTo<typeof PAGE_FOCUS> {
-    if (!this.deps.pageScopes.isPage(window)) {
-      return this.#outside(window);
+  pageFocus(pageKey: string, { focused, notify }: Focus): ReplyTo<typeof PAGE_FOCUS> {
+    if (!this.deps.pageScopes.isPage(pageKey)) {
+      return this.#outside(pageKey);
     }
 
-    this.deps.pageFocused?.(window, focused, notify);
+    this.deps.pageFocused?.(pageKey, focused, notify);
     return { status: 200, body: { focused } };
   }
 
@@ -1666,13 +1666,13 @@ export class ConversationService {
 
 
   /**
-   * `page-history {window, ticketId}` (architecture.md § Web page): a ticket's History, built by the server
+   * `page-history {pageKey, ticketId}` (architecture.md § Web page): a ticket's History, built by the server
    * (`historyView`), with the filter chips' categories: `{view, categories}`. 403 for a key that is not a page's, 409 for a ticket the store
    * does not know.
    */
-  pageHistory(window: string, { ticketId }: { ticketId: number }): ReplyTo<typeof TICKET_HISTORY> {
-    if (!this.deps.pageScopes.isPage(window)) {
-      return this.#outside(window);
+  pageHistory(pageKey: string, { ticketId }: { ticketId: number }): ReplyTo<typeof TICKET_HISTORY> {
+    if (!this.deps.pageScopes.isPage(pageKey)) {
+      return this.#outside(pageKey);
     }
 
     const history = this.deps.store.ticketHistory(ticketId);
@@ -1902,19 +1902,19 @@ export class ConversationService {
    * events. A repeated `opId` returns the message it added and types nothing again. `command` types a slash command chosen from the composer's
    * list without the escape that keeps every other message a message; it must be one line that starts with `/name`.
    */
-  send(window: string, input: SendInput): ReplyTo<typeof SEND> {
+  send(pageKey: string, input: SendInput): ReplyTo<typeof SEND> {
     const { scopeGen, opId, sessionId, launch, command, dictated } = input;
     const given = 'answers' in input ? input.answers : null;
     // A card's Send posts its answers, whose text the server writes (`answerMessage`).
     const text = 'text' in input ? input.text : '';
 
-    const scope = this.deps.pageScopes.scope(window);
+    const scope = this.deps.pageScopes.scope(pageKey);
 
     if (scope === null) {
-      return this.#outside(window);
+      return this.#outside(pageKey);
     }
 
-    const refused = refusal({ known: this.deps.pageScopes.isPage(window), scope }, scopeGen, sessionId);
+    const refused = refusal({ known: this.deps.pageScopes.isPage(pageKey), scope }, scopeGen, sessionId);
 
     if (refused !== null) {
       return refused;
@@ -1939,7 +1939,7 @@ export class ConversationService {
     const session = this.deps.store.sessions.session(sessionId);
 
     if (session === null) {
-      return this.#outside(window);
+      return this.#outside(pageKey);
     }
 
     const view = this.#view(session, true, this.deps.hooks());
@@ -1966,7 +1966,7 @@ export class ConversationService {
         return { status: 409, body: { error: written.refused } };
       }
 
-      const message = this.#type(session, window, launch, written.text, { opId, command: false, answers: written.answers });
+      const message = this.#type(session, pageKey, launch, written.text, { opId, command: false, answers: written.answers });
 
       if (written.dismissals.length > 0) {
         this.deps.store.conversations.reportDismissals(session.id, written.dismissals, message.id);
@@ -1976,7 +1976,7 @@ export class ConversationService {
     }
 
     // A draft the page dictated into goes as a [voice] message (architecture.md § Dictation); a command never.
-    const message = this.#type(session, window, launch, text, { opId, command: command === true, dictated: command !== true && dictated === true });
+    const message = this.#type(session, pageKey, launch, text, { opId, command: command === true, dictated: command !== true && dictated === true });
 
     return { status: 200, body: { message: itemView({ type: 'message', ...message }) } };
   }
@@ -2015,7 +2015,7 @@ export class ConversationService {
    */
   #type(
     session: Session,
-    window: string | null,
+    pageKey: string | null,
     launch: string | null,
     text: string,
     options: { opId: string; command: boolean; dictated?: boolean; guard?: () => string | null; answers?: MessageAnswer[] },
@@ -2023,7 +2023,7 @@ export class ConversationService {
     const sessionId = session.id;
     const dictated = options.dictated === true;
     // What it answers, resolved once now against the questions open (design § 4); a command or the server's own message none.
-    const answers = options.answers ?? (options.command || window === null ? [] : this.#resolveTyped(sessionId, text, dictated ? 'voice' : 'typed'));
+    const answers = options.answers ?? (options.command || pageKey === null ? [] : this.#resolveTyped(sessionId, text, dictated ? 'voice' : 'typed'));
     const added: Omit<ConversationMessage, 'ord'> = {
       id: `m-${this.deps.newId()}`,
       sessionId,
@@ -2045,8 +2045,8 @@ export class ConversationService {
     const typed = dictated ? `${messageTags(true)}${session.codeMode === true ? pasteText(text) : text}` : text;
 
     this.deps.store.conversations.addMessage(added);
-    if (window !== null) {
-      this.#senders.set(added.id, window);
+    if (pageKey !== null) {
+      this.#senders.set(added.id, pageKey);
     }
 
     const message = this.deps.store.conversations.message(added.id)!;
@@ -2208,8 +2208,8 @@ export class ConversationService {
    * state of that session, marking none, and 409 for a stale `scopeGen`. The windows showing the session get each marked reply and state again
    * and the new unread count. Marking again changes nothing, so a repeated `opId` is safe.
    */
-  seen(window: string, { scopeGen, sessionId, ids }: Seen): ReplyTo<typeof SEEN> {
-    const refused = refusal(this.#page(window), scopeGen, sessionId, true);
+  seen(pageKey: string, { scopeGen, sessionId, ids }: Seen): ReplyTo<typeof SEEN> {
+    const refused = refusal(this.#page(pageKey), scopeGen, sessionId, true);
 
     if (refused !== null) {
       return refused;
@@ -2239,18 +2239,18 @@ export class ConversationService {
    * `hello`. `sessionId` names one of the work item's sessions, an earlier one to show read-only (architecture.md § Web page). 403 for an
    * unknown key or work item, or a session that is not the work item's. Not refused for a stale `scopeGen`, since it names its whole target.
    */
-  select(window: string, { workItemId, sessionId }: Select): ReplyTo<typeof SELECT> {
-    if (!this.deps.pageScopes.select(window, workItemId, sessionId ?? null)) {
-      return { status: 403, body: this.deps.pageScopes.isPage(window) ? { error: GONE_ITEM } : pageClosed().body };
+  select(pageKey: string, { workItemId, sessionId }: Select): ReplyTo<typeof SELECT> {
+    if (!this.deps.pageScopes.select(pageKey, workItemId, sessionId ?? null)) {
+      return { status: 403, body: this.deps.pageScopes.isPage(pageKey) ? { error: GONE_ITEM } : pageClosed().body };
     }
 
-    this.scopesChanged([window]);
+    this.scopesChanged([pageKey]);
 
-    return { status: 200, body: { scopeGen: this.deps.pageScopes.scope(window)?.scopeGen ?? null } };
+    return { status: 200, body: { scopeGen: this.deps.pageScopes.scope(pageKey)?.scopeGen ?? null } };
   }
 
   /**
-   * `page-session {window, scopeGen, opId, text, provider?}` (architecture.md § Web page): the dropdown's New session in this work item… on the page, sent
+   * `page-session {pageKey, scopeGen, opId, text, provider?}` (architecture.md § Web page): the dropdown's New session in this work item… on the page, sent
    * with the draft's first message. Starts a new session of the work item the page shows, never one the page names, with `text` as its prompt, in
    * `provider` or else its latest session's; its earlier sessions stay listed, read-only. Shows the new session and answers `{workItemId, sessionId}`.
    * 403 for a key that is not a page's or a page with no selection, 409 for a stale `scopeGen` and with the flow's refusal. A repeated `opId` of
@@ -2258,18 +2258,18 @@ export class ConversationService {
    * while the page shows its work item and sends the same text and provider; 409 when it does not.
    */
   pageConversation(body: Record<string, unknown>): { status: number; body: unknown } {
-    const { window, scopeGen, provider, text } = body;
+    const { pageKey, scopeGen, provider, text } = body;
     const parsedOp = opIdSchema.parse(body['opId']);
 
-    if (typeof window !== 'string' || typeof scopeGen !== 'number' || 'error' in parsedOp || typeof text !== 'string' || text.length > MAX_MESSAGE_CHARS) {
-      return { status: 400, body: { error: 'Expected {window, scopeGen, opId, text, provider?}.' } };
+    if (typeof pageKey !== 'string' || typeof scopeGen !== 'number' || 'error' in parsedOp || typeof text !== 'string' || text.length > MAX_MESSAGE_CHARS) {
+      return { status: 400, body: { error: 'Expected {pageKey, scopeGen, opId, text, provider?}.' } };
     }
 
     const opId = parsedOp.value;
     if (provider !== undefined && (typeof provider !== 'string' || !this.#registered(provider))) return { status: 400, body: { error: this.#providerChoiceError() } };
 
-    const scope = this.deps.pageScopes.isPage(window) ? this.deps.pageScopes.scope(window) : null;
-    const actor = this.deps.actor?.(window) ?? null;
+    const scope = this.deps.pageScopes.isPage(pageKey) ? this.deps.pageScopes.scope(pageKey) : null;
+    const actor = this.deps.actor?.(pageKey) ?? null;
 
     if (actor === null) {
       return pageClosed();
@@ -2283,7 +2283,7 @@ export class ConversationService {
       return earlier;
     }
 
-    const refused = refusal({ known: this.deps.pageScopes.isPage(window), scope: scope?.workItemId == null ? null : scope }, scopeGen, null);
+    const refused = refusal({ known: this.deps.pageScopes.isPage(pageKey), scope: scope?.workItemId == null ? null : scope }, scopeGen, null);
 
     if (refused !== null) {
       return refused;
@@ -2303,8 +2303,8 @@ export class ConversationService {
     const answer = { workItemId, sessionId: made.sessionId };
 
     // The page shows the new session, its current one, even when it showed an earlier one when New session in this work item… was chosen.
-    this.deps.pageScopes.select(window, workItemId);
-    this.scopesChanged([window]);
+    this.deps.pageScopes.select(pageKey, workItemId);
+    this.scopesChanged([pageKey]);
     this.conversationsChanged();
 
     return { status: 200, body: answer };
@@ -2314,9 +2314,9 @@ export class ConversationService {
    * Older items of the window's current session: refused with 403 for a key no window holds or a session that is not the window's current one,
    * and with 409 when the window's work item changed since `scopeGen`.
    */
-  history(window: string, { scopeGen, sessionId, before, limit }: ConversationHistoryRequest): ReplyTo<typeof CONVERSATION_HISTORY> {
-    const scope = this.deps.pageScopes.scope(window);
-    const refused = refusal({ known: this.deps.pageScopes.isPage(window), scope }, scopeGen, sessionId, true);
+  history(pageKey: string, { scopeGen, sessionId, before, limit }: ConversationHistoryRequest): ReplyTo<typeof CONVERSATION_HISTORY> {
+    const scope = this.deps.pageScopes.scope(pageKey);
+    const refused = refusal({ known: this.deps.pageScopes.isPage(pageKey), scope }, scopeGen, sessionId, true);
 
     if (refused !== null) {
       return refused;
@@ -2331,8 +2331,8 @@ export class ConversationService {
    * `context-details` (`CONTEXT_DETAILS`): the context meter's details for the page's session, read once on the page's request
    * (architecture.md § Context meter), with the limit the session is stopped at; 409 with the reason when they cannot be read.
    */
-  async contextDetails(window: string, { scopeGen, sessionId }: SessionRead): Promise<ReplyTo<typeof CONTEXT_DETAILS>> {
-    const refused = refusal(this.#page(window), scopeGen, sessionId, true);
+  async contextDetails(pageKey: string, { scopeGen, sessionId }: SessionRead): Promise<ReplyTo<typeof CONTEXT_DETAILS>> {
+    const refused = refusal(this.#page(pageKey), scopeGen, sessionId, true);
 
     if (refused !== null) {
       return refused;
@@ -2358,8 +2358,8 @@ export class ConversationService {
    * `commands` (`COMMANDS`, architecture.md § Slash commands): the slash commands the window's current session offers, for the composer's list:
    * the built-ins, then the skills its transcript lists. Refused as `history` is: 403 outside the scope, 409 for a stale `scopeGen`. It only reads.
    */
-  commands(window: string, { scopeGen, sessionId }: SessionRead): ReplyTo<typeof COMMANDS> {
-    const refused = refusal(this.#page(window), scopeGen, sessionId, true);
+  commands(pageKey: string, { scopeGen, sessionId }: SessionRead): ReplyTo<typeof COMMANDS> {
+    const refused = refusal(this.#page(pageKey), scopeGen, sessionId, true);
 
     if (refused !== null) {
       return refused;

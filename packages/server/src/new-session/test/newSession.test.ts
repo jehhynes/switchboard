@@ -65,7 +65,7 @@ function setup() {
   const answer = (path: string, body: Record<string, unknown>, context: Partial<RouteContext> = {}) => {
     const handler = routes.find((one) => one.route.path === path)!;
 
-    return handler.answer({ window: page, ...body }, { key: page, remote: false, ...context }).then((reply) => declared(handler.route, reply));
+    return handler.answer({ pageKey: page, ...body }, { key: page, remote: false, ...context }).then((reply) => declared(handler.route, reply));
   };
 
   return { answer, page, events, created, remembered, shown, roots, changed: () => changed };
@@ -87,7 +87,7 @@ describe("the New session form's routes (PRD R122)", () => {
     expect(await answer(SCHEDULE_RUN.path, { opId: 'a9', schedule: 'refused' })).toEqual({ status: 409, body: { error: 'nightly already has an open work item.' } });
     expect(await answer(SCHEDULE_RUN.path, { opId: 'a9', schedule: 'refused' })).toEqual({ status: 409, body: { error: 'nightly already has an open work item.' } });
     // A prompt is the New session form's, no longer page-adhoc's.
-    expect(await answer(SCHEDULE_RUN.path, { opId: 'a10', prompt: 'Look around', repoRoot: 'D:/w1', start: true, provider: 'codex' })).toEqual({ status: 400, body: { error: 'Expected {window, opId, schedule}.', code: 'invalid-input' } });
+    expect(await answer(SCHEDULE_RUN.path, { opId: 'a10', prompt: 'Look around', repoRoot: 'D:/w1', start: true, provider: 'codex' })).toEqual({ status: 400, body: { error: 'Expected {pageKey, opId, schedule}.', code: 'invalid-input' } });
     expect(events).toHaveLength(4);
     expect(shown).toEqual([[page, 71], ['k2', 72]]);
   });
@@ -173,6 +173,6 @@ describe("the New session form's routes (PRD R122)", () => {
     expect(((await answer(FOLDERS.path, { path: join(root, 'src') }, remote)).body as { parent: string }).parent).toBe(realpathSync.native(root));
     expect(await answer(FOLDERS.path, { path: outside }, remote)).toMatchObject({ status: 400 });
     expect(await answer(FOLDERS.path, { path: join(root, 'README.md') })).toMatchObject({ status: 400, body: { error: expect.stringContaining('is not a folder') } });
-    expect(await answer(FOLDERS.path, { path: 7 })).toEqual({ status: 400, body: { error: 'Expected {window, path?}.', code: 'invalid-input' } });
+    expect(await answer(FOLDERS.path, { path: 7 })).toEqual({ status: 400, body: { error: 'Expected {pageKey, path?}.', code: 'invalid-input' } });
   });
 });

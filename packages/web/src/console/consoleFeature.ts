@@ -134,7 +134,7 @@ export function consoleFeature(inputs: ConsoleInputs): ConsoleFeature {
 
       host.replaceChildren();
       one.mounted = module.mount(host, {
-        url: `/v1/conversation/console?window=${encodeURIComponent(key)}&sessionId=${encodeURIComponent(sessionId)}`,
+        url: `/v1/conversation/console?pageKey=${encodeURIComponent(key)}&sessionId=${encodeURIComponent(sessionId)}`,
         EventSource: inputs.EventSource,
         type: async (data, size) => {
           const answer = await call(inputs.post, CONSOLE_INPUT, { scopeGen: inputs.scope()?.scopeGen ?? -1, opId: inputs.newOp(), sessionId, launch, data, ...size });

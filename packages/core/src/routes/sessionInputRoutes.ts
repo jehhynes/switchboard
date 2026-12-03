@@ -21,7 +21,7 @@ const answerSchema: Schema<string | Record<string, string>> = {
 export const ANSWER: Route<RequestAnswer, { answered: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}answer`,
-  input: expecting('Expected {window, scopeGen, sessionId, requestId, answer}.', objectOf<RequestAnswer>({ scopeGen: numberSchema, sessionId: stringSchema, requestId: stringSchema, answer: answerSchema })),
+  input: expecting('Expected {pageKey, scopeGen, sessionId, requestId, answer}.', objectOf<RequestAnswer>({ scopeGen: numberSchema, sessionId: stringSchema, requestId: stringSchema, answer: answerSchema })),
   response: objectOf<{ answered: true }>({ answered: trueSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
@@ -33,7 +33,7 @@ export type Resume = { scopeGen: number; opId: string; sessionId: string };
 export const RESUME: Route<Resume, { resumed: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}resume`,
-  input: expecting('Expected {window, scopeGen, opId, sessionId}.', objectOf<Resume>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema })),
+  input: expecting('Expected {pageKey, scopeGen, opId, sessionId}.', objectOf<Resume>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema })),
   response: objectOf<{ resumed: true }>({ resumed: trueSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
@@ -52,7 +52,7 @@ export const PROMPT_KEY: Route<PromptKeyPress, { done: true }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}prompt-key`,
   input: expecting(
-    'Expected {window, scopeGen, opId, sessionId, launch, prompt, key} with key a digit, escape or next.',
+    'Expected {pageKey, scopeGen, opId, sessionId, launch, prompt, key} with key a digit, escape or next.',
     objectOf<PromptKeyPress>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, launch: nullOr(stringSchema), prompt: stringSchema, key: oneOf<PromptKeyName>('1', '2', '3', '4', '5', '6', '7', '8', '9', 'escape', 'next') }),
   ),
   response: objectOf<{ done: true }>({ done: trueSchema }),
@@ -62,7 +62,7 @@ export const PROMPT_KEY: Route<PromptKeyPress, { done: true }> = {
 
 export type ConsoleInput = { scopeGen: number; opId: string; sessionId: string; launch: string | null; data: string; cols?: number; rows?: number };
 
-const CONSOLE_INPUT_EXPECTED = `Expected {window, scopeGen, opId, sessionId, launch, data, cols?, rows?} with data at most ${CONSOLE_INPUT_CHARS} characters, and cols and rows together.`;
+const CONSOLE_INPUT_EXPECTED = `Expected {pageKey, scopeGen, opId, sessionId, launch, data, cols?, rows?} with data at most ${CONSOLE_INPUT_CHARS} characters, and cols and rows together.`;
 const isSize = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 1000;
 const consoleKeys = objectOf<Omit<ConsoleInput, 'cols' | 'rows'>>({ scopeGen: numberSchema, opId: opIdSchema, sessionId: stringSchema, launch: nullOr(stringSchema), data: stringSchema });
 
@@ -117,7 +117,7 @@ const digits: Schema<string> = { parse: (value) => (typeof value === 'string' &&
 export const UPLOAD: UploadRoute<UploadQuery, { path: string; image: boolean }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}upload`,
-  input: expecting('Expected window, scopeGen and name, and retry as 1.', objectOf<UploadQuery>({ scopeGen: digits, name: stringSchema, retry: absentOr(oneOf('1')) })),
+  input: expecting('Expected pageKey, scopeGen and name, and retry as 1.', objectOf<UploadQuery>({ scopeGen: digits, name: stringSchema, retry: absentOr(oneOf('1')) })),
   request: 'bytes',
   maxBytes: MAX_UPLOAD_BYTES,
   response: objectOf<{ path: string; image: boolean }>({ path: stringSchema, image: booleanSchema }),

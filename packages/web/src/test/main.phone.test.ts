@@ -624,7 +624,7 @@ it("stops dictation through Back's path when a phone's conversation is left by a
 
     const sent = posts.find((post) => post.url.endsWith('/send'));
 
-    expect(sent?.body).toMatchObject({ window: 'pk', scopeGen: 3, sessionId: 's', launch: 'L', text: 'hello there' });
+    expect(sent?.body).toMatchObject({ pageKey: 'pk', scopeGen: 3, sessionId: 's', launch: 'L', text: 'hello there' });
     await flush();
     expect(input.value).toBe('');
     expect(localStorage.getItem('switchboard.drafts')).toBe('{}');
@@ -660,7 +660,7 @@ it('shows the context meter as one ring in the composer, its numbers in the tool
     slot.querySelector<HTMLButtonElement>('[data-context="compact"]')!.click();
     slot.querySelector<HTMLButtonElement>('[data-context="compact-confirm"]')!.click();
     await flush();
-    expect(posts.filter((post) => post.url.endsWith('/send')).map((post) => post.body)).toMatchObject([{ window: 'pk', scopeGen: 3, sessionId: 's', launch: 'L', text: '/compact', command: true }]);
+    expect(posts.filter((post) => post.url.endsWith('/send')).map((post) => post.body)).toMatchObject([{ pageKey: 'pk', scopeGen: 3, sessionId: 's', launch: 'L', text: '/compact', command: true }]);
     expect(slot.querySelector('.context-menu')).toBeNull();
     expect(input.value).toBe('my draft');
 
@@ -706,7 +706,7 @@ it('shows the context meter as one ring in the composer, its numbers in the tool
     expect(slot.querySelector('[data-context="details"]')).toBeNull();
     release();
     await vi.waitFor(() => expect(menu()!.querySelector('.context-error')?.textContent).toBe('Claude Code did not answer the usage request; this version may not offer it.'));
-    expect(posts.filter((post) => post.url.endsWith('/context-details')).map((post) => post.body)).toMatchObject([{ window: 'pk', scopeGen: 3, sessionId: 's' }]);
+    expect(posts.filter((post) => post.url.endsWith('/context-details')).map((post) => post.body)).toMatchObject([{ pageKey: 'pk', scopeGen: 3, sessionId: 's' }]);
 
     answer = { status: 200, body: { details: { provider: 'claude', model: 'claude-sonnet-4-6', effort: null, parts: { cacheRead: 15_000, cacheWrite: 4_000, input: 600, output: 400, reasoning: null }, compacted: null, windows: [{ minutes: 300, limit: null, usedPercent: 12, resetsAt: null }], limit: null } } };
     slot.querySelector<HTMLButtonElement>('[data-context="details"]')!.click();

@@ -207,7 +207,7 @@ describe('the Changes file view', () => {
       ['uri', null, true],
     ]);
     // A picture is read at the file's revision through the Changes routes, never a local file route.
-    expect(overlay()!.querySelector('.picture img, img')!.getAttribute('src')).toBe('/v1/conversation/file-raw?window=pk&path=docs%2Fshot.png&side=disk&from=HEAD&to=worktree');
+    expect(overlay()!.querySelector('.picture img, img')!.getAttribute('src')).toBe('/v1/conversation/file-raw?pageKey=pk&path=docs%2Fshot.png&side=disk&from=HEAD&to=worktree');
 
     // A refused link opens nothing, and no local file route is ever asked.
     links[1]!.click();
@@ -219,7 +219,7 @@ describe('the Changes file view', () => {
     links[0]!.click();
     await flush();
     await flush();
-    expect(fileGets().at(-1)).toBe('/v1/conversation/file?window=pk&path=docs%2Fb.md&side=disk&from=HEAD&to=worktree');
+    expect(fileGets().at(-1)).toBe('/v1/conversation/file?pageKey=pk&path=docs%2Fb.md&side=disk&from=HEAD&to=worktree');
     expect(overlay()!.querySelector('.artifact-doc h1')!.textContent).toBe('B');
     expect(gets.some((url) => url.includes('local-file'))).toBe(false);
   });
@@ -235,7 +235,7 @@ describe('the Changes file view', () => {
       LIST.rows.pop();
     }
 
-    expect(overlay()!.querySelector('img.media')!.getAttribute('src')).toBe('/v1/conversation/file-raw?window=pk&path=logo.png&side=disk&from=HEAD&to=worktree&v=p1');
+    expect(overlay()!.querySelector('img.media')!.getAttribute('src')).toBe('/v1/conversation/file-raw?pageKey=pk&path=logo.png&side=disk&from=HEAD&to=worktree&v=p1');
   });
 
   it("offers Diff for a file that is a side of a shown row, and names a renamed file's old side by its old path", async () => {

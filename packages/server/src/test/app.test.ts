@@ -486,13 +486,13 @@ describe('createServerApp', () => {
 
     const page = app.page!.opened(false);
 
-    expect(await routeOf(app, SOURCES_POLL.path)({ window: page })).toEqual({ status: 409, body: { error: 'No source is on. Turn one on in the list header.' } });
+    expect(await routeOf(app, SOURCES_POLL.path)({ pageKey: page })).toEqual({ status: 409, body: { error: 'No source is on. Turn one on in the list header.' } });
     expect(await toggleSource(app, { name: 'github', enabled: true })).toEqual({ status: 200, body: { done: true } });
     // A refresh while a read is in flight does not read again, so the first read finishes first.
     await new Promise((done) => setImmediate(done));
     expect(polls).toBe(1);
 
-    expect(await routeOf(app, SOURCES_POLL.path)({ window: page })).toEqual({ status: 200, body: { done: true } });
+    expect(await routeOf(app, SOURCES_POLL.path)({ pageKey: page })).toEqual({ status: 200, body: { done: true } });
     expect(polls).toBe(2);
   });
 
@@ -513,7 +513,7 @@ describe('createServerApp', () => {
     expect(readFileSync(join(temp.home, '.switchboard', 'settings.json'), 'utf8')).toBe(text);
 
     expect(await toggleSource(app, { name: 'forum', kind: 'forum', enabled: true })).toEqual({ status: 409, body: { error: 'settings.json has no source named forum.' } });
-    expect(await toggleSource(app, { name: 'zoho', enabled: 'yes' })).toEqual({ status: 400, body: { error: 'Expected {window, name, enabled}.', code: 'invalid-input' } });
+    expect(await toggleSource(app, { name: 'zoho', enabled: 'yes' })).toEqual({ status: 400, body: { error: 'Expected {pageKey, name, enabled}.', code: 'invalid-input' } });
     await app.close();
 
     // The state is kept in the store, so a new server starts the source again.

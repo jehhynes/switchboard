@@ -77,13 +77,13 @@ describe('requests', () => {
     let key = 'k1';
     let now = 0;
     const ready = vi.fn(async () => true);
-    const sent = request(deps(['down', { status: 503 }, { status: 200, body: { message: { id: 'm1' } } }], seen), '/v1/conversation/send', () => ({ method: 'POST', body: JSON.stringify({ window: key, opId: 'op-1' }) }), { timeout: 1_000, retryFor: 30_000, ready, now: () => now });
+    const sent = request(deps(['down', { status: 503 }, { status: 200, body: { message: { id: 'm1' } } }], seen), '/v1/conversation/send', () => ({ method: 'POST', body: JSON.stringify({ pageKey: key, opId: 'op-1' }) }), { timeout: 1_000, retryFor: 30_000, ready, now: () => now });
 
     key = 'k2';
     await vi.advanceTimersByTimeAsync(RETRY_MS[0]! + RETRY_MS[1]!);
     expect(await sent).toMatchObject({ status: 200, failure: null });
     // One opId for every try; the key the page has at each.
-    expect(seen.map((one) => one.body)).toEqual([{ window: 'k1', opId: 'op-1' }, { window: 'k2', opId: 'op-1' }, { window: 'k2', opId: 'op-1' }]);
+    expect(seen.map((one) => one.body)).toEqual([{ pageKey: 'k1', opId: 'op-1' }, { pageKey: 'k2', opId: 'op-1' }, { pageKey: 'k2', opId: 'op-1' }]);
     expect(ready).toHaveBeenCalledTimes(2);
 
     const refused: typeof seen = [];

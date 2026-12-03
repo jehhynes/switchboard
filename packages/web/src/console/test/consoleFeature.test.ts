@@ -54,7 +54,7 @@ describe('the Console feature (consoleFeature.ts)', () => {
     expect(narrow.textContent).toBe('Loading the console…');
     await tick();
     expect(mounts).toHaveLength(1);
-    expect(mounts[0]!.options.url).toBe('/v1/conversation/console?window=pk&sessionId=s');
+    expect(mounts[0]!.options.url).toBe('/v1/conversation/console?pageKey=pk&sessionId=s');
 
     const host = mounts[0]!.host;
 

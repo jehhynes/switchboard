@@ -484,7 +484,7 @@ export class PageStack {
   }
 
   /**
-   * `GET /v1/conversation/stack?window=<page key>[&refresh=1]`: the selected conversation's worktree's `StackView`. Answers from git within its own
+   * `GET /v1/conversation/stack?pageKey=<page key>[&refresh=1]`: the selected conversation's worktree's `StackView`. Answers from git within its own
    * time; when GitHub has not answered within {@link GITHUB_WAIT_MS}, `pending` is true and the page asks again.
    */
   async stack(key: string, refresh: unknown = null): Promise<RouteReply<StackView & { scopeGen: number }>> {

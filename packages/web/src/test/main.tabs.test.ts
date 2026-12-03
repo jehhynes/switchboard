@@ -822,7 +822,7 @@ describe('the page in use', () => {
 
     const doc = root.querySelector<HTMLElement>('.artifact-doc')!;
     const sources = [...doc.querySelectorAll('img')].map((img) => img.getAttribute('src'));
-    const local = (path: string): string => `/v1/conversation/local-file-raw?window=pk&path=${encodeURIComponent(path)}`;
+    const local = (path: string): string => `/v1/conversation/local-file-raw?pageKey=pk&path=${encodeURIComponent(path)}`;
 
     expect(sources).toEqual([
       '/v1/conversation/artifact/pk/chat/plan/a.png',
@@ -865,8 +865,8 @@ describe('the page in use', () => {
     expect([...doc.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([
       '/v1/conversation/artifact/pk/%407/review/a.png',
       '/v1/conversation/artifact/pk/%407/screenshots/uat-1.png',
-      `/v1/conversation/local-file-raw?window=pk&path=${encodeURIComponent('D:/wt/docs/images/x.png')}`,
-      `/v1/conversation/local-file-raw?window=pk&path=${encodeURIComponent('D:/x/a%20b.png')}`,
+      `/v1/conversation/local-file-raw?pageKey=pk&path=${encodeURIComponent('D:/wt/docs/images/x.png')}`,
+      `/v1/conversation/local-file-raw?pageKey=pk&path=${encodeURIComponent('D:/x/a%20b.png')}`,
     ]);
     // A link to a file beside it opens a file tab at its line, which reads the link as written: its name's # is not its fragment.
     const target = doc.querySelector<HTMLElement>('a.path-link')!.dataset['target']!;

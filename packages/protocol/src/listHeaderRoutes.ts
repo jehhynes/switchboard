@@ -18,7 +18,7 @@ export const SOURCE_SET: Route<{ name: string; enabled: boolean }, { done: true 
     parse: (value) =>
       isObject(value) && typeof value['name'] === 'string' && value['name'] !== '' && typeof value['enabled'] === 'boolean'
         ? { value: { name: value['name'], enabled: value['enabled'] } }
-        : { error: 'Expected {window, name, enabled}.' },
+        : { error: 'Expected {pageKey, name, enabled}.' },
   },
   response: done,
   access: { localOnly: false },
@@ -42,12 +42,12 @@ export const NOTICE_DISMISS: Route<{ id: string } | { all: true }, { done: true 
   input: {
     parse: (value) =>
       !isObject(value)
-        ? { error: 'Expected {window, id} or {window, all}.' }
+        ? { error: 'Expected {pageKey, id} or {pageKey, all}.' }
         : value['all'] === true
           ? { value: { all: true } }
           : typeof value['id'] === 'string' && value['id'] !== ''
             ? { value: { id: value['id'] } }
-            : { error: 'Expected {window, id} or {window, all}.' },
+            : { error: 'Expected {pageKey, id} or {pageKey, all}.' },
   },
   response: done,
   access: { localOnly: false },
@@ -65,7 +65,7 @@ export interface DoneFound {
 export const DONE_SEARCH: Route<{ text: string; since: number }, DoneFound> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-search`,
-  input: expecting('Expected {window, text, since}, the search text and the epoch milliseconds to search from.', objectOf({ text: textUpTo(MAX_MESSAGE_CHARS), since: numberSchema })),
+  input: expecting('Expected {pageKey, text, since}, the search text and the epoch milliseconds to search from.', objectOf({ text: textUpTo(MAX_MESSAGE_CHARS), since: numberSchema })),
   response: objectOf<DoneFound>({ rows: arrayOf(pageRowSchema), more: booleanSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,

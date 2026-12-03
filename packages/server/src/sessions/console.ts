@@ -161,27 +161,27 @@ export class PageConsole {
    * with `cols` and `rows` first resizes the session to the console that types; `data` may be empty to resize alone. Refused as `history` is,
    * and with 409 for another launch or an ended session. A repeated `opId` answers the first result; one page's keys are typed in order.
    */
-  input(window: string, { scopeGen, opId, sessionId, launch, data, cols, rows }: ConsoleInput): Promise<ReplyTo<typeof CONSOLE_INPUT>> {
-    const done = this.#answers.get(`${window} ${opId}`);
+  input(pageKey: string, { scopeGen, opId, sessionId, launch, data, cols, rows }: ConsoleInput): Promise<ReplyTo<typeof CONSOLE_INPUT>> {
+    const done = this.#answers.get(`${pageKey} ${opId}`);
 
     if (done !== undefined) {
       return done;
     }
 
-    const queued = this.#queues.get(window) ?? Promise.resolve();
-    const answer = queued.then(() => this.#type(window, scopeGen, sessionId, launch, data, cols !== undefined && rows !== undefined ? { cols, rows } : null));
+    const queued = this.#queues.get(pageKey) ?? Promise.resolve();
+    const answer = queued.then(() => this.#type(pageKey, scopeGen, sessionId, launch, data, cols !== undefined && rows !== undefined ? { cols, rows } : null));
     const settled = answer.then(
       () => undefined,
       () => undefined,
     );
 
-    this.#queues.set(window, settled);
+    this.#queues.set(pageKey, settled);
     void settled.then(() => {
-      if (this.#queues.get(window) === settled) {
-        this.#queues.delete(window);
+      if (this.#queues.get(pageKey) === settled) {
+        this.#queues.delete(pageKey);
       }
     });
-    this.#answers.set(`${window} ${opId}`, answer);
+    this.#answers.set(`${pageKey} ${opId}`, answer);
 
     for (const old of [...this.#answers.keys()].slice(0, -ANSWERS_KEPT)) {
       this.#answers.delete(old);
@@ -191,8 +191,8 @@ export class PageConsole {
   }
 
   /** Why the keys cannot go to the session now: the page's scope, the session and the launch the page showed; null when they can. */
-  #refused(window: string, scopeGen: number, sessionId: string, launch: string | null): Refusal | null {
-    const refused = refusal({ known: this.deps.isPage(window), scope: this.deps.isPage(window) ? this.deps.scope(window) : null }, scopeGen, sessionId);
+  #refused(pageKey: string, scopeGen: number, sessionId: string, launch: string | null): Refusal | null {
+    const refused = refusal({ known: this.deps.isPage(pageKey), scope: this.deps.isPage(pageKey) ? this.deps.scope(pageKey) : null }, scopeGen, sessionId);
 
     if (refused !== null) {
       return refused;
@@ -208,8 +208,8 @@ export class PageConsole {
     return (session!.launchId ?? null) !== launch ? { status: 409, body: { error: SESSION_RELAUNCHED } } : null;
   }
 
-  async #type(window: string, scopeGen: number, sessionId: string, launch: string | null, data: string, size: { cols: number; rows: number } | null): Promise<ReplyTo<typeof CONSOLE_INPUT>> {
-    const before = this.#refused(window, scopeGen, sessionId, launch);
+  async #type(pageKey: string, scopeGen: number, sessionId: string, launch: string | null, data: string, size: { cols: number; rows: number } | null): Promise<ReplyTo<typeof CONSOLE_INPUT>> {
+    const before = this.#refused(pageKey, scopeGen, sessionId, launch);
 
     if (before !== null) {
       return before;
@@ -223,7 +223,7 @@ export class PageConsole {
 
     try {
       // The page may have moved to another conversation while the reservation waited, or while the session was resized.
-      const reserved = this.#refused(window, scopeGen, sessionId, launch);
+      const reserved = this.#refused(pageKey, scopeGen, sessionId, launch);
 
       if (reserved !== null) {
         return reserved;
@@ -233,7 +233,7 @@ export class PageConsole {
         await this.deps.size(sessionId, size.cols, size.rows);
       }
 
-      const sized = size === null || data === '' ? null : this.#refused(window, scopeGen, sessionId, launch);
+      const sized = size === null || data === '' ? null : this.#refused(pageKey, scopeGen, sessionId, launch);
 
       if (sized !== null) {
         return sized;

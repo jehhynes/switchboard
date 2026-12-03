@@ -87,7 +87,7 @@ const listing = objectOf<FolderListing>({ path: stringSchema, parent: nullOr(str
 export const FOLDERS: Route<{ path: string | null }, FolderPlaces | FolderListing> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-folders`,
-  input: expecting('Expected {window, path?}.', objectOf<{ path: string | null }>({ path: { parse: (value) => (value === undefined || value === null ? { value: null } : stringSchema.parse(value)) } })),
+  input: expecting('Expected {pageKey, path?}.', objectOf<{ path: string | null }>({ path: { parse: (value) => (value === undefined || value === null ? { value: null } : stringSchema.parse(value)) } })),
   response: { parse: (value) => (isObject(value) && 'path' in value ? listing.parse(value) : places.parse(value)) },
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,
@@ -142,7 +142,7 @@ export const NEW_SESSION: Route<NewSession, NewSessionMade> = {
 export const SCHEDULE_RUN: Route<{ opId: string; schedule: string }, { done: true; workItemId: number }> = {
   method: 'POST',
   path: `${PAGE_COMMAND_PATH}page-adhoc`,
-  input: expecting('Expected {window, opId, schedule}.', objectOf({ opId: opIdSchema, schedule: stringSchema })),
+  input: expecting('Expected {pageKey, opId, schedule}.', objectOf({ opId: opIdSchema, schedule: stringSchema })),
   response: objectOf<{ done: true; workItemId: number }>({ done: trueSchema, workItemId: numberSchema }),
   access: { localOnly: false },
   timeoutMs: COMMAND_MS,

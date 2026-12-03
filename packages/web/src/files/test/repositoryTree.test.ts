@@ -32,7 +32,7 @@ describe('the repository tree', () => {
     fixture.row('hnsw.ts').querySelector<HTMLElement>('.tree-row')!.click();
     await fixture.flush();
     await fixture.flush();
-    expect(fixture.gets.at(-1)).toBe('/v1/conversation/file?window=pk&path=src%2Fmatch%2Fhnsw.ts&side=disk&from=HEAD&to=worktree');
+    expect(fixture.gets.at(-1)).toBe('/v1/conversation/file?pageKey=pk&path=src%2Fmatch%2Fhnsw.ts&side=disk&from=HEAD&to=worktree');
     expect(fixture.root.querySelector('.file-overlay')).not.toBeNull();
   });
 
@@ -63,7 +63,7 @@ describe('the repository tree', () => {
     vi.useRealTimers();
     await fixture.flush();
     await fixture.flush();
-    expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/search')).at(-1)).toMatch(/^\/v1\/conversation\/search\?window=pk&gen=\d+&q=hnsw&case=1&word=0&regex=0$/);
+    expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/search')).at(-1)).toMatch(/^\/v1\/conversation\/search\?pageKey=pk&gen=\d+&q=hnsw&case=1&word=0&regex=0$/);
     expect(fixture.rows()).toEqual([
       ['pool.ts', 'src/match'],
       ['const pool = exact();', '7'],
@@ -71,7 +71,7 @@ describe('the repository tree', () => {
 
     fixture.row('const pool = exact();').querySelector<HTMLElement>('.tree-row')!.click();
     await fixture.flush();
-    expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/file?')).at(-1)).toBe('/v1/conversation/file?window=pk&path=src%2Fmatch%2Fpool.ts&side=disk&from=HEAD&to=worktree');
+    expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/file?')).at(-1)).toBe('/v1/conversation/file?pageKey=pk&path=src%2Fmatch%2Fpool.ts&side=disk&from=HEAD&to=worktree');
   });
 
   it('keeps the search options in one menu from a button at the box\'s right end, open while choosing, until Escape or a press outside', async () => {
@@ -202,7 +202,7 @@ describe('the repository tree', () => {
     fixture.row('.wip').querySelector<HTMLElement>('.tree-row')!.click();
     await fixture.flush();
     await fixture.flush();
-    expect(folderReads()).toEqual(['/v1/conversation/tree?window=pk&dir=.wip']);
+    expect(folderReads()).toEqual(['/v1/conversation/tree?pageKey=pk&dir=.wip']);
     expect(muted()).toEqual(['.wip', 'artifacts', 'notes.md', 'out']);
     expect(fixture.row('notes.md').querySelector('.tree-row')!.getAttribute('data-action')).toBe('tree-disk');
 
@@ -212,7 +212,7 @@ describe('the repository tree', () => {
     fixture.row('artifacts').querySelector<HTMLElement>('.tree-row')!.click();
     await fixture.flush();
     await fixture.flush();
-    expect(folderReads()).toEqual(['/v1/conversation/tree?window=pk&dir=.wip', '/v1/conversation/tree?window=pk&dir=.wip%2Fartifacts']);
+    expect(folderReads()).toEqual(['/v1/conversation/tree?pageKey=pk&dir=.wip', '/v1/conversation/tree?pageKey=pk&dir=.wip%2Fartifacts']);
     expect(fixture.tree().textContent).toContain('Empty folder.');
 
     fixture.row('out').querySelector<HTMLElement>('.tree-row')!.click();
@@ -333,7 +333,7 @@ describe('the repository tree', () => {
     fixture.root.querySelector('#panel')!.insertAdjacentHTML('beforeend', '<a class="path-link" data-action="local-file" data-target=".wip/artifacts/">artifacts</a>');
     fixture.root.querySelector<HTMLElement>('#panel a.path-link[data-target=".wip/artifacts/"]')!.click();
     for (let i = 0; i < 8; i++) await fixture.flush();
-    expect(fixture.gets.filter((url) => url.includes('&dir='))).toEqual(['/v1/conversation/tree?window=pk&dir=.wip', '/v1/conversation/tree?window=pk&dir=.wip%2Fartifacts']);
+    expect(fixture.gets.filter((url) => url.includes('&dir='))).toEqual(['/v1/conversation/tree?pageKey=pk&dir=.wip', '/v1/conversation/tree?pageKey=pk&dir=.wip%2Fartifacts']);
     expect((document.activeElement as HTMLElement | null)?.dataset['key']).toBe('dir:.wip/artifacts');
     expect(fixture.row('plan.md')).toBeDefined();
   });
