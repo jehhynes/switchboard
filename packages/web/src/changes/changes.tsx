@@ -1,3 +1,6 @@
+import { RepositoryModel, onlyRange, ALL_CHANGES, UNCOMMITTED, TREE_PIN_KEY, TREE_WIDTH_KEY, TREE_PIN_MIN_WIDTH, TREE_FLYOUT_MAX_WIDTH, treePinned, fileKind, onDisk, fileAt, fileNote, sharedTrees, sameRange, rangeOf, short, errorOf } from '../files/repositoryModel.js';
+import type { ChangeRange, FileOpen } from '../files/repositoryModel.js';
+import { RepositoryFileView } from '../files/repositoryFileView.js';
 // The Changes tab (PRD R118, architecture.md § Web page): the open conversation's worktree changes from its merge base to disk,
 // every changed file's diff in one scrolling tab at the end of the tab strips, drawn by the diff viewer the page
 // loads on first use, which reads only the files near the view, under a bar with the list's counts, its toggles, a Go to menu to go to a file
@@ -7,12 +10,9 @@ import { DIFF_BUDGET, evictions, largeReason, MAX_IN_FLIGHT, rowKey, wantedIndex
 import { FileIcon } from '../files/fileIcons.js';
 import { mount } from '../shell/island.js';
 import { timeAgo as ago } from '@switchboard/core/time';
-import { nextReadVersion } from '../files/readVersion.js';
 import { commitTime, setUseCommitterDate, usesCommitterDate } from './commitDate.js';
 import { keepWrap, storedWrap } from '../files/wrapPreference.js';
 import { device } from '../shell/deviceStorage.js';
-import { CodeDraw, FileBody, FileHead, sayIn } from '../files/fileView.js';
-import { worktreeMarkdown } from './changesMarkdown.js';
 import { ChangesTreeView } from './changesTree.js';
 import { ignoredSet, isIgnored, newTree, PEEKS_KEPT } from '../files/repositoryModel.js';
 import type { TreeMode, TreeState } from '../files/repositoryModel.js';
@@ -59,43 +59,16 @@ export interface ComparePoint {
   valid: boolean;
 }
 
-/**
- * What the list compares, as the change routes' `from` and `to` take it: from `base`, `HEAD` or a commit since the base, to `worktree` (disk),
- * `HEAD`, which follows new commits, or a commit since the base.
- */
-export interface ChangeRange {
-  from: string;
-  to: string;
-}
-
-export const ALL_CHANGES: ChangeRange = { from: 'base', to: 'worktree' };
-export const UNCOMMITTED: ChangeRange = { from: 'HEAD', to: 'worktree' };
-
 export const newChanges = (): ChangesView => ({ list: null, loading: false, error: null, menu: false, for: null, tab: false, hideViewed: false, range: ALL_CHANGES, more: false, ignoreSpace: false, compare: null });
 
 /** This device's diff layout, Auto, Split or Stacked, kept as Wrap is; Auto follows `web.diffLayout` and the pane's width. */
 export const LAYOUT_KEY = 'switchboard.diffLayoutChoice';
-/** Whether this device pins the Changes tree beside the diffs, and how wide it keeps it. */
-export const TREE_PIN_KEY = 'switchboard.changesTreePinned';
-export const TREE_WIDTH_KEY = 'switchboard.changesTreeWidth';
-/** The narrowest tab the tree starts pinned in, and under which it is always a flyout. */
-export const TREE_PIN_MIN_WIDTH = 1100;
-export const TREE_FLYOUT_MAX_WIDTH = 720;
 
 /** The layout this device chose on the bar's `⋯` menu, or null to follow the settings. */
 export function storedLayout(): 'split' | 'stacked' | null {
   const kept = device.read(LAYOUT_KEY);
 
   return kept === 'split' || kept === 'stacked' ? kept : null;
-}
-
-/** Whether the tree is pinned in a tab `width` pixels wide: never under {@link TREE_FLYOUT_MAX_WIDTH}, else as this device chose, else from {@link TREE_PIN_MIN_WIDTH}. */
-export function treePinned(width: number, choice: string | null, phone = false): boolean {
-  if (phone || (width > 0 && width < TREE_FLYOUT_MAX_WIDTH)) {
-    return false;
-  }
-
-  return choice === '1' ? true : choice === '0' ? false : width >= TREE_PIN_MIN_WIDTH;
 }
 
 /** The text a quote of lines puts in the composer: the path and lines, the side and the revision, and the lines in a fence. */
@@ -106,9 +79,6 @@ export function quoteText(path: string, start: number, end: number, side: 'old' 
 
   return `\`${where}\`${said === '' ? '' : ` (${said})`}:\n${fence}\n${lines.join('\n')}\n${fence}\n`;
 }
-
-const sameRange = (a: ChangeRange, b: ChangeRange): boolean => a.from === b.from && a.to === b.to;
-const short = (sha: string): string => sha.slice(0, 7);
 
 /** The commit a list's rows compare from, or HEAD by its ID: a new commit changes what a list from HEAD shows. */
 function fromRef(list: ChangesList): string {
@@ -167,9 +137,6 @@ export function rangeTitle(range: ChangeRange, commits: readonly CommitInfo[], b
         ? `Commit ${short(commit!.sha)}: ${commit!.subject}`
         : `From ${pointLabel(range.from, base)} to ${pointLabel(range.to, base)}`;
 }
-
-/** The range a list was read for. */
-const rangeOf = (list: ChangesList): ChangeRange => ({ from: list.from, to: list.to });
 
 /** Where the diff's sides go: side by side, one above the other, or by the pane's width (`auto`, stacked and wrapped under {@link SPLIT_MIN_WIDTH}). */
 export type DiffLayout = 'auto' | 'split' | 'stacked';
@@ -517,11 +484,6 @@ export function renderChangesBar(changes: ChangesView, wrapped: boolean, now = D
   ];
 }
 
-/** Why a read gave no value: the hub's sentence, or `read`'s own. */
-function errorOf(answer: ReadAnswer<unknown>): string {
-  return 'failed' in answer ? String(answer.failed.body['error']) : '';
-}
-
 export interface ChangesDeps {
   /** What the change routes' reads are made with, each within its declaration's deadline. */
   requests: RequestDeps;
@@ -552,66 +514,7 @@ export interface ChangesDeps {
   quote?(text: string): void;
 }
 
-/**
- * The Changes tab's file view: a file at a line, opened from a line number of its diff, or from the tree, a search result or a Markdown link,
- * which show the file on disk whatever range is chosen. What it shows is named exactly: the path read, the change row it belongs to, the
- * side and the range it was read in.
- */
-export interface FileOpen {
-  /** The path read and shown: a renamed file's old path on its old side. */
-  path: string;
-  /** The change row of the shown list this file's revision is a side of, when it is one; Diff | File offers that row's diff. */
-  rowPath: string | null;
-  side: 'disk' | 'base';
-  /** The range the file was read in: the shown list's for a file opened from its diff, the uncommitted range for one opened on disk. */
-  range: ChangeRange;
-  line: number | null;
-  entry: { state: 'loading' } | { state: 'ok'; data: FileData; version: string; etag: string | null } | { state: 'error'; error: string; refused: boolean };
-  /** A Markdown file shows its source rather than its preview: opened at a line, from a diff or a search result. */
-  source: boolean;
-}
-
-/** How the file view draws a file: code and text, Markdown, a picture, a PDF, a recording or a video. */
-export function fileKind(data: FileData): 'code' | 'markdown' | 'image' | 'pdf' | 'audio' | 'video' {
-  const media = typeof data.media === 'string' && data.contents === null ? data.media.split('/')[0] : null;
-
-  return data.media === 'application/pdf' ? 'pdf' : media === 'image' || media === 'audio' || media === 'video' ? media : /\.(md|markdown)$/i.test(data.path) && data.contents !== null ? 'markdown' : 'code';
-}
-
-/** Whether a file view shows the file on disk, which can change while it shows and is read again; a commit's or the base's cannot. */
-export const onDisk = (open: FileOpen): boolean => open.side === 'disk' && open.range.to === 'worktree';
-
 export { LINK_REFUSED, worktreeTarget } from './changesMarkdown.js';
-
-/** Where the file view's file is read, after its line: the range's start for the old side, its end commit for the new side; null on disk. */
-export function fileAt(list: ChangesList | null, side: 'disk' | 'base'): string | null {
-  if (list === null) {
-    return null;
-  }
-
-  const point = side === 'base' ? list.from : list.to;
-
-  return point === 'worktree' ? null : point === 'base' && list.base === null ? ' at HEAD' : point === 'base' || point === list.base ? ' at the base' : point === 'HEAD' ? ' at HEAD' : ` at ${short(point)}`;
-}
-
-/** What the file view says in place of the file: a read on its way, why it failed, a binary file or one too large; a picture, PDF, recording or video shows. */
-export function fileNote(entry: FileOpen['entry']): string | null {
-  if (entry.state === 'loading') {
-    return 'Reading the file…';
-  }
-
-  if (entry.state === 'error') {
-    return entry.error;
-  }
-
-  const kind = fileKind(entry.data);
-
-  if (kind !== 'code' && kind !== 'markdown') {
-    return null;
-  }
-
-  return entry.data.binary ? 'Binary file not shown.' : entry.data.tooLarge ? 'This file is too large to show here.' : null;
-}
 
 /** A point of a range as a quote names it: on disk, the base, HEAD or a commit, by short ID. */
 export function pointName(point: string, list: ChangesList | null): string {
@@ -693,30 +596,6 @@ function rowShape(row: ChangeRow): string {
   return JSON.stringify([row.path, row.from ?? null, row.status, row.additions, row.deletions, row.binary]);
 }
 
-
-/** Diff | File, in a file view whose file is a side of a change row the list shows: Diff goes to that row's diff. */
-function FileToggle(): VNode {
-  return (
-    <span class="file-toggle" role="group" aria-label="Show">
-      <button type="button" data-action="file-diff" aria-pressed="false" title="Show this file's diff">
-        Diff
-      </button>
-      <button type="button" aria-pressed="true" disabled>
-        File
-      </button>
-    </span>
-  );
-}
-
-/** Diff, in the Files tab's view of a changed file: shows that file's diff in the Changes tab, the file staying in the Files tab for the way back. */
-function DiffButton(): VNode {
-  return (
-    <button class="icon" type="button" data-action="file-diff" title="Show this file's diff in Changes" aria-label="Show this file's diff in Changes">
-      <span class="codicon codicon-diff" aria-hidden="true"></span>
-    </button>
-  );
-}
-
 /** File, on a diff of a file on disk: shows the file in the Files tab. */
 function FileButton({ path }: { path: string }): VNode {
   return (
@@ -766,21 +645,6 @@ function slot(): HTMLElement {
   return element;
 }
 
-/** What both tabs' trees read once and share: the stack, the worktree's files, its ignored folders, the uncommitted changes and commits read open. */
-const SHARED_TREE = ['stack', 'stackError', 'tree', 'ignored', 'uncommitted', 'peeks'] as const;
-
-/** The Changes and Files tabs' trees, the Files tab's reading and writing the Changes tab's shared data, so a read serves both. */
-export function sharedTrees(): Record<TreeMode, TreeState> {
-  const changes = newTree();
-  const files = newTree();
-
-  for (const key of SHARED_TREE) {
-    Object.defineProperty(files, key, { get: () => changes[key], set: (value) => ((changes as unknown as Record<string, unknown>)[key] = value), enumerable: true });
-  }
-
-  return { changes, files };
-}
-
 /** The page's side of the Changes tab: reads the list and the diffs from the hub, and answers the clicks and presses on the tab, its bar and its Go to menu. */
 export class ChangesController {
   readonly view: ChangesView = newChanges();
@@ -805,95 +669,35 @@ export class ChangesController {
   #collapseViewed = false;
   /** The binary, generated and large files collapsed once, so one the operator expanded is not collapsed again. */
   readonly #largeSeen = new Set<string>();
-  /**
-   * Which tab the controller draws and answers now: the Changes tab or the Files tab, which share the reads and the tree's data. Only one of
-   * them shows at a time, in the column on a wide page or in the strip on a narrower one, and each keeps its own file shown, tree choices and
-   * flyout.
-   */
-  #mode: TreeMode = 'changes';
-  readonly #shownFiles: Record<TreeMode, FileOpen | null> = { changes: null, files: null };
-  readonly #flyouts: Record<TreeMode, boolean> = { changes: false, files: false };
-  /** Whether the Files tab has been opened in this conversation, which reads the tree. */
-  #filesOpen = false;
-
-  /** The file the shown tab's file view shows: a revision in the Changes tab, a file on disk in the Files tab. */
-  get #file(): FileOpen | null {
-    return this.#shownFiles[this.#mode];
-  }
-
-  set #file(open: FileOpen | null) {
-    this.#shownFiles[this.#mode] = open;
-  }
-
-  /** Whether the shown tab's tree is open as a flyout while it is not pinned. */
-  get #flyout(): boolean {
-    return this.#flyouts[this.#mode];
-  }
-
-  set #flyout(open: boolean) {
-    this.#flyouts[this.#mode] = open;
-  }
   /** The pane the Changes tab drew into, watched so Auto follows a pane resized past 900 px without a redraw. */
   #resize: ResizeObserver | null = null;
   readonly #watched = new WeakSet<HTMLElement>();
   /** The file view's code, drawn by the diff viewer's file mode. */
-  readonly #code: CodeDraw;
-  /** Whether the file view's file is being read, and whether a newer read was asked for meanwhile, whose answer replaces that read's. */
-  #fileReading: FileOpen | null = null;
-  #fileNewer = false;
+  readonly #fileView: RepositoryFileView;
   /** Each file's header element the viewer shows after its counts, by path, drawn again on every draw. */
   readonly #metas = new Map<string, HTMLElement>();
   /** Each file's header element the viewer shows before its name, by path, drawn again on every draw. */
   readonly #prefixes = new Map<string, HTMLElement>();
 
-  /** Each tab's tree: the stack, the worktree's files and the uncommitted changes, read once and shared, then each tab's open rows, search and choices. */
-  #trees: Record<TreeMode, TreeState> = sharedTrees();
-
   /** The shown tab's tree. */
   get tree(): TreeState {
-    return this.#trees[this.#mode];
+    return this.#repository.tree;
   }
 
   /** Which tab the controller last drew or opened. */
   get mode(): TreeMode {
-    return this.#mode;
-  }
-
-  /**
-   * Where a file on disk has a diff, for the Files tab's Diff: the range the diffs show when it ends on disk and changes the file, else the
-   * uncommitted changes when they do; null for a file with no change. Read from the lists as they are now, so a list read later offers it.
-   */
-  #diskDiff(path: string): ChangeRange | null {
-    const changes = (list: ChangesList | null): boolean => list?.rows.some((one) => one.path === path && one.status !== 'D') === true;
-
-    if (this.view.list !== null && this.view.list.to === 'worktree' && changes(this.view.list)) {
-      return this.view.range;
-    }
-
-    // An uncommitted change is in every range to disk too, so before the Changes tab reads its list its range to disk is kept.
-    return !changes(this.tree.uncommitted) ? null : this.view.list === null && this.view.range.to === 'worktree' ? this.view.range : UNCOMMITTED;
+    return this.#repository.mode;
   }
 
   /** The file the Files tab shows, for the route; null for none. */
   get diskFile(): FileOpen | null {
-    return this.#shownFiles.files;
+    return this.#repository.shownFiles.files;
   }
 
   /** Whether the Files tab is open in this conversation. */
   get filesOpen(): boolean {
-    return this.#filesOpen;
+    return this.#repository.filesOpen;
   }
-  /** Bumped when the page leaves the conversation, so a tree read for the one it left is dropped. */
-  #treeGen = 0;
-  /** The latest read of each ignored folder, by its path, so an older answer is dropped. */
-  readonly #ignoredReads = new Map<string, number>();
-  /** Bumped by each tree read, so an older read answering after a newer one is dropped. */
-  #treeReads = 0;
-  #stackRetry: ReturnType<typeof setTimeout> | null = null;
-  #searchGen = 0;
-  /** Each tree's latest search, by `#searchGen`, so a search of one tab's tree never drops or takes the other's. */
-  readonly #searches = new WeakMap<TreeState, number>();
-  #searchTimer: ReturnType<typeof setTimeout> | null = null;
   /** Whether the next bar drawn focuses its tree button, after the tree that had the focus closed. */
   #focusTreeButton = false;
   /** Whether the next bar drawn focuses the Compare picker's filter, just opened. */
@@ -903,8 +707,10 @@ export class ChangesController {
   /** Lines selected in the file view or in one file's diff, which Quote puts in the message. */
   #selection: { path: string; range: LineRange; in: 'file' | 'diff' } | null = null;
 
+  readonly #repository: RepositoryModel;
   constructor(private readonly deps: ChangesDeps) {
-    this.#code = new CodeDraw({ loadDiff: () => this.#loadModule() });
+    this.#repository = new RepositoryModel({ requests: deps.requests, key: () => deps.key(), draw: () => deps.draw(), list: () => this.view.list, range: () => this.view.range, generation: () => this.#generation, staleBack: (body, generation) => this.#staleBack(body, generation), inView: () => deps.inView?.() ?? true, showFiles: () => deps.showFiles(), closeMenu: () => { this.view.menu = false; }, clearSelection: () => { this.#selection = null; } });
+    this.#fileView = new RepositoryFileView({ key: () => deps.key(), loadDiff: () => this.#loadModule(), drawDiagrams: (element) => deps.drawDiagrams?.(element), draw: () => deps.draw(), selection: () => this.#selection, select: (selection) => { this.#selection = selection; } });
   }
 
   /** Whether the tree is pinned beside the diffs now. */
@@ -916,52 +722,16 @@ export class ChangesController {
   #phone(): boolean {
     return typeof document !== 'undefined' && document.documentElement.classList.contains('phone');
   }
-
-  /**
-   * The bar's part for the file shown: the file viewer's head (`FileHead`), with its path and line and the revision after them, then Quote
-   * while lines are selected, Diff | File for a side of a listed change row, a Markdown file's Source, Wrap, Copy path and Open in new window;
-   * null with no file shown.
-   */
   #fileBar(): ((wrapped: boolean) => ComponentChildren) | null {
-    const file = this.#file;
-
-    if (file === null) {
-      return null;
-    }
-
-    const entry = file.entry;
-    const kind = entry.state === 'ok' && fileNote(entry) === null ? fileKind(entry.data) : null;
-    const at = file.range.to === 'worktree' && file.side === 'disk' ? null : fileAt(this.view.list === null ? null : { ...this.view.list, from: file.range.from, to: file.range.to }, file.side);
-    const code = kind === 'code' || (kind === 'markdown' && file.source);
-    const quote = code && this.#selection?.in === 'file';
-    const root = (this.tree.stack?.root ?? '').replaceAll('\\', '/').replace(/\/$/, '');
-    const key = this.deps.key() ?? '';
-    const raw = entry.state === 'ok' && kind !== null && kind !== 'code' && kind !== 'markdown' ? `${this.#rawUrl(key, file, file.path)}&v=${encodeURIComponent(entry.version)}` : null;
-
-    return (wrapped) => (
-      <span class="changes-file-head">
-        <FileHead
-          kind={kind}
-          title={file.path.slice(file.path.lastIndexOf('/') + 1)}
-          path={file.path}
-          pathTitle={root === '' ? file.path : `${root}/${file.path}`}
-          line={file.line}
-          at={at}
-          quote={quote ? { action: 'diff-quote' } : null}
-          extra={this.#mode === 'files' ? (this.#diskDiff(file.path) === null ? null : <DiffButton />) : file.rowPath === null ? null : <FileToggle />}
-          source={kind === 'markdown' ? { on: file.source, action: 'file-source' } : null}
-          wrap={code ? { on: wrapped, action: 'changes-wrap', className: 'icon changes-file-wrap' } : null}
-          open={kind === 'markdown' && !file.source ? { action: 'artifact-window' } : raw === null ? null : { href: raw }}
-        />
-      </span>
-    );
+    return this.#fileView.bar(this.#repository.file, this.view.list, this.tree.stack?.root ?? '', this.#selection?.in === 'file', () => this.#repository.mode, (path) => this.#repository.diskDiff(path));
   }
+
 
   /** How the bar shows the tree. */
   #barTree(): BarTree {
     const layout = storedLayout();
 
-    return { mode: this.#mode, pinned: this.pinned, fileOpen: this.#file !== null, file: this.#fileBar(), flyout: this.#flyout, compare: this.view.compare === null ? null : this.#comparePoints(this.view.compare.point), layout: layout ?? 'auto', useCommitterDate: usesCommitterDate() };
+    return { mode: this.#repository.mode, pinned: this.pinned, fileOpen: this.#repository.file !== null, file: this.#fileBar(), flyout: this.#repository.flyout, compare: this.view.compare === null ? null : this.#comparePoints(this.view.compare.point), layout: layout ?? 'auto', useCommitterDate: usesCommitterDate() };
   }
 
   /**
@@ -1027,158 +797,6 @@ export class ChangesController {
     return ref === null ? null : `${ref}${this.view.ignoreSpace ? ' ws' : ''}`;
   }
 
-  /**
-   * Reads the tree's answers: the stack, the worktree's files and the uncommitted changes, each kept apart from the list the diffs show, so
-   * choosing a commit changes only that list. `force`, from Refresh, reads the stack past its caches. A stack whose GitHub phase had not ended
-   * is read once more after the deadline.
-   */
-  async #readTree(force = false, retry = false): Promise<void> {
-    const key = this.deps.key();
-    const gen = this.#treeGen;
-    // A retry of the stack alone does not make an earlier full read stale.
-    const order = retry ? this.#treeReads : ++this.#treeReads;
-
-    if (key === null) {
-      return;
-    }
-
-    const uncommittedShown = this.view.list !== null && sameRange(rangeOf(this.view.list), UNCOMMITTED);
-    const [stack, tree, uncommitted] = await Promise.all([
-      readRoute(this.deps.requests, STACK, key, force ? { refresh: '1' } : {}),
-      retry ? null : readRoute(this.deps.requests, TREE, key, {}),
-      retry || uncommittedShown ? null : readRoute(this.deps.requests, CHANGES, key, { from: UNCOMMITTED.from, to: UNCOMMITTED.to }),
-    ]);
-
-    if (gen !== this.#treeGen || order !== this.#treeReads) {
-      return;
-    }
-
-    if ('value' in stack) {
-      this.tree.stack = stack.value;
-      this.tree.stackError = null;
-
-      if (stack.value.pending && !retry) {
-        this.#stackRetry = setTimeout(() => {
-          this.#stackRetry = null;
-          void this.#readTree(false, true);
-        }, 3_500);
-      }
-    } else {
-      this.tree.stackError = errorOf(stack);
-    }
-
-    if (tree !== null && 'value' in tree) {
-      this.tree.tree = tree.value;
-
-      // The ignored folders read so far are read again, as the worktree's files were; a closed one is read when it opens.
-      for (const dir of [...this.tree.ignored.keys()]) {
-        this.tree.ignored.delete(dir);
-
-        if (this.#trees.changes.open.has(`dir:${dir}`) || this.#trees.files.open.has(`dir:${dir}`)) {
-          void this.#readIgnored(dir);
-        }
-      }
-    }
-
-    if (uncommitted !== null && 'value' in uncommitted) {
-      this.tree.uncommitted = uncommitted.value;
-    } else if (uncommittedShown) {
-      this.tree.uncommitted = this.view.list;
-    }
-
-    this.deps.draw();
-  }
-
-  /** Reads an ignored folder's entries when it is opened in the tree, as VS Code's Explorer reads a folder only when it is opened. */
-  async #readIgnored(dir: string): Promise<void> {
-    const key = this.deps.key();
-    const gen = this.#treeGen;
-
-    if (key === null) {
-      return;
-    }
-
-    // Only the newest read of a folder is kept, so an older answer arriving after Refresh's read does not replace it.
-    const read = (this.#ignoredReads.get(dir) ?? 0) + 1;
-
-    this.#ignoredReads.set(dir, read);
-    this.tree.ignored.set(dir, 'loading');
-
-    const answered = await readRoute(this.deps.requests, TREE, key, { dir });
-    const answer: string[] | { error: string } = 'value' in answered ? answered.value.ignored : { error: errorOf(answered) };
-
-    if (gen === this.#treeGen && this.#ignoredReads.get(dir) === read && this.tree.ignored.get(dir) === 'loading') {
-      this.tree.ignored.set(dir, answer);
-      this.deps.draw();
-    }
-  }
-
-  /** Reads an expanded commit's own changes, for its files in the tree, without making them the list the diffs show. */
-  async #peek(sha: string, parent: string): Promise<void> {
-    const key = this.deps.key();
-    const gen = this.#treeGen;
-
-    if (key === null) {
-      return;
-    }
-
-    this.tree.peeks.delete(sha);
-    this.tree.peeks.set(sha, 'loading');
-
-    while (this.tree.peeks.size > PEEKS_KEPT) {
-      this.tree.peeks.delete(this.tree.peeks.keys().next().value!);
-    }
-
-    const answered = await readRoute(this.deps.requests, CHANGES, key, { from: parent, to: sha });
-    const answer: ChangesList | { error: string } = 'value' in answered ? answered.value : { error: errorOf(answered) };
-
-    if (gen === this.#treeGen && this.tree.peeks.has(sha)) {
-      this.tree.peeks.set(sha, answer);
-      this.deps.draw();
-    }
-  }
-
-  /** Runs the search route for a tree's box text, the tree it was typed in, dropping an answer for an older search of that tree. */
-  async #search(tree: TreeState = this.tree): Promise<void> {
-    const key = this.deps.key();
-    const query = tree.query.trim();
-    const gen = ++this.#searchGen;
-    const treeGen = this.#treeGen;
-
-    this.#searches.set(tree, gen);
-
-    if (key === null || query === '' || !tree.text) {
-      tree.search = null;
-      this.deps.draw();
-      return;
-    }
-
-    tree.search = 'running';
-    tree.searchError = null;
-    this.deps.draw();
-    const latest = (): boolean => this.#searches.get(tree) === gen && this.#treeGen === treeGen;
-
-    const flag = (on: boolean) => (on ? '1' : '0');
-
-    const answered = await readRoute(this.deps.requests, SEARCH, key, { gen: String(gen), q: query, case: flag(tree.matchCase), word: flag(tree.word), regex: flag(tree.regex) });
-
-    if (!latest()) {
-      return;
-    }
-
-    if ('value' in answered) {
-      tree.search = answered.value;
-    } else if ('failed' in answered && answered.failed.status === 0) {
-      // No answer: what the search shows stays, with why.
-      tree.searchError = errorOf(answered);
-    } else if ('failed' in answered && answered.failed.status !== 409) {
-      tree.search = null;
-      tree.searchError = errorOf(answered);
-    }
-
-    this.deps.draw();
-  }
-
   /** Ticks an uncommitted file viewed from the tree, or clears its tick: the tick is the one the list to disk shows, so both follow it. */
   async #tickUncommitted(path: string): Promise<void> {
     const row = this.tree.uncommitted?.rows.find((one) => one.path === path);
@@ -1212,7 +830,7 @@ export class ChangesController {
         if ('failed' in answer) {
           row.viewed = !sent;
           this.view.error = String(answer.failed.body['error'] ?? `Switchboard could not load this (status ${answer.failed.status}). Try again.`);
-          void this.#readTree();
+          void this.#repository.readTree();
           this.#viewedChanged();
           return;
         }
@@ -1228,7 +846,7 @@ export class ChangesController {
     const data = button?.dataset ?? {};
     const closeFlyout = () => {
       if (!this.pinned) {
-        this.#flyout = false;
+        this.#repository.flyout = false;
       }
     };
 
@@ -1247,13 +865,13 @@ export class ChangesController {
         const dir = key.startsWith('dir:') ? key.slice('dir:'.length) : null;
 
         if (!open && dir !== null && !this.tree.ignored.has(dir) && isIgnored(ignoredSet(this.tree), dir)) {
-          void this.#readIgnored(dir);
+          void this.#repository.readIgnored(dir);
         }
 
         if (!open && sha !== undefined && !this.tree.peeks.has(sha)) {
           const parent = this.#treeCommits().find((one) => one.sha === sha)?.parent ?? 'base';
 
-          void this.#peek(sha, parent);
+          void this.#repository.peek(sha, parent);
         }
 
         this.deps.draw();
@@ -1294,7 +912,7 @@ export class ChangesController {
           this.tree[option] = !this.tree[option];
         }
 
-        void this.#search();
+        void this.#repository.search();
         return true;
       }
       case 'tree-options':
@@ -1305,7 +923,7 @@ export class ChangesController {
         this.togglePin();
         return true;
       case 'tree-flyout':
-        this.#flyout = !this.#flyout;
+        this.#repository.flyout = !this.#repository.flyout;
         this.tree.options = false;
         this.deps.draw();
         return true;
@@ -1323,7 +941,7 @@ export class ChangesController {
         this.view.more = false;
         this.view.compare = data['point'] === undefined ? null : { point: data['point'], query: '' };
         // A file shown over the diffs gives way, since the picker and what it chooses are the diffs'.
-        this.#file = null;
+        this.#repository.file = null;
         this.#selection = null;
         this.#focusCompare = this.view.compare !== null;
         closeFlyout();
@@ -1382,14 +1000,14 @@ export class ChangesController {
     const focused = typeof document !== 'undefined' && document.activeElement?.closest('.changes-tree') != null;
 
     if (this.#phone() || (this.#width > 0 && this.#width < TREE_FLYOUT_MAX_WIDTH)) {
-      this.#flyout = !this.#flyout;
+      this.#repository.flyout = !this.#repository.flyout;
     } else {
       device.write(TREE_PIN_KEY, this.pinned ? '0' : '1');
-      this.#flyout = false;
+      this.#repository.flyout = false;
     }
 
     // A tree hidden while it had the focus hands it to the bar's tree button, so the keys still have a place.
-    this.#focusTreeButton = focused && !this.pinned && !this.#flyout;
+    this.#focusTreeButton = focused && !this.pinned && !this.#repository.flyout;
 
     this.deps.draw();
   }
@@ -1405,7 +1023,7 @@ export class ChangesController {
     const { start, end } = { start: Math.min(selection.range.start, selection.range.end), end: Math.max(selection.range.start, selection.range.end) };
 
     if (selection.in === 'file') {
-      const file = this.#file;
+      const file = this.#repository.file;
       const contents = file?.entry.state === 'ok' ? (file.entry.data.contents ?? '') : '';
       const revision = file === null ? null : onDisk(file) ? 'on disk' : file.side === 'base' ? pointName(file.range.from, this.view.list) : pointName(file.range.to, this.view.list);
 
@@ -1449,7 +1067,7 @@ export class ChangesController {
 
   /** The change routes' query for the range: nothing for every change since the base. */
   #only(range: ChangeRange = this.view.range): Range {
-    return sameRange(range, ALL_CHANGES) ? {} : { from: range.from, to: range.to };
+    return onlyRange(range);
   }
 
   /**
@@ -1471,7 +1089,7 @@ export class ChangesController {
     this.#failed.clear();
     this.#hunk = null;
     this.#jump = null;
-    this.#file = null;
+    this.#repository.file = null;
     this.#collapseViewed = true;
     this.#unmount();
     this.view.list = null;
@@ -1496,22 +1114,22 @@ export class ChangesController {
       this.#largeSeen.clear();
       this.#hunk = null;
       this.#jump = null;
-      this.#shownFiles.changes = null;
-      this.#shownFiles.files = null;
+      this.#repository.shownFiles.changes = null;
+      this.#repository.shownFiles.files = null;
       this.#unmount();
       Object.assign(this.view, newChanges(), { for: id });
-      this.#trees = sharedTrees();
-      this.#treeGen++;
-      this.#searchGen++;
-      this.#flyouts.changes = false;
-      this.#flyouts.files = false;
-      this.#filesOpen = false;
-      this.#reveal = null;
+      this.#repository.trees = sharedTrees();
+      this.#repository.treeGen++;
+      this.#repository.searchGen++;
+      this.#repository.flyouts.changes = false;
+      this.#repository.flyouts.files = false;
+      this.#repository.filesOpen = false;
+      this.#repository.reveal = null;
       this.#selection = null;
 
-      if (this.#stackRetry !== null) {
-        clearTimeout(this.#stackRetry);
-        this.#stackRetry = null;
+      if (this.#repository.stackRetry !== null) {
+        clearTimeout(this.#repository.stackRetry);
+        this.#repository.stackRetry = null;
       }
 
       return;
@@ -1519,8 +1137,8 @@ export class ChangesController {
 
     if (turnEnded && (this.view.menu || this.view.tab)) {
       void this.refresh();
-    } else if (turnEnded && this.#filesOpen) {
-      void this.#readTree();
+    } else if (turnEnded && this.#repository.filesOpen) {
+      void this.#repository.readTree();
     }
   }
 
@@ -1543,8 +1161,8 @@ export class ChangesController {
 
     const answer = readRoute(this.deps.requests, CHANGES, key, this.#only());
 
-    if ((this.view.tab || this.#filesOpen) && tree) {
-      void this.#readTree(force);
+    if ((this.view.tab || this.#repository.filesOpen) && tree) {
+      void this.#repository.readTree(force);
     }
 
     const answered = await answer;
@@ -1656,8 +1274,8 @@ export class ChangesController {
     }
 
     if (action === 'changes-back') {
-      if (this.#file !== null) {
-        this.#file = null;
+      if (this.#repository.file !== null) {
+        this.#repository.file = null;
         this.#selection = null;
         this.deps.draw();
       } else {
@@ -1779,17 +1397,17 @@ export class ChangesController {
     }
 
     if (action === 'file-source') {
-      if (this.#file !== null) {
-        this.#file.source = !this.#file.source;
+      if (this.#repository.file !== null) {
+        this.#repository.file.source = !this.#repository.file.source;
         this.deps.draw();
       }
 
       return true;
     }
 
-    if (action === 'file-diff' && this.#mode === 'files') {
-      const path = this.#file?.path ?? '';
-      const range = this.#diskDiff(path);
+    if (action === 'file-diff' && this.#repository.mode === 'files') {
+      const path = this.#repository.file?.path ?? '';
+      const range = this.#repository.diskDiff(path);
 
       if (range !== null) {
         if (!sameRange(range, this.view.range)) {
@@ -1803,11 +1421,11 @@ export class ChangesController {
     }
 
     if (action === 'file-diff') {
-      const row = this.#file?.rowPath ?? null;
+      const row = this.#repository.file?.rowPath ?? null;
 
       // The Files tab keeps its file for the way back; the Changes tab's revision gives way to the diffs.
-      if (this.#mode === 'changes') {
-        this.#file = null;
+      if (this.#repository.mode === 'changes') {
+        this.#repository.file = null;
       }
 
       if (row !== null) {
@@ -1840,7 +1458,7 @@ export class ChangesController {
   openChanges(path: string | null): void {
     const opening = !this.view.tab;
 
-    this.#mode = 'changes';
+    this.#repository.mode = 'changes';
 
     if (path !== null) {
       this.#focusPath = path;
@@ -1852,7 +1470,7 @@ export class ChangesController {
 
     this.view.tab = true;
     this.view.menu = false;
-    this.#file = null;
+    this.#repository.file = null;
 
     if (path !== null) {
       // A file hidden as viewed shows again when picked.
@@ -1871,88 +1489,10 @@ export class ChangesController {
 
     this.deps.showDiff();
   }
+  exploreFolder(dir: string): void { this.#repository.exploreFolder(dir); }
 
-  /** The folder the tree scrolls to and focuses once its row draws (`exploreFolder`). */
-  #reveal: string | null = null;
+  openFiles(): void { this.#repository.openFiles(); }
 
-  /**
-   * Opens the tree's explorer at a folder of the worktree (`dir`, worktree-relative), as a link to that folder does: every file as folders,
-   * the folder and those above it open, the tree shown, pinned or as a flyout, and the folder's row scrolled to and focused once it draws.
-   */
-  exploreFolder(dir: string): void {
-    const parts = dir.split('/').filter((part) => part !== '' && part !== '.');
-
-    this.#mode = 'files';
-    this.tree.closed.delete('files');
-
-    for (let at = 1; at <= parts.length; at++) {
-      this.tree.open.add(`dir:${parts.slice(0, at).join('/')}`);
-    }
-
-    this.#reveal = parts.join('/');
-    this.#flyout = true;
-    this.openFiles();
-  }
-
-  /**
-   * Shows the Files tab (architecture.md § Web page, Files): its first showing in a conversation reads the tree, which the Changes tab shares.
-   * The file it showed stays.
-   */
-  openFiles(): void {
-    this.#mode = 'files';
-    this.view.menu = false;
-
-    if (!this.#filesOpen || this.tree.tree === null) {
-      void this.#readTree();
-    }
-
-    this.#filesOpen = true;
-    this.deps.showFiles();
-  }
-
-  /**
-   * Scrolls the tree to the folder `exploreFolder` asked for and focuses its row, once the tree is read and each ignored folder on the way to it,
-   * read in turn as the one above it lists it; a folder the tree does not list, once nothing on the way is left to read, is let go.
-   */
-  #revealFolder(view: HTMLElement): void {
-    if (this.#reveal === null || this.#mode !== 'files' || this.tree.tree === null) {
-      return;
-    }
-
-    const key = `dir:${this.#reveal}`;
-    const row = [...view.querySelectorAll<HTMLElement>('.changes-tree [data-action="tree-toggle"]')].find((one) => one.dataset['key'] === key);
-
-    // The folder itself is read too, when ignored, so it opens with its entries.
-    if (this.#readOnTheWay(this.#reveal) && row === undefined) {
-      return;
-    }
-
-    this.#reveal = null;
-    row?.scrollIntoView?.({ block: 'center' });
-    row?.focus({ preventScroll: true });
-  }
-
-  /** Reads the next ignored folder on the way to `dir` the tree has not read; whether one is read or being read, so the reveal waits for it. */
-  #readOnTheWay(dir: string): boolean {
-    const parts = dir.split('/');
-    const ignored = ignoredSet(this.tree);
-
-    for (let at = 1; at <= parts.length; at++) {
-      const folder = parts.slice(0, at).join('/');
-      const read = this.tree.ignored.get(folder);
-
-      if (read === 'loading') {
-        return true;
-      }
-
-      if (read === undefined && isIgnored(ignored, folder)) {
-        void this.#readIgnored(folder);
-        return true;
-      }
-    }
-
-    return false;
-  }
 
   #scrollToJump(): void {
     if (this.#jump !== null && this.#mount !== null) {
@@ -2130,112 +1670,18 @@ export class ChangesController {
       return;
     }
 
-    this.#mode = 'changes';
-    this.#openFile({ path: base ? (row?.from ?? path) : path, rowPath: row === undefined ? null : path, side: base ? 'base' : 'disk', range: this.view.range, line, entry: { state: 'loading' }, source: true });
+    this.#repository.mode = 'changes';
+    this.#repository.openFile({ path: base ? (row?.from ?? path) : path, rowPath: row === undefined ? null : path, side: base ? 'base' : 'disk', range: this.view.range, line, entry: { state: 'loading' }, source: true });
   }
+  openDiskFile(path: string, line: number | null): void { this.#repository.openDiskFile(path, line); }
 
-  /**
-   * Shows a file of the worktree as it is on disk in the Files tab, at a line, from its tree, a search result, a Markdown link, or a diff's line
-   * or File; Diff offers its diff while it is a changed file, of the list the diffs show or else of the uncommitted changes.
-   */
-  openDiskFile(path: string, line: number | null): void {
-    const list = this.view.list !== null && this.view.list.to === 'worktree' ? this.view.list : this.tree.uncommitted;
-    const row = list?.rows.find((one) => one.path === path && one.status !== 'D');
-
-    this.#mode = 'files';
-    // At a line, as from a search result, a Markdown file shows its source there; otherwise its preview.
-    this.#openFile({ path, rowPath: row?.path ?? null, side: 'disk', range: UNCOMMITTED, line, entry: { state: 'loading' }, source: line !== null });
-    this.openFiles();
-  }
-
-  #openFile(open: FileOpen): void {
-    this.#file = open;
-    this.#selection = null;
-    this.#fileNewer = false;
-    this.deps.draw();
-    void this.#readFile(open);
-  }
 
   /** The file view shown, while there is one. */
   get fileShown(): FileOpen | null {
-    return this.#file;
+    return this.#repository.file;
   }
+  refreshFile(poll = false): void { this.#repository.refreshFile(poll); }
 
-  /**
-   * Reads the file view's file again while it shows a file on disk and is in view, so a file the session changes shows its new version: after a
-   * turn ends, on a reconnect and when the page shows, and on every `poll`, which leaves a read on its way to answer rather than asking for a
-   * newer one, so a slow hub still answers. A file at a commit or the base cannot change and is not read again.
-   */
-  refreshFile(poll = false): void {
-    const open = this.#file;
-
-    if (open !== null && onDisk(open) && open.entry.state !== 'loading' && (this.deps.inView?.() ?? true)) {
-      void this.#readFile(open, true, !poll);
-    }
-  }
-
-  /**
-   * Reads the file view's file. `again` sends the ETag it holds, so an unchanged file answers 304 and nothing is drawn, and keeps what it shows
-   * when the hub does not answer. A read asked for while another is on its way, unless by a poll (`newer` false), drops that read's answer and is
-   * made once it is back. An answer for another file view, range or conversation is dropped.
-   */
-  async #readFile(open: FileOpen, again = false, newer = true): Promise<void> {
-    const key = this.deps.key();
-    // The Files tab's file on disk outlives a change of the Changes tab's range, which bumps `#generation`; only leaving the conversation drops its read.
-    const disk = open === this.#shownFiles.files;
-    const current = (): number => (disk ? this.#treeGen : this.#generation);
-    const generation = current();
-
-    if (key === null) {
-      return;
-    }
-
-    if (this.#fileReading === open) {
-      this.#fileNewer ||= newer;
-      return;
-    }
-
-    const etag = again && open.entry.state === 'ok' ? open.entry.etag : null;
-    let entry: FileOpen['entry'] | null = null;
-
-    this.#fileReading = open;
-
-    try {
-      const answered = await readRoute(this.deps.requests, FILE, key, { path: open.path, side: open.side, ...this.#only(open.range) }, etag);
-
-      // A file read again keeps what it shows when the hub could not answer, and goes only when it is gone or refused.
-      if ('unchanged' in answered || ('failed' in answered && again && answered.failed.status !== 404 && answered.failed.status !== 403)) {
-        entry = null;
-      } else if ('value' in answered) {
-        entry = { state: 'ok', data: answered.value, version: answered.etag ?? nextReadVersion(), etag: answered.etag };
-      } else {
-        if (!disk && this.#staleBack(answered.failed.body, generation)) {
-          return;
-        }
-
-        entry = { state: 'error', error: errorOf(answered), refused: answered.failed.status === 403 };
-      }
-    } finally {
-      if (this.#fileReading === open) {
-        this.#fileReading = null;
-      }
-    }
-
-    if (generation !== current() || (this.#shownFiles.changes !== open && this.#shownFiles.files !== open)) {
-      return;
-    }
-
-    if (this.#fileNewer) {
-      this.#fileNewer = false;
-      void this.#readFile(open, open.entry.state !== 'loading');
-      return;
-    }
-
-    if (entry !== null && !(entry.state === 'error' && open.entry.state === 'error' && entry.error === open.entry.error)) {
-      open.entry = entry;
-      this.deps.draw();
-    }
-  }
 
   /**
    * Ticks a file viewed at the content the page shows, or clears its tick, in the hub, for every device; a file that changed since is read again
@@ -2403,7 +1849,7 @@ export class ChangesController {
 
     const view = pane.querySelector<HTMLElement>(':scope > .diff-view');
 
-    if (this.#file !== null && view !== null) {
+    if (this.#repository.file !== null && view !== null) {
       this.#drawFile(view);
     }
   }
@@ -2422,7 +1868,7 @@ export class ChangesController {
     this.#prefixes.clear();
     this.#mount?.mount.dispose();
     this.#mount = null;
-    this.#code.drop(true);
+    this.#fileView.drop(true);
   }
 
   /**
@@ -2442,15 +1888,15 @@ export class ChangesController {
   }
 
   #draw(pane: HTMLElement, mode: TreeMode): void {
-    if (mode === 'changes' ? !this.view.tab : !this.#filesOpen) {
+    if (mode === 'changes' ? !this.view.tab : !this.#repository.filesOpen) {
       return;
     }
 
-    if (this.#mode !== mode) {
+    if (this.#repository.mode !== mode) {
       this.#selection = null;
     }
 
-    this.#mode = mode;
+    this.#repository.mode = mode;
 
     if (!this.#watched.has(pane) && typeof ResizeObserver === 'function') {
       this.#resize ??= new ResizeObserver((entries) => entries.forEach((one) => this.#relayout(one.target as HTMLElement)));
@@ -2494,14 +1940,14 @@ export class ChangesController {
     const width = Number(device.read(TREE_WIDTH_KEY));
 
     view.classList.toggle('tree-pinned', pinned);
-    view.classList.toggle('tree-open', !pinned && this.#flyout);
+    view.classList.toggle('tree-open', !pinned && this.#repository.flyout);
 
     if (Number.isFinite(width) && width >= 180) {
       view.style.setProperty('--tree-width', `${Math.round(width)}px`);
     }
 
     mount(view.querySelector(':scope > .changes-tree')!, <ChangesTreeView state={this.tree} list={this.view.list} shown={this.view.range} now={Date.now()} pinned={pinned} canPin={!this.#phone() && (this.#width === 0 || this.#width >= TREE_FLYOUT_MAX_WIDTH)} mode={mode} loading={this.view.loading} useCommitterDate={usesCommitterDate()} />);
-    this.#revealFolder(view);
+    this.#repository.revealFolder(view);
 
     const host = view.querySelector<HTMLElement>(':scope > .diff-host')!;
     const list = this.view.list;
@@ -2526,7 +1972,7 @@ export class ChangesController {
 
     this.#relayout(pane);
 
-    if (this.#file === null) {
+    if (this.#repository.file === null) {
       this.#drawFile(view);
     }
 
@@ -2696,111 +2142,10 @@ export class ChangesController {
       this.#pump();
     });
   }
-
-  /**
-   * Draws the file view under the bar while one is open, or takes it away. The file has no header of its own: the bar shows its name, the line
-   * after it and its tools (`#fileBar`). Code goes through the diff viewer's file view; Markdown, pictures and PDFs are drawn by the page.
-   */
   #drawFile(view: HTMLElement): void {
-    let overlay = view.querySelector<HTMLElement>(':scope > .file-overlay');
-    const file = this.#file;
-
-    if (file === null) {
-      if (overlay !== null) {
-        overlay.remove();
-        this.#code.drop();
-      }
-
-      return;
-    }
-
-    if (overlay === null) {
-      overlay = document.createElement('div');
-      overlay.className = 'file-overlay';
-      view.append(overlay);
-    }
-
-    // The file view lies under the bar, which stays in reach: the tree's button, the way back and Wrap work from it while a file shows.
-    const bar = view.querySelector<HTMLElement>(':scope > .changes-bar');
-
-    overlay.style.top = `${bar?.offsetHeight ?? 0}px`;
-
-    const place = `${file.side} ${file.path} ${file.range.from} ${file.range.to} ${file.line ?? ''}`;
-    const note = fileNote(file.entry);
-    const entry = file.entry;
-    const wrap = this.#shownLayout(view.closest<HTMLElement>('.diff-pane') ?? view).wrap;
-
-    if (note !== null || entry.state !== 'ok') {
-      overlay.dataset['place'] = '';
-      overlay.replaceChildren();
-      this.#code.drop();
-
-      const host = document.createElement('div');
-
-      host.className = 'diff-host file-view';
-      overlay.append(host);
-      sayIn(host, note ?? 'Reading the file…');
-      return;
-    }
-
-    const kind = fileKind(entry.data);
-
-    if (kind === 'code' || (kind === 'markdown' && file.source)) {
-      const onSelect = (range: LineRange | null) => {
-        const was = this.#selection?.in === 'file';
-
-        this.#selection = range === null ? (was ? null : this.#selection) : { path: file.path, range, in: 'file' };
-
-        if (was !== (range !== null)) {
-          this.deps.draw();
-        }
-      };
-
-      this.#code.draw(overlay, { place: `${place} code`, version: entry.version, path: file.path, side: file.side, contents: entry.data.contents ?? '', line: file.line, wrap, header: false, onSelect }, null);
-      return;
-    }
-
-    // Markdown's preview, a picture or a PDF, drawn by the page into a view of its own, kept across draws so it keeps where it is scrolled.
-    let page = overlay.querySelector<HTMLElement>(':scope > .file-page');
-
-    if (page === null || overlay.dataset['place'] !== place) {
-      this.#code.drop(true);
-      page = document.createElement('div');
-      page.className = 'file-page';
-      overlay.replaceChildren(page);
-      overlay.dataset['place'] = place;
-    }
-
-    const key = this.deps.key() ?? '';
-    const name = file.path.slice(file.path.lastIndexOf('/') + 1);
-    const html = kind === 'markdown' ? this.#markdown(file, entry.data.contents ?? '', key) : undefined;
-    const rawUrl = kind === 'markdown' ? undefined : `${this.#rawUrl(key, file, file.path)}&v=${encodeURIComponent(entry.version)}`;
-    const drawn = page.dataset['version'] !== entry.version;
-
-    mount(
-      page,
-      <FileBody kind={kind} name={name} html={html} rawUrl={rawUrl} />,
-    );
-    page.dataset['version'] = entry.version;
-
-    if (kind === 'markdown' && drawn) {
-      const doc = page.querySelector<HTMLElement>(':scope > .artifact-doc');
-
-      if (doc !== null) {
-        this.deps.drawDiagrams?.(doc);
-      }
-    }
+    this.#fileView.draw(view, this.#repository.file, () => this.#shownLayout(view.closest<HTMLElement>('.diff-pane') ?? view).wrap);
   }
 
-  /** `file-raw`'s address for a path of the file view's revision. */
-  #rawUrl(key: string, file: FileOpen, path: string): string {
-    return routeUrl(FILE_RAW, key, { path, side: file.side, ...this.#only(file.range) });
-  }
-
-  /** A Markdown file's preview, its links and pictures read only through the Changes routes (`worktreeMarkdown`). */
-  #markdown(file: FileOpen, text: string, key: string): string {
-    return worktreeMarkdown(file.path, text, (path) => this.#rawUrl(key, file, path));
-  }
 
   /** Ends the viewers whose host has left the page. */
   drop(): void {
@@ -2809,7 +2154,7 @@ export class ChangesController {
       this.#mount = null;
     }
 
-    this.#code.drop();
+    this.#fileView.drop();
   }
 
   /** The hunk n and p last went to, so the next press goes on from it while its file is the one at the top. */
@@ -2829,7 +2174,7 @@ export class ChangesController {
         this.togglePin();
       } else {
         if (!this.pinned) {
-          this.#flyout = true;
+          this.#repository.flyout = true;
           this.deps.draw();
         }
 
@@ -2847,7 +2192,7 @@ export class ChangesController {
       return false;
     }
 
-    if (this.#file !== null) {
+    if (this.#repository.file !== null) {
       if (event.key !== 'Escape') {
         return false;
       }
@@ -2855,7 +2200,7 @@ export class ChangesController {
       // The focus was likely in the file view, which leaves the page: it goes back to the Changes view, so j, n and the other keys work on.
       const view = target.closest<HTMLElement>('.diff-view');
 
-      this.#file = null;
+      this.#repository.file = null;
       this.#selection = null;
       this.deps.draw();
       view?.focus();
@@ -2935,8 +2280,8 @@ export class ChangesController {
       return true;
     }
 
-    if (event.key === 'Escape' && !this.pinned && this.#flyout) {
-      this.#flyout = false;
+    if (event.key === 'Escape' && !this.pinned && this.#repository.flyout) {
+      this.#repository.flyout = false;
       this.#focusTreeButton = true;
       this.deps.draw();
       return true;
@@ -3020,15 +2365,15 @@ export class ChangesController {
 
       // The typed text filters what the tree has read at once; a text search waits for a pause in typing.
       if (this.tree.text) {
-        if (this.#searchTimer !== null) {
-          clearTimeout(this.#searchTimer);
+        if (this.#repository.searchTimer !== null) {
+          clearTimeout(this.#repository.searchTimer);
         }
 
         const tree = this.tree;
 
-        this.#searchTimer = setTimeout(() => {
-          this.#searchTimer = null;
-          void this.#search(tree);
+        this.#repository.searchTimer = setTimeout(() => {
+          this.#repository.searchTimer = null;
+          void this.#repository.search(tree);
         }, 250);
       }
 
@@ -3054,8 +2399,8 @@ export class ChangesController {
       closed = true;
     }
 
-    if (this.#flyout && !this.pinned && !inside('.changes-tree, .changes-tree-button')) {
-      this.#flyout = false;
+    if (this.#repository.flyout && !this.pinned && !inside('.changes-tree, .changes-tree-button')) {
+      this.#repository.flyout = false;
       closed = true;
     }
 

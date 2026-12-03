@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { patchLines, quoteText, treePinned } from '../changes.js';
+import { patchLines, quoteText } from '../changes.js';
+import { treePinned } from '../../files/repositoryModel.js';
 import type { ChangesList } from '../changes.js';
 import { folderEntries, ignoredSet, isIgnored, newTree } from '../../files/repositoryModel.js';
 import { linkInfo } from '../changesTree.js';
@@ -17,16 +18,6 @@ describe('tree helpers', () => {
   it("says a base's commits, behind count, pull request and why it is not measured", () => {
     expect(linkInfo(link({ pr: { number: 200, state: 'merged', url: '' }, upstreamMissing: true }))).toBe('1 commit · behind 3 · #200 merged · upstream missing · from local history');
     expect(linkInfo(link({ relation: 'above', lacks: 2, labels: [], notInClone: true }))).toBe("lacks 2 of this branch's commits · not in this clone");
-  });
-
-  it('pins the tree from 1,100 px, never under 720 px, and as the device chose between', () => {
-    expect(treePinned(1200, null)).toBe(true);
-    expect(treePinned(900, null)).toBe(false);
-    expect(treePinned(900, '1')).toBe(true);
-    expect(treePinned(1400, '0')).toBe(false);
-    expect(treePinned(600, '1')).toBe(false);
-    // A phone in landscape is wider than the flyout's limit, yet never pins.
-    expect(treePinned(1200, '1', true)).toBe(false);
   });
 
   it('quotes lines with their file, side and revision, from a whole side or the patch', () => {
@@ -253,20 +244,6 @@ describe('the Changes tree', () => {
     expect(fixture.tree().querySelector('[title="Sign in to Acme."]')?.textContent).toBe('Acme evidence is unavailable.');
   });
 
-  it('asks for the stack once more while the stack was pending', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout'] });
-    fixture.stackAnswers.push({ ...STACK, pending: true, notice: null });
-    fixture.start();
-    fixture.root.querySelector<HTMLElement>('.changes-tab')!.click();
-    await vi.advanceTimersByTimeAsync(0);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/stack'))).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(4_000);
-    expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/stack'))).toHaveLength(2);
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(fixture.gets.filter((url) => url.startsWith('/v1/conversation/stack'))).toHaveLength(2);
-  });
-
   it('unpins with the pin and Ctrl+B, kept on the device, and is a flyout under 720 px', async () => {
     fixture.start();
     await fixture.openTab();
@@ -464,27 +441,6 @@ describe('the Changes tree', () => {
     // A selection from removed lines into added ones is no one revision's text, so it offers no Quote.
     fixture.viewer!.onSelect!('src/match/pool.ts', { start: 1, end: 2, side: 'deletions', endSide: 'additions' });
     expect(fixture.root.querySelector('[data-action="diff-quote"]')).toBeNull();
-  });
-
-  it("keeps a newer tree read's answer when an older one answers after it", async () => {
-    let release: () => void = () => {};
-
-    const { source } = fixture.start();
-
-    await fixture.openTab();
-    fixture.stackAnswers.push({ ...STACK, repo: 'older' }, { ...STACK, repo: 'newer' });
-    fixture.stackGates.push(new Promise<void>((resolve) => (release = resolve)), undefined);
-    fixture.root.querySelector<HTMLElement>('[data-action="changes-refresh"]')!.click();
-    // A turn's end reads again while Refresh's read is on its way.
-    source.emit('session', { session: { ...session, state: 'running' } });
-    source.emit('session', { session: { ...session, state: 'idle' } });
-    await fixture.flush();
-    await fixture.flush();
-    expect(fixture.tree().querySelector('.tree-repo-name')!.textContent).toBe('newer');
-    release();
-    await fixture.flush();
-    await fixture.flush();
-    expect(fixture.tree().querySelector('.tree-repo-name')!.textContent).toBe('newer');
   });
 
   it("lays the diffs out by their own width beside a pinned tree", async () => {

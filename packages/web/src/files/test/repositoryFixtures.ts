@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { patchLines, quoteText, treePinned } from '../../changes/changes.js';
+import { patchLines, quoteText } from '../../changes/changes.js';
+import { treePinned } from '../repositoryModel.js';
 import type { ChangesList } from '../../changes/changes.js';
 import { folderEntries, ignoredSet, isIgnored, newTree } from '../repositoryModel.js';
 import { linkInfo } from '../../changes/changesTree.js';
@@ -91,6 +92,8 @@ export function repositoryFixtures() {
   let fileGate: Promise<void> | null = null;
   let posts: Array<Record<string, unknown>>;
   let stackAnswers: StackData[];
+  let changesAnswers: ChangesList[];
+  let treeGates: Array<Promise<void>>;
   let pages: Array<{ close(): void }>;
   let viewer: Parameters<DiffModule['mountChanges']>[2] | null = null;
   let stackGates: Array<Promise<void> | undefined> = [];
@@ -121,6 +124,8 @@ export function repositoryFixtures() {
     fileGate = null;
     posts = [];
     stackAnswers = [];
+    changesAnswers = [];
+    treeGates = [];
     stackGates = [];
     pages = [];
   });
@@ -153,6 +158,7 @@ export function repositoryFixtures() {
           return json(folder?.body ?? { error: 'not shown' }, folder?.status ?? 404);
         }
 
+        await treeGates.shift();
         return json({ scopeGen: 3, paths: ['README.md', 'src/match/hnsw.ts', 'src/match/pool.ts', 'src/match/pool.bench.ts'], ignored: ignoredTop, more: false });
       }
 
@@ -167,7 +173,7 @@ export function repositoryFixtures() {
         const from = params.get('from') ?? 'base';
         const to = params.get('to') ?? 'worktree';
 
-        return json(from === 'HEAD' ? UNCOMMITTED : { ...LIST, from, to, rows: from === 'base' ? LIST.rows : [{ path: `${to.slice(0, 1)}.ts`, status: 'A', stages: ['committed'], additions: 1, deletions: 0, binary: false, hash: 'x', viewed: false }, ...(to === C3 ? [{ path: 'src/match/pool.ts', status: 'M' as const, stages: ['committed' as const], additions: 1, deletions: 0, binary: false, hash: 'y', viewed: false }] : [])] });
+        return json(changesAnswers.shift() ?? (from === 'HEAD' ? UNCOMMITTED : { ...LIST, from, to, rows: from === 'base' ? LIST.rows : [{ path: `${to.slice(0, 1)}.ts`, status: 'A', stages: ['committed'], additions: 1, deletions: 0, binary: false, hash: 'x', viewed: false }, ...(to === C3 ? [{ path: 'src/match/pool.ts', status: 'M' as const, stages: ['committed' as const], additions: 1, deletions: 0, binary: false, hash: 'y', viewed: false }] : [])] }));
       }
 
       if (url === '/v1/conversation/viewed') {
@@ -223,6 +229,8 @@ export function repositoryFixtures() {
 
 
   return {
+    get changesAnswers() { return changesAnswers; },
+    get treeGates() { return treeGates; },
     get root() { return root; }, set root(value: typeof root) { root = value; },
     get gets() { return gets; }, set gets(value: typeof gets) { gets = value; },
     get ignoredTop() { return ignoredTop; }, set ignoredTop(value: typeof ignoredTop) { ignoredTop = value; },

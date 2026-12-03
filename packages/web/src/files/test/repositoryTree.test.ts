@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { patchLines, quoteText, treePinned } from '../../changes/changes.js';
+import { patchLines, quoteText } from '../../changes/changes.js';
+import { treePinned } from '../repositoryModel.js';
 import type { ChangesList } from '../../changes/changes.js';
 import { folderEntries, ignoredSet, isIgnored, newTree } from '../repositoryModel.js';
 import { linkInfo } from '../../changes/changesTree.js';

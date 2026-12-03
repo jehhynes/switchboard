@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fileKind, worktreeTarget } from '../changes.js';
-import type { ChangesList } from '../changes.js';
+import { fileKind } from '../../files/repositoryModel.js';
+import { worktreeTarget } from '../../changes/changes.js';
+import type { ChangesList } from '../../changes/changes.js';
 import type { DiffModule } from '../../diff/types.js';
 import { startPage } from '../../main.js';
 import { drawAtOnce } from '../../test/drawAtOnce.js';
